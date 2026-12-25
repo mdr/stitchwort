@@ -39,6 +39,30 @@ pub(super) struct Fact {
     pub(super) origin: String,
 }
 
+/// The hypothesis [`Reader::read`] is reading: its proof, what that proves,
+/// the name messages give it, and how many readings it is inside.
+#[derive(Clone, Copy)]
+struct Reading<'a> {
+    proof: &'a Term,
+    prop: &'a Value,
+    origin: &'a str,
+    depth: usize,
+}
+
+impl Reading<'_> {
+    fn fact(self, kind: Kind, int: bool, a: &Value, b: &Value) -> Fact {
+        Fact {
+            kind,
+            int,
+            a: a.clone(),
+            b: b.clone(),
+            proof: self.proof.clone(),
+            prop: self.prop.clone(),
+            origin: self.origin.to_string(),
+        }
+    }
+}
+
 /// A disjunction among the facts, which `arithmetic` may split on: `Or p q`, or
 /// `(p || q) = True` (`bools`), whose sides are `p = True` and `q = True`.
 #[derive(Clone)]
@@ -296,144 +320,180 @@ impl Reader<'_> {
             let (numbers, ty) = order.on_numbers(cx, proof, prop)?;
             return self.read(cx, numbers, &ty, origin, depth + 1);
         }
-        let fact = |kind, int, a: &Value, b: &Value| Fact {
-            kind,
-            int,
-            a: a.clone(),
-            b: b.clone(),
-            proof: proof.clone(),
-            prop: prop.clone(),
-            origin: origin.to_string(),
+        let from = Reading {
+            proof: &proof,
+            prop,
+            origin,
+            depth,
         };
         match &value {
             Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
-                self.facts.push(fact(Kind::Eq, false, a, b));
+                self.facts.push(from.fact(Kind::Eq, false, a, b));
             }
             Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
-                self.facts.push(fact(Kind::Eq, true, a, b));
+                self.facts.push(from.fact(Kind::Eq, true, a, b));
             }
             Value::Eq(ty, l, r) if is_data(cx, ty, lib.bool)? => {
-                let truth = if is_ctor(cx, r, lib.tru)? {
-                    true
-                } else if is_ctor(cx, r, lib.fls)? {
-                    false
-                } else {
-                    return Ok(());
-                };
-                let l_forced = force(&cx.g(), (**l).clone())?;
-                if let Some([x, y]) = call_args(&l_forced, lib.nat_equal).as_deref() {
-                    let which = if truth {
-                        lib.equal_sound
-                    } else {
-                        lib.equal_false
-                    };
-                    let args = [both(cx, x)?, both(cx, y)?, (proof.clone(), prop.clone())];
-                    let (p, ty) = lemma(cx, which, &args)?;
-                    return self.read(cx, p, &ty, origin, depth + 1);
-                }
-                match (truth, bool_form(cx, lib, l)?) {
-                    (true, Some(BoolForm::Leq(x, y))) => {
-                        self.facts.push(fact(Kind::Le, false, &x, &y));
-                    }
-                    (truth, Some(BoolForm::IntLeq(x, y))) => {
-                        let kind = if truth { Kind::Le } else { Kind::NotLe };
-                        self.facts.push(fact(kind, true, &x, &y));
-                    }
-                    (truth, Some(BoolForm::IntLess(x, y))) => {
-                        let kind = if truth { Kind::Lt } else { Kind::NotLt };
-                        self.facts.push(fact(kind, true, &x, &y));
-                    }
-                    (false, Some(BoolForm::Leq(x, y))) => {
-                        let args = [both(cx, &x)?, both(cx, &y)?, (proof.clone(), prop.clone())];
-                        let (p, ty) = lemma(cx, lib.leq_false, &args)?;
-                        self.read(cx, p, &ty, origin, depth + 1)?;
-                    }
-                    (true, Some(BoolForm::And(p, q))) => {
-                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
-                        let (left, ty) = lemma(cx, lib.and_left, &args)?;
-                        self.read(cx, left, &ty, origin, depth + 1)?;
-                        let (right, ty) = lemma(cx, lib.and_right, &args)?;
-                        self.read(cx, right, &ty, origin, depth + 1)?;
-                    }
-                    // The test, then the branch given the proof (or
-                    // refutation) the test gives it.
-                    (true, Some(BoolForm::IfAnd(then, p, d, branch))) => {
-                        let [test, of_branch, _] = lib.if_and_lemmas(then);
-                        let args = [
-                            both(cx, &p)?,
-                            both(cx, &d)?,
-                            both(cx, &branch)?,
-                            (proof.clone(), cx.eval(&proof)?),
-                        ];
-                        let (t, ty) = lemma(cx, test, &args)?;
-                        self.read(cx, t, &ty, origin, depth + 1)?;
-                        let (b, ty) = lemma(cx, of_branch, &args)?;
-                        self.read(cx, b, &ty, origin, depth + 1)?;
-                    }
-                    // The test is `False`, then the branch is, given the
-                    // refutation the test gives it.
-                    (false, Some(BoolForm::IfOr(p, d, branch))) => {
-                        let [test, of_branch] = lib.if_or_false;
-                        let args = [
-                            both(cx, &p)?,
-                            both(cx, &d)?,
-                            both(cx, &branch)?,
-                            (proof.clone(), cx.eval(&proof)?),
-                        ];
-                        let (t, ty) = lemma(cx, test, &args)?;
-                        self.read(cx, t, &ty, origin, depth + 1)?;
-                        let (b, ty) = lemma(cx, of_branch, &args)?;
-                        self.read(cx, b, &ty, origin, depth + 1)?;
-                    }
-                    (true, Some(BoolForm::ToBool(p, d))) => {
-                        let sound = decision_field(cx, lib, 1, &d, proof.clone())?;
-                        self.read(cx, sound, &p, origin, depth + 1)?;
-                    }
-                    (false, Some(BoolForm::ToBool(p, d))) => {
-                        let args = [both(cx, &p)?, both(cx, &d)?, (proof.clone(), prop.clone())];
-                        let (not_p, ty) = lemma(cx, lib.refute, &args)?;
-                        // `a != b` is the decision of `¬(a = b)`, so its
-                        // `False` is `¬¬(a = b)`: the decision of `a = b`
-                        // inside it is decided, and the double negation goes.
-                        let d_forced = force(&cx.g(), d.clone())?;
-                        if let Some([q, d0]) = call_args(&d_forced, lib.decidable_not).as_deref() {
-                            let args = [both(cx, q)?, both(cx, d0)?, (not_p.clone(), ty.clone())];
-                            let (q_holds, q_ty) = lemma(cx, lib.not_not_of, &args)?;
-                            return self.read(cx, q_holds, &q_ty, origin, depth + 1);
-                        }
-                        self.read(cx, not_p, &ty, origin, depth + 1)?;
-                    }
-                    (true, Some(BoolForm::Or(p, q))) => {
-                        self.disjunctions.push(Disjunction {
-                            proof: proof.clone(),
-                            left: bool_is(cx, lib, &p, true)?,
-                            right: bool_is(cx, lib, &q, true)?,
-                            bools: Some((p, q)),
-                            origin: origin.to_string(),
-                        });
-                    }
-                    (false, Some(BoolForm::Or(p, q))) => {
-                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
-                        let (left, ty) = lemma(cx, lib.or_false_left, &args)?;
-                        self.read(cx, left, &ty, origin, depth + 1)?;
-                        let (right, ty) = lemma(cx, lib.or_false_right, &args)?;
-                        self.read(cx, right, &ty, origin, depth + 1)?;
-                    }
-                    // One side is `False`: a disjunction.
-                    (false, Some(BoolForm::And(p, q))) => {
-                        let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
-                        let (either, ty) = lemma(cx, lib.and_false_elim, &args)?;
-                        self.read(cx, either, &ty, origin, depth + 1)?;
-                    }
-                    (truth, Some(BoolForm::Not(p))) => {
-                        let which = if truth { lib.not_true } else { lib.not_false };
-                        let args = [both(cx, &p)?, (proof.clone(), prop.clone())];
-                        let (other, ty) = lemma(cx, which, &args)?;
-                        self.read(cx, other, &ty, origin, depth + 1)?;
-                    }
-                    _ => {}
+                self.read_bool(cx, l, r, from)?;
+            }
+            _ => {
+                if !self.read_logic(cx, &value, from)? {
+                    self.read_negated(cx, &value, from)?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// [`Reader::read`] of `l = r` between `Bool`s. Out of line, as its other
+    /// parts are: they call `read` again, at the deepest point of a proof by
+    /// nested `cases`, and in one function every level of that stood on the
+    /// locals of all of them, over 5 KiB (SW-8492).
+    #[inline(never)]
+    fn read_bool(&mut self, cx: &Ctx, l: &Value, r: &Value, from: Reading) -> Result<()> {
+        let lib = self.lib;
+        let Reading {
+            proof,
+            prop,
+            origin,
+            depth,
+        } = from;
+        let truth = if is_ctor(cx, r, lib.tru)? {
+            true
+        } else if is_ctor(cx, r, lib.fls)? {
+            false
+        } else {
+            return Ok(());
+        };
+        let l_forced = force(&cx.g(), l.clone())?;
+        if let Some([x, y]) = call_args(&l_forced, lib.nat_equal).as_deref() {
+            let which = if truth {
+                lib.equal_sound
+            } else {
+                lib.equal_false
+            };
+            let args = [both(cx, x)?, both(cx, y)?, (proof.clone(), prop.clone())];
+            let (p, ty) = lemma(cx, which, &args)?;
+            return self.read(cx, p, &ty, origin, depth + 1);
+        }
+        match (truth, bool_form(cx, lib, l)?) {
+            (true, Some(BoolForm::Leq(x, y))) => {
+                self.facts.push(from.fact(Kind::Le, false, &x, &y));
+            }
+            (truth, Some(BoolForm::IntLeq(x, y))) => {
+                let kind = if truth { Kind::Le } else { Kind::NotLe };
+                self.facts.push(from.fact(kind, true, &x, &y));
+            }
+            (truth, Some(BoolForm::IntLess(x, y))) => {
+                let kind = if truth { Kind::Lt } else { Kind::NotLt };
+                self.facts.push(from.fact(kind, true, &x, &y));
+            }
+            (false, Some(BoolForm::Leq(x, y))) => {
+                let args = [both(cx, &x)?, both(cx, &y)?, (proof.clone(), prop.clone())];
+                let (p, ty) = lemma(cx, lib.leq_false, &args)?;
+                self.read(cx, p, &ty, origin, depth + 1)?;
+            }
+            (true, Some(BoolForm::And(p, q))) => {
+                let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                let (left, ty) = lemma(cx, lib.and_left, &args)?;
+                self.read(cx, left, &ty, origin, depth + 1)?;
+                let (right, ty) = lemma(cx, lib.and_right, &args)?;
+                self.read(cx, right, &ty, origin, depth + 1)?;
+            }
+            // The test, then the branch given the proof (or
+            // refutation) the test gives it.
+            (true, Some(BoolForm::IfAnd(then, p, d, branch))) => {
+                let [test, of_branch, _] = lib.if_and_lemmas(then);
+                let args = [
+                    both(cx, &p)?,
+                    both(cx, &d)?,
+                    both(cx, &branch)?,
+                    (proof.clone(), cx.eval(proof)?),
+                ];
+                let (t, ty) = lemma(cx, test, &args)?;
+                self.read(cx, t, &ty, origin, depth + 1)?;
+                let (b, ty) = lemma(cx, of_branch, &args)?;
+                self.read(cx, b, &ty, origin, depth + 1)?;
+            }
+            // The test is `False`, then the branch is, given the
+            // refutation the test gives it.
+            (false, Some(BoolForm::IfOr(p, d, branch))) => {
+                let [test, of_branch] = lib.if_or_false;
+                let args = [
+                    both(cx, &p)?,
+                    both(cx, &d)?,
+                    both(cx, &branch)?,
+                    (proof.clone(), cx.eval(proof)?),
+                ];
+                let (t, ty) = lemma(cx, test, &args)?;
+                self.read(cx, t, &ty, origin, depth + 1)?;
+                let (b, ty) = lemma(cx, of_branch, &args)?;
+                self.read(cx, b, &ty, origin, depth + 1)?;
+            }
+            (true, Some(BoolForm::ToBool(p, d))) => {
+                let sound = decision_field(cx, lib, 1, &d, proof.clone())?;
+                self.read(cx, sound, &p, origin, depth + 1)?;
+            }
+            (false, Some(BoolForm::ToBool(p, d))) => {
+                let args = [both(cx, &p)?, both(cx, &d)?, (proof.clone(), prop.clone())];
+                let (not_p, ty) = lemma(cx, lib.refute, &args)?;
+                // `a != b` is the decision of `¬(a = b)`, so its
+                // `False` is `¬¬(a = b)`: the decision of `a = b`
+                // inside it is decided, and the double negation goes.
+                let d_forced = force(&cx.g(), d.clone())?;
+                if let Some([q, d0]) = call_args(&d_forced, lib.decidable_not).as_deref() {
+                    let args = [both(cx, q)?, both(cx, d0)?, (not_p.clone(), ty.clone())];
+                    let (q_holds, q_ty) = lemma(cx, lib.not_not_of, &args)?;
+                    return self.read(cx, q_holds, &q_ty, origin, depth + 1);
+                }
+                self.read(cx, not_p, &ty, origin, depth + 1)?;
+            }
+            (true, Some(BoolForm::Or(p, q))) => {
+                self.disjunctions.push(Disjunction {
+                    proof: proof.clone(),
+                    left: bool_is(cx, lib, &p, true)?,
+                    right: bool_is(cx, lib, &q, true)?,
+                    bools: Some((p, q)),
+                    origin: origin.to_string(),
+                });
+            }
+            (false, Some(BoolForm::Or(p, q))) => {
+                let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                let (left, ty) = lemma(cx, lib.or_false_left, &args)?;
+                self.read(cx, left, &ty, origin, depth + 1)?;
+                let (right, ty) = lemma(cx, lib.or_false_right, &args)?;
+                self.read(cx, right, &ty, origin, depth + 1)?;
+            }
+            // One side is `False`: a disjunction.
+            (false, Some(BoolForm::And(p, q))) => {
+                let args = [both(cx, &p)?, both(cx, &q)?, (proof.clone(), prop.clone())];
+                let (either, ty) = lemma(cx, lib.and_false_elim, &args)?;
+                self.read(cx, either, &ty, origin, depth + 1)?;
+            }
+            (truth, Some(BoolForm::Not(p))) => {
+                let which = if truth { lib.not_true } else { lib.not_false };
+                let args = [both(cx, &p)?, (proof.clone(), prop.clone())];
+                let (other, ty) = lemma(cx, which, &args)?;
+                self.read(cx, other, &ty, origin, depth + 1)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// [`Reader::read`] of a logical form, a record of proofs or `Void`:
+    /// false if `value` is none of them. Out of line as
+    /// [`Reader::read_bool`] is.
+    #[inline(never)]
+    fn read_logic(&mut self, cx: &Ctx, value: &Value, from: Reading) -> Result<bool> {
+        let lib = self.lib;
+        let Reading {
+            proof,
+            prop,
+            origin,
+            depth,
+        } = from;
+        match value {
             Value::Data(d, params) if *d == lib.and && params.len() == 2 => {
                 let args = [
                     both(cx, &params[0])?,
@@ -447,7 +507,7 @@ impl Reader<'_> {
             }
             Value::Data(d, _) if crate::facts::is_record_of_proofs(cx, *d) => {
                 for (_, part, ty) in
-                    crate::facts::record_field_proofs(cx, &proof, &value)?.unwrap_or_default()
+                    crate::facts::record_field_proofs(cx, proof, value)?.unwrap_or_default()
                 {
                     self.read(cx, part, &ty, origin, depth + 1)?;
                 }
@@ -482,148 +542,159 @@ impl Reader<'_> {
                     origin: origin.to_string(),
                 });
             }
-            _ => {
-                let Some(p) = negated(cx, lib, &value)? else {
-                    return Ok(());
-                };
-                let p = force(&cx.g(), p)?;
-                // `a ≤ b` in the order of a type of one number, and `¬(a < b)`.
-                if let Some(order) = field_order(cx, lib, &value, Some(&p))? {
-                    let (numbers, ty) = order.on_numbers(cx, proof, prop)?;
-                    return self.read(cx, numbers, &ty, origin, depth + 1);
-                }
-                if let Some(order) = field_order(cx, lib, &p, None)? {
-                    let (refuted, ty) = order.refuted_on_numbers(cx, lib, &proof)?;
-                    return self.read(cx, refuted, &ty, origin, depth + 1);
-                }
-                // `¬¬q` for an equation `q` of numbers or of `Bool`s (which
-                // `a ≤ b` and `a < b` are): `q`, since it is decided. So the
-                // `else` of `if h: n != 0` gives `n = 0`.
-                if let Some(q) = negated(cx, lib, &p)? {
-                    let q = force(&cx.g(), q)?;
-                    // `¬(a ≤ b)` in the order of a type of one number.
-                    if let Some(order) = field_order(cx, lib, &p, Some(&q))? {
-                        let (refuted, ty) = order.refuted_on_numbers(cx, lib, &proof)?;
-                        return self.read(cx, refuted, &ty, origin, depth + 1);
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// [`Reader::read`] of a negation, `Not p`; any other proposition says
+    /// nothing. Out of line as [`Reader::read_bool`] is.
+    #[inline(never)]
+    fn read_negated(&mut self, cx: &Ctx, value: &Value, from: Reading) -> Result<()> {
+        let lib = self.lib;
+        let Reading {
+            proof,
+            prop,
+            origin,
+            depth,
+        } = from;
+        let Some(p) = negated(cx, lib, value)? else {
+            return Ok(());
+        };
+        let p = force(&cx.g(), p)?;
+        // `a ≤ b` in the order of a type of one number, and `¬(a < b)`.
+        if let Some(order) = field_order(cx, lib, value, Some(&p))? {
+            let (numbers, ty) = order.on_numbers(cx, proof.clone(), prop)?;
+            return self.read(cx, numbers, &ty, origin, depth + 1);
+        }
+        if let Some(order) = field_order(cx, lib, &p, None)? {
+            let (refuted, ty) = order.refuted_on_numbers(cx, lib, proof)?;
+            return self.read(cx, refuted, &ty, origin, depth + 1);
+        }
+        // `¬¬q` for an equation `q` of numbers or of `Bool`s (which
+        // `a ≤ b` and `a < b` are): `q`, since it is decided. So the
+        // `else` of `if h: n != 0` gives `n = 0`.
+        if let Some(q) = negated(cx, lib, &p)? {
+            let q = force(&cx.g(), q)?;
+            // `¬(a ≤ b)` in the order of a type of one number.
+            if let Some(order) = field_order(cx, lib, &p, Some(&q))? {
+                let (refuted, ty) = order.refuted_on_numbers(cx, lib, proof)?;
+                return self.read(cx, refuted, &ty, origin, depth + 1);
+            }
+            let q = native_relation(cx, lib, &q)?.unwrap_or(q);
+            let Value::Eq(ty, a, b) = &q else {
+                return Ok(());
+            };
+            let [nat, int, bool] = lib.dec_eq;
+            let decide = if is_data(cx, ty, lib.nat)? {
+                nat
+            } else if is_data(cx, ty, lib.int)? {
+                int
+            } else if is_data(cx, ty, lib.bool)? {
+                bool
+            } else {
+                return Ok(());
+            };
+            let (decision, _) = lemma(cx, decide, &[both(cx, a)?, both(cx, b)?])?;
+            let decided = cx.eval(&decision)?;
+            let args = [
+                both(cx, &q)?,
+                (decision, decided),
+                (proof.clone(), prop.clone()),
+            ];
+            let (holds, ty) = lemma(cx, lib.not_not_of, &args)?;
+            return self.read(cx, holds, &ty, origin, depth + 1);
+        }
+        match &p {
+            Value::Eq(ty, l, r) if is_data(cx, ty, lib.bool)? && is_ctor(cx, r, lib.tru)? => {
+                match bool_form(cx, lib, l)? {
+                    Some(BoolForm::Leq(x, y)) => {
+                        self.facts.push(from.fact(Kind::NotLe, false, &x, &y));
                     }
-                    let q = native_relation(cx, lib, &q)?.unwrap_or(q);
-                    let Value::Eq(ty, a, b) = &q else {
-                        return Ok(());
-                    };
-                    let [nat, int, bool] = lib.dec_eq;
-                    let decide = if is_data(cx, ty, lib.nat)? {
-                        nat
-                    } else if is_data(cx, ty, lib.int)? {
-                        int
-                    } else if is_data(cx, ty, lib.bool)? {
-                        bool
-                    } else {
-                        return Ok(());
-                    };
-                    let (decision, _) = lemma(cx, decide, &[both(cx, a)?, both(cx, b)?])?;
-                    let decided = cx.eval(&decision)?;
-                    let args = [
-                        both(cx, &q)?,
-                        (decision, decided),
-                        (proof.clone(), prop.clone()),
-                    ];
-                    let (holds, ty) = lemma(cx, lib.not_not_of, &args)?;
-                    return self.read(cx, holds, &ty, origin, depth + 1);
-                }
-                match &p {
-                    Value::Eq(ty, l, r)
-                        if is_data(cx, ty, lib.bool)? && is_ctor(cx, r, lib.tru)? =>
-                    {
-                        match bool_form(cx, lib, l)? {
-                            Some(BoolForm::Leq(x, y)) => {
-                                self.facts.push(fact(Kind::NotLe, false, &x, &y));
-                            }
-                            // `Not (Decidable.holds d = True)`, and the
-                            // same on `Int`: `= False` first.
-                            Some(
-                                BoolForm::ToBool(..)
-                                | BoolForm::IntLeq(..)
-                                | BoolForm::IntLess(..)
-                                | BoolForm::And(..)
-                                | BoolForm::Or(..)
-                                | BoolForm::IfOr(..)
-                                | BoolForm::Not(..),
-                            ) => {
-                                let args = [both(cx, l)?, (proof.clone(), prop.clone())];
-                                let (f, ty) = lemma(cx, lib.false_of_not_true, &args)?;
-                                self.read(cx, f, &ty, origin, depth + 1)?;
-                            }
-                            _ => {}
-                        }
-                    }
-                    // `Not (p ∨ q)`, as the `else` branch of `if h: p || q`
-                    // holds it: `Not p` and `Not q`, each `held => h (Inl
-                    // held)`.
-                    Value::Data(d, sides) if *d == lib.or && sides.len() == 2 => {
-                        let g = cx.g();
-                        let not = cx.eval(&Term::Def(lib.not))?;
-                        for (c, side) in sides.iter().enumerate() {
-                            let held = Term::ctor(lib.or, c, vec![Term::Var(0)]);
-                            // A `proof` made here, a lambda, takes its
-                            // argument by substitution: the kernel can't
-                            // type a redex of one.
-                            let body = match proof.strip_loc() {
-                                Term::Lam(_, Icit::Explicit, body, _) => {
-                                    body.shift(&g, 1, 1)?.instantiate(&g, &held)?
-                                }
-                                _ => Term::app(proof.shift(&g, 1, 0)?, held),
-                            };
-                            let part = Term::Lam(
-                                "held".into(),
-                                Icit::Explicit,
-                                Rc::new(body),
-                                ProofMark::Unknown,
-                            );
-                            let ty = stitchwort_core::value::apply(&g, not.clone(), side.clone())?;
-                            self.read(cx, part, &ty, origin, depth + 1)?;
-                        }
-                    }
-                    Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
-                        self.facts.push(fact(Kind::Ne, false, a, b));
-                    }
-                    Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
-                        self.facts.push(fact(Kind::Ne, true, a, b));
-                    }
-                    // `Not (a = b)` between values of a `new` type over a
-                    // number gives `Not (a.value = b.value)`, as `e => h
-                    // (Eq.cong T e)`.
-                    Value::Eq(ty, a, b) => {
-                        let Some((d, base)) = new_type_base(cx, lib, ty)? else {
-                            return Ok(());
-                        };
-                        let (av, bv) = (new_type_value(cx, d, a)?, new_type_value(cx, d, b)?);
-                        let values = values_equal(&base, &av, &bv);
-                        let args = [
-                            both(cx, &base)?,
-                            both(cx, ty)?,
-                            (new_type_ctor(d), cx.eval(&new_type_ctor(d))?),
-                            both(cx, &av)?,
-                            both(cx, &bv)?,
-                        ];
-                        let (cong, _) = lemma(cx, lib.cong, &args)?;
-                        let g = cx.g();
-                        let body = Term::app(
-                            proof.shift(&g, 1, 0)?,
-                            Term::app(cong.shift(&g, 1, 0)?, Term::Var(0)),
-                        );
-                        let refute = Term::Lam(
-                            "e".into(),
-                            Icit::Explicit,
-                            Rc::new(body),
-                            ProofMark::Unknown,
-                        );
-                        let not = Term::app(Term::Def(lib.not), cx.quote_folded(&values)?);
-                        let not = cx.eval(&not)?;
-                        self.read(cx, refute, &not, origin, depth + 1)?;
+                    // `Not (Decidable.holds d = True)`, and the
+                    // same on `Int`: `= False` first.
+                    Some(
+                        BoolForm::ToBool(..)
+                        | BoolForm::IntLeq(..)
+                        | BoolForm::IntLess(..)
+                        | BoolForm::And(..)
+                        | BoolForm::Or(..)
+                        | BoolForm::IfOr(..)
+                        | BoolForm::Not(..),
+                    ) => {
+                        let args = [both(cx, l)?, (proof.clone(), prop.clone())];
+                        let (f, ty) = lemma(cx, lib.false_of_not_true, &args)?;
+                        self.read(cx, f, &ty, origin, depth + 1)?;
                     }
                     _ => {}
                 }
             }
+            // `Not (p ∨ q)`, as the `else` branch of `if h: p || q`
+            // holds it: `Not p` and `Not q`, each `held => h (Inl
+            // held)`.
+            Value::Data(d, sides) if *d == lib.or && sides.len() == 2 => {
+                let g = cx.g();
+                let not = cx.eval(&Term::Def(lib.not))?;
+                for (c, side) in sides.iter().enumerate() {
+                    let held = Term::ctor(lib.or, c, vec![Term::Var(0)]);
+                    // A `proof` made here, a lambda, takes its
+                    // argument by substitution: the kernel can't
+                    // type a redex of one.
+                    let body = match proof.strip_loc() {
+                        Term::Lam(_, Icit::Explicit, body, _) => {
+                            body.shift(&g, 1, 1)?.instantiate(&g, &held)?
+                        }
+                        _ => Term::app(proof.shift(&g, 1, 0)?, held),
+                    };
+                    let part = Term::Lam(
+                        "held".into(),
+                        Icit::Explicit,
+                        Rc::new(body),
+                        ProofMark::Unknown,
+                    );
+                    let ty = stitchwort_core::value::apply(&g, not.clone(), side.clone())?;
+                    self.read(cx, part, &ty, origin, depth + 1)?;
+                }
+            }
+            Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
+                self.facts.push(from.fact(Kind::Ne, false, a, b));
+            }
+            Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
+                self.facts.push(from.fact(Kind::Ne, true, a, b));
+            }
+            // `Not (a = b)` between values of a `new` type over a
+            // number gives `Not (a.value = b.value)`, as `e => h
+            // (Eq.cong T e)`.
+            Value::Eq(ty, a, b) => {
+                let Some((d, base)) = new_type_base(cx, lib, ty)? else {
+                    return Ok(());
+                };
+                let (av, bv) = (new_type_value(cx, d, a)?, new_type_value(cx, d, b)?);
+                let values = values_equal(&base, &av, &bv);
+                let args = [
+                    both(cx, &base)?,
+                    both(cx, ty)?,
+                    (new_type_ctor(d), cx.eval(&new_type_ctor(d))?),
+                    both(cx, &av)?,
+                    both(cx, &bv)?,
+                ];
+                let (cong, _) = lemma(cx, lib.cong, &args)?;
+                let g = cx.g();
+                let body = Term::app(
+                    proof.shift(&g, 1, 0)?,
+                    Term::app(cong.shift(&g, 1, 0)?, Term::Var(0)),
+                );
+                let refute = Term::Lam(
+                    "e".into(),
+                    Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                );
+                let not = Term::app(Term::Def(lib.not), cx.quote_folded(&values)?);
+                let not = cx.eval(&not)?;
+                self.read(cx, refute, &not, origin, depth + 1)?;
+            }
+            _ => {}
         }
         Ok(())
     }
