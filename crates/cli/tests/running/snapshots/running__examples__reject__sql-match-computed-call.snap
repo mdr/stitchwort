@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-computed-call.sw:77:29 ]
+    │
+ 76 │                 match again: (jobById id).first.means way now with
+    │                               ───────────────┬───────────────  
+    │                                              ╰───────────────── not in the goal, which has `(jobById id).first.means way.asked now`
+ 77 │                   | None => kept
+    │                             ──┬─  
+    │                               ╰─── this has the `found` type below
+    │ 
+    │ Note: expected: (Std.Effect.runPure (handle (handle (handle … with …) with …) with …) { world = { now = now, kept = [now], way = { way | orders = … } }, used = True }).Keeps Shop.Charged (left _ => ∀ (j ∈ left.jobs) => … → ∃ (c ∈ …) => …)
+    │          found: now.Charged
+────╯

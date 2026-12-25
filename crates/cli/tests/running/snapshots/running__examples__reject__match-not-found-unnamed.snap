@@ -19,6 +19,4 @@ expression: output
  13 │     | Succ k => Nat.succNotZero k
     │                 ────────┬────────  
     │                         ╰────────── expected `double n = n + n`, but this has type `Succ k ≠ 0`
-    │ 
-    │ Note: this expression is a function still waiting for one more argument
 ────╯

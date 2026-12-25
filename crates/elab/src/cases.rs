@@ -891,7 +891,7 @@ fn attempt_plain(
     let marks = Marks::default().put_back(cx.e);
     let (out_of_cases, split_or) = (Cell::new(false), Cell::new(false));
     let wants = Wants::default();
-    let before = cx.g().machine.budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let lines = cx.e.decl.case_lines.borrow().len();
     let result = attempt_once(
         cx,
@@ -902,7 +902,7 @@ fn attempt_plain(
         kind,
         (&out_of_cases, &split_or, &wants),
     );
-    let steps = cx.g().machine.budget.total_work() - before;
+    let steps = crate::known_arms::taken(cx.e) - before;
     let marks = marks.put_back(cx.e);
     let error = match result {
         Err(e) if !crate::undo::fatal(&e) => e,

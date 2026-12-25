@@ -36,6 +36,7 @@ use crate::trace::case_phase;
 use crate::{Row, check_tree_here};
 
 mod as_written;
+mod near;
 mod untouched;
 pub(crate) use as_written::{
     Outcome as AsWritten, note_kept as note_kept_as_written, report_transport, transport_target,
@@ -583,8 +584,14 @@ pub(crate) fn check_match_named(
 
 /// A `match`, lifted (§4.4): first with the unknowns of `goal` kept from
 /// depending on the variables matched ([`apart_from_matched`]), where it
-/// has any, then against `goal` as it is.
+/// has any, then against `goal` as it is. An error says where the goal has
+/// something close to what the `match` is on ([`near::explained`]).
 pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    let mark = cx.mark();
+    check_match_apart(cx, expr, goal).map_err(|e| near::explained(cx, expr, goal, mark, e))
+}
+
+fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     let first = match apart_from_matched(cx, expr, goal)? {
         Apart::Checked(term) => return Ok(term),
         Apart::Unchanged => return check_match_retried(cx, expr, goal),
