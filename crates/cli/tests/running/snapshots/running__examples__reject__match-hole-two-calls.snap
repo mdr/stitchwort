@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out what `_` stands for
+    ╭─[ reject/match-hole-two-calls.sw:11:26 ]
+    │
+ 11 │   match found: look rows _ n with
+    │                          ┬  
+    │                          ╰── the goal has `look rows True n` and `look rows False n`
+    │ 
+    │ Note: write out the one this `match` is on
+────╯

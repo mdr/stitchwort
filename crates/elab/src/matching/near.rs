@@ -1,23 +1,30 @@
 //! What the goal has in place of a `match`'s scrutinee.
 //!
-//! `match h: f x y with` replaces `f x y` where the goal has it. Where a
-//! `match` failed, and the goal has no `f x y` but does have `f z y`, the
-//! error says so ([`explained`]). It says what is the case, not that it is
-//! the cause.
+//! `match h: f x y with` replaces `f x y` where the goal has it. Two
+//! questions are asked of a goal that may have another call of `f`:
 //!
-//! The goal is read back folded, with the calls that hide a call of `f`
-//! opened ([`crate::unfold_path`]), as the search as written reads it
-//! ([`super::as_written`]); each call of `f` met is a candidate, and it fits
-//! if the scrutinee, with an unknown in the open place, unifies with it
-//! argument by argument and solves nothing made before the scrutinee
-//! ([`Search::fit`]). The open place is each argument in turn, so the
-//! difference is always one argument, and the term shown is the scrutinee as
-//! written with that argument changed. Every comparison is undone.
+//! - [`explained`]: a `match` failed, and the goal has no `f x y` but does
+//!   have `f z y`. The error says so. It says what is the case, not that it
+//!   is the cause.
+//! - [`solve_holes`]: the scrutinee is written `f _ y`, and nothing else can
+//!   say what the `_` is. It is what the one such call of the goal has there.
+//!
+//! Both come down to one search. The goal is read back folded, with the calls
+//! that hide a call of `f` opened ([`crate::unfold_path`]), as the search as
+//! written reads it ([`super::as_written`]); each call of `f` met is a
+//! candidate, and it fits if the scrutinee, with an unknown in the open place,
+//! unifies with it argument by argument and solves nothing made before the
+//! scrutinee ([`Search::fit`]). For [`explained`] the open place is each
+//! argument in turn, so the difference is always one argument, and the term
+//! shown is the scrutinee as written with that argument changed.
+//!
+//! Every comparison is undone. Only [`solve_holes`] keeps a solution, once it
+//! knows that there is exactly one.
 
 use stitchwort_core::value::force;
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Expr, MatchKind, Scrutinee};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use super::{free_levels, parts, same};
 use crate::check::{Ctx, Mark, Result, infer, insert};
@@ -27,7 +34,7 @@ use crate::rewrite::{Key, kernel_context, key, mentions_bound};
 use crate::undo::Snapshot;
 
 /// The most steps one search takes: a goal that needs more to be read is
-/// left as it was, with no note.
+/// left as it was, with no note and the `_` unsolved.
 const STEPS: u64 = 1_000_000;
 
 /// The most arguments of a failed `match`'s scrutinee that are tried as the
@@ -465,4 +472,93 @@ fn some_of(cx: &Ctx, terms: &[Term]) -> Option<String> {
         [one, two] => Some(format!("{} and {}", shown(one), shown(two))),
         [one, two, ..] => Some(format!("{}, {} and others", shown(one), shown(two))),
     }
+}
+
+/// The state before a named scrutinee is elaborated, for [`solve_holes`].
+pub(super) struct Since {
+    before: Snapshot,
+    queued: usize,
+}
+
+impl Since {
+    pub(super) fn take(cx: &Ctx) -> Box<Since> {
+        Box::new(Since {
+            before: Snapshot::take(cx),
+            queued: crate::queue::queued(cx),
+        })
+    }
+}
+
+/// Solves the `_`s written in a named scrutinee, elaborated as `term` of type
+/// `ty` since `since`, by the one call of the goal that it fits. An error if
+/// the goal has two different ones, or none.
+///
+/// Only where nothing else can solve them, so that a `_` that is worked out
+/// later is what it always was. The alternatives can't: a `match` whose
+/// scrutinee holds an unknown waits for it before it reads them
+/// ([`super::blocker`]). What is left are the scrutinee's own checks still
+/// waiting, its instances and proofs still to be found, and an unknown made
+/// before it whose solution mentions the `_`. With none of those, such a
+/// `match` was always refused in the end.
+#[inline(never)]
+pub(super) fn solve_holes(
+    cx: &mut Ctx,
+    since: &Since,
+    term: &Term,
+    ty: &Value,
+    goal: &Value,
+) -> Result<()> {
+    let first = since.before.metas();
+    if !(cx.e.attempt.written_holes.borrow().iter()).any(|&m| m >= first) {
+        return Ok(());
+    }
+    let term = cx.e.zonk_keeping(term, cx.level(), &|_| true)?;
+    let unsolved: Vec<usize> = (term.subterms())
+        .filter_map(|(t, _)| match t {
+            Term::Meta(m) => Some(*m),
+            _ => None,
+        })
+        .collect();
+    let written = |m: &usize| cx.e.attempt.written_holes.borrow().contains(m);
+    let Some(hole) = unsolved.iter().copied().find(written) else {
+        return Ok(());
+    };
+    let looked_for = (cx.e.attempt.obligations.borrow().iter())
+        .any(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= first));
+    if unsolved.iter().any(|&m| m < first)
+        || looked_for
+        || crate::queue::waiting_since(cx, since.queued)
+        || since.before.solved_since(cx).iter().any(|&m| m < first)
+    {
+        return Ok(());
+    }
+    let found = within_steps(cx, |cx| {
+        let mut search = Search::new(cx, goal, first)?;
+        let found = search.fitting(&term, ty)?;
+        if let [(call, _)] = &found[..] {
+            search.fit(&term, ty, call, true)?;
+            return Ok(None);
+        }
+        // A goal still to be worked out, or that isn't a proposition, says
+        // nothing yet: the `match` waits, as it did.
+        let settled = !has_unknown(&search.goal);
+        Ok((settled && crate::cases::is_proposition(cx, goal)?).then_some(found))
+    })?;
+    let Some(Some(found)) = found else {
+        return Ok(());
+    };
+    let at: Span = cx.metas().metas.borrow()[hole].span;
+    let calls: Vec<Term> = found.into_iter().map(|(_, solved)| solved).collect();
+    let error = Diagnostic::error("E-UNSOLVED", "can't work out what `_` stands for");
+    Err(match some_of(cx, &calls) {
+        Some(has) => error
+            .with_label(at, format!("the goal has {has}"))
+            .with_note("write out the one this `match` is on"),
+        None => error
+            .with_label(at, "nothing in the goal fits this")
+            .with_note(format!(
+                "a `_` in what a named `match` is on is worked out from the goal: `{}`",
+                cx.show(goal)
+            )),
+    })
 }

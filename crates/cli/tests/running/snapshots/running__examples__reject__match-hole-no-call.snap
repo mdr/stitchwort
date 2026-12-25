@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out what `_` stands for
+   ╭─[ reject/match-hole-no-call.sw:9:109 ]
+   │
+ 9 │ theorem anyNumber ∀ (rows: List Nat) (n m: Nat): (look rows True n).isSome = True := match found: look rows _ m with
+   │                                                                                                             ┬  
+   │                                                                                                             ╰── nothing in the goal fits this
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           rows = []
+   │           n = 0
+   │           m = 0
+   │         `(look rows True n).isSome` is false at those values:
+   │           left:  False
+   │           right: True
+   │ 
+   │ Note 2: a `_` in what a named `match` is on is worked out from the goal: `(look rows True n).isSome`
+───╯

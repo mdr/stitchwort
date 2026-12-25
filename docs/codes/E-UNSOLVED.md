@@ -9,3 +9,5 @@ def n: Nat := [].length
 ```sw fixed
 def n: Nat := ([]: List Nat).length
 ```
+
+A `_` in what a named `match` is on, `match found: look rows _ n with`, stands for what the one call of `look` in the goal that fits has there. Where two different calls fit, or none does, write the argument out.

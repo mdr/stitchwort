@@ -1082,6 +1082,7 @@ fn lifted(
             continue;
         }
         let before = crate::Elaborator::before_proposition(cx);
+        let since = s.name.is_some().then(|| near::Since::take(cx));
         let snapshot = crate::undo::Snapshot::take(cx);
         let (term, ty) = infer(cx, &s.expr)?;
         let (term, ty) = insert(cx, term, ty)?;
@@ -1107,6 +1108,9 @@ fn lifted(
         } else {
             (term, ty)
         };
+        if let Some(since) = since {
+            near::solve_holes(cx, &since, &term, &ty, goal)?;
+        }
         // A decision's normal form is read now; any other scrutinee's is
         // left for the occurrence test to compute, as far as it needs
         // ([`normals`]).
