@@ -604,7 +604,13 @@ that most of the time the tests being run are fast ones:
   and run in the debug profile so overflow checks and `debug_assert!`s are
   exercised; every other check is release).
 - **all**, hours: `task test:all`, every test over the whole corpus; paused
-  (Matt, 12 Nov 2026).
+  (Matt, 12 Nov 2026). It is also the tier that checks the library from source:
+  nearly every session of its sweeps, the example runner's included, checks the
+  library files it uses again, as a second guard beside `hash_stability`'s
+  `prelude` ([testing.md](testing.md#the-test-std-cache)). So
+  `STITCHWORT_TIER=all` is not how to run every example: 28 minutes gave no
+  result (25 Dec 2026). The broad tier runs every example too, with the library
+  from the cache.
 
 Every tier's nextest profile sets a slow-timeout with `terminate-after`, so a
 hung test is killed and fails the run instead of running forever: the lane

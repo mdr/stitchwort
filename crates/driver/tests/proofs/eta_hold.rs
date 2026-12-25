@@ -65,7 +65,7 @@ fn answers(g: &Ev, a: &str, b: &str) -> [bool; 2] {
 
 #[test]
 fn a_held_definition_stays_stuck_in_both_evaluators() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(e) = session.load("hold.sw", PROGRAM) {
         panic!("{e:?}");
     }
