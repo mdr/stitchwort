@@ -278,7 +278,9 @@ def Sql.ifAnyValue (of: FieldOf row (Option a)): Sql.Expr (Sql.Joined other (Opt
 --| A type that has a day, and `b`, the type of the day: a moment, whose
 --| day is a `Date`, and an `Option` of one, where a null has none. `day`
 --| is the day in UTC, and `onDay` the same time of another day (a null
---| stays one).
+--| stays one). An instance for a type of your own must give UTC's day of the
+--| moment that is written in the column, which nothing checks.
+@[audit.byWord]
 interface Sql.Dated (a: Type) (b: Type) = { day: a → b, onDay: a → b → a }
 
 instance Sql.Dated.instant: Sql.Dated Instant Date :=
