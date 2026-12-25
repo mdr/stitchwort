@@ -205,15 +205,22 @@ def Http.Wire.framing (limits: Http.Limits) (old: Bool) (headers: Http.Headers):
     | _ => Throw.throw (Http.Wire.no 400 "both Content-Length and Transfer-Encoding")
 
 --| A request before its body: the request with no body yet, whether the
---| connection closes after it, and where its body ends.
+--| connection closes after it, whether its client may be waiting for a
+--| `100 Continue` before it sends the body ([`Http.Reader.awaitsContinue`]),
+--| and where its body ends.
 type Http.Wire.Head = {
   request: Http.Request,
   close: Bool,
+  expects: Bool,
   framing: Http.Wire.Framing
 }
 
 --| Whether a `Connection` header's value lists `close`.
 def Http.Wire.saysClose (value: Text): Bool := (value.split ',').any (.trim.toAsciiLower == "close")
+
+--| Whether an `Expect` header's value asks for `100-continue` and nothing
+--| else: the one expectation there is (RFC 9110 §10.1.1), in any case.
+def Http.Wire.saysContinue (value: Text): Bool := (value.split ',').all (.trim.toAsciiLower == "100-continue")
 
 --| The head, from the request line (without its line end) and the header
 --| lines (each with its line end).
@@ -252,11 +259,14 @@ def Http.Wire.head (limits: Http.Limits) (line block: Bytes): {Throw Http.Refusa
   Throw.ensure
     (Http.Wire.once.all (name => (headers.getAll name).length ≤ 1))
     (Http.Wire.no 400 "a header that may come once comes twice")
-  Throw.ensure (headers.get "expect").isNone (Http.Wire.no 417 "Expect isn't supported")
+  let expectations := headers.getAll "expect"
+  Throw.ensure (expectations.all Http.Wire.saysContinue) (Http.Wire.no 417 "the only Expect met is 100-continue")
   let framing := Http.Wire.framing limits old headers
   {
     request = { method = Http.Method.parse (method.toText.getOr ""), path, query, headers, body = Bytes.empty },
     close = old ∨ (headers.getAll "connection").any Http.Wire.saysClose,
+    -- RFC 9110 §10.1.1: an HTTP/1.0 request's 100-continue must be ignored.
+    expects = ¬old ∧ ¬expectations.isEmpty,
     framing
   }
 
@@ -439,6 +449,22 @@ def Http.Reader.isClosed (reader: Http.Reader): Bool := match reader.stage with
   | Refusing _ => True
   | Closed => True
   | _ => False
+
+--| Whether the client may be holding a request's body back until it is told
+--| `100 Continue`: the reader has read a head that asks for that (`Expect:
+--| 100-continue`, from an HTTP/1.1 client) and refused nothing in it, the
+--| body isn't empty, and none of it has arrived. A client that sends the
+--| body without waiting needs no `100` (RFC 9110 §10.1.1). It is asked of
+--| the reader that [`Http.Reader.next`] gives back, and says the same until
+--| more arrives, so whoever owns the connection remembers having answered.
+def Http.Reader.awaitsContinue (reader: Http.Reader): Bool := match reader.stage with
+  | InLength head _ => head.expects ∧ reader.size == 0
+  | InChunks head _ done => head.expects ∧ done.isEmpty ∧ reader.size == 0
+  | _ => False
+
+--| What a client that waits before it sends a body is told: go on. The
+--| request's own answer follows once the body has been read.
+def Http.Wire.continue: Bytes := "HTTP/1.1 100 Continue\r\n\r\n".utf8
 
 --| What looking for a head in the bytes so far found: not all there yet
 --| (and the stage to wait in), a refusal, or the head and the bytes after
@@ -1154,9 +1180,35 @@ test "Http.read: the limits, each with its status" :=
     Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n01234567\r\n2\r\n89\r\n0\r\n\r\n"
       (limits := small),
     Http.Tests.refused "GET / HTTP/2.0\r\nHost: a\r\n\r\n",
-    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n"
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 11\r\n\r\n"
+      (limits := small)
   ]
-    == [414, 414, 501, 431, 431, 431, 413, 0, 0, 413, 0, 505, 417]
+    == [414, 414, 501, 431, 431, 431, 413, 0, 0, 413, 0, 505, 413]
+test "Http.read: an Expect other than 100-continue is 417, and 100-continue in any case is no refusal" :=
+  ["something-else", "100-continue, something-else", "100-continue=1", "", "100-continue", "100-Continue",
+    "100-continue, 100-continue"].map
+    (value => Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nExpect: ${value}\r\nContent-Length: 3\r\n\r\n")
+    == [417, 417, 417, 417, 0, 0, 0]
+test "Http.Reader.awaitsContinue: from the head's end until some of the body arrives, for HTTP/1.1 with a body to come" :=
+  let awaits := (version framing: Text) =>
+    (after: Text) =>
+      let head := "POST / ${version}\r\nHost: a\r\nExpect: 100-continue\r\n${framing}"
+      (Http.Reader.start.feed (head ++ after).utf8).next.snd.awaitsContinue
+  let length := "Content-Length: 3\r\n"
+  let chunked := "Transfer-Encoding: chunked\r\n"
+  [awaits "HTTP/1.1" length "\r\n", awaits "HTTP/1.1" chunked "\r\n"] == [True, True]
+    ∧ [
+      awaits "HTTP/1.1" length "",
+      awaits "HTTP/1.1" length "\r\na",
+      awaits "HTTP/1.1" length "\r\nabc",
+      awaits "HTTP/1.1" chunked "\r\n3",
+      awaits "HTTP/1.1" chunked "\r\n3\r\nabc\r\n",
+      awaits "HTTP/1.1" "Content-Length: 0\r\n" "\r\n",
+      awaits "HTTP/1.1" "" "\r\n",
+      awaits "HTTP/1.0" length "\r\n",
+      (Http.Reader.start.feed "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\n".utf8).next.snd.awaitsContinue
+    ].all
+      (== False)
 test "Http.read: the path is cut first and decoded second" :=
   ["/a%2Fb/c", "/a/.../b/.c", "/caf%C3%A9/%E2%82%AC", "/a/b/", "/",
     "/search?q=a%20b&lang=en&flag&x=1=2&plus=a+b&%3D=%26", "http://a/a/b?c=d", "HTTPS://A", "/a%252Fb", "http://a?x=1",

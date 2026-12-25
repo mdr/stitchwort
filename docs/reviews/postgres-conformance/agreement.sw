@@ -1199,7 +1199,12 @@ type Place = {
 @[sql]
 type Booth = { hall: Nat, number: Nat, size: Nat, code: Option Nat }
 
-type House = { places: List Place, booths: List Booth }
+--| A shift at a booth, which the database keeps two checks on, one of them
+--| unknown, and so passed, while the end is null.
+@[sql]
+type Shift = { id: Nat, hall: Nat, starts: Nat, ends: Option Nat }
+
+type House = { places: List Place, booths: List Booth, shifts: List Shift }
 
 def Places.table: Sql.Table House Place :=
   Sql.table .places (key := .id)
@@ -1210,7 +1215,14 @@ def Places.table: Sql.Table House Place :=
 def Booths.table: Sql.Table House Booth :=
   { Sql.table .booths (key := .hall) | key = Sql.uniqueAll (.hall, .number), unique = [Sql.uniqueAll (.size, .code)] }
 
-def houseTables: List Text := ["drop table if exists places, booths",
+def Shifts.table: Sql.Table House Shift :=
+  Sql.table .shifts (key := .id)
+    |> .withUniqueAll (.hall, .starts)
+    |> .withCheck "ends_after_start" (shift => shift.ends.all (ends => shift.starts < ends))
+    |> .withCheck "hall_one_early" (shift => shift.hall != 1 || shift.starts < 4)
+
+def houseTables: List Text := ["drop table if exists places, booths, shifts",
+  "create table shifts (id bigint primary key, hall bigint not null, starts bigint not null, ends bigint, unique (hall, starts), constraint ends_after_start check (starts < ends), constraint hall_one_early check (hall <> 1 or starts < 4))",
   "create table places (id bigint primary key, hall bigint not null, \"row\" bigint, seat bigint not null, ticket bigint, code bigint unique, unique (hall, \"row\", seat), unique (seat, ticket))",
   "create table booths (hall bigint not null, number bigint not null, size bigint not null, code bigint, primary key (hall, number), unique (size, code))"]
 
@@ -1229,14 +1241,18 @@ def genPlace (id: Nat): {State Nat} Place := {
 def genBooth (): {State Nat} Booth :=
   { hall = small 3, number = small 3, size = small 3, code = perhaps (() => small 4) }
 
---| A house its tables allow: each drawn row is kept if it clashes with
---| none before it.
+def genShift (id: Nat): {State Nat} Shift := { id, hall = small 3, starts = small 6, ends = perhaps (() => small 8) }
+
+--| A house its tables allow: each drawn row is kept if it breaks no rule and
+--| clashes with none before it.
 def genHouse (): {State Nat} House :=
   let places := (1 ..= Random.drawBelow 9).map genPlace
   let booths := (1 ..= Random.drawBelow 8).map (_ => genBooth ())
-  let start: House := { places = [], booths = [] }
+  let shifts := (1 ..= Random.drawBelow 9).map genShift
+  let start: House := { places = [], booths = [], shifts = [] }
   let seated := places.foldLeft start (house place => (Places.table.insert place).leaves house)
-  booths.foldLeft seated (house booth => (Booths.table.insert booth).leaves house)
+  let open := booths.foldLeft seated (house booth => (Booths.table.insert booth).leaves house)
+  shifts.foldLeft open (house shift => (Shifts.table.insert shift).leaves house)
 
 def placeCondition: (depth: Nat) → {State Nat} Sql.Condition Place
   | Zero =>
@@ -1273,6 +1289,26 @@ def boothCondition: (depth: Nat) → {State Nat} Sql.Condition Booth
       | 3 => (boothCondition depth).or (boothCondition depth)
       | _ => boothCondition depth
 
+def shiftCondition: (depth: Nat) → {State Nat} Sql.Condition Shift
+  | Zero =>
+    (match Random.drawBelow 6 with
+      | 0 | 1 => (Sql.is (small 8)).on .id
+      | 2 => (Sql.is (small 3)).on .hall
+      | 3 => (Sql.atLeast (small 6)).on .starts
+      | 4 => Sql.isNull.on .ends
+      | _ => (Sql.atMost (Some (small 8))).on .ends)
+  | Succ depth =>
+    match Random.drawBelow 5 with
+      | 0 => (shiftCondition depth).not
+      | 1 | 2 => (shiftCondition depth).and (shiftCondition depth)
+      | 3 => (shiftCondition depth).or (shiftCondition depth)
+      | _ => shiftCondition depth
+
+def genShiftChange (): {State Nat} Sql.Change Shift := match Random.drawBelow 6 with
+  | 0 => Sql.to .hall (small 3)
+  | 1 | 2 | 3 => Sql.to .starts (small 6)
+  | _ => Sql.to .ends (perhaps (() => small 8))
+
 def genPlaceChange (): {State Nat} Sql.Change Place := match Random.drawBelow 11 with
   | 0 => Sql.to .id (small 9)
   | 1 | 2 => Sql.to .hall (small 3)
@@ -1292,7 +1328,12 @@ def genBoothChange (): {State Nat} Sql.Change Booth := match Random.drawBelow 4 
 def genHouseWrite (): {State Nat} (Text, Sql.Write House) :=
   let depth := Random.drawBelow 3
   let many := small 3
-  match Random.drawBelow 10 with
+  match Random.drawBelow 16 with
+    | 10 => ("insert a shift", Shifts.table.insert (genShift (small 9)))
+    | 11 => ("change a shift", Shifts.table.change (genShift (small 9)))
+    | 12 => ("change a shift that must be there", Shifts.table.changeExisting (genShift (small 9)))
+    | 13 => ("set shifts, one at least", Shifts.table.setExistingThat [genShiftChange ()] (shiftCondition depth))
+    | 14 | 15 => ("set shifts", Shifts.table.setThat ((1 ..= many).map (_ => genShiftChange ())) (shiftCondition depth))
     | 0 => ("change a place", Places.table.change (genPlace (small 9)))
     | 1 => ("insert a place", Places.table.insert (genPlace (small 9)))
     | 2 | 3 | 4 =>
@@ -1349,14 +1390,24 @@ def Run.readAll (run: Run) (list: List Case): {Net, Clock, IO} Run := list.foldL
 
 --| A write's steps, in order, inside a transaction: a step refused by
 --| the rows it returns throws its clash, which takes the earlier steps
---| back, as `Sql.Write` requires of whoever runs it.
-def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
+--| back, as `Sql.Write` requires of whoever runs it. A `judged` step's rows
+--| go to the next of `judges`.
+def performSteps (judges: List Sql.Judge): (steps: List Sql.Step) → {Postgres.Asking, Throw Sql.Clash} ()
   | [] => ()
   | [step, ..rest] =>
     let answer := Postgres.Asking.ask (send step.statement)
     match step.clash answer with
       | Some clash => Throw.throw clash
-      | None => performSteps rest
+      | None =>
+        if !step.judged then performSteps judges rest
+        else
+          match judges with
+            | [] => Throw.throw (Sql.Clash.NotMade "nothing to judge the rows with")
+            | [judge, ..later] =>
+              match judge.verdict answer with
+                | Ok None => performSteps later rest
+                | Ok (Some clash) => Throw.throw clash
+                | Err why => Throw.throw (Sql.Clash.NotMade why.describe)
 
 --| Empties a model's tables and stores its rows with the library's own
 --| inserts.
@@ -1405,6 +1456,7 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
   | Sql.Clash.IsMade _ _ => False
   | Sql.Clash.NotMade _ => False
   | Sql.Clash.NoSuchRow _ => False
+  | Sql.Clash.CheckFails _ _ => False
 
 --| Sends a write as one transaction, or nothing when the write says it is
 --| refused before sending, and compares how it ended, and the tables
@@ -1415,7 +1467,7 @@ def Run.writeOn (run: Run) (fill: Run → db → {Net, Clock, IO} Run) (holds: R
     {Net, Clock, IO} Run :=
   let (ended, after) := match write.refused with
     | Some clash => (Declined clash, run.connection)
-    | None => run.connection.transaction (tries := 3) (() => performSteps write.steps)
+    | None => run.connection.transaction (tries := 3) (() => performSteps write.judges write.steps)
   let model := write.apply state
   let modelSays := match model with
     | Ok _ => "saved"
@@ -1466,14 +1518,16 @@ def Run.diary (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
     done
 
 def Run.fillHouse (run: Run) (state: House): {Net, Clock, IO} Run :=
-  run.store "truncate places, booths"
+  run.store "truncate places, booths, shifts"
     (state.places.flatMap (row => (Places.table.insert row).steps)
-      ++ state.booths.flatMap (row => (Booths.table.insert row).steps))
+      ++ state.booths.flatMap (row => (Booths.table.insert row).steps)
+      ++ state.shifts.flatMap (row => (Shifts.table.insert row).steps))
     "${state}"
 
 def Run.holdsHouse (run: Run) (name: Text) (state: House): {Net, Clock, IO} Run := run.readAll [
   ofQuery "places after ${name}" state Places.table.all,
-  ofQuery "booths after ${name}" state Booths.table.all
+  ofQuery "booths after ${name}" state Booths.table.all,
+  ofQuery "shifts after ${name}" state Shifts.table.all
 ]
 
 --| Generated houses, `count` of them, with ten writes each.
@@ -1555,7 +1609,7 @@ def performAdd (add: Sql.Add Ledger): {Postgres.Asking, Throw Sql.Clash} Option 
             match add.unfit key with
               | Some clash => Throw.throw clash
               | None =>
-                performSteps (more ++ add.rest key)
+                performSteps (add.restJudges key) (more ++ add.rest key)
                 Some key
           | _ => None
 

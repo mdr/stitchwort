@@ -690,6 +690,29 @@ fn a_parameter_a_decided_hypothesis_gives_is_taken_from_it() {
     assert!(log[0].tried <= 3, "{:?}", log[0]);
 }
 
+/// SW-8424: a parameter that a hypothesis says is in a computed list is
+/// taken from one of its elements, also one after the first.
+#[test]
+fn a_parameter_in_a_computed_list_is_taken_from_it() {
+    let (notes, log) = search("reject/counterexample-taken-from-a-list.sw", true);
+    let all: Vec<Vec<&str>> = log.iter().map(found).collect();
+    assert_eq!(notes.len(), log.len(), "{log:?}");
+    assert_eq!(
+        all,
+        [
+            vec![
+                "jobs = [{ id = 0, done = False, after = 1 }]",
+                "id = 0",
+                "job = { id = 0, done = False, after = 1 }"
+            ],
+            vec!["xs = [1]", "n = 701"],
+            vec!["n = 2", "m = 901", "k = 901"],
+            vec!["xs = [0, 0, 0]", "n = 501"],
+        ],
+        "{log:?}"
+    );
+}
+
 /// SW-7915: where the side a parameter would be taken from gives no answer,
 /// the parameter is made and compared instead, and what that finds is still
 /// found. A definition by well-founded recursion computes only with proofs

@@ -38,7 +38,7 @@ use stitchwort_core::ProofMark;
 
 use crate::check::quote_internal;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{eval, force, quote_at_most};
+use stitchwort_core::value::{apply, eval, expand_step, force, quote_at_most};
 use stitchwort_core::{BigUint, DefId, Icit, Limits, Name, ResourceError, Sort, Term, Value};
 
 use crate::check::{Ctx, builtin_data, builtin_def};
@@ -308,6 +308,10 @@ struct Derived {
     /// Those binders.
     binders: Vec<Binder>,
     pattern: Pattern,
+    /// For a hypothesis `C x y ∈ xs`: `xs`, as a function of the same
+    /// binders. `left` then takes one more argument, an element of `xs`,
+    /// and which one is an input of its own ([`Checker::choices`]).
+    among: Option<Term>,
 }
 
 /// A binder of the statement that the checker's context has.
@@ -381,6 +385,13 @@ impl Checker {
     /// checked instead.
     fn takes_by_choice(&self) -> bool {
         self.derived.iter().any(|d| d.decided)
+    }
+
+    /// How many numbers each input ends with, after the parameters made:
+    /// one for each derived hypothesis about an element of a list, saying
+    /// which element, counted round the list.
+    fn choices(&self) -> usize {
+        self.derived.iter().filter(|d| d.among.is_some()).count()
     }
 
     /// Makes every parameter it can as an input, taking from a hypothesis
@@ -701,7 +712,9 @@ impl Elaborator {
                 })
                 .map_err(failed)?;
                 let decided = decision.is_some();
-                let taking = derivation(&prop, &binders, &derived, decided);
+                let taking = derivation(&prop, &binders, &derived, decided, None)
+                    .map(|(left, pattern)| (left, pattern, None))
+                    .or_else(|| element_derivation(g, &prop, &binders, &derived, decided));
                 let step = match decision {
                     Some(decision) => Step::Hypothesis {
                         index,
@@ -719,13 +732,14 @@ impl Elaborator {
                         return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
                     }
                 };
-                if let Some((left, pattern)) = taking {
+                if let Some((left, pattern, among)) = taking {
                     derived.push(Derived {
                         decided,
                         index,
                         left,
                         binders: binders.clone(),
                         pattern,
+                        among,
                     });
                 }
                 shown_hypotheses.push(if erased.len() == written_binders.len() {
@@ -845,6 +859,13 @@ impl Elaborator {
                         return false;
                     }
                 }
+            }
+            // Which element of its list each membership takes.
+            if checker.choices() > 0 {
+                let nat = g.env.registry().data(Builtin::Nat);
+                let nat = nat.and_then(|nat| inputs.plan(&Value::Data(nat, Vec::new().into())));
+                let Some(nat) = nat else { return false };
+                plans.extend(std::iter::repeat_n(nat, checker.choices()));
             }
             // For their sizes; a type with no inputs counts as size 0.
             for (p, (_, ty)) in checker.params.iter().enumerate() {
@@ -1184,25 +1205,38 @@ impl Elaborator {
         for (drawn, &p) in input.iter().zip(&checker.generated) {
             full[p] = Some(drawn.clone());
         }
+        let mut choices = input[checker.generated.len()..].iter();
         for derived in &checker.derived {
+            let choice = derived.among.as_ref().and_then(|_| choices.next());
             // A binder with no value yet is one the left side doesn't
             // mention: a parameter this or a later hypothesis gives, or a
             // proof, which nothing computes on.
-            let call = derived.binders.iter().fold(derived.left.clone(), |f, b| {
-                let argument = match b {
-                    Binder::Data(p) => full[*p].clone().unwrap_or(Term::Refl),
-                    Binder::Proof => Term::Refl,
-                };
-                Term::app(f, argument)
-            });
+            let applied = |f: &Term| {
+                derived.binders.iter().fold(f.clone(), |f, b| {
+                    let argument = match b {
+                        Binder::Data(p) => full[*p].clone().unwrap_or(Term::Refl),
+                        Binder::Proof => Term::Refl,
+                    };
+                    Term::app(f, argument)
+                })
+            };
+            let call = applied(&derived.left);
+            let among = derived.among.as_ref().map(applied);
             let _op = g.machine.budget.operation(Limits {
                 work: REFERENCE_STEPS,
                 ..self.options.limits
             });
             let counted = g.machine.budget.count_number_words(true);
             let mut run = || {
-                eval(g, &[], &call)
-                    .and_then(|value| pattern_match(g, &derived.pattern, value, &mut full))
+                let mut value = eval(g, &[], &call)?;
+                if let (Some(among), Some(Term::Nat(choice))) = (&among, choice) {
+                    value = match element(g, eval(g, &[], among)?, choice)? {
+                        Element::At(element) => apply(g, value, element)?,
+                        Element::Empty => return Ok(Some(false)),
+                        Element::Unknown => return Ok(None),
+                    };
+                }
+                pattern_match(g, &derived.pattern, value, &mut full)
             };
             let matched = match run() {
                 // A definition by well-founded recursion computes only with
@@ -1501,12 +1535,14 @@ const MAX_CONSTANT_DEFS: usize = 64;
 /// with, isn't one this can give. If the hypothesis is `decided`, such a
 /// parameter, and any other part of the side, matches anything, as the
 /// decision is still run, and the pattern gives at least one parameter;
-/// else the pattern must be the whole side.
+/// else the pattern must be the whole side. Nor can this give a parameter
+/// that `list`, under all the binders but the last, mentions.
 fn derivation(
     prop: &Term,
     binders: &[Binder],
     earlier: &[Derived],
     decided: bool,
+    list: Option<&Term>,
 ) -> Option<(Term, Pattern)> {
     let Term::Eq(_, left, right) = prop.strip_loc() else {
         return None;
@@ -1518,6 +1554,7 @@ fn derivation(
             let mut bound = Vec::new();
             let free = |p: usize, level: usize| {
                 !computed.mentions(depth - 1 - level)
+                    && !list.is_some_and(|list| list.mentions(depth - 2 - level))
                     && !earlier.iter().any(|d| {
                         let mut given = Vec::new();
                         d.pattern.parameters(&mut given);
@@ -1531,16 +1568,101 @@ fn derivation(
             if decided && (bound.is_empty() || clashes(&pattern, computed)) {
                 return None;
             }
-            let computed = (0..depth).fold((**computed).clone(), |body, _| {
-                Term::Lam(
-                    "_".into(),
-                    Icit::Explicit,
-                    Rc::new(body),
-                    ProofMark::Unknown,
-                )
-            });
-            Some((computed, pattern))
+            Some((under(depth, computed), pattern))
         })
+}
+
+/// `term` under `depth` lambdas.
+fn under(depth: usize, term: &Term) -> Term {
+    (0..depth).fold(term.clone(), |body, _| {
+        Term::Lam(
+            "_".into(),
+            Icit::Explicit,
+            Rc::new(body),
+            ProofMark::Unknown,
+        )
+    })
+}
+
+/// What `x ∈ xs` computes to for a list not known: `List.Any (y => y = x)
+/// xs`. By its full name, which is its identity.
+const LIST_ANY: &str = "Std.List.Any";
+
+/// [`derivation`] for a hypothesis `List.Any (y => e = C x) xs` (`C x ∈ xs`
+/// is `e = y`): `e` as a function of the binders and an element `y`, the
+/// pattern, and `xs` as a function of the binders. A parameter made at
+/// random is almost never in a list that a query or a filter gave, where
+/// one taken from it always is.
+///
+/// Only where `xs` is computed. A parameter itself, or a field of one, is a
+/// list the search makes, small enough at first for its elements to be made
+/// too, and the fast runtime can then run it.
+fn element_derivation(
+    g: &stitchwort_core::Ev,
+    prop: &Term,
+    binders: &[Binder],
+    earlier: &[Derived],
+    decided: bool,
+) -> Option<(Term, Pattern, Option<Term>)> {
+    let Term::App(any, list, Icit::Explicit) = prop.strip_loc() else {
+        return None;
+    };
+    let Term::App(head, test, Icit::Explicit) = any.strip_loc() else {
+        return None;
+    };
+    let mut head = head.strip_loc();
+    while let Term::App(f, _, Icit::Implicit) = head {
+        head = f.strip_loc();
+    }
+    let Term::Def(id) = head else { return None };
+    let Term::Lam(_, _, holds, _) = test.strip_loc() else {
+        return None;
+    };
+    let computed = list.subterms().any(|(t, _)| matches!(t, Term::Def(_)));
+    if &**g.def(*id).path() != LIST_ANY || !computed {
+        return None;
+    }
+    let mut inside = binders.to_vec();
+    // The element: like a proof, no parameter to give.
+    inside.push(Binder::Proof);
+    let (left, pattern) = derivation(holds, &inside, earlier, decided, Some(list))?;
+    Some((left, pattern, Some(under(binders.len(), list))))
+}
+
+/// An element of a list.
+enum Element {
+    At(Value),
+    /// The list has none.
+    Empty,
+    /// The list doesn't compute to one.
+    Unknown,
+}
+
+/// Element `choice` of the list `list`, counted round it, so that every
+/// number is an element.
+fn element(
+    g: &stitchwort_core::Ev,
+    list: Value,
+    choice: &BigUint,
+) -> Result<Element, ResourceError> {
+    let mut elements = Vec::new();
+    let mut rest = list;
+    loop {
+        match expand_step(g, force(g, rest)?) {
+            Value::Ctor(_, 1, parts) if parts.len() == 2 => {
+                elements.push(parts[0].clone());
+                rest = parts[1].clone();
+            }
+            Value::Ctor(_, 0, parts) if parts.is_empty() => break,
+            _ => return Ok(Element::Unknown),
+        }
+    }
+    if elements.is_empty() {
+        return Ok(Element::Empty);
+    }
+    let at = choice % BigUint::from(elements.len());
+    let at = usize::try_from(at).expect("less than the list's length");
+    Ok(Element::At(elements.swap_remove(at)))
 }
 
 /// Whether `term`'s own constructors rule out `pattern`.
@@ -1568,16 +1690,24 @@ fn clashes(pattern: &Pattern, term: &Term) -> bool {
 }
 
 impl Derived {
-    /// Whether `left` uses the binder at `level`.
+    /// Whether `left`, or the list, uses the binder at `level`.
     fn computes_with(&self, level: usize) -> bool {
-        let mut body = &self.left;
-        for _ in &self.binders {
-            let Term::Lam(_, _, inner, _) = body else {
-                return true;
-            };
-            body = inner;
+        let depth = self.binders.len();
+        // Whether `f`, a function of the binders and `more` arguments, does.
+        let uses = |f: &Term, more: usize| {
+            let mut body = f;
+            for _ in 0..depth + more {
+                let Term::Lam(_, _, inner, _) = body else {
+                    return true;
+                };
+                body = inner;
+            }
+            level < depth && body.mentions(depth + more - 1 - level)
+        };
+        match &self.among {
+            Some(list) => uses(list, 0) || uses(&self.left, 1),
+            None => uses(&self.left, 0),
         }
-        level < self.binders.len() && body.mentions(self.binders.len() - 1 - level)
     }
 }
 

@@ -1702,6 +1702,13 @@ fn capture_kind(draft: &Draft, l: usize) -> Icit {
     }
 }
 
+/// Whether `path` is the full name of a `match` lifted out of a definition.
+pub(crate) fn is_match(path: &str) -> bool {
+    path.rsplit('.')
+        .next()
+        .is_some_and(|last| last.starts_with("%match"))
+}
+
 /// How a draft is named in a message: "this `match`", or "`go`".
 fn described(draft: &Draft) -> String {
     match &draft.local {
@@ -2648,11 +2655,6 @@ impl Elaborator {
     /// of a theorem other than `owner`.
     fn is_reusable_match(&self, id: DefId, owner: &str) -> bool {
         let def = self.kernel.def(id);
-        let is_match = |key: &str| {
-            key.rsplit('.')
-                .next()
-                .is_some_and(|l| l.starts_with("%match"))
-        };
         if def.state() != State::Final || !is_match(def.path()) {
             return false;
         }

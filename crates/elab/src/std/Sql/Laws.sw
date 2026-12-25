@@ -352,7 +352,10 @@ theorem Sql.Table.setSaved ∀ (table: Sql.Table db row) (state after: db)
     (saved: (table.setThat changes condition).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
       ∧ table.sound after = True :=
-  match fit: table.setRefusal changes with | None => table.settleSaved state after _ saved
+  match fit: table.setRefusal changes with
+    | None =>
+      match kept: table.setBreaks changes condition (table.rows state) with
+        | None => table.settleSaved state after _ saved
 
 --| A `change` that was saved replaces the row with that key, leaves the
 --| others and every other table, and the table's keys are still distinct.
@@ -447,8 +450,10 @@ theorem Sql.Table.insertSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     table.settle state [new, ..table.rows state] = Err (Taken name) :=
   match made: table.made with
     | None =>
-      match fit: table.columns.find (field => !(field.fits new)) with
-        | None => refused
+      match kept: table.checks.find (check => !(check.holds new)) with
+        | None =>
+          match fit: table.columns.find (field => !(field.fits new)) with
+            | None => refused
 
 --| A change refused as `Taken` was refused by the table's constraints on
 --| the rows as changed, not before sending.
@@ -457,13 +462,17 @@ theorem Sql.Table.changeSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r)) = Err (Taken name) :=
   match made: table.made with
     | None =>
-      (match fit: table.columns.find (field => !(field.fits new)) with
-        | None => refused)
+      (match kept: table.checks.find (check => !(check.holds new)) with
+        | None =>
+          match fit: table.columns.find (field => !(field.fits new)) with
+            | None => refused)
     | Some column =>
       match inKey: table.key.columns.contains column.name with
         | True =>
-          match fit: table.columns.find (field => !(field.fits new)) with
-            | None => refused
+          match kept: table.checks.find (check => !(check.holds new)) with
+            | None =>
+              match fit: table.columns.find (field => !(field.fits new)) with
+                | None => refused
 
 --| An insert into a table whose keys were distinct is refused as `Taken`
 --| only for its stated cause: a row already there shares the new row's
@@ -873,7 +882,10 @@ theorem Sql.Table.setIntact ∀ (table: Sql.Table db row) (state after: db)
     (saved: (table.setThat changes condition).apply state = Ok after) (referrer: Sql.Referrer db)
     (listed: referrer ∈ table.referredBy):
     referrer.intact after = True :=
-  match fit: table.setRefusal changes with | None => table.settleIntact state after _ saved referrer listed
+  match fit: table.setRefusal changes with
+    | None =>
+      match kept: table.setBreaks changes condition (table.rows state) with
+        | None => table.settleIntact state after _ saved referrer listed
 
 --| A saved `change` leaves every reference to the table whole. The new row
 --| has the old one's key, but a link may point at another unique column,

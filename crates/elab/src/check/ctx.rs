@@ -195,6 +195,7 @@ impl<'e> Ctx<'e> {
         Saved {
             context,
             span: self.span,
+            written_expected: self.e.decl.written_expected.borrow().clone(),
         }
     }
 

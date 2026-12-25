@@ -1,7 +1,7 @@
 import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
 import Postgres.Verdict (Conflict, Clash, Stays)
-import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
+import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed, CheckFails)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
@@ -612,6 +612,53 @@ test "Sql.overPostgres: a write of several steps outside a transaction is one of
     ]
     (() => Sql.Tests.how Sql.Tests.twoSteps.save)
     == ("refused: Taken \"seats\"", [])
+
+--| A write that has the program judge the rows it read: a guest among them
+--| refuses it. `judges` is how, which a write that asks has to say.
+def Sql.Tests.judging (judges: List Sql.Judge): Sql.Write () := {
+  steps = [
+    { statement = Sql.Tests.plain "select who from seats", judged = True },
+    { statement = Sql.Tests.plain "update seats set who = 'ada'" }
+  ],
+  apply = Ok,
+  does = state => state,
+  saves = Sql.Tests.kept,
+  judges
+}
+
+def Sql.Tests.noGuest: Sql.Judge :=
+  { of = heading rows => Ok (if [Some "guest"] ∈ rows then Some (CheckFails "seats" "no_guest") else None) }
+
+def Sql.Tests.judgedRead (rows: List Text): Net.Exchange :=
+  Postgres.Tests.hears ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "select who from seats"] [
+    Postgres.Tests.did "BEGIN",
+    Postgres.Tests.did "SAVEPOINT",
+    Postgres.Tests.gave rows,
+    Postgres.Tests.ready InTransaction
+  ]
+
+test "Sql.overPostgres: the program judges the rows a write would change before it writes" :=
+  Sql.Tests.talk 3 [Sql.Tests.judgedRead ["ada", "guest"], Sql.Tests.declined, Postgres.Tests.goodbye] (() =>
+    Sql.Tests.how (Sql.Tests.judging [Sql.Tests.noGuest]).save)
+    == ("refused: CheckFails \"seats\" \"no_guest\"", [])
+    ∧ Sql.Tests.talk 3
+      [
+        Sql.Tests.judgedRead ["ada"],
+        Postgres.Tests.hears ["update seats set who = 'ada'"] [
+          Postgres.Tests.did "UPDATE 1",
+          Postgres.Tests.ready InTransaction
+        ],
+        Sql.Tests.committed,
+        Postgres.Tests.goodbye
+      ]
+      (() => Sql.Tests.how (Sql.Tests.judging [Sql.Tests.noGuest]).save)
+      == ("saved", [])
+
+test "Sql.overPostgres: a write that asks for rows to judge and doesn't say how is not sent on" :=
+  Sql.Tests.talk 3 [Sql.Tests.judgedRead ["ada"], Sql.Tests.rolledBack, Postgres.Tests.goodbye] (() =>
+    Sql.Tests.trying (() => Sql.Tests.how (Sql.Tests.judging []).save))
+    |> .fst
+    |> .contains "a write asks for rows to judge and doesn't say how"
 
 test "Sql.overPostgres: a write refused before anything is sent sends nothing" :=
   Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>

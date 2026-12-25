@@ -5970,6 +5970,12 @@ fn is_recursive(data: &stitchwort_core::globals::Data) -> bool {
     })
 }
 
+/// What the stuck call `value` (forced and unfolded) waits for, for a message
+/// ([`blocker`]).
+pub(crate) fn waits_for(cx: &Ctx, value: &Value) -> Result<Option<Value>> {
+    Ok(blocker(cx, value, true)?.map(|(on, ..)| on))
+}
+
 /// What the stuck call `value` (forced) waits for: the value its case tree
 /// tests where it can't take a step, as the call's arguments hold it (a
 /// folded call is kept as the call, for display), with its type, and for a

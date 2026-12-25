@@ -2346,7 +2346,7 @@ impl crate::queue::Check for WaitingMatch {
         let result = generalised_now(
             cx,
             self.columns.clone(),
-            exprs,
+            exprs.clone(),
             &self.alts,
             &self.absurd,
             self.span,
@@ -2355,6 +2355,7 @@ impl crate::queue::Check for WaitingMatch {
             base,
             Box::new(read),
         );
+        let result = result.map_err(|e| near::explained_waiting(cx, self, &exprs, &goal, mark, e));
         cx.reset(mark);
         Ok(crate::queue::Resumed::Done(result?))
     }

@@ -1,0 +1,95 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.id …`
+    ╭─[ reject/counterexample-taken-from-a-list.sw:10:69 ]
+    │
+ 10 │ def waitingFor (id: Nat) (jobs: List Job): List Job := jobs.filter (job => job.id == id)
+    │                                                                     ─────────┬─────────  
+    │                                                                              ╰─────────── write `.id`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out, except that `.f` alone is the function `T.f` itself, a convertible but different term, so the declaration's hash may change; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-list.sw:12:106 ]
+    │
+ 12 │ theorem element ∀ (jobs: List Job) (id: Nat) (job: Job) (h: job ∈ waitingFor id jobs): job.after = id := byComputing
+    │                                                                                                          ─────┬─────  
+    │                                                                                                               ╰─────── `job.after` and `id` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           jobs = [{ id = 0, done = False, after = 1 }]
+    │           id = 0
+    │           job = { id = 0, done = False, after = 1 }
+    │         `job ∈ waitingFor id jobs` holds
+    │         `job.after = id` is false at those values:
+    │           left:  1
+    │           right: 0
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-list.sw:16:86 ]
+    │
+ 16 │ theorem partOfAnElement ∀ (xs: List Nat) (n: Nat) (h: Some n ∈ large xs): n = 700 := byComputing
+    │                                                                                      ─────┬─────  
+    │                                                                                           ╰─────── `n` and `700` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [1]
+    │           n = 701
+    │         `Some n ∈ large xs` holds
+    │         `n = 700` is false at those values:
+    │           left:  701
+    │           right: 700
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[L-RANGE] Hint: write `List.range 900 (900 + n)` as the range `900 ..< 900 + n`
+    ╭─[ reject/counterexample-taken-from-a-list.sw:18:32 ]
+    │
+ 18 │ def upTo (n: Nat): List Nat := List.range 900 (900 + n)
+    │                                ───────────┬───────────  
+    │                                           ╰───────────── write `900 ..< 900 + n`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-list.sw:20:86 ]
+    │
+ 20 │ theorem twoInTurn ∀ (n m k: Nat) (h: m ∈ upTo n) (i: k ∈ upTo (m - 899)): k = 900 := byComputing
+    │                                                                                      ─────┬─────  
+    │                                                                                           ╰─────── `k` and `900` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 2
+    │           m = 901
+    │           k = 901
+    │         `m ∈ upTo n` holds
+    │         `k ∈ upTo (m - 899)` holds
+    │         `k = 900` is false at those values:
+    │           left:  901
+    │           right: 900
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-list.sw:26:81 ]
+    │
+ 26 │ theorem laterElement ∀ (xs: List Nat) (n: Nat) (h: n ∈ longOnly xs): n = 500 := byComputing
+    │                                                                                 ─────┬─────  
+    │                                                                                      ╰─────── `n` and `500` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0, 0, 0]
+    │           n = 501
+    │         `n ∈ longOnly xs` holds
+    │         `n = 500` is false at those values:
+    │           left:  501
+    │           right: 500
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

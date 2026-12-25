@@ -1,0 +1,247 @@
+import Sql.Pieces (Last)
+
+--| The row that a read by one column found is the table's, and has that value.
+theorem Sql.Table.firstWhereIs ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k] [auto same: DecEq row] (table: Sql.Table db row)
+    (of: FieldOf row k) (x: k) (way: Sql.Way) (state: db) (r: row)
+    (found: (table.all |> .whereIs of x).first.means way state = Some r):
+    r ∈ table.rows state ∧ of.get r = x :=
+  let (there, isIt) :=
+    table.all.whereSound ((Sql.is x).on of) state r (Sql.Query.firstFrom (table.all |> .whereIs of x) way state r found)
+  (there, Sql.isSound of x r isIt)
+
+--| Sql.Table.Each row that a read by one column found is the table's, and has that value.
+theorem Sql.Table.readWhereIs ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k] [auto same: DecEq row] (table: Sql.Table db row)
+    (of: FieldOf row k) (x: k) (way: Sql.Way) (state: db) (r: row)
+    (found: r ∈ (table.all |> .whereIs of x).reading.means way state):
+    r ∈ table.rows state ∧ of.get r = x :=
+  let query := table.all |> .whereIs of x
+  let among := query.allowedFrom state _ (query.fetchAllowed way state) r found
+  let (there, isIt) := table.all.whereSound ((Sql.is x).on of) state r among
+  (there, Sql.isSound of x r isIt)
+
+--| What holds of a table that numbers its rows, found by computing.
+type Sql.Table.Numbers (db: Type) (row: Type) (made: Option (Sql.Column row Nat)) (column: Sql.Column row Nat) (read: row → Nat → Nat)
+    (twice: db → List row → List row → db) (once: db → List row → List row → db) (again: db → db): Prop = {
+  declared: made = Some column,
+  readsBack: ∀ (r: row) (key: Nat) => read r key = key,
+  replaces: ∀ (state: db) (old new: List row) => twice state old new = once state old new,
+  same: ∀ (state: db) => again state = state
+}
+
+instance Sql.Table.decNumbers [column: Sql.Column row Nat] [put: db → List row → List row → db]:
+    Decidable (Sql.Table.Numbers db row (Some column) column (r key => key) put put (state => state)) := {
+  holds = True,
+  sound = yes => {
+    declared = byComputing,
+    readsBack = r key => byComputing,
+    replaces = state old new => byComputing,
+    same = state => byComputing
+  },
+  complete = given => byComputing
+}
+
+--| `Sql.Table.Numbers` of a table and the field that is its number.
+def Sql.Table.Numbered (table: Sql.Table db row) (of: FieldOf row Nat): Prop :=
+  Sql.Table.Numbers db row table.made (Sql.column of) (r key => of.get (of.put r key))
+    (state old new => table.put (table.put state old) new)
+    (state old new => table.put state new)
+    (state => table.put state (table.rows state))
+
+--| A loop that adds a row for each of `xs`, and what it then did to the table.
+theorem Sql.Table.forEachAdded ∀ [rule: db → Prop] [ends: db → Result (Result a e) Text → Prop] [closed: Sql.Closed]
+    [start: db] (table: Sql.Table db row) (of: FieldOf row Nat) (make: x → Nat → row)
+    [auto facts: Sql.Table.Numbered table of]
+    (step: x → {Sql db, Fail, Throw e} ())
+    (each: ∀ (one: x) (now: db) (way: Sql.Way) (rest: () → {Sql db, Fail, Throw e} a) => (∀ (key: Nat) (after: db) =>
+      (table.add (make one)).onModel way now = Ok (key, after) → Sql.Within rule ends closed start after way.next rest)
+      → Sql.Within rule ends closed start now way (() => rest (step one)))
+    (xs: List x) (now: db) (way: Sql.Way) (next: () → {Sql db, Fail, Throw e} a)
+    (saved: ∀ (keys: List Nat) (after: db) (later: Sql.Way) =>
+      Sql.Table.AddedEach db row x table (Sql.column of) make xs now after keys
+      → Sql.Within rule ends closed start after later next):
+    Sql.Within rule ends closed start now way (() => next (xs.forEach step)) :=
+  Sql.Within.forEachAdds
+    (one => table.add (make one))
+    step
+    (one now way rest goes =>
+      each one now way rest (key after ran => goes key after (Sql.Add.onModelSaved _ way now after key ran)))
+    xs
+    now
+    way
+    next
+    (keys after later allowed =>
+      saved keys after later
+        (table.addEachSaved (Sql.column of) make facts.declared facts.readsBack facts.replaces facts.same xs now after
+          keys
+          allowed))
+
+--| New rows that all count are counted with those that did.
+theorem Sql.Table.addedCount ∀ (counts: row → Bool) (new: x → Nat → row) (xs: List x) (keys: List Nat) (rows: List row)
+    (many: keys.length = xs.length)
+    (each: ∀ (one: x) (key: Nat) => counts (new one key) = True):
+    (((xs.zipWith keys new).reverseOnto rows).filter counts).length = xs.length + (rows.filter counts).length :=
+  match xs, keys with
+    | [], _ => byComputing
+    | [one, ..others], [key, ..later] =>
+      rewrite Sql.Table.addedCount counts new others later [new one key, ..rows] (Nat.succInjective many) each, each one key then
+        arithmetic
+
+--| New rows none of which counts leave those that do as they were.
+theorem Sql.Table.addedOthers ∀ (counts: row → Bool) (new: x → Nat → row) (xs: List x) (keys: List Nat) (rows: List row)
+    (none: ∀ (one: x) (key: Nat) => counts (new one key) = False):
+    ((xs.zipWith keys new).reverseOnto rows).filter counts = rows.filter counts :=
+  match xs, keys with
+    | [], _ => byComputing
+    | [_, .._], [] => byComputing
+    | [one, ..others], [key, ..later] =>
+      rewrite Sql.Table.addedOthers counts new others later [new one key, ..rows] none, none one key
+
+--| Sql.Table.Each of what was added for has its row, with some number.
+theorem Sql.Table.addedThere ∀ (new: x → Nat → row) (xs: List x) (keys: List Nat) (rows: List row)
+    (many: keys.length = xs.length) (one: x)
+    (member: one ∈ xs):
+    ∃ (key: Nat) => new one key ∈ (xs.zipWith keys new).reverseOnto rows :=
+  match xs, keys with
+    | [first, ..others], [key, ..later] =>
+      match member with
+        | Inl isFirst =>
+          (key, (List.memReverseOnto _ (others.zipWith later new) _).backward (Inr (Inl (rewrite isFirst))))
+        | Inr other => Sql.Table.addedThere new others later [new first key, ..rows] (Nat.succInjective many) one other
+
+--| Leaving rows out leaves no more of a kind.
+theorem Sql.Table.filterFewer ∀ (stays counts: a → Bool) (xs: List a):
+    ((xs.filter stays).filter counts).length ≤ (xs.filter counts).length :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let fewer := Sql.Table.filterFewer stays counts rest
+      match stays x with
+        | True => (match counts x with | True => arithmetic | False => fewer)
+        | False => match counts x with | True => arithmetic | False => fewer
+
+--| The number a saved add made is no earlier row's.
+theorem Sql.Table.addNew ∀ [make: Nat → row] [state after: db] [key: Nat] (table: Sql.Table db row) (of: FieldOf row Nat)
+    [auto facts: Sql.Table.Numbered table of] (saved: (table.add make).Allows state (Ok (key, after))) (r: row)
+    (member: r ∈ table.rows state):
+    of.get r ≠ key :=
+  let made: Sql.Made db row := { table, column = Sql.column of }
+  made.insertNew make state after key (rewrite facts.declared at saved then saved) r member
+
+def Sql.Table.Each (holds: a → Prop): List a → Prop
+  | [] => Unit
+  | [x, ..rest] => holds x ∧ Sql.Table.Each holds rest
+
+theorem Sql.Table.eachOf ∀ (holds: a → Prop) (xs: List a) (all: ∀ (x ∈ xs) => holds x): Sql.Table.Each holds xs := match xs with
+  | [] => byComputing
+  | [x, ..rest] => (all x (Inl byComputing), Sql.Table.eachOf holds rest (y member => all y (Inr member)))
+
+--| What the database promises of a table by itself: its keys are distinct, and
+--| each of its references points at a row.
+def Sql.Table.Enforced (table: Sql.Table db row) (state: db): Prop :=
+  table.uniques.all (.kept (table.rows state)) = True
+    ∧ Sql.Table.Each (reference => (table.rows state).all (reference.present state) = True) table.references
+
+--| What was tested before these rows were saved.
+def Sql.Table.Settled (table: Sql.Table db row) (state: db) (new: List row): Prop :=
+  table.uniques.all (.kept new) = True
+    ∧ Sql.Table.Each (reference => new.all (reference.present (table.put state new)) = True) table.references
+    ∧ Sql.Table.Each (referrer => referrer.intact (table.put state new) = True) table.referredBy
+
+theorem Sql.Table.settled ∀ (table: Sql.Table db row) (state after: db) (new: List row)
+    (saved: table.settle state new = Ok after):
+    after = table.put state new ∧ Sql.Table.Settled table state new :=
+  match taken: table.uniques.find (unique => !(unique.kept new)) with
+    | None =>
+      match missing: table.references.find (reference => !(new.all (reference.present (table.put state new)))) with
+        | None =>
+          match used: table.referredBy.find (referrer => !(referrer.intact (table.put state new))) with
+            | None => (
+              (Result.okInjective saved).flipped,
+              Eq.trans
+                (List.allCong table.uniques (.kept new) (unique => !(!(unique.kept new))) (unique =>
+                  (Bool.notNot (unique.kept new)).flipped))
+                (List.findNoneAll table.uniques (unique => !(unique.kept new)) taken),
+              Sql.Table.eachOf _ _ (reference listed => Bool.notFalse _ (List.findNoneFails table.references _ missing reference listed)),
+              Sql.Table.eachOf _ _ (referrer listed => Bool.notFalse _ (List.findNoneFails table.referredBy _ used referrer listed))
+            )
+
+type Sql.Table.Same (a: Type) (x: a) (y: a): Prop = { is: x = y }
+
+instance Sql.Table.sameField [x: a]: Decidable (Sql.Table.Same a x x) := { holds = True, sound = yes => { is = byComputing }, complete = given => byComputing }
+
+--| A rule that every saved write of the table keeps.
+def Sql.Rule.Kept (table: Sql.Table db row) (rule: db → Prop): Prop :=
+  ∀ (state: db) (new: List row) => rule state → Sql.Table.Settled table state new → rule (table.put state new)
+
+theorem Sql.Rule.settleKeeps ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [new: List row]
+    (kept: Sql.Rule.Kept table rule) (before: rule state)
+    (saved: table.settle state new = Ok after):
+    rule after :=
+  let (is, checked) := Sql.Table.settled table state after new saved
+  rewrite is then kept state new before checked
+
+theorem Sql.Rule.addKeeps ∀ [make: Nat → row] [state after: db] [key: Nat] (rule: db → Prop) (table: Sql.Table db row)
+    (before: rule state)
+    (saved: (table.add make).Allows state (Ok (key, after)))
+    (kept: Sql.Rule.Kept table rule):
+    rule after :=
+  match numbered: table.made with
+    | None => cases
+    | Some column =>
+      let made: Sql.Made db row := { table, column }
+      let does: (made.insert make).apply key state = Ok after := saved.right
+      match declared: table.isMade column.name with
+        | True =>
+          match fit: table.columns.find (field => !(field.fits (made.row make key))) with
+            | None => Sql.Rule.settleKeeps kept before does
+
+theorem Sql.Rule.deleteKeeps ∀ [state after: db] (rule: db → Prop) (table: Sql.Table db row) (of: FieldOf row a)
+    (check: Sql.Test a) (before: rule state)
+    (saved: (table.delete of check).apply state = Ok after)
+    (kept: Sql.Rule.Kept table rule):
+    rule after :=
+  Sql.Rule.settleKeeps kept before saved
+
+theorem Sql.Rule.addEachKeeps ∀ [state after: db] [keys: List Nat] (rule: db → Prop)
+    (table: Sql.Table db row) (make: x → Nat → row) (xs: List x) (before: rule state)
+    (saved: Sql.Add.AllowsAll (xs.map (one => table.add (make one))) state (Ok (keys, after)))
+    (kept: Sql.Rule.Kept table rule):
+    rule after :=
+  match xs with
+    | [] => rewrite saved.right then before
+    | [one, ..others] =>
+      match keys with
+        | [key, ..later] =>
+          let (middle, first, more) := saved
+          Sql.Rule.addEachKeeps rule table make others (Sql.Rule.addKeeps [make := make one] rule table before first kept) more kept
+
+--| The row that a reference points at, of a column that is never null.
+theorem Sql.Table.pointsAt ∀ [auto stored: Sql.Stored a] (link: Sql.Link db from to) (column: FieldOf from a) (key: FieldOf to a)
+    (state: db) (present: (link.rows state).all (link.present state) = True) (r: from)
+    (member: r ∈ link.rows state)
+    [auto isColumn: Sql.Table.Same _ link.column (Sql.field column)]
+    [auto isKey: Sql.Table.Same _ link.key (Sql.field key)]
+    [auto points: (link.column.write r).isNull = False]:
+    ∃ (other ∈ link.targetRows state) => key.get other = column.get r :=
+  let (other, there, together) := link.intactFinds state present r member points
+  let matches: Sql.On.matches { left = Sql.field column, right = Sql.field key } r other = True :=
+    rewrite <- isColumn.is, <- isKey.is then together
+  (other, there, Sql.matchesSound column key r other matches)
+
+theorem Sql.Rule.setKeeps ∀ [state after: db] (rule: db → Prop) (table: Sql.Table db row) (changes: List (Sql.Change row))
+    (of: FieldOf row a) (check: Sql.Test a) (before: rule state)
+    (saved: (table.set changes of check).apply state = Ok after)
+    (kept: Sql.Rule.Kept table rule):
+    rule after :=
+  match fits: table.setRefusal changes with
+    | Some _ => cases
+    | None => Sql.Rule.settleKeeps kept before saved
+
+theorem Sql.Rule.insertKeeps ∀ [state after: db] (rule: db → Prop) (table: Sql.Table db row) (new: row) (before: rule state)
+    (saved: (table.insert new).apply state = Ok after)
+    (kept: Sql.Rule.Kept table rule):
+    rule after :=
+  match fits: table.insertRefusal new with
+    | Some _ => cases
+    | None => Sql.Rule.settleKeeps kept before saved
+

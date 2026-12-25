@@ -131,13 +131,19 @@ def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :
 
 --| A table of any row type as [`Sql.overPostgres`] is given it, to compare
 --| with the schema when the service starts: its name, and its
---| [`Sql.Table.faults`]. Written `Jobs.table.described`, so that tables of
+--| [`Sql.Table.faults`], and the names of its rules ([`Sql.Table.withCheck`]).
+--| Written `Jobs.table.described`, so that tables of
 --| different records can be in one list.
-type Sql.Described = { name: Text, faults: Sql.Schema → List Text }
+type Sql.Described = {
+  name: Text,
+  faults: Sql.Schema → List Text,
+  checks: List Text := []
+}
 
 --| The table, to be compared with a schema: `tables := [Jobs.table.described,
 --| Charges.table.described]`.
-def Sql.Table.described (table: Sql.Table db row): Sql.Described := { name = table.name, faults = table.faults }
+def Sql.Table.described (table: Sql.Table db row): Sql.Described :=
+  { name = table.name, faults = table.faults, checks = table.checks.map .name }
 
 --| The tables of the schema that no table of the list is for, by name.
 def Sql.Schema.unlisted (schema: Sql.Schema) (tables: List Sql.Described): List Text :=

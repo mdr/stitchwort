@@ -1,0 +1,42 @@
+import Std.Json (JNull)
+import Std (Json, List, Option, Result, Text)
+
+type Change (a: Type) = | Keep | Clear | Set (value: a)
+
+def Change.toOption: Change a → Option a := match some | Set value => value
+
+def Change.of: Option a → Change a
+  | None => Clear
+  | Some value => Set value
+
+instance Change.json [auto inner: Json.Codec a]: Json.Codec (Change a) :=
+  Json.Codec.via Change.toOption (value => Ok (Change.of value))
+
+@[json]
+type Patch = { note: Change Text := Keep }
+
+@[json]
+type Plain = { note: Option Text := Some "default" }
+
+@[json]
+type Nested = { note: Option (Option Text) := None }
+
+type Viaj (a: Type) = | KeepJ | ClearJ | SetJ (value: a)
+instance Viaj.json [auto inner: Json.Codec a]: Json.Codec (Viaj a) :=
+  Json.Codec.via (match | SetJ value => Json.encode value | _ => JNull)
+    (match
+      | JNull => Ok ClearJ
+      | json => ((Json.decode json: Result a Json.Error).map SetJ).mapError .message)
+
+@[json]
+type PatchJ = { note: Viaj Text := KeepJ }
+
+test "via an option: left out" := (Json.decodeText "{}": Result Patch Json.Error) == Ok { note = Keep }
+test "via json: left out" := (Json.decodeText "{}": Result PatchJ Json.Error) == Ok { note = KeepJ }
+test "via json: null" := (Json.decodeText "{\"note\":null}": Result PatchJ Json.Error) == Ok { note = ClearJ }
+test "via json: wrong" := (Json.decodeText "{\"note\":3}": Result PatchJ Json.Error) == Ok { note = ClearJ }
+test "an option: left out" := (Json.decodeText "{}": Result Plain Json.Error) == Ok { note = Some "default" }
+test "an option: null" := (Json.decodeText "{\"note\":null}": Result Plain Json.Error) == Ok { note = None }
+test "nested: left out" := (Json.decodeText "{}": Result Nested Json.Error) == Ok { note = None }
+test "nested: null" := (Json.decodeText "{\"note\":null}": Result Nested Json.Error) == Ok { note = Some None }
+test "nested: value" := (Json.decodeText "{\"note\":\"x\"}": Result Nested Json.Error) == Ok { note = Some (Some "x") }

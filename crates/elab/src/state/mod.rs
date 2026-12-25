@@ -46,7 +46,8 @@ pub(crate) use attempt::{Attempt, UntypedParameter};
 pub(crate) use caches::Caches;
 pub(crate) use caches::Mark as CachesMark;
 pub(crate) use decl::{
-    AppExpected, ComputedMatch, Conjunction, ContextMentions, Decl, HolesRetry, RepeatArm, Settled,
+    AppExpected, ComputedMatch, Conjunction, ContextMentions, Decl, HolesRetry, LoggedHole,
+    RepeatArm, Settled,
 };
 pub use journal::JournalStats;
 pub(crate) use journal::{Checkpoint, Journal, Logged, LoggedSet, Logs, Transaction};

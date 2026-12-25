@@ -120,6 +120,22 @@ theorem List.countLeLength ∀ (xs: List a) (p: a → Bool): List.count xs p ≤
 theorem List.lengthFilterLe ∀ (xs: List a) (p: a → Bool): List.length (List.filter xs p) ≤ List.length xs :=
   rewrite List.lengthFilter xs p then List.countLeLength xs p
 
+--| Filtering first leaves no more of a kind: of the elements that pass `q`,
+--| those left by a filter with `p` are at most all of them. So a limit on
+--| how many there are, such as a shop's unpaid orders, still holds when some
+--| of the list is taken out.
+theorem List.lengthFilterFilterLe ∀ (xs: List a) (p q: a → Bool):
+    ((xs.filter p).filter q).length ≤ (xs.filter q).length :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let fewer := List.lengthFilterFilterLe rest p q
+      match kept: p x, asked: q x with
+        | True, True => rewrite asked then arithmetic
+        | True, False => rewrite asked then fewer
+        | False, True => arithmetic
+        | False, False => fewer
+
 --| Changing each element so that it passes a test only if it did before
 --| leaves no more that pass.
 theorem List.lengthFilterMapShrinks ∀ (change: a → a) (passes: a → Bool) (xs: List a)

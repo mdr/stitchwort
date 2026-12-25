@@ -51,9 +51,17 @@ theorem Sql.Made.insertSaved ∀ (made: Sql.Made db row) (make: Nat → row) (st
   let saved: (made.insert make).apply key state = Ok after := allowed.right
   match declared: made.table.isMade made.column.name with
     | True =>
-      match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+      match ever: made.broken make with
         | None =>
-          Both allowed.left (made.table.settleSaved state after [made.row make key, ..made.table.rows state] saved)
+          match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+            | None =>
+              match kept: made.table.broken (made.row make key) with
+                | None =>
+                  Both allowed.left
+                    (made.table.settleSaved state after [made.row make key, ..made.table.rows state] saved)
+                | Some clash =>
+                  match settled: made.table.settle state [made.row make key, ..made.table.rows state] with
+                    | Ok _ => cases
 
 --| After a saved add the table holds the new row and the rows it had.
 theorem Sql.Made.insertRows ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db)

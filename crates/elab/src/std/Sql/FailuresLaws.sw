@@ -274,6 +274,37 @@ theorem Sql.everyMixtureAnswersThroughFailures ∀ (rule: db → Prop) (holds: r
       )
   (ruled, (one member => (answered one member).right))
 
+--| [`Sql.Pieces.Keeps.weaken`] for pieces that may fail: what holds at the
+--| end is weakened by `gives`, and what is asked where a failure ends the
+--| program by `givesFailed`, which is given that the piece gone well is
+--| weakened too.
+theorem Sql.Attempts.Keeps.weaken ∀ [attempts: Sql.Attempts db a] [rule: db → Prop] [strong weak: db → a → Prop]
+    [strongFailed weakFailed: Prop → a → Prop] (kept: attempts.Keeps rule strong strongFailed)
+    (gives: ∀ (left: db) (answer: a) => strong left answer → weak left answer)
+    (givesFailed: ∀ (well weaker: Prop) (answer: a) => (well → weaker)
+      → strongFailed well answer
+      → weakFailed weaker answer):
+    attempts.Keeps rule weak weakFailed :=
+  match attempts with
+    | Last left answer => gives left answer kept
+    | Then left rest =>
+      let (now, later) := kept
+      (now, (now why holds => (later now why holds).weaken gives givesFailed))
+    | OrEnds well answer => givesFailed _ _ answer (.weaken gives givesFailed) kept
+    | OrGoesOn well rest =>
+      let (first, later) := kept
+      (first.weaken gives givesFailed, (now why holds => (later now why holds).weaken gives givesFailed))
+
+--| [`Sql.Pieces.Keeps.keeps`] for a database that may fail: a program that
+--| keeps the rule and a promise about its answer keeps the rule. So a proof
+--| of [`Sql.keepsAnsweringThroughFailures`] with `.keeps` after it is one of
+--| [`Sql.keepsThroughFailures`], which [`Sql.everyMixtureKeepsThroughFailures`]
+--| asks for.
+theorem Sql.Attempts.Keeps.keeps ∀ [rule: db → Prop] [holds: db → a → Prop] [start: db] [way: Sql.Way] [why: Text]
+    [prog: () → {Sql db} a] (kept: Sql.keepsAnsweringThroughFailures rule holds start way why prog):
+    Sql.keepsThroughFailures rule start way why prog :=
+  kept.weaken (left answer both => both.left) (well weaker answer weakens both => weakens both.left)
+
 --| [`Sql.Checked.fetchKeepsNothing`] for [`Sql.keepsThroughFailures`].
 theorem Sql.Checked.fetchKeepsNothingThroughFailures ∀ [schema: Sql.Schema]
     (checked: Sql.Checked schema input row)

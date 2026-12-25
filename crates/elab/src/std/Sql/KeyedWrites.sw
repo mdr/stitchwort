@@ -94,17 +94,21 @@ theorem Sql.Table.setThatNotTaken ∀ [table: Sql.Table db row] [state: db] (cha
     | None =>
       match unfit: changes.find (change => !change.fits) with
         | Some change => cases
-        | None => refused =>
-          match table.settleTaken state _ name refused with
-            | (unique, member, broken) =>
-              let same: ∀ (r: row) => unique.values (if condition.holds r then Sql.Change.all changes r else r)
-                = unique.values r :=
-                r =>
-                  match condition.holds r with
-                    | True => apart r unique member
-                    | False => byComputing
-              Bool.falseNotTrue
-                (Eq.trans broken.flipped (unique.keptMap _ _ (Sql.Table.keyedOn keyed unique member) same))
+        | None =>
+          match rule: table.checks.find (check =>
+            (table.rows state).any (r => condition.holds r && !(check.holds (Sql.Change.all changes r)))) with
+            | Some check => cases
+            | None => refused =>
+              match table.settleTaken state _ name refused with
+                | (unique, member, broken) =>
+                  let same: ∀ (r: row) => unique.values (if condition.holds r then Sql.Change.all changes r else r)
+                    = unique.values r :=
+                    r =>
+                      match condition.holds r with
+                        | True => apart r unique member
+                        | False => byComputing
+                  Bool.falseNotTrue
+                    (Eq.trans broken.flipped (unique.keptMap _ _ (Sql.Table.keyedOn keyed unique member) same))
 
 --| A `change` is never refused as `Taken` while the table is
 --| [`Sql.Table.Keyed`], if it has no unique column but its key: the row

@@ -128,6 +128,7 @@ mod new_types;
 mod no_effect;
 mod performs_memo;
 mod proof_chain;
+mod record_difference;
 mod rewrite_then;
 #[cfg(feature = "test-bypass")]
 pub mod work_counts;

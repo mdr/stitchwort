@@ -1,0 +1,97 @@
+== the database has the same check
+  note: the schema names no migrations: whether all have run was not checked
+  add 10 to 12: saved
+  add 20 to 30: saved
+  add 40 to 41, in another room: saved
+  add 20 to 20: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 12: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 11: saved
+  set the end of the second to 5: CheckFails "bookings" "ends_after_start"
+  set both of the second, 3 to 5: saved
+  set the end of all in room 4 to 11: CheckFails "bookings" "ends_after_start"
+  set the end of all in room 4 to 13: saved
+  set the end of none to 0: saved
+  change the third to 7 to 6: CheckFails "bookings" "ends_after_start"
+  change the third to 6 to 9: saved
+  two writes, the second refused: CheckFails "bookings" "ends_after_start"
+  then, room, start and end: [(4, (11, 13)), (4, (3, 13)), (5, (6, 9))]
+  the model says the same
+== the database has no check: the program keeps the rule, and is told so
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  note: bookings: the program's rule ends_after_start is no check of the database's by that name: it holds for what this program writes, and another program may write a row that breaks it. Give the table the check by a migration, `add constraint ends_after_start check (…)`
+  note: the schema names no migrations: whether all have run was not checked
+  add 10 to 12: saved
+  add 20 to 30: saved
+  add 40 to 41, in another room: saved
+  add 20 to 20: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 12: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 11: saved
+  set the end of the second to 5: CheckFails "bookings" "ends_after_start"
+  set both of the second, 3 to 5: saved
+  set the end of all in room 4 to 11: CheckFails "bookings" "ends_after_start"
+  set the end of all in room 4 to 13: saved
+  set the end of none to 0: saved
+  change the third to 7 to 6: CheckFails "bookings" "ends_after_start"
+  change the third to 6 to 9: saved
+  two writes, the second refused: CheckFails "bookings" "ends_after_start"
+  then, room, start and end: [(4, (11, 13)), (4, (3, 13)), (5, (6, 9))]
+  the model says the same
+== the database's check is stricter: a failure, with its name
+  note: bookings: the database's CHECK (((starts + 1) < ends)) is not in the schema (a table of the program's declares a rule by its name)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  note: the schema names no migrations: whether all have run was not checked
+  add 10 to 12: saved
+  add 20 to 30: saved
+  add 40 to 41, in another room: FAILED: the database failed inside a transaction, and nothing of it was saved: error 23514 (ends_after_start)
+  add 20 to 20: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 12: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 11: FAILED: the database failed inside a transaction, and nothing of it was saved: error 23514 (ends_after_start)
+  set the end of the second to 5: CheckFails "bookings" "ends_after_start"
+  set both of the second, 3 to 5: saved
+  set the end of all in room 4 to 11: FAILED: the database failed inside a transaction, and nothing of it was saved: error 23514 (ends_after_start)
+  set the end of all in room 4 to 13: saved
+  set the end of none to 0: saved
+  change the third to 7 to 6: CheckFails "bookings" "ends_after_start"
+  change the third to 6 to 9: saved
+  two writes, the second refused: CheckFails "bookings" "ends_after_start"
+  then, room, start and end: [(4, (10, 13)), (4, (3, 13))]
+  the model says instead: add 40 to 41, in another room: saved
+  the model says instead: set the start of the first to 11: saved
+  the model says instead: set the end of all in room 4 to 11: CheckFails "bookings" "ends_after_start"
+  the model says instead: then, room, start and end: [(4, (11, 13)), (4, (3, 13)), (5, (6, 9))]
+== the database has a check that no table declares
+  note: bookings: the database's CHECK ((room < 5)) is not in the schema (no table of the program's declares it with `.withCheck`, so a write it refuses fails)
+  note: the schema names no migrations: whether all have run was not checked
+  add 10 to 12: saved
+  add 20 to 30: saved
+  add 40 to 41, in another room: FAILED: the database failed inside a transaction, and nothing of it was saved: error 23514 (small_room)
+  add 20 to 20: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 12: CheckFails "bookings" "ends_after_start"
+  set the start of the first to 11: saved
+  set the end of the second to 5: CheckFails "bookings" "ends_after_start"
+  set both of the second, 3 to 5: saved
+  set the end of all in room 4 to 11: CheckFails "bookings" "ends_after_start"
+  set the end of all in room 4 to 13: saved
+  set the end of none to 0: saved
+  change the third to 7 to 6: CheckFails "bookings" "ends_after_start"
+  change the third to 6 to 9: saved
+  two writes, the second refused: CheckFails "bookings" "ends_after_start"
+  then, room, start and end: [(4, (11, 13)), (4, (3, 13))]
+  the model says instead: add 40 to 41, in another room: saved
+  the model says instead: then, room, start and end: [(4, (11, 13)), (4, (3, 13)), (5, (6, 9))]
+== a rival moves the end between the read and the write (same)
+  note: the schema names no migrations: whether all have run was not checked
+  read 5 to 10, then set the start to 20: CheckFails "bookings" "ends_after_start"
+  the row: 5 to 10
+== a rival moves the end between the read and the write (none)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  note: bookings: the program's rule ends_after_start is no check of the database's by that name: it holds for what this program writes, and another program may write a row that breaks it. Give the table the check by a migration, `add constraint ends_after_start check (…)`
+  note: the schema names no migrations: whether all have run was not checked
+  read 5 to 10, then set the start to 20: CheckFails "bookings" "ends_after_start"
+  the row: 5 to 10
+== two programs, each write keeping the rule alone and both breaking it, 300 rows, no check in the database
+  starts to 20: 67 saved, 233 refused, 0 otherwise
+  ends to 10: 233 saved, 67 refused, 0 otherwise
+  rows that break the rule: 0
+  rows changed by one of the two: 300
+  conflicts PostgreSQL refused: 57

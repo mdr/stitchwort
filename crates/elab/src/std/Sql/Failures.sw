@@ -241,6 +241,10 @@ def Sql.keepsThroughFailures (rule: db → Prop) (start: db) (way: Sql.Way) (why
 --| program does ask something: that `holds` is true of the answer given
 --| then, in every such state. The proof is a pair, the piece gone well and
 --| `left kept => …`.
+--|
+--| It is the stronger of the two: where [`Sql.keepsThroughFailures`] is asked
+--| for, give a proof of this one with `.keeps` after it
+--| ([`Sql.Attempts.Keeps.keeps`]).
 def Sql.keepsAnsweringThroughFailures (rule: db → Prop) (holds: db → a → Prop) (start: db) (way: Sql.Way)
     (why: Text) (prog: () → {Sql db} a):
     Prop :=

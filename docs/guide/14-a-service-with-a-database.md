@@ -267,13 +267,14 @@ A `set`, `change` or `delete` that matches no row is saved all the same, having 
 | `Missing table column target` | the column refers to a row of `target` that isn't there | an insert, an add, a `set`, a `change` |
 | `CantHold table column` | the database can't hold the value, such as a number too big for a `bigint` | an insert, an add, a `set`, a `change` |
 | `StillUsed table by column` | the table `by` still refers to the row | a delete, or a change of the key |
+| `CheckFails table check` | the row would break a rule of the table's ([below](#a-rule-about-one-row)) | an insert, an add, a `set`, a `change` |
 | `NoSuchRow table` | no row matched | `setExisting`, `deleteExisting`, `changeExisting` |
 
 Two more are mistakes in the program: `IsMade` (the write gives a number that the database makes, so use `add`) and `NotMade` (the table has no `.withMade`, so use `insert`).
 
 Import the ones you match on: `import Std.Sql.Clash (Taken)`.
 
-**What isn't a clash.** The model doesn't know a `check` constraint. A write that breaks one saves nothing, and the caller gets a 500. So test such a thing in the handler first, and answer a 422. An insert is `Taken` only when a row shares a key that the table declares. One that PostgreSQL refuses by any other rule is a 500 too, and the log names the table's constraints.
+**What isn't a clash.** The model knows a `check` constraint only if the table declares it. A write that breaks another one saves nothing, and the caller gets a 500; the log names the constraint. An insert is `Taken` only when a row shares a key that the table declares. One that PostgreSQL refuses by any other rule is a 500 too, and the log names the table's constraints.
 
 Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
 
@@ -714,6 +715,60 @@ The order is the migration's. A third column goes in a list: `.withUniqueAll (.h
 
 - *No foreign key.* The column is a plain number, and the migration says why. The room can go and its moves stay. But the database no longer checks the number, and a join leaves out the moves whose room is gone. If people read the history, keep the room's name in it too.
 - *Keep the room.* It gets a column `closed`, null until it closes, and nothing is deleted. The key and the joins stay whole. But every query for the rooms in use must leave out the closed ones.
+
+### A rule about one row
+
+A booking ends after it starts. In the migration that is `constraint ends_after_start check (starts < ends)`, and in the program one line of the table, with the same name ([examples/hall.sw](examples/hall.sw)):
+
+<!-- snippet: hall.sw#check -->
+```stitchwort
+--| A booking of a room, from one hour of the day to another.
+@[sql]
+type Booking = { id: Nat, room: Nat, starts: Nat, ends: Nat }
+
+--| In the migration: `constraint ends_after_start check (starts < ends)`.
+def Bookings.table: Sql.Table Hall Booking :=
+  Sql.table .bookings (key := .id)
+    |> .withMade .id
+    |> .withCheck "ends_after_start" (booking => booking.starts < booking.ends)
+```
+
+A write that would leave a row that breaks the rule is refused, on the model and on PostgreSQL alike, and nothing is saved. The clash is `CheckFails`, with the names of the table and the rule. It is the caller's mistake, so the answer is a 422:
+
+<!-- snippet: hall.sw#check-handler -->
+```stitchwort
+def book (room starts ends: Nat): Sql.Add Hall := Bookings.table.add (id => { id, room, starts, ends })
+def startAt (id starts: Nat): Sql.Write Hall := Bookings.table.set [Sql.to .starts starts] .id (Sql.is id)
+
+--| 204 for a write that was saved, and 422 for times that can't be.
+def answered: Result a Sql.Clash → {Throw ApiError} Response
+  | Ok _ => Http.noContent
+  | Err (CheckFails _ _) => Http.refuse Status.unprocessable "bad_times" "a booking ends after it starts"
+  | Err _ => Http.refuse Status.conflict "not_saved" "the booking could not be saved"
+
+def booked (room starts ends: Nat): {Sql Hall, Fail, Throw ApiError} Response := answered (book room starts ends).save
+def moved (id starts: Nat): {Sql Hall, Fail, Throw ApiError} Response := answered (startAt id starts).save
+```
+
+A `set` is judged by what the row will be. `startAt` gives only the start, and the rule compares it with the end that the row has:
+
+<!-- snippet: hall.sw#check-test -->
+```stitchwort
+def hall: Hall := { bookings = [{ id = 1, room = 4, starts = 10, ends = 12 }] }
+
+test "a booking that ends before it starts is refused, a new one or an old one moved" :=
+  (book (room := 4) (starts := 15) (ends := 15)).run 0 hall == Err (CheckFails "bookings" "ends_after_start")
+    ∧ (startAt (id := 1) (starts := 12)).apply hall == Err (CheckFails "bookings" "ends_after_start")
+    ∧ (startAt (id := 1) (starts := 11)).apply hall |> .isOk
+```
+
+The program runs the rule itself, before it writes. For a `set` it first reads the rows that will change, all of them, in the write's own transaction. So two callers who move the start and the end at the same moment can't break the rule between them.
+
+Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares. But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
+
+In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
+
+A rule about several rows, such as "no two bookings overlap", is not one of these. Read the rows in a transaction and then write, as in [Two requests at once](#two-requests-at-once).
 
 ### A join, and a total for each group
 

@@ -249,9 +249,16 @@ def Sql.Live.judged (live: Sql.Live again) (step: Sql.Step) (answer: Postgres.An
               | (Ok answers, last) => (Err (OutOfTurn (sharing.hidden (answers.flatMap .rows))), last))
         | (Ok _, after) => (Err (OutOfTurn "one statement was not given one answer"), after)
 
+--| What the program makes of the rows a `judged` step ([`Sql.Step`]) was
+--| answered: the clash they refuse the write with, or none.
+def Sql.Judge.verdict (judge: Sql.Judge) (answer: Postgres.Answer): Result (Option Sql.Clash) Postgres.Failure :=
+  (judge.of (answer.columns.map (column => (column.name, column.typeNumber))) answer.rows).mapError (unread =>
+    OutOfTurn "a row that a write would change doesn't read: ${unread.words}")
+
 --| Sends a write's steps one at a time inside the open transaction, and
---| stops at the first that clashes: its clash, or `None` when all ran.
-def Sql.Live.steps (live: Sql.Live again):
+--| stops at the first that clashes: its clash, or `None` when all ran. Each
+--| `judged` step takes the next of `judges`.
+def Sql.Live.steps (live: Sql.Live again) (judges: List Sql.Judge):
     (steps: List Sql.Step) → {Net, Clock} (Result (Option Sql.Clash) Postgres.Failure, Sql.Live again)
   | [] => (Ok None, live)
   | [step, ..rest] =>
@@ -260,14 +267,22 @@ def Sql.Live.steps (live: Sql.Live again):
       | (Ok answers, after) =>
         let [answer] := answers else (Err (OutOfTurn "one statement was not given one answer"), after)
         match after.judged step answer with
-          | (Ok None, sure) => sure.steps rest
+          | (Ok None, sure) =>
+            if !step.judged then sure.steps judges rest
+            else
+              (match judges with
+                | [] => (Err (OutOfTurn "a write asks for rows to judge and doesn't say how"), sure)
+                | [judge, ..later] =>
+                  match judge.verdict answer with
+                    | Ok None => sure.steps later rest
+                    | said => (said, sure))
           | other => other
 
 --| A write's steps inside the open transaction: saved so far, or the
 --| clash that stopped them.
-def Sql.Live.writing (live: Sql.Live again) (steps: List Sql.Step):
+def Sql.Live.writing (live: Sql.Live again) (steps: List Sql.Step) (judges: List Sql.Judge):
     {Net, Clock} (Result (Result () Sql.Clash) Postgres.Failure, Sql.Live again) :=
-  match live.steps steps with
+  match live.steps judges steps with
     | (Err failure, after) => (Err failure, after)
     | (Ok (Some clash), after) => (Ok (Err clash), after)
     | (Ok None, after) => (Ok (Ok ()), after)
@@ -290,7 +305,7 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
   match add.steps.reverse with
     | [] => (Err (OutOfTurn "an add with no insert to send"), live)
     | [insert, ..earlier] =>
-      match live.steps (add.before ++ earlier.reverse) with
+      match live.steps add.judges (add.before ++ earlier.reverse) with
         | (Err failure, after) => (Err failure, after)
         | (Ok (Some clash), after) => (Ok (Err clash), after)
         | (Ok None, ahead) =>
@@ -310,7 +325,7 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
                           match add.unfit key with
                             | Some clash => (Ok (Err clash), after)
                             | None =>
-                              match after.steps (add.rest key) with
+                              match after.steps (add.restJudges key) (add.rest key) with
                                 | (Err failure, last) => (Err failure, last)
                                 | (Ok (Some clash), last) => (Ok (Err clash), last)
                                 | (Ok None, last) => (Ok (Ok key), last)
@@ -363,7 +378,8 @@ type Sql.Door (tell: Type) = {
   accepted: List Text,
   told: List Text,
   tell: tell,
-  statementWithin: Duration -- zero sets no limit
+  statementWithin: Duration, -- zero sets no limit
+  declared: List (Text, Text) := [] -- the rules of the program's tables, each a table and a name
 }
 
 --| What a new connection is asked about how it is set.
@@ -455,7 +471,7 @@ def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgr
               let _ := asked.close
               Err why
             | None =>
-              match Sql.verify asked door.schema (accepted := door.accepted) with
+              match Sql.verify asked door.schema (accepted := door.accepted) (declared := door.declared) with
                 | (Err why, after) =>
                   let _ := after.close
                   Err "the database can't be compared with the schema: ${why}"
@@ -579,11 +595,11 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
 --| declared key by then makes `Taken` true, for the insert would be
 --| refused after it too.
 def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (steps: List Sql.Step)
-    (tries: Nat) (connection: Postgres.Connection):
+    (judges: List Sql.Judge) (tries: Nat) (connection: Postgres.Connection):
     {Net, Clock, Entropy, Fail | e} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
   match steps with
     | [] => (Ok (Ok ()), connection)
-    | [step] =>
+    | [step] if !step.judged =>
       (match Sql.Live.lone door step.statement.query True tries 0 connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
@@ -598,8 +614,8 @@ def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail |
                   -- The row in the way may have gone between the two statements, so nothing is said of a
                   -- hidden rule yet: the write goes again, with its question in the same transaction.
                   else
-                    Sql.Live.together door (.writing steps) False tries 0 last tries))
-    | _ => Sql.Live.together door (.writing steps) (Sql.Live.asksTaken steps) tries 0 connection tries
+                    Sql.Live.together door (.writing steps judges) False tries 0 last tries))
+    | _ => Sql.Live.together door (.writing steps judges) (Sql.Live.asksTaken steps) tries 0 connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict,
 --| or what may be one ([`Sql.Live.verdict`], for which `asked` says
@@ -719,7 +735,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin }
+  let declared := tables.flatMap (table => table.checks.map (check => (table.name, check)))
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin, declared }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then ()
@@ -771,14 +788,15 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                 if 0 < live.depth then
                   -- A write of one step has nothing before it to take back, so it needs no savepoint.
                   let sent :=
-                    if 1 < write.steps.length then live.guarded (.writing write.steps) else live.writing write.steps
+                    if 1 < write.steps.length then live.guarded (.writing write.steps write.judges)
+                    else live.writing write.steps write.judges
                   (match sent with
                     | (Err failure, after) =>
                       Sql.Live.stopped after door failure (Sql.Live.asksTaken write.steps) (why now =>
                         resume (Err why) now)
                     | (Ok result, after) => resume (Ok result) after)
                 else
-                  (match Sql.Live.written door write.steps attempts live.connection with
+                  (match Sql.Live.written door write.steps write.judges attempts live.connection with
                     | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.add add, resume => live =>

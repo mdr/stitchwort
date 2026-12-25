@@ -31,7 +31,8 @@ def Sql.Table.finding (table: Sql.Table db row) (finds: row → Bool) (write: Sq
         match (table.rows state).any finds with
           | True => write.saves state after
           | False => cases,
-  refused = write.refused
+  refused = write.refused,
+  judges = write.judges
 }
 
 --| [`Sql.Table.deleteThat`], refused with `NoSuchRow` when the condition

@@ -99,13 +99,19 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --| - a column the schema doesn't have that may be null or has a
 --|   default: the library names its columns in every statement, and
 --|   never reads or writes this one;
---| - the checks, one line for those the schema has and one for each that
---|   is on one side only: the model knows no checks either way, and a
---|   write a check refuses fails aloud (`error 23514`), with nothing of
+--| - the checks that no table of the program's declares a rule for by name
+--|   ([`Sql.Table.withCheck`]), one line for those the schema has and one
+--|   for each that is on one side only: a
+--|   write such a check refuses fails aloud (`error 23514`), with nothing of
 --|   it saved. A theorem about a handler is about a database that doesn't
---|   fail, so none of them speaks of such a write. One that is `not valid`
+--|   fail, so none of them speaks of such a write. Of a declared one only the
+--|   name is compared, never the rule with the check's SQL: if the check is
+--|   stricter, the same happens. One that is `not valid`
 --|   also refuses a change to a row from before that breaks it, and one
 --|   that is `not enforced` refuses nothing;
+--| - a rule the program declares that is no check of the table's in the
+--|   database, by name: it holds for what the program writes, and another
+--|   program may write a row that breaks it;
 --| - a reference that is `not enforced` and not in the schema: it does
 --|   nothing;
 --| - a key with a generated column in it, the same on both sides: no table
@@ -204,6 +210,8 @@ def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.V
 --| collation's name if that is nondeterministic, else empty), whether the
 --| database keeps a record of migrations, and those of
 --| [`Sql.Verify.reaching`] and, if it was asked, [`Sql.Verify.nullTaken`].
+--| `declared` is no part of the look: the rules that the program's tables
+--| declare ([`Sql.Table.withCheck`]), each a table and a name.
 type Sql.Verify.Seen = {
   catalogue: Sql.Migrate.Catalogue,
   rules: List (List (Option Text)),
@@ -211,8 +219,29 @@ type Sql.Verify.Seen = {
   given: List (List (Option Text)),
   recordKept: Bool,
   reaching: List (List (Option Text)) := [],
-  nullTaken: List (List (Option Text)) := []
+  nullTaken: List (List (Option Text)) := [],
+  declared: List (Text, Text) := []
 }
+
+--| The names of the table's checks in the database whose text is `check`, or
+--| of all of them. One that isn't enforced is none.
+def Sql.Verify.Seen.checkNames (seen: Sql.Verify.Seen) (table: Text) (check: Option Text := None): List Text :=
+  seen.catalogue.constraints.flatMap (match
+    | [Some of, Some name, Some "c", _, _, _, _, _, _, Some shown] =>
+      let (hold, rule) := Sql.Migrate.hold shown
+      [if of == table && hold != NoRow && check.all (== rule) => name]
+    | _ => [])
+
+--| Whether the program's table declares a rule by the name of the database's
+--| check that reads `check`.
+def Sql.Verify.Seen.declares (seen: Sql.Verify.Seen) (table check: Text): Bool :=
+  (seen.checkNames table (check := Some check)).any (name => (table, name) ∈ seen.declared)
+
+--| What is said, in brackets, of a check that the schema lacks: whether the
+--| program keeps it all the same.
+def Sql.Verify.ofCheck (declared: Bool): Text :=
+  if declared then "a table of the program's declares a rule by its name"
+  else "no table of the program's declares it with `.withCheck`, so a write it refuses fails"
 
 --| The queries asked beside [`Sql.Migrate.catalogueQueries`]: rules on
 --| plain tables, tables with row security, each column's default (its
@@ -384,7 +413,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
       if !keyed.isEmpty && Sql.Verify.same live.key wanted.key => Sql.Migrate.generatedKey name live.key keyed,
       for (column,
         needed) in extra, if !needed => "${name}.${column} is in the database and not in the schema: the library never reads or writes it",
-      for check in live.checks, if check ∉ wanted.checks => "${name}: the database's ${check} is not in the schema (the model knows no checks: a write one refuses fails)",
+      for check in live.checks, if check ∉ wanted.checks => "${name}: the database's ${check} is not in the schema (${Sql.Verify.ofCheck (seen.declares name check)})",
       for check in wanted.checks, if check ∉ live.checks => "${name}: the schema's ${check} is ${if unheld.any (one => one.hold == NoRow && one.rule == check) then "not enforced by the database: it refuses nothing" else "not in the database"}",
       for one in unheld, if one.hold == NoRow
         && one.rule ∉ wanted.checks
@@ -442,15 +471,20 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
   let checks: List Text :=
     [ for wanted in schema.tables,
           check in (seen.catalogue.table wanted.name).fst.checks,
-          if check ∈ wanted.checks =>
+          if check ∈ wanted.checks && !(seen.declares wanted.name check) =>
       "${wanted.name} ${check}" ]
+  let absent: List Text :=
+    [ for (table, name) in seen.declared,
+          if seen.catalogue.relations.any (.head == Some (Some table)) && name ∉ seen.checkNames table =>
+      "${table}: the program's rule ${name} is no check of the database's by that name: it holds for what this program writes, and another program may write a row that breaks it. Give the table the check by a migration, `add constraint ${name} check (…)`" ]
   {
     stops = tables.flatMap .stops ++ reached.stops,
     notes = [
       ..reached.notes,
       ..tables.flatMap .notes,
       ..others,
-      if !checks.isEmpty => "the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: ${checks.joinWith "; "}"
+      if !checks.isEmpty => "no table of the program's declares these checks with `.withCheck`, so a write that breaks one fails (a 500) and saves nothing: ${checks.joinWith "; "}",
+      ..absent
     ]
   }
 
@@ -655,7 +689,7 @@ def Sql.Verify.Seen.reached (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
       ]
       | [Some name, Some "own check", Some part, Some check, Some shown, .._] => [
         if knows
-            name => "${name}: its partition ${part} has the check ${check}: ${shown}, which is not in the schema (the model knows no checks: a write one refuses fails)"
+            name => "${name}: its partition ${part} has the check ${check}: ${shown}, which is not in the schema (${Sql.Verify.ofCheck ((name, check) ∈ seen.declared)})"
       ]
       | _ => []),
     stops = seen.reaching.flatMap (match
@@ -739,7 +773,9 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
 --| connects and listens only if `stops` is empty; `Err` means the
 --| database could not be asked. Nothing is written, and no file is
 --| read. For a database the migrations made and nothing else touched,
---| there are no stops, and no notes but a line for the checks, if any.
+--| there are no stops, and no notes but a line for the checks that no table
+--| of the program's declares, if any. `declared` are those that one does, each
+--| with its table: the `checks` of [`Sql.Described`].
 --| `accepted` are the stops the caller means to pass to
 --| [`Sql.Verify.Report.allowing`]: a program goes on beside later
 --| migrations only when there is no other stop. They are still in the
@@ -751,7 +787,8 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
 --|         | (Err why, after) => (Err why, after)
 --|         | (Ok report, after) =>
 --|           if report.stops.isEmpty then (Ok report.notes, after) else (Err report.describe, after)
-def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (accepted: List Text := []):
+def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema)
+    (accepted: List Text := []) (declared: List (Text, Text) := []):
     {Net, Clock} (Result Sql.Verify.Report Text, Postgres.Connection) :=
   match connection.run ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map Postgres.Query.plain) with
     | (Err failure, after) => (Err failure.describe, after)
@@ -770,7 +807,8 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (accepted:
         given = given.rows,
         recordKept = record.rows == [[Some "true"]],
         reaching = reaching.rows,
-        nullTaken
+        nullTaken,
+        declared
       }
       if seen.unmade schema then (Ok { stops = [Sql.Verify.unmade], notes = (seen.against schema).notes }, last)
       else Sql.Verify.record (seen.against schema) (seen.unmet schema) schema accepted seen.recordKept last
@@ -1107,9 +1145,45 @@ test "Sql.Verify: a reference of the schema's that doesn't hold every row stops,
         [],
         [
           "pets: the check named is not valid for the rows from before it: ${Sql.Migrate.oldRows "pets" "named"}",
-          "the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: pets ${rule}"
+          "no table of the program's declares these checks with `.withCheck`, so a write that breaks one fails (a 500) and saves nothing: pets ${rule}"
         ]
       )
+
+test "Sql.Verify: a check the program declares by name has no note, and a rule the database has no check for has one" :=
+  let check := (name shown: Text) => ["pets", name, "c", "name", "", "", " ", " ", "false", shown].map Some
+  let rule := "CHECK ((name <> ''))"
+  let schema := (checks: List Text) =>
+    ({ tables = Sql.Verify.Tests.pets.tables.map (table => { table | checks }) }: Sql.Schema)
+  let notes := (constraints: List (List (Option Text))) (declared: List (Text, Text)) (schema: Sql.Schema) =>
+    (({
+          catalogue = {
+            relations = [["pets", "r"].map Some],
+            columns = [
+              ["pets", "id", "20", "bigint", "true"].map Some,
+              ["pets", "name", "25", "text", "false"].map Some
+            ],
+            constraints = [
+              ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"].map Some,
+              ..constraints
+            ],
+            indexes = [],
+            triggers = []
+          },
+          rules = [],
+          secured = [],
+          given = [],
+          recordKept = False,
+          declared
+        }: Sql.Verify.Seen).against schema).notes
+  let absent :=
+    ["pets: the program's rule named is no check of the database's by that name: it holds for what this program writes, and another program may write a row that breaks it. Give the table the check by a migration, `add constraint named check (…)`"]
+  notes [check "named" rule] [("pets", "named")] (schema [rule]) == []
+    ∧ (notes [check "named" rule] [("pets", "other")] (schema [rule])).length == 2
+    ∧ (notes [check "named" rule] [("toys", "named")] (schema [rule])).length == 1
+    ∧ notes [] [("pets", "named")] (schema []) == absent
+    ∧ (notes [check "named" "${rule} NOT ENFORCED"] [("pets", "named")] (schema [])).drop 1 == absent
+    ∧ notes [check "named" rule] [("pets", "named")] (schema [])
+      == ["pets: the database's ${rule} is not in the schema (a table of the program's declares a rule by its name)"]
 
 test "Sql.Verify.reached: a child table is a stop, and a generated column or one of a domain a note where it can refuse a row, only on the schema's tables" :=
   let said := (row: List Text) => Sql.Verify.Tests.beside row
@@ -1334,7 +1408,7 @@ test "Sql.Verify: differences that stop a service, differences that get a note, 
         "stop: pets: row security is on: rows may be hidden from the service, or its writes refused",
         "note: accepted: pets: the trigger pets_touch",
         "note: pets.note is in the database and not in the schema: the library never reads or writes it",
-        "note: pets: the database's CHECK ((id > 0)) is not in the schema (the model knows no checks: a write one refuses fails)",
+        "note: pets: the database's CHECK ((id > 0)) is not in the schema (no table of the program's declares it with `.withCheck`, so a write it refuses fails)",
         "note: seen is in the database and not in the schema: the library never touches it"]
 
 test "Sql.Verify.Report.refusal: ends with the argument to paste, what was accepted already in it, and none for an empty database" :=
@@ -1395,7 +1469,7 @@ test "Sql.Verify: an exclusion constraint stops a service with the reason and th
       == [excluded,
         "pets: the unique index pets_name compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"]
     ∧ report.notes
-      == ["the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: pets CHECK ((name <> ''))"]
+      == ["no table of the program's declares these checks with `.withCheck`, so a write that breaks one fails (a 500) and saves nothing: pets CHECK ((name <> ''))"]
     ∧ (report.allowing [excluded]).stops.length == 1
     ∧ (report.allowing [excluded]).notes.head == Some "accepted: ${excluded}"
 
