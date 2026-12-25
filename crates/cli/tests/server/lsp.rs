@@ -4437,3 +4437,121 @@ fn shutdown_during_a_startup_fill_writes_nothing_partial() {
     drop(done);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A `let` that takes about 17 million steps in each way its declaration is
+/// checked, and what it uses.
+const COUNT: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                     | Succ n, sum => count n (sum + 1)\n\n";
+const BUSY: &str = "  let a := (byComputing: count 900000 0 = 900000)\n";
+
+/// What is published for `uri` until the check of its text at `version` is
+/// announced as done: each version, with the diagnostics.
+fn published_until_checked(
+    client: &mut Client,
+    uri: &str,
+    version: i32,
+) -> Vec<(Option<i64>, Vec<Value>)> {
+    let mut found = Vec::new();
+    loop {
+        let n = match client.queue.pop_front() {
+            Some(n) => n,
+            None => match client.conn.receiver.recv_timeout(WAIT) {
+                Ok(Message::Notification(n)) => n,
+                other => panic!("unexpected {other:?}"),
+            },
+        };
+        if n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri {
+            let diagnostics = n.params["diagnostics"].as_array().unwrap().clone();
+            found.push((n.params["version"].as_i64(), diagnostics));
+        }
+        if n.method == "stitchwort/checked" && n.params["versions"][uri] == version {
+            return found;
+        }
+    }
+}
+
+fn is_provisional(d: &Value) -> bool {
+    d["data"]["provisional"] == true
+}
+
+/// While a declaration that met an error is tried in other ways, the error
+/// is shown as a warning that says so. An edit takes it back, and it comes
+/// again where the new text has it; then the check's own error stands in its
+/// place, once (SW-8395).
+#[test]
+fn an_error_held_back_is_shown_until_an_edit_or_the_answer() {
+    let dir = temp_dir("held");
+    use_shared_cache(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let text = |before: &str, busy: usize| {
+        format!(
+            "namespace Held\n\nimport Std (Eq, List, Nat)\n\n{before}{COUNT}\
+             def bad (xs: List Nat): List Nat :=\n{}  xs.map (x => True)\n",
+            BUSY.repeat(busy)
+        )
+    };
+    let file = dir.join("src/Held.sw");
+    std::fs::write(&file, text("", 8)).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, &text("", 8));
+    let first = client.diagnostics(&uri, 1);
+    let [shown] = &first[..] else {
+        panic!("{first:?}")
+    };
+    assert!(is_provisional(shown), "{shown}");
+    assert_eq!(shown["severity"], 2, "{shown}");
+    assert_eq!(shown["code"], "E-TYPE-MISMATCH", "{shown}");
+    assert_eq!(shown["range"]["start"]["line"], 17, "{shown}");
+
+    client.change(&uri, 2, &text("def one: Nat := 1\n\n", 3));
+    let after = published_until_checked(&mut client, &uri, 2);
+    let (last, before) = after.split_last().expect("answers");
+    let old = before.iter().filter(|(version, _)| *version != Some(2));
+    assert!(old.clone().count() > 0, "nothing took it back: {after:?}");
+    for (_, diagnostics) in old {
+        assert_eq!(diagnostics, &Vec::<Value>::new(), "{after:?}");
+    }
+    let again: Vec<&Value> = before.iter().flat_map(|(_, d)| d).collect();
+    assert_eq!(again.len(), 1, "{after:?}");
+    assert!(is_provisional(again[0]), "{after:?}");
+    assert_eq!(again[0]["range"]["start"]["line"], 14, "{after:?}");
+    let errors = errors_json(&last.1);
+    assert_eq!(errors.len(), 1, "{after:?}");
+    assert_eq!(errors[0]["range"], again[0]["range"], "{after:?}");
+    assert!(!last.1.iter().any(is_provisional), "{after:?}");
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A declaration accepted after an error it was shown with leaves nothing
+/// of it behind (SW-8395).
+#[test]
+fn an_error_held_back_goes_when_its_declaration_is_accepted() {
+    let dir = temp_dir("held-accepted");
+    let file = dir.join("back.sw");
+    let text = format!(
+        "import Std (Eq, Nat)\n\n{COUNT}\
+         ability Src (t: Type) where\n  next: () → {{Src t}} t\n\n\
+         def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
+         theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
+         def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
+         theorem anotherWay: Ph Bool 0 :=\n{}  ph natSrc 0\n",
+        BUSY.repeat(3)
+    );
+    std::fs::write(&file, &text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, &text);
+    let all = published_until_checked(&mut client, &uri, 1);
+    assert!(all.len() >= 2, "{all:?}");
+    assert_eq!(all[0].1.len(), 1, "{all:?}");
+    assert!(is_provisional(&all[0].1[0]), "{all:?}");
+    for (_, diagnostics) in &all[1..] {
+        assert!(!diagnostics.iter().any(is_provisional), "{all:?}");
+        assert!(errors_json(diagnostics).is_empty(), "{all:?}");
+    }
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
