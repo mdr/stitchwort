@@ -4031,9 +4031,14 @@ fn unconfirmed_now(
         untouched: &[],
     };
     // The motive check has its own budget: a goal too large to read back
-    // can be as slow to compare, and today this `match` fails at once.
+    // can be as slow to compare, and today this `match` fails at once. More
+    // where every copy is known to be found: such a goal may hold the whole
+    // of a program, computed.
     let snapshot = crate::undo::Snapshot::take(cx);
-    let mut budget = crate::rewrite::UNCONFIRMED_BUDGET;
+    let mut budget = match written.outcome {
+        as_written::Outcome::Complete => crate::rewrite::search_budget(cx),
+        _ => crate::rewrite::UNCONFIRMED_BUDGET,
+    };
     let g = cx.g();
     let bound = g.machine.budget.limited(&mut budget, || {
         crate::undo::attempt(cx, |cx| {

@@ -125,7 +125,33 @@ theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: New
     | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
 ```
 
-The hash is an argument too, and has to be: with `Crypto.sha256Hex token` written in the handler, the proof would work SHA-256 out and stop with `E-RESOURCE`. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+The hash is an argument too, so the theorem holds whatever the hash is. It could as well be written in the handler, `Crypto.sha256Hex token`: a proof leaves the hash of a token it doesn't know as it is written. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+
+**A handler that asks who is calling** has one `match` for each thing `signedIn` looks at, and then its own. This is chapter 14's `booked`:
+
+<!-- snippet: signing-in.sw#booked-keeps -->
+```stitchwort
+--| Booking a job keeps the rule, whoever asks: a request with no token, or
+--| with one that finds nobody, changes nothing.
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: NewJob) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (booked new))) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match bearer: request.bearer with
+      | None => before
+      | Some token =>
+        match found: (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner =>
+            match ran: (bookJob new.bike owner.id).onModel way shop with
+              | Err _ => before
+              | Ok (id, after) =>
+                bookHomed shop after new owner id before
+                  (ownerFound shop way token owner found)
+                  (Sql.Add.onModelSaved _ way shop after id ran)
+```
+
+`found` is what makes the new job's owner one the shop has, which `ownerFound` says.
 
 ## The service
 
