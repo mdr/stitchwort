@@ -1,5 +1,5 @@
 {
-  "next": 8431,
+  "next": 8437,
   "tickets": [
     {
       "id": 47,
@@ -85023,7 +85023,7 @@
     {
       "id": 8411,
       "title": "audit says nothing of a program that performs Sql.ask itself, which can answer a text falsely: an operation can't carry the mark",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85039,7 +85039,7 @@
     {
       "id": 8412,
       "title": "A program's own instance of Sql.Ranked (Worded, Numeric, Extremal, Dated) can state a false order, and a false theorem about .orderBy passes unsaid by audit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85047,7 +85047,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8382. Being written up on Overmind: docs/reviews/SW-8382-instances.md.\n\ndocs/reviews/SW-8382-instances.md: seven interfaces let a false theorem through (Ranked, Worded, Numeric, Extremal, Dated, Stored with Plain, and the core's Ord in least and greatest), each audited and put to PostgreSQL 18.6. Recommended end: order, amount and words worked out from what Stored writes, two more laws in Stored, least and greatest without the caller's Ord. It refuses programs accepted today, so D4235 is Matt's. Until then, the orchestrator's call: @[audit.byWord] on Ranked, Worded, Numeric, Extremal and Dated, and a mark on Sql.ask (SW-8411); nothing is refused by that.",
+      "body": "From SW-8382. Being written up on Overmind: docs/reviews/SW-8382-instances.md.\n\ndocs/reviews/SW-8382-instances.md: seven interfaces let a false theorem through (Ranked, Worded, Numeric, Extremal, Dated, Stored with Plain, and the core's Ord in least and greatest), each audited and put to PostgreSQL 18.6. Recommended end: order, amount and words worked out from what Stored writes, two more laws in Stored, least and greatest without the caller's Ord. It refuses programs accepted today, so D4235 is Matt's. Until then, the orchestrator's call: @[audit.byWord] on Ranked, Worded, Numeric, Extremal and Dated, and a mark on Sql.ask (SW-8411); nothing is refused by that.\n\nIn batch 65 (ef72da91e7, with SW-8411). A program's own Ranked, Worded, Numeric, Extremal or Dated instance, and a definition performing Sql.ask, are named under each theorem and for main; an honest instance is named too. audit's JSON has a kind for each. Nothing refused. The real mend is D4235. Model result: Opus (Overmind), worked, 29 min.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -85199,7 +85199,7 @@
     {
       "id": 8422,
       "title": "A law from Sql.keepsAnswering to Sql.keeps, and chapter 15 with a section of its own on a handler that saves an order and its lines",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85207,7 +85207,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Sixth trial, findings 2 and 4 and 'Chapters 14 and 15'. The newcomer proved the law by recursion on Sql.Pieces, 17 lines (trial-6/app Rules.sw, weaker and ruleOnly). Chapter 15 proves finished twice; 'About the answer' should say to prove the stronger one only. The order with its lines gets five lines and a pointer; it deserves a section, before 'Kept by looking first'. Also: a theorem about a read of all rows (allowedFrom, fetchAllowed) beside jobFound; thenSaved for a write joined with .then; where to look for the way in a long goal; which writes need what.",
+      "body": "Sixth trial, findings 2 and 4 and 'Chapters 14 and 15'. The newcomer proved the law by recursion on Sql.Pieces, 17 lines (trial-6/app Rules.sw, weaker and ruleOnly). Chapter 15 proves finished twice; 'About the answer' should say to prove the stronger one only. The order with its lines gets five lines and a pointer; it deserves a section, before 'Kept by looking first'. Also: a theorem about a read of all rows (allowedFrom, fetchAllowed) beside jobFound; thenSaved for a write joined with .then; where to look for the way in a long goal; which writes need what.\n\nIn batch 65 (ced51e6966 the law, d716b402e3 the chapter). The law is Sql.Pieces.Keeps.keeps, used as proof.keeps. Chapter 15's new section quotes sql-keeps-list.sw, whose long proof is split into four; placedKeeps' statement unchanged. finished stays proved twice in the workshop, the chapter says to leave the weaker one out. Model result: Opus, worked, 16 min (est. 25).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -85263,7 +85263,7 @@
     {
       "id": 8426,
       "title": "schema --check succeeds for a column narrower than the program's, so a build script lets through a service that won't start",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85271,7 +85271,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Sixth trial, finding 3. SW-8403 (batch 64) says it in schema's own output with the alter table line; check that schema --check fails, or decide that it should: it is there for build scripts.",
+      "body": "Sixth trial, finding 3. SW-8403 (batch 64) says it in schema's own output with the alter table line; check that schema --check fails, or decide that it should: it is there for build scripts.\n\nIn batch 65 (11a6deacea; SW-8427 is 9649089f74). schema --check exits 1 with the start's own words, unless the stop is in accepted, a new optional argument of Sql.Migrate.command (the orchestrator's provisional spelling, the same word as Sql.overPostgres has); schema itself exits 0 still, since its file is right. Model result: Opus, worked, 18 min for two (est. 25).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -85279,7 +85279,7 @@
     {
       "id": 8427,
       "title": "A missing ) on an import list over several lines gives nine more errors after the right one; the caret doesn't show where the list opened",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85336,6 +85336,102 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8355's second reader, today's behaviour. Read, not run: a constant operand is left bound in the decision (bind::bound_decision), and the equation maker doesn't follow it. Test: docs/reviews/SW-8355-reader/1-equations-gone.sw on lane/SW-8355-reader (origin). Worth mending whatever comes of SW-8355.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8431,
+      "title": "An accepted proof of the guide printed an error and took it back: errors held back are now shown after 40 million steps, not 20",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8412's lane, confirmed with batch 63's and 64's compilers: docs/guide/examples/workshop-leaving.sw, finishedByKeeps, accepted after 31,761,258 steps. The only one of the guide's 47 programs that did it. Batch 65 raises HELD_AFTER to 40 million (four or five seconds in a proof, was two or three). A number is a stopgap: an accepted declaration that needs more would do it again. Better: know which errors a later try is likely to cure, or word the first note as provisional.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8432,
+      "title": "A library file that doesn't parse isn't named to a program that uses it: it gets E-NO-NAMESPACE or 'no keeps'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8422 (a misnamed theorem in KeepsLaws.sw). Only for people who work on std.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8433,
+      "title": "From Sql.keepsAnsweringThroughFailures to its weaker form: the law that .keeps is for Sql.keepsAnswering",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8422.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8434,
+      "title": "The error for a declared name under a lower-case one (Foo.good.again) could say that this is the rule",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8422: today 'expected a parameter ... but found .'.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8435,
+      "title": "A check stopped halfway lists the errors that its report would have folded into a broken import: 51 for the sixth trial's project",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8427.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8436,
+      "title": "The label of 'isn't an ability' underlines the whole row, not the ability's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8427.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
