@@ -496,7 +496,8 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
             values
             fits.left
             (field mem => byComputing)
-            fits.right
+            fits.right,
+          Json.fieldsDataOfFits (scope.inside (SRecord name fields)) 0 fields values fits.right
     | SUnion name tag alts, DCase index values =>
       match got: alts.get index with
         | Some alt =>
@@ -507,7 +508,8 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
               Json.altNamedAt alt.tag alts index 0 alt first got,
               Json.unnamedFind tag alt.fields untagged,
               Json.toFoundOfFields inside alt.fields alt.fields values apart (field mem => mem) fields,
-              Json.inOrderOfFound inside [] alt.fields values apart (field mem => byComputing) fields
+              Json.inOrderOfFound inside [] alt.fields values apart (field mem => byComputing) fields,
+              Json.fieldsDataOfFits inside index alt.fields values fields
     | SAny, data => Eq.cong Ok (DecEq.sound fits)
 
 --| Reading the JSON written for a list's items gives the items back.
@@ -628,6 +630,37 @@ theorem Json.inOrderOfFound ∀ (scope: Described.Scope) (before: List (Text, De
                         (DecEq.falseFlipped other.name field.name
                           (Json.unnamedMem field.name fields other apart.left mem)))
                 fits.right
+
+--| Data that fits a shape is not that of a field left out
+--| ([`Described.leftOut`]), which no shape has.
+theorem Json.fitsNotLeftOut ∀ (scope: Described.Scope) (shape: Described.Shape)
+    (data: Described.Data) (fits: Json.fits scope shape data):
+    Described.isLeftOut data = False :=
+  match left: Described.isLeftOut data with
+    | False => byComputing
+    | True =>
+      match data with
+        | DList [DNat 0, DBool True, given] =>
+          match shape with
+            | SList item =>
+              match scope.resolve item with
+                | SNat _ => cases
+
+--| Fields whose data fits are read as they are: none was left out.
+theorem Json.fieldsDataOfFits ∀ (scope: Described.Scope) (index: Nat) (fields: List Described.Field)
+    (values: List Described.Data) (fits: Json.fitsFields scope fields values):
+    Described.fieldsData index values = DCase index values :=
+  rewrite Json.noneLeftOut scope fields values fits
+
+--| None of the values that fit their fields is that of a field left out.
+theorem Json.noneLeftOut ∀ (scope: Described.Scope) (fields: List Described.Field)
+    (values: List Described.Data) (fits: Json.fitsFields scope fields values):
+    values.any Described.isLeftOut = False :=
+  match fields, values with
+    | [], [] => byComputing
+    | [field, ..fields], [value, ..values] =>
+      rewrite Json.fitsNotLeftOut scope (scope.resolve field.shape) value fits.left,
+          Json.noneLeftOut scope fields values fits.right
 
 --| Decoding what was encoded gives the value back, for a value whose data
 --| fits its type's shape (`fits`) and is read back as the value by the

@@ -71,6 +71,12 @@ type Described.Alt = { tag: Text, fields: List Described.Field }
 --| One field: the `name` a format writes for it, its shape, and the data to
 --| use when a reader finds no such field (`None`: the field is required,
 --| unless its shape is `SOption`, where a missing field is `None`).
+--|
+--| A mark such as `@[json]` puts the declared default's own data here if
+--| reading that data gives the default back, and otherwise
+--| [`Described.leftOut`] of it. A reader treats the two alike: it takes
+--| the data as the field's, and makes the record's with
+--| [`Described.fieldsData`].
 type Described.Field = {
   name: Text,
   shape: Described.Shape,
@@ -86,6 +92,23 @@ type Described (a: Type) = {
   toData: a → Described.Data,
   fromData: Described.Data → Result a Described.Refusal
 }
+
+--| The data of a field that was left out, whose default isn't read back
+--| from `data`, the default's own: a hand-written codec may write two
+--| values alike, and give the other one back. It fits no shape (no list has
+--| both a number and a boolean among its items), so no value has it.
+def Described.leftOut (data: Described.Data): Described.Data := DList [DNat 0, DBool True, data]
+
+--| Whether the data is [`Described.leftOut`] of some data.
+def Described.isLeftOut: (data: Described.Data) → Bool := matches | DList [DNat 0, DBool True, _]
+
+--| The data of a record (`index` 0) or of a union's constructor number
+--| `index`, from its fields' data in declared order, as a reader found it.
+--| Where a field's is [`Described.leftOut`], the whole is in a list of one,
+--| which tells the `fromData` that a mark generates to look for the fields
+--| left out and give each its declared default.
+def Described.fieldsData (index: Nat) (values: List Described.Data): Described.Data :=
+  if values.any Described.isLeftOut then DList [DCase index values] else DCase index values
 
 --| The refusal of data that isn't laid out as a `what`.
 def Described.notA (what: Text): Result a Described.Refusal := Described.refuse "not the data of ${what}"

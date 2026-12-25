@@ -1233,6 +1233,14 @@ be, and the same conversion written by hand for comparison.
   its missing key means the default, so its `None` is written `null`, and
   where its value could itself be `null` the field is written as an option
   outside a record, `null` or `[x]`.
+- A default is in the shape as data, since a shape has no types to hold a
+  value of the field's own (§3). A hand-written codec may write two values
+  alike, and then the data is read back as the other one, so a missing key
+  gave a value nobody wrote (SW-8449). So the mark computes whether each
+  default is read back from its data as itself. If it can't see that it is,
+  the shape holds `Described.leftOut` of the data, which no value has, and
+  the generated `fromData` gives the declared default itself for it. A
+  default that is read back is in the shape as before.
 - `Json.outline Booking` takes the type as an ordinary argument.
 - Paths have no `$`: `parcel.weight: expected a whole number, found "ten"`,
   and the problem alone for the outermost value.
