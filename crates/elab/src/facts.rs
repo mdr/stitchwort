@@ -272,16 +272,11 @@ pub(crate) struct Passes {
     start: Cell<u64>,
     /// The steps of the second pass's further searches that failed.
     failing: Cell<u64>,
-    /// The first pass's steps, where it is known to fail: the second got
-    /// through with parts left open (`failed_part.rs`).
-    pub(crate) second_only: Cell<Option<u64>>,
 }
 
 impl Passes {
     pub(crate) fn is_empty(&self) -> bool {
-        self.pass.get() == Pass::Outside
-            && self.noted.borrow().is_empty()
-            && self.second_only.get().is_none()
+        self.pass.get() == Pass::Outside && self.noted.borrow().is_empty()
     }
 
     pub(crate) fn outside(&self) -> bool {

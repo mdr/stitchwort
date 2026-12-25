@@ -4677,9 +4677,9 @@ impl Elaborator {
     /// so what checks in one pass checks in two. Until a `byFacts` closes it
     /// repeats the first and costs as much; what follows one is new. Only
     /// further searches that fail need a bound of their own
-    /// ([`crate::facts::Passes`]). In a tuple of proofs the failed part is
-    /// asked first (`failed_part.rs`): where it fails again, no other part is
-    /// elaborated.
+    /// ([`crate::facts::Passes`]). It leaves no part of a tuple open
+    /// (`failed_part.rs`): one that then checked would be a third check, in
+    /// every check of the program.
     fn facts_retried<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         if !self.decl.facts.outside() {
             return attempt(self);
@@ -4697,20 +4697,6 @@ impl Elaborator {
             self.decl.failed_mentioned.get(),
             self.decl.stuck_on_goal.borrow().clone(),
         );
-        if let Some(steps) = self.decl.facts.second_only.take() {
-            // The first pass failed, and is made again only for its errors,
-            // should the second fail after all.
-            let (second, ended) = self.facts_further(limits, steps, &mut attempt);
-            self.decl.facts.end();
-            if ended || second.is_ok() {
-                return second;
-            }
-            self.forget_facts_pass(warnings, lambda_warnings, branch_errors, flags);
-            self.decl.facts.begin_first();
-            let first = attempt(self);
-            self.decl.facts.end();
-            return first;
-        }
         let work = self.kernel.machine.budget.total_work();
         self.decl.facts.begin_first();
         let first = attempt(self);
@@ -4730,7 +4716,6 @@ impl Elaborator {
             return Err(e);
         }
         let spent = self.kernel.machine.budget.total_work() - work;
-        let outer_part = self.failed_part_retrying(&e, branch_errors);
         let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
         let first_warnings = self.unit.warnings.split_off(warnings);
         let first_lambda = (self.attempt.lambda_warnings.borrow_mut()).split_off(lambda_warnings);
@@ -4744,14 +4729,10 @@ impl Elaborator {
         let (second, ended) = self.facts_further(limits, spent, &mut attempt);
         drop(noted);
         fired.outcome(&second);
-        self.failed_part_retried(outer_part);
-        if self.failed_part_undecided() {
-            self.decl.facts.end();
-            self.decl.facts.second_only.set(Some(spent));
-            return Err(e);
-        }
-        // `ended`: the declaration's time or stack has.
+        // `ended`: the declaration's time or stack has. An undecided one is
+        // made again in full, both passes.
         let told = ended
+            || self.failed_part_undecided()
             || second.is_ok()
             || !(self.decl.facts).blamed(std::iter::once(&e).chain(&first_branches));
         self.decl.facts.end();

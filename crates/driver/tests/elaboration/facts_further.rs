@@ -126,6 +126,17 @@ fn what_follows_a_by_facts_that_closes_may_cost_any_amount() {
     assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
 }
 
+/// The other part of the pair isn't left open in the second check
+/// (`failed_part.rs`): that would take a third to make the proof.
+#[test]
+fn a_pair_that_the_second_check_closes_is_not_checked_a_third_time() {
+    let (errors, further) = load(&format!(
+        "theorem pair ∀ {FACTS}: 1 = 1 ∧ n ≤ 6 := (byComputing, byFacts)\n"
+    ));
+    assert_eq!((errors, further.len()), (vec![], 2));
+    assert_eq!(further, ["fired", "rescued"]);
+}
+
 /// Where the steps run out after it closed, that is the error, not the
 /// `byFacts`.
 #[test]
