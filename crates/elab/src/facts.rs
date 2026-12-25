@@ -25,11 +25,27 @@
 //! tried again under the same facts, and a premise that is a part being
 //! proved further out is cut.
 //!
-//! **A second search** ([`second_search`], SW-8265), only where that failed,
-//! with two things more: the facts of the case it stands in, `p n = False`
-//! in a case of `cases b` for `b := p n`, which have no name a person can
-//! write; and a premise that no fact fits while it holds an unknown waits
-//! for the others, one of which may fix it.
+//! **A further search** ([`further_search`]), only where that failed, with
+//! four things more:
+//!
+//! - the facts of the case it stands in, `p n = False` in a case of `cases b`
+//!   for `b := p n`, which have no name a person can write (SW-8265);
+//! - a premise that no fact fits while it holds an unknown waits for the
+//!   others, one of which may fix it (SW-8265);
+//! - `¬(e = True)`, as the `else` of `if h: e` has it, is read as `e = False`,
+//!   and `¬(e = False)` as `e = True` (SW-8291);
+//! - a rule whose conclusion says too little of its unknown to be compared
+//!   with the part (`fine new.book`, against `fine b`) has its premises fix
+//!   the unknown first (SW-8292).
+//!
+//! **When it is made** ([`Pass`], SW-8340). A failure can tell what is around
+//! a `byFacts` something: a `rewrite` tries another place, a `match` checks
+//! its arms again with its equation, `cases` goes on splitting. A `byFacts`
+//! that found a proof there after all would change what they make, and so the
+//! terms of programs that were accepted. So the first check of a body or a
+//! statement makes no further search, and only notes where one had more to go
+//! on; the whole is checked again with further searches if it failed there
+//! (`Elaborator::facts_retried`). What checks the first time never meets one.
 //!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
@@ -41,6 +57,7 @@
 //! checks it. What it would be written as, for `check --expand-facts`, is
 //! recorded beside it ([`Txt`]), in the form a person writes: `imp h.left`.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -52,6 +69,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Global;
 use crate::check::{Ctx, Result, builtin_ctor, builtin_def, check};
+use crate::lift::within;
 use crate::undo::Snapshot;
 use crate::walk::{Piece, WalkExpansion};
 
@@ -73,10 +91,18 @@ const MAX_PARTS: usize = 1000;
 /// back when the branch fails.
 const MAX_SUBSTITUTIONS: usize = 16;
 
-/// The most steps the second search takes ([`second_search`]). In the
+/// The most steps one further search takes ([`further_search`]). In the
 /// lending library's proofs, over goals of 60,000 nodes, a search takes
 /// up to 0.6 million.
-const SECOND_STEPS: u64 = 4_000_000;
+const FURTHER_STEPS: u64 = 4_000_000;
+
+/// The steps the further searches of a short proof may take before they have
+/// to be in proportion to it ([`Passes`]): about a second's.
+const FAILING_STEPS: u64 = 8_000_000;
+
+/// The most steps one look at whether a further search has more to go on takes
+/// ([`worth_it`]).
+const LOOK_STEPS: u64 = 20_000;
 
 /// The prefix of the names of the parts `byFacts` binds: not one a program
 /// can write.
@@ -219,6 +245,100 @@ struct Open {
     near: Vec<String>,
 }
 
+/// Which check of the body or statement a `byFacts` stands in this is
+/// ([the module](self)).
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Pass {
+    /// Neither: a type's field, an expression typed in. Nothing checks it
+    /// again, so a further search is made at once.
+    #[default]
+    Outside,
+    First,
+    Further,
+}
+
+/// `state::Decl::facts`. The further searches of a second pass that fail may
+/// take as many steps between them as all else, both passes, and
+/// [`FAILING_STEPS`] more: a failure costs in proportion to what it did
+/// without them, and what checks can have any number that succeed.
+#[derive(Default)]
+pub(crate) struct Passes {
+    pass: Cell<Pass>,
+    /// The `byFacts`s that failed last time they ran: in the first pass, with
+    /// more to go on; in the second, for all that.
+    noted: RefCell<Vec<Span>>,
+    /// The steps taken before the second pass (`Budget::total_work`), less
+    /// those of the first.
+    start: Cell<u64>,
+    /// The steps of the second pass's further searches that failed.
+    failing: Cell<u64>,
+    /// The first pass's steps, where it is known to fail: the second got
+    /// through with parts left open (`failed_part.rs`).
+    pub(crate) second_only: Cell<Option<u64>>,
+}
+
+impl Passes {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pass.get() == Pass::Outside
+            && self.noted.borrow().is_empty()
+            && self.second_only.get().is_none()
+    }
+
+    pub(crate) fn outside(&self) -> bool {
+        self.pass.get() == Pass::Outside
+    }
+
+    pub(crate) fn begin_first(&self) {
+        self.pass.set(Pass::First);
+        self.noted.take();
+    }
+
+    /// Starts the second pass, the first having taken `spent` steps, where
+    /// `total` have been taken in all.
+    pub(crate) fn begin_second(&self, spent: u64, total: u64) {
+        self.pass.set(Pass::Further);
+        self.noted.take();
+        self.start.set(total.saturating_sub(spent));
+        self.failing.set(0);
+    }
+
+    /// The most steps the next further search may take, `total` having been
+    /// taken in all.
+    fn allowance(&self, total: u64) -> u64 {
+        let failing = self.failing.get();
+        let others = total
+            .saturating_sub(self.start.get())
+            .saturating_sub(failing);
+        (others.saturating_add(FAILING_STEPS).saturating_sub(failing)).min(FURTHER_STEPS)
+    }
+
+    /// Notes how the further search of the `byFacts` at `at` ended, after
+    /// `took` steps.
+    fn searched(&self, at: Span, found: bool, took: u64) {
+        let mut noted = self.noted.borrow_mut();
+        noted.retain(|&f| f != at);
+        if !found {
+            noted.push(at);
+            self.failing.set(self.failing.get().saturating_add(took));
+        }
+    }
+
+    pub(crate) fn end(&self) {
+        self.pass.set(Pass::Outside);
+        self.noted.take();
+    }
+
+    /// Whether one of `errors` is at a `byFacts` that is noted, or at a `cases`
+    /// or another expression with one in it.
+    pub(crate) fn blamed<'d>(&self, errors: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
+        let noted = self.noted.borrow();
+        errors
+            .into_iter()
+            .filter_map(Diagnostic::primary_span)
+            .any(|at| noted.iter().any(|&f| within(at, f) || within(f, at)))
+    }
+}
+
 /// One `byFacts`, while it runs.
 struct Search<'a> {
     facts: Vec<Fact>,
@@ -261,11 +381,18 @@ struct Search<'a> {
     /// codes' equation, not `c = d`). Taken by the [`Search::add`] that
     /// follows.
     written: Option<(usize, Value)>,
-    /// Whether this is the second search ([`second_search`]).
-    second: bool,
-    /// Whether the first search gave up on a term at a premise that no fact
-    /// fitted, with another premise left that might have fixed its unknown.
-    could_wait: bool,
+    /// Whether this is a further search ([`further_search`]).
+    further: bool,
+    /// Whether the search met something only a further one uses.
+    has_more: bool,
+}
+
+/// What a rule being applied is called in `E-FACTS`, and its conclusion with
+/// the part it has to be, where that waits for its premises to fix what it
+/// says too little of ([`conclusion_waits`]).
+struct Rule<'r> {
+    name: &'r str,
+    waiting: Option<(Value, &'r Value)>,
 }
 
 /// The facts as they were, to put back after a branch.
@@ -325,7 +452,7 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Err(e) => return Err(e),
         Ok(None) => {
             let error = search.error(cx, call);
-            match second_search(cx, call, expected, search, &before_items)? {
+            match further_search(cx, call, expected, search, &before_items)? {
                 Some(found) => found,
                 None => return Err(error),
             }
@@ -343,67 +470,66 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     Ok(term)
 }
 
-/// The search made again where the first, `failed`, found nothing, with the
-/// facts of the case around it and with premises that wait
-/// ([`Search::fit_waiting`]); `None` if there is neither, or if that finds
-/// nothing either (SW-8265). `before_items` is from before the listed terms
-/// were elaborated.
+/// The search made again where the first, `failed`, found nothing, with what
+/// [the module](self) lists; `None` if there is nothing that it adds, if it
+/// is left to the second pass, or if it finds nothing either. `before_items`
+/// is from before the listed terms were elaborated.
 ///
-/// Something may act on a `byFacts` that fails, so this doesn't run where
-/// its success would be new information to a proof accepted without it:
-///
-/// - In a `cases`' `t`, a failure tells `cases` to go on splitting. This is
-///   left to its last tries ([`crate::cases::left_to_last_try`]), made only
-///   where all the others failed, so what they prove keeps its proof.
-/// - With `then t` the error is `t`'s own, which can tell a plain `if` that
-///   its branch wants a fact of the test (`check::wants_test_fact`): the `if`
-///   is then checked again as a `match`, another term. Nor does a chain of
-///   `byFacts then (byFacts then …)` try each `t` twice.
-/// - In the arms of a `match` that will be checked again with its equation
-///   if they fail ([`Ctx::equation_retry_due`]), it waits for that, so the
-///   `match` is the same term as before.
+/// - Not with `then t`, or a chain of `byFacts then (byFacts then …)` would
+///   try each `t` twice.
 /// - Where the goal holds an unknown, the caller waits for it, or tries
 ///   another way that settles it. Nor may the search fix an unknown that
 ///   isn't its own.
 /// - Its steps have a limit, which it is a failure to run out of, not an
 ///   error: a case's fact can be as costly to compute as it likes.
-fn second_search<'a>(
+fn further_search<'a>(
     cx: &mut Ctx,
     call: &'a ast::Facts,
     expected: &Value,
     failed: Search<'a>,
     before_items: &Snapshot,
 ) -> Result<Option<((Term, Txt), Search<'a>)>> {
-    let more = failed.could_wait || !case_facts(cx).is_empty();
-    if !more || call.body.is_some() || cx.equation_retry_due() || crate::cases::left_to_last_try(cx)
-    {
+    if call.body.is_some() || !failed.has_more && case_facts(cx).is_empty() {
         return Ok(None);
     }
+    let passes = &cx.e.decl.facts;
+    let allowed = match passes.pass.get() {
+        Pass::First => {
+            passes.noted.borrow_mut().push(call.span);
+            return Ok(None);
+        }
+        Pass::Further => passes.allowance(cx.g().machine.budget.total_work()),
+        Pass::Outside => FURTHER_STEPS,
+    };
     let snapshot = Snapshot::take(cx);
     let mut search = Search::new(call, failed.items);
-    search.second = true;
+    search.further = true;
     let limits = stitchwort_core::Limits {
-        work: SECOND_STEPS,
+        work: allowed,
         stack: 128 * 1024,
         size: 100_000,
         frames: 10_000,
         native_frames: 10_000,
     };
+    let before = cx.g().machine.budget.total_work();
     let found = crate::omega::within_try(cx, limits, |cx| {
         if crate::cases::holds_unknown(cx, expected)? {
             return Ok(None);
         }
         search.run(cx, expected)
     });
-    match found {
-        Some(Ok(Some(found))) => {
-            let own = before_items.metas();
-            if snapshot.solved_since(cx).iter().all(|&m| m >= own) {
-                return Ok(Some((found, search)));
-            }
-        }
+    let took = cx.g().machine.budget.total_work() - before;
+    let found = match found {
         Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
-        _ => {}
+        Some(Ok(found)) => found.filter(|_| {
+            let own = before_items.metas();
+            snapshot.solved_since(cx).iter().all(|&m| m >= own)
+        }),
+        _ => None,
+    };
+    (cx.e.decl.facts).searched(call.span, found.is_some(), took);
+    if let Some(found) = found {
+        return Ok(Some((found, search)));
     }
     snapshot.restore(cx);
     Ok(None)
@@ -442,8 +568,8 @@ impl<'a> Search<'a> {
             pruned: 0,
             premise_failed: Vec::new(),
             written: None,
-            second: false,
-            could_wait: false,
+            further: false,
+            has_more: false,
         }
     }
 
@@ -459,7 +585,7 @@ impl<'a> Search<'a> {
                         .is_some_and(|n| !n.starts_with('%') && cx.lookup(n) == Some(l))
                 })
                 .collect();
-            let cases = if self.second {
+            let cases = if self.further {
                 case_facts(cx)
             } else {
                 Vec::new()
@@ -624,9 +750,36 @@ impl<'a> Search<'a> {
                 }
                 self.take_equation_apart(cx, level, text, goal, wraps, depth)?;
             }
+            // `p n = False` reads as `¬(p n = True)`, which says no more.
+            Value::Pi(..) if self.further => {
+                if let Some((proof, says, lemma)) = other_value(cx, at(cx), &ty)?
+                    && !self.has_fact(cx, &says)?
+                {
+                    let part = self.define(cx, says, proof, wraps)?;
+                    let text = Txt::s(lemma).applied(vec![Txt::s("_"), text]);
+                    self.add(cx, part, text, goal, wraps, depth + 1)?;
+                }
+            }
+            Value::Pi(..) if !self.has_more => {
+                self.has_more = worth_it(cx, |cx| match other_value(cx, at(cx), &ty)? {
+                    Some((_, says, _)) => Ok(!self.has_fact(cx, &says)?),
+                    None => Ok(false),
+                });
+            }
             _ => {}
         }
         Ok(())
+    }
+
+    /// Whether a fact in the list says `ty`.
+    fn has_fact(&self, cx: &Ctx, ty: &Value) -> Result<bool> {
+        let g = cx.g();
+        for f in &self.facts {
+            if conv(&g, cx.level(), &cx.types[f.level], ty)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// What a test fact at `level` reads as, if anything
@@ -1362,16 +1515,28 @@ impl<'a> Search<'a> {
                 binders.push((icit, (*dom).clone(), m));
                 ty = cod.apply(&g, v)?;
             }
-            if !cx.unify(&ty, goal)? {
+            let waiting = if !self.further {
+                if !cx.unify(&ty, goal)? {
+                    self.has_more =
+                        self.has_more || worth_it(cx, |cx| conclusion_waits(cx, &ty, &binders));
+                    return Ok(None);
+                }
+                None
+            } else if crate::undo::unify(cx, &ty, goal)? {
+                None
+            } else if conclusion_waits(cx, &ty, &binders)? {
+                Some((ty, goal))
+            } else {
                 return Ok(None);
-            }
+            };
+            let rule = Rule { name, waiting };
             // Which are premises: propositions not fixed by the goal.
             let mut premise = vec![false; binders.len()];
             for (i, (_, dom, m)) in binders.iter().enumerate() {
                 premise[i] = !solved(cx, m)? && is_fact(cx, dom)?;
             }
             let mut proofs: Vec<Option<(Term, Txt)>> = vec![None; binders.len()];
-            if !self.fit(cx, &binders, &premise, &mut proofs, 0, name, depth)? {
+            if !self.fit(cx, &binders, &premise, &mut proofs, 0, &rule, depth)? {
                 return Ok(None);
             }
             let mut out = term.clone();
@@ -1414,16 +1579,16 @@ impl<'a> Search<'a> {
         premise: &[bool],
         proofs: &mut Vec<Option<(Term, Txt)>>,
         i: usize,
-        name: &str,
+        rule: &Rule,
         depth: usize,
     ) -> Result<bool> {
         let Some(i) = (i..binders.len()).find(|&k| premise[k] && proofs[k].is_none()) else {
-            return self.prove_premises(cx, binders, premise, proofs, name, depth);
+            return self.prove_premises(cx, binders, premise, proofs, rule, depth);
         };
         let dom = binders[i].1.clone();
         if !has_unknown(cx, &dom)? {
             // Proved with the rest, once every unknown is fixed.
-            return self.fit_after(cx, binders, premise, proofs, i, name, depth);
+            return self.fit_after(cx, binders, premise, proofs, i, rule, depth);
         }
         let candidates: Vec<(usize, Txt)> = self
             .facts
@@ -1444,7 +1609,7 @@ impl<'a> Search<'a> {
             }
             tried = true;
             proofs[i] = Some((Term::Var(cx.level() - 1 - level), text));
-            if self.fit(cx, binders, premise, proofs, i + 1, name, depth)? {
+            if self.fit(cx, binders, premise, proofs, i + 1, rule, depth)? {
                 return Ok(true);
             }
             proofs[i] = None;
@@ -1455,19 +1620,19 @@ impl<'a> Search<'a> {
             for k in i + 1..binders.len() {
                 others |= premise[k] && proofs[k].is_none() && has_unknown(cx, &binders[k].1)?;
             }
-            if others && self.second {
-                return self.fit_waiting(cx, binders, premise, proofs, i, name, depth);
+            if others && self.further {
+                return self.fit_waiting(cx, binders, premise, proofs, i, rule, depth);
             }
-            self.could_wait |= others;
+            self.has_more |= others;
             if depth == 0 {
-                self.note_premise(name, cx.show(&dom));
+                self.note_premise(rule.name, cx.show(&dom));
             }
         }
         Ok(false)
     }
 
     /// `fit` where premise `i` holds an unknown and no fact fits it, in the
-    /// second search: it waits while a later one that holds an unknown is
+    /// further search: it waits while a later one that holds an unknown is
     /// given a fact, which may fix `i`'s too. Then all are looked at again
     /// from the first. Ends, as each time round one more has its fact.
     #[allow(clippy::too_many_arguments)]
@@ -1478,7 +1643,7 @@ impl<'a> Search<'a> {
         premise: &[bool],
         proofs: &mut Vec<Option<(Term, Txt)>>,
         i: usize,
-        name: &str,
+        rule: &Rule,
         depth: usize,
     ) -> Result<bool> {
         let candidates: Vec<(usize, Txt)> = self
@@ -1504,7 +1669,7 @@ impl<'a> Search<'a> {
                 }
                 tried = true;
                 proofs[k] = Some((Term::Var(cx.level() - 1 - level), text.clone()));
-                if self.fit(cx, binders, premise, proofs, 0, name, depth)? {
+                if self.fit(cx, binders, premise, proofs, 0, rule, depth)? {
                     return Ok(true);
                 }
                 proofs[k] = None;
@@ -1516,7 +1681,7 @@ impl<'a> Search<'a> {
             }
         }
         if depth == 0 {
-            self.note_premise(name, cx.show(&binders[i].1));
+            self.note_premise(rule.name, cx.show(&binders[i].1));
         }
         Ok(false)
     }
@@ -1531,15 +1696,15 @@ impl<'a> Search<'a> {
         premise: &[bool],
         proofs: &mut Vec<Option<(Term, Txt)>>,
         i: usize,
-        name: &str,
+        rule: &Rule,
         depth: usize,
     ) -> Result<bool> {
         let Some(next) = (i + 1..binders.len()).find(|&k| {
             premise[k] && proofs[k].is_none() && has_unknown(cx, &binders[k].1).unwrap_or(false)
         }) else {
-            return self.prove_premises(cx, binders, premise, proofs, name, depth);
+            return self.prove_premises(cx, binders, premise, proofs, rule, depth);
         };
-        self.fit(cx, binders, premise, proofs, next, name, depth)
+        self.fit(cx, binders, premise, proofs, next, rule, depth)
     }
 
     /// Every value fixed, then each premise not yet given a fact proved to
@@ -1550,9 +1715,14 @@ impl<'a> Search<'a> {
         binders: &[(Icit, Value, Term)],
         premise: &[bool],
         proofs: &mut [Option<(Term, Txt)>],
-        name: &str,
+        rule: &Rule,
         depth: usize,
     ) -> Result<bool> {
+        if let Some((conclusion, goal)) = &rule.waiting
+            && !crate::undo::unify(cx, conclusion, goal)?
+        {
+            return Ok(false);
+        }
         for (i, (_, _, m)) in binders.iter().enumerate() {
             if !premise[i] && !solved(cx, m)? {
                 return Ok(false);
@@ -1577,7 +1747,7 @@ impl<'a> Search<'a> {
                 }
                 None => {
                     if depth == 0 {
-                        self.note_premise(name, cx.show(&dom));
+                        self.note_premise(rule.name, cx.show(&dom));
                     }
                     for k in done {
                         proofs[k] = None;
@@ -1892,6 +2062,59 @@ impl<'a> Search<'a> {
              lemma to apply",
         )
     }
+}
+
+/// Whether `look` finds something for a further search to go on. It has steps of
+/// its own, and one that runs out of them, or fails, says no: a search that
+/// goes on to succeed never pays for it, or fails by it.
+fn worth_it(cx: &mut Ctx, look: impl FnOnce(&mut Ctx) -> Result<bool>) -> bool {
+    let limits = stitchwort_core::Limits {
+        work: LOOK_STEPS,
+        stack: 128 * 1024,
+        size: 10_000,
+        frames: 10_000,
+        native_frames: 10_000,
+    };
+    matches!(crate::omega::within_try(cx, limits, look), Some(Ok(true)))
+}
+
+/// What `h: ty` says of a test's value, where `ty` is `¬(e = True)` or `¬(e =
+/// False)`: `e = False` or `e = True`, with its proof and the name of the
+/// lemma that gives it.
+fn other_value(cx: &mut Ctx, h: Term, ty: &Value) -> Result<Option<(Term, Value, &'static str)>> {
+    let g = cx.g();
+    let Value::Pi(_, Icit::Explicit, dom, cod, _) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let void = crate::check::builtin_data(cx, Builtin::Void)?;
+    let result = force(&g, cod.apply(&g, cx.fresh_var(&dom))?)?;
+    if !matches!(result, Value::Data(d, _) if d == void) {
+        return Ok(None);
+    }
+    let Some((test, polarity)) = crate::reading::test_fact(cx, &dom)? else {
+        return Ok(None);
+    };
+    let lemma = if polarity {
+        "Bool.falseOfNotTrue"
+    } else {
+        "Bool.trueOfNotFalse"
+    };
+    // Not before the library has it.
+    let Some(def) = lookup_def(cx, lemma) else {
+        return Ok(None);
+    };
+    let bool_ty = Term::data(crate::check::builtin_data(cx, Builtin::Bool)?, Vec::new());
+    let bool_ty = cx.eval(&bool_ty)?;
+    let test = cx.quote_folded(&test)?;
+    let applied = apply_global(cx, def, vec![(test, bool_ty), (h, ty.clone())], None)?;
+    Ok(applied.map(|(proof, says)| {
+        let name = if polarity {
+            "Std.Bool.falseOfNotTrue"
+        } else {
+            "Std.Bool.trueOfNotFalse"
+        };
+        (proof, says, name)
+    }))
 }
 
 /// The pieces as a comparable key.
@@ -2321,6 +2544,36 @@ fn solved(cx: &Ctx, m: &Term) -> Result<bool> {
 fn has_unknown(cx: &Ctx, v: &Value) -> Result<bool> {
     let t = cx.quote_folded(v)?;
     Ok(t.subterms().any(|(t, _)| matches!(t, Term::Meta(_))))
+}
+
+/// Whether `conclusion`, which isn't the goal as it stands, may turn out to
+/// be once a premise has fixed one of its unknowns: it has one inside
+/// something that can't be undone to find it, a field (`new.book`) or a
+/// call, and a premise is about an unknown. Without either, its shape
+/// already says no.
+fn conclusion_waits(cx: &Ctx, conclusion: &Value, binders: &[(Icit, Value, Term)]) -> Result<bool> {
+    let unknown = |t: &Term| t.subterms().any(|(t, _)| matches!(t, Term::Meta(_)));
+    let head_is_def = |mut t: &Term| {
+        while let Term::App(f, ..) | Term::Loc(_, f) = t {
+            t = f;
+        }
+        matches!(t, Term::Def(_))
+    };
+    let conclusion = cx.quote_folded(conclusion)?;
+    let hidden = conclusion.subterms().any(|(t, _)| match t {
+        Term::Proj(_, _, of) => unknown(of),
+        Term::App(f, arg, _) => head_is_def(f) && unknown(arg),
+        _ => false,
+    });
+    if !hidden {
+        return Ok(false);
+    }
+    for (_, dom, _) in binders {
+        if has_unknown(cx, dom)? && is_fact(cx, dom)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// A solved value argument as written: a name or a number, else `_`, which

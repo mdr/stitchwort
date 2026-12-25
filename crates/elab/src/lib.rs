@@ -4303,10 +4303,12 @@ impl Elaborator {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
-            e.rows_joined(|e| {
-                e.propositions_retried(|e| {
-                    e.variables_retried(|e| {
-                        e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+            e.facts_retried(|e| {
+                e.rows_joined(|e| {
+                    e.propositions_retried(|e| {
+                        e.variables_retried(|e| {
+                            e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                        })
                     })
                 })
             })
@@ -4659,6 +4661,157 @@ impl Elaborator {
             Ok(second) => Ok(second),
             Err(_) => again(self),
         }
+    }
+
+    /// Runs `attempt`, the elaboration of a body or a statement with every
+    /// other retry it has; if it fails at a `byFacts` that had more to go on,
+    /// once more with each `byFacts` that fails searching further
+    /// ([`crate::facts`], SW-8340). Outermost, and only then: a body that
+    /// checks some way without is the same term as if there were no further
+    /// search. If the second pass fails too, the first's errors are reported,
+    /// unless each `byFacts` they are at has its proof now: then what is
+    /// wrong is elsewhere, be it that the steps ran out, and the second pass
+    /// found it.
+    ///
+    /// The second pass has the steps that were left at the start of the first,
+    /// so what checks in one pass checks in two. Until a `byFacts` closes it
+    /// repeats the first and costs as much; what follows one is new. Only
+    /// further searches that fail need a bound of their own
+    /// ([`crate::facts::Passes`]). In a tuple of proofs the failed part is
+    /// asked first (`failed_part.rs`): where it fails again, no other part is
+    /// elaborated.
+    fn facts_retried<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
+        if !self.decl.facts.outside() {
+            return attempt(self);
+        }
+        let budget = &self.kernel.machine.budget;
+        let mut limits = budget.limits();
+        // None are counted outside an operation.
+        if budget.work_left() > 0 {
+            limits.work = budget.work_left();
+        }
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        if let Some(steps) = self.decl.facts.second_only.take() {
+            // The first pass failed, and is made again only for its errors,
+            // should the second fail after all.
+            let (second, ended) = self.facts_further(limits, steps, &mut attempt);
+            self.decl.facts.end();
+            if ended || second.is_ok() {
+                return second;
+            }
+            self.forget_facts_pass(warnings, lambda_warnings, branch_errors, flags);
+            self.decl.facts.begin_first();
+            let first = attempt(self);
+            self.decl.facts.end();
+            return first;
+        }
+        let work = self.kernel.machine.budget.total_work();
+        self.decl.facts.begin_first();
+        let first = attempt(self);
+        let e = match first {
+            Err(e) if !undo::fatal(&e) && !self.failed_part_undecided() => e,
+            first => {
+                self.decl.facts.end();
+                return first;
+            }
+        };
+        let blamed = {
+            let branches = self.attempt.branch_errors.borrow();
+            (self.decl.facts).blamed(std::iter::once(&e).chain(branches.iter().skip(branch_errors)))
+        };
+        if !blamed || e.code == goals::UNFINISHED {
+            self.decl.facts.end();
+            return Err(e);
+        }
+        let spent = self.kernel.machine.budget.total_work() - work;
+        let outer_part = self.failed_part_retrying(&e, branch_errors);
+        let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
+        let first_warnings = self.unit.warnings.split_off(warnings);
+        let first_lambda = (self.attempt.lambda_warnings.borrow_mut()).split_off(lambda_warnings);
+        let first_flags = (
+            self.decl.failed_mentioned.get(),
+            self.stuck_goals(&self.decl.stuck_on_goal.borrow()),
+        );
+        self.forget_facts_pass(warnings, lambda_warnings, branch_errors, flags);
+        let fired = retries::fire(retries::Site::FactsFurther, None, &e);
+        let noted = progress::retrying(&e);
+        let (second, ended) = self.facts_further(limits, spent, &mut attempt);
+        drop(noted);
+        fired.outcome(&second);
+        self.failed_part_retried(outer_part);
+        if self.failed_part_undecided() {
+            self.decl.facts.end();
+            self.decl.facts.second_only.set(Some(spent));
+            return Err(e);
+        }
+        // `ended`: the declaration's time or stack has.
+        let told = ended
+            || second.is_ok()
+            || !(self.decl.facts).blamed(std::iter::once(&e).chain(&first_branches));
+        self.decl.facts.end();
+        if told {
+            return second;
+        }
+        self.unit.warnings.truncate(warnings);
+        self.unit.warnings.extend(first_warnings);
+        {
+            let mut lambda = self.attempt.lambda_warnings.borrow_mut();
+            lambda.truncate(lambda_warnings);
+            lambda.extend(first_lambda);
+            let mut branches = self.attempt.branch_errors.borrow_mut();
+            branches.truncate(branch_errors);
+            branches.extend(first_branches);
+        }
+        self.decl.failed_mentioned.set(first_flags.0);
+        self.restore_stuck_goals(&first_flags.1);
+        Err(e)
+    }
+
+    /// The second pass of [`Self::facts_retried`], within `limits`, where the
+    /// first took `spent` steps; and whether what it ran out of is the
+    /// declaration's.
+    fn facts_further<T>(
+        &mut self,
+        limits: stitchwort_core::Limits,
+        spent: u64,
+        attempt: &mut impl FnMut(&mut Self) -> Result<T>,
+    ) -> (Result<T>, bool) {
+        let saved = self.kernel.machine.budget.start_attempt(limits);
+        let start = self.kernel.machine.budget.total_work();
+        self.decl.facts.begin_second(spent, start);
+        let result = attempt(self);
+        let ended = self.kernel.machine.budget.restore_attempt(saved);
+        (result, ended)
+    }
+
+    /// Drops what an attempt at a body left behind, before another.
+    fn forget_facts_pass(
+        &mut self,
+        warnings: usize,
+        lambda_warnings: usize,
+        branch_errors: usize,
+        flags: (bool, Vec<DefId>),
+    ) {
+        // Pending since `attempt`'s first `clear_metas`, so all its own.
+        self.drop_goals_since(0);
+        self.drop_local_types_since(0);
+        self.drop_steps_since(0);
+        self.drop_probe_pending();
+        self.unit.warnings.truncate(warnings);
+        (self.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+        (self.attempt.branch_errors.borrow_mut()).truncate(branch_errors);
+        self.decl.failed_mentioned.set(flags.0);
+        *self.decl.stuck_on_goal.borrow_mut() = flags.1;
+        // What a `match` learnt of its arms, which may pass now.
+        self.decl.wanted_equation.take();
+        self.decl.auto_equation.take();
+        self.decl.equation_wanted.take();
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
@@ -5699,10 +5852,31 @@ impl Elaborator {
         Ok(true)
     }
 
+    /// [`Self::signature_type_once`], and again if a `byFacts` in it has more
+    /// to go on.
+    fn signature_type(
+        &mut self,
+        ty: &Expr,
+        instance: bool,
+        span: Span,
+        key: &str,
+    ) -> Result<(Term, Vec<String>)> {
+        let start = self.kernel.mark();
+        let mut again = false;
+        self.facts_retried(|e| {
+            if std::mem::replace(&mut again, true) {
+                e.keep_nothing_since(start.clone());
+                e.forget_failed_run();
+                e.decl.preadmitted.borrow_mut().kept = None;
+            }
+            e.signature_type_once(ty, instance, span, key)
+        })
+    }
+
     /// A definition's signature `ty`, elaborated and finished, with its
     /// implicitly bound variables in front, and the notes the kernel's
     /// errors about it should carry.
-    fn signature_type(
+    fn signature_type_once(
         &mut self,
         ty: &Expr,
         instance: bool,

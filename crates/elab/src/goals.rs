@@ -2346,6 +2346,7 @@ impl Elaborator {
             );
         }
         diagnostic.detail_mut().goal = Some(GoalData {
+            owner: p.owner.to_string(),
             hypotheses,
             facts: arm
                 .map_or(&[][..], |a| a.facts.as_slice())

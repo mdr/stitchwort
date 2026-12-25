@@ -205,6 +205,24 @@ all figures are in
   leaves 3,305,629.
 - **Not done.** The proof still runs out of steps: a split costs about 1.5 million
   outside the survey.
+### SW-8257: handlers are removed under nine and ten abilities (24 Dec 2026)
+
+Native code, processor time a round of `docs/reviews/SW-8257/loops.py
+stops-in K`, a state's handler under K−1 abilities that only stop; the
+median of three, 300,000 rounds, load 13. One compiler, the old way by a
+switch.
+
+- **9 abilities: 9,533 ns a round to 100; 10: 10,333 to 67.** *Why it was
+  slow.* The handler stayed: the mapping between two rows of nine ran out
+  of the 20,000 steps it may take to read, since each ability more names
+  the rest's mapping twice and each name was worked out again. *The
+  change.* The reader works a constant out when the code looks into it,
+  once: 1,575 steps at 9 and 1,945 at 10. *The price.* The largest growth
+  seen, a generated program, went from 293 to 1,682 KB of lowered code,
+  10.2 to 12.1 MB of binary and 7.23 to 7.59 s of build; a service of the
+  guide is the same code. *What is left.* From 11 abilities the reading
+  stops at 64 levels of nesting, and the handler stays (11,167 ns).
+
 ### SW-8257: handler removal reads each row mapping once (24 Dec 2026)
 
 Compiling, not running: the time of `direct::handlers::apply` on
@@ -216,6 +234,8 @@ build with the answers kept or not.
   slow.* `maps::rules` interprets a mapping's code for up to 20,000 steps,
   and was asked again at every call through it: 222 to 320 times for 26
   to 39 mappings. *The change.* `maps::Mappings` keeps each answer by the
+  mapping's whole term for one translation of a program. One reading still
+  cost about twice as much for each ability more: the entry above.
   mapping's whole term for one translation of a program. *What is left.*
   One reading still costs about twice as much for each ability more, and
   runs out of steps at 9; see `docs/reviews/SW-8257-handler-removal.md`.
