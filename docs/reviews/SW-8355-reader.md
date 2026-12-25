@@ -255,7 +255,9 @@ before or after.
 
 ## Not tried
 
-- `aoc`, `games/rogue`, `tools/fmt` and the examples: not run by me, on any version.
+- `aoc`, but for three namespaces with such conditions, which pass on this version
+  (`Year2018.Day06.Proofs`, `Year2020.Day01.Proofs`, `Year2024.Day15`);
+  `games/rogue`, `tools/fmt` and the examples: not run by me.
 - Proofs about `{Partial}` functions, cost bounds.
 - Hashes, the language server, the browser build.
 - Whether the mends above work. All are proposals from reading the code.
