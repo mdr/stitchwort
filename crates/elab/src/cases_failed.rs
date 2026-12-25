@@ -25,13 +25,17 @@
 //! - a question that mentions an unknown not solved, which may be solved
 //!   the next time, or a definition made since the declaration's check
 //!   began: a retry makes its helpers afresh, under the same numbers;
-//! - a try that failed in fewer than [`WORTH_KEEPING`] steps.
+//! - a try that failed in fewer than [`WORTH_KEEPING`] steps;
+//! - one that used up what an attempt at the body has for tries of its kind
+//!   (`KnownArms::whole_left`): the next attempt has them afresh, and it may
+//!   get further.
 
 use stitchwort_core::value::{quote_folded_at_most, same_term};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::auto::Marks;
+use crate::cases::{Wants, Way};
 use crate::check::{Ctx, Result};
 
 /// The evaluation steps a failed try took for it to be kept: about 30 ms,
@@ -54,9 +58,8 @@ pub(crate) struct FailedCases {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Asked {
     pub(crate) span: Span,
-    /// Which of the tries `cases` makes: thrifty, `∨` first, and which of
-    /// the last ones.
-    pub(crate) kind: (bool, bool, u8),
+    /// Which of the tries `cases` makes.
+    pub(crate) way: Way,
 }
 
 struct FailedTry {
@@ -75,8 +78,11 @@ pub(crate) struct Found {
     pub(crate) marks: Marks,
     pub(crate) out_of_cases: bool,
     pub(crate) split_or: bool,
-    /// The last tries worth making: `(closing, inside)`.
-    pub(crate) wants: (bool, bool),
+    /// The other tries worth making.
+    pub(crate) wants: Wants,
+    /// The steps it took of those the attempt at the body has for such tries
+    /// ([`crate::known_arms::KnownArms::whole_left`]).
+    pub(crate) whole: u64,
 }
 
 /// What a `cases` is asked: the goal, and each variable's type and value.

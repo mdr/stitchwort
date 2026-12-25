@@ -280,10 +280,16 @@ fn begin_case(g: &Ev, path: impl FnOnce() -> Vec<String>) {
     });
 }
 
-/// The current case is split on `what`.
-pub(crate) fn case_splits(what: &str) {
+/// The current case is split on `what`; `inside`: which was found inside a
+/// value that a running program tests.
+pub(crate) fn case_splits(what: &str, inside: bool) {
     if cases_on() {
-        CASE.with_borrow_mut(|case| case.outcome = Some(format!("split on {what}")));
+        let inside = if inside {
+            ", inside what the program tests"
+        } else {
+            ""
+        };
+        CASE.with_borrow_mut(|case| case.outcome = Some(format!("split on {what}{inside}")));
     }
 }
 
