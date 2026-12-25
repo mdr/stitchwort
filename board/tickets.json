@@ -1,5 +1,5 @@
 {
-  "next": 8333,
+  "next": 8346,
   "tickets": [
     {
       "id": 47,
@@ -71708,7 +71708,7 @@
     {
       "id": 7623,
       "title": "Build blows up on many failing abilities: 8 abilities and 120 functions (1,364 lines) take over 100 s and 6 GB",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -71718,7 +71718,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-25",
       "commits": [
-        "55d4431e47"
+        "55d4431e47",
+        "b36530e2b0"
       ]
     },
     {
@@ -81923,7 +81924,7 @@
     {
       "id": 8233,
       "title": "A project with one wrong route proof checks for over 2 minutes with no error shown; a missing route proof is reported at another route",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81931,11 +81932,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "18 s of CPU when it is right. Four different mistakes did it. Show an error when it is found; say '10 routes, 9 proofs'. From SW-8210, docs/reviews/second-database-trial.md.\n\nCause, 24 Dec 2026: one wrong proof has the whole theorem's body elaborated again, every proof that succeeds included (8 times for a missing route proof: 85 s of CPU for 16), and with two or more jobs the failed namespace is checked once more after the workers.\n\n6130f3068c (Overmind), being merged with batch 55: a missing route proof 149 to 7.7 s wall (two jobs), a nullable column as text 54.6 to 26.9 CPU s; an early line on standard error after 5 s. A retry first tries the failed part with the rest left open. Before the merge: a comparison over std, accept examples, tools/fmt and aoc that no retry which rescues a program is called failed.\n\nComparison, first part (Overmind, on da56f60bdc): std, 1,295 accept examples, the rejects left over and tools/fmt: no body the full way accepts was called failed, as written and with failures forced (685 bodies where the shortcut applied, all undecided, then passed). Real rescues it has met: one. The early line no longer announces errors of a dependency with a syntax error. Still to come: aoc, rogue, named tests.\n\n6761043342 (Overmind), in batch 57. The comparison: over std, examples, tools/fmt, aoc and rogue, 749 bodies forced, no body the full way accepts was called failed.",
+      "body": "18 s of CPU when it is right. Four different mistakes did it. Show an error when it is found; say '10 routes, 9 proofs'. From SW-8210, docs/reviews/second-database-trial.md.\n\nCause, 24 Dec 2026: one wrong proof has the whole theorem's body elaborated again, every proof that succeeds included (8 times for a missing route proof: 85 s of CPU for 16), and with two or more jobs the failed namespace is checked once more after the workers.\n\n6130f3068c (Overmind), being merged with batch 55: a missing route proof 149 to 7.7 s wall (two jobs), a nullable column as text 54.6 to 26.9 CPU s; an early line on standard error after 5 s. A retry first tries the failed part with the rest left open. Before the merge: a comparison over std, accept examples, tools/fmt and aoc that no retry which rescues a program is called failed.\n\nComparison, first part (Overmind, on da56f60bdc): std, 1,295 accept examples, the rejects left over and tools/fmt: no body the full way accepts was called failed, as written and with failures forced (685 bodies where the shortcut applied, all undecided, then passed). Real rescues it has met: one. The early line no longer announces errors of a dependency with a syntax error. Still to come: aoc, rogue, named tests.\n\n6761043342 (Overmind), in batch 57. The comparison: over std, examples, tools/fmt, aoc and rogue, 749 bodies forced, no body the full way accepts was called failed.\n\nbcb111ce56 (Overmind), in batch 59: a worker's error waits until all its namespace uses have passed; the second use of an ambiguous name is never said early. Model result: Opus, worked, 42 min (est. 25).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
       "commits": [
-        "55d4431e47"
+        "55d4431e47",
+        "9771a30f7e"
       ]
     },
     {
@@ -82343,9 +82345,9 @@
         "impact:high"
       ],
       "epic": "effects-native",
-      "body": "Found by Overmind in SW-7623. direct::handlers::apply takes 4.9 of lowering's 5.7 s at 8 abilities and 30 functions; with STITCHWORT_DIRECT_HANDLERS=0 all of lowering takes 0.7 s. Lowering at 6/7/8/9 abilities: 1.0/2.0/5.2/3.9 s; handler sites left unremoved: 12/23/63/100. Programs probably run slower from there too (not measured). Suspect, not confirmed: maps::rules interprets each row mapping's code with up to 20,000 steps of fuel, and view_under calls it every time without keeping the result. Count its calls, fuel and failures first. docs/reviews/SW-7580/grow.py makes the programs. Services are heading for that many abilities.\n\nCount also: since Fail sorts first (SW-8067), a handler outside a Fail converts each operation between rows once more in the JavaScript (askedIn, emittedIn, searchedIn, countedIn); not measured. From SW-8243.\n\n0abacee3fd: counted. maps::rules is 94-99% of the pass; the reader works constants out again and again and runs out of its 20,000 steps from 8 abilities; 84 to 9,400 ns a round at 9. Going ahead: C, a memo (3.96 to 0.42 s at 8, measured), then B, a lazy reader, with a comparison over generated programs and a fresh review. Stages 4 and 5 filed apart for Matt.\n\nC, the memo (ae5df0c3c7), merged into batch 55: read by the orchestrator, lowered code of twelve programs identical. Open: B, the lazy reader; and stitchwort-rt's effect_runtime::closed_signature_maps_are_constants is red on main (searchedIn: 3, expected 2), probably since SW-8067: the lane confirms the third constant and corrects the count.\n\n04ddef221a (Overmind): the exact reader up to 10 abilities; largest binary 1.19 times, builds at most 1.22 times; a loop at 9 abilities 9,533 to 100 ns a round. A fresh reader next, on batch 58.",
+      "body": "Found by Overmind in SW-7623. direct::handlers::apply takes 4.9 of lowering's 5.7 s at 8 abilities and 30 functions; with STITCHWORT_DIRECT_HANDLERS=0 all of lowering takes 0.7 s. Lowering at 6/7/8/9 abilities: 1.0/2.0/5.2/3.9 s; handler sites left unremoved: 12/23/63/100. Programs probably run slower from there too (not measured). Suspect, not confirmed: maps::rules interprets each row mapping's code with up to 20,000 steps of fuel, and view_under calls it every time without keeping the result. Count its calls, fuel and failures first. docs/reviews/SW-7580/grow.py makes the programs. Services are heading for that many abilities.\n\nCount also: since Fail sorts first (SW-8067), a handler outside a Fail converts each operation between rows once more in the JavaScript (askedIn, emittedIn, searchedIn, countedIn); not measured. From SW-8243.\n\n0abacee3fd: counted. maps::rules is 94-99% of the pass; the reader works constants out again and again and runs out of its 20,000 steps from 8 abilities; 84 to 9,400 ns a round at 9. Going ahead: C, a memo (3.96 to 0.42 s at 8, measured), then B, a lazy reader, with a comparison over generated programs and a fresh review. Stages 4 and 5 filed apart for Matt.\n\nC, the memo (ae5df0c3c7), merged into batch 55: read by the orchestrator, lowered code of twelve programs identical. Open: B, the lazy reader; and stitchwort-rt's effect_runtime::closed_signature_maps_are_constants is red on main (searchedIn: 3, expected 2), probably since SW-8067: the lane confirms the third constant and corrects the count.\n\n04ddef221a (Overmind): the exact reader up to 10 abilities; largest binary 1.19 times, builds at most 1.22 times; a loop at 9 abilities 9,533 to 100 ns a round. A fresh reader next, on batch 58.\n\nB, 04ddef221a with the fresh reader's cbc2a590b3 (says merge), in batch 60; its six unit tests go in with it. 8 abilities with 120 functions builds in about 50 s CPU, 2.9 GB. docs/reviews/SW-8257-review.md.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": [
         "ae5df0c3c7",
         "da56f60bdc"
@@ -82354,7 +82356,7 @@
     {
       "id": 8258,
       "title": "Sql.overPostgres started with no tables sends SQL no schema was compared with: a renamed column still goes wrong there; ask for the tables, or stop",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82364,8 +82366,10 @@
       "epic": "microservice",
       "body": "From SW-8245. Only the note 'not compared' today. SW-8230 found another case of the same omission: Taken for a unique column nobody declared.\n\nReproduced on PostgreSQL (Overmind): with no tables given a renamed column is a 500 on every request. Decided, the orchestrator's provisional call: tables has no default, (tables := []) says compare nothing. Not taken: stopping at the start (found late, stops three sound services), comparing at first use (statements would carry their table).\n\n9523987224 (Overmind), in batch 58: tables has no default in Sql.overPostgres; every example and trial gives its list. The error when it is forgotten names neither tables nor what to write: its own ticket.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8259,
@@ -82402,7 +82406,7 @@
     {
       "id": 8261,
       "title": "An ordered query has no .first or .any: 'the oldest waiting job' needs .limit 1 and a match on a list",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82412,8 +82416,10 @@
       "epic": "microservice",
       "body": "From SW-8234. The error lists the record's fields and doesn't suggest limit.\n\n08c03efbf2 (Overmind), in batch 58: Sql.Ordered.first and .any; firstBefore, firstTied, firstOnly. 16 forms in two databases, no difference.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8262,
@@ -82454,7 +82460,7 @@
     {
       "id": 8264,
       "title": "check --only refuses a loose file: the guide's own programs can't use it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82464,8 +82470,10 @@
       "epic": "diagnostics",
       "body": "From SW-8234. It is the best help with slow proofs.\n\n975a97537f (Overmind), in batch 58: check --only names theorems of files in no project and says how many were NOT checked; never counts as a full check.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8265,
@@ -82674,7 +82682,7 @@
     {
       "id": 8277,
       "title": "Start checks miss, when the database is not ahead of the program: a foreign key from a table the schema doesn't know, a child table, a generated or a domain column",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82682,15 +82690,17 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Finding 1 of SW-8230: Sql.Verify.reaching asks for them only for a database ahead.\n\nProvisional, D4231: a child table (inherits) stops the start, partitions don't; a reference from outside the schema, a generated column and a domain give a line, also beside a newer migration. Built with SW-8309.",
+      "body": "Finding 1 of SW-8230: Sql.Verify.reaching asks for them only for a database ahead.\n\nProvisional, D4231: a child table (inherits) stops the start, partitions don't; a reference from outside the schema, a generated column and a domain give a line, also beside a newer migration. Built with SW-8309.\n\n8c4368fb0c (Overmind), in batch 59; D4231 built. Tried on 18.6 only.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8278,
       "title": "An update that meets 23505 or 23P01 because of a row its transaction can't see isn't run again, as an insert is",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82698,10 +82708,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Finding 3 of SW-8230: read, not run; needs a test with two connections first. docs/proposals/database-constraints.md, 'One write, two answers'.",
+      "body": "Finding 3 of SW-8230: read, not run; needs a test with two connections first. docs/proposals/database-constraints.md, 'One write, two answers'.\n\nf02bba8256 (Overmind), in batch 59: 23505 and 23P01 of an update run the transaction again within its tries; a permanent clash keeps its error with the constraint's name. docs/reviews/SW-8278.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8279,
@@ -82880,7 +82892,7 @@
     {
       "id": 8289,
       "title": "A tuple where a library record is expected is told to write { text = …, column = … }: name .groupByAll, or drop the note where the lengths differ",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82890,8 +82902,10 @@
       "epic": "diagnostics",
       "body": "From SW-8231: tuple_not_pair in check/checking.rs, tuple_target_note in check/infer.rs; also a bare (.id) as groupByAll's second key says 'the expected type is _g'. No library names in the compiler: a mark on the function, or the library's own words (SW-8267).\n\nac3f1c80a4, with 51051cf177 (SW-8304) and 457b1df3c1 (SW-8305), in batch 58. Model result: Opus, worked, 56 min for the three (est. 45).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8290,
@@ -82920,9 +82934,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8265 (docs/reviews/SW-8265, Mini2).",
+      "body": "From SW-8265 (docs/reviews/SW-8265, Mini2).\n\nlane/SW-8291 isn't merged: its third search makes an accepted theorem fail (r8.sw). Goes into SW-8340's second pass, if cheap there; else only the message. 8310's commit is in batch 59. Model result: Opus, failed (another term), 52 min for three tickets.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -82936,9 +82950,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8265; its stage 2 covers premises only.",
+      "body": "From SW-8265; its stage 2 covers premises only.\n\nlane/SW-8291 isn't merged: its third search makes an accepted theorem fail (r8.sw). Goes into SW-8340's second pass, if cheap there; else only the message. 8310's commit is in batch 59. Model result: Opus, failed (another term), 52 min for three tickets.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -83008,7 +83022,7 @@
     {
       "id": 8297,
       "title": "A query that compares a Date can't be opened in a proof: rewrite same runs out of budget (15 lines), and a wrong proof takes 48 s to fail where Nat takes 3 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83018,8 +83032,10 @@
       "epic": "microservice",
       "body": "Third newcomer trial (SW-8294), findings 1 and 2: docs/reviews/SW-8294/Date.sw, Nat.sw, GapDate.sw, GapNat.sw. Find what is computed; the trial guesses the test for years after 9999.\n\n698509aa42, ed7c1f7130, in batch 58. Dates: dayFits and momentFits test the number, proved equal to the old tests; the trial's lentNowKeeps checks with the guide's two lines (31.9M steps). rewrite: where confirming runs out it uses the place found. Under review. Model result: Opus, worked, 60 min (est. 60).\n\nReviewed by a fresh Opus reader (44 min): nothing accepted before is refused; one wrong place without a warning, fixed in 459a0666f9 with a test; failing chains cost more by adding, not multiplying.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8298,
@@ -83060,7 +83076,7 @@
     {
       "id": 8300,
       "title": "A transaction that ran out of tries answers a bare 500: say 503 and to ask again",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83070,8 +83086,10 @@
       "epic": "microservice",
       "body": "Third trial (SW-8294), finding 5: 6 of 100 rounds of six requests for one member.\n\nSW-7771: a general way for a failure to say 503 is wanted here, so that a failed call to another service can use it too.\n\nDesign (SW-8298's lane), the orchestrator's provisional call, D4230: Sql.transaction takes an optional refusal of the body's own Throw type, (busy := Http.busy), thrown when the tries run out, known from Begin's Err and no text; Http.busy why is a 503; the server logs every refusal with a 5xx status. Neither library knows the other.\n\n1157d21e5a, 4f9969ee32, in batch 58: Sql.transaction (busy := Http.busy); Sql.Fault says busy only of a conflict on the last try. On PostgreSQL, 25 rounds of six at once: no 500, five 503. Merging with SW-8278: one line in Sql.Live.stopped, take goesAgain door.schema failure asked live.left. Model result: Opus, worked, 36 min (est. 50).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8301,
@@ -83110,7 +83128,7 @@
     {
       "id": 8303,
       "title": "L-SPLIT-TRANSACTION forgets a real read captured by a computation that also reads on a model, so a later real write that rests on it isn't reported",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83120,13 +83138,13 @@
       "epic": "microservice",
       "body": "From SW-8284.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
       "id": 8304,
       "title": "doc: theorems of the definition's own namespace before another's internal lemma (Http.Reader.foundAppend is among the first 8 for Text.append)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83136,13 +83154,15 @@
       "epic": "diagnostics",
       "body": "From SW-8276.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8305,
       "title": "A failing test shows a set inside another value as { items = Map.fromList [(1, ()), (2, ())] }",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83152,8 +83172,10 @@
       "epic": "diagnostics",
       "body": "From SW-8281.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8306,
@@ -83176,7 +83198,7 @@
     {
       "id": 8307,
       "title": "On a join, (.right.total) is sent as a column named right.total: refused by the server (42703), and silently wrong where a table has a column named left.x",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83184,15 +83206,17 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8306 (Overmind). The same cure works, a nested query with columns named as the fields, but it changes every join's SQL and how its cells are read, which two read-back laws speak of.\n\ndocs/reviews/SW-8306/after.txt: a join ordered by (.right.total) is refused (42703), and by (.left.due), where the left table has a column called left.due, silently in another order. Moved up: after SW-8261 in the same lane.\n\nProvisional call (orchestrator): the source says how a column of its rows is written (a join: \"l\".\"due\"), so Sql.the, ascending, dayOf ask it; not nesting, since the prefix passes PostgreSQL's 63-byte names. Hand-made Sql.Expr, Order, Total and Choice records change: text is a function of the naming.",
+      "body": "Found by SW-8306 (Overmind). The same cure works, a nested query with columns named as the fields, but it changes every join's SQL and how its cells are read, which two read-back laws speak of.\n\ndocs/reviews/SW-8306/after.txt: a join ordered by (.right.total) is refused (42703), and by (.left.due), where the left table has a column called left.due, silently in another order. Moved up: after SW-8261 in the same lane.\n\nProvisional call (orchestrator): the source says how a column of its rows is written (a join: \"l\".\"due\"), so Sql.the, ascending, dayOf ask it; not nesting, since the prefix passes PostgreSQL's 63-byte names. Hand-made Sql.Expr, Order, Total and Choice records change: text is a function of the naming.\n\n292e0392d9 (Overmind), in batch 59. PostgreSQL, 33 forms: before 11 agreed, 6 silently wrong, 16 refused; after 32 agree, 1 refused (a 59-byte column chosen as (.left.x): its answer name passes 63 bytes; Sql.ofLeft works). Steps: library-loans overdueOldestFirst +14.3%, the largest; accepted, the orchestrator's call. Batch checks must cover JoinLaws and library-loans (not tested with SW-8297). docs/reviews/SW-8307.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8308,
       "title": "Chapter 14: a statement may be answered for 30 s but the server stops after 8 s, so a clean stop during a long write becomes a kill; say so, or make them agree",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83203,12 +83227,14 @@
       "body": "From SW-7771: Postgres.Settings.replyWithin against the server's stop time.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8309,
       "title": "The stop for an unknown trigger, rule or constraint gives no reason and no cure, and none prints the (accepted := [...]) line to paste, with those already accepted",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83218,13 +83244,15 @@
       "epic": "microservice",
       "body": "From SW-8301's item 3; its draft is kept in the scratchpad as keep-8301/item3-dropped.patch. After SW-8258, which works in the same files.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8310,
       "title": "A tuple's (rewrite fact, ()) reads () as a second rule: say to put the rewrite in brackets",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83234,13 +83262,15 @@
       "epic": "diagnostics",
       "body": "From SW-8298.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8311,
       "title": "arithmetic reads < and ≤ on Date and Instant as the same on .days and .micros",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83250,7 +83280,7 @@
       "epic": "proof-automation",
       "body": "From SW-8294 and SW-8298: Date.lessIsDays and leIsDays exist; = needs equal days, equal dates; Instant has only lessIsMicros. No library name in the tactic: a mark on the laws, as other tactics have.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -83272,7 +83302,7 @@
     {
       "id": 8313,
       "title": "A required named argument left out: say '`tables` is missing: `Sql.overPostgres` has no default for it', not a type mismatch at the next argument",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83280,15 +83310,17 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8258; recorded today in examples/reject/sql-tables-forgotten.sw. General: any function, decided from its parameters, never by a name.",
+      "body": "From SW-8258; recorded today in examples/reject/sql-tables-forgotten.sw. General: any function, decided from its parameters, never by a name.\n\nOn lane/SW-8313, in batch 59. Model result: Opus, worked, 65 min for all three (est. 60).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8314,
       "title": "Messages: a bare field as a middle key of groupByAll names _%section; a tuple where Text or Nat is expected says MkText, or Zero or Succ",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83296,15 +83328,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8289.",
+      "body": "From SW-8289.\n\nOn lane/SW-8313, in batch 59. Model result: Opus, worked, 65 min for all three (est. 60).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8315,
       "title": "Two sets or maps that differ only after their eighth item look the same in a failed test: say where they differ",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83312,15 +83346,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8305.",
+      "body": "From SW-8305.\n\nOn lane/SW-8313, in batch 59. Model result: Opus, worked, 65 min for all three (est. 60).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8316,
       "title": "A fourth newcomer writes and proves a service with a database from the guide alone: a ticket shop with holds that expire",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83328,10 +83364,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Batch 58's compiler. Model: docs/reviews/third-database-trial.md.",
+      "body": "Batch 58's compiler. Model: docs/reviews/third-database-trial.md.\n\ndocs/reviews/fourth-database-trial.md. On PostgreSQL after 15 min, both rules proved after 29, 45 in all; findings SW-8326 to SW-8331, SW-8313. Model result: Opus, worked, 47 min (est. 90).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8317,
@@ -83344,9 +83382,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8261's lane. Sql.Way has only reversed: True or False, so an unordered .first, a tied first or a limit gives the first or the last of the rows, and every read of a program is turned the same way. PostgreSQL may give any, and another at the next read. Way should be able to name any order, for each read. arrangePerm and the ...Allowed laws stay.",
+      "body": "Found by SW-8261's lane. Sql.Way has only reversed: True or False, so an unordered .first, a tied first or a limit gives the first or the last of the rows, and every read of a program is turned the same way. PostgreSQL may give any, and another at the next read. Way should be able to name any order, for each read. arrangePerm and the ...Allowed laws stay.\n\nD4232, provisional yes (25 Dec): Way gets a list of orders, one for each read, beside reversed; way.asked after a read; no law weakened. Three false theorems proved today and shown false on PostgreSQL 18.6: lane/SW-8317 2cc84ec166. Five proofs in the repository need an edit. Merged only with a cure for the slow refusal (407 s), see SW-8326.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -83384,7 +83422,7 @@
     {
       "id": 8320,
       "title": "In a record type a field named like a type parameter hides it from later fields; the error (expected Type, but this has type Option again) doesn't say so",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83395,12 +83433,14 @@
       "body": "From SW-8300.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8321,
       "title": "rewrite's 'found nothing' message shows Sql.Closed.around (busy := _busy) _ where the reader wrote Sql.transaction",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83411,12 +83451,14 @@
       "body": "From SW-8300. General: how a definition that only calls another is shown.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "b36530e2b0"
+      ]
     },
     {
       "id": 8322,
       "title": "driver/project.rs adds a hint to --only by matching a message's text, which the rules forbid, and scan_tests misses it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83424,15 +83466,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8264. Decide it from the error's code or data, and teach scan_tests::no_code_or_message_text_decisions the form it missed.",
+      "body": "From SW-8264. Decide it from the error's code or data, and teach scan_tests::no_code_or_message_text_decisions the form it missed.\n\nOn lane/SW-8322, in batch 59. Model result: Opus, worked, 55 min for all three (est. 50).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8323,
       "title": "check --only: a theorem that doesn't parse in a project is 'no theorem' without the syntax error; a typo (P.fien) gets no nearest name, though the code's page promises one; --timings calls a loose file's theorems Main.x; check --verify-cache file.sw does nothing and doesn't say so",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83440,15 +83484,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8264.",
+      "body": "From SW-8264.\n\nOn lane/SW-8322, in batch 59. Model result: Opus, worked, 55 min for all three (est. 50).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8324,
       "title": "cases then (rewrite ...) that fails reports E-CASES-BUDGET from its last try, not the usual tries' useful error",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83456,15 +83502,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8297's review (e2-casesNot.sw, kept in keep-8297): in cases_start, when a last try ends in E-CASES-BUDGET, report the usual tries' error.",
+      "body": "From SW-8297's review (e2-casesNot.sw, kept in keep-8297): in cases_start, when a last try ends in E-CASES-BUDGET, report the usual tries' error.\n\nOn lane/SW-8322, in batch 59. Model result: Opus, worked, 55 min for all three (est. 50).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "9771a30f7e"
+      ]
     },
     {
       "id": 8325,
       "title": "rewrite with a type or proof argument in its rule runs far past its budget on a large body: 47 s of CPU and not finished",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83474,7 +83522,7 @@
       "epic": "proof-automation",
       "body": "From SW-8297's review (otherType in s2.sw, kept in keep-8297); the old compiler does it too.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -83528,7 +83576,7 @@
     {
       "id": 8329,
       "title": "Transactions that conflict are tried again at once and three times only: with two copies 8 of 720 requests ran out; wait a random moment between tries, more tries, and say tries in the log line",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83544,7 +83592,7 @@
     {
       "id": 8330,
       "title": "The guide on clocks and transactions: times don't come in the order of the transactions, so a hold that expires can be sold twice; the ticket shop's design as the example",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83560,7 +83608,7 @@
     {
       "id": 8331,
       "title": "Small gaps from the fourth trial: Duration.ofMinutes; search 'Sql.Total' is E-ARITY where a list of what mentions it is wanted; Sql.StepsWithClock.forEachThen used inside a transaction names neither side",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83585,6 +83633,214 @@
       ],
       "epic": "microservice",
       "body": "From SW-8308, tried on PostgreSQL 18.6. A migration needs it lifted. The orchestrator's recommendation: yes, as a setting.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8333,
+      "title": "Postgres.Connection.transaction, the lower one, runs again only on 40001 and 40P01; serializable-rerun.md's rule 8 still says a 23505 that arrives anyway is a Fail",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8278.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8334,
+      "title": "Proofs about a join cost a little more since its columns are sent with their side (library-loans overdueOldestFirst +14% steps): a cheaper test for whether an answer needs an as",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8307. The cause is suspected, not confirmed: Sql.Expr.answered compares texts. Performance work is closed until Matt asks.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8335,
+      "title": "A failed test's 'First difference at the top: only the left has 40' reads oddly, and a map value that is a one-letter text is shown as a character",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8315.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8336,
+      "title": "Chapter 14 read as a whole: it has grown by a sentence from every lane; an order a newcomer can follow, what to cut, what belongs in a reference or a chapter of its own",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "docs-tutorials",
+      "body": "The orchestrator's, 25 Dec 2026. A plan first (docs/reviews), carried out once the lanes that touch the chapter are merged (SW-8328, SW-8330, SW-8309).\n\nThe plan: docs/reviews/SW-8336-chapter-14.md. The orchestrator's call: two chapters (14 the service, 15 a rule about every request), in the plan's three commits, once SW-8328, SW-8330 and SW-8309 are merged. Plan: Opus, worked, 6 min (est. 25).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8337,
+      "title": "Sql.Table.setKeyed .id (Sql.is id) done, the guide's one-line key proof, is refused (E-TYPE-MISMATCH) for a write set [Sql.to .done True] unless [changes := …] is named: std or inference",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8336/set-keyed-refused.sw.txt and set-keyed-named.sw.txt. Fix the library or the inference, not only the guide.\n\nOvermind's finding: the elaborator's. Unifying two calls whose arguments unify is dropped when their unfoldings don't meet because of the unknown (unify/calls.rs, same_calls and Task::Fill, SW-5454). A lane of its own, a fresh reader before the merge.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8338,
+      "title": "The guide: SQL text's list leaves out distinct on, union all, nulls first/last and for update skip locked; chapter 13's last bullet says a fact about every answer isn't possible, and its own section proves one",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8336; done with the split of chapter 14.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8339,
+      "title": "Sql.everyOrder tries one given way for all requests: a way for each request, so that a test meets different row orders",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8317, whose docs say what it covers today.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8340,
+      "title": "byFacts' second search (SW-8265, on main) makes another term of a definition and gets an accepted theorem refused: search once more only after the whole body has failed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "proof-automation",
+      "body": "Review of SW-8291: r9.sw (after rewrite … then) and m4.sw (a match arm). A prototype, proto.patch, checks the body again from a clean state with one search that does everything, SW-8291 and SW-8292 included, and drops three guards.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8341,
+      "title": "n <= 5 && small (arithmetic), where the proof needs the left side, is refused: expected n ≤ 5, but this has type Unit",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "l1.sw and l2.sw of the review of SW-8291, kept in keep-8291.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8342,
+      "title": "A partitioned table passes the start checks by itself: it answers as the model does; its columns, key, unique columns and references compared as a plain table's, and its partitions not taken for children",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8277: today 'not as a plain table' stops it; accepted, no doubles, and a taken key is a 409. D4231 says ordinary partitions don't stop the start.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8343,
+      "title": "The schema command: a generated column made by the program's own migration goes in as an ordinary one, and following the start's advice leads to another stop; a child table goes in without a warning",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8277.\n\nProvisional (25 Dec): the schema command leaves a generated column out and says so, as for a domain's.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8344,
+      "title": "A column that a program can read and never writes, such as a generated one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8343. The model would have to know the expression, or say nothing of the value.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8345,
+      "title": "The guard against deciding by an error's words doesn't scan crates/lsp (lib.rs:6189), and can't see codes that have no kind (E-TYPE-MISMATCH, E-REFL, E-UNFINISHED, E-REWRITE-MOTIVE)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8322.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []

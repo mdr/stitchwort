@@ -9,7 +9,8 @@ use std::sync::Mutex;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_elab::project::{
-    Edge, FileSketch, KeyKind, PlanNamespace, SourceUnit, plan_theorems,
+    Edge, FileSketch, KeyKind, NotATheorem, PlanNamespace, SourceUnit, nearest_theorem,
+    plan_theorems,
 };
 use stitchwort_syntax::ast::{Decl, Module, NamespaceDecl};
 use stitchwort_syntax::{
@@ -223,14 +224,7 @@ impl Session {
                                     }
                                 }
                                 if !found {
-                                    let mut diagnostic = Diagnostic::error(
-                                        "E-UNKNOWN-THEOREM",
-                                        format!("there's no theorem `{full}` in the project"),
-                                    );
-                                    if let Some(hint) = only_takes_theorems_hint(full, analysis) {
-                                        diagnostic = diagnostic.with_note(hint);
-                                    }
-                                    missing.push(diagnostic);
+                                    missing.push(no_theorem_in_project(full, analysis));
                                 }
                             }
                         }
@@ -318,23 +312,8 @@ impl Session {
                     }
                 })
                 .collect();
-            let plan = plan_theorems(&syntax, only).map_err(|diagnostics| {
-                let named = only.len();
-                nothing_checked(diagnostics, named)
-                    .into_iter()
-                    .map(|mut diagnostic| {
-                        if let Some(full) = only.iter().find(|full| {
-                            diagnostic
-                                .message
-                                .starts_with(&format!("there's no theorem `{full}`"))
-                        }) && let Some(hint) = only_takes_theorems_hint(full, analysis)
-                        {
-                            diagnostic = diagnostic.with_note(hint);
-                        }
-                        diagnostic
-                    })
-                    .collect::<Vec<_>>()
-            })?;
+            let plan = plan_theorems(&syntax, only)
+                .map_err(|unknown| only_errors(unknown, only.len(), analysis))?;
             self.elab.options.skip_theorems = plan.skip;
             counted = Some(TheoremCount {
                 checked: plan.checked,
@@ -1054,6 +1033,84 @@ pub(crate) fn nothing_checked(mut errors: Vec<Diagnostic>, named: usize) -> Vec<
         );
     }
     errors
+}
+
+/// What `--only` reports for the names that aren't theorems, of the `named`
+/// given: why each isn't, or for one whose declaration doesn't parse, its
+/// file's syntax errors.
+fn only_errors(unknown: Vec<NotATheorem>, named: usize, analysis: &Analysis) -> Vec<Diagnostic> {
+    let mut errors = Vec::new();
+    let mut unparsed: Vec<FileId> = Vec::new();
+    for NotATheorem {
+        name,
+        undeclared,
+        mut error,
+    } in unknown
+    {
+        if undeclared {
+            if let Some(file) = file_not_parsing(&name, analysis) {
+                unparsed.push(file);
+                continue;
+            }
+            if let Some(hint) = only_takes_theorems_hint(&name, analysis) {
+                error = error.with_note(hint);
+            }
+        }
+        errors.push(error);
+    }
+    let mut errors = nothing_checked(errors, named);
+    let syntax_errors = analysis.namespaces.iter().flat_map(|ns| &ns.parse_errors);
+    errors.extend(
+        syntax_errors
+            .filter(|d| (d.primary_span()).is_some_and(|s| unparsed.contains(&s.file)))
+            .cloned(),
+    );
+    errors
+}
+
+/// The file with the declaration of `full` (a full name), if that has a
+/// syntax error.
+fn file_not_parsing(full: &str, analysis: &Analysis) -> Option<FileId> {
+    let broken = (analysis.namespaces.iter()).filter(|ns| !ns.parse_errors.is_empty());
+    for ns in broken {
+        let Some(written) =
+            (full.strip_prefix(ns.name.as_str())).and_then(|rest| rest.strip_prefix('.'))
+        else {
+            continue;
+        };
+        let mut files = ns.files.iter().zip(ns.modules());
+        if let Some((file, _)) =
+            files.find(|(_, module)| module.failed.iter().any(|f| f.name.text == written))
+        {
+            return Some(*file);
+        }
+    }
+    None
+}
+
+/// `E-UNKNOWN-THEOREM` for a name that is in no namespace of the project
+/// and is no theorem's last part.
+fn no_theorem_in_project(full: &str, analysis: &Analysis) -> Diagnostic {
+    let mut message = format!("there's no theorem `{full}` in the project");
+    let hint = only_takes_theorems_hint(full, analysis);
+    if hint.is_none() {
+        let theorems = (analysis.namespaces.iter()).flat_map(|ns| {
+            let plan = PlanNamespace {
+                name: &ns.name,
+                modules: ns.modules(),
+                pruned: true,
+            };
+            plan.theorems().collect::<Vec<_>>()
+        });
+        if let Some(near) = nearest_theorem(theorems, full) {
+            message.push_str(&format!("; did you mean `{near}`?"));
+        }
+    }
+    let error = Diagnostic::error("E-UNKNOWN-THEOREM", message);
+    match hint {
+        Some(hint) => error.with_note(hint),
+        None => error,
+    }
 }
 
 /// A hint for `E-UNKNOWN-THEOREM`: `name` is a namespace, or a prefix of
