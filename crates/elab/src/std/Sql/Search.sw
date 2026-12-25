@@ -126,17 +126,12 @@ def Sql.isIgnoringCase [auto worded: Sql.Worded a] (x: Text): Sql.Test a :=
     (subject => Sql.foldedFor x.foldCase subject ++ [Raw " = ", Hole (Words x.foldCase)])
     (.foldCase == x.foldCase)
 
---| Values as the text of a PostgreSQL array. Each is in double quotes, with a
+--| Texts as the text of a PostgreSQL array. Each is in double quotes, with a
 --| backslash before a quote or a backslash inside, so that none can end its own
 --| quoting, and a text `NULL` is not a null.
-def Sql.arrayText (values: List Sql.Value): Text :=
+def Sql.arrayText (texts: List Text): Text :=
   let quoted := (text: Text) => "\"" ++ (text.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
-  "{"
-    ++ (values.map (value =>
-          match value.sent with
-            | Some text => quoted text
-            | None => "NULL")).joinWith ","
-    ++ "}"
+  "{" ++ (texts.map quoted).joinWith "," ++ "}"
 
 --| One of `xs`: `.where .person (Sql.isIn (people.map .id))` is the rows that
 --| belong to any of the people. With an empty `xs` no row passes, and every row
@@ -150,10 +145,13 @@ def Sql.arrayText (values: List Sql.Value): Text :=
 --| However many the values are, they are sent as one, an array.
 def Sql.isIn [auto stored: Sql.Stored a] [auto eq: DecEq a] (xs: List a): Sql.Test a := {
   pieces = subject =>
-    let held := xs.filter stored.fits
-    if held.isEmpty ∧ !xs.isEmpty then Sql.Test.settled subject False
+    -- A null isn't put in the array, where a session's `array_nulls` could make a text of it.
+    let hasNull := xs.any (x => (stored.write x).isNull)
+    let held := xs.filter stored.fits |> .filterMap (x => (stored.write x).sent)
+    if held.isEmpty ∧ !hasNull ∧ !xs.isEmpty then Sql.Test.settled subject False
     else
-      [Raw "${subject} = any(", Hole (Words (Sql.arrayText (held.map stored.write))), Raw "::${stored.kind.name}[])"],
+      let one := [Raw "${subject} = any(", Hole (Words (Sql.arrayText held)), Raw "::${stored.kind.name}[])"]
+      if hasNull then [Raw "(", ..one] ++ [Raw " or null)"] else one,
   truth = y => xs.foldRight (Some False) (x others => Sql.or3 ((Sql.is x).truth y) others)
 }
 
@@ -334,7 +332,7 @@ test "Sql.isIn: what is sent" :=
     == [Raw "\"w\" = any(", Hole (Words "{\"1\",\"2\"}"), Raw "::bigint[])"]
     ∧ (Sql.isIn []: Sql.Test Nat).pieces "\"w\"" == [Raw "\"w\" = any(", Hole (Words "{}"), Raw "::bigint[])"]
     ∧ (Sql.isIn [Some "a\"b\\c,", None, Some "NULL"]: Sql.Test (Option Text)).pieces "\"w\""
-      == [Raw "\"w\" = any(", Hole (Words "{\"a\\\"b\\\\c,\",NULL,\"NULL\"}"), Raw "::text[])"]
+      == [Raw "(", Raw "\"w\" = any(", Hole (Words "{\"a\\\"b\\\\c,\",\"NULL\"}"), Raw "::text[])", Raw " or null)"]
     ∧ (Sql.isIn [1, 9223372036854775808]: Sql.Test Nat).pieces "\"w\""
       == [Raw "\"w\" = any(", Hole (Words "{\"1\"}"), Raw "::bigint[])"]
     ∧ (Sql.isIn [9223372036854775808]: Sql.Test Nat).pieces "\"w\"" == [Raw "\"w\" <> \"w\""]
