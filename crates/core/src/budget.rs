@@ -1755,6 +1755,20 @@ impl Budget {
         e
     }
 
+    /// Lets an operation that ran out of frames, and of nothing else, go on:
+    /// for a caller that tries another way, with none pending. Whether it may.
+    /// The stack isn't frames: it stays run out. To stop again with the same
+    /// error, [`Budget::too_much_pending`].
+    pub fn go_on_after_frames(&self) -> bool {
+        let frames = !self.out_of_stack.get()
+            && matches!(self.exhausted.get(), None | Some(ResourceError::Depth));
+        if frames {
+            self.exhausted.set(None);
+            self.arm();
+        }
+        frames
+    }
+
     /// Stops the operation because `pass` can't go deeper. Returns the error
     /// to report: the first one, if the operation had already run out.
     #[cold]
@@ -1915,6 +1929,25 @@ mod tests {
     /// An attempt that reaches the operation's stack floor ends the
     /// operation too: it has no answer, not the one "no" would give. One
     /// that runs out of its own steps is just "no".
+    #[test]
+    fn an_operation_goes_on_after_frames_only() {
+        let b = Budget::default();
+        let limits = Limits {
+            work: 10,
+            frames: 5,
+            ..Limits::default()
+        };
+        let saved = b.start(limits);
+        assert_eq!(b.frames(6), Err(ResourceError::Depth));
+        assert_eq!(b.step(), Err(ResourceError::Depth));
+        assert!(b.go_on_after_frames());
+        assert_eq!((b.step(), b.exhausted()), (Ok(()), None));
+        while b.step().is_ok() {}
+        assert!(!b.go_on_after_frames());
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
+        b.restore(saved);
+    }
+
     #[test]
     fn an_attempt_out_of_stack_ends_its_operation() {
         let b = Budget::default();
