@@ -410,7 +410,7 @@ test "what the eight send" :=
     ∧ loads.statement.text
       == "select \"key\", \"total\" from (select \"l\".\"id\" as \"key\", count(\"r\".\"id\") as \"total\" from (select \"id\", \"name\" from \"couriers\") as \"l\" left join (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\") as \"r\" on \"l\".\"id\" = \"r\".\"courier\" group by \"l\".\"id\") as \"groups\" order by \"key\""
     ∧ (heavyOwners 1500).statement.text
-      == "select \"owner\", cast(sum(\"grams\") as bigint) from \"parcels\" group by \"owner\" having (cast(sum(\"grams\") as bigint) >= $1)"
+      == "select \"key\", \"total\" from (select \"owner\" as \"key\", cast(sum(\"grams\") as bigint) as \"total\" from \"parcels\" group by \"owner\") as \"groups\" where (\"total\" >= $1)"
     ∧ heaviest.statement.text
       == "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" order by \"grams\" desc, \"id\" limit $1"
     ∧ (waits "ada").statement.text

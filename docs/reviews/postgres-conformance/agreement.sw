@@ -247,6 +247,12 @@ def fixedOn (state: Depot): List Case := [
   ofOrdered "each courier's load, count(*)" state (loads Sql.count |> .ordered Sql.byKey.ascending),
   ofGroups "owners over a weight" state
     (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having .total (Sql.atLeast 1000)),
+  ofQuery "one parcel of each kind, all level" state (parcels.firstOfEach (Sql.the .delivered) []),
+  ofQuery "the heaviest of each kind, two level" state
+    (parcels.firstOfEach (Sql.the .delivered) [Sql.descending .grams]),
+  ofQuery "the first by courier, nulls last" state (parcels.firstOfEach (Sql.the .owner) [Sql.ascending .courier]),
+  ofQuery "the first by courier, nulls first" state (parcels.firstOfEach (Sql.the .owner) [Sql.descending .courier]),
+  ofQuery "one parcel of each courier, none being one" state (parcels.firstOfEach (Sql.the .courier) []),
   ofOrdered "the three heaviest" state
     (parcels.ordered (Sql.descending (.grams)) |> .thenBy (Sql.ascending (.id)) |> .limit 3),
   ofOrdered "the three heaviest, ties left open" state (parcels.ordered (Sql.descending (.grams)) |> .limit 1),
@@ -506,7 +512,9 @@ def loadOrder (): {State Nat} Sql.Order (Sql.Group k Load) := match Random.drawB
 
 --| Up to three orders, none of them a key as often as not: so many rows are
 --| level in all of them.
-def someOrders (): {State Nat} List (Sql.Order Parcel) := (0 ..< Random.drawBelow 4).map (_ => parcelOrder ())
+--| The count is drawn from the hundreds: one drawn below 4 follows from the
+--| small numbers drawn before it, and was never 0.
+def someOrders (): {State Nat} List (Sql.Order Parcel) := (0 ..< Random.drawBelow 400 / 100).map (_ => parcelOrder ())
 
 --| The first parcel of each owner, of each courier (or none), or of those
 --| delivered and those not.
@@ -1667,10 +1675,14 @@ def Run.store (run: Run) (truncate: Text) (inserts: List Sql.Step) (shown: Text)
     IO.print "DIFFERENCE: the model could not be stored: ${shown}"
     { run | connection = after, differences = run.differences + 1 }
 
+--| Stores the model. The parcels go in last first: stored by number, the
+--| first PostgreSQL meets of the rows an order leaves level would be the one
+--| the model answers, by luck, and the comparison would miss an order that
+--| doesn't settle them.
 def Run.fill (run: Run) (state: Depot): {Net, Clock, IO} Run :=
   run.store "truncate events, parcels, couriers"
     (state.couriers.flatMap (row => (Couriers.table.insert row).steps)
-      ++ state.parcels.flatMap (row => (Parcels.table.insert row).steps)
+      ++ state.parcels.reverse.flatMap (row => (Parcels.table.insert row).steps)
       ++ state.events.flatMap (row => (Events.table.insert row).steps))
     "${state}"
 
