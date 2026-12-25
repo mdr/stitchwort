@@ -116,10 +116,16 @@ pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let before = cx.e.kernel.machine.budget.total_work();
     let out = f(cx);
-    let own = cx.e.kernel.machine.budget.total_work() - before;
-    let noted = &cx.e.decl.known_arms.noted;
-    noted.set(noted.get().saturating_add(own));
+    leave_out(cx.e, before);
     out
+}
+
+/// Leaves out of [`taken`] and [`steps`] what was taken since the budget's
+/// own count was `before`.
+pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
+    let own = e.kernel.machine.budget.total_work() - before;
+    let noted = &e.decl.known_arms.noted;
+    noted.set(noted.get().saturating_add(own));
 }
 
 /// The evaluation steps taken so far, those of the arms not checked again

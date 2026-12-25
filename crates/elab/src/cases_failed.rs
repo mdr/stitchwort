@@ -32,6 +32,7 @@ use stitchwort_core::{Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::auto::Marks;
+use crate::cases::{Wants, Way};
 use crate::check::{Ctx, Result};
 
 /// The evaluation steps a failed try took for it to be kept: about 30 ms,
@@ -54,9 +55,8 @@ pub(crate) struct FailedCases {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Asked {
     pub(crate) span: Span,
-    /// Which of the tries `cases` makes: thrifty, `∨` first, and which of
-    /// the last ones.
-    pub(crate) kind: (bool, bool, u8),
+    /// Which of the tries `cases` makes.
+    pub(crate) way: Way,
 }
 
 struct FailedTry {
@@ -75,8 +75,8 @@ pub(crate) struct Found {
     pub(crate) marks: Marks,
     pub(crate) out_of_cases: bool,
     pub(crate) split_or: bool,
-    /// The last tries worth making: `(closing, inside)`.
-    pub(crate) wants: (bool, bool),
+    /// The other tries worth making.
+    pub(crate) wants: Wants,
 }
 
 /// What a `cases` is asked: the goal, and each variable's type and value.

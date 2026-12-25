@@ -880,6 +880,26 @@ impl Budget {
         result
     }
 
+    /// Runs `f`, another way of doing what the running operation is for, as
+    /// an operation of its own with the same limits. Whatever `f` runs out
+    /// of, the running operation has all it had, for the caller to go on
+    /// with what it would have done without `f`; only what it takes in
+    /// [`Budget::total_work`] stays. Asked to stop, `f` stops, and the
+    /// running operation finds that at its next step.
+    pub fn apart<T>(&self, f: impl FnOnce() -> T) -> T {
+        let entered = self.entered.get();
+        let entered_user = self.entered_user.get();
+        let ran_out_in = self.ran_out_in.get();
+        let result = {
+            let _own = self.operation(self.limits.get().unwrap_or_default());
+            f()
+        };
+        self.entered.set(entered);
+        self.entered_user.set(entered_user);
+        self.ran_out_in.set(ran_out_in);
+        result
+    }
+
     /// Runs `f` as part of the running operation, except that running out
     /// of frames leaves the operation running: `Ok(None)`, for the caller to
     /// try another way. `f`'s steps are the operation's: it may take only
@@ -2026,6 +2046,27 @@ mod tests {
         assert_eq!(inside, Err(ResourceError::Work));
         assert_eq!(b.exhausted(), None);
         // Exactly the 40 steps left before the aside are still there.
+        assert_eq!(steps(&b, 40), Ok(()));
+        assert_eq!(steps(&b, 1), Err(ResourceError::Work));
+    }
+
+    /// SW-8396: work done apart has the operation's own limits afresh, and
+    /// whatever it runs out of, the operation has all it had.
+    #[test]
+    fn work_done_apart_leaves_the_operation_all_it_had() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 100,
+            frames: 10,
+            ..Limits::default()
+        });
+        assert_eq!(steps(&b, 60), Ok(()));
+        let before = b.total_work();
+        assert_eq!(b.apart(|| steps(&b, 90)), Ok(()));
+        assert_eq!(b.total_work() - before, 90);
+        assert_eq!(b.apart(|| steps(&b, 200)), Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), None);
+        // Exactly the 40 steps left before are still there.
         assert_eq!(steps(&b, 40), Ok(()));
         assert_eq!(steps(&b, 1), Err(ResourceError::Work));
     }

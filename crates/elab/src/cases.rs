@@ -36,7 +36,8 @@
 //! above ([`no_values`], SW-7740). One that took a stuck call of
 //! computation type apart as data (`Done` and `Call`) then makes another,
 //! which also splits what the call tests inside first ([`Finder::chain`],
-//! SW-7731).
+//! SW-7731). One that split inside a value that a program in the goal tests
+//! then makes one that splits such a value whole ([`Reads`], SW-8396).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -256,20 +257,49 @@ enum Last {
     Inside,
 }
 
-/// Which last tries are worth making after a try.
-#[derive(Default)]
-struct Wants {
+/// How a try splits what a running program waits for (SW-8396): the value a
+/// `match` in the program tests, such as what a read of a database gave.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reads {
+    /// As everything else is, by what it is stuck on inside.
+    Inside,
+    /// The value itself, once, as the program tests it.
+    Whole,
+}
+
+/// Which way a try of `cases` goes about it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Way {
+    /// [`Run::thrifty`].
+    thrifty: bool,
+    /// [`Run::or_first`].
+    or_first: bool,
+    last: Last,
+    reads: Reads,
+}
+
+/// What a try that failed met: which others are worth making.
+#[derive(Clone, Default)]
+pub(crate) struct Wants {
     /// [`Last::Closing`]: a case had a variable of an empty type in scope,
     /// or a step in `t` was left to it ([`left_to_last_try`]).
     closing: Cell<bool>,
     /// [`Last::Inside`]: a stuck call of computation type was split.
     inside: Cell<bool>,
+    /// [`Reads::Whole`]: a split was made inside a value that a running
+    /// program tests.
+    whole: Cell<bool>,
 }
 
 impl Wants {
     fn add(&self, other: &Wants) {
-        self.closing.set(self.closing.get() || other.closing.get());
-        self.inside.set(self.inside.get() || other.inside.get());
+        for (mine, others) in [
+            (&self.closing, &other.closing),
+            (&self.inside, &other.inside),
+            (&self.whole, &other.whole),
+        ] {
+            mine.set(mine.get() || others.get());
+        }
     }
 }
 
@@ -312,6 +342,8 @@ struct KeptCase {
 pub(crate) struct Run {
     /// The `cases` whose `t` this one is in, if any.
     outer: Option<Rc<Run>>,
+    /// How it splits what a running program tests.
+    reads: Reads,
     /// `t`, for `cases then t`.
     body: Option<Box<Expr>>,
     /// The `cases` as written: the alternatives' bodies are `cases`s with
@@ -634,8 +666,97 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
     *cx.e.decl.written_expected.borrow_mut() = saved.written;
 }
 
-/// [`cases_goal`] for a `cases` that isn't an alternative of a split: the
-/// tries of [`usual_tries`], and where they all fail, up to two last tries
+/// [`cases_goal`] for a `cases` that isn't an alternative of a split.
+///
+/// A program in the goal, run as far as it goes, waits for what it tests
+/// next: `(jobById id).first.means way shop`, say. The tries of
+/// [`all_tries`] split what that is stuck on inside, innermost first, as they
+/// split everything: how the database orders its rows, the rows, a row. That
+/// proves small programs, and runs out on others, in cases nobody wrote. So
+/// one more try ([`Reads::Whole`]) splits such a value itself, as the program
+/// does, and says in its errors what the program tests. Going inside may be
+/// needed all the same (two reads that must agree), so neither will do alone.
+/// The whole try is made only where the others failed after a split inside
+/// such a value, so what they prove they prove as they would without it.
+///
+/// Not for a goal with an unknown, whose failure the caller waits for (as in
+/// [`all_tries`]), nor for one inside another `cases`' `t`, which does as
+/// that one's try does.
+#[inline(never)]
+fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    let wants = Wants::default();
+    if let Some(reads) = cx.cases.as_ref().map(|outer| outer.reads) {
+        return all_tries(cx, expr, expected, reads, &wants);
+    }
+    // The splits the proof names leave nothing to choose.
+    if !targets.is_empty() {
+        return all_tries(cx, expr, expected, Reads::Inside, &wants);
+    }
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let error = match all_tries(cx, expr, expected, Reads::Inside, &wants) {
+        Err(e) if !crate::undo::fatal(&e) && wants.whole.get() => e,
+        result => return result,
+    };
+    // A proof can go on after a `cases` that fails (`t` in another, one of
+    // several ways to elaborate a term). So that it goes on as it would
+    // without this try, the try takes nothing from the declaration's limits,
+    // nor from those set by the steps taken so far.
+    let before = budget.total_work();
+    let whole = budget.apart(|| {
+        if holds_unknown(cx, expected)? {
+            return Ok(None);
+        }
+        let unused = Cell::new(false);
+        let way = Way {
+            thrifty: false,
+            or_first: true,
+            last: Last::No,
+            reads: Reads::Whole,
+        };
+        let errors = cx.e.attempt.branch_errors.borrow().len();
+        let result = attempt(
+            cx,
+            targets,
+            body,
+            *span,
+            expected,
+            way,
+            (&unused, &unused, &Wants::default()),
+        );
+        if result.is_err() {
+            (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+        }
+        result.map(Some)
+    });
+    let whole = match whole {
+        Ok(Some(term)) => return Ok(term),
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    crate::known_arms::leave_out(cx.e, before);
+    // The kind is the usual tries', which the caller goes by: only which
+    // words say it is chosen here.
+    Err(match whole {
+        Some(whole) if !crate::undo::fatal(&whole) => match (whole.kind, error.kind) {
+            (Kind::CasesBudget, Kind::CasesBudget) => whole,
+            (Kind::CasesBudget, _) => error,
+            (_, Kind::CasesBudget) => whole.with_kind(Kind::CasesBudget),
+            _ => whole,
+        },
+        _ => error,
+    })
+}
+
+/// The tries of [`usual_tries`], and where they all fail, up to two last tries
 /// ([`Last`]). Where a case had a variable of an empty type in scope, one
 /// closes such a case by it (SW-7740). Where one of the usual tries took a
 /// stuck call of computation type apart as data, the other goes into such a
@@ -661,7 +782,13 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 ///   last tries are worth making, and in each of its own this one goes as
 ///   far as that.
 #[inline(never)]
-fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+fn all_tries(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    reads: Reads,
+    wants: &Wants,
+) -> Result<Term> {
     let Expr::Cases {
         targets,
         body,
@@ -670,8 +797,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     else {
         unreachable!("only called on `cases`")
     };
-    let wants = Wants::default();
-    let mut error = match usual_tries(cx, expr, expected, &wants) {
+    let mut error = match usual_tries(cx, expr, expected, reads, wants) {
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
@@ -679,7 +805,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     // one does, and tells it what more is worth trying.
     let furthest = cx.cases.as_ref().map_or(Last::Inside, |outer| outer.last);
     if let Some(outer) = &cx.cases {
-        outer.wants.add(&wants);
+        outer.wants.add(wants);
     }
     let tries = [
         (wants.closing.get(), Last::Closing),
@@ -701,8 +827,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             body,
             *span,
             expected,
-            (false, targets.is_empty(), last),
-            (&unused, &unused, &Wants::default()),
+            Way {
+                thrifty: false,
+                or_first: targets.is_empty(),
+                last,
+                reads,
+            },
+            (&unused, &unused, wants),
         ) {
             Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
             Err(e) if !crate::undo::fatal(&e) => error = e,
@@ -724,7 +855,19 @@ pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
 }
 
 /// [`cases_start`]'s tries but the last ones.
-fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Result<Term> {
+fn usual_tries(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    reads: Reads,
+    wants: &Wants,
+) -> Result<Term> {
+    let way = |thrifty, or_first| Way {
+        thrifty,
+        or_first,
+        last: Last::No,
+        reads,
+    };
     let Expr::Cases {
         targets,
         body,
@@ -746,7 +889,7 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
             body,
             *span,
             expected,
-            (false, false, Last::No),
+            way(false, false),
             (&unused, &unused, wants),
         );
     }
@@ -763,9 +906,12 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
         body,
         *span,
         expected,
-        (false, true, Last::No),
+        way(false, true),
         (&out_of_cases, &split_or, wants),
     );
+    if reads == Reads::Whole {
+        return first;
+    }
     let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
             out_of_cases.set(false);
@@ -775,7 +921,7 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
                 body,
                 *span,
                 expected,
-                (false, false, Last::No),
+                way(false, false),
                 (&out_of_cases, &split_or, wants),
             );
             // Both failed: the `∨` split's error says which side was left
@@ -811,7 +957,7 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
         body,
         *span,
         expected,
-        (true, false, Last::No),
+        way(true, false),
         (&out_of_cases, &split_or, wants),
     ) {
         Ok(term) => Ok(term),
@@ -835,7 +981,7 @@ fn attempt(
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    (thrifty, or_first, last): (bool, bool, Last),
+    way: Way,
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
     let plain = targets.is_empty() && body.is_none() && cx.cases.is_none();
@@ -847,7 +993,7 @@ fn attempt(
             body,
             span,
             expected,
-            (thrifty, or_first, last),
+            way,
             (out_of_cases, split_or, wants),
         );
         if result.is_err() {
@@ -855,24 +1001,20 @@ fn attempt(
         }
         return result;
     }
-    let asked = Asked {
-        span,
-        kind: (thrifty, or_first, last as u8),
-    };
+    let asked = Asked { span, way };
     let found = match cases_failed::known(cx, asked, expected) {
         Some(found) => {
             crate::metrics::collect("cases: known to fail");
             found
         }
-        None => match attempt_plain(cx, asked, expected, (thrifty, or_first, last))? {
+        None => match attempt_plain(cx, asked, expected)? {
             Ok(term) => return Ok(term),
             Err(found) => *found,
         },
     };
     out_of_cases.set(found.out_of_cases);
     split_or.set(split_or.get() || found.split_or);
-    wants.closing.set(wants.closing.get() || found.wants.0);
-    wants.inside.set(wants.inside.get() || found.wants.1);
+    wants.add(&found.wants);
     found.marks.set(cx.e);
     Err(found.error)
 }
@@ -885,7 +1027,6 @@ fn attempt_plain(
     cx: &mut Ctx,
     asked: Asked,
     expected: &Value,
-    kind: (bool, bool, Last),
 ) -> Result<std::result::Result<Term, Box<Found>>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let marks = Marks::default().put_back(cx.e);
@@ -899,7 +1040,7 @@ fn attempt_plain(
         &None,
         asked.span,
         expected,
-        kind,
+        asked.way,
         (&out_of_cases, &split_or, &wants),
     );
     let steps = crate::known_arms::taken(cx.e) - before;
@@ -920,7 +1061,7 @@ fn attempt_plain(
         marks,
         out_of_cases: out_of_cases.get(),
         split_or: split_or.get(),
-        wants: (wants.closing.get(), wants.inside.get()),
+        wants,
     };
     if steps >= cases_failed::WORTH_KEEPING {
         cases_failed::keep(cx, asked, expected, found.clone(), lines);
@@ -934,10 +1075,17 @@ fn attempt_once(
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    (thrifty, or_first, last): (bool, bool, Last),
+    way: Way,
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
+    let Way {
+        thrifty,
+        or_first,
+        last,
+        reads,
+    } = way;
     let name = match (thrifty, or_first, last) {
+        _ if reads == Reads::Whole => "what the program tests, whole",
         (true, ..) => "hypotheses first",
         (_, true, Last::No) => "`∨` first",
         (_, _, Last::No) => "the goal first",
@@ -946,6 +1094,7 @@ fn attempt_once(
     };
     let run = Rc::new(Run {
         outer: cx.cases.clone(),
+        reads,
         thrifty,
         or_first,
         last,
@@ -1813,6 +1962,7 @@ fn named_split(cx: &mut Ctx, run: &Rc<Run>, planned: Planned, goal: &Value) -> R
                 d,
                 side: false,
                 numbers: None,
+                inside_read: false,
             },
             goal,
             false,
@@ -4852,6 +5002,9 @@ struct Atom {
     /// numbers, split into one case each and one for the rest. `None`: split
     /// into the constructors.
     numbers: Option<Vec<BigUint>>,
+    /// Whether it was found inside a value that a running program tests
+    /// ([`Reads`]).
+    inside_read: bool,
 }
 
 struct Finder<'a, 'e> {
@@ -4887,6 +5040,9 @@ struct Finder<'a, 'e> {
     /// ([`Finder::find`]): `chain` records only the last resort's split,
     /// whether or not an atom is outside it, and chooses no atom.
     resort_only: bool,
+    /// Set for the search of a [`Reads::Whole`] try ([`Finder::whole_read`]):
+    /// `chain` chooses only a value that a running program tests, itself.
+    whole_only: bool,
 }
 
 /// What the survey pass records (SW-939): a chain of stuck calls whose
@@ -4981,6 +5137,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             mentioned: Vec::new(),
             survey: None,
             resort_only: false,
+            whole_only: false,
         }
     }
 
@@ -4988,6 +5145,11 @@ impl<'a, 'e> Finder<'a, 'e> {
     fn find(&mut self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
         let g = cx.g();
+        if self.run.reads == Reads::Whole
+            && let Some(atom) = Finder::new(cx, self.run).whole_read(goal)?
+        {
+            return Ok(Some(atom));
+        }
         if let Some(atom) = case_phase(&g, "find: survey", || self.shared(goal))? {
             return Ok(Some(atom));
         }
@@ -5049,6 +5211,47 @@ impl<'a, 'e> Finder<'a, 'e> {
         Finder::new(cx, self.run).waited_for()
     }
 
+    /// The value that a running program in the goal waits for, or else one in
+    /// a hypothesis, as the program tests it.
+    fn whole_read(mut self, goal: &Value) -> Result<Option<Atom>> {
+        self.whole_only = true;
+        self.in_goal = true;
+        if let Some(atom) = self.walk(goal)? {
+            return Ok(Some(atom));
+        }
+        self.in_goal = false;
+        for (_, stuck_side) in stuck_sides(self.cx, None)? {
+            if let Some(atom) = self.walk(&stuck_side)? {
+                return Ok(Some(atom));
+            }
+        }
+        Ok(None)
+    }
+
+    /// `raw`, of type `d`, which a running program tests, as the split of
+    /// it whole, if it can be split: once more too, where it is known but
+    /// came up again after its split (as [`Finder::chain`]'s `resplit`).
+    fn as_whole(
+        &self,
+        raw: &Value,
+        d: DataId,
+        numbers: Option<Vec<BigUint>>,
+    ) -> Result<Option<Atom>> {
+        if self.ctors(d).is_none() {
+            return self.last_resort_atom(raw, d, numbers, false);
+        }
+        if has_meta(self.cx, raw)? || self.is_known(raw)? && self.known_times(raw)? != 1 {
+            return Ok(None);
+        }
+        Ok(Some(Atom {
+            value: raw.clone(),
+            d,
+            side: false,
+            numbers: None,
+            inside_read: false,
+        }))
+    }
+
     /// A value of a recursive type that two or more chains of stuck calls
     /// end at, each with an atom outside it (SW-939): `List.get t 0 =
     /// List.head t` splits `t`, not `List.get t 0` and then `List.head t`,
@@ -5085,6 +5288,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                     d: *d,
                     side: false,
                     numbers: None,
+                    inside_read: false,
                 }));
             }
         }
@@ -5410,7 +5614,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         // The innermost value on this chain that perhaps only the last resort
         // splits, asked after the loop: what the chain passes on the way in
         // can each be as large as the goal, and asking reads it back.
-        let mut innermost: Option<(Value, DataId, Option<Vec<BigUint>>)> = None;
+        let mut innermost: Option<(Value, DataId, Option<Vec<BigUint>>, bool)> = None;
         let mut resplit: Option<Atom> = None;
         // In the last try ([`Last::Inside`]): the innermost call of computation
         // type on the chain, and the innermost value inside it that a
@@ -5421,6 +5625,10 @@ impl<'a, 'e> Finder<'a, 'e> {
         let mut current = stuck.clone();
         let mut last_unsplittable = None;
         let mut first = first;
+        // Whether the chain has passed a running program ([`runs_on`]), and
+        // whether it has then passed the value that program tests.
+        let mut program = false;
+        let mut inside_read = false;
         loop {
             // A call of `Int`'s own arithmetic is as far in as the chain
             // goes (SW-937): it is neither an atom itself, unless a
@@ -5452,6 +5660,23 @@ impl<'a, 'e> Finder<'a, 'e> {
             if best.is_some() && number_equality(&g, &current) {
                 break;
             }
+            // A record in between is only the program's way to a value.
+            let tested = if runs_on(self.cx, d) {
+                program = true;
+                false
+            } else {
+                program && !is_first && self.ctors(d) != Some(1)
+            };
+            // This search is made only where a program was found, so the goal
+            // itself may be what a handler makes of one: a proposition that
+            // waits for what the program does next.
+            let outermost = self.in_goal && !is_first && self.ctors(d).is_some_and(|n| n >= 2);
+            if self.whole_only
+                && (tested || outermost)
+                && let Some(atom) = self.as_whole(&raw, d, numbers.clone())?
+            {
+                return Ok(Some(atom));
+            }
             match self.ctors(d) {
                 Some(n) if !self.is_known(&raw)? && !has_meta(self.cx, &raw)? => {
                     let atom = Atom {
@@ -5459,6 +5684,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                         d,
                         side: is_first,
                         numbers: None,
+                        inside_read,
                     };
                     if n >= 2 {
                         best = Some(atom);
@@ -5504,6 +5730,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                             d,
                             side: false,
                             numbers: None,
+                            inside_read,
                         });
                     }
                 }
@@ -5526,12 +5753,13 @@ impl<'a, 'e> Finder<'a, 'e> {
                                 inside = Some(atom);
                             }
                         } else if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
-                            innermost = Some((raw.clone(), d, numbers));
+                            innermost = Some((raw.clone(), d, numbers, inside_read));
                         }
                         last_unsplittable = Some((raw.clone(), d));
                     }
                 }
             }
+            inside_read |= tested;
             if is_first {
                 continue;
             }
@@ -5553,6 +5781,9 @@ impl<'a, 'e> Finder<'a, 'e> {
                 break;
             }
         }
+        if self.whole_only {
+            return Ok(None);
+        }
         if best.is_none()
             && self.in_goal
             && self.stuck.is_none()
@@ -5569,9 +5800,12 @@ impl<'a, 'e> Finder<'a, 'e> {
             self.last_resort = match (again, deferred, innermost) {
                 (Some(again), ..) => Some(again),
                 (None, Some(call), _) => inside.or(Some(call)),
-                (None, None, Some((raw, d, numbers))) => {
-                    self.last_resort_atom(&raw, d, numbers, false)?
-                }
+                (None, None, Some((raw, d, numbers, inside_read))) => self
+                    .last_resort_atom(&raw, d, numbers, false)?
+                    .map(|atom| Atom {
+                        inside_read,
+                        ..atom
+                    }),
                 (None, None, None) => None,
             };
         }
@@ -5610,6 +5844,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                 d,
                 side: false,
                 numbers: Some(numbers),
+                inside_read: false,
             }));
         }
         if !recursive(cx, d) || self.is_known(raw)? {
@@ -5626,6 +5861,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             d,
             side: false,
             numbers: None,
+            inside_read: false,
         }))
     }
 
@@ -5675,6 +5911,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                                     d,
                                     side: false,
                                     numbers: None,
+                                    inside_read: false,
                                 }));
                             }
                         }
@@ -5726,6 +5963,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             d,
             side: false,
             numbers: None,
+            inside_read: false,
         }))
     }
 
@@ -5948,6 +6186,26 @@ fn recursive(cx: &Ctx, d: DataId) -> bool {
         && is_recursive(data)
 }
 
+/// Whether a value of `d` is a program that runs on from an answer: one of
+/// its constructors holds what comes next, as a function that gives a `d`
+/// again. So is a computation of any abilities, whose `Call` holds the rest
+/// of the program, and so are the pieces a handler takes one apart into.
+fn runs_on(cx: &Ctx, d: DataId) -> bool {
+    let g = cx.g();
+    let data = g.data(d);
+    data.ctors().iter().any(|c| {
+        c.fields.iter().any(|(_, ty)| {
+            let mut ty = ty.strip_loc();
+            let mut function = false;
+            while let Term::Pi(_, _, _, result, _) = ty {
+                function = true;
+                ty = result.strip_loc();
+            }
+            function && matches!(ty, Term::Data(x, _) if data.group().contains(x))
+        })
+    })
+}
+
 /// What a case with nothing to split was stuck on, as shown.
 struct Stuck {
     what: String,
@@ -6090,6 +6348,7 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
             d: bool_data,
             side: false,
             numbers: None,
+            inside_read: false,
         }));
     }
     Ok(None)
@@ -6099,6 +6358,9 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
 /// per constructor, each going on with this `cases`. `fallback`: the goal
 /// isn't stuck on it (§6.1.3), which the diagnostics say.
 fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: bool) -> Result<Term> {
+    if atom.inside_read {
+        run.wants.whole.set(true);
+    }
     run.turn_to(cx, Doing::Splitting);
     let (term, ty, name, alts) = case_phase(&cx.g(), "the split's match", || {
         split_match(cx, run, atom, goal, fallback)
@@ -6133,7 +6395,7 @@ fn split_match(
     let g = cx.g();
     let data = g.data(atom.d);
     let shown = cx.show(&atom.value);
-    crate::trace::case_splits(&shown);
+    crate::trace::case_splits(&shown, atom.inside_read);
     let first = !run.atoms.borrow().iter().any(|(a, _)| *a == shown);
     if first {
         run.atoms.borrow_mut().push((shown.clone(), fallback));
