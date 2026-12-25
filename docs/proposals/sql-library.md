@@ -599,7 +599,7 @@ Couriers.table.all
   |> .orderBy Sql.byKey.ascending
 
 -- 6. total weight per owner, over a limit
-Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
+Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having .total (Sql.atLeast grams)
 
 -- 7. the three heaviest
 Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
@@ -664,7 +664,9 @@ Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivere
 | `Sql.count`, `expr.counted`, `expr.sum`, `expr.sumOrZero`, `expr.least`, `expr.greatest` | `Sql.Total row a`. `Sql.Numeric` is what can be summed: `Nat`, `Int` and an `Option` of one. |
 | `.total total` | The total of all rows: one answer, always: a `Sql.One db a`, whose `fetch` is the answer. |
 | `.groupBy key total` | `Sql.Groups db k t`, rows `Sql.Group k t = { key, total }`. |
-| `.having (Sql.atLeast n)`, `Sql.atMost n` | A bound on the total. |
+| `Sql.Totals.of make \|> .with .field total \|> … \|> .total` | Several totals in one record, a `Sql.Total` like any other (SW-8453). |
+| `.having .total (Sql.atLeast n)`, `.having .total.field test`, `.havingThat condition` | A bound on the total, on one of several, or any condition on the group. Sent as a `where` over the groups as a query of their own. |
+| `query.firstOfEach key orders` | The first row of each group, still a `Sql.Query`: `select distinct on`, the row's own columns last in its order, so that no two rows are level unless they are equal. |
 | `Sql.byKey`, `Sql.byTotal` | A group's key and total, to sort groups by: its fields, `Sql.the (.key)` and `Sql.the (.total)`. Sorted groups are sent as a query of their own, `select "key", "total" from (…) as "groups" order by "key"`, so a field of a group is never a column of the table that was grouped (docs/reviews/SW-8306). |
 
 ### SQL's edges, and what the types say

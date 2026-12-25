@@ -748,7 +748,7 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --| `truth` says what the SQL of `pieces` does is your word: nothing
 --| compares them. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
---| take one of their total, `.having (Sql.atLeast 5)`, and
+--| take one of their total, `.having .total (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
 @[audit.byWord]
 type Sql.Test (a: Type) = {
@@ -1325,19 +1325,32 @@ theorem Sql.Table.settleIs ∀ (table: Sql.Table db row) (state after: db) (new:
 --| [`Sql.Query.Allows`]. `tests` is what each condition asks of a row, in
 --| the order of `conditions`; `rows` doesn't read it, and the laws about a
 --| query that found nothing do ([`Sql.Query.noneFound`]).
+--|
+--| `source` is what its rows are chosen from where that isn't the whole
+--| table: a query of its own under the table's name
+--| ([`Sql.Query.firstOfEach`]), whose rows the `conditions` narrow further.
 @[audit.byWord]
 type Sql.Query (db: Type) (row: Type) = {
   table: Text,
-  columns: List Text,
+  fields: List (Sql.Field row),
+  source: Option (List Sql.Piece) := None,
   conditions: List (List Sql.Piece),
   tests: db → List (row → Bool) := (state => []),
   rows: db → List row,
   read: List Sql.Cell → Result row Sql.Unread
 }
 
+--| The names of the columns a query answers, in order.
+def Sql.Query.columns (query: Sql.Query db row): List Text := query.fields.map .name
+
+--| What a query's rows are chosen from, as it follows `from`.
+def Sql.Query.chosenFrom (query: Sql.Query db row): List Sql.Piece := match query.source with
+  | None => [Raw (Sql.name query.table)]
+  | Some pieces => pieces
+
 --| Every row of the table.
 def Sql.Table.all (table: Sql.Table db row): Sql.Query db row :=
-  { table = table.name, columns = table.columns.map .name, conditions = [], rows = table.rows, read = table.read }
+  { table = table.name, fields = table.columns, conditions = [], rows = table.rows, read = table.read }
 
 --| The rows the condition is true of.
 def Sql.Query.whereThat (query: Sql.Query db row) (condition: Sql.Condition row): Sql.Query db row := { query |
@@ -1381,7 +1394,7 @@ def Sql.Query.answer (query: Sql.Query db row) (heading: List (Text, Nat)) (rows
 
 --| The pieces of `select … from … where …`.
 def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
-  let head := [Raw "select ${(query.columns.map Sql.name).joinWith ", "} from ${Sql.name query.table}"]
+  let head := [Raw "select ${(query.columns.map Sql.name).joinWith ", "} from ", ..query.chosenFrom]
   match query.conditions with
     | [] => head
     | [only] => head ++ [Raw " where ", ..only]

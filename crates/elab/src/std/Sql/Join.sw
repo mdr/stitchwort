@@ -59,7 +59,7 @@ def Sql.Query.filter (query: Sql.Query db row): List Sql.Piece := match query.co
 def Sql.Query.asFrom (query: Sql.Query db row): Sql.From db row := {
   name = query.table,
   columns = query.columns.map Sql.name,
-  source = [Raw (Sql.name query.table), ..query.filter],
+  source = query.chosenFrom ++ query.filter,
   rows = query.rows,
   read = query.read
 }
@@ -185,6 +185,13 @@ def Sql.On.Says (on: Sql.On a b) (rights: List b) (l: a): (right: Option b) → 
 --| number must be of the type's kind.
 def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.Wrong :=
   if stored.kind.takes cell.number then stored.read cell.text else Err (Typed stored.kind cell.number)
+
+--| The law for each cell: a value's cell, whatever its column is called,
+--| is read back as the value.
+theorem Sql.Stored.cellBack ∀ [auto stored: Sql.Stored a] (x: a) (name: Text):
+    Sql.Stored.cell { name, number = stored.kind.number, text = (stored.write x).sent } = Ok x :=
+  let typed: stored.kind.takes stored.kind.number = True := cases
+  rewrite typed, stored.back x
 
 --| A value of each row with the SQL that names it: a field's column
 --| (`Sql.the (.grams)`), or one of a side of a join (`Sql.ofLeft (.due)`,

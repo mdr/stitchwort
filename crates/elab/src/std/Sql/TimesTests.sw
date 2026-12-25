@@ -138,7 +138,8 @@ test "Sql: the earliest and the latest, of moments and of days" :=
 test "Sql: a bound on the latest moment of a group" :=
   let after := Instant.at (Date.of 2024 3 1) 9 0 0
   let late :=
-    Sql.Times.Races.table.all.groupBy (Sql.dayOf (.began)) (Sql.the (.began)).greatest |> .having (Sql.atLeast after)
+    Sql.Times.Races.table.all.groupBy (Sql.dayOf (.began)) (Sql.the (.began)).greatest
+      |> .having .total (Sql.atLeast after)
   (late.run Sql.Times.season).map .key == [Date.of 2024 3 1] ∧ late.statement.values == [Moment after]
 
 test "Sql: a moment or a day no column can hold is not sent" :=

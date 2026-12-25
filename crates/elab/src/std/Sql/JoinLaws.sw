@@ -643,22 +643,18 @@ theorem Sql.matchesFinds ∀ [auto stored: Sql.Stored a] (from: FieldOf left a) 
 -- (`Sql.Table.readWritten`). "Written" is the cells a database sends for
 -- a value the library wrote: a field's `cell`, a total's `cell`.
 
---| The law for each cell: a value's cell, whatever its column is called,
---| is read back as the value. Every reader below is this, once a cell.
-theorem Sql.Stored.cellBack ∀ [auto stored: Sql.Stored a] (x: a) (name: Text):
-    Sql.Stored.cell { name, number = stored.kind.number, text = (stored.write x).sent } = Ok x :=
-  let typed: stored.kind.takes stored.kind.number = True := cases
-  rewrite typed, stored.back x
+--| A total's cells, whatever they are called, are read back as the total: of
+--| a record of several, as the record.
+theorem Sql.Total.readBack ∀ (total: Sql.Total row a) (table: Text) (naming called: Text → Text) (x: a):
+    total.only table naming (total.cells called x) = Ok x :=
+  let law := total.law table naming called x []
+  rewrite List.appendNil (total.cells called x) at law then (rewrite law)
 
---| A total's cell is read back as the total.
-theorem Sql.Total.readBack ∀ (total: Sql.Total row a) (name: Text) (x: a): total.read (total.cell name x) = Ok x :=
-  Sql.Stored.cellBack [stored := total.stored] x name
-
---| The one row of a total over all rows is read back: the cell for what
---| the model answers reads as that answer.
-theorem Sql.From.totalReadBack ∀ (from: Sql.From db row) (total: Sql.Total row a) (state: db) (name: Text):
-    (from.total total).read [total.cell name (total.of (from.rows state))] = Ok (total.of (from.rows state)) :=
-  rewrite total.readBack name (total.of (from.rows state))
+--| The one row of a total over all rows is read back: the cells for what
+--| the model answers read as that answer.
+theorem Sql.From.totalReadBack ∀ (from: Sql.From db row) (total: Sql.Total row a) (state: db) (called: Text → Text):
+    (from.total total).read (total.cells called (total.of (from.rows state))) = Ok (total.of (from.rows state)) :=
+  total.readBack from.name from.naming called (total.of (from.rows state))
 
 --| A shape reads the cells written for a record, and nothing over, as
 --| `again` of it.
@@ -740,20 +736,26 @@ theorem Sql.On.foundNotAbsent ∀ (on: Sql.On a b) (fields: List (Sql.Field b)) 
           | True =>
             rewrite named field member (DecEq.sound isIt) then Sql.Value.sentOfPresent (on.right.write r) present)
 
---| A group's row is read back: the key's cell, then the total's.
+--| A group's row is read back: the key's cell, then the total's, or those of
+--| each of several totals.
 theorem Sql.From.groupReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
-    (key: Sql.Expr row k) (total: Sql.Total row t) (r: row) (name: Text) (x: t):
-    (from.groupBy key total).read [key.column.field.cell r, total.cell name x]
+    (key: Sql.Expr row k) (total: Sql.Total row t) (r: row) (called: Text → Text) (x: t):
+    (from.groupBy key total).read [key.column.field.cell r, ..total.cells called x]
       = Ok { key = key.column.get r, total = x } :=
-  rewrite key.column.readWritten from.name r [total.cell name x], total.readBack name x
+  rewrite key.column.readWritten from.name r (total.cells called x), total.readBack from.name from.naming called x
 
---| A group's row is read back from groups in order too, where its cells
---| are called `key` and `total`.
-theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
-    (key: Sql.Expr row k) (total: Sql.Total row t) (order: Sql.Order (Sql.Group k t)) (r: row) (x: t):
-    ((from.groupBy key total).ordered order).read [{ key.column.field.cell r | name = "key" }, total.cell "total" x]
+--| A group's row is read back from groups in order too, where its key is
+--| called `key` and a total of one value `total`.
+theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto storedKey: Sql.Stored k] [auto stored: Sql.Stored t]
+    (from: Sql.From db row) (key: Sql.Expr row k) (said: (naming: Text → Text) → Text) (of: List row → t)
+    (order: Sql.Order (Sql.Group k t)) (r: row) (x: t):
+    let total := Sql.Total.one said of
+    ((from.groupBy key total).ordered order).read [
+      { key.column.field.cell r | name = "key" },
+      ..total.cells (_ => "total") x
+    ]
       = Ok { key = key.column.get r, total = x } :=
-  from.groupReadBack key total r (total.said from.naming) x
+  from.groupReadBack key (Sql.Total.one said of) r (_ => said from.naming) x
 
 --| Groups in order are always selected from the groups as a query of their
 --| own, whatever they are ordered by and whatever is chosen of them. So
@@ -764,16 +766,13 @@ theorem Sql.Groups.orderedSource ∀ (groups: Sql.Groups db k t)
     (groups.ordered order).source = groups.nested ∧ ((groups.ordered order).select choice).source = groups.nested :=
   Both byComputing byComputing
 
---| With several keys a group's row is read back: the first key's cell, the
---| total's, then the other keys'.
+--| With several keys a group's row is read back: each key's cell, then the
+--| total's.
 theorem Sql.From.allGroupReadBack ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a]
     [auto rest: Sql.GroupKey g row k] (from: Sql.From db row) (first: Sql.Expr row a) (others: g)
-    (total: Sql.Total row t) (r: row) (name: Text) (x: t):
-    (from.groupByAll (first, others) total).read [
-      first.column.field.cell r,
-      total.cell name x,
-      ..(rest.keys others).shape.fields.map (.cell r)
-    ]
+    (total: Sql.Total row t) (r: row) (called: Text → Text) (x: t):
+    (from.groupByAll (first, others) total).read
+      ([first.column.field.cell r, ..(rest.keys others).shape.fields.map (.cell r)] ++ total.cells called x)
       = Ok { key = (first.column.get r, (rest.keys others).shape.again r), total = x } :=
-  let law := ((rest.keys others).after first).shape.law from.name r []
-  rewrite List.appendNil at law then (rewrite law, total.readBack name x)
+  let law := ((rest.keys others).after first).shape.law from.name r (total.cells called x)
+  rewrite law, total.readBack from.name from.naming called x
