@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits headers.lookup 1 = Some value✝, (match Some value✝ with …) = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits headers.lookup 1 = Some value✝, (match Some value✝ with …) = Call (L (Throw.raise UnknownToken)) _, o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
     ╭─[ reject/cases-stuck-in-helper.sw:20:3 ]
     │
  12 │ ╭─▶   let Some (Succ _) := headers.lookup 1 else Throw.throw NoToken

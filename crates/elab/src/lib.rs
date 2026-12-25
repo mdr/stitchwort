@@ -131,6 +131,7 @@ mod rewrite_then;
 pub mod work_counts;
 pub use dot::DUMMY as COMPLETION_DUMMY;
 pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
+mod case_path;
 mod cases;
 mod cases_failed;
 mod facts;

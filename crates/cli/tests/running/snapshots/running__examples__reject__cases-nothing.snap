@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits xs = [head✝, ..tail✝]
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits xs = [_, ..tail✝]
    ╭─[ reject/cases-nothing.sw:6:86 ]
    │
  6 │ theorem lengthAppendNil ∀ (xs: List Nat): List.length (xs ++ []) = List.length xs := cases

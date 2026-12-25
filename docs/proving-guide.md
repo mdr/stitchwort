@@ -1510,7 +1510,10 @@ Each was run on the example named; the output is quoted, shortened.
     Note 5: this statement is false; a counterexample: a = True, n = 3
   ```
   (`examples/reject/cases-open-case.sw`.) If it's true, give the case's
-  proof with `cases then t`.
+  proof with `cases then t`. The splits are in the order they were made, the
+  nearest to the open case last. A name with a `✝` can't be written in the
+  proof (`now✝` is an earlier `now` than the one in scope), and `_` stands for
+  a value nothing else in the message mentions.
 - **`E-CASES-BUDGET`**: more than 64 cases, or more than 20 million
   evaluation steps (a goal holding a large computation, such as a whole
   drawn map; state the fact about one row or cell instead and prove that).
