@@ -510,6 +510,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/derive_show.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
     ("elab/src/dot.rs", "", 4, "CHOOSES: a field not found is looked for in what the fact reads as; `flipped` of a `rewrite` with no goal"),
     ("elab/src/failed_part.rs", "", 1, "CHOOSES: an open goal elsewhere isn't this part's failure"),
+    ("elab/src/further.rs", "", 1, "CHOOSES: a declaration left with an open goal isn't checked a second time"),
     ("elab/src/goals.rs", "", 1, "adds a note"),
     ("elab/src/induct_match.rs", "", 3, "adds a note"),
     ("elab/src/known_arms.rs", "", 1, "CHOOSES: an open goal isn't kept as an arm's failure"),
