@@ -72,10 +72,9 @@ import Sql.Wrong (NoColumn, NotOne)
 --| ([`Sql.Add.save`]), the first add's first. One that some row has can't
 --| be made and is passed over, and when there are none left the model
 --| makes one above every row's ([`Sql.Way.number`]). A theorem about every
---| `way` is about every number a database may make. For one add that is
---| proved ([`Sql.Add.onModelEvery`]). For several it is that step
---| repeated, each add leaving the later ones their numbers
---| ([`Sql.Way.next`]), and not a theorem of its own.
+--| `way` is about every number a database may make. That is
+--| proved, for one add ([`Sql.Add.onModelEvery`]) and for several, each
+--| leaving the later ones their numbers ([`Sql.Add.allOnModelEvery`]).
 --|
 --| `afterFailures` are the `numbers` for after the first failure of the
 --| database, for after the second, and so on
