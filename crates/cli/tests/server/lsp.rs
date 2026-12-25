@@ -4113,16 +4113,53 @@ fn shutdown_during_a_cold_library_load_is_prompt() {
 }
 
 /// An edit arriving while the checker is loading a cold library doesn't end
-/// the load: the edited file's diagnostics come once it has finished.
+/// the load: the edited file's diagnostics come once it has finished. Cold
+/// here is a few files without their entries, so that the test takes
+/// seconds: the edit is sent when the first of them has been checked.
 #[test]
 fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
-    let dir = cold_fill_project("cold-library-edit", Slowness::Theorems(1));
+    let dir = fill_project("cold-library-edit", Slowness::Theorems(1));
+    let check = dir.join(".stitchwort/cache/check");
+    let missing: Vec<PathBuf> = library_entries(&check)
+        .into_iter()
+        .filter(|name| {
+            ["Abort", "Clock", "Vec"]
+                .iter()
+                .any(|n| name.contains(&format!("-std.{n}.")))
+        })
+        .map(|name| check.join(name))
+        .collect();
+    assert!(missing.len() > 1, "{missing:?}");
+    for entry in &missing {
+        std::fs::remove_file(entry).unwrap();
+    }
     let mut client = Client::start_with(Options::new(STACK));
     let broken = dir.join("src/Broken/Broken.sw");
     let text = std::fs::read_to_string(&broken).unwrap();
     client.open(&uri(&broken), &text);
-    std::thread::sleep(Duration::from_millis(1500));
+    let started = Instant::now();
+    while !missing.iter().any(|entry| entry.exists()) {
+        assert!(
+            started.elapsed() < Duration::from_secs(180),
+            "the load ended before it checked any of the missing library files"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
     client.change(&uri(&broken), 2, &format!("{text}\n"));
+    assert!(
+        missing.iter().any(|entry| !entry.exists()),
+        "the library was loaded before the edit"
+    );
+    // Waited for here, since the diagnostics of a load that ended never come.
+    // The rest of the load takes seconds.
+    let changed = Instant::now();
+    while !missing.iter().all(|entry| entry.exists()) {
+        assert!(
+            changed.elapsed() < Duration::from_secs(180),
+            "the edit ended the load"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let diagnostics = client.diagnostics(&uri(&broken), 2);
     assert!(
         diagnostics.iter().any(|d| d["severity"] == 1),

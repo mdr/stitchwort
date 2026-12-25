@@ -191,6 +191,31 @@ fn theorems_definitions_and_constructors_are_searched_and_marked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What the compiler makes with a type (`T.iso`) follows everything written
+/// about it, unless the query asks for its own type. A field's accessor is
+/// made with the type too, and stays where it was (SW-8360).
+#[test]
+fn what_a_type_brings_ranks_after_what_is_written_of_it() {
+    let dir = folder("made");
+    std::fs::write(
+        dir.join("a.sw"),
+        "import Std (Nat, Pair)\n\n\
+         type Point = { x: Nat, y: Nat }\n\n\
+         def Point.scale (p: Point) (by: Nat) (more: Nat) (again: Nat): Point :=\n  \
+         { x = p.x * by * more * again, y = p.y }\n",
+    )
+    .unwrap();
+    let (code, report) = json(&dir, &["Point", "a.sw"]);
+    assert_eq!(code, 0, "{report}");
+    let found = names(&report);
+    assert_eq!(found.last(), Some(&"Main.Point.iso"), "{found:?}");
+    assert!(found.contains(&"Main.Point.x"), "{found:?}");
+    let (code, report) = json(&dir, &["Iso Point _", "a.sw"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(names(&report)[0], "Main.Point.iso", "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn hidden_helpers_are_searched_only_with_all() {
     let dir = folder("hidden");

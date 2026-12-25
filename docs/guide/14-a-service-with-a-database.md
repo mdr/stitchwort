@@ -1055,11 +1055,11 @@ If every try collides, nothing is saved. Say what the caller should get. With `S
 
 **A lost connection.** The next request connects again. The request that lost it depends on whether anything of it may have been saved. A read can't have been, nor a transaction whose `COMMIT` had not been sent, so those are sent again by themselves. A write outside a transaction may have been, and so may a `COMMIT` whose answer was lost. Those are a `Fail`, which says that nobody knows.
 
-**A long write and a clean stop.** Asked to stop, the server gives the request in hand 8 seconds. But it waits up to 30 for a statement's answer (`replyWithin`), so a stop during a long write can become a kill. PostgreSQL still finishes the statement, and then rolls a transaction back but keeps a write made outside one.
+**A long write and a clean stop.** Asked to stop, the server gives the request in hand 8 seconds. So `overPostgres` lets one statement take 5, unless you give it `(statementWithin := …)`. PostgreSQL ends a longer one with nothing of it saved, and the request is a 500 whose line in the log names the limit. Time spent waiting for a row that another connection holds counts.
 
-So give the service's user a shorter limit in the database: `alter role workshop set statement_timeout = '5s'`. A statement that reaches it is ended there with nothing saved, the request is a 500 and the stop is clean. It holds for each statement, from the next connection on. A shorter `replyWithin` doesn't do the same, since a transaction that hears nothing is sent again.
+A lower `statement_timeout` that the user or the database has stays, and migrations have that one too: `set local statement_timeout = 0` at the start of a file lifts it.
 
-Migrations run by the same user have the limit too. `set local statement_timeout = 0` at the start of a file lifts it.
+A `COMMIT` has no limit. If a stop cuts one off, it may have been saved, though the client got no answer.
 
 **An old copy beside a new migration.** You can run a migration while an old copy of the service is running. When that copy next connects, or is started again, it looks at what has changed.
 
