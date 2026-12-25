@@ -3284,6 +3284,7 @@ impl Elaborator {
                     call: None,
                     note: None,
                     beside: None,
+                    unnamed: Vec::new(),
                 });
             // No instance, or an ambiguous one, leaves it unknown and the
             // comparison fails as before; running out of resources stops

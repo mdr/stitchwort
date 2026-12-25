@@ -33,4 +33,4 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat)
               | Some _ =>
                 match saved: (finish id).apply shop with
                   | Err _ => before
-                  | Ok after => { keyed = Sql.Table.setKeyed [changes := [Sql.to .done True]] .id (Sql.is id) saved }
+                  | Ok after => { keyed = Sql.Table.setKeyed saved }

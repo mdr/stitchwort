@@ -117,6 +117,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::false_part::Step;
+use crate::further::Check;
 use crate::interfaces::{self, Attempt};
 use crate::reads::Ask;
 use crate::{Elaborator, Global};
@@ -132,6 +133,10 @@ const LEVEL: usize = 256;
 /// to) costs 1 instead of `LEVEL`, so such a chain may be a couple of
 /// thousand steps long and the search is still bounded.
 const MAX_DEPTH: usize = 8 * LEVEL;
+
+/// The most steps one try of a proof with the equations of the `match`es
+/// around it takes ([`Obligation::wants_equation_of`]).
+const EQUATION_STEPS: u64 = 4_000_000;
 
 /// What an automatic argument is for, named when its proof fails.
 #[derive(Clone, Debug)]
@@ -173,6 +178,9 @@ pub struct Obligation {
     /// Set where it was asked for in the right side of a proposition's `∧`
     /// or `∨`.
     pub beside: Option<Rc<Beside>>,
+    /// The scrutinees of the unnamed `match`es around it
+    /// ([`Ctx::unnamed_scrutinees`]).
+    pub(crate) unnamed: Vec<crate::check::ArmScrutinee>,
 }
 
 /// An obligation the queue won't be able to prove
@@ -202,6 +210,49 @@ impl Obligation {
     /// Whether it is for a proof, not data: `cx` is its context.
     pub(crate) fn is_proof(&self, cx: &Ctx) -> bool {
         cx.mark_of_type(&self.goal) == stitchwort_core::ProofMark::Proof
+    }
+
+    /// Notes, where it can't be proved, that the equation of a `match` around
+    /// it may do it, though its goal doesn't mention what is matched on: the
+    /// second check asks that `match` for it ([`crate::further`],
+    /// `matching::made_wants_equation`).
+    fn note_unproved(&self, cx: &Ctx) {
+        if self.unnamed.is_empty() || !self.is_proof(cx) {
+            return;
+        }
+        let further = &cx.e.decl.further;
+        match further.check() {
+            Check::First => {
+                further.allowed(self.span, 0, 0);
+            }
+            Check::Second => further.tried(self.span, false, 0),
+            Check::Outside => {}
+        }
+    }
+
+    /// For an obligation that isn't proved as it is, in the second check:
+    /// whether the hidden equations of the unnamed `match`es around it prove
+    /// it, and those of the scrutinees at `spans` are needed for that. `cx`
+    /// is its context.
+    pub(crate) fn wants_equation_of(&self, cx: &mut Ctx, spans: &[Span]) -> Result<bool> {
+        let (ours, others): (Vec<_>, Vec<_>) =
+            (self.unnamed.iter().cloned()).partition(|u| spans.contains(&u.2));
+        let total = crate::known_arms::steps(cx.e);
+        if ours.is_empty() {
+            return Ok(false);
+        }
+        let Some(work) = (cx.e.decl.further).allowed(self.span, total, EQUATION_STEPS) else {
+            return Ok(false);
+        };
+        let limits = crate::omega::try_limits(work);
+        let prove = |cx: &mut Ctx| Ok(self.prove_in(cx, false)?.is_none());
+        let before = cx.g().machine.budget.total_work();
+        let wants = crate::omega::proves_with_equations(cx, &self.unnamed, limits, prove)?
+            && (others.is_empty()
+                || !crate::omega::proves_with_equations(cx, &others, limits, prove)?);
+        let took = cx.g().machine.budget.total_work() - before;
+        (cx.e.decl.further).tried(self.span, wants, took);
+        Ok(wants)
     }
 
     /// Searches for its proof in `cx`, its context, and with `keep` solves
@@ -540,6 +591,9 @@ impl Elaborator {
                                 continue;
                             }
                         }
+                        if undecided {
+                            ob.note_unproved(&cx);
+                        }
                         return Err(e);
                     }
                 };
@@ -650,6 +704,7 @@ impl Elaborator {
                     call: ob.call.clone(),
                     note: ob.note.clone(),
                     beside: ob.beside.clone(),
+                    unnamed: ob.unnamed.clone(),
                 }
             };
             let (goal, span) = (ob.goal.clone(), ob.span);

@@ -3880,11 +3880,28 @@ fn made_wants_equation(
                 break;
             }
         }
-        if !mentioned {
+        // About something else, it may need the equation all the same: asked
+        // only in the second check, and only where it can't be proved without.
+        if !mentioned && (named || cx.e.decl.further.check() != crate::further::Check::Second) {
             continue;
         }
         let settled = cx.e.settle(&ocx, ocx.types.iter(), &mut tried);
         if or_skip(&ocx, settled)? != Some(true) {
+            continue;
+        }
+        if !mentioned {
+            let kept = ob.is_proof(&ocx);
+            let failed = match ob.prove_in(&mut ocx, kept) {
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Ok(None) => false,
+                Ok(Some(_)) | Err(_) => {
+                    crate::undo::recovered(&ocx);
+                    true
+                }
+            };
+            if failed && kept && ob.wants_equation_of(&mut ocx, spans)? {
+                return Ok(Some(call_span));
+            }
             continue;
         }
         // Marked first, so that an error the proof ends in doesn't suggest
