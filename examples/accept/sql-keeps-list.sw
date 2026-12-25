@@ -26,8 +26,10 @@ type Asked = { item: Text, count: Nat }
 
 def newOrder (customer: Text): Sql.Add Shop := Orders.table.add (id => { id, customer })
 
-def newLine (order: Nat) (asked: Asked): Sql.Add Shop :=
-  Lines.table.add (id => { id, order, item = asked.item, count = asked.count })
+--| The row for a thing asked for, once the order and the line have numbers.
+def lineOf (order: Nat) (asked: Asked) (id: Nat): Line := { id, order, item = asked.item, count = asked.count }
+
+def newLine (order: Nat) (asked: Asked): Sql.Add Shop := Lines.table.add (lineOf order asked)
 
 --| Saves the order and its lines, all or none, and answers its number.
 def placed (customer: Text) (asked: List Asked): {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() =>
@@ -56,16 +58,12 @@ def Placed (asked: List Asked) (shop: Shop): (came: Result (Result Nat Text) Tex
 --| New lines of an order are in front of what it had.
 theorem askedAfter ∀ (order: Nat) (asked: List Asked) (keys: List Nat) (lines: List Line)
     (many: keys.length = asked.length):
-    (((asked.zipWith keys (one id => { id, order, item = one.item, count = one.count })).reverseOnto lines).filter
-          (.order == order)).map .asked
+    (((asked.zipWith keys (lineOf order)).reverseOnto lines).filter (.order == order)).map .asked
       = asked.reverseOnto ((lines.filter (.order == order)).map .asked) :=
   match asked, keys with
     | [], _ => byComputing
     | [one, ..rest], [id, ..later] =>
-      rewrite askedAfter order rest later
-            [{ id, order, item = one.item, count = one.count }, ..lines]
-            (Nat.succInjective many),
-          DecEq.refl order
+      rewrite askedAfter order rest later [lineOf order one id, ..lines] (Nat.succInjective many), DecEq.refl order
 
 --| An order that has just been given its number has no lines: every line
 --| belongs to an order there was before, and none of those has the number.
@@ -81,8 +79,55 @@ theorem noneYet ∀ (shop middle: Shop) (customer: Text) (order: Nat)
         Void.impossible (isNew (Eq.trans isIts (DecEq.sound same))))
   rewrite none
 
---| Placing an order keeps both rules, whatever is asked for and with other
---| requests using the database too.
+--| What it says that all of an order's lines were saved.
+theorem linesSaved ∀ (middle after: Shop) (order: Nat) (asked: List Asked) (keys: List Nat)
+    (allowed: Sql.Add.AllowsAll (asked.map (newLine order)) middle (Ok (keys, after))):
+    Sql.Table.AddedEach Shop Line Asked Lines.table (Sql.column .id) (lineOf order) asked middle after keys :=
+  Lines.table.addEachSaved
+    (Sql.column .id)
+    (lineOf order)
+    byComputing
+    (line id => byComputing)
+    (shop old new => byComputing)
+    (shop => byComputing)
+    asked
+    middle
+    after
+    keys
+    allowed
+
+--| Every line still belongs to an order: an old line to the one it had, and
+--| a new line to the new order.
+theorem placedLinked ∀ (shop middle after: Shop) (customer: Text) (order: Nat) (asked: List Asked) (keys: List Nat)
+    (before: shop.Linked) (saved: (newOrder customer).Allows shop (Ok (order, middle)))
+    (allowed: Sql.Add.AllowsAll (asked.map (newLine order)) middle (Ok (keys, after))):
+    after.Linked :=
+  rewrite (linesSaved middle after order asked keys allowed).left,
+      (newOrder customer).savedIs shop order middle saved then
+    Sql.Table.addedEvery
+      (line => ∃ (its ∈ [{ id = order, customer }, ..shop.orders]) => its.id = line.order)
+      (lineOf order)
+      asked
+      keys
+      shop.lines
+      (line member =>
+        let (its, there, isIts) := before line member
+        (its, Inr there, isIts))
+      (one member id => (_, Inl byComputing, byComputing))
+
+--| The new order has the lines asked for, and no other.
+theorem placedLines ∀ (shop middle after: Shop) (customer: Text) (order: Nat) (asked: List Asked) (keys: List Nat)
+    (before: shop.Linked) (saved: (newOrder customer).Allows shop (Ok (order, middle)))
+    (allowed: Sql.Add.AllowsAll (asked.map (newLine order)) middle (Ok (keys, after))):
+    after.askedOf order = asked.reverse :=
+  let added := linesSaved middle after order asked keys allowed
+  rewrite added.left,
+      (newOrder customer).savedIs shop order middle saved,
+      askedAfter order asked keys shop.lines added.many,
+      noneYet shop middle customer order before saved
+
+--| Placing an order keeps the rule and the promise, whatever is asked for
+--| and with other requests using the database too.
 theorem placedKeeps ∀ (shop: Shop) (way: Sql.Way) (customer: Text) (asked: List Asked) (before: shop.Linked):
     Sql.keepsAnswering Shop.Linked (Placed asked) shop way (Sql.outcome (() => placed customer asked)) :=
   match Sql.Closed.aroundIs with
@@ -92,46 +137,21 @@ theorem placedKeeps ∀ (shop: Shop) (way: Sql.Way) (customer: Text) (asked: Lis
           | Err _ => (before, Trivial)
           | Ok (order, middle) =>
             let saved := Sql.Add.onModelSaved (newOrder customer) way shop middle order ran
-            let is := (newOrder customer).savedIs shop order middle saved
             Sql.Within.forEachAdds
               (newLine order) _
-              (one now way rest saved =>
+              (one now way rest goesOn =>
                 match added: (newLine order one).onModel way now with
                   | Err _ => (before, Trivial)
-                  | Ok (id, after) => saved id after (Sql.Add.onModelSaved _ way now after id added))
+                  | Ok (id, next) => goesOn id next (Sql.Add.onModelSaved _ way now next id added))
               asked
               middle
               way.next
               (_ => order)
               (keys after later allowed =>
-                let added :=
-                  Lines.table.addEachSaved
-                    (Sql.column .id)
-                    (one id => { id, order, item = one.item, count = one.count })
-                    byComputing
-                    (line id => byComputing)
-                    (shop old new => byComputing)
-                    (shop => byComputing)
-                    asked
-                    middle
-                    after
-                    keys
-                    allowed
-                rewrite added.left, is then
-                  (
-                    Sql.Table.addedEvery
-                      (line => ∃ (its ∈ [{ id = order, customer }, ..shop.orders]) => its.id = line.order)
-                      (one id => { id, order, item = one.item, count = one.count })
-                      asked
-                      keys
-                      shop.lines
-                      (line member =>
-                        match before line member with
-                          | (its, there, isIts) => (its, Inr there, isIts))
-                      (one _ id => ({ id = order, customer }, Inl byComputing, byComputing)),
-                    rewrite askedAfter order asked keys shop.lines added.many,
-                        noneYet shop middle customer order before saved
-                  ))
+                (
+                  placedLinked shop middle after customer order asked keys before saved allowed,
+                  placedLines shop middle after customer order asked keys before saved allowed
+                ))
 
 --| Adds lines to an order there is already, all or none, and answers their
 --| numbers.
@@ -150,28 +170,10 @@ theorem addedKeeps ∀ (shop: Shop) (way: Sql.Way) (order: Nat) (asked: List Ask
     match ran: Sql.Add.allOnModel (asked.map (newLine order)) way shop with
       | Err _ => before
       | Ok (keys, after) =>
-        let done :=
-          Lines.table.addEachSaved
-            (Sql.column .id)
-            (one id => { id, order, item = one.item, count = one.count })
-            byComputing
-            (line id => byComputing)
-            (shop old new => byComputing)
-            (shop => byComputing)
-            asked
-            shop
-            after
-            keys
-            (Sql.Add.allOnModelSaved _ way shop after keys ran)
+        let done := linesSaved shop after order asked keys (Sql.Add.allOnModelSaved _ way shop after keys ran)
         rewrite done.left then
-          Sql.Table.addedEvery
-            (line => line.count ≠ 0)
-            (one id => { id, order, item = one.item, count = one.count })
-            asked
-            keys
-            shop.lines
-            before
-            (one member id => some one member)
+          Sql.Table.addedEvery (line => line.count ≠ 0) (lineOf order) asked keys shop.lines before (one member id =>
+            some one member)
 
 def shop: Shop := { orders = [{ id = 4, customer = "Ada" }], lines = [{ id = 7, order = 4, item = "tea", count = 1 }] }
 
