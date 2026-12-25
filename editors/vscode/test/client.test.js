@@ -125,6 +125,14 @@ test('goals panel: a context answer is a goal in a proof, an expected type in a 
   assert.match(cfg.contextHtml(null), /No open goal/);
 });
 
+test('goals panel: the facts without a name stand between the names and the goal (SW-8293)', () => {
+  const locals = [{ name: 'n', type: 'Nat' }];
+  const facts = ['_: n < 3', 'n ≠ 5'];
+  const rows = /: Nat<\/div><div class="h">_: n &lt; 3<\/div><div class="h">n ≠ 5<\/div><div class="goal">/;
+  assert.match(cfg.contextHtml({ type: 'a', checked: true, kind: 'proof', locals, facts }), rows);
+  assert.match(cfg.goalHtml({ owner: '`f`', goal: 'a', context: locals, facts }), rows);
+});
+
 test('goals panel: a goal as written has a dimmed computes-to line under it, left out past 240 characters (D3954)', () => {
   const html = cfg.goalHtml({ owner: '`f`', goal: 'beats Rock Rock = False', goalComputed: 'False = False', context: [] });
   assert.match(html, /⊢ beats Rock Rock = False<\/div><div class="computed">computes to False = False<\/div>/);

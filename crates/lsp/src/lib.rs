@@ -2484,7 +2484,8 @@ impl Main {
     /// like the code action it runs on a search thread, and a newer
     /// request for the document, or an edit, supersedes it. The answer is
     /// `{range, type, checked, kind, hasType, locals: [{name, type,
-    /// value?}], declaration, step}` (`kind` is `proof` when the type is a
+    /// value?}], facts, declaration, step}` (`facts` are the lines of the
+    /// facts without a name, `_: p n`; `kind` is `proof` when the type is a
     /// proposition, else `program`; `hasType` the type found when it isn't
     /// `type`; `step`, on a step of a proof, `{form, description, range,
     /// index, of, kind, before, after, adds, rule, target}`), or null.
@@ -6278,6 +6279,7 @@ fn context_at(
                 "kind": kind(c.proof),
                 "hasType": c.found,
                 "locals": c.locals,
+                "facts": c.facts,
                 "declaration": c.declaration,
                 "step": step,
             })
@@ -6886,7 +6888,8 @@ const CONTEXT_AT: &str = "stitchwort/contextAt";
 /// The open goal at `at` ([`pos::goal_at`]). Answers from the goals last
 /// published, kept ones included, so it is the goal the editor already
 /// shows as a diagnostic; there is no second check. The answer is
-/// `{range, owner, goal, context: [{name, type, value?}], text}`, or null.
+/// `{range, owner, goal, context: [{name, type, value?}], facts, text}`, or
+/// null.
 fn goal_at(nav: &Nav, uri: &Url, position: Position) -> Option<serde_json::Value> {
     let goals = nav.goals.get(uri)?;
     let file = locate(nav, uri).and_then(|(_, ws, place)| ws.files.get(&place));
@@ -6897,6 +6900,7 @@ fn goal_at(nav: &Nav, uri: &Url, position: Position) -> Option<serde_json::Value
         "goal": found.goal,
         "goalComputed": found.goal_computed,
         "context": found.context,
+        "facts": found.facts,
         "text": found.text,
     }))
 }

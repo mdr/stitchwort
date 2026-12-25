@@ -6748,6 +6748,7 @@ fn goal_json(
             "hasType": context.found,
             "range": range(context.range),
             "locals": context.locals,
+            "facts": context.facts,
             "step": step,
         },
     })

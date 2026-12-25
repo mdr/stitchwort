@@ -612,6 +612,45 @@ fn goal_at_in_the_standard_library() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `goal --at` lists the facts without a name that `check` lists for a `?`
+/// at the same place: a guard's, what the arms above rule out, and what the
+/// case of a `cases` says; on a step of a proof too, and in the JSON
+/// (SW-8293).
+#[test]
+fn goal_at_lists_the_facts_without_a_name() {
+    let dir = folder("facts");
+    let file = "\
+import Std (Bool, Nat)
+
+theorem guard (p: Nat → Bool) (n: Nat): p n = p n :=
+  if p n then ? else calc p n
+    _ = p n := byComputing
+
+def arm (m: Nat): Nat := match m with
+  | 5 => 1
+  | k => ?
+
+theorem split (p: Nat → Bool) (q: Nat → Prop) (n: Nat): q n :=
+  let b := p n
+  cases b then ?
+";
+    std::fs::write(dir.join("f.sw"), file).unwrap();
+    for (at, facts) in [
+        ("4:15", "  n: Nat\n  _: p n\n  ⊢ "),
+        ("5:5", "  n: Nat\n  _: ¬p n\n  line "),
+        ("9:10", "  k: Nat\n  k ≠ 5\n  expected Nat"),
+        ("13:16", "  b: Bool := p n\n  _: p n\n  ⊢ "),
+    ] {
+        let (code, out, err) = goal(&dir, &["--at", &format!("f.sw:{at}")]);
+        assert_eq!(code, 0, "{at}: {out}{err}");
+        assert!(out.contains(facts), "{at}: {out}");
+    }
+    let (_, out, _) = goal(&dir, &["--at", "f.sw:4:15", "--json"]);
+    let answer: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(answer["context"]["facts"], serde_json::json!(["_: p n"]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A point inside a library file's `test` has an answer too, with the
 /// test's own `let`s in scope: the file's tests are checked with it, as
 /// `check --std` checks them (SW-8011).
