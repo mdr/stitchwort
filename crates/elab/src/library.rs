@@ -35,7 +35,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use stitchwort_core::collections::HashMap;
-use stitchwort_core::{DataId, DefId};
+use stitchwort_core::{DataId, DefId, Term};
 use stitchwort_syntax::ast::{Decl, Expr, Module};
 use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_module_within,
@@ -1532,7 +1532,10 @@ impl Elaborator {
 
     /// What the library marks `@[audit.byWord]` and has loaded: the types
     /// whose values, and the definitions whose calls, pair a text sent
-    /// outside with a meaning by their author's word.
+    /// outside with a meaning by their author's word. A definition the
+    /// compiler made with such a type, that builds a value of it out of what
+    /// it is given, is one of these too: `Sql.Order.iso.from (text, rank)`
+    /// is `{ said = text, rank }`.
     pub fn by_word(&self) -> (Vec<DataId>, Vec<DefId>) {
         let (mut datas, mut defs) = (Vec::new(), Vec::new());
         for name in self.library_index().map_or(Vec::new(), |i| i.by_word()) {
@@ -1542,6 +1545,17 @@ impl Elaborator {
                 _ => {}
             }
         }
+        let g = &self.ev();
+        defs.extend((0..g.env.def_count()).map(DefId).filter(|id| {
+            let def = g.def(*id);
+            let Some(made) = datas.iter().find(|d| g.data(**d).span() == def.span()) else {
+                return false;
+            };
+            let builds = def.body().is_some_and(|body| {
+                (body.subterms()).any(|(sub, _)| matches!(sub, Term::Ctor(d, ..) if d == made))
+            });
+            builds && crate::search::Item::Def(*id).made_with_a_type(g)
+        }));
         (datas, defs)
     }
 

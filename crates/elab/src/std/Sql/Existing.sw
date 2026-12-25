@@ -14,6 +14,7 @@ import Sql.Clash (NoSuchRow)
 --| It is what [`Sql.Table.deleteExisting`] and its likes are made of, and
 --| what their laws are about. `write` must change every row `finds` is
 --| true of and no other: nothing checks that here.
+@[audit.byWord]
 def Sql.Table.finding (table: Sql.Table db row) (finds: row → Bool) (write: Sql.Write db): Sql.Write db := {
   steps = match write.steps.reverse with
     | [] => []

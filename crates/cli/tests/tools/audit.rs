@@ -1232,10 +1232,38 @@ byText: onlyText by Sql.Order
 byRank: onlyRank by Sql.Order
 byRebuilding: onlyRank by Sql.Order
 byRebuilding: rebuilt by Sql.Order
+byIso: throughIso by Sql.Order.iso
+byPut: throughPut by Sql.Order
+byDefault: inDefault.order%default by Sql.Order
+byFieldDefault: Settings.order%default by Sql.Order
+bySynonym: synonym by Sql.Order
+byWrapping: wrapped by Sql.Order
+byCopying: onlyRank by Sql.Order
+byCopying: copied by Sql.Order
+byMixing: mixed by Sql.Order
+byNesting: nested by Sql.Order
+byLaw: lawful by Sql.Order
+byTactic: byCases by Sql.Order
+findingFalse: noJob by Sql.Table.finding
 byInstance: Job.sorted by Sql.Order
 inStatement: inStatement by Sql.Order
 inStatedMatch: inStatedMatch by Sql.Order
 "
+    );
+    let main: Vec<&str> = (json["trust"][0]["meanings"].as_array().unwrap().iter())
+        .map(|meaning| meaning["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        main,
+        [
+            "inMatch",
+            "onlyRank",
+            "throughIso",
+            "throughPut",
+            "copied",
+            "nested",
+            "noJob"
+        ]
     );
 }
 

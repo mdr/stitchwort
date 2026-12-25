@@ -16,6 +16,11 @@
 //! that are read, so it makes no difference where in the definition that
 //! is, or how it was written.
 //!
+//! A theorem's proof is not looked at, only what it states. The kernel has
+//! checked the statement however it was proved, so a record that stands
+//! only in the proof is nothing the reader of the theorem relies on; and
+//! tactics write out records there that the library's functions made.
+//!
 //! The library's own definitions never give one: what its functions make
 //! (`.ordered`, `.passes`) is the library's word, not the program's.
 //! Everything else is the program's, a package that wraps these included.
@@ -230,8 +235,9 @@ impl Marks {
 }
 
 /// The program's helpers. One is named under what it was made out of
-/// (`T.%match1`), and the elaborator says which names are helpers', so a
-/// definition written `T.order` beside a theorem `T` isn't one.
+/// (`T.%match1`), so it belongs to the nearest definition around it that
+/// isn't a helper itself. Where that is not to be found the helper is taken
+/// for a definition of its own, which is listed rather than left out.
 fn helpers(session: &Session, g: &Ev, library_files: usize) -> HashMap<DefId, Helper> {
     let program = || {
         (0..g.env.def_count())
@@ -240,8 +246,9 @@ fn helpers(session: &Session, g: &Ev, library_files: usize) -> HashMap<DefId, He
     };
     let at: HashMap<&str, DefId> = program().map(|id| (&**g.def(id).path(), id)).collect();
     let lifted = session.elab.lifted_helpers();
+    let is_helper = |id: DefId| lifted.contains(&id.0) || session.elab.is_local_helper(id);
     program()
-        .filter(|id| lifted.contains(&id.0) || session.elab.is_local_helper(*id))
+        .filter(|id| is_helper(*id))
         .map(|id| {
             let path = &**g.def(id).path();
             let around = || {
@@ -249,7 +256,7 @@ fn helpers(session: &Session, g: &Ev, library_files: usize) -> HashMap<DefId, He
                     .filter_map(|p| at.get(p).copied())
             };
             let named = around().find(|d| !g.def(*d).path().contains(".%"));
-            let theorem = around().find(|d| g.def(*d).theorem());
+            let theorem = (around().find(|d| !is_helper(*d))).filter(|d| g.def(*d).theorem());
             let named = named.unwrap_or(id);
             (id, Helper { named, theorem })
         })

@@ -2,7 +2,8 @@
 -- that holds SQL text and a function, made by hand with a meaning that isn't
 -- the text's. `stitchwort audit` names each `bad…` under the theorem after it,
 -- and nothing under the theorems of the last part.
-import Std (Bool, Int, List, Nat, Option, Result, Sql, Text)
+import Std (Bool, Exists, FieldOf, Int, IO, List, Nat, Option, Result, Sql, Text)
+import Std.Sql.Clash (NoSuchRow)
 import Std.Sql.Piece (Raw)
 import Std.Sql.Way (Kept)
 
@@ -179,6 +180,77 @@ def rebuilt: Sql.Order Job := match onlyRank with | { said, rank } => { said = _
 
 theorem byRebuilding: ((all.ordered rebuilt).run two).map .id = [2, 1] := byComputing
 
+-- By what the compiler makes with a type, a field's setter, a default, a type
+-- under another name, and in parts of other values.
+def throughIso: Sql.Order Job := Sql.Order.iso.from (_ => "\"id\"", job => (0, [job.pence.toInt]))
+
+theorem byIso: ((all.ordered throughIso).run two).map .id = [2, 1] := byComputing
+
+def throughPut: Sql.Order Job :=
+  (.rank: FieldOf (Sql.Order Job) (Job → (Int, List Int))).put (Sql.the .id).ascending (job => (0, [job.pence.toInt]))
+
+theorem byPut: ((all.ordered throughPut).run two).map .id = [2, 1] := byComputing
+
+def inDefault (order: Sql.Order Job := { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) })
+    (query: Sql.Query Shop Job):
+    Sql.Ordered Shop Job Job :=
+  query.ordered order
+
+theorem byDefault: ((inDefault (query := all)).run two).map .id = [2, 1] := byComputing
+
+type Settings = {
+  count: Nat,
+  order: Sql.Order Job := { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
+}
+
+def settings: Settings := { count = 1 }
+
+theorem byFieldDefault: ((all.ordered settings.order).run two).map .id = [2, 1] := byComputing
+
+type JobOrder = Sql.Order Job
+
+def synonym: JobOrder := { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
+
+theorem bySynonym: ((all.ordered synonym).run two).map .id = [2, 1] := byComputing
+
+type Wrapped = new (Sql.Order Job)
+
+def wrapped: Wrapped := Wrapped { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
+
+theorem byWrapping: ((all.ordered wrapped.value).run two).map .id = [2, 1] := byComputing
+
+def copied (order: Sql.Order Job): Sql.Order Job := { said = order.said, rank = order.rank }
+
+theorem byCopying: ((all.ordered (copied onlyRank)).run two).map .id = [2, 1] := byComputing
+
+def mixed (one other: Sql.Order Job): Sql.Order Job := { said = one.said, rank = other.rank }
+
+theorem byMixing: ((all.ordered (mixed (Sql.the .id).ascending (Sql.the .pence).ascending)).run two).map .id = [2, 1] :=
+  byComputing
+
+type Report = { title: Text, order: Sql.Order Job }
+
+def report: Report := { title = "jobs", order = (Sql.the .id).ascending }
+
+def nested: Report := { report | order = { report.order | rank = job => (0, [job.pence.toInt]) } }
+
+theorem byNesting: ((all.ordered nested.order).run two).map .id = [2, 1] := byComputing
+
+type Lawful = { order: Sql.Order Job, holds: order.text = "\"id\"" }
+
+def lawful: Lawful := { order = { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }, holds = byComputing }
+
+theorem byLaw: ((all.ordered lawful.order).run two).map .id = [2, 1] := byComputing
+
+def byCases (flag: Bool): Sql.Order Job :=
+  cases flag then { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }
+
+theorem byTactic: ((all.ordered (byCases True)).run two).map .id = [2, 1] := byComputing
+
+def noJob: Sql.Write Shop := Jobs.table.finding (_ => False) (Jobs.table.delete .id (Sql.is 1))
+
+theorem findingFalse: noJob.apply two = Err (NoSuchRow "jobs") := byComputing
+
 interface Sorted (a: Type) = { order: Sql.Order a }
 
 instance Job.sorted: Sorted Job := { order = { said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) } }
@@ -224,8 +296,37 @@ theorem inProofMatch ∀ (flag: Bool): ((all.ordered (Sql.the .pence).ascending)
     | False => (Sql.the .id).ascending
   byComputing
 
+theorem someOrder: ∃ (order: Sql.Order Job) => ((all.ordered order).run two).map .id = [2, 1] :=
+  Exists.Witness ({ said = _ => "\"id\"", rank = job => (0, [job.pence.toInt]) }: Sql.Order Job) byComputing
+
+type Found = {
+  flag: Bool,
+  holds: ((all.where .id (Sql.is (if flag then 1 else 2))).run two).length = 1
+}
+
+def found (flag: Bool): Found := { flag, holds = cases flag then byComputing }
+
+theorem lawByCases ∀ (flag: Bool): (found flag).flag = flag := byComputing
+
+type AtMostOne = {
+  id: Nat,
+  holds: ((all.where .id (Sql.is id)).run two).length ≤ 1
+}
+
+theorem plusNothing ∀ (n: Nat): n + 0 = n := arithmetic
+
+def atMostOne (n: Nat) (few: ((all.where .id (Sql.is n)).run two).length ≤ 1): AtMostOne :=
+  { id = n + 0, holds = rewrite plusNothing n then few }
+
+theorem lawByRewriting ∀ (n: Nat) (few: ((all.where .id (Sql.is n)).run two).length ≤ 1): (atMostOne n few).id = n :=
+  arithmetic
+
 theorem libraryReading: all.reading.means Kept two = two.jobs := byComputing
 
 def ownReading: Sql.Reading Shop (List Job) := all.reading
 
 theorem ownReadingMeans: ownReading.means Kept two = two.jobs := byComputing
+
+def main (): {IO} () :=
+  let orders := [throughIso, throughPut, inMatch False, copied onlyRank, nested.order, ownWay]
+  IO.print "${orders.map (order => ((all.ordered order).run two).length)}, ${(noJob.apply two).isOk}"
