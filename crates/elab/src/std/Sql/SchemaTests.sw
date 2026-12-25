@@ -283,7 +283,7 @@ test "Sql.Schema.wordsOf: the words of a check that only lists them, and of no o
     "CHECK ((rank = 'owner'::text))", "CHECK (((role = 'owner'::text) OR (id > 7)))",
     "CHECK ((role = ANY (ARRAY['it''s'::text, 'reader'::text])))", "CHECK ((role <> 'owner'::text))"].map
     (Sql.Schema.wordsOf "role")
-    == [Some ["owner", "reader"], Some ["owner", "reader"], Some ["owner"], None, None, None, None]
+    == [Some ["owner", "reader"], Some ["owner", "reader"], Some ["owner"], None, None, Some ["it's", "reader"], None]
 
 test "Sql.Schema.Table.wordFaults: a word that only the type or only the check has" :=
   let faults := (check: Text) =>

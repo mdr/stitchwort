@@ -31,9 +31,13 @@ expression: output
     │           ───────┬───────  
     │                  ╰───────── `Colour` can't be a key
     │ 
-    │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
-    │       instance Colour.jsonKey: Json.Key Colour :=
-    │         { toText = key => …, fromText = text => … }
+    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
+    │         instance Colour.jsonKey: Json.Key Colour :=
+    │           { toText = key => …, fromText = text => … }
+    │ 
+    │ Note 2: `Colour`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │           def Colour.spelling: Spelling Colour := Spelling.of (match | Red => "red" | Green => "green")
+    │           instance Colour.jsonKey: Json.Key Colour := Colour.spelling.jsonKey
 ────╯
 [E-MARK-FIELD] Error: `Index` is marked `@[json]`, and its field `places` has keys of type `List Text`, which has no `Json.Key`
     ╭─[ reject/json-mark-map-key.sw:21:24 ]

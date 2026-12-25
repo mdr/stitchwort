@@ -220,6 +220,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
               with one that isn't, for the error about such a field",
     },
     Spec {
+        name: crate::marks::MARK_WORDS,
+        targets: &[Target::Interface],
+        argument: "TEXT",
+        doc: "beside `@[mark]`: for each interface that the type of a marked record's field may \
+              need, the library function that gives its instance from a `Spelling`, for the error \
+              about a field whose type's constructors have no fields",
+    },
+    Spec {
         name: "json",
         targets: &[Target::DataType, Target::Record],
         argument: "",
