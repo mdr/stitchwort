@@ -328,8 +328,14 @@ impl Elaborator {
     }
 
     /// The marked definition that runs a computation as one step by calling
-    /// `inner`, if there is one: a goal about code without a call of it has
-    /// no `inner` to find.
+    /// `inner` with its own parameters, all of them and in order, if there
+    /// is one: a goal about code without a call of it has no `inner` to
+    /// find, and `inner` applied to some arguments is what a program writes
+    /// as this one applied to them.
+    ///
+    /// The mark is what makes that so. Without it such a definition may be
+    /// one name of several for a function met under its own: `Random.run`
+    /// is `State.run`, and `Int.toRat` is `Rat.ofInt`.
     pub(crate) fn whole_over(&self, inner: DefId) -> Option<DefId> {
         let g = self.ev();
         (self.tables.shared_marks.iter())
@@ -338,10 +344,17 @@ impl Elaborator {
             .find(|id| {
                 g.def(*id).computing_body().is_some_and(|body| {
                     let mut term: &Term = body.strip_loc();
-                    while let Term::Lam(_, _, inner, _) | Term::App(inner, _, _) = term {
-                        term = inner.strip_loc();
+                    let mut params = 0;
+                    while let Term::Lam(_, _, under, _) = term {
+                        term = under.strip_loc();
+                        params += 1;
                     }
-                    matches!(term, Term::Def(d) if *d == inner)
+                    let (head, args) = term.spine();
+                    matches!(head, Term::Def(d) if *d == inner)
+                        && args.len() == params
+                        && (args.iter().enumerate()).all(|(k, arg)| {
+                            matches!(arg.strip_loc(), Term::Var(i) if *i == params - 1 - k)
+                        })
                 })
             })
     }

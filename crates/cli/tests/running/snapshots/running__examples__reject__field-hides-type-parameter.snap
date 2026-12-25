@@ -1,0 +1,56 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/field-hides-type-parameter.sw:6:65 ]
+   │
+ 6 │ type Again (again: Type) = { again: Option again, other: Option again }
+   │                                                                 ──┬──  
+   │                                                                   ╰──── expected `Type`, but this has type `Option again✝`
+   │ 
+   │ Note: `again` here is the field `again` above, not the type parameter `again`: a field hides a parameter of the same name from the fields after it. Rename one of the two
+───╯
+[E-NOT-A-TYPE] Error: expected a type
+   ╭─[ reject/field-hides-type-parameter.sw:8:54 ]
+   │
+ 8 │ type Tree (a: Type) = | Leaf | Node (a: Nat) (value: a)
+   │                                                      ┬  
+   │                                                      ╰── this has type `Nat`, so it isn't a type
+   │ 
+   │ Note: `a` here is the field `a` above, not the type parameter `a`: a field hides a parameter of the same name from the fields after it. Rename one of the two
+───╯
+[E-NOT-A-FUNCTION] Error: this isn't a function
+    ╭─[ reject/field-hides-type-parameter.sw:10:48 ]
+    │
+ 10 │ type Holder (f: Type → Type) = { f: Nat, held: f Nat }
+    │                                                ──┬──  
+    │                                                  ╰──── it's applied to an argument, but its type is `Nat`
+    │ 
+    │ Note: `f` here is the field `f` above, not the type parameter `f`: a field hides a parameter of the same name from the fields after it. Rename one of the two
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/field-hides-type-parameter.sw:14:17 ]
+    │
+ 14 │   let all: List a := [x]
+    │                 ┬  
+    │                 ╰── expected `Type`, but this has type `Nat`
+    │ 
+    │ Note: `a` here is the value bound last under that name, not the type `a` bound before it, which it hides. Rename one of the two
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/field-hides-type-parameter.sw:18:51 ]
+    │
+ 18 │ type Reader (a: Type) = { read: (a: Nat) → Option a }
+    │                                                   ┬  
+    │                                                   ╰── expected `Type`, but this has type `Nat`
+    │ 
+    │ Note: `a` here is the value bound last under that name, not the type `a` bound before it, which it hides. Rename one of the two
+────╯
+[E-NOT-A-TYPE] Error: expected a type
+    ╭─[ reject/field-hides-type-parameter.sw:21:24 ]
+    │
+ 21 │ def plain (n: Nat) (x: n): Nat := n
+    │                        ┬  
+    │                        ╰── this has type `Nat`, so it isn't a type
+────╯

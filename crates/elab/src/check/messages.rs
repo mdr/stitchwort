@@ -277,6 +277,56 @@ impl<'e> Ctx<'e> {
         )
     }
 
+    /// `error`, which says that `term` isn't a type or a type former, with a
+    /// note if its head is a variable that hides an earlier one of the same
+    /// name that is: the hidden one may be the one meant.
+    #[inline(never)]
+    pub(super) fn with_hidden_type_note(&self, term: &Term, error: Diagnostic) -> Diagnostic {
+        match self.hidden_type_note(term) {
+            Some(note) => error.with_note(note),
+            None => error,
+        }
+    }
+
+    fn hidden_type_note(&self, term: &Term) -> Option<String> {
+        let (Term::Var(index), _) = term.spine() else {
+            return None;
+        };
+        let level = self.level().checked_sub(index + 1)?;
+        let at = self.scope.iter().rposition(|(_, l)| *l == level)?;
+        let name = &self.scope[at].0;
+        if self.lookup(name) != Some(level) {
+            return None;
+        }
+        let former = |l: usize| {
+            stitchwort_core::check::is_type_former(&self.g(), self.level(), &self.types[l])
+                .unwrap_or(false)
+        };
+        let hides = self.scope[..at]
+            .iter()
+            .any(|(n, l)| n == name && former(*l));
+        if !hides || former(level) {
+            return None;
+        }
+        // In a type's declaration every binder but a field keeps its type as
+        // written (a function type's) or its value (a `let`'s).
+        let field = self.e.unit.module.phase == crate::module::Phase::Fields
+            && self.written[level].is_none()
+            && self.lets[level].is_none();
+        Some(if field {
+            format!(
+                "`{name}` here is the field `{name}` above, not the type parameter `{name}`: a \
+                 field hides a parameter of the same name from the fields after it. Rename one \
+                 of the two"
+            )
+        } else {
+            format!(
+                "`{name}` here is the value bound last under that name, not the type `{name}` \
+                 bound before it, which it hides. Rename one of the two"
+            )
+        })
+    }
+
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
         self.mismatch_of(None, expected, found)
     }
