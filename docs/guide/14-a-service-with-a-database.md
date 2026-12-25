@@ -968,7 +968,38 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 
 To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
 
-`.having (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test. For more than groups and a total of each, fetch the rows and count them in the handler, or write the SQL, if [the list of what a text may say](#sql-text) allows it.
+`.having .total (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test.
+
+A report often wants several totals of each group, and a row of it: how many jobs each owner has brought, how many of them were taken on, and the newest. The totals go into a record, each beside its field, and one statement answers them all. `firstOfEach` gives a row of each group, the first in the orders listed:
+
+<!-- snippet: workshop-mechanics.sw#report -->
+```stitchwort
+type Custom = { jobs: Nat, taken: Nat, last: Option Instant }
+
+--| How many jobs there are, how many of them somebody took on, and when the
+--| last of those was.
+def custom: Sql.Total Job Custom :=
+  Sql.Totals.of (jobs taken last => { jobs, taken, last })
+    |> .with .jobs Sql.count
+    |> .with .taken (Sql.the .taken).counted
+    |> .with .last (Sql.the .taken).greatest
+    |> .total
+
+--| The owners who have brought two jobs or more, the most first.
+def regulars: Sql.Ordered Shop (Sql.Group Text Custom) (Sql.Group Text Custom) :=
+  Jobs.table.all
+    |> .groupBy (Sql.the .owner) custom
+    |> .having .total.jobs (Sql.atLeast 2)
+    |> .ordered (Sql.descending .total.jobs)
+    |> .thenBy Sql.byKey.byCodePoint.ascending
+
+--| Each owner's newest job.
+def newest: Sql.Query Shop Job := Jobs.table.all |> .firstOfEach (Sql.the .owner) [Sql.descending .id]
+```
+
+A group's `total` is then the record, and `.total.jobs` is one of them, to bound or to order by. `(…).counted` counts the rows with a value in the column. A total that is a text is compared by code point: `.havingThat ((Sql.byCodePoint .total.name).lessThan (Some "m"))`.
+
+`newest` is a query like any other: narrow it further, join it, put it in order. Where the orders leave two rows level, the row's columns settle it, so the model and the database answer the same one. For what this can't say, fetch the rows and count them in the handler, or write the SQL, if [the list of what a text may say](#sql-text) allows it.
 
 These queries run on the model like any other. A group exists only if some row is in it, so `cy`, who has paid nothing, is not in the list with a 0:
 
@@ -1380,7 +1411,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `order by`, with `asc`, `desc`, `nulls first` and `nulls last`, and `limit $n`;
 - `for update`, `for update skip locked`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll` and `having`. What neither can say, fetch the rows and work out.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll`, `having` and `firstOfEach`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 

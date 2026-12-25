@@ -246,7 +246,7 @@ def fixedOn (state: Depot): List Case := [
   ofOrdered "each courier's load, counted" state (loads (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.ascending),
   ofOrdered "each courier's load, count(*)" state (loads Sql.count |> .ordered Sql.byKey.ascending),
   ofGroups "owners over a weight" state
-    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast 1000)),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having .total (Sql.atLeast 1000)),
   ofOrdered "the three heaviest" state
     (parcels.ordered (Sql.descending (.grams)) |> .thenBy (Sql.ascending (.id)) |> .limit 3),
   ofOrdered "the three heaviest, ties left open" state (parcels.ordered (Sql.descending (.grams)) |> .limit 1),
@@ -269,7 +269,7 @@ def fixedOn (state: Depot): List Case := [
   ofOrdered "and with every parcel" state (carried 1 "Swift"),
   ofOrdered "groups with a bound, by total" state
     (loads (Sql.ifAny (.id)).counted
-      |> .having (Sql.atMost 1)
+      |> .having .total (Sql.atMost 1)
       |> .ordered Sql.byTotal.descending
       |> .thenBy Sql.byKey.ascending),
   ofQuery "parcels with no courier there" state (parcels.whereNone couriers Depot.carriedBy.toTarget),
@@ -323,7 +323,7 @@ def fixedPairs: List Case :=
       (all.groupBy (Sql.the Sql.Example.b) (Sql.the Sql.Example.a).sum |> .ordered Sql.byKey.ascending),
     ofOrdered "pairs: sums of nulls, bounded" pairs
       (all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).sum
-        |> .having (Sql.atMost 5)
+        |> .having .total (Sql.atMost 5)
         |> .ordered Sql.byKey.descending),
     ofOne "pairs: nulls aren't counted" pairs (all.total (Sql.the Sql.Example.b).counted),
     ofOne "pairs: a sum of only nulls" pairs (all.where Sql.Example.b Sql.isNull |> .total (Sql.the Sql.Example.b).sum),
@@ -461,10 +461,87 @@ def finished (sorted: Sql.Ordered Depot Parcel out): {State Nat} Sql.Ordered Dep
   let keyed := if Random.drawChance 2 then second.thenBy (Sql.ascending (.id)) else second
   if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed
 
+--| Several totals of a group at once (SW-8453): counts, a sum, numbers and
+--| texts that may be null.
+type Load = {
+  parcels: Nat,
+  carried: Nat,
+  grams: Option Int,
+  courier: Option Int,
+  first: Option Text,
+  last: Option Text
+}
+
+def load: Sql.Total Parcel Load :=
+  Sql.Totals.of (parcels carried grams courier first last => { parcels, carried, grams, courier, first, last })
+    |> .with .parcels Sql.count
+    |> .with .carried (Sql.the .courier).counted
+    |> .with .grams (Sql.the .grams).sum
+    |> .with .courier (Sql.the .courier).least
+    |> .with .first (Sql.byCodePoint .owner).least
+    |> .with .last (Sql.byCodePoint .tracking).greatest
+    |> .total
+
+--| The groups, perhaps with a condition on their totals.
+def bounded (groups: Sql.Groups Depot k Load): {State Nat} Sql.Groups Depot k Load :=
+  let word := pick (telling ++ texts ++ unheld) ""
+  match Random.drawBelow 9 with
+    | 0 => groups.having .total.parcels (Sql.moreThan (Random.drawBelow 3).toInt)
+    | 1 =>
+      groups.having .total.grams (Sql.atLeast (pick weights 0).toInt)
+        |> .having .total.carried (Sql.atMost (Random.drawBelow 2).toInt)
+    | 2 => groups.having .total.courier (Sql.is 7).not
+    | 3 => groups.havingThat (Sql.isNull.on .total.courier)
+    | 4 => groups.havingThat (((Sql.is 0).on .total.carried).or ((Sql.byCodePoint .total.first).atLeast (Some word)))
+    | 5 => groups.havingThat ((Sql.byCodePoint .total.first).lessThan (Some word))
+    | 6 => groups.havingThat ((Sql.byCodePoint .total.last).atMost (Some word)).not
+    | _ => groups
+
+def loadOrder (): {State Nat} Sql.Order (Sql.Group k Load) := match Random.drawBelow 5 with
+  | 0 => Sql.descending .total.parcels
+  | 1 => Sql.ascending .total.grams
+  | 2 => Sql.descending .total.courier
+  | 3 => (Sql.byCodePoint .total.first).ascending
+  | _ => (Sql.byCodePoint .total.last).descending
+
+--| Up to three orders, none of them a key as often as not: so many rows are
+--| level in all of them.
+def someOrders (): {State Nat} List (Sql.Order Parcel) := (0 ..< Random.drawBelow 4).map (_ => parcelOrder ())
+
+--| The first parcel of each owner, of each courier (or none), or of those
+--| delivered and those not.
+def firsts (query: Sql.Query Depot Parcel): {State Nat} Sql.Query Depot Parcel := match Random.drawBelow 3 with
+  | 0 => query.firstOfEach (Sql.the .owner) (someOrders ())
+  | 1 => query.firstOfEach (Sql.the .courier) (someOrders ())
+  | _ => query.firstOfEach (Sql.the .delivered) (someOrders ())
+
 def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
   let narrowed := parcels.whereThat (parcelCondition depot 2)
   let name := (kind: Text) => "generated ${number}, ${kind}"
-  match Random.drawBelow 20 with
+  match Random.drawBelow 30 with
+    | 20 => ofGroups (name "several totals by owner") depot (bounded (narrowed.groupBy (Sql.the .owner) load))
+    | 21 => ofGroups (name "several totals by courier") depot (bounded (narrowed.groupBy (Sql.the .courier) load))
+    | 22 =>
+      ofOrdered
+        (name "several totals by courier and whether delivered, in order")
+        depot
+        (bounded (narrowed.groupByAll (Sql.the .courier, Sql.the .delivered) load)
+          |> .ordered (loadOrder ())
+          |> .thenBy (loadOrder ()))
+    | 23 => ofOne (name "several totals of all") depot (narrowed.total load)
+    | 24 | 25 => ofQuery (name "the first of each") depot (firsts narrowed)
+    | 26 =>
+      ofQuery (name "the first of each, then narrowed") depot ((firsts narrowed).whereThat (parcelCondition depot 1))
+    | 27 =>
+      ofFrom
+        (name "the first of each, joined")
+        depot
+        ((firsts narrowed).leftJoin (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
+    | 28 =>
+      let known := (firsts narrowed).whereAny (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget
+      if Random.drawChance 2 then ofQuery (name "the first of each that has an event") depot known
+      else ofOrdered (name "the first of each, sorted") depot (finished ((firsts narrowed).ordered (parcelOrder ())))
+    | 29 => ofGroups (name "the first of each, grouped") depot ((firsts narrowed).groupBy (Sql.the .delivered) load)
     | 0 => ofQuery (name "where") depot narrowed
     | 1 => ofQuery (name "where twice") depot (narrowed.whereThat (parcelCondition depot 1))
     | 2 => ofOrdered (name "sorted") depot (finished (narrowed.ordered (parcelOrder ())))
@@ -501,7 +578,7 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         ofGroups
           (name "loads, count(*), bounded")
           depot
-          (joined.groupBy (Sql.ofLeft (.id)) Sql.count |> .having (Sql.atMost (Random.drawBelow 3).toInt))
+          (joined.groupBy (Sql.ofLeft (.id)) Sql.count |> .having .total (Sql.atMost (Random.drawBelow 3).toInt))
     | 9 =>
       ofQuery
         (name "exists events")
@@ -539,7 +616,8 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
           ofGroups
             (name "by owner, sum, bounded")
             depot
-            (narrowed.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast (pick weights 0).toInt))
+            (narrowed.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum
+              |> .having .total (Sql.atLeast (pick weights 0).toInt))
         | _ =>
           ofGroups (name "by tracking, least") depot (narrowed.groupBy (Sql.the (.tracking)) (Sql.the (.grams)).least))
     | 15 =>
@@ -633,13 +711,13 @@ def edges (state: Depot): List Case := [
   ofQuery "edge: a zero byte in a condition's text" state (ownedBy "zero\u{0}byte"),
   ofQuery "edge: a number past bigint in a condition" state (parcels.where (.grams) (Sql.atLeast (largest + 1))),
   ofGroups "edge: a bound past bigint on a sum" state
-    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast (largest.toInt + 1))),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having .total (Sql.atLeast (largest.toInt + 1))),
   ofQuery "edge: not a zero byte" state (parcels.where (.owner) (Sql.is "zero\u{0}byte").not),
   ofQuery "edge: at most a number past bigint, and not a courier past it" state
     (parcels.whereThat
       (((Sql.atMost (largest + 1)).on (.grams)).and ((Sql.atLeast (Some (largest + 1))).on (.courier)).not)),
   ofGroups "edge: a bound past bigint from above" state
-    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atMost (largest.toInt + 1))),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having .total (Sql.atMost (largest.toInt + 1))),
   ofOrdered "edge: a limit past bigint" state (parcels.orderBy (.id) |> .limit (largest + 1)),
   ofOrdered "edge: by the courier's name if any, nulls last" state
     (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .ordered (Sql.ifAny (.name)).byCodePoint.ascending),
@@ -921,7 +999,7 @@ def genSearchQuery (guests: Guests) (number: Nat): {State Nat} Case :=
       ofGroups
         (titled "the days with one of ${counts} names")
         guests
-        (all.groupBy (Sql.the .met) Sql.count |> .having (Sql.isIn counts))
+        (all.groupBy (Sql.the .met) Sql.count |> .having .total (Sql.isIn counts))
     | _ =>
       let (name, check) := genSearch stored
       let ids := some [1, 2, 3, 4, 5]
@@ -1185,7 +1263,7 @@ def genVisitQuery (diary: Diary) (number: Nat): {State Nat} Case :=
       ofGroups
         (name "by day, the earliest end past a bound")
         diary
-        (narrowed.groupBy (Sql.the (.day)) (Sql.the (.ended)).least |> .having (Sql.atLeast (askedMoment diary)))
+        (narrowed.groupBy (Sql.the (.day)) (Sql.the (.ended)).least |> .having .total (Sql.atLeast (askedMoment diary)))
     | 12 =>
       match Random.drawBelow 4 with
         | 0 => ofOne (name "the earliest beginning") diary (narrowed.total (Sql.the (.began)).least)

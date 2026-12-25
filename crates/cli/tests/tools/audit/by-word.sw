@@ -43,7 +43,7 @@ def badTest: Sql.Test Nat := { pieces = _ => [Raw "false"], truth = _ => Some Tr
 
 theorem testFalse: ((all.where .id badTest).run two).length = 2 := byComputing
 
-def badTotal: Sql.Total Job Nat := { said = _ => "count(*)", of = _ => 7, stored = Sql.Stored.the }
+def badTotal: Sql.Total Job Nat := { Sql.count | of = _ => 7 }
 
 theorem totalFalse: (all.total badTotal).run two = 7 := byComputing
 

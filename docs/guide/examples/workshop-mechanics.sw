@@ -176,6 +176,30 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
     |> .thenBy Sql.byKey.byCodePoint.ascending
 -- end groups
 
+-- begin report
+type Custom = { jobs: Nat, taken: Nat, last: Option Instant }
+
+--| How many jobs there are, how many of them somebody took on, and when the
+--| last of those was.
+def custom: Sql.Total Job Custom :=
+  Sql.Totals.of (jobs taken last => { jobs, taken, last })
+    |> .with .jobs Sql.count
+    |> .with .taken (Sql.the .taken).counted
+    |> .with .last (Sql.the .taken).greatest
+    |> .total
+
+--| The owners who have brought two jobs or more, the most first.
+def regulars: Sql.Ordered Shop (Sql.Group Text Custom) (Sql.Group Text Custom) :=
+  Jobs.table.all
+    |> .groupBy (Sql.the .owner) custom
+    |> .having .total.jobs (Sql.atLeast 2)
+    |> .ordered (Sql.descending .total.jobs)
+    |> .thenBy Sql.byKey.byCodePoint.ascending
+
+--| Each owner's newest job.
+def newest: Sql.Query Shop Job := Jobs.table.all |> .firstOfEach (Sql.the .owner) [Sql.descending .id]
+-- end report
+
 -- begin handlers
 @[json]
 type Hire = { name: Text }
@@ -259,6 +283,10 @@ test "mechanics with nothing to do, and those who have had an owner's job" :=
 test "each owner's total; cy, with no charge, has no group" :=
   spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
 -- end tests
+
+test "owners with two jobs or more, and each owner's newest" :=
+  regulars.run shop == [{ key = "ada", total = { jobs = 2, taken = 2, last = Some lateThatDay } }]
+    ∧ (newest.run shop).sortOn .id |> .map .bike == ["tandem", "blue folder", "trike"]
 
 test "a mechanic's jobs" := (jobsFor 2).run shop |> .map .id == [1, 3]
 
