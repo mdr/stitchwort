@@ -444,3 +444,7 @@ theorem Date.leIsDays ∀ (date later: Date): date ≤ later ↔ date.days ≤ l
       | Inl before => arithmetic [(Date.lessIsDays later date).forward before]
       | Inr same => same
 }
+
+--| Two dates are the same when their numbers of days are.
+theorem Date.sameIsDays ∀ (date later: Date): date = later ↔ date.days = later.days :=
+  { forward = same => Eq.cong (.days) same, backward = same => Eq.cong (days => ({ days }: Date)) same }

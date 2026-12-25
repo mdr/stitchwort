@@ -591,7 +591,10 @@ Import what you use: std's theorems live in namespaces that need an import
   definition (neither needs a name), and `let`s; and, when those aren't
   enough, from the proof fields of the records in scope (`weight.ok` of a
   `weight: Weight`, `n.fits` of a `SafeNat`), so don't write `let ok :=
-  weight.ok` or `arithmetic [weight.ok]` for it. Pass other facts as
+  weight.ok` or `arithmetic [weight.ok]` for it. `<`, `≤`, `=` and `≠`
+  between two `Date`s, `Instant`s, `Duration`s or values of any type with
+  one field, a number, are read as the same between the numbers, so don't
+  turn them into numbers by hand with `Date.lessIsDays`. Pass other facts as
   `arithmetic [lemma a b]`. It knows `-`, `max`, `min`, multiplication by a literal, and `x / k`
   by a literal only by its two bounds (`(x / k) * k ≤ x ≤ (x / k) * k + k -
   1`), with `x % k` as what is left; so it proves that a multiple of the

@@ -54,6 +54,19 @@ theorem Instant.lessIsMicros ∀ (instant later: Instant): instant < later ↔ i
   backward = less => Int.compareOfLess instant.sinceEpoch later.sinceEpoch less
 }
 
+--| One moment is before another or the same when its microseconds are no
+--| more. [`Instant.lessIsMicros`] is the strict one.
+theorem Instant.leIsMicros ∀ (instant later: Instant): instant ≤ later ↔ instant.sinceEpoch ≤ later.sinceEpoch := {
+  forward = le => Int.leOfCompare instant.sinceEpoch later.sinceEpoch le,
+  backward = le => Int.compareOfLe instant.sinceEpoch later.sinceEpoch le
+}
+
+--| Two moments are the same when their microseconds are.
+theorem Instant.sameIsMicros ∀ (instant later: Instant): instant = later ↔ instant.sinceEpoch = later.sinceEpoch := {
+  forward = same => Eq.cong (.sinceEpoch) same,
+  backward = same => Eq.cong (sinceEpoch => ({ sinceEpoch }: Instant)) same
+}
+
 --| A moment's date is a day exactly when it is at or after the day's first
 --| moment and before the next day's.
 theorem Instant.dateIsRange ∀ (instant: Instant) (day: Date):
