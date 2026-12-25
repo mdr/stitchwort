@@ -257,21 +257,6 @@ theorem Sql.From.allGroupMeans ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Sto
     found with
     | Witness members (Both member same) => (members, member, same.flipped)
 
---| A second filter that keeps only what the first keeps does the first's
---| work too.
-theorem Sql.Members.filterWithin ∀ (p q: a → Bool) (xs: List a)
-    (within: ∀ (x: a) => q x = True → p x = True):
-    (xs.filter p).filter q = xs.filter q :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] =>
-      match asked: q x with
-        | True => rewrite within x asked, asked, Sql.Members.filterWithin p q rest within
-        | False =>
-          match kept: p x with
-            | True => rewrite asked, Sql.Members.filterWithin p q rest within
-            | False => Sql.Members.filterWithin p q rest within
-
 --| The groups split the rows: the first group has some, and has all the
 --| rows with its key, and the other groups split the rest.
 def Sql.Members.Splits [auto eq: DecEq k] (get: row → k): (groups: List (Sql.Members k row)) → (rows: List row) → Prop
@@ -329,7 +314,7 @@ theorem Sql.Members.splitsAll ∀ [auto eq: DecEq k] (get: row → k) (groups: L
               let empty: group.members.isEmpty = True := rewrite here, none
               (Bool.trueNotFalse (Eq.trans empty.flipped someHere)).impossible
             | False =>
-              (someHere, Eq.trans here (Sql.Members.filterWithin _ _ rows (r isIt => (rewrite DecEq.sound isIt, same))))
+              (someHere, Eq.trans here (List.filterFilterWithin _ _ rows (r isIt => (rewrite DecEq.sound isIt, same))))
 
 --| A group has every row with its key, in the rows' order, and no other.
 theorem Sql.Members.areAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List row) (group: Sql.Members k row)
