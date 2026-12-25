@@ -689,9 +689,11 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// [`all_tries`]). One inside another `cases`' `t` does as that one's try
 /// does ([`cases_goal`]).
 ///
-/// The whole tries of a declaration have their own steps, so many together
-/// for each attempt at its body ([`crate::known_arms::KnownArms::whole_left`]).
-/// Where they run out, a `cases` fails as it would without this try.
+/// The whole tries that fail have their own steps, so many together for each
+/// attempt at a body ([`crate::known_arms::KnownArms::whole_left`]). Where
+/// they run out, a `cases` fails as it would without this try, and a note
+/// says so. One that succeeds takes its steps from the declaration's, as the
+/// other tries do.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -713,15 +715,16 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Err(e) if !crate::undo::fatal(&e) && wanted.get() => e,
         result => return result,
     };
-    if cx.e.decl.known_arms.whole_left() == 0 {
-        return Err(error);
+    let left = cx.e.decl.known_arms.whole_left();
+    if left == 0 {
+        return Err(error.with_note(no_whole_try("didn't make")));
     }
     // A proof can go on after a `cases` that fails (`t` in another, one of
     // several ways to elaborate a term). So that it goes on as it would
-    // without this try, the try takes nothing from the declaration's limits,
-    // nor from those set by the steps taken so far.
+    // without this try, one that fails takes nothing from the declaration's
+    // limits, nor from those set by the steps taken so far.
     let before = budget.total_work();
-    let whole = budget.apart(|| {
+    let (whole, steps) = budget.apart(|| {
         if holds_unknown(cx, expected)? {
             return Ok(None);
         }
@@ -748,14 +751,17 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         result.map(Some)
     });
     let whole = match whole {
-        Ok(Some(term)) => return Ok(term),
+        Ok(Some(term)) => {
+            budget.take_in(steps)?;
+            return Ok(term);
+        }
         Ok(None) => None,
         Err(e) => Some(e),
     };
     crate::known_arms::leave_out(cx.e, before);
-    // It may have had fewer steps than its error says, or needs.
-    if cx.e.decl.known_arms.whole_left() == 0 {
-        return Err(error);
+    // It had fewer steps than its error says, and perhaps than it needs.
+    if cut_short(left, cx.e.decl.known_arms.whole_left()) {
+        return Err(error.with_note(no_whole_try("cut short")));
     }
     // The kind is the usual tries', which the caller goes by: only which
     // words say it is chosen here.
@@ -768,6 +774,24 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         },
         _ => error,
     })
+}
+
+/// Whether a [`Reads::Whole`] try had fewer steps than any other try and used
+/// them up, given what such tries had left before it and after.
+fn cut_short(before: u64, after: u64) -> bool {
+    before < STEPS && after == 0
+}
+
+/// The note for a `cases` that `did` something with its [`Reads::Whole`] try
+/// for want of steps, which those before it took.
+fn no_whole_try(did: &str) -> String {
+    format!(
+        "`cases` {did} its last try, which splits what a program tests as the program itself \
+         does: all such tries in one proof share {} evaluation steps, and earlier `cases` here \
+         that failed used them up; prove this part as a lemma of its own, which has its own \
+         steps",
+        stitchwort_core::budget::with_commas(crate::known_arms::WHOLE_STEPS)
+    )
 }
 
 /// The tries of [`usual_tries`], and where they all fail, up to two last tries
@@ -1088,8 +1112,8 @@ fn attempt_plain(
         wants,
         whole: whole_left - left,
     };
-    let cut_short = asked.way.reads == Reads::Whole && left == 0;
-    if steps >= cases_failed::WORTH_KEEPING && !cut_short {
+    let short = asked.way.reads == Reads::Whole && cut_short(whole_left, left);
+    if steps >= cases_failed::WORTH_KEEPING && !short {
         cases_failed::keep(cx, asked, expected, found.clone(), lines);
     }
     Ok(Err(Box::new(found)))
@@ -1179,7 +1203,7 @@ fn attempt_once(
             .budget
             .limited(&mut steps, || node(cx, &run, expected))
     });
-    if whole {
+    if whole && !matches!(result, Ok(Some(_))) {
         cx.e.decl.known_arms.take_whole(allowed - steps);
     }
     let result = match result {

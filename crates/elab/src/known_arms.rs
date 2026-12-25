@@ -105,16 +105,18 @@ pub(crate) struct KnownArms {
     /// The steps the notes on failed `match`es took ([`uncounted`]), never
     /// reset either.
     noted: Cell<u64>,
-    /// The steps of [`WHOLE_STEPS`] taken in this attempt at the body. No
+    /// The steps of [`WHOLE_STEPS`] taken in this attempt at the body, by
+    /// the tries that failed: those of one that succeeds are the
+    /// declaration's, as all else that makes its proof. No
     /// attempt inside it gives them back when it is undone, or a tactic that
     /// tries one `cases` after another would never run out of them.
     whole: Cell<u64>,
 }
 
 /// The evaluation steps that the tries of `cases` which split what a program
-/// tests whole ([`crate::cases`]) may take between them in one attempt at a
-/// body: two that run out. The declaration's own limits don't count them.
-const WHOLE_STEPS: u64 = 40_000_000;
+/// tests whole ([`crate::cases`]) and fail may take between them in one
+/// attempt at a body: two that run out. The declaration's own limits don't count them.
+pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
 
 /// The evaluation steps taken so far, without those of [`uncounted`].
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
@@ -210,8 +212,8 @@ impl KnownArms {
         WHOLE_STEPS.saturating_sub(self.whole.get())
     }
 
-    /// Takes `steps` from [`KnownArms::whole_left`]: those of such a try, or
-    /// of one known to fail, which counts as if it were made again. So
+    /// Takes `steps` from [`KnownArms::whole_left`]: those of such a try that
+    /// failed, or of one known to fail, which counts as if it were made again. So
     /// whether it was known makes no difference to the tries after it.
     pub(crate) fn take_whole(&self, steps: u64) {
         self.whole.set(self.whole.get().saturating_add(steps));
