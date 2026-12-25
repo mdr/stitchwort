@@ -607,6 +607,18 @@ def pairN (p: Pair): Nat := match p with
 opaque def length (n: Nat): Nat := n
 ";
 
+/// A session whose library is the core, which has `Pair` and
+/// `List.length`, and one small file: a search loads the whole library, and
+/// checking the real one takes minutes.
+fn session_with_small_library(stack: usize) -> Session {
+    const LIBRARY: &str =
+        "def Pair.total (pair: Pair Nat Nat): Nat := match pair with\n  | (x, y) => x + y\n";
+    let mut session = Session::with_library_files(&[("Pair.sw", LIBRARY)], false, false)
+        .expect("the small library loads");
+    session.elab.options.limits = stitchwort_core::Limits::for_stack(stack);
+    session
+}
+
 /// Searches for `query` in a project of `PROBE` and a file of another
 /// namespace that imports it, the results' names: as `stitchwort search`
 /// does in the project, or as the editor's search does from that file.
@@ -628,7 +640,7 @@ fn probe_search(query: &str, from_a_file: bool) -> Result<Vec<String>, String> {
         limit: usize::MAX,
         ..Options::default()
     };
-    with_session(STACK, Session::for_stack, |session| {
+    with_session(STACK, session_with_small_library, |session| {
         let report = if from_a_file {
             session
                 .search_in_project("proj", &files, "src/user.sw", None, query, &options)
@@ -638,6 +650,7 @@ fn probe_search(query: &str, from_a_file: bool) -> Result<Vec<String>, String> {
                 .load_project(&files, "proj", &Target::Everything)
                 .expect("the project checks");
             session.elab.leave_namespace();
+            (session.elab.load_all_libraries()).expect("the small library checks");
             let scope = Scope::Project(vec!["Probe".to_string(), "User".to_string()]);
             session.search(query, &options, &scope)
         };
@@ -658,7 +671,7 @@ fn a_pattern_naming_a_projects_own_pair_finds_its_functions() {
     }
     // The library's is still reached in full.
     let names = probe_search("Std.Pair Nat Nat → Nat", false).unwrap();
-    assert!(names.iter().any(|n| n.starts_with("Std.")), "{names:?}");
+    assert!(names.iter().any(|n| n == "Std.Pair.total"), "{names:?}");
 }
 
 /// The same for a lowercase name: the project's `length`, not a hole
