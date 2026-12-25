@@ -87,6 +87,7 @@ mod induct_match;
 mod interfaces;
 mod kernel;
 mod known_arms;
+mod left_out;
 mod let_facts;
 mod library;
 #[cfg(test)]
@@ -2593,11 +2594,22 @@ impl Elaborator {
                     .is_none() =>
             {
                 let span = self.attempt.store.metas.borrow()[m].span;
-                let name = self.attempt.parameter_metas.borrow()[&m].clone();
-                Diagnostic::cannot_infer(format!(
-                    "can't work out the type of this function's parameter `{name}`"
-                ))
-                .with_label(span, format!("add a type annotation: `({name}: T)`"))
+                let name = self.attempt.parameter_metas.borrow()[&m].name.clone();
+                // One nobody wrote, a pattern's or a section's, isn't shown.
+                let written = !name.starts_with('%');
+                Diagnostic::cannot_infer(match written {
+                    true => {
+                        format!("can't work out the type of this function's parameter `{name}`")
+                    }
+                    false => "can't work out the type of this function's parameter".to_string(),
+                })
+                .with_label(
+                    span,
+                    match written {
+                        true => format!("add a type annotation: `({name}: T)`"),
+                        false => "add a type annotation".to_string(),
+                    },
+                )
                 .with_note(
                     "without an annotation, a parameter's type comes from its pattern, the \
                      function's body or how the function is used, and none of them fixes it here",

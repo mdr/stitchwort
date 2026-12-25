@@ -122,7 +122,7 @@ fn only_reports_each_unknown_name_of_a_file() {
     let unread = format!("{PROOFS}\ntheorem unread : double 3 = := byComputing\n");
     let dir = folder("unknown", &[("a.sw", PROOFS), ("unread.sw", &unread)]);
 
-    let names = "unrelated,nope,double,usesHelper,Main.helper,Shop";
+    let names = "unrelated,nope,double,usesHelper,Main.helper,Shop,unrelatde";
     let (ok, err) = check(&dir, &["--only", names, "a.sw"]);
     assert!(!ok, "{err}");
     for message in [
@@ -130,9 +130,10 @@ fn only_reports_each_unknown_name_of_a_file() {
         "none of the other theorems named was checked",
         "`double` is not a theorem",
         "there's no theorem `usesHelper` in `a.sw`; did you mean `Shop.usesHelper`?",
-        // The name `--timings` gives it.
+        // The name a trace gives it.
         "there's no theorem `Main.helper` in `a.sw`; did you mean `helper`?",
         "`--only` takes theorem names, such as `Shop.usesHelper`",
+        "there's no theorem `unrelatde` in `a.sw`; did you mean `unrelated`?",
     ] {
         assert!(err.contains(message), "{message}: {err}");
     }
@@ -141,6 +142,34 @@ fn only_reports_each_unknown_name_of_a_file() {
     let (ok, err) = check(&dir, &["--only", "unread", "unread.sw"]);
     assert!(!ok && err.contains("[E-PARSE]"), "{err}");
     assert!(!err.contains("[E-UNKNOWN-THEOREM]"), "{err}");
+}
+
+/// `--timings` calls a theorem what `--only` takes.
+#[test]
+fn timings_names_can_be_given_to_only() {
+    let text =
+        format!("{PROOFS}\ndef isZero: Nat -> Bool\n  | Zero => True\n  | Succ _ => False\n");
+    let dir = folder("timings", &[("a.sw", &text)]);
+    let (ok, err) = check(
+        &dir,
+        &["--timings=all", "--only", "Shop.usesHelper", "a.sw"],
+    );
+    assert!(ok, "{err}");
+    for name in ["double ", "isZero (equations) ", "Shop.usesHelper "] {
+        assert!(err.lines().any(|l| l.starts_with(name)), "{name}: {err}");
+    }
+    assert!(!err.contains("Main."), "{err}");
+}
+
+/// `--verify-cache` has nothing to compare for a file, and says so.
+#[test]
+fn verify_cache_with_a_file_says_it_did_nothing() {
+    let dir = folder("verify", &[("a.sw", "def one: Nat := 1\n")]);
+    let (ok, err) = said(&stitchwort(&dir, &["check", "--verify-cache", "a.sw"]));
+    assert!(
+        ok && err.contains("note: --verify-cache did nothing"),
+        "{err}"
+    );
 }
 
 /// With the caches on, a check of one theorem leaves nothing behind that a

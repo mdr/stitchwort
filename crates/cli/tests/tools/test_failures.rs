@@ -381,6 +381,31 @@ fn a_set_inside_a_value_is_shown_by_its_items() {
     assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
 }
 
+/// SW-8315: two maps or sets are shown by their first entries, so where those
+/// are alike the message says which entry they differ in.
+const LONG_COLLECTIONS: &str = r##"import Std (List, Map, Nat, Set, Text)
+
+type Stock = { name: Text, counts: Map Nat Text }
+
+def upTo (n: Nat): Set Nat := (List.range 0 n).toSet
+def counted (n: Nat): Map Nat Text := (List.range 0 n).map (k => (k, "a")) |> .toMap
+
+test "one set has more" := upTo 12 == upTo 15
+test "an item each" := (upTo 12).insert 40 == (upTo 12).insert 50
+test "a key with two values" := counted 12 == (counted 12).insert 10 "b"
+test "a key more" := (counted 12).insert 30 "c" == counted 12
+test "in a record" := { name = "x", counts = counted 12 } == ({ name = "x", counts = counted 11 }: Stock)
+test "told apart by what is shown" := upTo 12 == ((upTo 12).insert 40).remove 0
+"##;
+
+#[test]
+fn two_long_collections_say_which_entry_differs() {
+    let dir = folder_with("long-collections", LONG_COLLECTIONS);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_long_collections", shown);
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
 /// as a comparison written outside the `match` does.
 const MATCHES: &str = r##"import Std (List, Result)

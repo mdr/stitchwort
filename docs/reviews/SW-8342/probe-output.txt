@@ -1,0 +1,91 @@
+== moved, updated
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+ERROR:  40001: tuple to be locked was already moved to another partition due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+== moved, moved
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+ERROR:  40001: tuple to be locked was already moved to another partition due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+== moved, deleted
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+ERROR:  40001: tuple to be locked was already moved to another partition due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+== changed, moved
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+left: (1,10,77,a) (2,30,40,b)
+-- read committed:
+2
+left: (2,30,40,b) (7,10,77,a)
+== moved, its new key inserted
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+left: (2,30,40,b) (7,10,20,a)
+== moved, its old key inserted
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to read/write dependencies among transactions
+DETAIL:  Reason code: Canceled on identification as a pivot, during write.
+HINT:  The transaction might succeed if retried.
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+left: (1,1,2,c) (2,30,40,b) (7,10,20,a)
+== moved, referred to
+-- serializable:
+2
+ERROR:  40001: could not serialize access due to concurrent update
+CONTEXT:  SQL statement "SELECT 1 FROM "public"."bookings" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x"
+left: (2,30,40,b) (7,10,20,a)
+-- read committed:
+2
+ERROR:  40001: tuple to be locked was already moved to another partition due to concurrent update
+CONTEXT:  SQL statement "SELECT 1 FROM "public"."bookings" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x"
+left: (2,30,40,b) (7,10,20,a)
+== referred to, moved
+-- serializable:
+2
+ERROR:  23503: update or delete on table "bookings" violates foreign key constraint "notes_booking_fkey" on table "notes"
+DETAIL:  Key (id)=(1) is still referenced from table "notes".
+SCHEMA NAME:  public
+TABLE NAME:  notes
+CONSTRAINT NAME:  notes_booking_fkey
+left: (1,10,20,a) (2,30,40,b)
+-- read committed:
+2
+ERROR:  23503: update or delete on table "bookings" violates foreign key constraint "notes_booking_fkey" on table "notes"
+DETAIL:  Key (id)=(1) is still referenced from table "notes".
+SCHEMA NAME:  public
+TABLE NAME:  notes
+CONSTRAINT NAME:  notes_booking_fkey
+left: (1,10,20,a) (2,30,40,b)
+== no partition
+ERROR:  23514: no partition of relation "bookings" found for row
+DETAIL:  Partition key of the failing row contains (id) = (15).
+SCHEMA NAME:  public
+TABLE NAME:  bookings
+ERROR:  23514: no partition of relation "bookings" found for row
+DETAIL:  Partition key of the failing row contains (id) = (15).
+SCHEMA NAME:  public
+TABLE NAME:  bookings
+all done

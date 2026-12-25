@@ -1224,6 +1224,28 @@ fn a_cases_that_failed_is_not_searched_again_for_the_same_goal() {
     );
 }
 
+/// A `cases` whose last try runs out of steps reports what the tries before
+/// it met, which says what is wrong with the proof (SW-8324).
+#[test]
+fn a_cases_whose_last_try_runs_out_reports_the_error_before_it() {
+    let source = "\
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g 24000 + x
+
+def hidden (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat): Nat := run (x => long g x)
+
+theorem casesNot (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (h: [f: Nat -> Nat] -> run f = 0)
+    (b: Bool) (q: Nat -> Bool -> Prop) (k: ∀ (b: Bool) => q 1 b): q (hidden run g) b :=
+  cases then (rewrite h then k _)
+";
+    let errors = Session::new().load("casesNot.sw", source).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_ne!(errors[0].code, "E-CASES-BUDGET", "{errors:?}");
+}
+
 /// The errors a check has found are there for the host before it ends, to
 /// print if it is stopped (SW-8137): here, at a note that a later
 /// declaration is taking long, the error of the one before it, and the
@@ -1330,4 +1352,44 @@ fn a_failed_comparisons_notes_are_read_within_a_step_limit() {
     }
     assert!(steps.iter().all(|(_, took)| *took <= MOST), "{steps:#?}");
     eprintln!("{steps:#?}");
+}
+
+/// Visits of checking `rewrite h` where the rule is about any `run f x` at any
+/// type, and `run`'s function is a sum of `terms` calls of another parameter.
+fn rewrite_visits(terms: usize) -> u64 {
+    let source = format!(
+        "def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g {terms} + x
+
+def hiddenAt [a: Type] (run: [a: Type] -> (Nat -> Nat) -> a -> a) (g: Nat -> Nat) (x: a): a := run (x => long g x) x
+
+theorem t (run: [a: Type] -> (Nat -> Nat) -> a -> a) (g: Nat -> Nat)
+    (h: [a: Type] -> [f: Nat -> Nat] -> [x: a] -> run f x = x)
+    (q: Nat -> Bool -> Prop) (k: q 3 (hiddenAt run g True)): q (hiddenAt run g 3) (hiddenAt run g True) :=
+  rewrite h then k
+"
+    );
+    with_stack(256 << 20, move || {
+        let mut session = Session::for_stack(256 << 20);
+        let before = session.elab.kernel.machine.budget.total_visits();
+        let c = codes(session.load("rewrite.sw", &source));
+        assert!(c.is_empty(), "{c:?}");
+        session.elab.kernel.machine.budget.total_visits() - before
+    })
+}
+
+/// Looking for a rule's place inside functions takes one pass over the goal.
+/// In `x => g n + …`, the index of `g` is the one the rule's `run` has outside
+/// the function: taken for `run`, each of the nested sums was copied whole,
+/// which no budget covers, and 24,000 terms ran for minutes (SW-8325).
+#[test]
+fn rewriting_inside_a_long_sum_visits_it_linearly() {
+    let (short, long) = (rewrite_visits(400), rewrite_visits(800));
+    let added = long.saturating_sub(short);
+    eprintln!("rewrite in a sum of 400 terms: {short} visits, {added} more for 800");
+    // About 44 visits a term; copied, the 400 terms more were over 240,000.
+    assert!(added < 400 * 100, "{added} visits more for 400 terms more");
 }

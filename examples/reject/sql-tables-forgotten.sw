@@ -1,7 +1,7 @@
 -- expect-error: E-TYPE-MISMATCH
 --| A service that doesn't give `Sql.overPostgres` its tables: nothing
 --| would compare them with the schema, so a renamed column would be
---| found by a request. The call needs `(tables := [Jobs.table.described])`.
+--| found by a request. The message names `tables`, which has no default.
 namespace SqlTablesForgotten
 
 import Std (Clock, Entropy, Fail, List, Nat, Net, Postgres, Sql)

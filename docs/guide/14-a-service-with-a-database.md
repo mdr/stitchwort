@@ -368,7 +368,7 @@ stop: the database has none of this program's tables: run the migrations on it, 
 
 That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too, and so, in one line, are the checks.
 
-Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its first line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500. To answer it, keep the rule in the program too: a transaction that reads what is in the way before it writes.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, an exclusion constraint, or a table that inherits from one of the program's, whose rows every read would give too. Under each stop's first line stand the reason and what you can do. If you know that one does no harm, accept it: the report ends with the argument to paste into `Sql.overPostgres`, such as `(accepted := ["bookings: the trigger bookings_touch"])`, with those you accepted before. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500. To answer it, keep the rule in the program too: a transaction that reads what is in the way before it writes.
 
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), so that it can run when the service no longer compiles against the old tables:
 
@@ -383,7 +383,7 @@ def main (): {IO, Fail} () :=
 
 It has two commands. `apply` runs the files not yet run on the real database, each in a transaction, and records each with a hash of its text. When a file fails, `apply` names it and the statement, shows what PostgreSQL said, and stops, and nothing of that file is kept. `schema` runs all the files on a scratch database and writes `Schema.current` from what they made. In a project it writes a file of its own, which the service imports, `import Workshop.Schema (Schema)` for the namespace `Workshop.Schema`; here it is pasted into the one file. Nothing applies migrations when the service starts.
 
-**A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. That is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up nothing of the body is saved, and the transaction throws the refusal that `busy` makes of the reason: with `(busy := Http.busy)` the caller gets a 503, code `busy`, that says to ask again, and the reason is in the service's log only (`503 POST /jobs/1/finish: busy: the transaction was tried 3 times …`). `Http.busy` is an ordinary function, so for other words write your own, `(busy := why => { Http.busy why | message = "…" })`. Without `busy` it is a `Fail`, a 500. Everything else that stops a transaction is a `Fail` with `busy` too, for asking again may not help: a database that can't be reached, a statement refused, a connection lost on the last try.
+**A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. If another request takes the value between your transaction's read and its update, that is one such case: the second run sees it, and you get `Taken`, not a 500. Running again is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up nothing of the body is saved, and the transaction throws the refusal that `busy` makes of the reason: with `(busy := Http.busy)` the caller gets a 503, code `busy`, that says to ask again, and the reason is in the service's log only (`503 POST /jobs/1/finish: busy: the transaction was tried 3 times …`). `Http.busy` is an ordinary function, so for other words write your own, `(busy := why => { Http.busy why | message = "…" })`. Without `busy` it is a `Fail`, a 500. Everything else that stops a transaction is a `Fail` with `busy` too, for asking again may not help: a database that can't be reached, a statement refused, a connection lost on the last try.
 
 **A lost connection.** The operation that met it is a `Fail`, and the next one connects again. A read, or a transaction whose `COMMIT` had not been sent, is sent again by itself. A `COMMIT` whose answer was lost is not, since it may have been saved; the failure says that nobody knows.
 
@@ -460,7 +460,7 @@ The first file has run, so it is never edited again. What to do now, in order:
 
 Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run.
 
-**An old copy beside a new migration.** Step 4 can also come first, with the old service still running. It goes on, when it next connects or is started again, beside a migration that only adds what its statements don't meet: a table, a column that may be null or has a default, an index that isn't unique. `0002_mechanics.sql` is one, and `noted` prints `the database is ahead of this program: 0002_mechanics.sql has been run on it, and this program goes on beside what it changed`, then a line for each difference. Beside a new check or a new table that refers to one of its own it goes on too, but a write or a delete those refuse is a 500. Beside anything else it stops: a column dropped, renamed or of another type, a column that must be given, a new unique column. What a migration did to the rows can't be seen, so when one changes what a value means, pounds to pence say, stop the old copies first.
+**An old copy beside a new migration.** Step 4 can also come first, with the old service still running. It goes on, when it next connects or is started again, beside a migration that only adds what its statements don't meet: a table, a column that may be null or has a default, an index that isn't unique. `0002_mechanics.sql` is one, and `noted` prints `the database is ahead of this program: 0002_mechanics.sql has been run on it, and this program goes on beside what it changed`, then a line for each difference. Beside a new check, a new table that refers to one of its own, a generated column or a column of a domain it goes on too, but a write or a delete those refuse is a 500, and a line at the start says so. Beside anything else it stops: a column dropped, renamed or of another type, a column that must be given, a new unique column, a table that inherits from one of its own. What a migration did to the rows can't be seen, so when one changes what a value means, pounds to pence say, stop the old copies first.
 
 For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give, which is how a forgotten step 1 is found.
 
@@ -619,7 +619,7 @@ def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
 
 `a.join b on` is each row of `a` with each row of `b` that goes with it, by the link. To narrow either side, put its `.whereIs` on that side's query before joining.
 
-A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft .bike` is the job's, `Sql.ofRight .name` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
+A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft .bike` is the job's, `Sql.ofRight .name` the mechanic's. The field of the pair does as well: `Sql.ascending (.left.id)` is `(Sql.ofLeft .id).ascending`. A left join's right side may be missing, so there it is `Sql.ifAny`. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
 
 A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny .name` is then the name as an `Option`.
 
@@ -886,9 +886,95 @@ theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (befo
 
 `Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
+**A rule about a sum.** The workshop hires a coach now and then, and sells seats on it: no coach may have more seats booked than it has. The handler asks the database for the sum. The rule is about the model, so it adds up a list, with a function that says what one row counts for:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@seatsTaken,seatsOn,Roomy,takenIs -->
+```stitchwort
+def seatsTaken (coach: Nat): Sql.One Depot Int :=
+  Bookings.table.all |> .whereIs .coach coach |> .total (Sql.the .seats).sumOrZero
+
+def seatsOn (coach: Nat) (booking: Booking): Nat := if booking.coach == coach then booking.seats else 0
+
+type Roomy (depot: Depot): Prop = {
+  room: ∀ (coach ∈ depot.coaches) => depot.bookings.sumBy (seatsOn coach.id) ≤ coach.seats,
+  keyed: Coaches.table.Keyed depot
+}
+
+theorem takenIs ∀ (coach: Nat) (depot: Depot):
+    (seatsTaken coach).value depot = (depot.bookings.sumBy (seatsOn coach)).toInt :=
+  Bookings.table.all.sumWhereIs .coach coach .seats depot
+```
+
+Write the function so that it gives 0 for the rows of another coach, rather than filtering them out first. `sumWhereIs` then says that the database's sum and the list's are one number. For a count there is `countWhereIs`, where a row counts 1 or 0, and for another condition than `.whereIs` there are `sumWhere` and `countWhere`.
+
+What a write does to such a sum is a law too, and `arithmetic` does the rest:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@bookRoomy,cancelRoomy -->
+```stitchwort
+theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
+    (before: Roomy depot)
+    (there: coach ∈ depot.coaches)
+    (its: coach.id = number)
+    (free: depot.bookings.sumBy (seatsOn number) + seats ≤ coach.seats)
+    (done: (book number seats).Allows depot (Ok (id, after))):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (book number seats).savedIs depot id after done
+  {
+    room = each listed =>
+      let member: each ∈ depot.coaches := rewrite <- coaches then listed
+      let added := Bookings.table.addSum (seatsOn each.id) done
+      match same: number == each.id with
+        | True =>
+          let isIt: coach = each :=
+            Coaches.table.sameRow .id before.keyed there member arithmetic byComputing byComputing
+          rewrite <- its, isIt at free then arithmetic
+        | False => arithmetic [before.room each member],
+    keyed = rewrite (book number seats).savedIs depot id after done then before.keyed
+  }
+
+theorem cancelRoomy ∀ (depot after: Depot) (id: Nat)
+    (before: Roomy depot)
+    (done: (cancel id).apply depot = Ok after):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (cancel id).savedIs depot after done
+  {
+    room = each member =>
+      arithmetic [
+        Bookings.table.deleteSumLe .id (Sql.is id) (seatsOn each.id) done,
+        before.room each (rewrite <- coaches then member)
+      ],
+    keyed = rewrite (cancel id).savedIs depot after done then before.keyed
+  }
+```
+
+`addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
+
 **A rule about everything a handler can do.** Open the transaction first, as above. Then name with `let` each thing the handler decides: what its reads found (`let out := (openOf book).any.value library`) and what its write gave (`let saving := (Loans.table.insert lent).apply library`). State what a saved write means as one lemma about the whole library, with `saving = Ok after` as a premise. Then `cases known, member, out, saving then byFacts [thatLemma]` makes one case for each way the handler can end. In each case, what the case says is a fact `byFacts` can use, so the lemma applies where the write was saved. Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
+
+**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in the service below: the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, and the line says nothing of what is read or how the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
+
+<!-- snippet: ../../../examples/accept/sql-only-reads.sw@listed,listedReads,listedKeeps -->
+```stitchwort
+def listed (day: Option Date): {Clock, Sql Theatre, Fail, Throw ApiError} List (Text, Int) :=
+  let Some day := day else Http.refuse Status.badRequest "no_day" "say which day, as day=2026-12-24"
+  let now := Clock.now ()
+  let (shows, held) := Sql.transaction (() => ((showsOn day).fetch, (heldAt now).fetch))
+  shows.map (show =>
+    let taken := (held.find (.key == show.id)).map .total |> .getOr 0
+    (show.title, show.seats.toInt - taken))
+
+theorem listedReads ∀ (day: Option Date): Sql.OnlyReadsWithClock (() => listed day) := rule =>
+  cases then Sql.StepsWithClock.transactionThen cases (found => cases)
+
+theorem listedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (day: Option Date)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => listed day)) :=
+  (listedReads day).keeps before
+```
+
+`cases` follows the handler past its reads and into each branch, as far as the transaction. The second `cases` does the same inside the transaction, and the last with what comes after, whatever was `found`. Where the transaction is the last thing the handler does, the line is `rule => cases then Sql.StepsWithClock.transaction cases`, and with no transaction it is `rule => cases`. For a handler that doesn't read the clock, leave `WithClock` out of all the names. Then `(listedReads day).keeps before` is the proof for any rule, a record or not. (A handler that doesn't read the clock, in a service where others do, has `.withClock.keeps before`.) If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler like this, this is the way round it. Keep `listedReads` a theorem of its own: with the rule in hand, `cases` would take the rule apart too. [sql-only-reads.sw](../../examples/accept/sql-only-reads.sw) has a handler of each kind, and one with two transactions.
 
 **With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
 
@@ -929,7 +1015,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     )
 ```
 
-`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
+`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`, or `(listedReads day).keeps before` as above. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
 
 **Requests at once.** So far the others were assumed to keep the rule. They are requests too, so the assumption can go:
 
@@ -1013,7 +1099,7 @@ One more, about rows in no order: the model gives them in one order throughout a
 
 ## What isn't there
 
-- A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
+- A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type, or one that the database generates, out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
 - No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.

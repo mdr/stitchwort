@@ -397,6 +397,10 @@ pub enum Expr {
         at: Option<Span>,
         /// The `then` keyword's span, with a body.
         then: Option<Span>,
+        /// Whether the closing `)` of a pair of brackets, or of a tuple,
+        /// ends it: `(rewrite p, q)` and `(a, rewrite p, q)`, where the
+        /// rules after its first could be meant as the tuple's parts.
+        bracketed: bool,
         span: Span,
     },
     /// `arithmetic`, or `arithmetic [e1, e2]` with extra facts (docs/syntax.md,

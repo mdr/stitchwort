@@ -597,8 +597,10 @@ pub(crate) fn short_circuit(
             // strict: evaluating `cost < 5` computes `cost`. So `b` is
             // checked first with the assumption's type left as `Unit`, and
             // `a` is evaluated only if `b` turns out to need it: it asked
-            // for an auto argument's proof (only that search looks at the
-            // type), or it didn't check. Then that check is undone and `b`
+            // for an auto argument's proof (a search that is still to
+            // come), it left a goal open (which lists what is known there),
+            // or it didn't check, as where a proof written in it
+            // (`arithmetic`) rests on `a`. Then that check is undone and `b`
             // is checked again assuming `a`, as a branch of `if a` is.
             // Giving the recorded obligations the real type afterwards
             // isn't enough: a proof lifted into a helper of its own
@@ -606,30 +608,37 @@ pub(crate) fn short_circuit(
             // the variable with the type its unknown was made under, the
             // `Unit`, and the kernel refuses the helper (SW-7628).
             let before = cx.e.attempt.obligations.borrow().len();
+            let goals = cx.e.pending_goals();
             let first = crate::undo::transaction(cx, |cx| {
                 let mark = cx.mark();
                 cx.bind("_", unit.clone());
                 let b = rhs(cx);
                 cx.reset(mark);
                 match b {
+                    Ok(_) if cx.e.pending_goals() > goals => Ok(None),
                     Ok(_) if needs_proofs(cx, before)? => Ok(None),
                     Ok(b) => Ok(Some(b)),
                     Err(e) if crate::undo::fatal(&e) => Err(e),
                     Err(_) => Ok(None),
                 }
             })?;
-            let b = match first {
-                Some(b) => b,
+            let (b, used) = match first {
+                Some(b) => (b, false),
                 None => {
                     let assumption = assumption(cx, &prop, and)?;
                     let mark = cx.mark();
+                    cx.guard_facts.push(cx.level());
                     cx.bind("_", assumption);
-                    let b = rhs(cx);
+                    let b = rhs(cx).and_then(|b| {
+                        let used =
+                            needs_proofs(cx, before)? || crate::lift::uses_innermost(cx, &b)?;
+                        Ok((b, used))
+                    });
                     cx.reset(mark);
                     b?
                 }
             };
-            if needs_proofs(cx, before)? {
+            if used {
                 // `if _ : a then b else False`, as `if` makes it: `elimDec`.
                 let elim = builtin_def(cx, Builtin::ElimDec)?;
                 let decision = match decision {
@@ -646,11 +655,10 @@ pub(crate) fn short_circuit(
                 );
                 (head, decision.term(cx)?, b)
             } else {
-                // Nothing in `b` can have used the assumption (only the
-                // search for an auto argument's proof sees it), so it's
-                // `if a then b else False` on the decision's `Bool`, as
-                // ever: the same term as `Bool.and (… .holds) b` reads, so
-                // the library's facts about `&&` on `Bool`s apply to it.
+                // Nothing in `b` used the assumption, so it's `if a then b
+                // else False` on the decision's `Bool`: the same term as
+                // `Bool.and (… .holds) b` reads, so the library's facts
+                // about `&&` on `Bool`s apply to it.
                 let truth = match decision {
                     Some(decision) => decision.into_bool(cx, prop)?,
                     None => {

@@ -57,13 +57,14 @@ def respond (request: Request): {Throw ApiError, Fail, Sql Room} Response :=
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
 def main (): {IO, Fail, Partial} () := match (IO.args ()) with
-  | [dbPort, database, port] => Net.real (() =>
+  | [dbPort, database, port, ..accepted] => Net.real (() =>
     Entropy.system (() =>
       Clock.real (() =>
         Sql.overPostgres
           { address = { host = "127.0.0.1", port = dbPort.toNat.getOr 5432 }, user = "desk", database }
           Desk.Schema.current
           (tables := [Bookings.table.described])
+          (accepted := accepted)
           (notes := noted)
           (() => Http.serveWith (port := port.toNat.getOr 8080) (request => respond request)))))
-  | _ => Fail.fail "usage: DBPORT DATABASE PORT"
+  | _ => Fail.fail "usage: DBPORT DATABASE PORT [ACCEPTED ...]"

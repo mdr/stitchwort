@@ -1,0 +1,273 @@
+PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by clang version 21.1.8, 64-bit
+
+== a migration that splits the table, and the schema file made from it
+not in the schema file's data: bookings is a partitioned table: it is written as a plain one, without its partitions
+wrote desk/src/Desk/Schema.sw: 1 table
+-- Written by `Sql.Migrate` from 2 migrations, the last 0002_split.sql.
+-- Don't edit it: add a migration and write it again.
+--
+-- In the database and not said below:
+--   bookings is a partitioned table: it is written as a plain one, without its partitions
+namespace Desk
+
+import Std (Bool, Sql)
+import Std.Sql.Kind (IntegerKind)
+
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "bookings",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "starts", kind = IntegerKind, nullable = False },
+        { name = "ends", kind = IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = ["CHECK ((starts < ends))"]
+    }
+  ],
+  migrations = [
+    {
+      number = 1,
+      file = "0001_bookings.sql",
+    },
+  ]
+}
+0001_bookings.sql: run and recorded, in one transaction
+0002_split.sql: run and recorded, in one transaction
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+
+== split: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100)
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+-- the same, accepted: bookings is in the database, but not as a plain table
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+
+== an older program, beside the split made by a migration
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_split.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+
+== default: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); create table bookings_rest partition of bookings default
+the service listens; on standard error:
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> "saved" 200
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81","200: 1 to 2"] 200
+
+== deep: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_all partition of bookings default partition by hash (id); create table bookings_0 partition of bookings_all for values with (modulus 2, remainder 0); create table bookings_1 partition of bookings_all for values with (modulus 2, remainder 1)
+the service listens; on standard error:
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> "saved" 200
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81","200: 1 to 2"] 200
+
+== hash_gap: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by hash (id); create table bookings_1 partition of bookings for values with (modulus 4, remainder 1); create table bookings_02 partition of bookings for values with (modulus 2, remainder 0)
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+
+== wide_key: drop table bookings; create table bookings (id bigint, starts bigint not null, ends bigint not null, check (starts < ends), primary key (id, starts)) partition by range (starts); create table bookings_all partition of bookings default
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the key of bookings is (id, starts) in the database and (id) in the schema
+    the model refuses a second row with one key, and this database keeps another key
+    PostgreSQL makes the key of a partitioned table hold the columns it is split by: with the key (id) it can be split only by (id)
+    if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["the key of bookings is (id, starts) in the database and (id) in the schema"])
+
+== own_unique: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); create unique index one_start on bookings_low (starts)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: its partition bookings_low has the unique index one_start
+    the table doesn't have it, so the model saves rows this partition refuses. Drop it there, or make it on bookings, for every partition, by a migration
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: its partition bookings_low has the unique index one_start"])
+
+== own_constraint: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); alter table bookings_low add constraint one_end unique (ends)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: its partition bookings_low has the constraint one_end: UNIQUE (ends)
+    the table doesn't have it, so the model saves rows this partition refuses. Drop it there, or make it on bookings, for every partition, by a migration
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: its partition bookings_low has the constraint one_end: UNIQUE (ends)"])
+
+== own_trigger: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); create function shout() returns trigger language plpgsql as 'begin return new; end'; create trigger shout before insert on bookings_high for each row execute function shout()
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: its partition bookings_high has the trigger shout
+    the model doesn't know what it does: a trigger can refuse a write, change or drop the row, or write other rows. Either do its work in the program and drop it; or, if it only writes tables the program doesn't know (an audit, say), accept this line by name (`accepted`)
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: its partition bookings_high has the trigger shout"])
+
+== own_check: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); alter table bookings_low add constraint short check (ends < 55)
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: bookings: its partition bookings_low has the check short: CHECK ((ends < 55)), which is not in the schema (the model knows no checks: a write one refuses fails)
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","7: 71 to 81"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514
+  log: 500 POST /bookings: the database refused a statement: error 23514 (short)
+
+== own_null: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); alter table bookings add label text; alter table bookings_low alter column label set not null
+ERROR:  null value in column "label" of relation "bookings_low" violates not-null constraint
+DETAIL:  Failing row contains (1, 10, 20, null).
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: label is never null in its partition bookings_low, and may be null in the table
+    a row the model saves without one would be refused there: `alter table bookings_low alter column label drop not null`
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: bookings.label is in the database and not in the schema: the library never reads or writes it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: label is never null in its partition bookings_low, and may be null in the table"])
+
+== trigger_above: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); create function shout() returns trigger language plpgsql as 'begin return new; end'; create trigger shout before insert on bookings for each row execute function shout()
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the trigger shout
+    the model doesn't know what it does: a trigger can refuse a write, change or drop the row, or write other rows. Either do its work in the program and drop it; or, if it only writes tables the program doesn't know (an audit, say), accept this line by name (`accepted`)
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the trigger shout"])
+
+== referred: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null, check (starts < ends)) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100); create table notes (id bigint primary key, booking bigint references bookings (id)); create table marks (id bigint primary key, booking bigint references bookings_low (id))
+the service listens; on standard error:
+  the database: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  the database: marks refers to bookings (marks_booking_fkey), and is not in the schema: where a row of marks points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: marks is in the database and not in the schema: the library never touches it
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":3,"starts":51,"ends":61} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":7,"starts":70,"ends":80} -> "saved" 200
+POST /bookings {"id":200,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":7,"starts":71,"ends":81} -> "saved" 200
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","7: 71 to 81"] 200
+  log: 500 DELETE /bookings/1: the database refused a statement: error 23503 (notes_booking_fkey_1)
+  log: 500 POST /bookings: the database refused a statement: error 23514
+
+== view: alter table bookings rename to held; create view bookings as select * from held
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings is in the database, but not as a plain table
+    a view or a foreign table is not looked into, so nothing here says whether its columns and keys are the schema's. Make it a plain table; or look yourself, and accept this line
+  note: held is in the database and not in the schema: the library never touches it
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings is in the database, but not as a plain table"])
+
+== a partition detached, then attached, while the service runs
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81","200: 1 to 2"] 200
+GET /bookings  -> ["7: 71 to 81","200: 1 to 2"] 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","7: 71 to 81","200: 1 to 2"] 200
+
+== a program that names a partition, not the table; then both
+  note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: bookings_low is a partition of bookings, which is not in the schema: a row that is not for this partition is refused (a 500), and nothing is saved; and what is written to bookings changes the rows of bookings_low
+  note: bookings_low: the database's CHECK ((starts < ends)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings is in the database and not in the schema: the library never touches it
+  note: the schema names no migrations: whether all have run was not checked
+  bookings_low: started
+  bookings, bookings_low: the database is not what the schema says:
+  stop: bookings_low is a partition of bookings, and the schema has both
+    the rows of bookings_low are rows of bookings too, so a write to the one changes the other, which the model doesn't do. Use bookings alone in the program, and leave bookings_low out of its schema
+  note: bookings is a partitioned table, and it has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved
+  note: bookings: the database's CHECK ((starts < ends)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings_low: the database's CHECK ((starts < ends)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: the schema names no migrations: whether all have run was not checked
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings_low is a partition of bookings, and the schema has both"])
+
+== a row two connections move and count on
+-- round 1
+  300 turns: saved
+  the other connection's moves: 6523; the row's count: 6823
+  refused as conflicts: 190
+-- round 2
+  300 turns: saved
+  the other connection's moves: 383; the row's count: 683
+  refused as conflicts: 251
+-- round 3
+  300 turns: saved
+  the other connection's moves: 408; the row's count: 708
+  refused as conflicts: 280
+  every kind of error the server gave: 
+    721 could not serialize access due to concurrent update
+      2 new row for relation … violates check constraint …
+      8 no partition of relation … found for row
+      1 null value in column … of relation … violates not-null constraint
+      1 update or delete on table … violates foreign key constraint … on table …
+all done
