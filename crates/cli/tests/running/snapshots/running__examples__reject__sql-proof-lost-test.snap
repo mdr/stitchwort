@@ -24,9 +24,9 @@ expression: output
       │
     _ │ ╭─▶       match table.setRefusal changes with
       ┆ ┆   
-    _ │ ├─▶           table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
-      │ │                                                                                                                             
-      │ ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+    _ │ ├─▶                 ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+      │ │                                                                                                                
+      │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
       │     
       │     Note 1: expected: (match (match Sql.Table.setRefusal Jobs.table [Sql.to (.done) True] with …) with …).Keeps (shop => Sound shop) (left _ => Sound left)
       │                found: Sound shop
