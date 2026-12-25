@@ -17,6 +17,8 @@ The whole program is [examples/workshop.sw](examples/workshop.sw):
 
 Then the workshop grows, with a second migration, a join and a total for each group. That part is [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw). [Chapter 15](15-a-rule-about-every-request.md) then proves a rule about every request. A service works without it.
 
+To try the programs, work in the folder [examples](examples/). The first command there takes a minute or two, since it checks the library as well. It does so once for each folder.
+
 ## Records and tables
 
 <!-- snippet: workshop.sw#records -->
@@ -56,11 +58,26 @@ The pipes after it add what only some tables have. `.withMade .id` says that the
 
 A foreign key is a `Sql.Link`. Both tables take part in it: the one that holds the column says `.refersBy`, and the one referred to says `.referredToBy`. The link is a value of its own, and names the model's fields and not the tables, because each table is defined with it. The two columns must hold the same kind of thing.
 
-With the link on both, the model refuses what the database would: a charge for a job that isn't there, and deleting a job that has a charge. A pipe left out, or two different links, is found by the two theorems of the next part.
+With the link on both, the model refuses what the database would: a charge for a job that isn't there, and deleting a job that has a charge. A pipe left out, or two different links, is found by the two theorems of the next section.
 
 ## The first migration, and the schema
 
-The tables are made by numbered SQL files, the *migrations*. This service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), with two `create table` statements.
+The tables are made by numbered SQL files, the *migrations*. This service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql):
+
+<!-- snippet: workshop/migrations/0001_workshop.sql -->
+```sql
+create table jobs (
+  id bigint generated always as identity primary key,
+  bike text not null,
+  owner text not null,
+  done boolean not null
+);
+
+create table charges (
+  job bigint primary key references jobs (id),
+  pence bigint not null
+);
+```
 
 A program of their own runs them, [examples/workshop-migrate.sw](examples/workshop-migrate.sw). So it still runs when the service no longer compiles against the old tables:
 
@@ -87,7 +104,7 @@ $ stitchwort run workshop-migrate.sw -- schema 127.0.0.1 5432 workshop workshop/
 wrote Schema.sw: 2 tables
 ```
 
-In a project it writes a file of its own, and you add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`. The service imports it with `import Workshop.Schema (Schema)`. With `-` in the file's place the schema is printed instead, alone on standard output.
+In a project it writes a file of its own, and you add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`. The service imports it with `import Workshop.Schema (Schema)`. ([Running it](#running-it) ends with the files of such a project.) With `-` in the file's place the schema is printed instead, alone on standard output.
 
 For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give. That finds a migration added without writing the schema again.
 
@@ -332,7 +349,7 @@ The body of a transaction can ask the database, refuse and fail, and nothing els
 
 `(busy := Http.busy)` is what the caller gets when other requests were in the way at every try: a 503 that says to ask again ([When it is in use](#when-it-is-in-use) says more).
 
-The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat`, as in `Bill`, is the type that stays below that. A database's `bigint` may not.
+The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat`, as in `Bill`, is the type that stays below that. A database's `bigint` can hold more.
 
 <!-- snippet: workshop.sw#routes -->
 ```stitchwort
@@ -491,6 +508,28 @@ $ curl localhost:8080/takings
 
 Stop the database under the service and the next request is a 500, with the reason in the service's log and not in the answer (`500 GET /takings: can't reach the database: can't connect: Refused`). Start the database again and the request after that is answered: the service connected again by itself.
 
+**In a project of your own** the one file becomes a few, one for each namespace ([chapter 6](06-namespaces-and-library.md)). These are enough to begin with:
+
+```
+stitchwort.yaml                    one line: sources: [src]
+migrations/0001_workshop.sql       the tables
+src/Workshop/Migrate.sw            namespace Workshop.Migrate, the program that runs the migrations
+src/Workshop/Schema.sw             namespace Workshop.Schema, written by that program
+src/Workshop/Service.sw            namespace Workshop.Service, everything else, with
+                                   import Workshop.Schema (Schema)
+```
+
+A program is then run by its full name, from the project's folder:
+
+```sh
+$ stitchwort run Workshop.Migrate.main -- schema 127.0.0.1 5432 workshop migrations src/Workshop/Schema.sw Workshop.Schema
+$ stitchwort run Workshop.Migrate.main -- apply 127.0.0.1 5432 workshop workshop migrations
+$ stitchwort test
+$ WORKSHOP_DB_USER=workshop stitchwort run Workshop.Service.main
+```
+
+The first line works before there is a schema, because `Workshop.Migrate` uses none of the other files.
+
 ## The service grows
 
 The workshop takes on mechanics, and wants to know who has which job, and since when. That is a new table, and two new columns on an old one, so it is a second file beside the first, [0002_mechanics.sql](examples/workshop-mechanics/migrations/0002_mechanics.sql):
@@ -514,7 +553,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    wrote Schema.sw: 3 tables
    ```
 
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`. Once `Job` has the fields, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`. Once `Job` has the fields, each place that builds a `Job` fails too, until it gives them. A new table needs its own `faults` theorem and a place in `Tables.all`.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -629,6 +668,30 @@ The test runs the service on the model, as before (`statuses` is `served` with o
 test "a name that is taken is a 409, whichever way the database answers" :=
   let hire := Http.Test.post "/mechanics" ({ name = "kit" }: Hire)
   statuses Kept [hire, hire] == [201, 409] ∧ statuses Reversed [hire, hire] == [201, 409]
+```
+
+**A delete, from the route to the answer.** A mechanic who leaves is taken off the list, unless a job still refers to them. The code is in [examples/workshop-leaving.sw](examples/workshop-leaving.sw):
+
+<!-- snippet: workshop-leaving.sw#leaving -->
+```stitchwort
+def Paths.mechanic: Path Nat := Path.from "mechanics" |> .hole (Hole.nat "id")
+
+--| Takes a mechanic off the list: 404 for no such mechanic, and 409 for one
+--| whose name is on a job, since the job refers to the mechanic.
+def left (id: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Mechanics.table.deleteExisting .id (Sql.is id)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_mechanic" "no mechanic has that number"
+    | Err (StillUsed _ _ _) => Http.refuse Status.conflict "has_jobs" "that mechanic is on a job"
+    | Err _ => Http.refuse Status.conflict "not_removed" "the mechanic could not be removed"
+```
+
+The route is `Route.on Delete Paths.mechanic left`. `Delete` is imported from `Std.Http.Method`, as `Post` is. Here too there is nothing to read first: the write itself says which of the three it was.
+
+<!-- snippet: workshop-leaving.sw#leaving-test -->
+```stitchwort
+test "a mechanic leaves once; one with a job stays" :=
+  statuses ([1, 1, 2].map (id => Http.Test.to Delete Paths.mechanic id)) == [204, 404, 409]
 ```
 
 ### A join, and a total for each group
@@ -846,7 +909,7 @@ def paidByClock (id: Nat): {Clock, Sql Theatre, Fail, Throw ApiError} Response :
 
 Three seats of two are gone. No transaction prevents this. Each request did the right thing for the time it had, and they had different times.
 
-A load test may well not show this. On one machine this program was asked 400 times at the moment a hold ends, and sold no seat twice. With a wait of a few milliseconds between reading the clock and the transaction, 27 of 400 rounds did. The design below had none in either test.
+A load test may well not show this. On one machine, 400 rounds of this program, aimed at the moment a hold ends, sold no seat twice. With a wait of a few milliseconds between reading the clock and the transaction, 27 of 400 did. The design below had none in either test.
 
 **What to do instead.** Let the database say whether a hold is over, and not the clock. A hold is over when its row is gone:
 
@@ -990,7 +1053,7 @@ If every try collides, nothing is saved. Say what the caller should get. With `S
 
 `busy` is only for collisions. When the database can't be reached, or refuses a statement, the answer is still a 500, since asking again may not help.
 
-**A lost connection.** The next request connects again. The one that met it is sent again by itself if nothing of it can have been saved: a read, or a transaction whose `COMMIT` had not been sent. Anything else may have been saved: a write outside a transaction, or a `COMMIT` whose answer was lost. That is a `Fail`, which says that nobody knows.
+**A lost connection.** The next request connects again. The request that lost it depends on whether anything of it may have been saved. A read can't have been, nor a transaction whose `COMMIT` had not been sent, so those are sent again by themselves. A write outside a transaction may have been, and so may a `COMMIT` whose answer was lost. Those are a `Fail`, which says that nobody knows.
 
 **A long write and a clean stop.** Asked to stop, the server gives the request in hand 8 seconds. But it waits up to 30 for a statement's answer (`replyWithin`), so a stop during a long write can become a kill. PostgreSQL still finishes the statement, and then rolls a transaction back but keeps a write made outside one.
 

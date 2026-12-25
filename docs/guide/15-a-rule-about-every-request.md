@@ -390,7 +390,7 @@ To use the fact, `Sql.Table.sameRow` says that two jobs with one number are one 
 
 ## Handlers of other shapes
 
-**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in the service below: the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, and the line says nothing of what is read or how the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
+**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in [the service](#the-service): the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, and the line says nothing of what is read or how the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
 
 <!-- snippet: ../../../examples/accept/sql-only-reads.sw@listed,listedReads,listedKeeps -->
 ```stitchwort
@@ -443,7 +443,57 @@ The function is about one turn: each read is given a shop that keeps the rule an
 
 Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
 
-**A rule about everything a handler can do.** Open the transaction first, as above. Then name with `let` each thing the handler decides: what its reads found (`let out := (openOf book).any.value library`) and what its write gave (`let saving := (Loans.table.insert lent).apply library`). State what a saved write means as one lemma about the whole library, with `saving = Ok after` as a premise. Then `cases known, member, out, saving then byFacts [thatLemma]` makes one case for each way the handler can end. In each case, what the case says is a fact `byFacts` can use, so the lemma applies where the write was saved. Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
+**A handler with many outcomes** can be proved without an arm for each. This one checks two things before it writes, so it ends in four ways ([examples/workshop-leaving.sw](examples/workshop-leaving.sw)):
+
+<!-- snippet: workshop-leaving.sw#finished-by -->
+```stitchwort
+--| Marks a job done, and says who did it.
+def signed (job mechanic: Nat): Sql.Write Shop :=
+  Jobs.table.set [Sql.to .done True, Sql.to .mechanic (Some mechanic)] .id (Sql.is job)
+
+def finishedBy (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    if !(Jobs.table.all |> .whereIs .id job).any.fetch then
+      Http.refuse Status.notFound "no_such_job" "no job has that number"
+    if !(Mechanics.table.all |> .whereIs .id mechanic).any.fetch then
+      Http.refuse Status.notFound "no_such_mechanic" "no mechanic has that number"
+    match (signed job mechanic).save with
+      | Ok _ => Http.noContent
+      | Err _ => Http.refuse Status.conflict "not_signed" "the job could not be signed")
+```
+
+The rule is that every finished job says who did it. First comes a theorem about the write, as always. In the handler's proof, open the transaction, and then name with `let` each thing the handler decides: what its reads found and what its write gave.
+
+<!-- snippet: workshop-leaving.sw#outcomes -->
+```stitchwort
+--| Every finished job says who did it.
+def Shop.Signed (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => job.done = True → job.mechanic ≠ None
+
+--| What a saved write means, about the whole shop.
+theorem signedKeeps ∀ (shop after: Shop) (job mechanic: Nat) (before: shop.Signed)
+    (saved: (signed job mechanic).apply shop = Ok after):
+    after.Signed :=
+  rewrite (signed job mechanic).savedIs shop after saved then
+    (each member wasDone =>
+      match List.memMapIf _ _ _ each member with
+        | (old, _, Inl (_, same)) => rewrite same then Option.someNotNone _
+        | (old, there, Inr (_, same)) => rewrite same then before old there (rewrite <- same then wasDone))
+
+--| The handler ends in four ways, and in each the rule is kept.
+theorem finishedByKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: shop.Signed):
+    Sql.keeps Shop.Signed shop way (Sql.outcome (() => finishedBy job mechanic)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Jobs.table.all |> .whereIs .id job).any.value shop
+        let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
+        let saving := (signed job mechanic).apply shop
+        cases known, there, saving then byFacts [signedKeeps]
+```
+
+`cases known, there, saving` makes one case for each way the handler can end. In each, what the case says is a fact that `byFacts` can use, so `signedKeeps` applies where the write was saved.
+
+Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
 
 ## About the answer
 
