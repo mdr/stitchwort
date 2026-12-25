@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use crate::library::{FRESH, Fresh as _};
+
 /// What the program prints when every native agrees with its definition.
 const EXPECTED: &str = include_str!("bytes/agree.out");
 
@@ -23,11 +25,8 @@ fn text(bytes: &[u8]) -> String {
 /// What `stitchwort run FLAG bytes/agree.sw` prints.
 fn printed(flag: Option<&str>) -> String {
     let mut command = crate::common::cli_plain("run");
-    command.args(flag).arg("--no-cache").arg(program());
-    let output = command
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+    command.args(flag).arg(FRESH).arg(program());
+    let output = command.fresh_output();
     assert!(
         output.status.success(),
         "run {flag:?}: {}",
@@ -97,11 +96,8 @@ fn bytes_natives_agree_with_their_definitions_under_optimize() {
 fn hole(flag: &str) -> std::process::Output {
     let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/running/bytes/hole.sw");
     let mut command = crate::common::cli_plain("run");
-    command.arg(flag).arg("--no-cache").arg(program);
-    command
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+    command.arg(flag).arg(FRESH).arg(program);
+    command.fresh_output()
 }
 
 fn stops_at_the_open_goal(flag: &str) {
@@ -145,11 +141,8 @@ fn a_byte_with_an_unproved_bound_is_its_number_to_the_reference_evaluator() {
 fn too_long_is_out_of_resources(flag: &str) {
     let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/running/bytes/too-long.sw");
     let mut command = crate::common::cli_plain("run");
-    command.arg(flag).arg("--no-cache").arg(program);
-    let output = command
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+    command.arg(flag).arg(FRESH).arg(program);
+    let output = command.fresh_output();
     let (out, err) = (text(&output.stdout), text(&output.stderr));
     assert_eq!(out, "1048576\n", "{flag}: {err}");
     assert!(err.contains("E-RESOURCE"), "{flag}: {err}");

@@ -2,16 +2,16 @@
 //! checked terms, so a short name defined in two namespaces is told apart.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
-        .arg("--no-cache")
+        .arg(FRESH)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 /// [`stitchwort`] through the check cache, as a plain run does.
@@ -19,9 +19,7 @@ fn stitchwort_cached(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 /// Namespaces `A` and `B` both define `x`; `A.useA` and `A.alsoA` refer to

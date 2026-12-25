@@ -4,7 +4,9 @@
 //! project with errors, several files, an argument clap refuses.
 
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 use serde_json::Value;
 
@@ -27,9 +29,7 @@ fn run(dir: &PathBuf, args: &[&str]) -> (Value, bool) {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let out = String::from_utf8(output.stdout).unwrap();
     let value: Value = serde_json::from_str(&out)
         .unwrap_or_else(|e| panic!("`{}`: not one JSON object ({e}): {out:?}", args.join(" ")));
@@ -48,7 +48,7 @@ const BROKEN: &str = "namespace A\n\ndef one: Nat := true\n";
 #[test]
 fn a_test_target_that_is_not_there_is_one_object() {
     let dir = project("test-target", GOOD);
-    let (value, success) = run(&dir, &["test", "--json", "--no-cache", "Nope"]);
+    let (value, success) = run(&dir, &["test", "--json", FRESH, "Nope"]);
     assert!(!success);
     assert_eq!(value["ok"], false);
 }
@@ -56,7 +56,7 @@ fn a_test_target_that_is_not_there_is_one_object() {
 #[test]
 fn test_in_a_project_with_an_error_is_one_object() {
     let dir = project("test-error", BROKEN);
-    let (_, success) = run(&dir, &["test", "--json", "--no-cache", "A"]);
+    let (_, success) = run(&dir, &["test", "--json", FRESH, "A"]);
     assert!(!success);
 }
 
@@ -65,10 +65,7 @@ fn several_files_are_one_object_with_every_test() {
     let dir = project("test-files", GOOD);
     std::fs::write(dir.join("good.sw"), GOOD).unwrap();
     std::fs::write(dir.join("fail.sw"), FAILING).unwrap();
-    let (value, success) = run(
-        &dir,
-        &["test", "--json", "--no-cache", "good.sw", "fail.sw"],
-    );
+    let (value, success) = run(&dir, &["test", "--json", FRESH, "good.sw", "fail.sw"]);
     assert!(!success);
     assert_eq!(value["tests"].as_array().unwrap().len(), 2);
 }
@@ -77,10 +74,7 @@ fn several_files_are_one_object_with_every_test() {
 fn a_file_that_is_not_there_among_several_is_not_ok() {
     let dir = project("test-missing-file", GOOD);
     std::fs::write(dir.join("good.sw"), GOOD).unwrap();
-    let (value, success) = run(
-        &dir,
-        &["test", "--json", "--no-cache", "good.sw", "missing.sw"],
-    );
+    let (value, success) = run(&dir, &["test", "--json", FRESH, "good.sw", "missing.sw"]);
     assert!(!success);
     assert_eq!(value["ok"], false);
 }
@@ -95,7 +89,7 @@ fn verify_cache_keeps_its_summary_off_standard_output() {
 #[test]
 fn audit_of_a_name_that_is_not_there_is_one_object() {
     let dir = project("audit-name", GOOD);
-    let (value, success) = run(&dir, &["audit", "--json", "--no-cache", "Nope"]);
+    let (value, success) = run(&dir, &["audit", "--json", FRESH, "Nope"]);
     assert!(!success);
     assert_eq!(value["ok"], false);
 }
@@ -103,7 +97,7 @@ fn audit_of_a_name_that_is_not_there_is_one_object() {
 #[test]
 fn uses_of_an_unknown_name_is_one_object() {
     let dir = project("uses-name", GOOD);
-    let (value, success) = run(&dir, &["uses", "--json", "--no-cache", "Nope"]);
+    let (value, success) = run(&dir, &["uses", "--json", FRESH, "Nope"]);
     assert!(!success);
     assert_eq!(value["ok"], false);
 }
@@ -111,9 +105,9 @@ fn uses_of_an_unknown_name_is_one_object() {
 #[test]
 fn uses_and_hash_in_a_project_with_an_error_are_one_object() {
     let dir = project("broken", BROKEN);
-    assert!(!run(&dir, &["uses", "--json", "--no-cache", "A.one"]).1);
-    assert!(!run(&dir, &["hash", "--json", "--no-cache"]).1);
-    assert!(!run(&dir, &["goal", "--json", "--no-cache"]).1);
+    assert!(!run(&dir, &["uses", "--json", FRESH, "A.one"]).1);
+    assert!(!run(&dir, &["hash", "--json", FRESH]).1);
+    assert!(!run(&dir, &["goal", "--json", FRESH]).1);
 }
 
 #[test]
@@ -145,9 +139,7 @@ fn json_after_a_bare_double_dash_is_the_programs_own_argument() {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(["run", "Nope", "--", "--json"])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     assert!(!output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "");
 }
@@ -156,10 +148,7 @@ fn json_after_a_bare_double_dash_is_the_programs_own_argument() {
 fn a_missing_file_among_several_is_named_in_the_error() {
     let dir = project("test-missing-error", GOOD);
     std::fs::write(dir.join("good.sw"), GOOD).unwrap();
-    let (value, success) = run(
-        &dir,
-        &["test", "--json", "--no-cache", "good.sw", "missing.sw"],
-    );
+    let (value, success) = run(&dir, &["test", "--json", FRESH, "good.sw", "missing.sw"]);
     assert!(!success);
     assert!(
         value["error"]["message"]
@@ -175,18 +164,11 @@ fn every_success_object_says_ok() {
     let dir = project("success", GOOD);
     for args in [
         &["version", "--json"][..],
-        &["hash", "--json", "--no-cache"],
-        &["goal", "--json", "--no-cache"],
-        &["uses", "--json", "--no-cache", "A.one"],
-        &["doc", "--json", "--no-cache", "A.one"],
-        &[
-            "rename",
-            "--json",
-            "--dry-run",
-            "--no-cache",
-            "A.one",
-            "two",
-        ],
+        &["hash", "--json", FRESH],
+        &["goal", "--json", FRESH],
+        &["uses", "--json", FRESH, "A.one"],
+        &["doc", "--json", FRESH, "A.one"],
+        &["rename", "--json", "--dry-run", FRESH, "A.one", "two"],
     ] {
         let (value, success) = run(&dir, args);
         assert!(success, "{args:?}: {value}");
@@ -223,7 +205,7 @@ fn the_developer_tools_refuse_a_missing_file_as_one_not_ok_object() {
 fn every_error_object_is_ok_false_with_a_code_and_message() {
     let dir = project("error-shape", GOOD);
     for args in [
-        &["uses", "--json", "--no-cache", "Nope"][..],
+        &["uses", "--json", FRESH, "Nope"][..],
         &["rename", "--json"],
         &["dev", "breaks", "--json", "nowhere"],
     ] {
@@ -241,9 +223,7 @@ fn a_missing_path_is_refused_with_status_2() {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(["dev", "breaks", "--json", "nowhere"])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     assert_eq!(output.status.code(), Some(2));
 }
 

@@ -5,18 +5,14 @@
 //! "byWalking").
 
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 use crate::common;
 
 fn output(mut command: Command, dir: &Path) -> Output {
-    command
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("start stitchwort")
+    command.current_dir(dir).fresh_output()
 }
 
 #[test]
@@ -58,7 +54,7 @@ fn expansion_checks_again(file: &str, name: &str) {
     insta::assert_snapshot!(format!("{name}_trace"), trace);
     insta::assert_snapshot!(format!("{name}_text"), expanded);
 
-    let check = output(common::cli_with("check", &["--no-cache", file]), &dir);
+    let check = output(common::cli_with("check", &[FRESH, file]), &dir);
     assert!(
         check.status.success(),
         "the expansion of {file} doesn't check:\n{}{}",

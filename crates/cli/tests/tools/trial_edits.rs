@@ -2,7 +2,9 @@
 //! trial check for arbitrary edits, and for an edited copy of the library.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 use serde_json::Value;
 
@@ -10,9 +12,7 @@ fn stitchwort(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn json(output: &Output) -> Value {
@@ -73,7 +73,7 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     std::fs::write(dir.join("edits.json"), edits.to_string()).unwrap();
 
     // The same meaning: the proof term moved, so the hash did.
-    let output = stitchwort(&dir, &["trial-edits", "edits.json", "--json"]);
+    let output = stitchwort(&dir, &["trial-edits", "edits.json", "--json", FRESH]);
     assert_eq!(output.status.code(), Some(1));
     let result = json(&output);
     assert_eq!(result["version"], 1);
@@ -83,7 +83,13 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     assert_eq!(names(&result, "changed"), ["addZ"]);
 
     // The same statement: accepted, and still not written.
-    let args = ["trial-edits", "edits.json", "--same-statement", "--json"];
+    let args = [
+        "trial-edits",
+        "edits.json",
+        "--same-statement",
+        "--json",
+        FRESH,
+    ];
     let output = stitchwort(&dir, &args);
     assert_eq!(output.status.code(), Some(0));
     let result = json(&output);
@@ -101,6 +107,7 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
         "--same-statement",
         "--apply",
         "--json",
+        FRESH,
     ];
     let result = json(&stitchwort(&dir, &args));
     assert_eq!(result["applied"], true);
@@ -108,7 +115,7 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
         std::fs::read_to_string(dir.join("src/laws.sw")).unwrap(),
         AFTER
     );
-    let hashes = json(&stitchwort(&dir, &["hash", "--json", "Laws.addZ"]));
+    let hashes = json(&stitchwort(&dir, &["hash", "--json", "Laws.addZ", FRESH]));
     let decl = &hashes["declarations"][0];
     assert_eq!(decl["kind"], "theorem");
     assert_eq!(decl["hash"].as_str().unwrap().len(), 64);
@@ -119,7 +126,7 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     let edits = serde_json::json!([{ "file": "src/laws.sw", "text": body }]);
     std::fs::write(dir.join("edits.json"), edits.to_string()).unwrap();
     for flags in [&["--json"][..], &["--same-statement", "--json"][..]] {
-        let mut args = vec!["trial-edits", "edits.json"];
+        let mut args = vec!["trial-edits", "edits.json", FRESH];
         args.extend(flags);
         let output = stitchwort(&dir, &args);
         assert_eq!(output.status.code(), Some(1));
@@ -130,7 +137,13 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     // the JSON says where, as the human text does.
     let output = stitchwort(
         &dir,
-        &["trial-edits", "edits.json", "--proofs-only", "--json"],
+        &[
+            "trial-edits",
+            "edits.json",
+            "--proofs-only",
+            "--json",
+            FRESH,
+        ],
     );
     assert_eq!(output.status.code(), Some(1));
     let result = json(&output);
@@ -140,7 +153,7 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     assert_eq!(difference["old"], "100");
     assert_eq!(difference["new"], "101");
 
-    let output = stitchwort(&dir, &["trial-edits", "edits.json", "--proofs-only"]);
+    let output = stitchwort(&dir, &["trial-edits", "edits.json", "--proofs-only", FRESH]);
     assert_eq!(output.status.code(), Some(1));
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -216,7 +229,7 @@ fn hash_json_uses_separates_statement_mentions_from_the_proof_s() {
     )
     .unwrap();
 
-    let output = stitchwort(&dir, &["hash", "--json", "--uses"]);
+    let output = stitchwort(&dir, &["hash", "--json", "--uses", FRESH]);
     assert_eq!(
         output.status.code(),
         Some(0),
@@ -263,7 +276,7 @@ fn hash_reports_the_errors_that_stop_a_project_checking() {
     )
     .unwrap();
 
-    let check = stitchwort(&dir, &["check", "--no-cache"]);
+    let check = stitchwort(&dir, &["check", FRESH]);
     assert_eq!(
         check.status.code(),
         Some(1),
@@ -273,10 +286,7 @@ fn hash_reports_the_errors_that_stop_a_project_checking() {
     let errors = String::from_utf8_lossy(&check.stderr).to_string();
     assert!(errors.contains("[E-TYPE-MISMATCH]"), "{errors}");
 
-    for args in [
-        &["hash", "--no-cache"][..],
-        &["hash", "--no-cache", "--json"][..],
-    ] {
+    for args in [&["hash", FRESH][..], &["hash", FRESH, "--json"][..]] {
         let output = stitchwort(&dir, args);
         assert_eq!(
             output.status.code(),

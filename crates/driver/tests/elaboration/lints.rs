@@ -21,7 +21,7 @@ fn example(name: &str) -> (String, String) {
 
 /// The session for `text`, which must check.
 fn checked(name: &str, text: &str) -> Session {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(errors) = session.load(name, text) {
         panic!("{name}: {errors:#?}");
     }
@@ -35,7 +35,8 @@ fn lints(session: &Session) -> Vec<&Diagnostic> {
 }
 
 /// The hash of each definition `text` declares (`def name …` at the start
-/// of a line), by its path.
+/// of a line), by its path. Only the program's own: which library definitions
+/// are loaded depends on what else it uses.
 fn hashes(session: &Session, text: &str) -> BTreeMap<String, String> {
     let names: Vec<&str> = (text.lines())
         .filter_map(|l| l.strip_prefix("def "))
@@ -51,7 +52,7 @@ fn hashes(session: &Session, text: &str) -> BTreeMap<String, String> {
             let path = g.env.defs()[i].path();
             names
                 .iter()
-                .any(|n| &**path == *n || path.ends_with(&format!(".{n}")))
+                .any(|n| &**path == *n || path.strip_prefix("Main.") == Some(*n))
         })
         .map(|i| {
             let hash = def_hash(g, DefId(i)).unwrap().unwrap().hex();
@@ -1168,7 +1169,7 @@ fn project(name: &str) -> PathBuf {
 #[test]
 fn a_projects_levels_and_excluded_files_apply() {
     let root = project("accept/lint-levels");
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     let files = DiskFiles { root };
     if let Err(errors) = session.load_project(&files, "lint-levels", &Target::Everything) {
         panic!("{errors:#?}");
@@ -1525,7 +1526,7 @@ fn redundant_brackets_are_not_found_in_the_unsafe_cases() {
 #[test]
 fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
     let root = project("accept/lint-import-shadow");
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     let files = DiskFiles { root };
     if let Err(errors) = session.load_project(&files, "lint-import-shadow", &Target::Everything) {
         panic!("{errors:#?}");
@@ -1568,14 +1569,14 @@ fn a_failed_import_turns_the_import_lints_off() {
             .map(|d| d.code.to_string())
             .collect()
     };
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     let text = "import Std (Bool)\nimport Std (\n\ndef good: Nat := 1\n";
     let Err(errors) = session.load("failed-import.sw", text) else {
         panic!("the failed import is a syntax error");
     };
     assert!(lint_codes(&errors).is_empty(), "{errors:#?}");
 
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     let files = vec![
         (
             "src/lib.sw".to_string(),

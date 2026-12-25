@@ -5,16 +5,16 @@
 //! without `--verbose`.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
-        .arg("--no-cache")
+        .arg(FRESH)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 /// A fresh folder for one test.

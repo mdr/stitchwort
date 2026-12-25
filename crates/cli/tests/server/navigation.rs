@@ -2,7 +2,9 @@
 //! command (docs/proposals/code-navigation.md).
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
     let base = std::env::temp_dir().join(format!("stitchwort-nav-{}-{test}", std::process::id()));
@@ -17,7 +19,7 @@ fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-/// `args`, with `--no-cache` for a command that checks: tests don't use the
+/// `args`, with [`FRESH`] for a command that checks: tests don't use the
 /// check cache (docs/proposals/check-cache.md, D286) unless they say so.
 fn without_caches<'a>(args: &[&'a str]) -> Vec<&'a str> {
     let mut args = args.to_vec();
@@ -25,8 +27,8 @@ fn without_caches<'a>(args: &[&'a str]) -> Vec<&'a str> {
         args.first(),
         Some(&("check" | "test" | "run" | "eval" | "build"))
     );
-    if checks && !args.contains(&"--no-cache") {
-        args.push("--no-cache");
+    if checks && !args.contains(&FRESH) {
+        args.push(FRESH);
     }
     args
 }
@@ -35,9 +37,7 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(without_caches(args))
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn out(output: &Output) -> &str {

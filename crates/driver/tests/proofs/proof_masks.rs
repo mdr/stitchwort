@@ -438,7 +438,7 @@ fn answers(g: &Ev, name: &str) -> [bool; 4] {
 }
 
 fn session() -> Session {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(e) = session.load("masks.sw", &program()) {
         panic!("{e:?}");
     }

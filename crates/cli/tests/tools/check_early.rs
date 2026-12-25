@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
+use crate::library::{FRESH, Fresh as _, RunCache};
+
 /// A project folder named `proj` in a fresh temporary folder for `test`.
 fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
     let base = std::env::temp_dir().join(format!("stitchwort-early-{}-{test}", std::process::id()));
@@ -24,9 +26,7 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -43,7 +43,7 @@ const BUDGET: &str = "import Std (Nat)\n\n\
 #[test]
 fn a_budget_error_exits_one_without_an_early_stop_line() {
     let dir = project("budget", &[("budget.sw", BUDGET)]);
-    let out = stitchwort(&dir, &["check", "--no-cache", "budget.sw"]);
+    let out = stitchwort(&dir, &["check", FRESH, "budget.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(
@@ -69,7 +69,7 @@ const RESOURCE: &str = "import Std (Eq, Nat)\n\n\
 #[test]
 fn a_check_stopped_by_a_resource_limit_says_where_and_exits_three() {
     let dir = project("resource", &[("resource.sw", RESOURCE)]);
-    let out = stitchwort(&dir, &["check", "--no-cache", "resource.sw"]);
+    let out = stitchwort(&dir, &["check", FRESH, "resource.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(3), "{stderr}");
     assert!(
@@ -96,8 +96,10 @@ fn a_signal_that_stops_a_check_says_so_and_exits_three() {
     use nix::unistd::Pid;
 
     let dir = project("signal", &[("slow.sw", SLOW)]);
+    let cache = RunCache::new();
     let child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["check", "--no-cache", "slow.sw"])
+        .args(["check", "slow.sw"])
+        .args(cache.flags())
         .current_dir(&dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -122,7 +124,7 @@ const FOREVER: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
                        | Succ n, sum => count n (sum + 1)\n\n\
                        theorem slow: count 2000000000 0 = 2000000000 := byComputing\n";
 
-/// Runs `stitchwort ARGS` in the project `dir`, stops it with `SIGTERM` at
+/// Runs `stitchwort ARGS` in the project `dir` with a [`RunCache`], stops it with `SIGTERM` at
 /// the first note that `Second.slow` is taking long, and gives what it
 /// printed on standard error; it must exit 3.
 #[cfg(unix)]
@@ -131,8 +133,10 @@ fn stopped_in_second(dir: &Path, args: &[&str]) -> String {
     use nix::unistd::Pid;
     use std::io::{BufRead, BufReader, Read};
 
+    let cache = RunCache::new();
     let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
+        .args(cache.flags())
         .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -224,7 +228,7 @@ fn a_long_check_says_which_errors_it_has_found() {
     }
     let quick_project = run("quick", "");
     let start = std::time::Instant::now();
-    let quick = stitchwort(&quick_project, &["check", "--jobs", "2"]);
+    let quick = stitchwort(&quick_project, &["check", "--jobs", "2", FRESH]);
     // On a loaded machine this check is a long one too.
     let ended_sooner = start.elapsed() < Duration::from_secs(5);
     let stderr = text(&quick.stderr);
@@ -259,8 +263,10 @@ fn an_error_held_back_is_printed_while_other_ways_are_tried() {
         BUSY.repeat(8)
     );
     let dir = project("held", &[("held.sw", &source)]);
+    let cache = RunCache::new();
     let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["check", "--no-cache", "held.sw"])
+        .args(["check", "held.sw"])
+        .args(cache.flags())
         .current_dir(&dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -298,14 +304,14 @@ fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
         BUSY.repeat(6)
     );
     let dir = project("taken-back", &[("back.sw", &source)]);
-    let out = stitchwort(&dir, &["check", "--no-cache", "back.sw"]);
+    let out = stitchwort(&dir, &["check", FRESH, "back.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     assert_eq!(stderr.matches(HELD).count(), 1, "{stderr}");
     let back = "note: `Main.anotherWay` is accepted: the error shown above at back.sw:";
     assert_eq!(stderr.matches(back).count(), 1, "{stderr}");
 
-    let out = stitchwort(&dir, &["test", "--no-cache", "--json", "back.sw"]);
+    let out = stitchwort(&dir, &["test", FRESH, "--json", "back.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
     assert!(!stderr.contains(HELD) && !stderr.contains(back), "{stderr}");
@@ -355,7 +361,7 @@ fn an_error_said_early_is_in_the_report() {
                 ("src/Two.sw", two),
             ],
         );
-        let stderr = text(&stitchwort(&dir, &["check", "--jobs", "2"]).stderr);
+        let stderr = text(&stitchwort(&dir, &["check", "--jobs", "2", FRESH]).stderr);
         let said: Vec<String> = (stderr.lines())
             .filter_map(|line| Some(line.strip_prefix(early)?.split(' ').next()?.to_string()))
             .collect();
