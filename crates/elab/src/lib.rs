@@ -86,6 +86,7 @@ mod if_line;
 mod induct_match;
 mod interfaces;
 mod kernel;
+mod known_arms;
 mod let_facts;
 mod library;
 #[cfg(test)]
@@ -4543,6 +4544,7 @@ impl Elaborator {
         self.attempt.local_keys.borrow_mut().clear();
         self.attempt.branch_errors.borrow_mut().truncate(others);
         build::start_attempt(self);
+        self.decl.known_arms.clear();
         self.decl.preadmitted.borrow().deferred.set(false);
     }
 
@@ -8434,7 +8436,7 @@ fn check_leaf_in(
     guarded: bool,
     texts_bound: bool,
 ) -> Result<Term> {
-    let Tree::Leaf { rhs, .. } = tree else {
+    let Tree::Leaf { rhs, span, .. } = tree else {
         unreachable!("a leaf")
     };
     // Coverage alone is checked (`deletable`): the arms' bodies aren't.
@@ -8444,6 +8446,9 @@ fn check_leaf_in(
     let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
     let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
     if let Some(error) = failed_before(cx, tree) {
+        return leave_leaf(cx, tree, open, Err(error));
+    }
+    if let Some(error) = known_to_fail(cx, tree, goal, guarded) {
         return leave_leaf(cx, tree, open, Err(error));
     }
     let open_type = type_open(cx, goal)?;
@@ -8470,7 +8475,40 @@ fn check_leaf_in(
         },
     };
     let result = note_leaf(cx, tree, goal, open_type, split, result);
+    if let Err(error) = &result
+        && !split
+    {
+        known_arms::keep(
+            cx,
+            (*span, rhs.span(), guarded),
+            rhs,
+            goal,
+            error,
+            &open.began,
+        );
+    }
     leave_leaf(cx, tree, open, result)
+}
+
+/// The error the arm of the leaf `tree` is known to fail with here, in an
+/// attempt that is to be undone ([`known_arms`]).
+#[inline(never)]
+fn known_to_fail(cx: &Ctx, tree: &Tree, goal: &Value, guarded: bool) -> Option<Diagnostic> {
+    let Tree::Leaf {
+        rhs: Some(rhs),
+        span,
+        ..
+    } = tree
+    else {
+        return None;
+    };
+    let error = known_arms::known(cx, (*span, rhs.span(), guarded), rhs, goal)?;
+    if let Some(arm) = shared_arm(tree)
+        && arm_display::first_case_only(&error)
+    {
+        cx.e.decl.failed_arms.borrow_mut().last = Some((arm, error.clone()));
+    }
+    Some(error)
 }
 
 /// The arm of the leaf `tree` as [`FailedArms`] knows it, if it is the body
@@ -8604,6 +8642,7 @@ struct OpenLeaf {
     saved_binders: (Vec<(String, Span)>, usize),
     saved_statement: Option<Rc<check::Statement>>,
     statement_arms: bool,
+    began: known_arms::Began,
 }
 
 /// [`check_leaf_in`]'s set-up of an arm: its notes, its pattern variables
@@ -8726,6 +8765,7 @@ fn enter_leaf(
         saved_binders,
         saved_statement,
         statement_arms,
+        began: known_arms::began(cx),
     }))
 }
 
@@ -8760,6 +8800,7 @@ fn leave_leaf(
         saved_binders,
         saved_statement,
         statement_arms,
+        began: _,
     } = *open;
     cx.statement = saved_statement;
     cx.statement_arms = statement_arms;

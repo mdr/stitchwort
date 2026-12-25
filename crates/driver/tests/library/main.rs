@@ -7,6 +7,7 @@ mod builtins;
 mod deformat;
 mod derive_cost;
 mod dictionary_found_late_cost;
+mod failed_arm_cost;
 mod fmt_hashes;
 mod hash_stability;
 mod huge_call;

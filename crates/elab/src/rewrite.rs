@@ -602,6 +602,15 @@ impl Places {
             && !self.trying
             && !self.said
     }
+
+    /// How many second tries a `rewrite` checked now would find left.
+    pub(crate) fn second_tries_left(&self) -> usize {
+        if self.trying {
+            0
+        } else {
+            SECOND_TRIES.saturating_sub(self.tries)
+        }
+    }
 }
 
 /// The steps a second try gets beyond what the first took: enough to find

@@ -1,0 +1,652 @@
+//! The arms of `match`es that failed after some work, kept while a body is
+//! elaborated, so that an attempt that is to be undone anyway doesn't check
+//! the same arm again (SW-8326).
+//!
+//! A `match` in a proof that fails is checked again another way: against
+//! its goal computed rather than as written
+//! ([`crate::matching::check_match_named`]), and without the partial unfold
+//! ([`crate::unfold_path::retried`]). Each way checks the arms again, with
+//! every `match` inside them both ways too, so a mistake under `n` nested
+//! `match`es was found 2ⁿ times and more: 254 retries and 2.6 billion steps
+//! for a proof about a handler that checks in 34 million when it is right,
+//! with one arm checked every time against the same goal.
+//!
+//! **What is skipped.** An arm known to fail fails at once, with the error
+//! it gave, only where its failure is thrown away ([`Fate`]): in a first way,
+//! which is undone if it fails, and then the second way is tried as ever.
+//! The last way of each `match` is always checked in full, since what it
+//! leaves behind when it fails is used: its error is the one reported, and
+//! the helpers it drafted are admitted for the next attempt at the body
+//! (`Elaborator::local_retries`). So an error costs a few checks per level.
+//!
+//! **When an arm is known to fail.** Nothing that a second way could accept
+//! may be refused, so an arm is known only if everything its check reads is
+//! as it was: the goal, each variable's name, type and value, by their
+//! terms ([`Question`]); what else the context keeps ([`Around`]); the rules
+//! in force ([`Modes`]); and the arm's own syntax. The other ways usually
+//! change the goal of the outermost `match` and leave those of the arms
+//! further in alone.
+//!
+//! Not kept:
+//! - an arm whose goal or hypotheses mention an unknown, or a definition
+//!   made since the declaration's check began, as for `cases`
+//!   ([`crate::cases_failed`]), or that solved an unknown made before it;
+//! - one checked while a check, a row or a helper from outside it waits,
+//!   which its check might have come to; automatic arguments that wait are
+//!   compared ([`waiting_autos`]);
+//! - one that left a note for what is around it which undoing it doesn't
+//!   take back ([`left_a_note`]), since failing at once wouldn't leave it;
+//! - one that failed in fewer than [`WORTH_KEEPING`] steps.
+//!
+//! How many partly unfolded goals an arm kept is a note of that kind which
+//! nearly every arm leaves: it is counted, and given again.
+//!
+//! The next attempt at the body starts with none ([`KnownArms::clear`]): it
+//! follows other rules, or has helpers admitted that this one hadn't.
+
+use std::cell::{Cell, RefCell};
+
+use stitchwort_core::value::quote_folded_at_most;
+use stitchwort_core::{Icit, Term, Value};
+use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::cases_failed::{QUESTION_NODES, Question};
+use crate::check::Ctx;
+use crate::state::{Decl, HolesRetry};
+
+/// The evaluation steps a failed arm took for it to be kept: more than
+/// reading back what it was asked usually takes.
+const WORTH_KEEPING: u64 = 50_000;
+
+/// An arm isn't kept while more automatic arguments than this wait outside
+/// it: each is read back with its context.
+const MOST_WAITING: usize = 16;
+
+/// The most arms kept at a time, the latest: every failing arm of a large
+/// `match` and of those inside it.
+const MOST_KEPT: usize = 256;
+
+/// What becomes of what is elaborated now, if it fails.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Fate {
+    /// It may be what the body's failure leaves.
+    #[default]
+    Kept,
+    /// It is undone and another way tried if it kept a partly unfolded goal
+    /// ([`crate::unfold_path::retried`]): more than this many are kept.
+    UndoneIfUnfolded(u64),
+    /// It is undone, and another way tried.
+    Undone,
+}
+
+/// `state::Decl::known_arms`.
+#[derive(Default)]
+pub(crate) struct KnownArms {
+    fate: Cell<Fate>,
+    failed: RefCell<Vec<FailedArm>>,
+}
+
+struct FailedArm {
+    at: At,
+    /// The arm's right-hand side, printed: its shape and every span, without
+    /// the nodes' identities.
+    body: String,
+    /// Whether the partial unfold was on, and how many of its results the
+    /// arm kept.
+    unfold_path: bool,
+    kept: u64,
+    /// How many second tries the `rewrite`s in it had left.
+    second_tries: usize,
+    question: Question,
+    around: Around,
+    waiting: Vec<WaitingAuto>,
+    error: Diagnostic,
+}
+
+impl FailedArm {
+    /// Whether it is the same check as `other`, which failed too.
+    fn same(&self, other: &FailedArm) -> bool {
+        self.at == other.at
+            && self.unfold_path == other.unfold_path
+            && self.second_tries == other.second_tries
+            && self.body == other.body
+            && self.around.same(&other.around)
+            && self.question.same(&other.question)
+            && same_waiting(&self.waiting, &other.waiting)
+    }
+}
+
+/// Where an arm and its right-hand side are written, and whether it is
+/// inside the `if` of its guard.
+pub(crate) type At = (Span, Span, bool);
+
+impl KnownArms {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.fate.get() == Fate::Kept && self.failed.borrow().is_empty()
+    }
+
+    /// An attempt at a body begins.
+    pub(crate) fn clear(&self) {
+        self.failed.borrow_mut().clear();
+    }
+}
+
+/// `f`, where what it does is undone if it fails, as `fate` says.
+pub(crate) fn undone_if_failed<'e, T>(
+    cx: &mut Ctx<'e>,
+    fate: Fate,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    struct Restore<'a>(&'a Cell<Fate>, Fate);
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.1);
+        }
+    }
+    let now = &cx.e.decl.known_arms.fate;
+    let outer = now.get();
+    now.set(match (outer, fate) {
+        (Fate::Undone, _) | (_, Fate::Kept) => outer,
+        // Undone further out at the latest, and there sooner.
+        (Fate::UndoneIfUnfolded(before), Fate::UndoneIfUnfolded(_)) => {
+            Fate::UndoneIfUnfolded(before)
+        }
+        _ => fate,
+    });
+    let _restore = Restore(now, outer);
+    f(cx)
+}
+
+/// Where things were when an arm's check began, for [`keep`].
+pub(crate) struct Began {
+    metas: usize,
+    trail: usize,
+    steps: u64,
+    kept: u64,
+    builds: usize,
+    /// Whether a check, a row or a helper from outside the arm waited, and
+    /// the unknowns of the automatic arguments that did.
+    waits: bool,
+    autos: Vec<usize>,
+    lambda_rows: u64,
+    second_tries: usize,
+    identity: u64,
+}
+
+pub(crate) fn began(cx: &Ctx) -> Began {
+    let mark = cx.e.attempt.mark();
+    Began {
+        metas: mark.metas(),
+        trail: mark.trail(),
+        steps: cx.g().machine.budget.total_work(),
+        kept: crate::unfold_path::kept(),
+        builds: cx.e.decl.builds.borrow().made.len(),
+        waits: something_waits(cx),
+        autos: autos(cx),
+        lambda_rows: cx.e.attempt.lambda_rows.borrow().changes(),
+        second_tries: cx.e.decl.rewrite_places.borrow().second_tries_left(),
+        identity: cx.identity(),
+    }
+}
+
+/// The error the arm `at` fails with here, if that is known and its failure
+/// is to be undone. The context is as the arm's check would find it.
+#[inline(never)]
+pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagnostic> {
+    let arms = &cx.e.decl.known_arms;
+    let fate = arms.fate.get();
+    if fate == Fate::Kept {
+        return None;
+    }
+    let unfold_path = crate::unfold_path::enabled();
+    let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
+    let here = |arm: &FailedArm| {
+        arm.at == at
+            && arm.second_tries >= second_tries
+            // One that kept no result of the partial unfold goes the same
+            // way with it off.
+            && (arm.unfold_path == unfold_path || arm.unfold_path && arm.kept == 0)
+            && match fate {
+                Fate::Undone => true,
+                // That many only grow.
+                Fate::UndoneIfUnfolded(before) => crate::unfold_path::kept() + arm.kept > before,
+                Fate::Kept => false,
+            }
+    };
+    if !arms.failed.borrow().iter().any(here) || something_waits(cx) {
+        return None;
+    }
+    let waiting = waiting_autos(cx, &autos(cx))?;
+    let around = around(cx)?;
+    let question = crate::cases_failed::question(cx, goal)?;
+    let body = format!("{body:?}");
+    let failed = arms.failed.borrow();
+    let arm = (failed.iter()).find(|arm| {
+        here(arm)
+            && arm.body == body
+            && arm.around.same(&around)
+            && arm.question.same(&question)
+            && same_waiting(&arm.waiting, &waiting)
+    })?;
+    for _ in 0..arm.kept {
+        crate::unfold_path::note_kept();
+    }
+    crate::metrics::collect("arm: known to fail");
+    crate::retries::note_arm("known to fail", at.1);
+    Some(arm.error.clone())
+}
+
+/// Keeps that the arm `at` failed with `error`, if the same check would be
+/// known to fail again ([the module](self)). The context is as the arm's
+/// check found it.
+#[inline(never)]
+pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
+    let steps = (cx.g().machine.budget.total_work()).saturating_sub(began.steps);
+    if steps < WORTH_KEEPING || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED
+    {
+        return;
+    }
+    let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
+    if began.waits {
+        return not_kept("not kept: a check outside it waits");
+    }
+    // The check left the context changed.
+    if began.identity != cx.identity() {
+        return not_kept("not kept: its context changed");
+    }
+    if left_a_note(cx, began) {
+        return not_kept("not kept: it left a note");
+    }
+    if solved_from_outside(cx, began) {
+        return not_kept("not kept: it solved an unknown from outside");
+    }
+    let Some(around) = around(cx) else {
+        return not_kept("not kept: its context can't be compared");
+    };
+    let Some(question) = crate::cases_failed::question(cx, goal) else {
+        return not_kept("not kept: its goal or hypotheses can't be compared");
+    };
+    let Some(waiting) = waiting_autos(cx, &began.autos) else {
+        return not_kept("not kept: an automatic argument can't be compared");
+    };
+    let body = format!("{body:?}");
+    let unfold_path = crate::unfold_path::enabled();
+    let arm = FailedArm {
+        at,
+        body,
+        unfold_path,
+        kept: crate::unfold_path::kept() - began.kept,
+        second_tries: began.second_tries,
+        question,
+        around,
+        waiting,
+        error: error.clone(),
+    };
+    let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
+    // Checked in full again, on the last way.
+    failed.retain(|old| !old.same(&arm));
+    if failed.len() == MOST_KEPT {
+        failed.remove(0);
+    }
+    failed.push(arm);
+}
+
+/// Whether the arm's check solved an unknown made before it: read back
+/// now, its goal and hypotheses may have it solved where they hadn't.
+fn solved_from_outside(cx: &Ctx, began: &Began) -> bool {
+    let trail = cx.e.attempt.store.meta_trail.borrow();
+    (trail.get(began.trail..).unwrap_or_default().iter()).any(|(m, _)| *m < began.metas)
+}
+
+/// Whether the check left something that the code around it reads after a
+/// failure, and that isn't taken back with it.
+fn left_a_note(cx: &Ctx, began: &Began) -> bool {
+    let decl = &cx.e.decl;
+    decl.failed_mentioned.get()
+        || !decl.stuck_on_goal.borrow().is_empty()
+        || !decl.equation_wanted.borrow().is_empty()
+        || decl.holes_retry_skipped.get()
+        || decl.builds.borrow().made.len() != began.builds
+        || cx.e.attempt.held_if_step.get()
+        || cx.e.attempt.lambda_rows.borrow().changes() != began.lambda_rows
+}
+
+/// Whether something made outside the arm is still to be settled, which its
+/// check could come to: all but automatic arguments, which are compared
+/// ([`waiting_autos`]).
+fn something_waits(cx: &Ctx) -> bool {
+    let attempt = &cx.e.attempt;
+    !attempt.row_constraints.borrow().is_empty()
+        || !attempt.awaiting_helpers.borrow().is_empty()
+        || crate::queue::waiting_since(cx, 0)
+}
+
+/// The unknowns of the automatic arguments still to be proved, in order.
+fn autos(cx: &Ctx) -> Vec<usize> {
+    (cx.e.attempt.obligations.borrow().iter())
+        .map(|ob| match ob.meta.spine().0 {
+            Term::Meta(m) => *m,
+            _ => usize::MAX,
+        })
+        .collect()
+}
+
+/// An automatic argument asked for outside the arm, still to be proved:
+/// where, whether its unknown is solved, and its goal in its context. The
+/// arm's check may search for it, as where a helper is lifted.
+type WaitingAuto = (Span, bool, Question);
+
+/// The automatic arguments that waited as the arm's check began, of which
+/// `outside` are the unknowns; `None` if one can't be compared with another.
+fn waiting_autos(cx: &Ctx, outside: &[usize]) -> Option<Vec<WaitingAuto>> {
+    if outside.is_empty() {
+        return Some(Vec::new());
+    }
+    if outside.len() > MOST_WAITING || !autos(cx).starts_with(outside) {
+        return None;
+    }
+    let waiting = cx.e.attempt.obligations.borrow()[..outside.len()].to_vec();
+    (waiting.iter().zip(outside))
+        .map(|(ob, m)| {
+            if ob.beside.is_some() || *m == usize::MAX {
+                return None;
+            }
+            let question = crate::cases_failed::question(&ob.context(cx.e), &ob.goal)?;
+            Some((ob.span, cx.g().meta_solution(*m).is_some(), question))
+        })
+        .collect()
+}
+
+fn same_waiting(a: &[WaitingAuto], b: &[WaitingAuto]) -> bool {
+    a.len() == b.len() && (a.iter().zip(b)).all(|(a, b)| (a.0, a.1) == (b.0, b.1) && a.2.same(&b.2))
+}
+
+/// What an arm's check reads besides its goal and the variables' types and
+/// values.
+struct Around {
+    modes: Modes,
+    /// By variable: its type as written, for dot notation, and how it was
+    /// bound.
+    written: Vec<Option<(Term, Vec<Term>)>>,
+    kinds: Vec<Icit>,
+    order: Vec<usize>,
+    /// [`Ctx::scrutinees`], then [`Ctx::unread_scrutinees`].
+    scrutinees: [Vec<Scrutinee>; 2],
+    /// [`Ctx::stated`].
+    stated: Vec<(Term, [usize; 3])>,
+}
+
+/// An entry of [`Ctx::scrutinees`].
+type Scrutinee = (usize, Term, Span, usize, Option<usize>);
+
+impl Around {
+    fn same(&self, other: &Around) -> bool {
+        let same_term = stitchwort_core::value::same_term;
+        let same_terms = |a: &[Term], b: &[Term]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_term(a, b))
+        };
+        let same_scrutinees = |a: &[Scrutinee], b: &[Scrutinee]| {
+            a.len() == b.len()
+                && (a.iter().zip(b)).all(|(a, b)| {
+                    (a.0, a.2, a.3, a.4) == (b.0, b.2, b.3, b.4) && same_term(&a.1, &b.1)
+                })
+        };
+        self.modes == other.modes
+            && self.kinds == other.kinds
+            && self.order == other.order
+            && self.written.len() == other.written.len()
+            && (self.written.iter().zip(&other.written)).all(|pair| match pair {
+                (None, None) => true,
+                (Some((a, xs)), Some((b, ys))) => same_term(a, b) && same_terms(xs, ys),
+                _ => false,
+            })
+            && (self.scrutinees.iter().zip(&other.scrutinees)).all(|(a, b)| same_scrutinees(a, b))
+            && self.stated.len() == other.stated.len()
+            && (self.stated.iter().zip(&other.stated))
+                .all(|(a, b)| a.1 == b.1 && same_term(&a.0, &b.0))
+    }
+}
+
+/// `None` where that can't be told from what another check would read.
+fn around(cx: &Ctx) -> Option<Around> {
+    // In a `cases`' alternative, which counts how each one ended; with local
+    // definitions in scope, which stand for unknowns made afresh; or while
+    // an automatic argument is proved.
+    if cx.cases.is_some()
+        || cx.has_locals()
+        || cx.open_types.is_some()
+        || cx.auto_call.is_some()
+        || cx.written_goal.is_some()
+    {
+        return None;
+    }
+    let defs = cx.e.decl.failed_cases.borrow().defs;
+    let lasting = |t: &Term| crate::cases_failed::lasts(t, defs).0.then(|| t.clone());
+    let written = (cx.written.iter())
+        .map(|w| match w {
+            None => Some(None),
+            Some(crate::dot::Written::Here(t)) => Some(Some((lasting(t)?, Vec::new()))),
+            Some(crate::dot::Written::With(t, env)) => {
+                let values = (env.iter().rev().enumerate())
+                    // One the type doesn't mention may be a placeholder,
+                    // which can't be read back.
+                    .filter(|(ix, _)| t.mentions(*ix))
+                    .map(|(_, v)| {
+                        lasting(&crate::cases_failed::aside(cx, || {
+                            Ok(quote_folded_at_most(
+                                &cx.g(),
+                                cx.level(),
+                                v,
+                                QUESTION_NODES,
+                            )?)
+                        })?)
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                Some(Some((lasting(t)?, values)))
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let scrutinees = |of: &[Scrutinee]| {
+        (of.iter())
+            .map(|(base, t, at, level, equation)| {
+                Some((*base, lasting(t)?, *at, *level, *equation))
+            })
+            .collect::<Option<Vec<_>>>()
+    };
+    let stated = (cx.stated.iter())
+        .map(|s| Some((lasting(&s.prop)?, [s.base, s.matched, s.equation])))
+        .collect::<Option<Vec<_>>>()?;
+    Some(Around {
+        modes: modes(cx)?,
+        written,
+        kinds: cx.kinds.to_vec(),
+        order: cx.order.clone(),
+        scrutinees: [
+            scrutinees(&cx.scrutinees)?,
+            scrutinees(&cx.unread_scrutinees)?,
+        ],
+        stated,
+    })
+}
+
+/// The rules in force: the switches that a guard sets around one way of
+/// elaborating something, and those of the context.
+#[derive(PartialEq, Eq)]
+struct Modes {
+    counts: [usize; 14],
+    switches: [bool; 16],
+    holes_retry: HolesRetry,
+    /// Expressions, by address: one of the arm's own is still allocated, and
+    /// any other is met by no check inside it.
+    not_coerced: Vec<usize>,
+    guard_refined: Vec<Span>,
+    guards: (Vec<(usize, usize)>, Vec<usize>),
+    fn_depth: Option<usize>,
+}
+
+/// `None` in the declarations whose bodies keep more state than is compared
+/// here. Every field of [`Decl`] is named, so that a new one is looked at:
+/// is it a rule that an arm's check goes by (compared here), or something it
+/// leaves for the code around it to read ([`left_a_note`])?
+fn modes(cx: &Ctx) -> Option<Modes> {
+    let Decl {
+        // The rules.
+        no_propagation,
+        no_hole_propagation,
+        no_variable_propagation,
+        variable_propagation,
+        settle_propositions,
+        no_argument_propagation,
+        no_holding,
+        holes_by_arguments,
+        holes_retry,
+        holds_put_off,
+        checked_again,
+        in_place_trial,
+        proof_depth,
+        bare_rows_pure,
+        late_literals,
+        condition,
+        not_coerced,
+        settling,
+        in_hint_trial,
+        in_arm_probe,
+        total_rows_only,
+        guard_refined,
+        unrefined_guards,
+        guard_no_retry,
+        plain_bool_ifs,
+        errors_only,
+        coverage_only,
+        only_tested,
+        // Kept only while these are empty.
+        decreasing,
+        recursion,
+        hole_log,
+        search_rows,
+        // Left by a failure for what is around it (`left_a_note`).
+        failed_mentioned: _,
+        stuck_on_goal: _,
+        equation_wanted: _,
+        holes_retry_skipped: _,
+        builds: _,
+        // The same all through an attempt at a body, or only added to by it:
+        // the first check of the arm has added what another would.
+        header_literals: _,
+        bool_statement: _,
+        bool_result_hints: _,
+        variable_plans: _,
+        proposition_waited: _,
+        settled: _,
+        row_seeds: _,
+        row_joins: _,
+        preadmitted: _,
+        owner: _,
+        body_type: _,
+        signature_matches: _,
+        owner_unfolding: _,
+        owner_helpers: _,
+        local_helpers: _,
+        in_instance_signature: _,
+        generating_unsealed: _,
+        failed_part: _,
+        auto_equation: _,
+        auto_equation_failed: _,
+        if_retry_failed: _,
+        wanted_equation: _,
+        failed_cases: _,
+        failed_instance: _,
+        equation_wanted_aside: _,
+        type_names: _,
+        performs_memo: _,
+        context_mentions: _,
+        // How many second tries are left is compared apart
+        // ([`FailedArm::second_tries`]); its notes are each about one
+        // `rewrite`'s own rules.
+        rewrite_places: _,
+        // About the application or the `match` around the arm, not what is
+        // inside it.
+        holes_watched: _,
+        app_expected: _,
+        conjunction: _,
+        failed_arms: _,
+        guard_nodes: _,
+        arounds: _,
+        read_backs: _,
+        // For messages, warnings, the editor and what is made once the
+        // declaration has checked.
+        written_expected: _,
+        sides_capture: _,
+        arm_reach: _,
+        step_lines: _,
+        pending_run_bodies: _,
+        run_twins: _,
+        run_seeds: _,
+        leaf_log: _,
+        arm_probe: _,
+        local_asts: _,
+        computed_matches: _,
+        repeat_arms: _,
+        matches_shown: _,
+        char_patterns: _,
+        byte_patterns: _,
+        text_spans: _,
+        text_fallbacks: _,
+        text_fixed_vars: _,
+        text_fixed_uses: _,
+        keep_arms: _,
+        kept_by_a_check: _,
+        ne_ascii: _,
+        taken_proofs: _,
+        known_arms: _,
+    } = &cx.e.decl;
+    if decreasing.borrow().is_some()
+        || recursion.is_some()
+        || hole_log.borrow().is_some()
+        || search_rows.borrow().is_some()
+    {
+        return None;
+    }
+    Some(Modes {
+        counts: [
+            no_propagation.get(),
+            no_hole_propagation.get(),
+            no_variable_propagation.get(),
+            no_argument_propagation.get(),
+            no_holding.get(),
+            holes_by_arguments.get(),
+            in_place_trial.get(),
+            proof_depth.get(),
+            late_literals.get(),
+            condition.get(),
+            unrefined_guards.get(),
+            guard_no_retry.get(),
+            plain_bool_ifs.get(),
+            only_tested.get(),
+        ],
+        switches: [
+            variable_propagation.get(),
+            settle_propositions.get(),
+            holds_put_off.get(),
+            checked_again.get(),
+            bare_rows_pure.get(),
+            settling.get(),
+            in_hint_trial.get(),
+            in_arm_probe.get(),
+            total_rows_only.get(),
+            errors_only.get() > 0,
+            coverage_only.get() > 0,
+            cx.parts_as_written,
+            cx.failure_skips_rule,
+            cx.in_rule_proof,
+            cx.rule_proofs_take_ifs,
+            cx.kept_matches,
+        ],
+        holes_retry: holes_retry.get(),
+        not_coerced: not_coerced.borrow().clone(),
+        guard_refined: guard_refined.borrow().clone(),
+        guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),
+        fn_depth: cx.fn_depth,
+    })
+}

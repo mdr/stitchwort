@@ -537,6 +537,10 @@ pub(crate) struct Decl {
     /// elaborated again other ways (`failed_part.rs`). Set and put back
     /// around one run at the body.
     pub(crate) failed_part: crate::failed_part::FailedPart,
+    /// The arms of `match`es that failed in the attempt at the body being
+    /// made, which a way of elaborating them that is undone if it fails
+    /// needn't check again (`known_arms.rs`).
+    pub(crate) known_arms: crate::known_arms::KnownArms,
 }
 
 /// [`Decl::conjunction`].
@@ -717,6 +721,7 @@ impl Decl {
             search_rows,
             failed_cases,
             failed_part,
+            known_arms,
         } = self;
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
@@ -824,6 +829,7 @@ impl Decl {
             ("search_rows", search_rows.borrow().is_none()),
             ("failed_cases", failed_cases.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
+            ("known_arms", known_arms.is_empty()),
         ];
         fields
             .into_iter()
