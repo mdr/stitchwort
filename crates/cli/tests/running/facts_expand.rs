@@ -244,3 +244,20 @@ def pair (x: Nat) (xs: List Nat) (n: Nat) (free: Nat → Bool) (saved: Loan → 
     let written = "{ sums = rewrite List.sumCons, List.sumCons then rule _ out done, small = low _ out done }";
     assert!(text.contains(written), "{text}\n{stderr}");
 }
+
+/// `check --std` writes nothing, so it refuses the `--expand` options rather
+/// than leave them out without a word (SW-8375).
+#[test]
+fn an_expansion_of_the_library_is_refused() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    for option in ["--expand-repeatedly", "--expand-walk", "--expand-facts"] {
+        let args = ["--std", option, "List/Append.sw"];
+        let run = output(common::cli_with("check", &args), dir);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(2), "{stderr}");
+        assert!(
+            stderr.contains(&format!("{option} is for files")),
+            "{stderr}"
+        );
+    }
+}
