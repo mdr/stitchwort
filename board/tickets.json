@@ -1,5 +1,5 @@
 {
-  "next": 8438,
+  "next": 8485,
   "tickets": [
     {
       "id": 47,
@@ -74150,9 +74150,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Model result: Fable, worked, 13 min (est. 60). Two questions for Matt when the client's turn comes: TLS by the host's library when https is first needed (rec: yes); Http.Endpoint, one definition for both sides of an API (rec: yes). Its third, a row as a type's argument, is answered: D4186, no. SW-7738 is solved in it: the client's handler is typed as Net.real is.\n\n24 Dec night: brought up to date with what was built since, with a short page for Matt (Fable). No building before Matt has read it.\n\n6f9d802a8d, 8ba028ea54: brought up to date, docs/proposals/http-client-page.md for Matt; D4218, D4228 (https), D4229 (one definition for both sides). Lanes ready in §9. Model result: Fable, worked, 13 min (est. 60).",
+      "body": "Model result: Fable, worked, 13 min (est. 60). Two questions for Matt when the client's turn comes: TLS by the host's library when https is first needed (rec: yes); Http.Endpoint, one definition for both sides of an API (rec: yes). Its third, a row as a type's argument, is answered: D4186, no. SW-7738 is solved in it: the client's handler is typed as Net.real is.\n\n24 Dec night: brought up to date with what was built since, with a short page for Matt (Fable). No building before Matt has read it.\n\n6f9d802a8d, 8ba028ea54: brought up to date, docs/proposals/http-client-page.md for Matt; D4218, D4228 (https), D4229 (one definition for both sides). Lanes ready in §9. Model result: Fable, worked, 13 min (est. 60).\n\nD4218, Matt, 25 Dec 2026: \"Not yet o the http client, iterate on improving the microservice/db lib\". Not to be built until he says so.",
       "created": "2026-12-23",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": [
         "20a5142c08"
       ]
@@ -82733,7 +82733,7 @@
     {
       "id": 8279,
       "title": "Database checks as rules in a table's declaration, run by the program before it writes: a 422 that tests reach and theorems may use",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82741,10 +82741,15 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.",
+      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.\n\nModel result: Opus, worked, 36 min (est. 90). Built provisionally on D4226's recommendation (open). In batch 66. Compared with PostgreSQL: 2 x 2,954 generated writes, no difference; docs/reviews/SW-8279/.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
-      "commits": []
+      "updated": "2026-12-25",
+      "commits": [
+        "b4770e0e7a",
+        "4fc3b9ebbe",
+        "be418c7387",
+        "02217bd166"
+      ]
     },
     {
       "id": 8280,
@@ -84601,7 +84606,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.",
+      "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.\n\nSW-8425: 39 of 2,475 declarations of List/SortLemmas and what it uses show higher counts for the new notes; compilers can't be compared by --timings without small false differences.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84779,7 +84784,7 @@
     {
       "id": 8396,
       "title": "A handler proved directly with cases still shows List.head (List.filter …) in the way to a case",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84787,7 +84792,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8372 (examples/reject/sql-only-reads-writes.sw): the read is inside {Sql} code, so the call exists only once the handler has supplied way and state; the search meets them as unknowns. Probably needs the evaluator to record which call a stuck value came from as it runs the handler.",
+      "body": "From SW-8372 (examples/reject/sql-only-reads-writes.sw): the read is inside {Sql} code, so the call exists only once the handler has supplied way and state; the search meets them as unknowns. Probably needs the evaluator to record which call a stuck value came from as it runs the handler.\n\nSW-8438: this is what stops cases on a whole handler (20 M steps used up, 36 s), so it comes before trying that again.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84999,7 +85004,7 @@
     {
       "id": 8409,
       "title": "schema says of a plain varchar column that it holds less than text, which is false, and the service accepts it",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85010,7 +85015,10 @@
       "body": "From SW-8403. The line is also a comment in the schema file, so taking it out makes --check fail until the file is written again.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "15f0c98ee5",
+        "ffacb03153"
+      ]
     },
     {
       "id": 8410,
@@ -85173,7 +85181,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8363.",
+      "body": "From SW-8363.\n\nSW-8423 read the cause: patlet::proposition answers false for a stuck call. A cure would also warn on accepted proofs, so sweep before merging.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -85231,7 +85239,7 @@
     {
       "id": 8423,
       "title": "A match in a proof about a handler that decides nothing in the goal gets no word: a test left out, or a later read answered as the first, is a long type mismatch",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85239,15 +85247,17 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Sixth trial, finding 1 (small/way.sw, small/decision.sw; breaks 3, 5, 5b, 2c). Wanted: a note at a match that changes neither the goal nor a hypothesis, and which step the program is at (the read, answered way.asked).",
+      "body": "Sixth trial, finding 1 (small/way.sw, small/decision.sw; breaks 3, 5, 5b, 2c). Wanted: a note at a match that changes neither the goal nor a hypothesis, and which step the program is at (the read, answered way.asked).\n\nModel result: Opus, worked, 89 min, 24 of them asleep (est. 60). In batch 66. Owed by the batch: all rejected examples, the three hash tests.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5cedc4b733"
+      ]
     },
     {
       "id": 8424,
       "title": "A false theorem about a read of all the rows (.reading) shows no example database, where one about .first does",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85258,12 +85268,14 @@
       "body": "Sixth trial, finding 4 (small/column.sw).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "dd2a3b3aad"
+      ]
     },
     {
       "id": 8425,
       "title": "Two rows that differ in one field are set against each other by the names of the functions that make them, not by the field",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85271,10 +85283,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Sixth trial, finding 5 (small/number.sw): newJob after here, other => Sql.Table.add ... expected. Wanted: the rows differ in after: after here, other.id there. The add of sql-keeps-list.sw's pattern gives this message for a wrong number.",
+      "body": "Sixth trial, finding 5 (small/number.sw): newJob after here, other => Sql.Table.add ... expected. Wanted: the rows differ in after: after here, other.id there. The add of sql-keeps-list.sw's pattern gives this message for a wrong number.\n\nModel result: Opus, worked, 67 min for two, 27 of them one build under load (est. 50). In batch 66. The batch's checks owe: the mismatch examples, goal and server tests, hashes, guide 15.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "f632c758b0"
+      ]
     },
     {
       "id": 8426,
@@ -85331,7 +85345,7 @@
     {
       "id": 8429,
       "title": "Filtering first leaves no more of a kind: ((xs.filter p).filter q).length <= (xs.filter q).length, into std",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85339,15 +85353,17 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Sixth trial: wanted to count a group's rows after a delete.",
+      "body": "Sixth trial: wanted to count a group's rows after a delete.\n\nWith SW-8433, 8409, 8432 on Overmind from 25 Dec 18:19, branch lane/SW-8429; expected 60 min for the four.\n\nModel result: Opus on Overmind, worked, one change of design in review (SW-8409's allowance for old files taken out), 53 min for four (est. 60). In batch 66.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "3aa10d79b8"
+      ]
     },
     {
       "id": 8430,
       "title": "A function whose guard compares with a constant defined by name (| xs if xs = small) has no equations and no match induct",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85355,10 +85371,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8355's second reader, today's behaviour. Read, not run: a constant operand is left bound in the decision (bind::bound_decision), and the equation maker doesn't follow it. Test: docs/reviews/SW-8355-reader/1-equations-gone.sw on lane/SW-8355-reader (origin). Worth mending whatever comes of SW-8355.",
+      "body": "Found by SW-8355's second reader, today's behaviour. Read, not run: a constant operand is left bound in the decision (bind::bound_decision), and the equation maker doesn't follow it. Test: docs/reviews/SW-8355-reader/1-equations-gone.sw on lane/SW-8355-reader (origin). Worth mending whatever comes of SW-8355.\n\nModel result: Opus, worked, 55 min, much of it builds (est. 40). In batch 67. The cause is as the reader guessed; the reader's file doesn't show it on main (its guards use ∈): = or ≠ against a named constant does.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "669a345851"
+      ]
     },
     {
       "id": 8431,
@@ -85381,7 +85399,7 @@
     {
       "id": 8432,
       "title": "A library file that doesn't parse isn't named to a program that uses it: it gets E-NO-NAMESPACE or 'no keeps'",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85392,12 +85410,14 @@
       "body": "From SW-8422 (a misnamed theorem in KeepsLaws.sw). Only for people who work on std.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "0d09061d42"
+      ]
     },
     {
       "id": 8433,
       "title": "From Sql.keepsAnsweringThroughFailures to its weaker form: the law that .keeps is for Sql.keepsAnswering",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85408,7 +85428,9 @@
       "body": "From SW-8422.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "a47e50057a"
+      ]
     },
     {
       "id": 8434,
@@ -85470,6 +85492,799 @@
       ],
       "epic": "diagnostics",
       "body": "What is left of SW-8431.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8438,
+      "title": "Paper: what a proof about a service is made of, and what the library could take off the author: 566 lines of rules for a service of 299",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From the sixth trial. Count the lines by what they do, in its Rules.sw, the workshop, the stockroom and library-loans; find the few library changes that remove the most; try each by hand on one real handler and compare before and after.\n\nModel result: Opus, worked, 39 min (est. 60). docs/reviews/SW-8438-service-proofs.md. Theatre rules 566 to 396 lines with the same theorems (measured); a flat let-else walk, eight laws, rules the tables declare. Decision for Matt when it comes up: a name for what a let-else learned.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "d97821f65c"
+      ]
+    },
+    {
+      "id": 8439,
+      "title": "Seventh trial, for breadth: a service that uses what the first six didn't (sign-in, paging, partial updates, text search, optional and nested data, many to many)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 25 Dec 2026: iterate on improving the microservice and database library. The first six trials were small shapes with hard proofs; this one looks for what the library can't do or says badly.\n\nModel result: Opus, worked, 65 min with 25 of them in one stalled check (est. 75). All nine steps on PostgreSQL after 10 min, proofs after 36. docs/reviews/seventh-database-trial.md. Tickets SW-8449 to 8456; a law for a saved row's own references goes to SW-8443.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "371ae254e6"
+      ]
+    },
+    {
+      "id": 8440,
+      "title": "A row rule that reads the number the database makes is refused early when it fails for both the least and the greatest number: judge it only once the number is known",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8441,
+      "title": "schema could suggest a .withCheck line, by name, for each check it finds in the database",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8279.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8442,
+      "title": "Sql.transaction whose body has an ability it doesn't allow: the error says _db is 'not worked out', not that only Sql, Fail and Throw are allowed",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8279's working friction.\n\nModel result: Opus, worked, 22 min for four tickets (est. 60). In batch 67. SW-8469 is a message only: a default on an implicit parameter is a parse error by design, and a silent Empty could give a theorem that doesn't match its route. Owed by the batch: server and lsp tests (the editor's import fix changed).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "1d1abbc986"
+      ]
+    },
+    {
+      "id": 8443,
+      "title": "Std laws that shorten a service's proofs: a found row, a loop of adds, counts; then rules the tables declare; and the guide's flat walk",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8438-service-proofs.md, A, B and C; draft laws beside it.\n\nModel result: Opus, worked, 60 min (est. 75). In batch 67. Desk trial 318 -> 288 counted lines (std's existing laws gave 20 of the 30); trial 7's Rule.sw 334 -> 273, but 38.9 s of elaboration against 30.5 s. Left out: addNew and three others that didn't pay; one law for every kind of write (4.8 s a write). Provisional names: Enforced, Keeps, Linked. Owed by the batch: prelude and example hashes, first snapshot of sql-enforced.sw, guide and doc-comment tests.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "674c98e6bc",
+        "41247db0bf",
+        "3c097a87f1",
+        "af6d3b7336"
+      ]
+    },
+    {
+      "id": 8444,
+      "title": "The checker panics, E-INTERNAL 'variable at level 31 read back with 25 in scope', on a let of a law's result with no type",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8438. Reproduces every time: check Theatre.Rules in scratchpad lane-proofs/crash/repro with the library lane-proofs/std. crates/core/src/value.rs:6771. Giving let isNew := addNew .id saved its type avoids it.\n\nModel result: Opus, worked, 41 min (est. 45). In batch 66. Only messages could be wrong through the crash's cause; the second fault (a rewrite rule's _ from a resumed lambda) stopped with another E-INTERNAL, no wrong term found. The batch's checks owe the prelude and projects hashes.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "e7aa1e1f01"
+      ]
+    },
+    {
+      "id": 8445,
+      "title": "arithmetic reads what let-else learned, as auto does",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8438.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8446,
+      "title": "auto takes 0.5 to 1.8 s to find each fact a let-else learned in a long handler",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8438: theatre's ordered takes 5.3 s flat, 2.0 s with named matches. About speed: Matt's call.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8447,
+      "title": "A namespace that needs a library file that doesn't parse shows only the library's error, not its own other mistakes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8432.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8448,
+      "title": "search with a dot call in the pattern, (?xs.filter ?p), gives E-CANNOT-INFER, and only after 2 minutes of checking the library: check the query first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8429.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8449,
+      "title": "PATCH: a JSON field that tells null from left out; and a default that doesn't read back as itself loses data silently (Keep becomes Clear)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 1. A type such as Json.Patch a (left out, null, a value), with .on to apply it to a record's field. And the cause of the silent loss: a field's default is kept as the JSON it is written as, and read back.\n\nModel result: Opus, worked, 28 min (est. 60). In batch 67. My provisional calls for Matt: the names Json.Patch, Json.Replace, LeftOut, Null, Value, .on; two types, so that the type says which fields can't be cleared. Owed by the batch: hashes, reject examples, wasm, whether Json/Codec.sw's three lint warnings are new.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "f26b71c251",
+        "8cddb8b38e"
+      ]
+    },
+    {
+      "id": 8450,
+      "title": "Database tests a service needs: the text contains or starts with this (also ignoring case), and is one of these values",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, findings 2, 3, 4. Today: raw strpos in a hand-made Sql.Test that nothing compares with its model; chains of or for in (...).\n\nModel result: Opus, worked, 42 min (est. 75). In batch 67. Provisional names: Sql.contains, startsWith, containsIgnoringCase, startsWithIgnoringCase, isIgnoringCase, isIn. 3,553 comparisons with PostgreSQL 18.7 and 2,683 with 17.11, no difference; a fault put into array quoting was missed at first, cases were added and it is now caught. Not proved: that sending only the needed letters equals folding the whole text.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "61f72e7acf",
+        "04dfe5deed",
+        "6b3a1854a2"
+      ]
+    },
+    {
+      "id": 8451,
+      "title": "A path or query with six parameters is a five-deep left-nested tuple, written three times: let a path carry a record",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 5. As Sql.Shape.of ... |> .column gives a row.\n\nModel result: Opus, worked, 11 min (est. 45). In batch 67. Provisional names: Path.of, .with, .path, as Sql.Shape has them.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "60d4eba04e"
+      ]
+    },
+    {
+      "id": 8452,
+      "title": "Signing in: a section in the guide (make a token, keep its hash, look it up, 401), a way to say which routes are open, www-authenticate on a 401, and the split-transaction lint on the look-up",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 6 and documentation 2.\n\nTake along, from SW-8456: chapter 13's desk.sw compares its key with ==, where Crypto.sameBytes is right; Http.Test.Served.statuses gives '100 Continue' for a caller who asked first and should skip it.\n\nModel result: Opus, worked, 21 min (est. 70). In batch 67. The lint was right about the trial: its transaction wrote on the strength of a person read outside it; the look-up belongs inside. Provisional names: bearer, notSignedIn.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "654d099f09",
+        "e9368ab257",
+        "f70b4e767d",
+        "7f69ec3a89"
+      ]
+    },
+    {
+      "id": 8453,
+      "title": "A group carries one total: several totals in one query, and the first row of each group in an order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 8.\n\nQueued on Overmind 25 Dec 20:07, after SW-8468; takes SW-8475 with it. Est. 60 min.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8454,
+      "title": "A closed set of words (a role) as plain JSON and as a column, written once",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 7. Without a new mark if possible: a mark is Matt's call.\n\nModel result: Opus, worked, 18 min (est. 45). In batch 67. Spelling.of (a function from value to word) over a list of pairs: a constructor left out is then the ordinary missing case. No mark; one (@[json.words]) could generate the same Spelling later. Sql.Unread.words now shows an unknown word (shortened), the one exception to never showing a value. Provisional names.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "37cfdd39bd",
+        "a9280debbb"
+      ]
+    },
+    {
+      "id": 8455,
+      "title": "A misspelt JSON field or query parameter is ignored: PATCH {emial: null} answers 200 and raises the version",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, finding 10. Skipping unknown fields was by design (deriving-from-shape.md); at least a way to ask for a 400.\n\nD4236 on the decisions page (rec: refuse them in requests). Not to be built before Matt's answer.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8456,
+      "title": "HTTP small things: curl's Expect: 100-continue over 1 MiB gets 417; ?q= with nothing is a 400; refusals before the handler (413, 417, a bad address) never reach the log",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Seventh trial, findings 9 and 10.\n\nModel result: Opus, worked, 14 min (est. 60). In batch 66. Real curl: 1.7 MB 200, 9 MB 413 with nothing sent.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "7f4efbf74c",
+        "f35b30c4f4",
+        "9771fa5252",
+        "1b2fb15f2e"
+      ]
+    },
+    {
+      "id": 8457,
+      "title": "byComputing failures (E-REFL) print both records whole: name the field that differs, as SW-8425's note does",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8425.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8458,
+      "title": "The counterexample search doesn't take an element from a partly known list (x ∈ a :: f xs) or from a membership inside another hypothesis (x ∈ xs ∧ p x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8424.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8459,
+      "title": "Decide 404, 405 and perhaps 401 from a request's head, before 100 Continue, so that a refused upload isn't sent; and let unread name the method and path when the head was readable",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8456.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8460,
+      "title": "A _ in a let's lambda used as a rewrite rule is refused (E-UNSOLVED), while the same lemma written in the rule works: it could become a premise about the argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8444 (examples/reject/rewrite-let-waiting-hole.sw).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8461,
+      "title": "written_expected as a field of Ctx, so that it follows every context by construction",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8444. Contexts made by from_parts would lose a note in some messages.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8462,
+      "title": "The goal's next step named as the source has it where no later match does: a write is shown as (match Sql.Table.setRefusal … with …), not (finish id).apply shop",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8423.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8463,
+      "title": "OpenAPI: a Json.Replace field is said to allow null, though it is refused, and a patch field's schema is one anyOf inside another",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8449. A shape can't say 'may be left out but not null'.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8464,
+      "title": "E-MARK-FIELD says that a default 'is worked out from name' where it only has a record field labelled name, as in [{ name = \"bin\" }]",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8449: a default refused for no reason.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "659b40614f"
+      ]
+    },
+    {
+      "id": 8465,
+      "title": "Option (Option T) := None in a marked type is written as null or [x], and without the default as null or x: say so or make them agree",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8449 and the seventh trial.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8466,
+      "title": "A hole or column forgotten in Path.of or Sql.Shape.of is reported by the name of the function's last parameter, not of the missing one",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8451: leaving out part reports skip. Also: two fields swapped is refused with 'write a decision procedure', which doesn't help; a library's own words there (see SW-8267) would.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8467,
+      "title": "A law through Entropy: Entropy.given (a handler that answers from any source) and Sql.keepsWithEntropy, as KeepsWithClock.sw has the clock",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8468,
+      "title": "A proof with match ran: on a handler that calls Crypto.sha256Hex ends in E-RESOURCE (over 2,000,000 parts): Crypto's functions should stay folded there",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8452: every handler that signs a caller in has one.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8469,
+      "title": "Sql.outcome on a handler that never refuses gives E-UNSOLVED for r; the author must write [r := ApiError]",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8452.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "030480fca3"
+      ]
+    },
+    {
+      "id": 8470,
+      "title": "Chapter 13's desk answers 401 without www-authenticate, which RFC 9110 requires: a 403 may be right, as it has a header of its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8452.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8471,
+      "title": "The OpenAPI description could say which routes need a token",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8452; not looked into.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8472,
+      "title": "Trial 7's Rule.sw no longer checks: its proof matches on Sql.Made.refusal, which has a case more since SW-8279",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8473,
+      "title": "The unifier doesn't solve ?c.holds r against c.holds r under a filter's lambda, so linesKeep.delete must be told its column and test, and the error can blame the wrong argument",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8443. To reproduce: state Sql.Table.Keeps.delete with an implicit condition.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8474,
+      "title": "The hint 'import just it with import Book.Rule (Db.Homed)' gives E-PARSE when followed",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8443: a hint that is refused.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": [
+        "ac35bb89d9"
+      ]
+    },
+    {
+      "id": 8475,
+      "title": ".having can't test a text total such as the least name: no Sql.Extremal instance for Text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8450. Goes with SW-8453 (several totals per group).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8476,
+      "title": "A search ignoring accents: jose finds José",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8450: the next thing an address book asks for.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8477,
+      "title": "Prove that Sql.foldedFor's translate of only the needed letters decides the same as folding the whole text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8450: argued in docs/proposals/sql-library.md and compared on PostgreSQL.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8478,
+      "title": "schema --check gives 'a migration was added or changed' as the only reason a file differs; a newer library can be one too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Seen by Overmind checking batch 66 (SW-8409, SW-8427).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8479,
+      "title": "Json.Key from a Spelling, for a Map Role …",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8454.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8480,
+      "title": "Sql.Schema.wordsOf: read a varchar column's check, and words with a quotation mark or a comma in them; today they are skipped without a message",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8454.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8481,
+      "title": "The @[json] and @[sql] field errors (E-MARK-FIELD) could mention Spelling when the type's constructors have no fields",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8454: otherwise an author learns of Spelling only from the guide.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8482,
+      "title": "Import a capitalised name added to a type by itself: import Book.Rule (Db.Homed)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8474. New syntax, both formatters: Matt's call when scheduled (rec: yes, low priority). Today only (..) brings a proposition such as Db.Homed.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8483,
+      "title": "call_param_types counts a parameter with a default as taking the first argument, so an argument may be judged run or passed by the wrong parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8442; not reproduced. The error path was fixed (call_param_types_at); this one could change what is accepted, so reproduce first.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8484,
+      "title": "The cli's tools tests check the library from cold each (--no-cache or a new folder): give those that don't test the cache or the library the shared one, as lsp.rs has it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Found by Overmind on batch 66, 25 Dec: audit, check_early, guide, test_json, test_failures use --no-cache; dev_term and check_fix a new folder each; codes::entry_examples_check and std_dir a cache for each test. Driver's elaboration tests share one: the first two of them wait on each other and hit nextest's 600 s (over 600 s cold, 13-20 s warm). STITCHWORT_TIER=all runs the examples without the cache (28 min, no result): broad has every example with it.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
