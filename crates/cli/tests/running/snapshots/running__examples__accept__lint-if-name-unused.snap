@@ -2,30 +2,39 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
-   ╭─[ accept/lint-if-name-unused.sw:7:34 ]
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: the branches don't mention it
+   ╭─[ accept/lint-if-name-unused.sw:8:34 ]
    │
- 7 │ def larger (a b: Nat): Nat := if h: a < b then b else a
+ 8 │ def larger (a b: Nat): Nat := if h: a < b then b else a
    │                                  ─┬  
    │                                   ╰── `h` isn't mentioned in either branch
    │ 
-   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+   │ Note: the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`
 ───╯
-[L-IF-NAME-UNUSED] Hint: drop the name `over`: nothing uses it
-   ╭─[ accept/lint-if-name-unused.sw:9:37 ]
-   │
- 9 │ def clamp (n limit: Nat): Nat := if over: limit < n then limit else n
-   │                                     ──┬──  
-   │                                       ╰──── `over` isn't mentioned in either branch
-   │ 
-   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `over:`
-───╯
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
-    ╭─[ accept/lint-if-name-unused.sw:14:6 ]
+[L-IF-NAME-UNUSED] Hint: drop the name `over`: the branches don't mention it
+    ╭─[ accept/lint-if-name-unused.sw:10:37 ]
     │
- 14 │   if h: n = 0 then Inl arithmetic
+ 10 │ def clamp (n limit: Nat): Nat := if over: limit < n then limit else n
+    │                                     ──┬──  
+    │                                       ╰──── `over` isn't mentioned in either branch
+    │ 
+    │ Note: the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `over:`
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: the branches don't mention it
+    ╭─[ accept/lint-if-name-unused.sw:15:6 ]
+    │
+ 15 │   if h: n = 0 then Inl arithmetic
     │      ─┬  
     │       ╰── `h` isn't mentioned in either branch
     │ 
-    │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+    │ Note: the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`
+────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: the branches don't mention it
+    ╭─[ accept/lint-if-name-unused.sw:18:86 ]
+    │
+ 18 │ theorem eitherWay ∀ (p: Prop) (n: Nat) (zero: n = 0 → p) (other: n ≠ 0 → p): p := if h: n = 0 then byFacts else byFacts
+    │                                                                                      ─┬  
+    │                                                                                       ╰── `h` isn't mentioned in either branch
+    │ 
+    │ Note: the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`
 ────╯
