@@ -208,6 +208,31 @@ impl Session {
     }
 }
 
+/// While an `import` is typed, the names it may be about to bring aren't
+/// errors; once it parses, the ones it didn't bring are.
+#[test]
+fn an_import_being_typed_is_the_one_error() {
+    big_stack(|| {
+        let with = |import: &str| {
+            format!(
+                "namespace Demo\nimport Std (List)\n{import}\n\n\
+                 def f (m: Map Nat Nat): Nat := 0\n\ndef g (m: Mapp Nat): Nat := 0\n"
+            )
+        };
+        let codes = |s: &Session| -> Vec<String> {
+            (errors(s).iter())
+                .map(|d| d["code"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let mut s = Session::open(&with("import Std (M"));
+        assert_eq!(codes(&s), ["E-PARSE"], "{:?}", s.diagnostics);
+        s.change(2, &with("import Std (Map, )"));
+        assert_eq!(codes(&s), ["E-PARSE"], "{:?}", s.diagnostics);
+        s.change(3, &with("import Std (Map)"));
+        assert_eq!(codes(&s), ["E-UNKNOWN-NAME"], "{:?}", s.diagnostics);
+    });
+}
+
 #[test]
 fn an_unknown_name_gets_a_quick_fix_that_adds_its_import() {
     big_stack(|| {
