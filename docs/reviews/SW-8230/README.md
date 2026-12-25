@@ -11,7 +11,7 @@ nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/SW-8230/taken.sh
 | `taken.sh` | For each way PostgreSQL gives an insert no row: does the service start, and is the insert `Taken`? The program is `../sql-over-postgres/taken.sw` | [before](taken-before.txt), [after](taken-after.txt) |
 | `constraints.sh` | The service `desk/` beside a check, a check it doesn't know and an exclusion constraint | [before](constraints-before.txt), [after](constraints-after.txt) |
 | `gap.sh` | Inserts of a key that another connection takes and gives back as fast as it can | below |
-| `ahead.sh` | SW-8232: an old copy of the service after each migration of `changes/`, as it connects again and as another starts | [before](ahead-before.txt) (four of them), [after](ahead-after.txt) |
+| `ahead.sh` | SW-8232: an old copy of the service after each migration of `changes/`, as it connects again and as another starts | [before](ahead-before.txt) (four of them), [after](ahead-after.txt); since SW-8277 it goes on beside 11 and 12 too, with a note |
 
 `gap.sh` is about the moment between an insert that gave no row and the question whether a row shares its key. If the row in the way goes in that moment, the insert must not be told as refused by a hidden rule. 2,000 inserts each, one run before and three after, the third on the tree of batch 55:
 

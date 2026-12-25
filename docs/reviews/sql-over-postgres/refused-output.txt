@@ -34,15 +34,22 @@ a unique bike, declared:
   PostgreSQL: Taken "jobs"; the model: Taken "jobs"
 a unique index that takes RED for red:
   refused to start: stop: jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves
+  refused to start:   make the index again with a deterministic collation (`collate "C"`)
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"])
 the same, accepted by name:
   note: accepted: jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
 a unique bike that includes the owner, declared as a key of both:
   refused to start: stop: jobs: the schema says (bike, owner) is unique, and the database doesn't keep it so: a second row the model refuses would be saved
+  refused to start:   if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again
   refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
+  refused to start:   if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again, and give the table value `.withUnique`
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the schema says (bike, owner) is unique, and the database doesn't keep it so: a second row the model refuses would be saved", "jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused"])
 a unique bike the program doesn't declare, its tables not given:
   note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
   note: the schema names no migrations: whether all have run was not checked

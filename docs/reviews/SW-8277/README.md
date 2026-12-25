@@ -22,4 +22,4 @@ Printed [before](beside-before.txt) and [after](beside-after.txt), on PostgreSQL
 
 The start learns whether a domain takes null without an insert: `pg_input_is_valid('{NULL}', TYPE[])`, which PostgreSQL has had since 16. On 15 the note says that the insert fails *if* the check refuses null.
 
-The cost is one catalogue query more in the same write, at the end of both files. The third question, about a domain, is sent only when there is such a column.
+The cost is one catalogue query more in the same write. The figures at the end of both files were taken on a machine busy with other builds, so they swing: the query alone took 6 to 16 ms beside 15 to 25 ms for the other nine on this small database, and 13 to 34 ms beside 1.6 to 2.8 s with 300 tables. The third question, about a domain, is sent only when there is such a column.

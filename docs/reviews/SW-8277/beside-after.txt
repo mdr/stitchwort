@@ -1,0 +1,368 @@
+PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by clang version 21.1.8, 64-bit
+wrote desk/src/Desk/Schema.sw: 1 table
+
+== reference: create table notes (id bigint primary key, booking bigint references bookings (id))
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into notes values (1, 1), (2, 2)
+the service listens; on standard error:
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+  log: 500 DELETE /bookings/1: the database refused a statement: error 23503 (notes_booking_fkey)
+notes: (1,1) (2,2)
+
+== cascade: create table notes (id bigint primary key, booking bigint references bookings (id) on delete cascade)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into notes values (1, 1), (2, 2)
+the service listens; on standard error:
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row deletes the row of notes too, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+notes: (2,2)
+
+== set_null: create table notes (id bigint primary key, booking bigint references bookings (id) on delete set null)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into notes values (1, 1), (2, 2)
+the service listens; on standard error:
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row sets the column in the row of notes to null, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+notes: (2,2) (1,)
+
+== other_schema: create schema audit; create table audit.notes (id bigint primary key, booking bigint references bookings (id))
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into audit.notes values (1, 1)
+the service listens; on standard error:
+  the database: audit.notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of audit.notes points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+  log: 500 DELETE /bookings/1: the database refused a statement: error 23503 (notes_booking_fkey)
+
+== child: create table bookings_old () inherits (bookings)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into bookings_old values (9, 90, 100), (1, 11, 21)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings_old inherits from bookings
+    a read of bookings gives the rows of bookings_old too, a write to bookings changes and deletes them, and one key can be in both: the model has none of this. `alter table bookings_old no inherit bookings`, as a migration if one made the child, parts them, and keeps both tables and their rows
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings_old inherits from bookings"])
+-- the same, accepted: bookings_old inherits from bookings
+the service listens; on standard error:
+  the database: accepted: bookings_old inherits from bookings
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","1: 11 to 21","2: 30 to 40","9: 90 to 100"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 11 to 21","1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 90 to 100","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== child_empty: create table bookings_old () inherits (bookings)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings_old inherits from bookings
+    a read of bookings gives the rows of bookings_old too, a write to bookings changes and deletes them, and one key can be in both: the model has none of this. `alter table bookings_old no inherit bookings`, as a migration if one made the child, parts them, and keeps both tables and their rows
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings_old inherits from bookings"])
+
+== child_parted: create table bookings_old () inherits (bookings)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into bookings_old values (9, 90, 100); alter table bookings_old no inherit bookings
+the service listens; on standard error:
+  the database: bookings_old is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== partitioned: drop table bookings; create table bookings (id bigint primary key, starts bigint not null, ends bigint not null) partition by range (id); create table bookings_low partition of bookings for values from (0) to (5); create table bookings_high partition of bookings for values from (5) to (100)
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); insert into bookings values (9, 90, 100)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings is in the database, but not as a plain table
+    a view, a foreign table or a partitioned one is not looked into, so nothing here says whether its columns and keys are the schema's. Make it a plain table; or look yourself, and accept this line
+  note: bookings_high is in the database and not in the schema: the library never touches it
+  note: bookings_low is in the database and not in the schema: the library never touches it
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings is in the database, but not as a plain table"])
+-- the same, accepted: bookings is in the database, but not as a plain table
+the service listens; on standard error:
+  the database: accepted: bookings is in the database, but not as a plain table
+  the database: bookings_high is in the database and not in the schema: the library never touches it
+  the database: bookings_low is in the database and not in the schema: the library never touches it
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","9: 90 to 100"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> {"code":"clash","message":"Taken \"bookings\""} 409
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 90 to 100"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== generated_stored: alter table bookings add seconds integer generated always as ((ends - starts) * 60) stored
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service listens; on standard error:
+  the database: bookings.seconds is generated by the database, and is not in the schema: a write of a row its expression fails for, or gives null where the column takes none, fails (a 500) and saves nothing
+  the database: bookings.seconds is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60"] 200
+  log: 500 POST /bookings: the database refused a statement: error 22003
+
+== generated_virtual: alter table bookings add seconds integer generated always as ((ends - starts) * 60) virtual
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service listens; on standard error:
+  the database: bookings.seconds is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== generated_virtual_not_null: alter table bookings add seconds integer generated always as (nullif((ends - starts) * 60, 600)) virtual not null
+   then: insert into bookings values (1, 10, 21), (2, 30, 41)
+the service listens; on standard error:
+  the database: bookings.seconds is generated by the database, and is not in the schema: a write of a row its expression fails for, or gives null where the column takes none, fails (a 500) and saves nothing
+  the database: bookings.seconds is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 21","2: 30 to 41"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 21","2: 30 to 41","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 41"] 200
+  log: 500 POST /bookings: the database refused a statement: error 22003
+  log: 500 POST /bookings: the database refused a statement: error 23502
+
+== domain_plain: create domain short as text check (length(value) < 5); alter table bookings add label short
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service listens; on standard error:
+  the database: bookings.label is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== domain_no_null: create domain given as text check (value is not null); alter table bookings add label given
+   then: insert into bookings values (1, 10, 20, 'a'), (2, 30, 40, 'b')
+the service listens; on standard error:
+  the database: bookings.label is of the domain given, and is not in the schema: a check of the domain's refuses null, so every insert of this copy will fail (a 500), and save nothing, until the column has a default that passes the check
+  the database: bookings.label is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":9,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514 (given_check)
+
+== domain_not_null: create domain needed as text not null; alter table bookings add label needed
+   then: insert into bookings values (1, 10, 20, 'a')
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.label is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+    give the column a default, or let it be null
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings.label is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused"])
+
+== domain_default: create domain filled as text default 'toolong' check (length(value) < 5); alter table bookings add label filled default null
+   then: insert into bookings values (1, 10, 20), (2, 30, 40); alter table bookings alter label drop default
+the service listens; on standard error:
+  the database: bookings.label is of the domain filled, and is not in the schema: an insert gives it its default, and if a check of the domain's refuses that, every insert of this copy fails (a 500) and saves nothing. Try one in a transaction you take back; if it fails, give the column a default that passes the check
+  the database: bookings.label is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":9,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40"] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514 (filled_check)
+
+== domain_known: create domain hour as bigint check (value < 48); alter table bookings alter ends type hour
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends is hour in the database, a type the library can't read as the schema's bigint
+    `alter table bookings alter column ends type bigint`
+  note: bookings: the database's CHECK ((starts < (ends)::bigint)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings.ends is hour in the database, a type the library can't read as the schema's bigint"])
+
+== trigger_and_rule: create function shout() returns trigger language plpgsql as 'begin return new; end'; create trigger shout before insert on bookings for each row execute function shout(); create rule quiet as on delete to bookings do instead nothing
+   then: insert into bookings values (1, 10, 20), (2, 30, 40)
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the trigger shout
+    the model doesn't know what it does: a trigger can refuse a write, change or drop the row, or write other rows. Either do its work in the program and drop it; or, if it only writes tables the program doesn't know (an audit, say), accept this line by name (`accepted`)
+  stop: bookings: the rule quiet
+    a rule puts other statements in the place of the library's: a write said to be saved may have done something else, or nothing. Do its work in the program, and `drop rule quiet on bookings`
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the trigger shout", "bookings: the rule quiet"])
+-- the same, accepted: bookings: the trigger shout
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the rule quiet
+    a rule puts other statements in the place of the library's: a write said to be saved may have done something else, or nothing. Do its work in the program, and `drop rule quiet on bookings`
+  note: accepted: bookings: the trigger shout
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the trigger shout", "bookings: the rule quiet"])
+
+== the same as migrations of the program's own
+
+-- child: create table bookings_old () inherits (bookings)
+wrote desk/src/Desk/Schema.sw: 2 tables
+0001_bookings.sql: run and recorded, in one transaction
+0002_more.sql: run and recorded, in one transaction
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings_old inherits from bookings
+    a read of bookings gives the rows of bookings_old too, a write to bookings changes and deletes them, and one key can be in both: the model has none of this. `alter table bookings_old no inherit bookings`, as a migration if one made the child, parts them, and keeps both tables and their rows
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends)); bookings_old CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings_old inherits from bookings"])
+-- the same, accepted: bookings_old inherits from bookings
+the service listens; on standard error:
+  the database: the schema's table bookings_old is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's: a renamed column of it is only found by the first request that uses it
+  the database: accepted: bookings_old inherits from bookings
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends)); bookings_old CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","9: 90 to 100"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> "saved" 200
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2","9: 90 to 100"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+-- generated: alter table bookings add seconds integer generated always as ((ends - starts) * 60) stored
+not in the schema file's data: bookings.seconds is integer, read as bigint: what integer holds less than bigint is not in the schema
+wrote desk/src/Desk/Schema.sw: 1 table
+0001_bookings.sql: run and recorded, in one transaction
+0002_more.sql: run and recorded, in one transaction
+the service stopped:
+  error: the program's tables are not what the schema says:
+  stop: the schema's column bookings.seconds is not among the table's columns
+    change the table value to say what the schema says, or the schema by a migration
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["the schema's column bookings.seconds is not among the table's columns"])
+
+-- domain: create domain given as text check (value is not null); alter table bookings add label given
+not in the schema file's data: bookings.label is given, a type the library has no kind for: the column is left out
+wrote desk/src/Desk/Schema.sw: 1 table
+0001_bookings.sql: run and recorded, in one transaction
+0002_more.sql: run and recorded, in one transaction
+the service listens; on standard error:
+  the database: bookings.label is of the domain given, and is not in the schema: a check of the domain's refuses null, so every insert of this copy will fail (a 500), and save nothing, until the column has a default that passes the check
+  the database: bookings.label is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["1: 10 to 20"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":9,"starts":1,"ends":2} -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> [] 200
+  log: 500 POST /bookings: the database refused a statement: error 23514 (given_check)
+
+== a program of before 0002, beside a database that has it (o_child)
+wrote desk/src/Desk/Schema.sw: 1 table
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings_old inherits from bookings
+    a read of bookings gives the rows of bookings_old too, a write to bookings changes and deletes them, and one key can be in both: the model has none of this. `alter table bookings_old no inherit bookings`, as a migration if one made the child, parts them, and keeps both tables and their rows
+  stop: the database is ahead of this program: 0002_more.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings_old inherits from bookings", "the database is ahead of this program: 0002_more.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)"])
+-- the same, accepted: bookings_old inherits from bookings
+the service listens; on standard error:
+  the database: accepted: bookings_old inherits from bookings
+  the database: the database is ahead of this program: 0002_more.sql has been run on it, and this program goes on beside what it changed
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":4,"starts":1,"ends":99999999} -> {"code":"clash","message":"Taken \"bookings\""} 409
+POST /bookings {"id":9,"starts":1,"ends":2} -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999","9: 1 to 2"] 200
+DELETE /bookings/1  -> "saved" 200
+DELETE /bookings/9  -> "saved" 200
+GET /bookings  -> ["2: 30 to 40","3: 50 to 60","4: 1 to 99999999"] 200
+
+== cost
+small nine: latency average = 14.913 ms
+small one: latency average = 5.957 ms
+small ten: latency average = 19.367 ms
+small nine: latency average = 25.271 ms
+small one: latency average = 15.618 ms
+small ten: latency average = 47.829 ms
+300-tables nine: latency average = 2836.635 ms
+300-tables one: latency average = 12.539 ms
+300-tables ten: latency average = 1779.155 ms
+300-tables nine: latency average = 1641.863 ms
+300-tables one: latency average = 33.722 ms
+300-tables ten: latency average = 2227.238 ms
+all done

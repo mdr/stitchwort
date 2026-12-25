@@ -26,3 +26,5 @@ the service stopped:
   stop: bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)
     the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing
   note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)"])
