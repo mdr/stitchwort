@@ -1926,9 +1926,7 @@ mod tests {
         assert_eq!(b.exhausted(), None);
     }
 
-    /// An attempt that reaches the operation's stack floor ends the
-    /// operation too: it has no answer, not the one "no" would give. One
-    /// that runs out of its own steps is just "no".
+    /// Out of steps, it stays out.
     #[test]
     fn an_operation_goes_on_after_frames_only() {
         let b = Budget::default();
@@ -1948,6 +1946,9 @@ mod tests {
         b.restore(saved);
     }
 
+    /// An attempt that reaches the operation's stack floor ends the
+    /// operation too: it has no answer, not the one "no" would give. One
+    /// that runs out of its own steps is just "no".
     #[test]
     fn an_attempt_out_of_stack_ends_its_operation() {
         let b = Budget::default();
