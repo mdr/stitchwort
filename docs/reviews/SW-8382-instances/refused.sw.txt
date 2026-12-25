@@ -1,0 +1,20 @@
+-- What the laws refuse: each of these is an error, and that is the point.
+import Std (Bool, DecEq, Decidable, IO, Int, List, Nat, Option, Sql, Text)
+import Std.Sql.Kind (IntegerKind)
+
+type Id = new Nat
+
+--| `DecEq` decides `=` itself: no equality of the program's own fits.
+instance Id.eq: DecEq Id := { decide = x y => Decidable.yes byComputing }
+
+--| Written as one more, and read as it is.
+instance Id.stored: Sql.Stored Id := Sql.Stored.through (id => id.value + 1) Id (id => byComputing)
+
+@[sql]
+type Pair = { a: Nat, b: Nat }
+
+type Shop = { pairs: List Pair }
+
+--| Two columns the wrong way round.
+def pairs: Sql.Table Shop Pair :=
+  Sql.table .pairs (key := .a) [columns := Sql.Shape.of (a b => { a, b }) |> .with .b |> .with .a |> .columns]
