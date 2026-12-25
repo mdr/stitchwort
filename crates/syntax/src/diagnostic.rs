@@ -41,6 +41,8 @@ pub enum Kind {
     /// go on (a derive notes it, `findable` re-raises it), so it must not
     /// count as [`Diagnostic::is_resource`] or fatal to `undo`.
     InstanceBudget,
+    /// A `cases` ran out of its cases or steps.
+    CasesBudget,
     /// A `match` refused because one scrutinee is a part of another, or
     /// its type mentions another: the `match` may check without a
     /// scrutinee that is only carried along (SW-7730).
@@ -741,6 +743,11 @@ impl Diagnostic {
         Self::error("E-INSTANCE-BUDGET", message).with_kind(Kind::InstanceBudget)
     }
 
+    /// An `E-CASES-BUDGET` error ([`Kind::CasesBudget`]).
+    pub fn cases_budget(message: impl Into<String>) -> Self {
+        Self::error("E-CASES-BUDGET", message).with_kind(Kind::CasesBudget)
+    }
+
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
         Diagnostic::from(DiagnosticData {
             severity,
@@ -845,6 +852,11 @@ mod tests {
                 Diagnostic::instance_budget("m"),
                 "E-INSTANCE-BUDGET",
                 Kind::InstanceBudget,
+            ),
+            (
+                Diagnostic::cases_budget("m"),
+                "E-CASES-BUDGET",
+                Kind::CasesBudget,
             ),
         ];
         for (d, code, kind) in made {

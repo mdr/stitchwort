@@ -1224,6 +1224,28 @@ fn a_cases_that_failed_is_not_searched_again_for_the_same_goal() {
     );
 }
 
+/// A `cases` whose last try runs out of steps reports what the tries before
+/// it met, which says what is wrong with the proof (SW-8324).
+#[test]
+fn a_cases_whose_last_try_runs_out_reports_the_error_before_it() {
+    let source = "\
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g 24000 + x
+
+def hidden (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat): Nat := run (x => long g x)
+
+theorem casesNot (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (h: [f: Nat -> Nat] -> run f = 0)
+    (b: Bool) (q: Nat -> Bool -> Prop) (k: ∀ (b: Bool) => q 1 b): q (hidden run g) b :=
+  cases then (rewrite h then k _)
+";
+    let errors = Session::new().load("casesNot.sw", source).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_ne!(errors[0].code, "E-CASES-BUDGET", "{errors:?}");
+}
+
 /// The errors a check has found are there for the host before it ends, to
 /// print if it is stopped (SW-8137): here, at a note that a later
 /// declaration is taking long, the error of the one before it, and the

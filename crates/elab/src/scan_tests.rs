@@ -29,6 +29,7 @@ const KIND_CODES: &[&str] = &[
     "E-REWRITE-PREMISE",
     "E-REWRITE-BUDGET",
     "E-INSTANCE-BUDGET",
+    "E-CASES-BUDGET",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -260,6 +261,13 @@ const ALLOWED: &[Allowed] = &[
         needle: "if e.code == \"E-AUTO-NONE\"",
         count: 1,
         reason: "E-AUTO-NONE only: Kind::NoInstance also covers E-INSTANCE-NONE",
+    },
+    Allowed {
+        file: "crates/elab/src/lift.rs",
+        rule: Rule::Code,
+        needle: "",
+        count: 1,
+        reason: "offers `match reify` for a `cases` that failed; shaping note keyed on public code (§2.2)",
     },
     // ---- Message/label/note text reads: shaping, de-duplication, rewording ----
     Allowed {
