@@ -87,6 +87,68 @@ fn a_std_from_another_version_says_where_it_was_read_and_what_to_do() {
     }
 }
 
+/// A library without a lemma that `arithmetic`'s proofs apply is refused as
+/// the run starts, once and with the lemma named, where a program's
+/// `arithmetic` was blamed with E-ARITHMETIC-INTERNAL (SW-8390). With the
+/// lemma in a file that doesn't parse, that file's own error is shown.
+#[test]
+fn a_std_without_a_lemma_of_arithmetic_is_refused_at_the_start() {
+    let scratch = scratch_dir("std-lacks-lemma");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let program = scratch.join("small.sw");
+    std::fs::write(
+        &program,
+        "import Std (Nat)\n\ntheorem small ∀ (a b: Nat) (less: a < b): a + 1 <= b := arithmetic\n",
+    )
+    .unwrap();
+    let check = || {
+        let output = stitchwort_with_std_dir(
+            &std.display().to_string(),
+            &["check", &program.display().to_string(), "--no-cache"],
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
+        assert!(!stderr.contains("INTERNAL"), "stderr:\n{stderr}");
+        assert!(!stderr.contains("small.sw"), "stderr:\n{stderr}");
+        stderr
+    };
+    let file = std.join("Nat/Arith.sw");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let lemma = "theorem Nat.divFuelZero ";
+    assert!(source.contains(lemma), "the lemma is in another file now");
+
+    // Renamed there and nowhere else.
+    std::fs::write(&file, source.replace(lemma, "theorem Nat.divFuelNone ")).unwrap();
+    let lacks = check();
+    assert_eq!(lacks.matches("Error:").count(), 1, "stderr:\n{lacks}");
+    for wanted in [
+        "doesn't match this `stitchwort`",
+        "`Std.Nat.divFuelZero`",
+        "unset STITCHWORT_STD_DIR",
+    ] {
+        assert!(lacks.contains(wanted), "{wanted}:\n{lacks}");
+    }
+
+    // Renamed, with a use of the old name left: the library's own error.
+    let used = "\ntheorem Nat.zeroTwice ∀ (n: Nat): Nat.divFuel n n 0 = 0 := Nat.divFuelZero n n\n";
+    let renamed = source.replace(lemma, "theorem Nat.divFuelNone ") + used;
+    std::fs::write(&file, renamed).unwrap();
+    let unfinished = check();
+    for wanted in ["E-UNKNOWN-NAME", "std/Nat/Arith.sw", "divFuelZero"] {
+        assert!(unfinished.contains(wanted), "{wanted}:\n{unfinished}");
+    }
+
+    std::fs::write(&file, source.replace(lemma, "theorem ) Nat.divFuelZero ")).unwrap();
+    let unparsed = check();
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(unparsed.contains("doesn't parse"), "stderr:\n{unparsed}");
+    assert!(unparsed.contains("std/Nat/Arith.sw"), "stderr:\n{unparsed}");
+}
+
 /// `test --std Nat/Iterate.sw` runs the tests declared in that file and no
 /// others, and a target that names no library file fails.
 #[test]

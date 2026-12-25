@@ -4722,15 +4722,13 @@ impl Checker {
     /// library is fixed and the server restarted.
     fn show_std_fault(&mut self, path: &Path, fault: &StartFault) {
         let text = fault.to_string();
-        eprintln!("stitchwort lsp: the standard library's source is broken:\n{text}");
+        eprintln!("stitchwort lsp: the standard library can't be used:\n{text}");
         self.show_error(path, &text);
         if self.std_fault_told.as_deref() != Some(text.as_str()) {
             if let Some(notices) = &self.notices {
                 notices.plain(
                     lsp_types::MessageType::ERROR,
-                    &format!(
-                        "The standard library's source is broken, so nothing is checked:\n{text}"
-                    ),
+                    &format!("The standard library can't be used, so nothing is checked:\n{text}"),
                 );
             }
             self.std_fault_told = Some(text);

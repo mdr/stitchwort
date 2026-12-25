@@ -966,12 +966,7 @@ fn ring_instance(cx: &mut Ctx, generic: &Generic, ty: &Value) -> Result<Option<T
 
 impl Lib {
     fn new(cx: &Ctx, span: Span) -> Result<Lib> {
-        let missing = |key: &str| {
-            internal(
-                span,
-                format!("`{key}` isn't available (the library file that declares it isn't loaded)"),
-            )
-        };
+        let missing = |key: &str| internal(span, crate::library_needs::unavailable(cx, key));
         let def = |key: &str| match cx.e.named(key) {
             Some((Global::Def(id), _)) => Ok(*id),
             _ => Err(missing(key)),
