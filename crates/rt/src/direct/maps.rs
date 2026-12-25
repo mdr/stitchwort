@@ -488,7 +488,10 @@ mod tests {
         Expr::Ctor(t, tag, fields)
     }
 
-    fn look(x: Expr, t: TypeId, arms: Vec<(u32, Vec<(u32, Slot)>, Expr)>) -> Expr {
+    /// A `match` arm: the constructor, the fields it binds and its body.
+    type ArmOf = (u32, Vec<(u32, Slot)>, Expr);
+
+    fn look(x: Expr, t: TypeId, arms: Vec<ArmOf>) -> Expr {
         let arms = arms
             .into_iter()
             .map(|(ctor, fields, body)| Arm { ctor, fields, body })

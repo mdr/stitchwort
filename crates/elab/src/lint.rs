@@ -6578,12 +6578,13 @@ fn if_name_unused_text(name: &str, arithmetic: bool, span: Span) -> Diagnostic {
     } else {
         Diagnostic::hint(
             IF_NAME_UNUSED,
-            format!("drop the name `{name}`: nothing uses it"),
+            format!("drop the name `{name}`: the branches don't mention it"),
         )
         .with_label(span, format!("`{name}` isn't mentioned in either branch"))
         .with_note(format!(
-            "`if cond then … else …` puts the same condition in scope for `arithmetic` and \
-             `auto` unnamed; the quick fix drops `{name}:`"
+            "the name is only for writing it in a branch: what reads the facts in scope \
+             (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … \
+             else …` without one; the quick fix drops `{name}:`"
         ))
     }
 }
