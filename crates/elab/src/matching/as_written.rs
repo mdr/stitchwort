@@ -97,7 +97,7 @@ use crate::check::{Ctx, Result};
 use crate::hidden_copies::{self, Sought};
 use crate::kernel;
 use crate::lift::replace_with;
-use crate::rewrite::{Key, kernel_context, key, mentions_bound, search_budget};
+use crate::rewrite::{Key, UNCONFIRMED_BUDGET, kernel_context, key, mentions_bound, search_budget};
 use crate::trace::case_phase;
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
 
@@ -284,7 +284,7 @@ pub(super) fn first(
         // and the usual test, nothing.
         let mut remaining = budget;
         let tried = g.machine.budget.limited(&mut remaining, || {
-            search(cx, exprs, Some(today), goal, base, skip, reading)
+            search(cx, exprs, Some(today), goal, base, skip, reading, u64::MAX)
         });
         snapshot.restore(cx);
         // Check 2 needs the goal read back unfolded: the caller reads it
@@ -343,7 +343,23 @@ pub(super) fn unconfirmed(
     };
     let mut outcome = Outcome::Nothing;
     for &reading in readings {
-        let tried = attempt(cx, |cx| search(cx, exprs, None, goal, base, skip, reading))?;
+        // Reading the result back unfolded is told to be too large by a part
+        // of the attempt's budget, which something large beside the
+        // scrutinee would otherwise spend whole. As written that is only a
+        // second try, since which copies survive unfolding is known where
+        // the first one ends.
+        let limited = |cx: &mut Ctx, steps: u64| {
+            attempt(cx, |cx| {
+                search(cx, exprs, None, goal, base, skip, reading, steps)
+            })
+        };
+        let tried = match reading {
+            Reading::Folded => match limited(cx, u64::MAX)? {
+                None if written_match => limited(cx, UNCONFIRMED_BUDGET)?,
+                tried => tried,
+            },
+            Reading::OnPath => limited(cx, UNCONFIRMED_BUDGET)?,
+        };
         outcome = match tried {
             Some(Ok(mut written)) => {
                 if complete(cx, exprs, &written, base)? {
@@ -514,7 +530,9 @@ fn readings() -> &'static [Reading] {
     }
 }
 
-/// Checks 1, 2 and 4 against `today`, or (`None`, [`unconfirmed`]) only 4.
+/// Checks 1, 2 and 4 against `today`, or (`None`, [`unconfirmed`]) only 4,
+/// with at most `steps` for each term generalised and read back unfolded.
+#[allow(clippy::too_many_arguments)]
 fn search<'e>(
     cx: &mut Ctx<'e>,
     exprs: &[Scrut],
@@ -523,6 +541,7 @@ fn search<'e>(
     base: usize,
     skip: Option<Skip>,
     reading: Reading,
+    steps: u64,
 ) -> Result<std::result::Result<Written, Outcome>> {
     let g = cx.g();
     let e = exprs.len();
@@ -597,11 +616,14 @@ fn search<'e>(
         kcx: RefCell::new(None),
     };
     // Unfolded, or, without `today`, `Unfolded::TooLarge` where that is too
-    // large to build.
+    // large to build or takes over `steps` steps.
     let unfold = |finder: &Finder, t: &Term| -> Result<Unfolded> {
-        match finder.unfolded(t) {
-            Ok(Some(t)) => Ok(Unfolded::Term(t)),
-            Ok(None) => Ok(Unfolded::Misshapen),
+        let mut steps = steps;
+        let budget = &g.machine.budget;
+        match budget.limited(&mut steps, || finder.unfolded(t)) {
+            Ok(Some(Some(t))) => Ok(Unfolded::Term(t)),
+            Ok(Some(None)) => Ok(Unfolded::Misshapen),
+            Ok(None) => Ok(Unfolded::TooLarge),
             Err(e) if today.is_none() && recoverable(&finder.cx.borrow(), &e) => {
                 recovered(&finder.cx.borrow());
                 Ok(Unfolded::TooLarge)
