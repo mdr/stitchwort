@@ -63,6 +63,7 @@ use wasm::FileUrl as _;
 
 mod arms;
 pub mod complete;
+mod held;
 mod lens;
 mod lint_fix;
 mod rename;
@@ -745,6 +746,8 @@ pub fn serve_from(
         let _ = connection.sender.send(n.into());
         return Err(e);
     }
+
+    held::install();
 
     // The library's name index comes from the first workspace folder's
     // cache, when it has one, before any session asks for it. The index is
@@ -4261,6 +4264,9 @@ struct Checker {
     requests: u32,
     /// The diagnostics last published for each file, and its version then.
     published: HashMap<Url, (Option<i32>, Vec<lsp_types::Diagnostic>)>,
+    /// The files whose client has been told something else since, because of
+    /// an error held back (`held.rs`): whether one is shown there now.
+    held: BTreeMap<Url, bool>,
     /// An edit's diagnostics are still to be published (for
     /// `Options::cancellations`).
     unanswered: bool,
@@ -4522,6 +4528,7 @@ impl Checker {
             announced: BTreeMap::new(),
             requests: 0,
             published: HashMap::default(),
+            held: BTreeMap::new(),
             unanswered: false,
             last_edit: None,
             open: BTreeMap::new(),
@@ -4801,6 +4808,7 @@ impl Checker {
         f: impl FnOnce(&mut Self) -> T,
     ) -> Result<T, Panic> {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self))).map_err(|payload| {
+            self.drop_held();
             Panic {
                 workspace: path.map(|p| self.workspace_of(p)),
                 message: checking_panic_message(&*payload),
@@ -4816,9 +4824,13 @@ impl Checker {
             }
             self.step(key)
         }))
-        .map_err(|payload| Panic {
-            workspace: Some(key.to_path_buf()),
-            message: checking_panic_message(&*payload),
+        .map_err(|payload| {
+            self.held_shown();
+            self.drop_held();
+            Panic {
+                workspace: Some(key.to_path_buf()),
+                message: checking_panic_message(&*payload),
+            }
         })
     }
 
@@ -5053,19 +5065,36 @@ impl Checker {
     /// Checks the next namespace of the workspace `key`, and publishes when
     /// it's the one being edited, or the last.
     fn step(&mut self, key: &Path) {
-        let Some(work) = self.work.get_mut(key) else {
+        let Some(work) = self.work.get(key) else {
             return;
         };
         let started = Instant::now();
         self.options
             .checks
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (sources, prefix) = match work {
+            Work::Project(p) => (&p.live.session.sources, Some(p.live.name_prefix())),
+            Work::File(f) => (&f.session.sources, None),
+        };
+        // This thread has a session for each workspace.
+        stitchwort_syntax::record_files_of(sources);
+        self.show_held(key, prefix);
+        let Some(work) = self.work.get_mut(key) else {
+            return;
+        };
         let progress = match work {
             Work::Project(p) => {
                 p.writable.set(p.saved());
                 p.live.step()
             }
             Work::File(f) => f.step(),
+        };
+        self.held_shown();
+        if progress.is_err() {
+            self.drop_held();
+        }
+        let Some(work) = self.work.get_mut(key) else {
+            return;
         };
         stitchwort_driver::live::phases::add("step", started.elapsed());
         // The files were read again: their outlines, for the workspace
@@ -5288,7 +5317,7 @@ impl Checker {
                 nav_goals.insert(uri.clone(), goals);
                 // Only what changed, or is for a newer version of the text.
                 let shown = (version, diagnostics.clone());
-                if self.published.get(&uri) == Some(&shown) {
+                if self.published.get(&uri) == Some(&shown) && !self.held.contains_key(&uri) {
                     ws.store(place, file);
                     continue;
                 }
@@ -5306,6 +5335,7 @@ impl Checker {
             let uri = params.uri.clone();
             let n = Notification::new(notification::PublishDiagnostics::METHOD.to_string(), params);
             let _ = self.sender.send(n.into());
+            self.held.remove(&uri);
             self.published.insert(uri, shown);
         }
         // The names and types the editor draws are from these answers.
@@ -5423,6 +5453,11 @@ impl Checker {
     }
 
     fn apply(&mut self, edit: Edit) {
+        self.apply_edit(edit);
+        self.drop_held();
+    }
+
+    fn apply_edit(&mut self, edit: Edit) {
         if let Edit::Rename(job) = edit {
             self.rename_job(job);
             return;

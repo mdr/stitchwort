@@ -112,6 +112,26 @@ pub fn record_sources() {
     RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Records the files of `sources` for this thread, if files are recorded
+/// ([`record_sources`]): for a thread that goes back to a source map after
+/// adding files to another.
+pub fn record_files_of(sources: &SourceMap) {
+    if !describing() {
+        return;
+    }
+    DESCRIBED.with_borrow_mut(|files| {
+        files.resize_with(files.len().max(sources.files.len()), Default::default);
+        for (recorded, file) in files.iter_mut().zip(&sources.files) {
+            if recorded.name != file.name || recorded.text != file.text {
+                *recorded = std::sync::Arc::new(SourceFile {
+                    name: file.name.clone(),
+                    text: file.text.clone(),
+                });
+            }
+        }
+    });
+}
+
 thread_local! {
     /// Each file this thread added since recording began, by [`FileId`]
     /// index: the latest added at an index. Only messages read it.
@@ -139,6 +159,11 @@ impl RecordedSources {
             })
             .collect();
         SourceMap { files }
+    }
+
+    /// The file `id`, if it is known.
+    pub fn file(&self, id: FileId) -> Option<&SourceFile> {
+        self.0.get(id.index()).map(|file| &**file)
     }
 
     /// Where `span` starts, as `file:line:col`; `None` if its file isn't
