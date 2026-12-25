@@ -1,7 +1,7 @@
 import Sql.Value (Null, Words, Whole, Flag, Moment, Day)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind, DateKind)
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
+import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade, CheckFails)
 import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, OutOfRange, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
@@ -79,6 +79,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| - *Constraints.* A write is judged on the state it would leave, as a
 --|   database judges at a statement's end; a refusal is a value,
 --|   [`Sql.Clash`], and a refused `then` saves nothing.
+--| - *Rules about one row.* SQL's `check` is a function of the row here
+--|   ([`Sql.Table.withCheck`]), which the program itself runs before it writes.
+--|   That it says what the database's check says is the author's word.
 --|
 --| **The other files.** `Sql/Join.sw`: joins of two queries, `whereAny`
 --| and `whereNone` along a link, chosen columns (`Sql.Choice`), and
@@ -88,6 +91,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
+--| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
 --| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
 --| comparison keeps is said by a law named for it and the column's type:
@@ -895,7 +899,10 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| must find a row ([`Sql.Table.deleteExisting`], `setExisting`,
 --| `changeExisting`) found none in the table (`NoSuchRow`). Only those
 --| three answer it: a plain `delete`, `set` or `change` of no row is
---| saved. `Taken` doesn't say which
+--| saved. Or a row, as the write would leave it, breaks a rule the table
+--| value declares with [`Sql.Table.withCheck`] (`CheckFails`, with the
+--| rule's name), which the program finds for itself before it writes.
+--| `Taken` doesn't say which
 --| key: an insert asks the database to add the row unless one clashes,
 --| and the answer is only whether it did.
 --| [`Sql.Table.clashing`] is the query that finds the rows in the way.
@@ -907,6 +914,7 @@ type Sql.Clash =
   | IsMade (table: Text) (column: Text)
   | NotMade (table: Text)
   | NoSuchRow (table: Text)
+  | CheckFails (table: Text) (check: Text)
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -971,8 +979,14 @@ type Sql.Shape.Whole (row: Type) (again: row → row): Prop = {
 instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
   { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
 
+--| A rule about one row of a table: SQL's `check`, under the constraint's
+--| name. `holds` is run by the program. [`Sql.Table.withCheck`] puts one on
+--| a table.
+type Sql.Check (row: Type) = { name: Text, holds: row → Bool }
+
 --| A table of a database modelled as `db`: its name and columns, its key,
---| its other unique constraints, the references it holds and those that
+--| its other unique constraints, the rules each of its rows keeps
+--| (`checks`), the references it holds and those that
 --| point at it, the column whose numbers the database makes (`made`, if
 --| it has one: an identity column), and where its rows are in the model. `stored` says the
 --| model keeps what is put. `whole` says that the shape's columns are the
@@ -987,6 +1001,7 @@ type Sql.Table (db: Type) (row: Type) = {
   whole: Sql.Shape.Whole row shape.again,
   key: Sql.Unique row,
   unique: List (Sql.Unique row) := [],
+  checks: List (Sql.Check row) := [],
   references: List (Sql.Reference db row) := [],
   referredBy: List (Sql.Referrer db) := [],
   made: Option (Sql.Column row Nat) := None,
@@ -1104,7 +1119,7 @@ def Sql.Columns.finish (shape: Sql.Shape row row) [auto whole: Sql.Shape.Whole r
 --| Its columns are those of the row's record, which is marked `@[sql]`.
 --| `[columns := …]` gives them by hand ([`Sql.Shape.columns`]). More
 --| is added with pipes: [`Sql.Table.withUnique`],
---| [`Sql.Table.withUniqueAll`], [`Sql.Table.withMade`],
+--| [`Sql.Table.withUniqueAll`], [`Sql.Table.withCheck`], [`Sql.Table.withMade`],
 --| [`Sql.Table.refersBy`], [`Sql.Table.referredToBy`]. A model that
 --| is no record, or a key of several columns, is written as the record
 --| `Sql.Table` itself.
@@ -1144,6 +1159,52 @@ def Sql.Table.withUniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored 
     (of: (FieldOf row a, FieldOf row b)) (more: List (Sql.Field row) := []):
     Sql.Table db row :=
   { table | unique = table.unique ++ [Sql.uniqueAll of (more := more)] }
+
+--| The table with a rule that each of its rows keeps by itself, SQL's
+--| `constraint ends_after_start check (starts < ends)`: its name in the
+--| database, and the rule as a function of the row.
+--|
+--|     Sql.table .bookings (key := .id)
+--|       |> .withCheck "ends_after_start" (booking => booking.starts < booking.ends)
+--|
+--| **Who keeps it.** The program does: it runs the rule before it writes, and
+--| a write that would leave a row that breaks it is refused with
+--| `CheckFails "bookings" "ends_after_start"`, on the model and on a real
+--| database alike, with nothing saved. So no theorem trusts the database for it.
+--| A saved row keeps the rule ([`Sql.Table.insertKeepsCheck`]), and every row
+--| of the table does if every row did before ([`Sql.Table.Checked`]). The database's own check guards the table from
+--| other programs, and is worth having too.
+--|
+--| **When.** A whole row (`insert`, `add`, `change`) is judged before anything
+--| is sent. A `set` gives some columns and leaves the others, so the rows it
+--| would change are read first, in the same transaction, and each is judged
+--| with its new values: two sets that each keep the rule and together break it
+--| can't both be saved, for the transactions are serializable. Every row the
+--| `set` changes is read into the program, so one of a great many rows costs
+--| as much as fetching them. Only rows a write adds or changes are judged, as
+--| PostgreSQL does: a delete asks nothing.
+--|
+--| **Two checks that differ.** Nothing compares the rule with the SQL of the
+--| database's check, which the library doesn't read. If the database is
+--| stricter, the model says saved and the real write fails, with the
+--| constraint's name in the reason (`error 23514 (ends_after_start)`), and
+--| saves nothing. If the rule is stricter, or the database has no such
+--| check, a row that another program wrote may break it. The start of
+--| [`Sql.overPostgres`] notes a declared name the database has no check for,
+--| and a check of the database's that no table declares.
+--|
+--| **Nulls.** In SQL a check whose answer is unknown passes, so `check (starts
+--| < ends)` lets a row through whose `ends` is null. A rule on a column that is
+--| an `Option` says itself what it makes of `None`: to agree, true.
+--|
+--| **The number the database makes.** A rule that reads the column of
+--| [`Sql.Table.withMade`] can't be judged before that number is there. An
+--| `add` is refused before sending when the row would break the rule both with
+--| the least number and with the greatest; otherwise the rule is judged again
+--| once the number is made, and the row taken back if it breaks it. If the
+--| database has the check as well, its error comes first there, a failure.
+def Sql.Table.withCheck (table: Sql.Table db row) (name: Text) (holds: row → Bool): Sql.Table db row :=
+  { table | checks = table.checks ++ [{ name, holds }] }
 
 --| The table with the column whose numbers the database makes: in
 --| PostgreSQL, `bigint generated always as identity`.
@@ -1329,12 +1390,25 @@ type Sql.Sharing = { table: Text, statement: Sql.Statement }
 --| exclusion constraint of the table, declared or not. `unsure` is the
 --| question that tells them apart ([`Sql.Sharing`]), asked only when no
 --| row came back.
+--|
+--| With `judged`, the statement is a read whose rows the program itself
+--| judges: the write's next [`Sql.Judge`] says whether they refuse it. The
+--| function is there and not here so that steps can be compared.
 type Sql.Step = {
   statement: Sql.Statement,
   noRow: Option Sql.Clash := None,
   atRows: Option (Nat, Sql.Clash) := None,
   noChange: Option Sql.Clash := None,
-  unsure: Option Sql.Sharing := None
+  unsure: Option Sql.Sharing := None,
+  judged: Bool := False
+}
+
+--| What the program makes of the rows that a `judged` step was answered
+--| ([`Sql.Step`]), given the answer's heading: the clash they refuse the
+--| write with, or none, or a row that couldn't be read.
+@[audit.byWord]
+type Sql.Judge = {
+  of: List (Text, Nat) → List (List (Option Text)) → Result (Option Sql.Clash) Sql.Unread
 }
 
 --| The step of some pieces, refused only by an error.
@@ -1357,6 +1431,9 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| write looks here first, sends nothing and answers the clash; a write
 --| with no steps and no `refused` is saved with nothing to do.
 --|
+--| `judges` are what the program makes of its `judged` steps, one for each of
+--| them and in their order. A judged step with none left fails.
+--|
 --| Nothing checks that `apply` says what the `steps` do. In the writes the
 --| library makes, and joins, it does; in one made by hand it is the
 --| author's word, and every theorem about a program that saves it leans on
@@ -1367,7 +1444,8 @@ type Sql.Write (db: Type) = {
   apply: db → Result db Sql.Clash,
   does: db → db,
   saves: ∀ (state after: db) => apply state = Ok after → after = does state,
-  refused: Option Sql.Clash := None
+  refused: Option Sql.Clash := None,
+  judges: List Sql.Judge := []
 }
 
 --| The state after a saved write is `does` of the state before: the
@@ -1410,7 +1488,8 @@ def Sql.Write.then (first second: Sql.Write db): Sql.Write db :=
             | None =>
               match did: first.apply state with
                 | Ok middle => rewrite <- first.saves state middle did then second.saves middle after saved,
-    refused
+    refused,
+    judges = if refused.isSome then [] else first.judges ++ second.judges
   }
 
 --| Whether two rows have the same value in a field, as SQL's `=` says:
@@ -1460,25 +1539,43 @@ def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
 def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
   (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
 
+--| The first of the table's rules ([`Sql.Table.withCheck`]) that `fails` is
+--| true of, as the refusal: the first in the order they are declared, so that
+--| the answer doesn't hang on the order of rows.
+def Sql.Table.failing (table: Sql.Table db row) (fails: Sql.Check row → Bool): Option Sql.Clash :=
+  (table.checks.find fails).map (check => CheckFails table.name check.name)
+
+--| The first of the table's rules that the row breaks, as the refusal.
+def Sql.Table.broken (table: Sql.Table db row) (new: row): Option Sql.Clash :=
+  table.failing (check => !(check.holds new))
+
+--| Why a whole row is refused before sending: it breaks a rule of the
+--| table's, or holds a value a database can't.
+def Sql.Table.unwritable (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.broken new with
+  | Some clash => Some clash
+  | None => table.unfit new
+
 --| Whether a column is the one the database numbers.
 def Sql.Table.isMade (table: Sql.Table db row) (name: Text): Bool := table.made.map (.name) == Some name
 
 --| Why an insert of a whole row is refused before sending: the table has
 --| a column the database numbers, which a whole row would give
---| (`IsMade`; add the row with `table.add`), or a value a database
---| can't hold.
+--| (`IsMade`; add the row with `table.add`), or the row breaks a rule of
+--| the table's, or holds a value a database can't.
 def Sql.Table.insertRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
   | Some column => Some (IsMade table.name column.name)
-  | None => table.unfit new
+  | None => table.unwritable new
 
 --| Why a change of a whole row is refused before sending: the column the
 --| database numbers is not in the key, so replacing the row would set it
---| (`IsMade`), or a value a database can't hold. A made column in the
+--| (`IsMade`), or the row breaks a rule of the table's, or holds a value a
+--| database can't. A made column in the
 --| key is left out of what is set: the row found by the key has that
 --| number already.
 def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
-  | Some column => if column.name ∈ table.key.columns then table.unfit new else Some (IsMade table.name column.name)
-  | None => table.unfit new
+  | Some column =>
+    if column.name ∈ table.key.columns then table.unwritable new else Some (IsMade table.name column.name)
+  | None => table.unwritable new
 
 --| The reads sent before a write that gives the table's reference
 --| columns `values` (each column's name and its new value), so that
@@ -1723,7 +1820,17 @@ def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row
             (changed ++ [Raw ") and (${columns}) in (select ${columns} from ${from} where (", ..unchanged] ++ [Raw ")"])
         ])
 
+--| The first of the table's rules that a row to be changed would break, with
+--| the changes made: `rows` are rows the condition may be true of.
+def Sql.Table.setBreaks (table: Sql.Table db row) (changes: List (Sql.Change row))
+    (condition: Sql.Condition row) (rows: List row):
+    Option Sql.Clash :=
+  table.failing (check => rows.any (r => condition.holds r && !(check.holds (Sql.Change.all changes r))))
+
 --| Make the changes to every row the condition is true of.
+--|
+--| In a table with rules of its own ([`Sql.Table.withCheck`]) the rows to be
+--| changed are read first, and the program judges each as it will be.
 --|
 --| A clash is asked for before the update, not caught from it
 --| ([`Sql.Table.setGuards`]), when the changes give a value to a column
@@ -1739,7 +1846,10 @@ def Sql.Table.setThat (table: Sql.Table db row) (changes: List (Sql.Change row))
     steps = match table.setRefusal changes with
       | Some _ => []
       | None =>
-        table.setGuards changes condition
+        [
+          if !table.checks.isEmpty => { statement = (table.all.whereThat condition).statement, judged = True },
+          ..table.setGuards changes condition
+        ]
           ++ table.pointing
             ((Sql.Change.last changes).map (change => (change.name, change.value)))
             (Some [Raw "select 1 from ${Sql.name table.name} where ", ..condition.pieces])
@@ -1758,14 +1868,31 @@ def Sql.Table.setThat (table: Sql.Table db row) (changes: List (Sql.Change row))
       match table.setRefusal changes with
         | Some clash => Err clash
         | None =>
-          table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+          match table.setBreaks changes condition (table.rows state) with
+            | Some clash => Err clash
+            | None =>
+              table.settle state
+                ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
     does = state =>
       table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
     saves = state after =>
       match fit: table.setRefusal changes with
         | Some _ => cases
-        | None => saved => table.settleIs state after _ saved,
-    refused = table.setRefusal changes
+        | None =>
+          match kept: table.setBreaks changes condition (table.rows state) with
+            | Some _ => cases
+            | None => saved => table.settleIs state after _ saved,
+    refused = table.setRefusal changes,
+    judges = match table.setRefusal changes with
+      | Some _ => []
+      | None => [
+        if !table.checks.isEmpty => {
+          of = heading rows =>
+            -- The database chose the rows, by the condition it was sent.
+            ((table.all.whereThat condition).answer heading rows).map (found =>
+              table.failing (check => found.any (r => !(check.holds (Sql.Change.all changes r)))))
+        }
+      ]
   }
 
 --| The rows in the way of changing the row with `new`'s key into `new`:

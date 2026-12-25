@@ -47,6 +47,20 @@ theorem Sql.Table.unfitNotNone ∀ (table: Sql.Table db row) (new: row) (name: T
     | Some _ => cases
     | None => cases
 
+--| No rule of a table's is refused with `NoSuchRow`.
+theorem Sql.Table.failingNotNone ∀ (table: Sql.Table db row) (fails: Sql.Check row → Bool) (name: Text):
+    table.failing fails ≠ Some (NoSuchRow name) :=
+  match held: table.checks.find fails with
+    | Some _ => cases
+    | None => cases
+
+--| No whole row is refused with `NoSuchRow` before a write is sent.
+theorem Sql.Table.unwritableNotNone ∀ (table: Sql.Table db row) (new: row) (name: Text):
+    table.unwritable new ≠ Some (NoSuchRow name) :=
+  match rule: table.broken new with
+    | Some clash => refused => table.failingNotNone _ name (Eq.trans rule refused)
+    | None => table.unfitNotNone new name
+
 --| A plain `set` is never refused with `NoSuchRow`, before it is sent or
 --| after.
 theorem Sql.Table.setNotNone ∀ (table: Sql.Table db row) (state: db) (changes: List (Sql.Change row))
@@ -58,17 +72,23 @@ theorem Sql.Table.setNotNone ∀ (table: Sql.Table db row) (state: db) (changes:
     | None =>
       match unfit: changes.find (change => !change.fits) with
         | Some _ => (cases, cases)
-        | None => (cases, table.settleNotNone state _ name)
+        | None => (
+          cases,
+          match rule: table.checks.find (check =>
+            (table.rows state).any (r => condition.holds r && !(check.holds (Sql.Change.all changes r)))) with
+            | Some _ => cases
+            | None => table.settleNotNone state _ name
+        )
 
 --| A plain `change` is never refused with `NoSuchRow`, before it is sent
 --| or after.
 theorem Sql.Table.changeNotNone ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text):
     table.changeRefusal new ≠ Some (NoSuchRow name) ∧ (table.change new).apply state ≠ Err (NoSuchRow name) :=
   let known: table.changeRefusal new ≠ Some (NoSuchRow name) := match made: table.made with
-    | None => table.unfitNotNone new name
+    | None => table.unwritableNotNone new name
     | Some column =>
       match inKey: table.key.columns.contains column.name with
-        | True => table.unfitNotNone new name
+        | True => table.unwritableNotNone new name
         | False => cases
   (
     known,

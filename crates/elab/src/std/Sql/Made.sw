@@ -53,6 +53,9 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| `does` is the model a saved add leaves, given the number, with
 --| `saves` its law ([`Sql.Add.savedIs`]).
 --|
+--| `judges` and `restJudges` are what the program makes of the `judged` steps
+--| of `before` and `steps`, and of `rest`, as a [`Sql.Write`]'s `judges` are.
+--|
 --| As for a [`Sql.Write`], nothing checks that `apply` and `fresh` say
 --| what the steps do: of an add made by hand that is the author's word.
 @[audit.byWord]
@@ -68,7 +71,9 @@ type Sql.Add (db: Type) = {
   aboveFresh: ∀ (state: db) (gap: Nat) => fresh state (above state + gap) = True,
   does: Nat → db → db,
   saves: ∀ (key: Nat) (state after: db) => apply key state = Ok after → after = does key state,
-  unfit: Nat → Option Sql.Clash := _ => None
+  unfit: Nat → Option Sql.Clash := _ => None,
+  judges: List Sql.Judge := [],
+  restJudges: Nat → List Sql.Judge := _ => []
 }
 
 --| What a database may answer an [`Sql.Add`] in `state`: saved, with a
@@ -106,7 +111,8 @@ def Sql.Add.then (add: Sql.Add db) (next: Nat → Sql.Write db): Sql.Add db := {
   unfit = key =>
     match add.unfit key with
       | Some clash => Some clash
-      | None => (next key).refused
+      | None => (next key).refused,
+  restJudges = key => add.restJudges key ++ (next key).judges
 }
 
 --| Whether no row has the number once the write is done; true of every
@@ -130,6 +136,7 @@ def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db := { a
     | Some clash => Some clash
     | None => add.refused,
   before = write.steps ++ add.before,
+  judges = write.judges ++ add.judges,
   fresh = write.freshAfter add,
   apply = key state => (write.apply state).flatMap (add.apply key),
   does = key state => add.does key (write.does state),
@@ -153,18 +160,39 @@ def Sql.Made.row (made: Sql.Made db row) (make: Nat → row) (key: Nat): row := 
 def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
   made.table.columns.filter (.name != made.column.name)
 
+--| The first rule of the table's that the new row breaks both with 1 as its
+--| number and with the greatest a `bigint` holds, as the refusal. A rule that
+--| doesn't read the number answers the same for both, so this is its answer; one
+--| that does (`id > 0`, `parent != id`) is judged when the number is known.
+def Sql.Made.broken (made: Sql.Made db row) (make: Nat → row): Option Sql.Clash :=
+  made.table.failing (check => !(check.holds (made.row make 1)) && !(check.holds (made.row make 9223372036854775807)))
+
 --| Why an add is refused before sending: the table doesn't declare the
 --| column as made (`NotMade`), so the database would not number the row;
---| or a value a database can't hold.
-def Sql.Made.refusal (made: Sql.Made db row) (new: row): Option Sql.Clash :=
-  if made.table.isMade made.column.name then made.table.unfit new else Some (NotMade made.table.name)
+--| or the row breaks a rule of the table's whichever number it is given
+--| ([`Sql.Made.broken`]); or `new`, the row with some number, holds a value a
+--| database can't.
+def Sql.Made.refusal (made: Sql.Made db row) (make: Nat → row) (new: row): Option Sql.Clash :=
+  if made.table.isMade made.column.name then
+    match made.broken make with
+      | Some clash => Some clash
+      | None => made.table.unfit new
+  else Some (NotMade made.table.name)
 
 --| What an add does to the model once the number is `key`: the new row
---| among the table's, or the refusal.
+--| among the table's, or the refusal. A rule of the table's that the row
+--| breaks with this number and not with every one is found only when the row
+--| is in, so another clash is said before it.
 def Sql.Made.inserted (made: Sql.Made db row) (make: Nat → row) (key: Nat) (state: db): Result db Sql.Clash :=
-  match made.refusal (made.row make key) with
+  match made.refusal make (made.row make key) with
     | Some clash => Err clash
-    | None => made.table.settle state [made.row make key, ..made.table.rows state]
+    | None =>
+      match made.table.broken (made.row make key) with
+        | None => made.table.settle state [made.row make key, ..made.table.rows state]
+        | Some clash =>
+          match made.table.settle state [made.row make key, ..made.table.rows state] with
+            | Err other => Err other
+            | Ok _ => Err clash
 
 --| An add that was saved left the model with the new row among the
 --| table's, and nothing else changed.
@@ -173,8 +201,15 @@ theorem Sql.Made.insertedIs ∀ (made: Sql.Made db row) (make: Nat → row) (key
     after = made.table.put state [made.row make key, ..made.table.rows state] :=
   match declared: made.table.isMade made.column.name with
     | True =>
-      match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
-        | None => made.table.settleIs state after _ saved
+      match ever: made.broken make with
+        | None =>
+          match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+            | None =>
+              match kept: made.table.broken (made.row make key) with
+                | None => made.table.settleIs state after _ saved
+                | Some clash =>
+                  match settled: made.table.settle state [made.row make key, ..made.table.rows state] with
+                    | Ok _ => cases
 
 --| Add a row whose number the database makes: `make` gives everything
 --| else, as a row for any number (`id => { id, tracking, owner }`). What
@@ -185,8 +220,8 @@ theorem Sql.Made.insertedIs ∀ (made: Sql.Made db row) (make: Nat → row) (key
 --| `Missing` are asked first ([`Sql.Table.insertGuards`]), so `steps`
 --| ends with the insert.
 def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
-  refused = made.refusal (make 0),
-  steps = match made.refusal (make 0) with
+  refused = made.refusal make (make 0),
+  steps = match made.refusal make (make 0) with
     | Some _ => []
     | None =>
       -- The made column has no value yet, so it is no part of what is asked before the insert.
@@ -208,6 +243,7 @@ def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
         ],
   read = Sql.Stored.only made.table.name made.column.name,
   rest = key => [],
+  unfit = key => made.table.broken (made.row make key),
   fresh = made.fresh,
   apply = made.inserted make,
   does = key state => made.table.put state [made.row make key, ..made.table.rows state],
