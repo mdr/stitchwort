@@ -292,9 +292,6 @@ type Sql.Migrate.Read = {
 --| one for it.
 def Sql.Migrate.kindOf (number: Text): Option Sql.Kind := Sql.Kind.all.find (.takes (number.toNat.getOr 0))
 
---| How the catalogue shows a `varchar` with no length.
-def Sql.Migrate.plainVarchar: Text := "character varying"
-
 --| Whether a type, as the catalogue shows it, holds all that `kind`, the
 --| kind it is read as, does: the kind's own type, and for text a `varchar`
 --| with no length as well.
@@ -302,7 +299,7 @@ def Sql.Migrate.plainVarchar: Text := "character varying"
 -- varying (or varchar) is used without length specifier, the type accepts
 -- strings of any length."
 def Sql.Migrate.holdsAll (kind: Sql.Kind) (shown: Text): Bool :=
-  shown == kind.catalogued || kind == TextKind && shown == Sql.Migrate.plainVarchar
+  shown == kind.catalogued || kind == TextKind && shown == "character varying"
 
 --| The stop of a service's start ([`Sql.verify`]) for a column whose type,
 --| as the database shows it, holds less than its kind: `integer`,
@@ -313,11 +310,6 @@ def Sql.Migrate.narrowed (table column shown: Text) (kind: Sql.Kind): Option Tex
   else
     Some
       "${table}.${column} is ${shown} in the database, narrower than the schema's ${kind.name}: a value the model holds would be ${if kind == InstantKind then "rounded" else "refused"} there\n  `alter table ${table} alter column ${column} type ${kind.catalogued}`"
-
---| What the schema file says of a column whose type holds less than its
---| kind.
-def Sql.Migrate.holdsLess (table column shown: Text) (kind: Sql.Kind): Text :=
-  "${table}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema"
 
 --| What to use in place of a type the library has no kind for, by the
 --| type's number, where there is an answer.
@@ -535,7 +527,8 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
         | Some kind => (
           Some { name = column, kind, nullable = notNull == "false", made = Sql.Migrate.isMade numbering },
           [
-            if !(Sql.Migrate.holdsAll kind shown) => Sql.Migrate.holdsLess name column shown kind,
+            if !(Sql.Migrate.holdsAll kind
+                shown) => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
             ..Sql.Migrate.numbered name column numbering
           ]
         )
@@ -722,9 +715,6 @@ def Sql.Schema.Table.source (table: Sql.Schema.Table): List Text :=
     ++ Sql.Migrate.listed "checks" (table.checks.map Sql.Migrate.literal) True
     ++ ["    }"]
 
---| The comment line in a schema file that what the schema can't say follows.
-def Sql.Migrate.unsaidHeading: Text := "-- In the database and not said below:"
-
 --| The Stitchwort file that holds a schema: `header` lines as comments,
 --| what the schema can't say as comments, then `def Schema.current`. A
 --| column, a reference and a check each have a line of their own, tables
@@ -734,7 +724,7 @@ def Sql.Migrate.unsaidHeading: Text := "-- In the database and not said below:"
 def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (header: List Text): Text :=
   let unsaid := match read.unsaid with
     | [] => []
-    | notes => ["--", Sql.Migrate.unsaidHeading, ..(notes.flatMap .lines).map (line => "--   ${line}")]
+    | notes => ["--", "-- In the database and not said below:", ..(notes.flatMap .lines).map (line => "--   ${line}")]
   let held := read.schema.tables.flatMap .columns |> .map .kind
   let kinds := Sql.Kind.all.filter (kind => kind ∈ held)
   let lines :=
@@ -1166,44 +1156,20 @@ def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} R
         | Some why => Err why)
     | Err error => Err "${error}"
 
---| A schema file without the comments that some files have, wrongly, for a
---| `varchar` with no length: that it holds less than text. Earlier versions
---| of the library wrote them ([`Sql.Migrate.compare`]).
-def Sql.Migrate.withoutVarcharNotes (file: Text): Text :=
-  let isNote := (line: Text) =>
-    line.startsWith "--   " && line.endsWith (Sql.Migrate.holdsLess "" "" Sql.Migrate.plainVarchar TextKind |> .drop 1)
-  let (header, rest) := (file.splitList '\n').span (line => line != Sql.Migrate.unsaidHeading)
-  let kept := rest.drop 1 |> .filter (line => !(isNote line))
-  let lines :=
-    if rest.isEmpty then header
-    else if kept.head.any (.startsWith "--   ") then header ++ [Sql.Migrate.unsaidHeading, ..kept]
-    -- Nothing is left under the heading, so it goes, with the `--` above it.
-    else
-      header.take (header.length - 1) ++ kept
-  lines.joinWith "\n"
-
 --| `schema --check`'s last step: whether the file `out` is `text`, what
 --| the migrations in `folder` give, and whether a service with that schema
 --| would start on a database they made. If it would refuse to, for a column
 --| of a narrower type that is not in `accepted`, so does this, in the same
 --| words ([`Sql.Migrate.Read.stopping`]), and with the argument that accepts
 --| it beside those accepted already.
---|
---| A file that differs only by what an earlier version said of a plain
---| `varchar` ([`Sql.Migrate.withoutVarcharNotes`]) is what the migrations
---| give, and it is said that the comment is wrong.
 def Sql.Migrate.compare (folder out text: Text) (whole: Sql.Migrate.Read) (accepted: List Text := []):
     {Files, IO} Result () Text :=
   let read := whole.allowing accepted
   match Files.read out.toPath with
     | Err error => Err "${out} could not be read (${error}): write it with `schema`"
     | Ok kept =>
-      let earlier := kept != text && Sql.Migrate.withoutVarcharNotes kept == text
-      if kept == text || earlier then
+      if kept == text then
         IO.print "${out} is what the migrations give"
-        if earlier then
-          IO.print
-              "but a comment in it, from an earlier version, says that a `varchar` with no length holds less than text, which isn't so: write the file again with `schema`, and the comment goes"
         read.refusals.toList.forEach (why => IO.print "but ${why}")
         match read.stopping with
           | None => Ok ()
@@ -1229,9 +1195,7 @@ def Sql.Migrate.compare (folder out text: Text) (whole: Sql.Migrate.Read) (accep
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
---|   not written again. (Comments of an earlier version that say a
---|   `varchar` with no length holds less than text are only told of.) It
---|   is for a build script, so it fails too when a
+--|   not written again. It is for a build script, so it fails too when a
 --|   service with that schema would refuse to start on a database the
 --|   migrations made: for a column of a narrower type, whether or not the
 --|   program uses it, unless the stop is one of `accepted`. A column every

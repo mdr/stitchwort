@@ -338,23 +338,6 @@ test "Sql.Migrate: an array, a domain and a `bpchar` are no text, whatever they 
         "jobs.owner is owner_name, a type the library has no kind for: the column is left out",
         "jobs.code is bpchar, a type the library has no kind for: the column is left out"]
 
-test "Sql.Migrate.command: schema --check takes a file with an earlier version's comment on a plain varchar, says the comment is wrong, and takes no other difference" :=
-  let read: Sql.Migrate.Read := { schema = { tables = [], migrations = [] }, unsaid = [], unmet = [], byDomain = [] }
-  let wrong :=
-    "jobs.owner is character varying, read as text: what character varying holds less than text is not in the schema"
-  let written := (unsaid: List Text) => { read | unsaid }.source None ["Made by a test."]
-  let checked := (kept now: List Text) =>
-    let disk := (Disk.empty.write "Schema.sw".toPath (written kept)).toOption.getOr Disk.empty
-    let (printed, (_, outcome)) :=
-      IO.simulate [] (() => Files.simulate disk (() => Sql.Migrate.compare "migrations" "Schema.sw" (written now) read))
-    (printed.length, outcome.isOk)
-  checked [] [] == (1, True)
-    ∧ checked [wrong] [] == (2, True)
-    ∧ checked ["a trigger", wrong, "a view"] ["a trigger", "a view"] == (2, True)
-    ∧ checked [wrong] ["a trigger"] == (0, False)
-    ∧ checked [wrong, "a trigger"] [] == (0, False)
-    ∧ checked ["a trigger"] [] == (0, False)
-
 test "Sql.Migrate.command: schema says last that a service won't start for a narrower column, and still writes the file" :=
   let read: Sql.Migrate.Read := {
     schema = { tables = [], migrations = [] },
