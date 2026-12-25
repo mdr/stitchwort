@@ -169,6 +169,7 @@ type Sql.Fault = { why: Text, busy: Bool := False }
 --| the ones the library makes, it does; in one made by hand it is the
 --| author's word, as a [`Sql.Meant`]'s meaning is, and every theorem about
 --| a program that fetches it leans on that.
+@[audit.byWord]
 type Sql.Reading (db: Type) (a: Type) = {
   statement: Sql.Statement,
   means: Sql.Way → db → a,
@@ -288,6 +289,7 @@ def Sql.Reading.rowsRead (name: Text) (read: List Sql.Cell → Result row Sql.Un
 
 --| The read of a statement that answers rows in no order: on the model,
 --| `rows` arranged the model's way.
+@[audit.byWord]
 def Sql.Reading.unordered (statement: Sql.Statement) (name: Text)
     (rows: db → List row) (read: List Sql.Cell → Result row Sql.Unread):
     Sql.Reading db (List row) :=

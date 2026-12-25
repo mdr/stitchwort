@@ -63,6 +63,7 @@ def Sql.Checked.unmeant (text: Text): Text :=
 --| other: that they agree is the author's word, and every theorem about a
 --| program that fetches this leans on it. Made by
 --| [`Sql.Checked.meaning`].
+@[audit.byWord]
 type Sql.Meant (schema: Sql.Schema) (db: Type) (input: Type) (row: Type) = {
   checked: Sql.Checked schema input row,
   means: input → Sql.Way → db → List row
@@ -85,6 +86,7 @@ type Sql.Meant (schema: Sql.Schema) (db: Type) (input: Type) (row: Type) = {
 --|
 --|   test "on the model the meaning answers" :=
 --|     (Sql.onModel ["ada", "bob", "cy"] Reversed (() => Fail.toResult (() => othersMeant.fetch "ada"))).snd == Ok ["cy", "bob"]
+@[audit.byWord]
 def Sql.Checked.meaning [schema: Sql.Schema]
     (checked: Sql.Checked schema input row) (means: input → Sql.Way → db → List row):
     Sql.Meant schema db input row :=

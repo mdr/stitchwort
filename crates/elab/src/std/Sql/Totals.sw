@@ -31,6 +31,7 @@ instance Sql.Numeric.option [auto numeric: Sql.Numeric a]: Sql.Numeric (Option a
 --| what is written is read back ([`Sql.Total.readBack`]). `said` is its
 --| SQL, given how the statement writes a field's column, as
 --| [`Sql.Expr`]'s is.
+@[audit.byWord]
 type Sql.Total (row: Type) (a: Type) = {
   said: (naming: Text → Text) → Text,
   of: List row → a,
@@ -200,6 +201,7 @@ def Sql.Expr.keyColumn (expr: Sql.Expr row a) (naming: Text → Text): Sql.KeyCo
 --|
 --| An answer's columns are the key, the total, and then the `others`: the
 --| second key and later ones ([`Sql.From.groupByAll`]).
+@[audit.byWord]
 type Sql.Groups (db: Type) (k: Type) (t: Type) = {
   name: Text,
   key: Sql.KeyColumn,
@@ -244,6 +246,7 @@ def Sql.Query.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (query: Sql
 --| Several values to group by, as one: `columns` has the SQL of each, given
 --| how the statement writes a field's column, and `shape` is how the key
 --| they make is read from its cells and from a row.
+@[audit.byWord]
 type Sql.GroupKeys (row: Type) (k: Type) = {
   columns: (naming: Text → Text) → List Sql.KeyColumn,
   shape: Sql.Shape row k
