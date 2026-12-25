@@ -263,6 +263,14 @@ test "each owner's latest job, from SQL text: the model answers with the meaning
   (served Reversed [Http.Test.get "/owners/latest"]).snd == [(200, "[\"ada: tandem\",\"bob: blue folder\"]")]
 -- end served
 
+-- begin addressed
+--| The request to finish the job of this number.
+def finishing (id: Nat): {Fail} Request :=
+  Http.Test.to Post (Paths.job |> .at "finish" |> .body Bill) (id, { pence = 4000 })
+
+test "each unfinished job can be finished" := (served Kept ([1, 2, 3].map finishing)).snd.map .fst == [409, 200, 200]
+-- end addressed
+
 -- begin rule
 --| Every finished job has its charge. No constraint in a database says
 --| this: it holds only if every write keeps it.
@@ -321,6 +329,16 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
               | Ok after => finishCharged shop after id bill.pence.toNat before saved
               | Err clash => before
 -- end handlers-keep
+
+-- begin found
+--| The job that `jobById` finds is one of the shop's, and has that number.
+theorem jobFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
+    (found: (jobById id).first.means way shop = Some job):
+    job ∈ shop.jobs ∧ job.id = id :=
+  let (there, isIt) :=
+    Jobs.table.all.whereSound ((Sql.is id).on .id) shop job (Sql.Query.firstFrom (jobById id) way shop job found)
+  (there, Sql.isSound .id id job isIt)
+-- end found
 
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its

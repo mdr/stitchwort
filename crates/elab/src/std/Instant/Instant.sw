@@ -5,7 +5,7 @@
 --|
 --|   def placed: Instant := Instant.at (Date.of 2026 12 24) 14 8 1
 --|
---|   test "a day to pay" := (placed.plus (Duration.ofSeconds 86400)).text == "2026-12-25T14:08:01Z"
+--|   test "a day to pay" := (placed.plus (Duration.ofDays 1)).text == "2026-12-25T14:08:01Z"
 --|
 --|   test "the day it was placed" := placed.date == Date.of 2026 12 24
 --|
@@ -33,9 +33,10 @@
 -- docs/proposals/dates-and-times.md §2 and §5.
 
 --| A length of time, never negative: a time limit, or how long something
---| took. Make one with [`Duration.ofSeconds`], [`Duration.ofMillis`] or
---| [`Duration.ofMicros`], and read it with `toSeconds`, `toMillis` or
---| `toMicros`.
+--| took. Make one with [`Duration.ofSeconds`], [`Duration.ofMinutes`],
+--| [`Duration.ofHours`] or [`Duration.ofDays`], or with `ofMillis` or
+--| `ofMicros` for less than a second, and read it with `toSeconds` and the
+--| like. `instant.plus (Duration.ofMinutes 10)` is ten minutes later.
 -- Held in microseconds, as an `Instant` is.
 type Duration = { micros: Nat }
 
@@ -48,6 +49,15 @@ def Duration.ofMillis (millis: Nat): Duration := { micros = millis * 1000 }
 --| `seconds` seconds.
 def Duration.ofSeconds (seconds: Nat): Duration := { micros = seconds * 1000000 }
 
+--| `minutes` minutes.
+def Duration.ofMinutes (minutes: Nat): Duration := { micros = minutes * 60000000 }
+
+--| `hours` hours.
+def Duration.ofHours (hours: Nat): Duration := { micros = hours * 3600000000 }
+
+--| `days` days of 24 hours, as every day of an [`Instant`] is.
+def Duration.ofDays (days: Nat): Duration := { micros = days * 86400000000 }
+
 --| The length in microseconds.
 def Duration.toMicros (duration: Duration): Nat := duration.micros
 
@@ -56,6 +66,15 @@ def Duration.toMillis (duration: Duration): Nat := duration.micros / 1000
 
 --| The length in whole seconds, rounded down.
 def Duration.toSeconds (duration: Duration): Nat := duration.micros / 1000000
+
+--| The length in whole minutes, rounded down.
+def Duration.toMinutes (duration: Duration): Nat := duration.micros / 60000000
+
+--| The length in whole hours, rounded down.
+def Duration.toHours (duration: Duration): Nat := duration.micros / 3600000000
+
+--| The length in whole days of 24 hours, rounded down.
+def Duration.toDays (duration: Duration): Nat := duration.micros / 86400000000
 
 --| A moment, held as how many microseconds it is after the start of 1970 in
 --| UTC (negative for the moments before), leap seconds not counted.
@@ -258,6 +277,13 @@ test "Duration: the same length in three units, and coarser readings round down"
   Duration.ofSeconds 2 == Duration.ofMillis 2000
     ∧ Duration.ofMillis 2000 == Duration.ofMicros 2000000
     ∧ ((Duration.ofMicros 1999999).toSeconds, (Duration.ofMicros 1999999).toMillis) == (1, 1999)
+
+test "Duration: minutes, hours and days are so many seconds, and are read rounded down" :=
+  Duration.ofMinutes 2 == Duration.ofSeconds 120
+    ∧ Duration.ofHours 2 == Duration.ofMinutes 120
+    ∧ Duration.ofDays 2 == Duration.ofHours 48
+    ∧ [Duration.ofSeconds 172799, Duration.ofDays 2].map (length => (length.toDays, length.toHours, length.toMinutes))
+      == [(1, 47, 2879), (2, 48, 2880)]
 
 test "Instant.at: the start of 1970, and the microsecond before it" :=
   Instant.at (Date.of 1970 1 1) 0 0 0 == Instant.ofMicros 0

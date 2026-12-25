@@ -262,7 +262,7 @@ The last two are mistakes in the program. Import the ones you match on: `import 
 
 Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
 
-**A transaction.** `finished` reads, decides and writes, and another request's write must not come between. `Sql.transaction` makes its body one transaction. A handler that reads and then writes does both inside one. `stitchwort check` warns of one that doesn't, `L-SPLIT-TRANSACTION`; [Two requests at once](#two-requests-at-once) shows what goes wrong then, and a test for it. The body of a transaction can ask the database, refuse and fail, and nothing else. Read the clock before it. `(busy := Http.busy)` is the answer when other transactions were in the way each time it was tried, a 503 that asks the caller to try again ([A conflict](#the-same-program-on-postgresql) says when).
+**A transaction.** `finished` reads, decides and writes, and another request's write must not come between. `Sql.transaction` makes its body one transaction. A handler that reads and then writes does both inside one. `stitchwort check` warns of one that doesn't, `L-SPLIT-TRANSACTION`; [Two requests at once](#two-requests-at-once) shows what goes wrong then, and a test for it. The body of a transaction can ask the database, refuse and fail, and nothing else. Read the clock before it, and see [Something that runs out](#something-that-runs-out) before you compare that time with one in the database. `(busy := Http.busy)` is the answer when other transactions were in the way each time it was tried, a 503 that asks the caller to try again ([A conflict](#the-same-program-on-postgresql) says when).
 
 The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat` is the type that stays below that, and a database's `bigint` needn't.
 
@@ -322,6 +322,19 @@ test "each owner's latest job, from SQL text: the model answers with the meaning
 `Sql.onModel shop way body` runs `body` with every query and write answered from `shop`, and gives back the shop afterwards with the body's result. So `served` is the whole service, routing and JSON and transactions included, with no database and no network.
 
 `way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3.
+
+**A number in the address.** `Http.Test.post` takes its address as written in the test. It doesn't take one with a value in it, `"/jobs/${id}/finish"`, because nothing shows when the file is checked that this is an address. For that there is `Http.Test.to`. It takes the route's path and what its holes hold, in the order in which the handler gets them:
+
+<!-- snippet: workshop.sw#addressed -->
+```stitchwort
+--| The request to finish the job of this number.
+def finishing (id: Nat): {Fail} Request :=
+  Http.Test.to Post (Paths.job |> .at "finish" |> .body Bill) (id, { pence = 4000 })
+
+test "each unfinished job can be finished" := (served Kept ([1, 2, 3].map finishing)).snd.map .fst == [409, 200, 200]
+```
+
+It performs `Fail`, since a text put in a path might make no address. A test may do that, and a helper like `finishing` says so in its type.
 
 ## The same program on PostgreSQL
 
@@ -597,6 +610,129 @@ test "two mechanics ask for the one waiting job at once: one gets it" :=
 
 `Sql.everyOrder serve start requests` plays the requests on the model in the orders in which their reads, writes and transactions can fall between one another. It gives a list, with everything those orders can come to (two reads next to one another come to the same either way round, so they are played once): `after.now` is the shop, and `after.answered` the requests with their answers. Without the transaction this test fails. Keep to two or three short requests, since the orders can be many: two requests of five writes each have 252. No more than 12 statements and transactions are played in all, unless you give `pieces`.
 
+## Something that runs out
+
+A theatre holds a seat for ten minutes while somebody pays. A hold that has run out is free again. It is easy to write this so that a seat is sold twice, even with a transaction round everything. The small program [examples/theatre.sw](examples/theatre.sw) has the mistake and the way round it. It has one evening, two seats, and one table:
+
+<!-- snippet: theatre.sw#tables -->
+```stitchwort
+--| A seat set aside until a moment, or sold: then `until` is `None`.
+@[sql]
+type Hold = { id: Nat, until: Option Instant }
+
+type Theatre = { holds: List Hold }
+
+def Holds.table: Sql.Table Theatre Hold := Sql.table .holds (key := .id) |> .withMade .id
+
+--| How many seats there are.
+def seats: Nat := 2
+
+--| Holds a seat for ten minutes.
+def hold (now: Instant): Sql.Add Theatre :=
+  Holds.table.add (id => { id, until = Some (now.plus (Duration.ofMinutes 10)) })
+
+--| Saves the hold, and answers its number.
+def held (now: Instant): {Sql Theatre, Fail, Throw ApiError} Response := match (hold now).save with
+  | Ok id => Http.created [codec := Json.digits] id
+  | Err _ => Http.refuse Status.conflict "not_held" "the seat could not be held"
+```
+
+The obvious way asks what the time is, and compares:
+
+<!-- snippet: theatre.sw#trap -->
+```stitchwort
+--| Sold, or still held at `now`.
+def takenAt (now: Instant): Sql.Condition Hold := (Sql.isNull.on .until).or ((Sql.moreThan (Some now)).on .until)
+
+--| WRONG: a hold that has run out for this request may not have for another.
+def bookedByClock (): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  Sql.transaction (busy := Http.busy) (() =>
+    if (Holds.table.all |> .whereThat (takenAt now)).total Sql.count |> .fetch ≥ seats then
+      Http.refuse Status.conflict "full" "no seat is free"
+    held now)
+
+--| WRONG, for the same reason: pays for a hold that hasn't run out.
+def paidByClock (id: Nat): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let running := ((Sql.is id).on .id).and ((Sql.moreThan (Some (Clock.now ()))).on .until)
+  match (Holds.table.setExistingThat [Sql.to .until None] running).save with
+    | Ok _ => Http.noContent
+    | Err _ => Http.refuse Status.notFound "no_hold" "that hold has run out"
+```
+
+**What goes wrong.** Each request reads the clock before it uses the database, and may then wait. So times don't come in the order of the transactions: a request that changes the database later can carry an earlier time. Two copies of the service whose clocks differ do the same. Say one seat is sold, and the other is held until ten o'clock:
+
+1. Ada's payment reads the clock: a second to ten. Then it waits.
+2. Bob's booking reads the clock: a second past ten. Ada's hold has run out, so Bob is given a seat.
+3. Ada's payment goes on. By its own clock the hold is still running, so it is accepted.
+
+Three seats of two are gone. No transaction prevents this. Each request did the right thing for the time it had, and they had different times.
+
+**What to do instead.** Let the database say whether a hold is over, and not the clock. A hold is over when its row is gone:
+
+<!-- snippet: theatre.sw#kept -->
+```stitchwort
+--| Gives up the holds that have run out.
+def release (now: Instant): Sql.Write Theatre := Holds.table.delete .until (Sql.atMost (Some now))
+
+--| Every hold there is: sold, running, or run out and not yet given up.
+def holds: Sql.One Theatre Nat := Holds.table.all.total Sql.count
+
+def booked (): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  Sql.transaction (busy := Http.busy) (() =>
+    match (release now).save with
+      | Err _ => Http.refuse Status.conflict "not_released" "the old holds could not be given up"
+      | Ok _ =>
+        if holds.fetch ≥ seats then Http.refuse Status.conflict "full" "no seat is free"
+        held now)
+
+--| Makes a hold a sale. It reads no clock: a hold that is there can be paid.
+def pay (id: Nat): Sql.Write Theatre := Holds.table.setExisting [Sql.to .until None] .id (Sql.is id)
+
+def paid (id: Nat): {Sql Theatre, Fail, Throw ApiError} Response := match (pay id).save with
+  | Ok _ => Http.noContent
+  | Err _ => Http.refuse Status.notFound "no_hold" "that hold was given up"
+```
+
+A booking first deletes the holds that have run out, and then counts every hold that is left. Only a booking looks at the clock, and only to choose which holds to delete. A payment needs its hold to be there, and doesn't ask the time. So in step 3 above Ada's hold is gone, and she is told so. If her payment is first, her row is a sale, and Bob's booking doesn't delete it. Somebody who pays late gets the seat if nobody has taken it, which is what they would want.
+
+To test this, give each request a clock of its own. `Sql.outcomeAt now` stops the clock at `now`, and `Sql.everyOrder` takes requests of any type, so here one is a pair of a time and what is asked:
+
+<!-- snippet: theatre.sw#tests -->
+```stitchwort
+type Ask = | Book | Pay (id: Nat)
+
+def byClock: Ask → {Clock, Sql Theatre, Fail, Throw ApiError} Response
+  | Book => bookedByClock ()
+  | Pay id => paidByClock id
+
+def answer: Ask → {Clock, Sql Theatre, Fail, Throw ApiError} Response
+  | Book => booked ()
+  | Pay id => paid id
+
+def ten: Instant := Instant.at (Date.of 2026 12 24) 10 0 0
+def before: Instant := ten.minus (Duration.ofSeconds 1)
+def after: Instant := ten.plus (Duration.ofSeconds 1)
+
+--| One seat is sold, and the other held until ten o'clock.
+def evening: Theatre := { holds = [{ id = 1, until = None }, { id = 2, until = Some ten }] }
+
+--| A booking that read the clock just after ten and a payment that read it
+--| just before, in every order the two can fall in: the most seats then
+--| sold or held.
+def most (service: Ask → {Clock, Sql Theatre, Fail, Throw ApiError} Response): Option Nat :=
+  Sql.everyOrder ((now, ask) => Sql.outcomeAt now (() => service ask)) evening [(after, Book), (before, Pay 2)]
+    |> .map (mixture => (mixture.now.holds.filter (takenAt after).holds).length)
+    |> .maximum
+
+test "by the clock, two seats are sold three times" := most byClock == Some 3
+
+test "with the holds given up first, two seats are two in every order" := most answer == Some 2
+```
+
+With many shows in the table, a booking deletes and counts the holds of its own show only. The same goes for anything set aside for a while, such as a table in a restaurant or stock in a basket. [Later](#a-rule-about-every-request) the rule is proved for every request, whatever its clock says.
+
 ## A join, and a total for each group
 
 Who has which bicycle is in two tables:
@@ -834,6 +970,21 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 
 Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
 
+**What a read found.** Often the proof must know what row the handler has: that it is in the table, and has the number asked for. Prove that in a theorem of its own, and use the theorem in the handler's proof:
+
+<!-- snippet: workshop.sw#found -->
+```stitchwort
+--| The job that `jobById` finds is one of the shop's, and has that number.
+theorem jobFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
+    (found: (jobById id).first.means way shop = Some job):
+    job ∈ shop.jobs ∧ job.id = id :=
+  let (there, isIt) :=
+    Jobs.table.all.whereSound ((Sql.is id).on .id) shop job (Sql.Query.firstFrom (jobById id) way shop job found)
+  (there, Sql.isSound .id id job isIt)
+```
+
+This matters when a query is wrong. In a table with two columns of numbers, a query can compare the wrong one and still have the right type. A theorem like this one then fails within seconds, and shows a small database for which it is false. With the same lines inside the handler's proof, the check can take minutes, and the message has no example.
+
 **A rule kept by looking first.** Many rules of this kind are kept by a handler that asks whether anything is in the way, and writes if the answer is no. Say that no bicycle may have two jobs waiting:
 
 <!-- snippet: workshop.sw#look-first -->
@@ -1039,6 +1190,89 @@ theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => 
 ```
 
 Always prove this too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. A database that already has rows is not known to keep the rule: look, with a query such as `uncharged`.
+
+**A rule where something runs out.** The theatre of [Something that runs out](#something-that-runs-out) must never have more seats sold and held than there are. Its rule counts every hold, run out or not:
+
+<!-- snippet: theatre.sw#rule -->
+```stitchwort
+--| There are never more seats sold and held than there are. A hold that has
+--| run out counts until it is given up, so there is no clock in this.
+def Theatre.Fits (theatre: Theatre): Prop := theatre.holds.length ≤ seats
+
+--| Giving up holds leaves no more than there were, whatever the time.
+theorem releaseFits ∀ (theatre after: Theatre) (now: Instant) (fits: theatre.Fits)
+    (done: (release now).apply theatre = Ok after):
+    after.Fits :=
+  rewrite (release now).savedIs theatre after done then arithmetic [List.lengthFilterLe theatre.holds _]
+
+--| One more hold fits when the count was below the seats.
+theorem holdFits ∀ (theatre after: Theatre) (now: Instant) (id: Nat)
+    (free: (holds.value theatre ≥ seats) = False) (done: (hold now).Allows theatre (Ok (id, after))):
+    after.Fits :=
+  rewrite (hold now).savedIs theatre id after done then arithmetic
+
+--| A sale is a hold as before.
+theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
+    (done: (pay id).apply theatre = Ok after):
+    after.Fits :=
+  rewrite (pay id).savedIs theatre after done then arithmetic [List.lengthMap theatre.holds _]
+```
+
+There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own. The program with the mistake doesn't keep the rule above either, since it leaves the holds that have run out where they are.
+
+Each write has a short argument: deleting holds leaves no more than there were, adding one is allowed only when there was room, and a sale changes no row's place in the count. The handlers follow, as before:
+
+<!-- snippet: theatre.sw#rule-keeps -->
+```stitchwort
+--| A booking keeps the rule, whatever its clock says.
+theorem bookedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (fits: theatre.Fits):
+    Sql.keeps Theatre.Fits theatre way (Sql.outcomeAt now booked) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match released: (release now).apply theatre with
+          | Err clash => fits
+          | Ok left =>
+            match full: holds.value left ≥ seats with
+              | True => fits
+              | False =>
+                match ran: (hold now).onModel way left with
+                  | Ok (id, after) => holdFits left after now id full (Sql.Add.onModelSaved _ way left after id ran)
+                  | Err clash => fits
+
+--| And so does a payment.
+theorem paidKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (id: Nat) (fits: theatre.Fits):
+    Sql.keeps Theatre.Fits theatre way (Sql.outcomeAt now (() => paid id)) :=
+  match saved: (pay id).apply theatre with
+    | Ok after => payFits theatre after id fits saved
+    | Err clash => fits
+```
+
+`now` is any time at all in both, so nothing is assumed of the clocks. In the last step each request comes with a time of its own, and these may be in any order:
+
+<!-- snippet: theatre.sw#rule-mixture -->
+```stitchwort
+--| However many bookings and payments come, however they fall between one
+--| another, and whatever the clock says to each, the seats sold and held fit.
+theorem everyMixtureFits ∀ (theatre: Theatre) (turns: List (Sql.Turn (Instant, Ask))) (fits: theatre.Fits):
+    (Sql.mixed ((now, ask) => Sql.outcomeAt now (() => answer ask)) theatre turns).now.Fits :=
+  Sql.everyMixtureKeeps Theatre.Fits _ theatre turns
+    ((now, ask) way theatre fits =>
+      match ask with
+        | Book => bookedKeeps theatre way now fits
+        | Pay id => paidKeeps theatre way now id fits)
+    fits
+
+--| So at any moment the seats sold or still held are no more than there are.
+theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits):
+    (theatre.holds.filter (takenAt now).holds).length ≤ seats :=
+  arithmetic [List.lengthFilterLe theatre.holds _]
+
+--| A theatre with no holds is one to start from.
+theorem emptyFits: ({ holds = [] }: Theatre).Fits := arithmetic
+```
+
+`neverOversold` is what the theatre wanted to know: whatever time you ask about, the seats sold or still held then are no more than there are.
 
 **The answer.** A service that refused everyone would keep the rule. To say something of the answer as well, use `Sql.keepsAnswering`. It takes one thing more, what is true of the shop left and the answer together:
 
