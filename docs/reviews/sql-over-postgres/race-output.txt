@@ -1,0 +1,2 @@
+seed 1: 300 rounds; 2344 writes saved, 766 taken, 0 busy, 0 failed; 0 rounds no order gives
+refused by PostgreSQL: 441 times as a conflict (40001), 280 times for a row not seen (23505)
