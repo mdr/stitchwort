@@ -76,9 +76,9 @@
 //! too. A `match` in the source also looks inside the calls on the way to
 //! its scrutinee, as the usual search does.
 //!
-//! No warning is given where the copies can be ruled out without the usual
-//! test: by which definitions the goal can reach ([`absent`]), or by reading
-//! it back with only the calls folded that can't hold one ([`complete`]).
+//! No warning is given where copies can be ruled out without the usual test,
+//! by reading the goal and the hypotheses back with only the calls folded
+//! that can't hold one ([`complete`], [`hidden_copies`]).
 //!
 //! Lean's rule (abstract what is visible, leave hidden copies) was not taken:
 //! `std`'s `Result.traverseCons` and `List.foldMaxMember` rely on the copy a
@@ -88,12 +88,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
-use stitchwort_core::value::{Head, eval, force, quote_as_written, quote_unfolded_keeping, sealed};
+use stitchwort_core::value::eval;
 use stitchwort_core::{Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use super::{Generalise, Scrut, Skip, free_levels, is_var, same};
 use crate::check::{Ctx, Result};
+use crate::hidden_copies::{self, Sought};
 use crate::kernel;
 use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound, search_budget};
@@ -164,7 +165,7 @@ pub(crate) enum Outcome {
     /// be hidden in a call ([`unrefined`]).
     Unfound,
     /// Found nothing, with the usual test unable to run, and there is
-    /// nothing to find ([`absent`], [`complete`]).
+    /// nothing to find ([`complete`]).
     Absent,
 }
 
@@ -359,9 +360,9 @@ pub(super) fn unconfirmed(
     }
     if matches!(outcome, Outcome::Nothing)
         && written_match
-        && let Some(mut written) = attempt(cx, |cx| unrefined(cx, exprs, goal, base))?
+        && let Some(mut written) = attempt(cx, |cx| unrefined(cx, exprs, goal))?
     {
-        if matches!(written.outcome, Outcome::Unfound) && complete(cx, exprs, &written, base)? {
+        if complete(cx, exprs, &written, base)? {
             written.outcome = Outcome::Absent;
         }
         return Ok(Some(written));
@@ -370,57 +371,28 @@ pub(super) fn unconfirmed(
     Ok(None)
 }
 
-/// `f`, with a budget of its own and whatever it solved or bound undone:
-/// `None` where it runs out or fails.
+/// `f`, within [`search_budget`] and undone, as [`hidden_copies::tried`].
 fn attempt<'e, T>(
     cx: &mut Ctx<'e>,
     f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<Option<T>> {
-    let g = cx.g();
-    let snapshot = Snapshot::take(cx);
-    let mut remaining = search_budget(cx);
-    let tried = g.machine.budget.limited(&mut remaining, || f(cx));
-    snapshot.restore(cx);
-    match tried {
-        Ok(result) => Ok(result),
-        Err(e) if fatal(&e) && !recoverable(cx, &e) => Err(e),
-        Err(_) => {
-            recovered(cx);
-            Ok(None)
-        }
-    }
+    let budget = search_budget(cx);
+    hidden_copies::tried(cx, budget, f)
 }
 
 /// Whether `written`, the generalisation of one scrutinee, leaves no copy of
 /// it in the goal or a hypothesis, however far their calls are unfolded: the
-/// usual test's question, where it couldn't run. `false` where that can't be
-/// told within the budget.
-///
-/// Everything is read back unfolded but for the calls that can't mention
-/// some variable the scrutinee is certain to ([`super::untouched`]'s
-/// argument): no copy is inside one of those, and one that has such a call
-/// as a part is met around it, headed as the scrutinee read the same way. So
-/// a hash of a token stays a call where the scrutinee is about a request, or
-/// about a table as well as the token.
+/// usual test's question, where it couldn't run ([`hidden_copies`]). `false`
+/// where that can't be told within the budget.
 fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Result<bool> {
     let [s] = exprs else { return Ok(false) };
-    let Some(certain) = super::untouched::certainly(cx, s, base)? else {
-        return Ok(false);
-    };
     let found = attempt(cx, |cx| {
         let g = cx.g();
-        let read = |level: usize, value: &Value| {
-            quote_unfolded_keeping(&g, level, value, &mut |level, call| {
-                match super::untouched::mentions(call) {
-                    Some((found, false)) if !certain.is_subset(&found) => {
-                        quote_as_written(&g, level, call).map(Some)
-                    }
-                    _ => Ok(None),
-                }
-            })
-        };
         let value = cx.eval(&s.term)?;
-        let normal = read(base, &value)?;
+        let Some(sought) = Sought::of(cx, &value, base)? else {
+            return Ok(true);
+        };
+        let normal = sought.read(cx, base, &value)?;
         let Some(key) = key(&normal, 0) else {
             return Ok(true);
         };
@@ -445,7 +417,7 @@ fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Re
         );
         let kcx = RefCell::new(None);
         for target in &targets {
-            let term = read(base + 1, target)?;
+            let term = sought.read(cx, base + 1, target)?;
             for (t, under) in term.subterms() {
                 // An unknown may be filled in with the scrutinee.
                 if matches!(t, Term::Meta(_)) {
@@ -468,42 +440,14 @@ fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Re
 
 /// The generalisation that refines nothing, for scrutinees not found as
 /// written where the usual test couldn't run: every arm has the goal as it
-/// is. [`Outcome::Absent`] where the usual test would have found nothing
-/// either, and [`Outcome::Unfound`] where a copy may be hidden in a call.
-fn unrefined(cx: &Ctx, exprs: &[Scrut], goal: &Value, base: usize) -> Result<Written> {
-    let g = cx.g();
-    let goal = cx.quote_folded(goal)?;
-    let outcome = match absent(cx, exprs, &goal, base)? {
-        true => Outcome::Absent,
-        false => Outcome::Unfound,
-    };
+/// is. [`Outcome::Unfound`], as a copy may be hidden in a call.
+fn unrefined(cx: &Ctx, exprs: &[Scrut], goal: &Value) -> Result<Written> {
     Ok(Written {
-        goal: goal.shift(&g, exprs.len(), 0)?,
+        goal: cx.quote_folded(goal)?.shift(&cx.g(), exprs.len(), 0)?,
         copied: Vec::new(),
         found: vec![false; exprs.len()],
-        outcome,
+        outcome: Outcome::Unfound,
     })
-}
-
-/// Whether no scrutinee occurs in `goal` (read back folded) or a variable's
-/// type, however far their calls are unfolded. Told only of a scrutinee that
-/// is a call of a definition that doesn't unfold here, such as a theorem's:
-/// every copy of it is then a call of that definition, so there is none
-/// where no definition the goal and the types reach mentions it.
-fn absent(cx: &Ctx, exprs: &[Scrut], goal: &Term, base: usize) -> Result<bool> {
-    let g = cx.g();
-    let mut heads = Vec::with_capacity(exprs.len());
-    for s in exprs {
-        match force(&g, cx.eval(&s.term)?)? {
-            Value::Neutral(Head::Def(id), _) if sealed(&g, id) => heads.push(id),
-            _ => return Ok(false),
-        }
-    }
-    let types = (0..base)
-        .map(|l| cx.quote_folded(&cx.types[l]))
-        .collect::<Result<Vec<_>>>()?;
-    let targets = types.iter().chain([goal]);
-    Ok(!crate::unfold_path::may_hold(&g, targets, &heads))
 }
 
 /// `W-MATCH-UNCONFIRMED`, for a `match` generalised by [`unconfirmed`],

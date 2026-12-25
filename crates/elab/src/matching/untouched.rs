@@ -57,7 +57,7 @@ pub(super) fn levels(cx: &Ctx, exprs: &[Scrut], base: usize) -> Result<Vec<bool>
     let none = vec![false; base];
     let mut certain: Vec<HashSet<usize>> = Vec::with_capacity(exprs.len());
     for s in exprs {
-        match certainly(cx, s, base)? {
+        match certainly(cx, cx.eval(&s.term)?, base)? {
             Some(found) => certain.push(found),
             None => return Ok(none),
         }
@@ -92,10 +92,9 @@ pub(super) fn levels(cx: &Ctx, exprs: &[Scrut], base: usize) -> Result<Vec<bool>
     }
 }
 
-/// Variables below `base` that the normal form of scrutinee `s` certainly
-/// mentions, or `None` where none is found within [`FORCE_STEPS`].
-pub(super) fn certainly(cx: &Ctx, s: &Scrut, base: usize) -> Result<Option<HashSet<usize>>> {
-    let value = cx.eval(&s.term)?;
+/// Variables below `base` that `value`'s normal form certainly mentions, or
+/// `None` where none is found within [`FORCE_STEPS`].
+pub(crate) fn certainly(cx: &Ctx, value: Value, base: usize) -> Result<Option<HashSet<usize>>> {
     let mut found = HashSet::default();
     let mut remaining = FORCE_STEPS;
     let done = cx.g().machine.budget.limited(&mut remaining, || {
@@ -180,7 +179,7 @@ fn mentioned(value: &Value) -> Option<HashSet<usize>> {
 /// finds them, and whether it may hold an unknown (solved or not), or
 /// `None` past [`SCAN_NODES`] nodes: for the goal's read-back that keeps
 /// calls folded where a scrutinee can't be hidden (`super::mixed_goal`).
-pub(super) fn mentions(value: &Value) -> Option<(HashSet<usize>, bool)> {
+pub(crate) fn mentions(value: &Value) -> Option<(HashSet<usize>, bool)> {
     let mut scan = Scan::new(SCAN_NODES);
     scan.value(value).then_some((scan.found, scan.unknown))
 }

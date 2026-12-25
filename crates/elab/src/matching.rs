@@ -41,7 +41,7 @@ mod untouched;
 pub(crate) use as_written::{
     Outcome as AsWritten, note_kept as note_kept_as_written, report_transport, transport_target,
 };
-pub(crate) use untouched::holds_unknown;
+pub(crate) use untouched::{certainly, holds_unknown, mentions};
 
 fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKind) {
     let Expr::Match {
