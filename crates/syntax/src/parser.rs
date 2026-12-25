@@ -407,6 +407,13 @@ struct Parser<'t> {
     /// `match`'s arms have, and the bracket depth its arms are at, for a note
     /// on an arm that belongs to a `match` in the body instead.
     arm_around: Option<(usize, i32)>,
+    /// The last `rewrite` that read more than one rule: its token, the last
+    /// comma between its rules, and the position after them
+    /// ([`Self::field_read_as_rule`]).
+    rules_read: Option<(usize, usize, usize)>,
+    /// The last `cases` with no `then` after its names: its token, and the
+    /// position after the names ([`Self::cases_of_expression`]).
+    cases_read: Option<(usize, usize)>,
 }
 
 /// What to write where an arm belongs to a `match` in the arm before it and
