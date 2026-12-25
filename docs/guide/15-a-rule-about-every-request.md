@@ -216,9 +216,9 @@ To use such a fact, take its part and ask:
 | a line's order is there | `Lines.table.pointsAt Shop.orderOf .order .id sound.linked there` |
 | a booking keeps the table's rule | `Bookings.table.rowKeeps "ends_after_start" sound.checked there` |
 
-[sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. The same row read twice by its key is the same row, whatever `way` each read had: `Jobs.table.firstByKey .id id way.asked way shop keyed byComputing` says so ([sql-any-order.sw](../../examples/accept/sql-any-order.sw)).
+[sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. A row read twice by its key is the same row, if nothing was written to its table in between. Below `match found:` of the first read, `rewrite Sql.Table.readAgain keyed found then …` puts what it found in place of the second ([sql-read-again.sw](../../examples/accept/sql-read-again.sw), which also has the fact given to `cases`).
 
-A rule that is a record can have just one of the parts as a field, `keyed: Jobs.table.Keyed shop`, as `Tallied` has [below](#two-reads-and-a-write-between-them). After a write, `Sql.Table.addKeyed done` or `Sql.Table.setKeyed .id (Sql.is id) done` proves it. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
+A rule that is a record can have just one of the parts as a field, `keyed: Jobs.table.Keyed shop`, as `Tallied` has [below](#two-reads-and-a-write-between-them). After a write, `Sql.Table.addKeyed done` or `Sql.Table.setKeyed done` proves it. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
 
 ## What a read found
 
