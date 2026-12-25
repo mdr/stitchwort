@@ -3,7 +3,7 @@
 //! instead, as `E-AUTO-STUCK` does for `auto` (`auto::how_to_write`):
 //!
 //! - the left side of `&&` or `||` read as a `Bool` (`n == 5 && …`,
-//!   `!(7 <= n) && …`, `n ∈ xs && …`), which tells the right side nothing;
+//!   `!(7 <= n) && …`), which tells the right side nothing;
 //! - the test of an `if` read as a `Bool`, for a proof its branches are
 //!   checked without it;
 //! - the left side of an `∧` or `∨` of propositions, a named condition's

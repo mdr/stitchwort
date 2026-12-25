@@ -18,6 +18,12 @@
 //! `List.inRange x a b`, two comparisons, whatever the range's length;
 //! `List.inRangeIff` ties it to the proposition.
 //!
+//! As a condition (`if`, a guard, a side of `&&` or `||`; [`condition`],
+//! SW-8355) it is the proposition decided by that same test, as `a <= b`
+//! is, so what follows knows it: by `Bool.decTrue (c.contains x)`, by
+//! `List.decInRange` or `Int.decInRange`, or by the instance. Where `x ∉ c`
+//! fails, `x ∈ c` is known ([`Denied`]), not `¬(x ∉ c)`.
+//!
 //! Each form is elaborated as the expression it stands for, written with
 //! names in full, so the terms (and hashes) are those of the long forms.
 
@@ -256,8 +262,7 @@ fn unbracketed(mut expr: &Expr) -> &Expr {
 
 /// `x ∈ c` or `x ∉ c` as a condition (`if`, a guard, a side of `&&` or
 /// `||`): the proposition, so what follows knows it, decided by the test it
-/// is as a `Bool`. `None` for anything else, and for one that doesn't check
-/// or that nothing decides, whose error the caller's own reading gives.
+/// is as a `Bool`. `None` for anything else.
 pub(crate) fn condition(cx: &mut Ctx, cond: &Expr) -> Result<Option<Condition>> {
     let Some((negated, member)) = parts(cx, cond) else {
         return Ok(None);
@@ -268,40 +273,23 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr) -> Result<Option<Condition>> 
     if crate::cost::big_o(cx, container).is_some() {
         return Ok(None);
     }
-    let read = crate::undo::attempt(cx, |cx| {
-        let found = member_condition(cx, member, elem, container)?;
-        if negated {
-            negation(cx, member, found)
-        } else {
-            Ok(found)
-        }
-    })?;
-    if let Some(found) = &read {
-        let how = match found {
-            Condition::Bool(_) => "bool",
-            Condition::Waiting { .. } => "waiting",
-            _ => "decided",
-        };
-        crate::metrics::trace(
-            "STITCHWORT_TRACE_MEMBER",
-            &format!(
-                "member: {} {how} {} `{}`",
-                if negated { "∉" } else { "∈" },
-                match container_kind(cx, container) {
-                    Ok(Container::NonEmpty) => "NonEmptyList",
-                    Ok(Container::Keys(Keyed::Set)) => "Set",
-                    Ok(Container::Keys(Keyed::Map)) => "Map",
-                    Ok(Container::Keys(Keyed::Bag)) => "Bag",
-                    Ok(Container::Keys(Keyed::BiMap)) => "BiMap",
-                    _ if written_range(container).is_some() => "range",
-                    _ => "List",
-                },
-                crate::queue::syntax(cond),
-            ),
-            cond.span().start,
-        );
+    let found = member_condition(cx, member, elem, container)?;
+    Ok(Some(if negated {
+        negation(cx, member, found)?
+    } else {
+        found
+    }))
+}
+
+/// The library's definition `name`, which the condition's own names load.
+fn library_def(cx: &Ctx, name: &str) -> Result<stitchwort_core::DefId> {
+    match cx.e.named(name) {
+        Some((Global::Def(id), _)) => Ok(*id),
+        _ => Err(
+            Diagnostic::unknown_name(format!("this needs the library's `{name}`"))
+                .with_label(cx.span, "here"),
+        ),
     }
-    Ok(read)
 }
 
 /// The membership `x ∈ c` a condition `x ∉ c` denies, and its decision: what
@@ -331,14 +319,10 @@ impl Denied {
     /// The proof of `x ∈ c` from `refuted`, one of `¬(x ∉ c)`; all of them
     /// under `binders` more variables than the condition.
     pub(crate) fn proof(&self, cx: &Ctx, refuted: Term, binders: usize) -> Result<Term> {
-        let Some((Global::Def(not_not_of), _)) = cx.e.named("Std.Decidable.notNotOf") else {
-            return Err(Diagnostic::unknown_name(
-                "this needs the library's `Decidable.notNotOf`",
-            ));
-        };
+        let not_not_of = library_def(cx, "Std.Decidable.notNotOf")?;
         let g = cx.g();
         let head = Term::app_icit(
-            Term::Def(*not_not_of),
+            Term::Def(not_not_of),
             self.prop.shift(&g, binders, 0)?,
             Icit::Implicit,
         );
@@ -357,7 +341,7 @@ impl Denied {
     }
 }
 
-/// [`condition`] of `member`, `elem ∈ container`.
+/// [`condition`] of `member`, `elem ∈ container`: decided, or waiting to be.
 fn member_condition(
     cx: &mut Ctx,
     member: &Expr,
@@ -383,12 +367,10 @@ fn member_condition(
                 Container::IntList => "Std.Int.decInRange",
                 _ => "Std.List.decInRange",
             };
-            Ok(match range_decision(cx, decider, &holds)? {
-                Some((prop, decision)) => Condition::Decided {
-                    prop,
-                    decision: Decision::Tested { holds, decision },
-                },
-                None => Condition::Bool(holds),
+            let (prop, decision) = range_decision(cx, library_def(cx, decider)?, &holds)?;
+            Ok(Condition::Decided {
+                prop,
+                decision: Decision::Tested { holds, decision },
             })
         }
         _ => {
@@ -404,27 +386,24 @@ fn member_condition(
 }
 
 /// The proposition `x ∈ a ..< b` and its decision by `decider`, from the
-/// test `holds`, `List.inRange x a b` or `Int.inRange x a b`.
-fn range_decision(cx: &Ctx, decider: &str, holds: &Term) -> Result<Option<(Term, Term)>> {
-    let Some((Global::Def(decider), _)) = cx.e.named(decider) else {
-        return Ok(None);
-    };
-    let decider = *decider;
+/// test `holds`, `List.inRange x a b` or `Int.inRange x a b`: `decider`,
+/// `List.decInRange` or `Int.decInRange`, takes the same arguments.
+fn range_decision(cx: &Ctx, decider: stitchwort_core::DefId, holds: &Term) -> Result<(Term, Term)> {
     let (_, args) = holds.strip_loc().spine();
     let g = cx.g();
     let mut ty = g.env.def(decider).ty().clone();
     let mut decision = Term::Def(decider);
     for arg in args {
         let Term::Pi(_, _, _, result, _) = ty.strip_loc() else {
-            return Ok(None);
+            unreachable!("a range's decider takes what its test does")
         };
         ty = result.instantiate(&g, arg)?;
         decision = Term::app(decision, arg.clone());
     }
-    let Term::Data(_, params) = ty.strip_loc() else {
-        return Ok(None);
-    };
-    Ok(params.first().map(|prop| (prop.as_ref().clone(), decision)))
+    match ty.strip_loc() {
+        Term::Data(_, params) => Ok((params[0].as_ref().clone(), decision)),
+        _ => unreachable!("a range's decider gives a `Decidable`"),
+    }
 }
 
 /// `¬p`, for the condition `found` that `member` is read as: its test is
@@ -434,12 +413,10 @@ fn negation(cx: &mut Ctx, member: &Expr, found: Condition) -> Result<Condition> 
     let holds = crate::logic::condition_bool(cx, member, found.clone())?;
     let holds = Term::app(Term::Def(not), holds);
     let Condition::Decided { prop, decision } = found.decided_now(cx, member.span())? else {
-        return Ok(Condition::Bool(holds));
+        unreachable!("a membership is decided, or waits to be")
     };
-    let Some((Global::Def(dec_not), _)) = cx.e.named("Std.Decidable.not") else {
-        return Ok(Condition::Bool(holds));
-    };
-    let dec_not = Term::app_icit(Term::Def(*dec_not), prop.clone(), Icit::Implicit);
+    let dec_not = library_def(cx, "Std.Decidable.not")?;
+    let dec_not = Term::app_icit(Term::Def(dec_not), prop.clone(), Icit::Implicit);
     let decision = Term::app(dec_not, decision.term(cx)?);
     Ok(Condition::Decided {
         prop: Term::app(Term::Def(builtin_def(cx, Builtin::Not)?), prop),
