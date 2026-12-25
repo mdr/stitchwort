@@ -1,0 +1,19 @@
+import Std (Bool, Instant, Int, List, Nat, Option, Sql, Text)
+
+@[sql]
+type Trip = {
+  id: Nat,
+  starts: Nat,
+  ends: Option Nat,
+  shift: Int,
+  extra: Option Nat,
+  title: Text,
+  state: Text,
+  began: Instant,
+  ended: Option Instant
+}
+
+type Fleet = { trips: List Trip }
+
+def Trips.table: Sql.Table Fleet Trip :=
+  Sql.table .trips (key := .id)

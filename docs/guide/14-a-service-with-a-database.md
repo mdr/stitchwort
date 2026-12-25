@@ -805,6 +805,8 @@ test "a booking that ends before it starts is refused, a new one or an old one m
 
 The program runs the rule itself, before it writes. For a `set` it first reads the rows that will change, all of them, in the write's own transaction. So two callers who move the start and the end at the same moment can't break the rule between them.
 
+If the check is in the migration already, you needn't write the line yourself. Where a check compares columns with each other, or with a number or a text, the schema file has the line as a comment, with the constraint's name: `bookings: |> .withCheck "ends_after_start" (row => row.starts < row.ends)`. Copy it to the table. For a check that lists words it suggests a `Spelling` ([A column of a few words](#a-column-of-a-few-words)), and for any other check nothing.
+
 Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares. But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
