@@ -60,17 +60,36 @@ theorem Spelling.jsonFaithfulAsText ∀ [a: Type] (spelling: Spelling a): Json.F
 --| Any other key is refused with the words there are: `most: the key "boss"
 --| isn't "owner" or "editor"`. Every key is read back
 --| ([`Spelling.jsonFaithfulKey`]), and so is a map by them
---| ([`Json.faithfulMap`]). Not every word need be there: for one value for each word,
+--| ([`Json.faithfulMap`]). An OpenAPI document lists the words as the map's
+--| `propertyNames`, and they are the keys that are read
+--| ([`Spelling.jsonKeyReads`]). Not every word need be there: for one value for each word,
 --| use a record.
 def Spelling.jsonKey (spelling: Spelling a): Json.Key a := {
   toText = spelling.word,
   fromText = text =>
-    (spelling.read text).toResult "the key \"${text.showingDirection}\" isn't ${Spelling.listed spelling.words}"
+    (spelling.read text).toResult "the key \"${text.showingDirection}\" isn't ${Spelling.listed spelling.words}",
+  shape = SWords spelling.words
 }
 
 --| Every value is read back from its word as a key.
 theorem Spelling.jsonFaithfulKey ∀ [a: Type] (spelling: Spelling a): Json.FaithfulKey a spelling.jsonKey :=
   { back = (x => rewrite spelling.readWord x) }
+
+--| The words that the key's shape lists are the texts it reads, and no
+--| others.
+theorem Spelling.jsonKeyReads ∀ [a: Type] (spelling: Spelling a) (text: Text):
+    text ∈ spelling.words ↔ (spelling.jsonKey.fromText text).isOk :=
+  {
+    forward = (listed =>
+      match List.memMapElim spelling.word text spelling.values listed with
+        | Witness x (_, same) => rewrite <- same, spelling.jsonFaithfulKey.back x),
+    backward = (reads =>
+      match found: spelling.read text with
+        | Some x =>
+          let (_, among) := List.findSome spelling.values (x => spelling.word x == text) x found
+          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word
+        | None => cases)
+  }
 
 type Json.Tests.Light = | Red | Amber | Green
 
@@ -105,6 +124,10 @@ test "Spelling.jsonKey: a map's keys are the words, and anything else is refused
     ∧ (read (Json.encodeText timing)).map .toList == Ok timing.toList
     ∧ (read "{\"red\":\"short\",\"Green\":\"long\"}").mapError (.message)
       == Err "the key \"Green\" isn't \"red\", \"amber\" or \"green\""
+
+test "Spelling.jsonKey: the outline says which keys a map has" :=
+  Json.outline (Map Json.Tests.Light Text) == "{(\"red\" | \"amber\" | \"green\"): Text}"
+    ∧ Json.outline (Map SafeNat Bool) == "{\"Nat\": Bool}"
 
 --| A map by such a key is read back.
 theorem Json.Tests.Light.mapFaithful: Json.Faithful (Map Json.Tests.Light Text) Map.instJsonCodec :=

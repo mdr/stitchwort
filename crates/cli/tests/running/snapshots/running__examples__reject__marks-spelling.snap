@@ -22,9 +22,7 @@ expression: output
     │                      ────────┬───────  
     │                              ╰───────── `Role` can't be a key
     │ 
-    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
-    │         instance Role.jsonKey: Json.Key Role :=
-    │           { toText = key => …, fromText = text => … }
+    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back
     │ 
     │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
     │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")

@@ -1527,14 +1527,25 @@ fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
 /// [`Diagnostic`](stitchwort_syntax::Diagnostic) one pointer, so that the
 /// results every level's frames hold are the size of a term, they need 134
 /// and 143.
+///
+/// Those figures are arm64's, whose limit is 176. On x86-64 the same program
+/// needs 179 (measured 25 Dec 2026 in a lane's build, SW-8492; 181 before
+/// `arithmetic`'s reader and prover were split into smaller frames), so its
+/// limit is 184, 8 KiB below WebKit's guard. The browser runs WebAssembly,
+/// whose frames are neither's: this test only shows when they grow.
 #[test]
 fn nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard() {
     isolated(
         "nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard",
         || {
+            let kib = if cfg!(target_arch = "x86_64") {
+                184
+            } else {
+                176
+            };
             let mut session = Session::new();
             session.elab.options.limits = Limits {
-                stack: guard(176),
+                stack: guard(kib),
                 ..Limits::default()
             };
             assert_eq!(

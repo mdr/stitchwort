@@ -167,10 +167,7 @@ theorem recountTallied ∀ (firm noted after: Firm) (way: Sql.Way) (item room pi
   let sum := Stocks.table.setSum .id .pieces rows there byComputing byComputing done
   let same: after.deliveries = noted.deliveries :=
     rewrite (recount row.id (row.pieces + pieces)).savedIs noted after done
-  {
-    tally = rewrite stock at sum then rewrite same then arithmetic [before.tally],
-    rows = Sql.Table.setKeyed .id (Sql.is row.id) done
-  }
+  { tally = rewrite stock at sum then rewrite same then arithmetic [before.tally], rows = Sql.Table.setKeyed done }
 
 --| The delivery is recorded, and its pieces are a new row.
 theorem newStockTallied ∀ (firm noted after: Firm) (item room pieces id key: Nat)

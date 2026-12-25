@@ -26,7 +26,7 @@
 //! proved further out is cut.
 //!
 //! **A further search** ([`further_search`]), only where that failed, with
-//! four things more:
+//! five things more:
 //!
 //! - the facts of the case it stands in, `p n = False` in a case of `cases b`
 //!   for `b := p n`, which have no name a person can write (SW-8265);
@@ -36,7 +36,11 @@
 //!   and `¬(e = False)` as `e = True` (SW-8291);
 //! - a rule whose conclusion says too little of its unknown to be compared
 //!   with the part (`fine new.book`, against `fine b`) has its premises fix
-//!   the unknown first (SW-8292).
+//!   the unknown first (SW-8292);
+//! - what the unnamed `match`es around it learned, `(n < 5) = True` below
+//!   `let True := n < 5 else …`. A search with their equations only asks
+//!   them to check their arms again with those in scope ([`wants_equations`],
+//!   SW-8499).
 //!
 //! It is made only in the second check of a definition that fails without
 //! ([`crate::further`], SW-8340).
@@ -383,13 +387,18 @@ fn further_search<'a>(
     failed: Search<'a>,
     before_items: &Snapshot,
 ) -> Result<Option<((Term, Txt), Search<'a>)>> {
-    if call.body.is_some() || !failed.has_more && case_facts(cx).is_empty() {
+    let has_more = failed.has_more || !unwritten_facts(cx).is_empty();
+    if call.body.is_some() || !has_more && cx.unnamed_scrutinees().is_empty() {
         return Ok(None);
     }
     let total = crate::known_arms::steps(cx.e);
     let Some(allowed) = cx.e.decl.further.allowed(call.span, total, FURTHER_STEPS) else {
         return Ok(None);
     };
+    if !has_more {
+        wants_equations(cx, call, expected, failed.items, allowed)?;
+        return Ok(None);
+    }
     let snapshot = Snapshot::take(cx);
     let mut search = Search::new(call, failed.items);
     search.further = true;
@@ -425,16 +434,50 @@ fn further_search<'a>(
         return Ok(Some((found, search)));
     }
     snapshot.restore(cx);
+    let total = crate::known_arms::steps(cx.e);
+    if let Some(allowed) = (cx.e.decl.further).allowed(call.span, total, FURTHER_STEPS) {
+        wants_equations(cx, call, expected, search.items, allowed)?;
+    }
     Ok(None)
 }
 
-/// The facts of the case of a `cases` this stands in, by level: what its
-/// splits say, and the sides and parts it took from facts.
-fn case_facts(cx: &Ctx) -> Vec<usize> {
+/// Asks the unnamed `match`es around `cx` for their equations if a further
+/// search with them, within `allowed` steps, proves `expected`. Nothing it
+/// finds is kept: the arm is checked again with the equations in scope
+/// (`matching::with_hidden_equation`), and the search made there.
+fn wants_equations(
+    cx: &mut Ctx,
+    call: &ast::Facts,
+    expected: &Value,
+    items: Vec<Item>,
+    allowed: u64,
+) -> Result<()> {
+    if cx.unnamed_scrutinees().is_empty() {
+        return Ok(());
+    }
+    let mut search = Search::new(call, items);
+    search.further = true;
+    let before = cx.g().machine.budget.total_work();
+    let limits = crate::omega::try_limits(allowed);
+    let wants = crate::omega::wants_equations(cx, limits, |cx| {
+        Ok(!crate::cases::holds_unknown(cx, expected)? && search.run(cx, expected)?.is_some())
+    })?;
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(call.span, wants, took);
+    Ok(())
+}
+
+/// The facts in scope that no one can write, by level, which only a further
+/// search uses: those of the case of a `cases` this stands in (what its
+/// splits say, and the sides and parts it took from facts), and the hidden
+/// equations of the unnamed `match`es around it.
+fn unwritten_facts(cx: &Ctx) -> Vec<usize> {
     (0..cx.level())
         .filter(|&l| {
-            cx.name_of_level(l)
-                .is_some_and(|n| crate::cases::is_case_fact(n) && cx.lookup(n) == Some(l))
+            cx.name_of_level(l).is_some_and(|n| {
+                n == crate::matching::TESTED
+                    || crate::cases::is_case_fact(n) && cx.lookup(n) == Some(l)
+            })
         })
         .collect()
 }
@@ -479,7 +522,7 @@ impl<'a> Search<'a> {
                 })
                 .collect();
             let cases = if self.further {
-                case_facts(cx)
+                unwritten_facts(cx)
             } else {
                 Vec::new()
             };

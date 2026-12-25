@@ -880,6 +880,37 @@ impl Budget {
         result
     }
 
+    /// Runs `f`, another way of doing what the running operation is for, as
+    /// an operation of its own with the same limits. Whatever `f` runs out
+    /// of, the running operation has all it had, for the caller to go on
+    /// with what it would have done without `f`; only what it takes in
+    /// [`Budget::total_work`] stays. Asked to stop, `f` stops, and the
+    /// running operation finds that at its next step. Gives the steps `f`
+    /// took too, for [`Budget::take_in`].
+    pub fn apart<T>(&self, f: impl FnOnce() -> T) -> (T, u64) {
+        let entered = self.entered.get();
+        let entered_user = self.entered_user.get();
+        let ran_out_in = self.ran_out_in.get();
+        let result = {
+            let _own = self.operation(self.limits.get().unwrap_or_default());
+            let result = f();
+            (result, self.work.get())
+        };
+        self.entered.set(entered);
+        self.entered_user.set(entered_user);
+        self.ran_out_in.set(ran_out_in);
+        result
+    }
+
+    /// Counts the steps of what was done [apart](Budget::apart) as the
+    /// running operation's after all, whose limit they may go over: for
+    /// work that it goes on with.
+    pub fn take_in(&self, steps: u64) -> Result<()> {
+        // They are in the total already.
+        (self.finished_work).set(self.finished_work.get().saturating_sub(steps));
+        self.spend(steps)
+    }
+
     /// Runs `f` as part of the running operation, except that running out
     /// of frames leaves the operation running: `Ok(None)`, for the caller to
     /// try another way. `f`'s steps are the operation's: it may take only
@@ -2028,6 +2059,48 @@ mod tests {
         // Exactly the 40 steps left before the aside are still there.
         assert_eq!(steps(&b, 40), Ok(()));
         assert_eq!(steps(&b, 1), Err(ResourceError::Work));
+    }
+
+    /// SW-8396: work done apart has the operation's own limits afresh, and
+    /// whatever it runs out of, the operation has all it had.
+    #[test]
+    fn work_done_apart_leaves_the_operation_all_it_had() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 100,
+            frames: 10,
+            ..Limits::default()
+        });
+        assert_eq!(steps(&b, 60), Ok(()));
+        let before = b.total_work();
+        assert_eq!(b.apart(|| steps(&b, 90)), (Ok(()), 90));
+        assert_eq!(b.total_work() - before, 90);
+        assert_eq!(b.apart(|| steps(&b, 200)).0, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), None);
+        // Exactly the 40 steps left before are still there.
+        assert_eq!(steps(&b, 40), Ok(()));
+        assert_eq!(steps(&b, 1), Err(ResourceError::Work));
+    }
+
+    /// SW-8396: work done apart that the operation goes on with is the
+    /// operation's, and in the total once.
+    #[test]
+    fn work_done_apart_and_taken_in_is_the_operations() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 100,
+            ..Limits::default()
+        });
+        let before = b.total_work();
+        for _ in 0..2 {
+            let (done, taken) = b.apart(|| steps(&b, 45));
+            assert_eq!(done, Ok(()));
+            assert_eq!(b.take_in(taken), Ok(()));
+        }
+        assert_eq!(b.total_work() - before, 90);
+        let (_, taken) = b.apart(|| steps(&b, 11));
+        assert_eq!(b.take_in(taken), Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
     }
 
     /// SW-4896: running out of frames leaves the operation running, and

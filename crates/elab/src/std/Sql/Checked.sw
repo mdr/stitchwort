@@ -10,8 +10,7 @@ namespace Sql
 --|
 --| it says of each booking what the declaration does, and
 --| [`Sql.Table.rowKeeps`] reads it off. It costs a word at each write, as
---| [`Sql.Table.Keyed`] does: `Sql.Table.setChecked .id (Sql.is id)
---| before.ordered done`.
+--| [`Sql.Table.Keyed`] does: `Sql.Table.setChecked before.ordered done`.
 --|
 --| Unlike a key, a rule is judged only on the rows a write adds or changes. So
 --| each law here takes the fact for the rows before (`checked`), and what is
@@ -126,7 +125,7 @@ theorem Sql.Table.changeKeepsCheck ∀ [state after: db] (table: Sql.Table db ro
   table.keepsNamed name new (Sql.Table.changeKeepsAll new saved)
 
 --| After a saved `insert` every row keeps the rules, if every row did before.
-theorem Sql.Table.insertChecked ∀ [table: Sql.Table db row] [state after: db] (new: row) (checked: table.Checked state)
+theorem Sql.Table.insertChecked ∀ [table: Sql.Table db row] [state after: db] [new: row] (checked: table.Checked state)
     (saved: (table.insert new).apply state = Ok after):
     table.Checked after :=
   let rows: table.rows after = [new, ..table.rows state] :=
@@ -154,7 +153,7 @@ theorem Sql.Table.addChecked ∀ [table: Sql.Table db row] [state after: db] [ma
 
 --| After a saved `setThat` every row keeps the rules, if every row did before.
 theorem Sql.Table.setThatChecked ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)]
-    (condition: Sql.Condition row) (checked: table.Checked state)
+    [condition: Sql.Condition row] (checked: table.Checked state)
     (saved: (table.setThat changes condition).apply state = Ok after):
     table.Checked after :=
   let change := (r: row) => if condition.holds r then Sql.Change.all changes r else r
@@ -170,13 +169,13 @@ theorem Sql.Table.setThatChecked ∀ [table: Sql.Table db row] [state after: db]
 
 --| After a saved `set` every row keeps the rules, if every row did before.
 theorem Sql.Table.setChecked ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)]
-    (of: FieldOf row a) (check: Sql.Test a) (checked: table.Checked state)
+    [of: FieldOf row a] [check: Sql.Test a] (checked: table.Checked state)
     (saved: (table.set changes of check).apply state = Ok after):
     table.Checked after :=
-  Sql.Table.setThatChecked (check.on of) checked saved
+  Sql.Table.setThatChecked checked saved
 
 --| After a saved `change` every row keeps the rules, if every row did before.
-theorem Sql.Table.changeChecked ∀ [table: Sql.Table db row] [state after: db] (new: row) (checked: table.Checked state)
+theorem Sql.Table.changeChecked ∀ [table: Sql.Table db row] [state after: db] [new: row] (checked: table.Checked state)
     (saved: (table.change new).apply state = Ok after):
     table.Checked after :=
   let swap := (r: row) => if table.key.clash r new then new else r
@@ -193,44 +192,40 @@ theorem Sql.Table.changeChecked ∀ [table: Sql.Table db row] [state after: db] 
 --| After a saved `deleteThat` every row keeps the rules, if every row did
 --| before.
 theorem Sql.Table.deleteThatChecked ∀ [table: Sql.Table db row] [state after: db]
-    (condition: Sql.Condition row) (checked: table.Checked state)
+    [condition: Sql.Condition row] (checked: table.Checked state)
     (saved: (table.deleteThat condition).apply state = Ok after):
     table.Checked after :=
   r member => checked r ((table.deleteRow state after condition saved r).forward member).left
 
 --| After a saved `delete` every row keeps the rules, if every row did before.
-theorem Sql.Table.deleteChecked ∀ [table: Sql.Table db row] [state after: db] (of: FieldOf row a)
-    (check: Sql.Test a) (checked: table.Checked state)
+theorem Sql.Table.deleteChecked ∀ [table: Sql.Table db row] [state after: db] [of: FieldOf row a]
+    [check: Sql.Test a] (checked: table.Checked state)
     (saved: (table.delete of check).apply state = Ok after):
     table.Checked after :=
-  Sql.Table.deleteThatChecked (check.on of) checked saved
+  Sql.Table.deleteThatChecked checked saved
 
 --| After a saved `setExisting` every row keeps the rules, if every row did
 --| before.
 theorem Sql.Table.setExistingChecked ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)]
-    (of: FieldOf row a) (check: Sql.Test a) (checked: table.Checked state)
+    [of: FieldOf row a] [check: Sql.Test a] (checked: table.Checked state)
     (saved: (table.setExisting changes of check).apply state = Ok after):
     table.Checked after :=
-  Sql.Table.setThatChecked
-    (check.on of)
-    checked
+  Sql.Table.setThatChecked checked
     (table.findingSaved (check.on of).holds (table.setThat changes (check.on of)) state after saved).left
 
 --| After a saved `changeExisting` every row keeps the rules, if every row did
 --| before.
 theorem Sql.Table.changeExistingChecked ∀ [table: Sql.Table db row] [state after: db]
-    (new: row) (checked: table.Checked state)
+    [new: row] (checked: table.Checked state)
     (saved: (table.changeExisting new).apply state = Ok after):
     table.Checked after :=
-  Sql.Table.changeChecked new checked (table.findingSaved _ (table.change new) state after saved).left
+  Sql.Table.changeChecked checked (table.findingSaved _ (table.change new) state after saved).left
 
 --| After a saved `deleteExisting` every row keeps the rules, if every row did
 --| before.
-theorem Sql.Table.deleteExistingChecked ∀ [table: Sql.Table db row] [state after: db] (of: FieldOf row a)
-    (check: Sql.Test a) (checked: table.Checked state)
+theorem Sql.Table.deleteExistingChecked ∀ [table: Sql.Table db row] [state after: db] [of: FieldOf row a]
+    [check: Sql.Test a] (checked: table.Checked state)
     (saved: (table.deleteExisting of check).apply state = Ok after):
     table.Checked after :=
-  Sql.Table.deleteThatChecked
-    (check.on of)
-    checked
+  Sql.Table.deleteThatChecked checked
     (table.findingSaved (check.on of).holds (table.deleteThat (check.on of)) state after saved).left

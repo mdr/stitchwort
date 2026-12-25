@@ -42,6 +42,8 @@
 //! nearly every arm leaves: it is counted, and given again. So are:
 //! - the steps it took ([`steps`]): what a `rewrite`'s second try, or a
 //!   tactic's further one, may take grows with what was done before it;
+//! - the steps its `cases` took to split what a program tests whole, of which
+//!   an attempt at a body has only so many ([`WHOLE_STEPS`]);
 //! - the second tries of the `rewrite`s in it, which it shares with those
 //!   around it (`rewrite::Places`);
 //! - the notes of its tactics that had more to try, which decide whether the
@@ -103,7 +105,18 @@ pub(crate) struct KnownArms {
     /// The steps the notes on failed `match`es took ([`uncounted`]), never
     /// reset either.
     noted: Cell<u64>,
+    /// The steps of [`WHOLE_STEPS`] taken in this attempt at the body, by
+    /// the tries that failed: those of one that succeeds are the
+    /// declaration's, as all else that makes its proof. No
+    /// attempt inside it gives them back when it is undone, or a tactic that
+    /// tries one `cases` after another would never run out of them.
+    whole: Cell<u64>,
 }
+
+/// The evaluation steps that the tries of `cases` which split what a program
+/// tests whole ([`crate::cases`]) and fail may take between them in one
+/// attempt at a body: two that run out. The declaration's own limits don't count them.
+pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
 
 /// The evaluation steps taken so far, without those of [`uncounted`].
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
@@ -116,9 +129,7 @@ pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let before = cx.e.kernel.machine.budget.total_work();
     let out = f(cx);
-    let own = cx.e.kernel.machine.budget.total_work() - before;
-    let noted = &cx.e.decl.known_arms.noted;
-    noted.set(noted.get().saturating_add(own));
+    leave_out(cx.e, before);
     out
 }
 
@@ -126,10 +137,16 @@ pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) ->
 pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) -> T {
     let before = e.kernel.machine.budget.total_work();
     let out = f();
+    leave_out(e, before);
+    out
+}
+
+/// Leaves out of [`taken`] and [`steps`] what was taken since the budget's
+/// own count was `before`.
+pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {
     let own = e.kernel.machine.budget.total_work() - before;
     let noted = &e.decl.known_arms.noted;
     noted.set(noted.get().saturating_add(own));
-    out
 }
 
 /// The evaluation steps taken so far, those of the arms not checked again
@@ -152,8 +169,9 @@ struct FailedArm {
     /// How many second tries the `rewrite`s in it had left, and used.
     second_tries: usize,
     second_tries_used: usize,
-    /// The steps it took ([`steps`]).
+    /// The steps it took ([`steps`]), and those of [`WHOLE_STEPS`].
     steps: u64,
+    whole: u64,
     question: Question,
     around: Around,
     waiting: Vec<WaitingAuto>,
@@ -186,6 +204,19 @@ impl KnownArms {
     /// An attempt at a body begins.
     pub(crate) fn clear(&self) {
         self.failed.borrow_mut().clear();
+        self.whole.set(0);
+    }
+
+    /// What is left of [`WHOLE_STEPS`].
+    pub(crate) fn whole_left(&self) -> u64 {
+        WHOLE_STEPS.saturating_sub(self.whole.get())
+    }
+
+    /// Takes `steps` from [`KnownArms::whole_left`]: those of such a try that
+    /// failed, or of one known to fail, which counts as if it were made again. So
+    /// whether it was known makes no difference to the tries after it.
+    pub(crate) fn take_whole(&self, steps: u64) {
+        self.whole.set(self.whole.get().saturating_add(steps));
     }
 
     /// Whether a failure now is undone and another way tried, so that nobody
@@ -230,6 +261,7 @@ pub(crate) struct Began {
     metas: usize,
     trail: usize,
     steps: u64,
+    whole: u64,
     kept: u64,
     builds: usize,
     /// Whether a check, a row or a helper from outside the arm waited, and
@@ -248,6 +280,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         metas: mark.metas(),
         trail: mark.trail(),
         steps: steps(cx.e),
+        whole: cx.e.decl.known_arms.whole.get(),
         kept: crate::unfold_path::kept(),
         builds: cx.e.decl.builds.borrow().made.len(),
         waits: something_waits(cx),
@@ -302,6 +335,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     cx.e.decl.further.repeat(&arm.further);
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
+    arms.take_whole(arm.whole);
     crate::metrics::collect("arm: known to fail");
     crate::retries::note_arm("known to fail", at.1);
     Some(arm.error.clone())
@@ -360,6 +394,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         second_tries_used: (began.second_tries)
             .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
         steps,
+        whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
         question,
         around,
         waiting,
@@ -769,4 +804,25 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),
         fn_depth: cx.fn_depth,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// SW-8396: the whole tries of an attempt at a body have so many steps
+    /// between them, and the next attempt has as many.
+    #[test]
+    fn whole_tries_share_the_steps_of_an_attempt_at_a_body() {
+        let arms = KnownArms::default();
+        assert_eq!(arms.whole_left(), WHOLE_STEPS);
+        arms.take_whole(WHOLE_STEPS - 1);
+        assert_eq!(arms.whole_left(), 1);
+        arms.take_whole(MOST_STEPS);
+        assert_eq!(arms.whole_left(), 0);
+        arms.take_whole(u64::MAX);
+        assert_eq!(arms.whole_left(), 0);
+        arms.clear();
+        assert_eq!(arms.whole_left(), WHOLE_STEPS);
+    }
 }

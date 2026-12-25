@@ -307,163 +307,195 @@ pub(super) fn prove_goal(
                 span,
             );
         }
-        Value::Eq(ty, l, r) if is_data(cx, ty, lib.bool)? => {
-            let truth = if is_ctor(cx, r, lib.tru)? {
-                Some(true)
-            } else if is_ctor(cx, r, lib.fls)? {
-                Some(false)
-            } else {
-                None
-            };
-            match (truth, bool_form(cx, lib, l)?) {
-                (Some(true), Some(BoolForm::Leq(x, y))) => {
-                    return linear(cx, lib, Goal::Le(x, y), expected, extra, span);
-                }
-                (Some(truth), Some(BoolForm::IntLeq(x, y))) => {
-                    let goal = if truth {
-                        Goal::ILe(x, y)
-                    } else {
-                        Goal::INotLe(x, y)
-                    };
-                    return linear(cx, lib, goal, expected, extra, span);
-                }
-                (Some(truth), Some(BoolForm::IntLess(x, y))) => {
-                    let goal = if truth {
-                        Goal::ILt(x, y)
-                    } else {
-                        Goal::INotLt(x, y)
-                    };
-                    return linear(cx, lib, goal, expected, extra, span);
-                }
-                // `Nat.leq x y = False` from `y < x`.
-                (Some(false), Some(BoolForm::Leq(x, y))) => {
-                    let less = Term::app(
-                        Term::app(Term::Def(lib.less_than), cx.quote_folded(&y)?),
-                        cx.quote_folded(&x)?,
-                    );
-                    let less = cx.eval(&less)?;
-                    let proof = prove_goal(cx, lib, &less, extra, span)?;
-                    let (y, x) = (both(cx, &y)?, both(cx, &x)?);
-                    let proof = (proof, less);
-                    return Ok(lemma(cx, lib.leq_false_of_less, &[y, x, proof])?.0);
-                }
-                (Some(true), Some(BoolForm::ToBool(p, d))) => {
-                    let proof = prove_goal(cx, lib, &p, extra, span)?;
-                    return decision_field(cx, lib, 2, &d, proof);
-                }
-                (Some(false), Some(BoolForm::ToBool(p, d))) => {
-                    let proof = refute_hypothesis(cx, lib, &p, extra, span)?;
-                    let not_p = cx.eval(&Term::app(Term::Def(lib.not), cx.quote_folded(&p)?))?;
-                    let args = [both(cx, &p)?, both(cx, &d)?, (proof, not_p)];
-                    return Ok(lemma(cx, lib.to_bool_of_not, &args)?.0);
-                }
-                (Some(true), Some(BoolForm::And(p, q))) => {
-                    let true_v = cx.eval(&Term::ctor(lib.tru.0, lib.tru.1, Vec::new()))?;
-                    let bool_ty = Rc::new(Value::Data(lib.bool, Vec::new().into()));
-                    let p_true = Value::Eq(
-                        bool_ty.clone().into(),
-                        Rc::new(p.clone()).into(),
-                        Rc::new(true_v.clone()).into(),
-                    );
-                    let q_true = Value::Eq(
-                        bool_ty.into(),
-                        Rc::new(q.clone()).into(),
-                        Rc::new(true_v).into(),
-                    );
-                    let hp = prove_goal(cx, lib, &p_true, extra, span)?;
-                    let hq = prove_goal(cx, lib, &q_true, extra, span)?;
-                    let args = [both(cx, &p)?, both(cx, &q)?, (hp, p_true), (hq, q_true)];
-                    return Ok(lemma(cx, lib.and_intro, &args)?.0);
-                }
-                // The test, then the branch given the proof (or refutation)
-                // the test gives it.
-                (Some(true), Some(BoolForm::IfAnd(then, p, d, branch))) => {
-                    let [_, _, intro] = lib.if_and_lemmas(then);
-                    let mut args = vec![both(cx, &p)?, both(cx, &d)?, both(cx, &branch)?];
-                    for _ in 0..2 {
-                        let (_, ty) = lemma(cx, intro, &args)?;
-                        let Value::Pi(_, _, premise, _, _) = force(&cx.g(), ty)? else {
-                            return Err(internal(
-                                span,
-                                "an `if` lemma has too few premises".into(),
-                            ));
-                        };
-                        let proof = prove_goal(cx, lib, &premise, extra, span)?;
-                        let value = cx.eval(&proof)?;
-                        args.push((proof, value));
-                    }
-                    return Ok(lemma(cx, intro, &args)?.0);
-                }
-                // By cases on `p`: `True` is done, `False` leaves `q`.
-                (Some(true), Some(BoolForm::Or(p, q))) => {
-                    let sides = |cx: &Ctx| -> Result<Vec<Term>> {
-                        Ok(vec![cx.quote_folded(&p)?, cx.quote_folded(&q)?])
-                    };
-                    return by_cases(
-                        cx,
-                        lib,
-                        &p,
-                        &goal,
-                        extra,
-                        |cx, _| Ok(or_intro(lib.or_left, sides(cx)?, Term::Var(0))),
-                        |cx, extra| {
-                            let q_true = bool_is(cx, lib, &q, true)?;
-                            let side = prove_goal(cx, lib, &q_true, extra, span)?;
-                            Ok(or_intro(lib.or_right, sides(cx)?, side))
-                        },
-                    );
-                }
-                (Some(false), Some(BoolForm::Or(p, q))) => {
-                    let (p_false, q_false) =
-                        (bool_is(cx, lib, &p, false)?, bool_is(cx, lib, &q, false)?);
-                    let hp = prove_goal(cx, lib, &p_false, extra, span)?;
-                    let hq = prove_goal(cx, lib, &q_false, extra, span)?;
-                    let args = [both(cx, &p)?, both(cx, &q)?, (hp, p_false), (hq, q_false)];
-                    return Ok(lemma(cx, lib.or_false_intro, &args)?.0);
-                }
-                // By cases on `p`: `False` is done, `True` leaves `q`.
-                (Some(false), Some(BoolForm::And(p, q))) => {
-                    let sides = |cx: &Ctx| -> Result<Vec<Term>> {
-                        Ok(vec![cx.quote_folded(&p)?, cx.quote_folded(&q)?])
-                    };
-                    return by_cases(
-                        cx,
-                        lib,
-                        &p,
-                        &goal,
-                        extra,
-                        |cx, extra| {
-                            let q_false = bool_is(cx, lib, &q, false)?;
-                            let mut args = sides(cx)?;
-                            args.push(prove_goal(cx, lib, &q_false, extra, span)?);
-                            Ok(apps(Term::Def(lib.and_false_right), args))
-                        },
-                        |cx, _| {
-                            let mut args = sides(cx)?;
-                            args.push(Term::Var(0));
-                            Ok(apps(Term::Def(lib.and_false_left), args))
-                        },
-                    );
-                }
-                (Some(truth), Some(BoolForm::Not(p))) => {
-                    let other = bool_is(cx, lib, &p, !truth)?;
-                    let proof = prove_goal(cx, lib, &other, extra, span)?;
-                    let which = if truth {
-                        lib.not_of_false
-                    } else {
-                        lib.not_of_true
-                    };
-                    return Ok(lemma(cx, which, &[both(cx, &p)?, (proof, other)])?.0);
-                }
-                _ => {}
-            }
+        Value::Eq(ty, ..) if is_data(cx, ty, lib.bool)? => {
+            return prove_bool(cx, lib, expected, &goal, extra, span);
         }
+        _ => {}
+    }
+    prove_other(cx, lib, expected, &goal, extra, span)
+}
+
+/// [`prove_goal`] of `goal`, which is `expected` computed: an equation of
+/// `Bool`s. Out of line, as [`prove_other`] is: `prove_goal` calls itself, at
+/// the deepest point of a proof by nested `cases`, and in one function every
+/// level of that stood on the locals of every form of goal (SW-8492).
+#[inline(never)]
+fn prove_bool(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    goal: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    if let Value::Eq(_, l, r) = goal {
+        let truth = if is_ctor(cx, r, lib.tru)? {
+            Some(true)
+        } else if is_ctor(cx, r, lib.fls)? {
+            Some(false)
+        } else {
+            None
+        };
+        match (truth, bool_form(cx, lib, l)?) {
+            (Some(true), Some(BoolForm::Leq(x, y))) => {
+                return linear(cx, lib, Goal::Le(x, y), expected, extra, span);
+            }
+            (Some(truth), Some(BoolForm::IntLeq(x, y))) => {
+                let goal = if truth {
+                    Goal::ILe(x, y)
+                } else {
+                    Goal::INotLe(x, y)
+                };
+                return linear(cx, lib, goal, expected, extra, span);
+            }
+            (Some(truth), Some(BoolForm::IntLess(x, y))) => {
+                let goal = if truth {
+                    Goal::ILt(x, y)
+                } else {
+                    Goal::INotLt(x, y)
+                };
+                return linear(cx, lib, goal, expected, extra, span);
+            }
+            // `Nat.leq x y = False` from `y < x`.
+            (Some(false), Some(BoolForm::Leq(x, y))) => {
+                let less = Term::app(
+                    Term::app(Term::Def(lib.less_than), cx.quote_folded(&y)?),
+                    cx.quote_folded(&x)?,
+                );
+                let less = cx.eval(&less)?;
+                let proof = prove_goal(cx, lib, &less, extra, span)?;
+                let (y, x) = (both(cx, &y)?, both(cx, &x)?);
+                let proof = (proof, less);
+                return Ok(lemma(cx, lib.leq_false_of_less, &[y, x, proof])?.0);
+            }
+            (Some(true), Some(BoolForm::ToBool(p, d))) => {
+                let proof = prove_goal(cx, lib, &p, extra, span)?;
+                return decision_field(cx, lib, 2, &d, proof);
+            }
+            (Some(false), Some(BoolForm::ToBool(p, d))) => {
+                let proof = refute_hypothesis(cx, lib, &p, extra, span)?;
+                let not_p = cx.eval(&Term::app(Term::Def(lib.not), cx.quote_folded(&p)?))?;
+                let args = [both(cx, &p)?, both(cx, &d)?, (proof, not_p)];
+                return Ok(lemma(cx, lib.to_bool_of_not, &args)?.0);
+            }
+            (Some(true), Some(BoolForm::And(p, q))) => {
+                let true_v = cx.eval(&Term::ctor(lib.tru.0, lib.tru.1, Vec::new()))?;
+                let bool_ty = Rc::new(Value::Data(lib.bool, Vec::new().into()));
+                let p_true = Value::Eq(
+                    bool_ty.clone().into(),
+                    Rc::new(p.clone()).into(),
+                    Rc::new(true_v.clone()).into(),
+                );
+                let q_true = Value::Eq(
+                    bool_ty.into(),
+                    Rc::new(q.clone()).into(),
+                    Rc::new(true_v).into(),
+                );
+                let hp = prove_goal(cx, lib, &p_true, extra, span)?;
+                let hq = prove_goal(cx, lib, &q_true, extra, span)?;
+                let args = [both(cx, &p)?, both(cx, &q)?, (hp, p_true), (hq, q_true)];
+                return Ok(lemma(cx, lib.and_intro, &args)?.0);
+            }
+            // The test, then the branch given the proof (or refutation)
+            // the test gives it.
+            (Some(true), Some(BoolForm::IfAnd(then, p, d, branch))) => {
+                let [_, _, intro] = lib.if_and_lemmas(then);
+                let mut args = vec![both(cx, &p)?, both(cx, &d)?, both(cx, &branch)?];
+                for _ in 0..2 {
+                    let (_, ty) = lemma(cx, intro, &args)?;
+                    let Value::Pi(_, _, premise, _, _) = force(&cx.g(), ty)? else {
+                        return Err(internal(span, "an `if` lemma has too few premises".into()));
+                    };
+                    let proof = prove_goal(cx, lib, &premise, extra, span)?;
+                    let value = cx.eval(&proof)?;
+                    args.push((proof, value));
+                }
+                return Ok(lemma(cx, intro, &args)?.0);
+            }
+            // By cases on `p`: `True` is done, `False` leaves `q`.
+            (Some(true), Some(BoolForm::Or(p, q))) => {
+                let sides = |cx: &Ctx| -> Result<Vec<Term>> {
+                    Ok(vec![cx.quote_folded(&p)?, cx.quote_folded(&q)?])
+                };
+                return by_cases(
+                    cx,
+                    lib,
+                    &p,
+                    goal,
+                    extra,
+                    |cx, _| Ok(or_intro(lib.or_left, sides(cx)?, Term::Var(0))),
+                    |cx, extra| {
+                        let q_true = bool_is(cx, lib, &q, true)?;
+                        let side = prove_goal(cx, lib, &q_true, extra, span)?;
+                        Ok(or_intro(lib.or_right, sides(cx)?, side))
+                    },
+                );
+            }
+            (Some(false), Some(BoolForm::Or(p, q))) => {
+                let (p_false, q_false) =
+                    (bool_is(cx, lib, &p, false)?, bool_is(cx, lib, &q, false)?);
+                let hp = prove_goal(cx, lib, &p_false, extra, span)?;
+                let hq = prove_goal(cx, lib, &q_false, extra, span)?;
+                let args = [both(cx, &p)?, both(cx, &q)?, (hp, p_false), (hq, q_false)];
+                return Ok(lemma(cx, lib.or_false_intro, &args)?.0);
+            }
+            // By cases on `p`: `False` is done, `True` leaves `q`.
+            (Some(false), Some(BoolForm::And(p, q))) => {
+                let sides = |cx: &Ctx| -> Result<Vec<Term>> {
+                    Ok(vec![cx.quote_folded(&p)?, cx.quote_folded(&q)?])
+                };
+                return by_cases(
+                    cx,
+                    lib,
+                    &p,
+                    goal,
+                    extra,
+                    |cx, extra| {
+                        let q_false = bool_is(cx, lib, &q, false)?;
+                        let mut args = sides(cx)?;
+                        args.push(prove_goal(cx, lib, &q_false, extra, span)?);
+                        Ok(apps(Term::Def(lib.and_false_right), args))
+                    },
+                    |cx, _| {
+                        let mut args = sides(cx)?;
+                        args.push(Term::Var(0));
+                        Ok(apps(Term::Def(lib.and_false_left), args))
+                    },
+                );
+            }
+            (Some(truth), Some(BoolForm::Not(p))) => {
+                let other = bool_is(cx, lib, &p, !truth)?;
+                let proof = prove_goal(cx, lib, &other, extra, span)?;
+                let which = if truth {
+                    lib.not_of_false
+                } else {
+                    lib.not_of_true
+                };
+                return Ok(lemma(cx, which, &[both(cx, &p)?, (proof, other)])?.0);
+            }
+            _ => {}
+        }
+    }
+    prove_other(cx, lib, expected, goal, extra, span)
+}
+
+/// [`prove_goal`] of a `goal` that isn't an equation it reads.
+#[inline(never)]
+fn prove_other(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    goal: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    match goal {
         Value::Data(d, params) if *d == lib.or && params.len() == 2 => {
             let mut splits = lib.limits.splits;
             return prove_or(
                 cx,
                 lib,
-                &goal,
+                goal,
                 &params[0],
                 &params[1],
                 extra,
@@ -487,10 +519,10 @@ pub(super) fn prove_goal(
         }
         _ => {}
     }
-    if let Some(p) = negated(cx, lib, &goal)? {
+    if let Some(p) = negated(cx, lib, goal)? {
         // `l ≤ r` in the order of a type of one number.
         let compared = force(&cx.g(), p.clone())?;
-        if let Some(order) = field_order(cx, lib, &goal, Some(&compared))? {
+        if let Some(order) = field_order(cx, lib, goal, Some(&compared))? {
             let proof = prove_goal(cx, lib, &order.numbers, extra, span)?;
             return order.on_values(cx, proof);
         }
@@ -500,10 +532,10 @@ pub(super) fn prove_goal(
     // It may be a proposition whose sort isn't obvious from its head, such
     // as `x ∈ xs` stuck on a variable, so ask the kernel when `is_prop`
     // can't say.
-    let unsupported = unsupported_goal(cx, &goal, span);
-    let prop = match is_prop(cx, &goal)? {
+    let unsupported = unsupported_goal(cx, goal, span);
+    let prop = match is_prop(cx, goal)? {
         Some(prop) => prop,
-        None => crate::cases::is_proposition(cx, &goal)?,
+        None => crate::cases::is_proposition(cx, goal)?,
     };
     let void = Value::Data(lib.void, Vec::new().into());
     let Ok(proof) = linear(cx, lib, Goal::Void, &void, extra, span) else {
@@ -512,7 +544,7 @@ pub(super) fn prove_goal(
         ));
     };
     let which = if prop { lib.exfalso } else { lib.absurd };
-    let args = [both(cx, &goal)?, (proof, void)];
+    let args = [both(cx, goal)?, (proof, void)];
     Ok(lemma(cx, which, &args)?.0)
 }
 

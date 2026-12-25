@@ -33,6 +33,16 @@ impl<'e> Ctx<'e> {
         Ok(attempt?.flatten())
     }
 
+    /// The scrutinees of the unnamed `match`es whose alternatives are being
+    /// checked, those the `match` left uncomputed after the others.
+    pub(crate) fn unnamed_scrutinees(&self) -> Vec<ArmScrutinee> {
+        (self.scrutinees.iter())
+            .chain(&self.unread_scrutinees)
+            .filter(|s| s.4.is_none())
+            .cloned()
+            .collect()
+    }
+
     /// Notes, for each enclosing unnamed `match` whose scrutinee occurs in
     /// one of `sides` (as types hold them), that an arm wanted its equation:
     /// if the arms fail, the `match` checks them again with a hidden one

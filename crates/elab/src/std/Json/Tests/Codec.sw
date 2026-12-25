@@ -394,7 +394,25 @@ test "Json.outline: a type's JSON form on one line" :=
     == ["{weight: SafeNat, note?: Text, fragile?: Bool}",
       "{parcel: {weight: SafeNat, note?: Text, fragile?: Bool}, others: [{weight: SafeNat, note?: Text, fragile?: Bool}], limit: {grams: Nat}}",
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
-      "Tree = Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
+      "Tree = Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [[Json]?]}", "\"Nat\""]
+
+--| A field that may be left out, `null` or a value, and the same with a
+--| default.
+@[json]
+type Json.Tests.Gift = { gift: Option (Option Bool) }
+
+@[json]
+type Json.Tests.GiftDefault = { gift: Option (Option Bool) := None }
+
+test "Json.Codec: an option of an option as a field, whose default takes the key left out from None" :=
+  let gifts: List (Option (Option Bool)) := [None, Some None, Some (Some True)]
+  gifts.map (gift => Json.encodeText ({ gift }: Json.Tests.Gift)) == ["{}", "{\"gift\":null}", "{\"gift\":true}"]
+    ∧ gifts.map (gift => Json.encodeText ({ gift }: Json.Tests.GiftDefault))
+      == ["{\"gift\":null}", "{\"gift\":[null]}", "{\"gift\":[true]}"]
+    ∧ gifts.all (gift =>
+      Json.decode (Json.encode ({ gift }: Json.Tests.Gift)) == Ok ({ gift }: Json.Tests.Gift)
+        ∧ Json.decode (Json.encode ({ gift }: Json.Tests.GiftDefault)) == Ok ({ gift }: Json.Tests.GiftDefault))
+    ∧ [Json.outline Json.Tests.Gift, Json.outline Json.Tests.GiftDefault] == ["{gift?: Bool?}", "{gift?: [Bool?]?}"]
 
 test "Json.outline: a name for a type inside itself is written where that type begins, in the middle too" :=
   let step := SRecord "Step" [{ name = "then", shape = SList (SOption (SRef "Step")) }]

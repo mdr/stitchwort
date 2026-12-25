@@ -213,6 +213,7 @@ pub(super) fn implicit_arg_in_tree(
                 call,
                 note: None,
                 beside: None,
+                unnamed: cx.unnamed_scrutinees(),
             });
     }
     meta
