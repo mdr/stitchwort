@@ -270,6 +270,7 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Conditi
     if let Some(member) = crate::membership::condition(cx, cond)? {
         return Ok(member);
     }
+    crate::membership::note_condition_for_lint(cx, cond);
     let bool_ty = Value::Data(builtin_data(cx, Builtin::Bool)?, Vec::new().into());
     let snapshot = crate::undo::Snapshot::take(cx);
     // Keyed by address, which is safe because `cond` is borrowed for as

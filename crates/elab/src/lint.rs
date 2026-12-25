@@ -589,7 +589,7 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write ∈"),
         doc: "`List.Mem x xs`, a set's, a map's, a bag's or a bimap's `s.contains x = True`, and a \
               `Bool` test `s.contains x` on a set, a map, a bag or a bimap are `x ∈ s` (and `x ∉ s` \
-              for their negations)",
+              for their negations); not such a test as a condition, which is `membership-list`'s",
     },
     Lint {
         name: "membership-list",
@@ -598,7 +598,9 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::Convertible,
         looks: "statements, definitions' and theorems' bodies, and tests",
         fix: Some("Write ∈"),
-        doc: "a `Bool` test `xs.contains x` on a list is `x ∈ xs` (and `x ∉ xs` for `!xs.contains x`)",
+        doc: "a `Bool` test `xs.contains x` on a list is `x ∈ xs` (and `x ∉ xs` for `!xs.contains x`), \
+              and so is `s.contains x` on a set, a map, a bag or a bimap as a condition (of an `if` \
+              or a guard, or a side of `&&` or `||`), where what follows then knows it",
     },
     Lint {
         name: "unused-pattern",
@@ -1299,6 +1301,9 @@ pub(crate) struct LintFacts {
     /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
     /// = True`) checked where a `Bool` is expected.
     bool_membership: stitchwort_core::collections::HashSet<Span>,
+    /// Those of them that are a condition: an `if`'s, a guard's or a side of
+    /// an `&&` or `||`.
+    condition_membership: stitchwort_core::collections::HashSet<Span>,
     /// The membership shapes checked, at least once, while the container's
     /// type or the type expected was still unknown: `x ∈ c` there could
     /// elaborate another way (`membership::note_for_lint`).
@@ -1372,6 +1377,7 @@ enum Noted {
     VecExpected(Span),
     VecPattern(Span, Option<bool>),
     BoolMembership(Span),
+    ConditionMembership(Span),
     Foldable(Span),
     Collection(Span),
     ProofComposition(Span),
@@ -1417,6 +1423,9 @@ impl LintFacts {
                 Noted::VecPattern(s, old) => restore_entry(&mut self.vec_patterns, s, old),
                 Noted::BoolMembership(s) => {
                     self.bool_membership.remove(&s);
+                }
+                Noted::ConditionMembership(s) => {
+                    self.condition_membership.remove(&s);
                 }
                 Noted::Foldable(s) => {
                     self.foldable.remove(&s);
@@ -1687,6 +1696,19 @@ impl Elaborator {
                     Noted::BoolMembership,
                 );
             }
+        }
+    }
+
+    /// The membership shape written at `span` was read as a condition.
+    pub(crate) fn note_lint_condition_membership(&self, span: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.condition_membership,
+                &mut facts.log,
+                span,
+                Noted::ConditionMembership,
+            );
         }
     }
 
@@ -2530,6 +2552,10 @@ impl Elaborator {
             return None;
         }
         let as_bool = (self.goals.borrow().lint_facts.bool_membership).contains(&expr.span());
+        // There `x ∈ c` is a proposition with a decision, whose test is
+        // `c.contains x`, and what follows is given its proof.
+        let condition =
+            (self.goals.borrow().lint_facts.condition_membership).contains(&expr.span());
         let owner = self.contains_owner(m);
         let (code, written) = match m.form {
             MemberForm::Mem => {
@@ -2558,6 +2584,7 @@ impl Elaborator {
                 }
                 match owner? {
                     Container::List => (MEMBERSHIP_LIST, "c.contains x"),
+                    _ if condition => (MEMBERSHIP_LIST, "c.contains x"),
                     _ => (MEMBERSHIP, "c.contains x"),
                 }
             }
@@ -2578,7 +2605,13 @@ impl Elaborator {
         let message = format!("write `{written}` as `x {op} c`");
         let d = Diagnostic::hint(code, message)
             .with_label(expr.span(), format!("`x {op} c` says this shorter"));
-        Some(if code == MEMBERSHIP_LIST {
+        Some(if code == MEMBERSHIP_LIST && condition {
+            d.with_note(
+                "as a condition `x ∈ c` is a proposition, so what it guards knows it; its test \
+                 is `c.contains x`: the same outcome, not the same term; the quick fix \
+                 \"Write ∈\" does it",
+            )
+        } else if code == MEMBERSHIP_LIST {
             d.with_note(
                 "`x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by \
                  `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; \

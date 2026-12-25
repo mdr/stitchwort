@@ -1578,6 +1578,8 @@ theorem bagged ∀ (b: Bag Nat) (y: Nat) (held: Bag.contains b y = True): y = y 
   byComputing
 
 def seenBag (b: Bag Nat) (y: Nat): Bool := b.contains y
+
+def tested (b: Bag Nat) (y: Nat): Nat := if b.contains y then 1 else 0
 ";
 
 /// Every membership hint the fix is asked for ends as applied, skipped or
@@ -1604,6 +1606,8 @@ fn every_membership_hint_is_accounted_for() {
             text.contains("def seenBag (b: Bag Nat) (y: Nat): Bool := y ∈ b"),
             "{text}"
         );
+        // `y ∈ b` is another term as a condition, so it is `membership-list`'s.
+        assert!(text.contains("if b.contains y then 1"), "{text}");
         // `nothingSeen`'s membership is the conclusion of a bounded
         // quantifier, `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` once fixed,
         // which `L-BOUNDED-FORALL` wants written `∀ ((y: Nat) ∈ Set.empty) =>

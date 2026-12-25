@@ -457,6 +457,16 @@ pub(crate) fn note_for_lint(cx: &mut Ctx, expr: &Expr, expected: &Value) {
     }
 }
 
+/// Notes for the same lint that `cond`, if it is a membership written the
+/// long way, is a condition ([`condition`]): `x ∈ c` there is a proposition
+/// with a decision, not the term `c.contains x`.
+pub(crate) fn note_condition_for_lint(cx: &Ctx, cond: &Expr) {
+    let cond = unbracketed(cond);
+    if cx.e.lints_record_facts() && crate::lint::membership_parts(cond).is_some() {
+        cx.e.note_lint_condition_membership(cond.span());
+    }
+}
+
 /// Whether `container`'s type is known here, as far as its head: worked out
 /// and then forgotten, as [`container_kind`] does.
 fn type_known(cx: &mut Ctx, container: &Expr) -> bool {

@@ -6,11 +6,7 @@
 
 def equation (n: Nat) (use: n = 5 → Bool): Bool := n == 5 && use (byFacts)
 
-def member (n: Nat) (xs: List Nat) (use: n ∈ xs → Bool): Bool := n ∈ xs && use (byFacts)
-
 def tested (n: Nat) (use: n = 5 → Bool): Bool := if n == 5 then use (byFacts) else False
-
-def notMember (n: Nat) (xs: List Nat) (use: n ∉ xs → Bool): Bool := if n ∈ xs then False else use (byFacts)
 
 def guarded (n: Nat) (use: n = 5 → Nat): Nat := match n with
   | k if n == 5 => use (byFacts)
