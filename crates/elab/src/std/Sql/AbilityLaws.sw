@@ -200,7 +200,8 @@ theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state:
 
 --| A query with at most one row has one first row, whichever way: read
 --| twice, it gives the same row. `one` says that any two of its rows are
---| one, which for a read by key is [`Sql.Table.firstByKey`]'s to know.
+--| one, which for a read by a key or by unique columns is
+--| [`Sql.Table.firstByKey`]'s to know.
 theorem Sql.Query.firstSame ∀ [auto eq: DecEq row] (query: Sql.Query db row) (way other: Sql.Way) (state: db)
     (one: ∀ (a b ∈ query.rows state) => a = b):
     query.first.means way state = query.first.means other state :=
@@ -213,29 +214,6 @@ theorem Sql.Query.firstSame ∀ [auto eq: DecEq row] (query: Sql.Query db row) (
     | Some a, None =>
       let inRows := query.firstFrom way state a here
       rewrite query.firstNone other state there at inRows then inRows.impossible
-
---| **A row read twice by its key is the same row**, in a state whose table
---| is [`Sql.Table.Keyed`]: a database has at most one, and a rule about the
---| model says so with `keyed`. For a handler that reads it twice in one
---| transaction,
---|
---|     rewrite Bookings.table.firstByKey (.id) id way.asked way building keyed byComputing
---|
---| makes the second read the first. `isKey`, that the column is the table's
---| key, is the `byComputing`, for a table written out. Two reads that may
---| find several rows have no such law: a database may give those in two
---| orders.
-theorem Sql.Table.firstByKey ∀ [auto stored: Sql.Stored k] [auto same: DecEq k] [auto eq: DecEq row]
-    (table: Sql.Table db row) (of: FieldOf row k) (key: k) (way other: Sql.Way) (state: db) (keyed: table.Keyed state)
-    (isKey: table.key = Sql.unique of)
-    [auto present: (stored.write key).isNull = False]:
-    (table.all.whereIs of key).first.means way state = (table.all.whereIs of key).first.means other state :=
-  (table.all.whereIs of key).firstSame way other state (a inA b inB =>
-    let (hereA, isA) := List.memFilter _ _ inA
-    let (hereB, isB) := List.memFilter _ _ inB
-    let keyA := Sql.isSound of key a isA
-    let keyB := Sql.isSound of key b isB
-    table.sameRow of keyed hereA hereB (Eq.trans keyA keyB.flipped) isKey (rewrite keyA, present))
 
 --| A query that fetched the empty list has no rows
 --| ([`Sql.Query.noneFound`] is what that says of the table).

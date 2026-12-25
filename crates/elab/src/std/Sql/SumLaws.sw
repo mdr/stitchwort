@@ -228,11 +228,17 @@ theorem Sql.Table.setSum ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k] [sta
   rewrite rows then (rewrite one at changed then changed)
 
 --| A `set` that leaves each row's part as it was leaves the sum, whichever rows
---| it is of.
-theorem Sql.Table.setSumSame ∀ [state after: db] [changes: List (Sql.Change row)] (table: Sql.Table db row)
-    (of: FieldOf row a) (check: Sql.Test a) (f: row → Nat)
-    (same: ∀ (r ∈ table.rows state) => f (Sql.Change.all changes r) = f r)
-    (saved: (table.set changes of check).apply state = Ok after):
+--| it is of: seats added up over all the bookings, when some of them move to
+--| another coach.
+--|
+--|     Bookings.table.setSumSame .seats done (booking there => byComputing)
+--|
+--| `done` says that the `set` was saved, and which it was. It comes before
+--| `same`, which is about what the `set` changes.
+theorem Sql.Table.setSumSame ∀ [state after: db] [changes: List (Sql.Change row)] [of: FieldOf row a]
+    [check: Sql.Test a] (table: Sql.Table db row) (f: row → Nat)
+    (saved: (table.set changes of check).apply state = Ok after)
+    (same: ∀ (r ∈ table.rows state) => f (Sql.Change.all changes r) = f r):
     (table.rows after).sumBy f = (table.rows state).sumBy f :=
   let which := (check.on of).holds
   let rows: table.rows after = (table.rows state).map (r => if which r then Sql.Change.all changes r else r) :=
@@ -288,8 +294,12 @@ theorem Sql.Table.deleteThatSum ∀ [state after: db] (table: Sql.Table db row)
 --| A `delete` makes no sum over the table larger, whichever rows it is of: often
 --| all that a rule about a limit needs. The rows need not be told apart, so
 --| nothing is asked of the key.
-theorem Sql.Table.deleteSumLe ∀ [state after: db] (table: Sql.Table db row) (of: FieldOf row a)
-    (check: Sql.Test a) (f: row → Nat)
+--|
+--|     arithmetic [Bookings.table.deleteSumLe (seatsOn coach) done, before]
+--|
+--| `done` says that the `delete` was saved, and which it was.
+theorem Sql.Table.deleteSumLe ∀ [state after: db] [of: FieldOf row a] [check: Sql.Test a]
+    (table: Sql.Table db row) (f: row → Nat)
     (saved: (table.delete of check).apply state = Ok after):
     (table.rows after).sumBy f ≤ (table.rows state).sumBy f :=
   arithmetic [table.deleteThatSum (check.on of) f saved]
