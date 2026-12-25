@@ -149,6 +149,66 @@ theorem Sql.everyMixtureAnswers ∀ (rule: db → Prop) (holds: request → db �
       (before, (one none => Void.impossible none), (one none => Void.impossible none))
   (ruled, (one member => (answered one member).right))
 
+--| Pieces that keep a rule and end with `strong` keep it and end with `weak`,
+--| if `weak` follows from `strong`.
+theorem Sql.Pieces.Keeps.weaken ∀ [pieces: Sql.Pieces db a] [rule: db → Prop] [strong weak: db → a → Prop]
+    (kept: pieces.Keeps rule strong) (gives: ∀ (left: db) (answer: a) => strong left answer → weak left answer):
+    pieces.Keeps rule weak :=
+  match pieces with
+    | Last left answer => gives left answer kept
+    | Then left rest =>
+      let (now, later) := kept
+      (now, (now holds => (later now holds).weaken gives))
+
+--| **A program that keeps the rule and a promise about its answer keeps the
+--| rule.** So a handler needs one proof, of [`Sql.keepsAnswering`], and the
+--| theorem for the service, which asks for [`Sql.keeps`], takes it with
+--| `.keeps`:
+--|
+--|     Http.Route.onKeeps _ _ _ _ _ (new => (hiredAnswers depot way new before).keeps) (error refused => before)
+--|
+--| For a handler that doesn't read the clock, in a service where another does,
+--| it is `Sql.keepsWithClock (hiredAnswers depot way new before).keeps`.
+--|
+--|   import Std (Fail, List, Nat, Result, Sql, Text, Throw)
+--|
+--|   @[sql]
+--|   type Courier = { id: Nat, name: Text }
+--|
+--|   type Depot = { couriers: List Courier }
+--|
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id) |> .withMade .id
+--|
+--|   def hire (name: Text): Sql.Add Depot := Couriers.table.add (id => { id, name })
+--|
+--|   def hired (name: Text): {Sql Depot, Fail, Throw Text} Nat := match (hire name).save with
+--|     | Ok id => id
+--|     | Err _ => Throw.throw "not saved"
+--|
+--|   --| The number answered is a courier's.
+--|   def Hired (depot: Depot): Result (Result Nat Text) Text → Prop
+--|     | Ok (Ok id) => ∃ (courier ∈ depot.couriers) => courier.id = id
+--|     | _ => Unit
+--|
+--|   theorem hiredAnswers ∀ (depot: Depot) (way: Sql.Way) (name: Text) (before: Couriers.table.Keyed depot):
+--|       Sql.keepsAnswering Couriers.table.Keyed Hired depot way (Sql.outcome (() => hired name)) :=
+--|     match ran: (hire name).onModel way depot with
+--|       | Err _ => (before, Trivial)
+--|       | Ok (id, after) =>
+--|         let saved := Sql.Add.onModelSaved (hire name) way depot after id ran
+--|         (
+--|           Sql.Table.addKeyed saved,
+--|           rewrite (hire name).savedIs depot id after saved then (_, Inl byComputing, byComputing)
+--|         )
+--|
+--|   theorem hiredKeeps ∀ (depot: Depot) (way: Sql.Way) (name: Text) (before: Couriers.table.Keyed depot):
+--|       Sql.keeps Couriers.table.Keyed depot way (Sql.outcome (() => hired name)) :=
+--|     (hiredAnswers depot way name before).keeps
+theorem Sql.Pieces.Keeps.keeps ∀ [rule: db → Prop] [holds: db → a → Prop] [start: db] [way: Sql.Way]
+    [prog: () → {Sql db} a] (kept: Sql.keepsAnswering rule holds start way prog):
+    Sql.keeps rule start way prog :=
+  kept.weaken (left answer both => both.left)
+
 --| No rule is kept, as far as [`Sql.keeps`] can say, by a program that
 --| fetches an SQL text with no meaning: not even the rule that asks
 --| nothing.

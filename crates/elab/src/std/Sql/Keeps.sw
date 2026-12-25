@@ -186,6 +186,9 @@ def Sql.keeps (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql 
 --| the last piece left: "only this owner's parcels were shown", say, or
 --| "the number answered is a job's". Nothing is said of the answer and a
 --| later state: others may have changed it since.
+--|
+--| It is the stronger of the two: where [`Sql.keeps`] is asked for, give a proof
+--| of this one with `.keeps` after it ([`Sql.Pieces.Keeps.keeps`]).
 def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a):
     Prop :=
   (Sql.pieces way prog start).Keeps rule (left answer => rule left ∧ holds left answer)
