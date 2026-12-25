@@ -180,6 +180,8 @@ The long goal also says which `way` the read wants, in front of `.arrange`: `{ w
 
 With the arms filled in, a wrong `way` is first shown at the end of the last arm, and `check` may go on for minutes trying other ways to accept the proof. You need not wait: stop it, and go back to `?` in the arms.
 
+**A list of adds.** A handler that saves an order, and then a line for each thing asked for, is proved with one law for the loop: `Sql.Within.forEachAdds`, or `mapAdds` when the loop answers something. You prove what one turn does, and go on from "all the lines were saved". `Sql.Table.addEachSaved` says what that means: the numbers are all different and never used before, and the new rows are in front of the old. [sql-keeps-list.sw](../../examples/accept/sql-keeps-list.sw) proves that the new order has the lines asked for and no other.
+
 ## The service
 
 <!-- snippet: workshop.sw#every-request -->
