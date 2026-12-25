@@ -263,6 +263,11 @@ pub struct Ctx<'e> {
     /// The left side of the `∧` or `∨` whose right side asked for the
     /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
     pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
+    /// The conditions what is being checked is under that a proof can't
+    /// use, nearest first, for a note on an error (`silent.rs`).
+    pub(crate) silent: Option<Rc<crate::silent::Silent>>,
+    /// Set while the condition of an `if h: …` is checked (messages only).
+    pub(crate) named_condition: bool,
     /// Set while a queued automatic argument that can still wait is
     /// searched for ([`crate::auto::OpenTypes`]).
     pub(crate) open_types: Option<crate::auto::OpenTypes>,
@@ -463,6 +468,7 @@ struct SavedContext {
     unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
     reify_display: Option<ReifyDisplay>,
     cases: Option<Rc<crate::cases::Run>>,
+    silent: Option<Rc<crate::silent::Silent>>,
     fn_depth: Option<usize>,
 }
 
@@ -507,6 +513,8 @@ impl Saved {
             auto_call: None,
             by_computing_field: None,
             auto_beside: None,
+            silent: c.silent.clone(),
+            named_condition: false,
             open_types: None,
             parts_as_written: false,
             failure_skips_rule: false,
@@ -573,6 +581,11 @@ impl SavedContext {
                 _ => false,
             }
             && match (&self.cases, &cx.cases) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                _ => false,
+            }
+            && match (&self.silent, &cx.silent) {
                 (None, None) => true,
                 (Some(a), Some(b)) => Rc::ptr_eq(a, b),
                 _ => false,

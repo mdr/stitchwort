@@ -2413,8 +2413,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         }
         let label = "the left side would settle it, but a negated test is a `Bool`, which tells \
                      the right side nothing";
-        let note = "write the left side as the opposite test, such as `a >= b` for `!(a < b)`";
-        return Ok(Some((label.to_string(), note.to_string())));
+        return Ok(Some((label.to_string(), NEGATED_INSTEAD.to_string())));
     }
     if beside.named || beside.and {
         // What a right side would know of the side `left` before it.
@@ -2456,7 +2455,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
                      …`: each side then knows the ones before it), or test one side at a time, \
                      each in an `if` of its own, which keeps the names"
                 ),
-                false => statement_note(&beside).to_string(),
+                false => sides_instead(false, every_and(&beside)),
             };
             return Ok(Some((label, note)));
         }
@@ -2477,21 +2476,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
                     format!("{would}, but each side of `{symbol}` is a proposition on its own")
                 }
             };
-            let note = match (beside.named, beside.and) {
-                (true, true) => format!(
-                    "leave out the name, where no branch uses it (`if {left} && …`: the right \
-                     side then knows the left, and so does the `then` branch), or nest, which \
-                     keeps the name: `if h: {left} then (if k: … then … else …) else …`"
-                ),
-                (true, false) => format!(
-                    "leave out the name, where no branch uses it (`if {left} || …`: the right \
-                     side then knows that the left is false), or test one side at a time, which \
-                     keeps the name: `if h: {left} then … else if k: … then … else …`"
-                ),
-                (false, _) => {
-                    format!("state it as two hypotheses, `(h: {left}) (k: …)`, or as `{left} → …`")
-                }
-            };
+            let note = side_instead(beside.named, beside.and, &left);
             return Ok(Some((label, note)));
         }
     }
@@ -2508,13 +2493,49 @@ const SEPARATE_HYPOTHESES: &str =
 const AS_IMPLICATION: &str = "state what this side needs as its premise, `… → …`: the sides of an \
                               `∨` can't be hypotheses of their own, which would say that each holds";
 
-/// The note for a statement (not a named condition) one of whose sides
-/// needs a side before it.
-fn statement_note(beside: &Beside) -> &'static str {
-    match beside.and && beside.outer.iter().all(|(_, and)| *and) {
-        true => SEPARATE_HYPOTHESES,
-        false => AS_IMPLICATION,
+/// Whether every side of `beside`'s statement up to the goal's is joined by
+/// an `∧`.
+fn every_and(beside: &Beside) -> bool {
+    beside.and && beside.outer.iter().all(|(_, and)| *and)
+}
+
+/// What to write for `!(p) && …` or `!(p) || …`, whose left side is a
+/// comparison that tells the right side nothing.
+pub(crate) const NEGATED_INSTEAD: &str =
+    "write the left side as the opposite test, such as `a >= b` for `!(a < b)`";
+
+/// What to write where the right side of `left ∧ …` (`and`) or `left ∨ …`
+/// needs `left`: in a named condition, or in a statement.
+pub(crate) fn side_instead(named: bool, and: bool, left: &str) -> String {
+    match (named, and) {
+        (true, true) => format!(
+            "leave out the name, where no branch uses it (`if {left} && …`: the right side then \
+             knows the left, and so does the `then` branch), or nest, which keeps the name: \
+             `if h: {left} then (if k: … then … else …) else …`"
+        ),
+        (true, false) => format!(
+            "leave out the name, where no branch uses it (`if {left} || …`: the right side then \
+             knows that the left is false), or test one side at a time, which keeps the name: \
+             `if h: {left} then … else if k: … then … else …`"
+        ),
+        (false, _) => {
+            format!("state it as two hypotheses, `(h: {left}) (k: …)`, or as `{left} → …`")
+        }
     }
+}
+
+/// [`side_instead`] where several sides come before the one that needs
+/// them. `every_and` says whether each is joined by an `∧`.
+pub(crate) fn sides_instead(named: bool, every_and: bool) -> String {
+    match (named, every_and) {
+        (true, _) => {
+            "leave out the name, where no branch uses it (each side then knows the ones before \
+             it), or test one side at a time, each in an `if` of its own, which keeps the names"
+        }
+        (false, true) => SEPARATE_HYPOTHESES,
+        (false, false) => AS_IMPLICATION,
+    }
+    .to_string()
 }
 
 /// [`how_to_write`] where the side just before the goal's (`nearest`, as
@@ -2554,13 +2575,7 @@ fn earlier_sides(
         true => format!("{would}, but each side of a named condition is a proposition on its own"),
         false => format!("{would}, but each side is a proposition on its own"),
     };
-    let note = match beside.named {
-        true => "leave out the name, where no branch uses it (each side then knows the ones \
-                 before it), or test one side at a time, each in an `if` of its own, which keeps \
-                 the names"
-            .to_string(),
-        false => statement_note(beside).to_string(),
-    };
+    let note = sides_instead(beside.named, every_and(beside));
     Ok(Some((label, note)))
 }
 

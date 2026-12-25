@@ -174,6 +174,7 @@ pub mod search;
 mod set_operators;
 mod shared;
 pub mod shown;
+mod silent;
 mod state;
 mod subset;
 mod term_util;

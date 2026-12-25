@@ -4493,7 +4493,10 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
     }
     let settled = crate::Elaborator::before_proposition(cx);
     let before = cx.e.attempt.obligations.borrow().len();
-    let (prop, sort) = check_type(cx, cond).map_err(|e| {
+    let outer = std::mem::replace(&mut cx.named_condition, true);
+    let read = check_type(cx, cond);
+    cx.named_condition = outer;
+    let (prop, sort) = read.map_err(|e| {
         if is_true_test(cond) {
             e.with_note(format!(
                 "in `if {}: …` the guard is already a proposition: write `if {}: a < b then` \
@@ -4581,8 +4584,13 @@ pub(super) fn check_if_in(
                                  then: &mut dyn IfBranch,
                                  otherwise: &mut dyn IfBranch|
                      -> Result<Term> {
-                        let then = branch(cx, "_", unit.clone(), None, then)?;
-                        let otherwise = branch(cx, "_", unit.clone(), None, otherwise)?;
+                        let test = crate::silent::Place::Test;
+                        let (then, otherwise) =
+                            crate::silent::under(cx, test, cond_expr, &cond, |cx| {
+                                let then = branch(cx, "_", unit.clone(), None, then)?;
+                                let otherwise = branch(cx, "_", unit.clone(), None, otherwise)?;
+                                Ok::<_, Diagnostic>((then, otherwise))
+                            })?;
                         let ite = builtin_def(cx, Builtin::IfThenElse)?;
                         let head =
                             Term::app_icit(Term::Def(ite), result_ty.clone(), Icit::Implicit);

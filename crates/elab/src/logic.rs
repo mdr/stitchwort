@@ -28,6 +28,7 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{BinOp, Expr};
 
 use crate::check::{Result, builtin_ctor, builtin_data, builtin_def, check, check_type};
+use crate::silent::Place;
 use crate::state::Conjunction;
 use crate::{Ctx, Global};
 
@@ -553,8 +554,10 @@ pub(crate) fn short_circuit(
             crate::probe::record_truth(cx, lhs, &a);
             let before = cx.e.attempt.obligations.borrow().len();
             let mark = cx.mark();
-            cx.bind("_", unit.clone());
-            let b = rhs(cx);
+            let b = crate::silent::under(cx, Place::Left, lhs, &a, |cx| {
+                cx.bind("_", unit.clone());
+                rhs(cx)
+            });
             cx.reset(mark);
             let b = b?;
             // A negated test is a `Bool`, which tells `b` nothing: if what
@@ -749,9 +752,13 @@ pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
             Term::app(Term::Def(builtin_def(cx, Builtin::Not)?), a)
         }
         Logic::And(a, b) | Logic::Or(a, b) => {
+            let left = a;
             let a = operand(cx, a)?;
             let before = cx.e.attempt.obligations.borrow().len();
-            let b = operand(cx, b)?;
+            let place = Place::Side {
+                and: matches!(logic, Logic::And(..)),
+            };
+            let b = crate::silent::under(cx, place, left, &a, |cx| operand(cx, b))?;
             // Each side is a proposition on its own: what the right side
             // asks `auto` for is proved without the left, and the message,
             // if that fails, says so where the left would have settled it.
