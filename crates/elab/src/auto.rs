@@ -305,6 +305,10 @@ pub struct Beside {
     pub and: bool,
     /// Whether it is the condition of an `if h: …`.
     pub named: bool,
+    /// Whether the right side would know the left sides, this one and
+    /// `outer`'s, if the condition had no name
+    /// (`silent::known_without_name`).
+    pub known_without_name: bool,
     /// For a `Bool` test `!(…)` on the left of `&&` or `||`, which tells
     /// the right side nothing: its outcome there, `left = True` or `left =
     /// False`.
@@ -2449,13 +2453,13 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
                 ),
                 false => format!("{would}, but each side is a proposition on its own"),
             };
-            let note = match beside.named {
+            let note = match beside.named && beside.known_without_name {
                 true => format!(
                     "leave out the name, where no branch uses it (`if … {left} {symbol} \
                      …`: each side then knows the ones before it), or test one side at a time, \
                      each in an `if` of its own, which keeps the names"
                 ),
-                false => sides_instead(false, every_and(&beside)),
+                false => sides_instead(beside.named, beside.known_without_name, every_and(&beside)),
             };
             return Ok(Some((label, note)));
         }
@@ -2476,7 +2480,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
                     format!("{would}, but each side of `{symbol}` is a proposition on its own")
                 }
             };
-            let note = side_instead(beside.named, beside.and, &left);
+            let note = side_instead(beside.named, beside.known_without_name, beside.and, &left);
             return Ok(Some((label, note)));
         }
     }
@@ -2505,9 +2509,16 @@ pub(crate) const NEGATED_INSTEAD: &str =
     "write the left side as the opposite test, such as `a >= b` for `!(a < b)`";
 
 /// What to write where the right side of `left ∧ …` (`and`) or `left ∨ …`
-/// needs `left`: in a named condition, or in a statement.
-pub(crate) fn side_instead(named: bool, and: bool, left: &str) -> String {
+/// needs `left`: in a named condition, or in a statement. Leaving out the
+/// name helps only if `known_without_name`.
+pub(crate) fn side_instead(named: bool, known_without_name: bool, and: bool, left: &str) -> String {
     match (named, and) {
+        (true, true) if !known_without_name => {
+            format!("nest the tests: `if h: {left} then (if k: … then … else …) else …`")
+        }
+        (true, false) if !known_without_name => {
+            format!("test one side at a time: `if h: {left} then … else if k: … then … else …`")
+        }
         (true, true) => format!(
             "leave out the name, where no branch uses it (`if {left} && …`: the right side then \
              knows the left, and so does the `then` branch), or nest, which keeps the name: \
@@ -2526,8 +2537,11 @@ pub(crate) fn side_instead(named: bool, and: bool, left: &str) -> String {
 
 /// [`side_instead`] where several sides come before the one that needs
 /// them. `every_and` says whether each is joined by an `∧`.
-pub(crate) fn sides_instead(named: bool, every_and: bool) -> String {
+pub(crate) fn sides_instead(named: bool, known_without_name: bool, every_and: bool) -> String {
     match (named, every_and) {
+        (true, _) if !known_without_name => {
+            "test one side at a time, each in an `if` of its own, which keeps the names"
+        }
         (true, _) => {
             "leave out the name, where no branch uses it (each side then knows the ones before \
              it), or test one side at a time, each in an `if` of its own, which keeps the names"
@@ -2575,7 +2589,7 @@ fn earlier_sides(
         true => format!("{would}, but each side of a named condition is a proposition on its own"),
         false => format!("{would}, but each side is a proposition on its own"),
     };
-    let note = sides_instead(beside.named, every_and(beside));
+    let note = sides_instead(beside.named, beside.known_without_name, every_and(beside));
     Ok(Some((label, note)))
 }
 

@@ -1,7 +1,7 @@
 -- `first` wants the equation of the unnamed `match`, so the arms are checked
 -- again with it when `byFacts` fails, and it closes there by `arithmetic`.
--- It doesn't look for the premise that waits before that: the definition
--- keeps the term it has without `rule` (SW-8265).
+-- The definition checks that way, so the premise that waits is never looked
+-- for: the term is the one it has without `rule` (SW-8265, SW-8340).
 
 type Loan = { book: Nat, reader: Nat }
 

@@ -14,7 +14,7 @@ use stitchwort_cli::render::{ColorChoice, render};
 use stitchwort_cli::run::Main;
 use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
-use stitchwort_syntax::{Diagnostic, Severity, SourceMap, parse_namespace_line};
+use stitchwort_syntax::{Diagnostic, FileId, Severity, SourceMap, parse_namespace_line};
 
 /// Whether anything was printed to standard output, and the `error:` lines
 /// printed to standard error: what `json_contract` needs to give a failed
@@ -2248,6 +2248,32 @@ fn run(mut cli: Cli) -> ExitCode {
             dry_run,
             json,
         }),
+        // clap lets `requires = "fix"` go where an option given conflicts
+        // with --fix, so these are refused here.
+        Command::Check {
+            fix: false,
+            dry_run,
+            json,
+            expand_repeatedly,
+            expand_walk,
+            expand_facts,
+            ..
+        } if dry_run || json => {
+            let given = if dry_run { "--dry-run" } else { "--json" };
+            let instead = if expand_repeatedly {
+                ": --expand-repeatedly always writes the files it expands"
+            } else if expand_walk {
+                ": to see what --expand-walk would write, give it --stdout, which leaves the \
+                 files as they are"
+            } else if expand_facts {
+                ": to see what --expand-facts would write, give it --stdout, which leaves the \
+                 files as they are"
+            } else {
+                ""
+            };
+            eprintln!("error: {given} is only for --fix{instead}");
+            ExitCode::from(2)
+        }
         Command::Check {
             targets,
             std: true,
@@ -3980,6 +4006,7 @@ fn check(
         for (i, path) in targets.iter().enumerate() {
             // Each file gets its own session.
             let mut session = new_session(index.is_some());
+            let library = session.sources.len();
             let plan = plans.get_mut(i);
             let count = plan.map(|plan| {
                 session.elab.options.skip_theorems = std::mem::take(&mut plan.skip);
@@ -4030,14 +4057,21 @@ fn check(
             if counterexamples.counterexamples {
                 ok = search_counterexamples(&mut session, counterexamples, &|_| true) && ok;
             }
-            if expand && loaded {
-                ok = write_expansions(&session, Path::new(".")) && ok;
-            }
-            if expand_walk {
-                ok = write_walk_expansions(&session, Path::new("."), to_stdout) && ok;
-            }
-            if expand_facts {
-                ok = write_facts_expansions(&session, Path::new("."), to_stdout) && ok;
+            if expand || expand_walk || expand_facts {
+                let asked: Vec<FileId> = (session.sources.iter().skip(library))
+                    .filter(|(_, source)| Path::new(&source.name) == Path::new(path))
+                    .map(|(file, _)| file)
+                    .collect();
+                let base = Path::new(".");
+                if expand && loaded {
+                    ok = write_expansions(&session, &asked, base) && ok;
+                }
+                if expand_walk {
+                    ok = write_walk_expansions(&session, &asked, base, to_stdout) && ok;
+                }
+                if expand_facts {
+                    ok = write_facts_expansions(&session, &asked, base, to_stdout) && ok;
+                }
             }
             drop(session);
         }
@@ -4072,6 +4106,7 @@ fn check(
     });
     use_index_and_core_cache(cache, &project.dir, recheck);
     let mut session = new_session(index.is_some());
+    let library = session.sources.len();
     if expand {
         session.elab.record_expansions();
     } else if !expand_walk && !expand_facts {
@@ -4218,14 +4253,17 @@ fn check(
         };
         ok = search_counterexamples(&mut session, counterexamples, &keep) && ok;
     }
-    if expand && ok {
-        ok = write_expansions(&session, &project.dir) && ok;
-    }
-    if expand_walk {
-        ok = write_walk_expansions(&session, &project.dir, to_stdout) && ok;
-    }
-    if expand_facts {
-        ok = write_facts_expansions(&session, &project.dir, to_stdout) && ok;
+    if expand || expand_walk || expand_facts {
+        let asked = files_asked_for(&session.sources, library, &target);
+        if expand && ok {
+            ok = write_expansions(&session, &asked, &project.dir) && ok;
+        }
+        if expand_walk {
+            ok = write_walk_expansions(&session, &asked, &project.dir, to_stdout) && ok;
+        }
+        if expand_facts {
+            ok = write_facts_expansions(&session, &asked, &project.dir, to_stdout) && ok;
+        }
     }
     discard(session);
     if stopped {
@@ -4322,19 +4360,80 @@ fn search_counterexamples(
     false_ == 0
 }
 
-/// Ends with a session that's no longer needed without freeing it: the
-/// process is about to exit, which frees everything at once, and taking a
-/// checked project's terms and values apart one by one took about 2% of a
-/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
-/// needs dropping to be written out (the caches are written as they go).
+/// The project files whose namespaces `target` names, which the `--expand`
+/// options may write: not the library's, which are the first `library` of
+/// `sources`, nor those of namespaces checked only because one named uses
+/// them.
+fn files_asked_for(sources: &SourceMap, library: usize, target: &Target) -> Vec<FileId> {
+    let files: Vec<(FileId, Option<String>)> = (sources.iter().skip(library))
+        .map(|(file, source)| {
+            let line = parse_namespace_line(file, &source.text, STACK);
+            (file, line.ok().flatten().map(|line| line.path.text.clone()))
+        })
+        .collect();
+    let namespaces = || {
+        files
+            .iter()
+            .filter_map(|(_, namespace)| namespace.as_deref())
+    };
+    // The namespaces of the theorems `--only` names, if none is named.
+    let owners: Vec<&str> = match target {
+        Target::Theorems {
+            namespaces: named,
+            only,
+        } if named.is_empty() => (only.iter())
+            .filter_map(|theorem| {
+                (namespaces().filter(|n| is_under(theorem, n))).max_by_key(|n| n.len())
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let asked = |namespace: &str| match target {
+        Target::Everything => true,
+        Target::Namespaces(named) => named.iter().any(|n| n == namespace),
+        Target::Subtrees(named) => named.iter().any(|n| is_under(namespace, n)),
+        Target::Theorems {
+            namespaces: named, ..
+        } => owners.contains(&namespace) || named.iter().any(|n| is_under(namespace, n)),
+    };
+    (files.iter())
+        .filter(|(_, namespace)| namespace.as_deref().is_none_or(asked))
+        .map(|(file, _)| *file)
+        .collect()
+}
+
+/// Writes `text`, the expansion of the file called `name`, back to it, read
+/// from `base` if it isn't found as it is; says `expanded` and the file, or
+/// that it can't be written. Whether it was.
+fn write_expanded(name: &str, base: &Path, text: &str, expanded: &str) -> bool {
+    // A project's files are named from the folder above it.
+    let name = Path::new(name);
+    let path = [
+        Some(name.to_path_buf()),
+        Some(base.join(name)),
+        base.parent().map(|p| p.join(name)),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|p| p.exists())
+    .unwrap_or_else(|| name.to_path_buf());
+    if let Err(e) = std::fs::write(&path, text) {
+        eprintln!("error: can't write {}: {e}", path.display());
+        return false;
+    }
+    eprintln!("expanded {expanded} in {}", path.display());
+    true
+}
+
 /// `check --expand-repeatedly`: writes back each file with a `rewrite
 /// repeatedly` checked, each call replaced by its `rewrite` steps
-/// ([`stitchwort_elab::expansion_text`]); a file's name is read from `base`
-/// if it isn't found as it is. Whether every call was expanded.
-fn write_expansions(session: &Session, base: &Path) -> bool {
+/// ([`stitchwort_elab::expansion_text`]). Only the files `asked` are written:
+/// without the check cache the files they use are checked too. Whether every
+/// call in them was expanded.
+fn write_expansions(session: &Session, asked: &[FileId], base: &Path) -> bool {
     let expansions = session.elab.take_expansions();
     let mut ok = true;
-    for (file, source) in session.sources.iter() {
+    for (file, source) in asked.iter().map(|&file| (file, session.sources.get(file))) {
         if !expansions.iter().any(|e| e.call.file == file) {
             continue;
         }
@@ -4344,23 +4443,10 @@ fn write_expansions(session: &Session, base: &Path) -> bool {
             eprintln!("{}:{line}: not expanded: {why}", source.name);
             ok = false;
         }
-        // A project's files are named from the folder above it.
-        let name = Path::new(&source.name);
-        let path = [
-            Some(name.to_path_buf()),
-            Some(base.join(name)),
-            base.parent().map(|p| p.join(name)),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|p| p.exists())
-        .unwrap_or_else(|| name.to_path_buf());
-        if let Err(e) = std::fs::write(&path, text) {
-            eprintln!("error: can't write {}: {e}", path.display());
+        let plural = if done == 1 { "" } else { "s" };
+        if !write_expanded(&source.name, base, &text, &format!("{done} call{plural}")) {
             return false;
         }
-        let plural = if done == 1 { "" } else { "s" };
-        eprintln!("expanded {done} call{plural} in {}", path.display());
     }
     ok
 }
@@ -4369,11 +4455,16 @@ fn write_expansions(session: &Session, base: &Path) -> bool {
 /// replaced by the chain it stands for
 /// ([`stitchwort_elab::expand_walk_file`]), and prints each walk's trace.
 /// With `to_stdout`, prints the expanded text on standard output instead of
-/// writing it, and puts the trace on standard error. A file's name is read
-/// from `base` if it isn't found as it is.
-fn write_walk_expansions(session: &Session, base: &Path, to_stdout: bool) -> bool {
+/// writing it, and puts the trace on standard error. Only for the files
+/// `asked`, as [`write_expansions`].
+fn write_walk_expansions(
+    session: &Session,
+    asked: &[FileId],
+    base: &Path,
+    to_stdout: bool,
+) -> bool {
     let expansions = session.elab.take_walk_expansions();
-    for (file, source) in session.sources.iter() {
+    for (file, source) in asked.iter().map(|&file| (file, session.sources.get(file))) {
         let mine: Vec<_> = expansions.iter().filter(|e| e.span.file == file).collect();
         if mine.is_empty() {
             continue;
@@ -4402,21 +4493,9 @@ fn write_walk_expansions(session: &Session, base: &Path, to_stdout: bool) -> boo
             eprintln!("expanded {done} walk{plural} in {}", source.name);
             continue;
         }
-        let name = Path::new(&source.name);
-        let path = [
-            Some(name.to_path_buf()),
-            Some(base.join(name)),
-            base.parent().map(|p| p.join(name)),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|p| p.exists())
-        .unwrap_or_else(|| name.to_path_buf());
-        if let Err(e) = std::fs::write(&path, text) {
-            eprintln!("error: can't write {}: {e}", path.display());
+        if !write_expanded(&source.name, base, &text, &format!("{done} walk{plural}")) {
             return false;
         }
-        eprintln!("expanded {done} walk{plural} in {}", path.display());
     }
     true
 }
@@ -4424,10 +4503,16 @@ fn write_walk_expansions(session: &Session, base: &Path, to_stdout: bool) -> boo
 /// `check --expand-facts`: writes back each file with a `byFacts` checked,
 /// each replaced by the term it found ([`stitchwort_elab::expand_walk_file`],
 /// which writes the pieces). With `to_stdout`, prints the expanded text on
-/// standard output instead, leaving the file unchanged.
-fn write_facts_expansions(session: &Session, base: &Path, to_stdout: bool) -> bool {
+/// standard output instead, leaving the file unchanged. Only for the files
+/// `asked`, as [`write_expansions`].
+fn write_facts_expansions(
+    session: &Session,
+    asked: &[FileId],
+    base: &Path,
+    to_stdout: bool,
+) -> bool {
     let (expansions, kept) = session.elab.take_facts_expansions();
-    for (file, source) in session.sources.iter() {
+    for (file, source) in asked.iter().map(|&file| (file, session.sources.get(file))) {
         for (span, why) in kept.iter().filter(|(s, _)| s.file == file) {
             let line = source.text[..span.start as usize].matches('\n').count() + 1;
             eprintln!("{}:{line}: not expanded: {why}", source.name);
@@ -4443,21 +4528,14 @@ fn write_facts_expansions(session: &Session, base: &Path, to_stdout: bool) -> bo
             eprintln!("expanded {done} byFacts call{plural} in {}", source.name);
             continue;
         }
-        let name = Path::new(&source.name);
-        let path = [
-            Some(name.to_path_buf()),
-            Some(base.join(name)),
-            base.parent().map(|p| p.join(name)),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|p| p.exists())
-        .unwrap_or_else(|| name.to_path_buf());
-        if let Err(e) = std::fs::write(&path, text) {
-            eprintln!("error: can't write {}: {e}", path.display());
+        if !write_expanded(
+            &source.name,
+            base,
+            &text,
+            &format!("{done} byFacts call{plural}"),
+        ) {
             return false;
         }
-        eprintln!("expanded {done} byFacts call{plural} in {}", path.display());
     }
     true
 }
@@ -4704,6 +4782,11 @@ fn std_cache_command(out: &Path) -> ExitCode {
     }
 }
 
+/// Ends with a session that's no longer needed without freeing it: the
+/// process is about to exit, which frees everything at once, and taking a
+/// checked project's terms and values apart one by one took about 2% of a
+/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
+/// needs dropping to be written out (the caches are written as they go).
 fn discard(session: Session) {
     std::mem::forget(session);
 }

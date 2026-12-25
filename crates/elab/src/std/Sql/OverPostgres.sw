@@ -224,7 +224,8 @@ def Sql.Live.rest (tries left: Nat): {Clock, Entropy} () :=
 def Sql.Live.send (live: Sql.Live again) (queries: List Postgres.Query):
     {Net, Clock} (Result (List Postgres.Answer) Postgres.Failure, Sql.Live again) :=
   match live.connection.exchange (live.unsent ++ queries) with
-    | (Err failure, after) => (Err failure, { live | connection = after, begun = True, unsent = [] })
+    | (Err failure, after) =>
+      (Err (Sql.Live.overran after failure), { live | connection = after, begun = True, unsent = [] })
     | (Ok answers, after) =>
       let now := { live | connection = after, begun = True, unsent = [] }
       if after.status == InTransaction then (Ok (answers.drop live.unsent.length), now)
@@ -380,7 +381,8 @@ type Sql.Door (tell: Type) = {
   schema: Sql.Schema,
   accepted: List Text,
   told: List Text,
-  tell: tell
+  tell: tell,
+  statementWithin: Duration -- zero sets no limit
 }
 
 --| What a new connection is asked about how it is set.
@@ -401,6 +403,51 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
       else None
     | _ => Some "the database didn't say how the connection is set"
 
+--| What gives a connection its limit for one statement, `most`
+--| milliseconds: the server's `statement_timeout`, unless the role or the
+--| database has a lower one, which stays. The answer is the limit that
+--| then holds, as PostgreSQL writes it, and whether it was there before.
+def Sql.Door.limiting (most: Nat): Postgres.Query :=
+  let lower := "setting::bigint > 0 and setting::bigint < ${most}"
+  Postgres.Query.plain
+    "select set_config('statement_timeout', case when ${lower} then setting else '${most}' end, false), ${lower} from pg_settings where name = 'statement_timeout'"
+
+--| The connection with its limit for one statement set
+--| ([`Sql.Door.limiting`]), kept in its `server` for
+--| [`Sql.Live.overran`] to name.
+def Sql.Door.limited (door: Sql.Door tell) (connection: Postgres.Connection):
+    {Net, Clock} (Result () Postgres.Failure, Postgres.Connection) :=
+  -- In whole milliseconds, up; the most PostgreSQL takes is 2^31 - 1.
+  let most := Nat.min 2147483647 ((door.statementWithin.toMicros + 999) / 1000)
+  if most == 0 then (Ok (), connection)
+  else
+    match connection.ask (Sql.Door.limiting most) with
+      | (Err failure, after) => (Err failure, after)
+      | (Ok answer, after) =>
+        match answer.rows with
+          | [[Some limit, Some lower]] =>
+            let whose := if lower == "t" then "statement_timeout" else "statementWithin"
+            (Ok (), { after | server = [(whose, limit), ..after.server.filter (.fst != whose)] })
+          | _ => (Err (OutOfTurn "the database didn't say how long a statement may take"), after)
+
+--| The failure of a statement on the connection, with the limit named if
+--| it may have reached it. The server says 57014 (`query_canceled`) of
+--| that and of a statement somebody cancelled, and tells the two apart
+--| only in words that depend on its language. Either way nothing of the
+--| statement was saved. It is no conflict, so it is not sent again: it
+--| would take as long, and hold up every other request meanwhile.
+def Sql.Live.overran (connection: Postgres.Connection) (failure: Postgres.Failure): Postgres.Failure :=
+  let after := (limit whose: Text) =>
+    OutOfTurn
+      "a statement took longer than ${limit}, waiting for other connections included, or somebody cancelled it (${whose})"
+  match failure with
+    | StatementRefused error if error.code == "57014" =>
+      (match connection.server.lookup "statementWithin", connection.server.lookup "statement_timeout" with
+        | Some limit, _ => after limit "`Sql.overPostgres` takes `(statementWithin := …)` for more"
+        | _, Some limit => after limit "the limit is the database's own `statement_timeout`, for this user or for all"
+        | _, _ => after "the database's `statement_timeout`" "`Sql.overPostgres` was told to set none")
+    | _ => failure
+
 --| A new connection, checked: one attempt, within the settings' limits,
 --| with the notes of the check. Three things are looked at on every
 --| connection, since a database can change while a service runs, and one
@@ -410,8 +457,9 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
 --| must be written in UTC and in ISO's form, the only ones a column of
 --| moments or days is read in ([`Sql.Door.unlike`]). And the live tables
 --| must be the schema's ([`Sql.verify`]); a stop not in
---| `accepted` refuses the connection. A refused connection is closed, so
---| nothing is held, and the next operation looks again.
+--| `accepted` refuses the connection. Then it is given its limit for one
+--| statement, which the check itself doesn't have. A refused connection is
+--| closed, so nothing is held, and the next operation looks again.
 def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
@@ -432,7 +480,12 @@ def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgr
                   Err "the database can't be compared with the schema: ${why}"
                 | (Ok report, after) =>
                   let judged := report.allowing door.accepted
-                  if judged.stops.isEmpty then Ok (after, judged.notes)
+                  if judged.stops.isEmpty then
+                    (match door.limited after with
+                      | (Ok _, ready) => Ok (ready, judged.notes)
+                      | (Err failure, last) =>
+                        let _ := last.close
+                        Err "can't limit how long a statement may take: ${failure.describe}")
                   else
                     let _ := after.close
                     Err "the database is not what the schema says:\n${judged.refusal door.accepted}"
@@ -486,7 +539,10 @@ def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e}
               Sql.Live.rest tries left
               Sql.Live.lone door query write tries doubts after left
             else if failure.isLoss then lost failure after
-            else (Err "the database refused a statement: ${failure.describe}", after)
+            else
+              match Sql.Live.overran after failure with
+                | OutOfTurn why => (Err (if write then "${why}; nothing of it was saved" else why), after)
+                | _ => (Err "the database refused a statement: ${failure.describe}", after)
 
 --| A write of several steps, or an add, outside a transaction (`work`
 --| sends it), as a transaction of its own, with `left` tries left of
@@ -649,6 +705,20 @@ def Sql.Live.beginning
 --| no table values gives `(tables := [])`, which compares nothing and is
 --| a note when the schema has tables.
 --|
+--| `statementWithin` is how long one statement may take, 5 seconds unless
+--| given: the server ends a longer one, nothing of it is saved, and the
+--| operation fails with a reason that names the limit. It is below the 8
+--| seconds that [`Http.serve`] gives the request in hand when it is asked
+--| to stop, so that a stop doesn't cut a write off from its answer. Each
+--| connection is told once ([`Sql.Door.limited`]). A lower
+--| `statement_timeout` of the role's or the database's stays, and zero sets
+--| no limit. It counts the time a statement waits for a row that another
+--| connection holds. It doesn't bound a whole transaction, each of whose
+--| statements has the limit to itself, nor a `COMMIT`; a stop that cuts
+--| off a transaction before its `COMMIT` saves nothing. The check of a
+--| connection and migrations ([`Sql.Migrate`]) don't have it. A limit over
+--| the settings' `replyWithin` is never reached.
+--|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
 --| token or an id from [`Entropy.bytes`] comes from the same handler
@@ -662,10 +732,11 @@ def Sql.Live.beginning
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 10) (accepted: List Text := [])
-    (tables: List Sql.Described) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (statementWithin: Duration := Duration.ofSeconds 5) (tables: List Sql.Described)
+    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then ()

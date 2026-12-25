@@ -796,6 +796,28 @@ impl Item {
         }
     }
 
+    /// Whether it is a definition the compiler made with a data type and
+    /// nobody wrote (`T.iso`): one whose place in the source is the type's
+    /// own declaration. The fields' accessors are made with the type too,
+    /// but the fields are written; and a theorem made with it (`T.ext`)
+    /// says something of the type, as a written one does.
+    pub fn made_with_a_type(self, g: &stitchwort_core::Ev) -> bool {
+        let Item::Def(id) = self else {
+            return false;
+        };
+        let def = g.def(id);
+        if def.theorem() {
+            return false;
+        }
+        let Some(data) = (g.env.datas().iter()).find(|d| d.span() == def.span()) else {
+            return false;
+        };
+        let is_field = (data.ctors().iter().flat_map(|c| &c.fields)).any(|(field, _)| {
+            (def.path().strip_suffix(&**field)).is_some_and(|owner| owner.ends_with('.'))
+        });
+        !is_field
+    }
+
     /// The conjunct it is, for a part of a theorem.
     pub fn part(self) -> Option<Part> {
         match self {
@@ -968,6 +990,10 @@ pub struct Hit {
     /// pattern, so it ranks after its relation's other matches (draft 3
     /// §6.3, as `exact?` treats its `*` key).
     pub absorbs: bool,
+    /// Machinery the compiler made with a data type
+    /// ([`Item::made_with_a_type`]) that the query didn't ask for by its
+    /// own type: it ranks after everything written.
+    pub aside: bool,
     /// Matched a side of an `Iff`, not of an equation.
     pub iff: bool,
     /// The size of what the candidate's own variables took from the
@@ -992,7 +1018,7 @@ pub struct Hit {
 
 /// A hit's sort key: see [`Hit::key`].
 pub type Key = (
-    bool,
+    (bool, bool),
     Relation,
     Place,
     usize,
@@ -1009,7 +1035,8 @@ pub type Key = (
 impl Hit {
     /// The ranking (draft 3 §5.1, S1a): whether the candidate absorbed the
     /// pattern whole (last, whatever its relation: an instance match that
-    /// absorbs is as good as none, D3765, SW-6474), then the relation,
+    /// absorbs is as good as none, D3765, SW-6474), whether it is
+    /// machinery nobody asked for ([`Hit::aside`]), then the relation,
     /// where it matched (a left and a
     /// right side alike), fewer abilities taken by the pattern's open rows
     /// (docs/proposals/search-open-abilities.md), a declaration before a
@@ -1025,7 +1052,7 @@ impl Hit {
             p => p,
         };
         (
-            self.absorbs,
+            (self.absorbs, self.aside),
             self.relation,
             place,
             self.abilities,
@@ -3144,6 +3171,8 @@ impl Elaborator {
                         place,
                         relation,
                         absorbs,
+                        aside: matches!(place, Place::Premise | Place::Subterm)
+                            && candidate.item.made_with_a_type(g),
                         iff,
                         absorbed,
                         instantiated,

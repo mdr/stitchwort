@@ -16,6 +16,7 @@
 use std::rc::Rc;
 use stitchwort_core::collections::HashSet;
 
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::{Term, Value, pretty};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{BinOp, Expr};
@@ -60,9 +61,8 @@ pub(crate) struct Silent {
     /// The condition as written, where that is short.
     written: Option<String>,
     rewording: Rewording,
-    /// Whether it is a comparison, which the right side of an unnamed
-    /// condition knows; a `Bool` tells it nothing there either.
-    comparison: bool,
+    /// [`known_without_name`] of it.
+    known_without_name: bool,
     around: Option<Rc<Silent>>,
 }
 
@@ -82,15 +82,33 @@ pub(crate) fn under<T>(
         vars: cx.level(),
         written: written(cx, expr),
         rewording: rewording(cx, expr),
-        comparison: matches!(
-            unbracketed(expr),
-            Expr::Binary(BinOp::Lt | BinOp::Le | BinOp::Eq | BinOp::Ne(_), ..)
-        ),
+        known_without_name: known_without_name(cx, expr, condition),
         around: around.clone(),
     }));
     let result = f(cx);
     cx.silent = around;
     result
+}
+
+/// Whether the right side of `&&` or `||` would know `expr`, the left side
+/// of a named condition read as the proposition `prop`, if the condition had
+/// no name. It would where `expr` is read as a proposition there too, and
+/// not where it is a `Bool`, which tells it nothing: a test of type `Bool`,
+/// whose `prop` is `test = True`, and what is a proposition only where one
+/// is wanted, a connective or a membership.
+pub(crate) fn known_without_name(cx: &Ctx, expr: &Expr, prop: &Term) -> bool {
+    let expr = unbracketed(expr);
+    match expr {
+        Expr::Binary(BinOp::In, ..) => false,
+        _ if crate::logic::classify(cx, expr).is_some() => false,
+        _ => {
+            let is_true = |side: &Term| {
+                matches!(side, Term::Ctor(d, c, _)
+                    if cx.g().env.registry().ctor(Builtin::True) == Some((*d, *c)))
+            };
+            !matches!(prop, Term::Eq(_, _, right) if is_true(right))
+        }
+    }
 }
 
 fn rewording(cx: &Ctx, expr: &Expr) -> Rewording {
@@ -217,7 +235,7 @@ impl Silent {
                  `if h: {shown}`, and a proof can use `h`"
             ),
             Place::Side { and } => {
-                let (before, every_and, comparisons) = self.sides();
+                let (before, every_and, known) = self.sides();
                 let side = if before > 1 {
                     "a side before this one"
                 } else {
@@ -233,12 +251,8 @@ impl Silent {
                     ""
                 };
                 let instead = match before > 1 {
-                    // Without the name a `Bool` side would still say nothing.
-                    _ if self.named && !comparisons => "test one side at a time, each in an \
-                                                        `if` of its own, which keeps the names"
-                        .to_string(),
-                    true => sides_instead(self.named, every_and),
-                    false => side_instead(self.named, and, &shown),
+                    true => sides_instead(self.named, known, every_and),
+                    false => side_instead(self.named, known, and, &shown),
                 };
                 format!("{unknown}: each side{whose} is a proposition on its own; {instead}")
             }
@@ -247,19 +261,19 @@ impl Silent {
 
     /// How many sides of the `∧`s and `∨`s around the proof are before it,
     /// from this one out, whether each is joined by an `∧`, and whether each
-    /// is a comparison.
+    /// would be known without the condition's name.
     fn sides(&self) -> (usize, bool, bool) {
-        let (mut count, mut every_and, mut comparisons) = (0, true, true);
+        let (mut count, mut every_and, mut known) = (0, true, true);
         let mut next = Some(self);
         while let Some(silent) = next
             && let Place::Side { and } = silent.place
         {
             count += 1;
             every_and &= and;
-            comparisons &= silent.comparison;
+            known &= silent.known_without_name;
             next = silent.around.as_deref();
         }
-        (count, every_and, comparisons)
+        (count, every_and, known)
     }
 
     fn shown(&self, cx: &Ctx) -> Result<String> {

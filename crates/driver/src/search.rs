@@ -1337,6 +1337,7 @@ fn list(
             place: stitchwort_elab::search::Place::Conclusion,
             relation: stitchwort_elab::search::Relation::Instance,
             absorbs: false,
+            aside: c.item.made_with_a_type(g),
             iff: false,
             absorbed: 0,
             instantiated: 0,
