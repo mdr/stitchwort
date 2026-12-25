@@ -72,11 +72,16 @@ impl<'e> Ctx<'e> {
     /// again with a hidden equation: something in them wanted the equation
     /// of one of its unnamed scrutinees ([`Ctx::note_equation_wanted`]).
     pub(crate) fn equation_retry_due(&self) -> bool {
+        self.equations_due().any(|due| due)
+    }
+
+    /// [`Ctx::equation_retry_due`] for each scrutinee around this place.
+    pub(crate) fn equations_due(&self) -> impl Iterator<Item = bool> {
         let wanted = self.e.decl.equation_wanted.borrow();
         let aside = self.e.decl.equation_wanted_aside.borrow();
         (self.scrutinees.iter())
             .chain(&self.unread_scrutinees)
-            .any(|s| s.4.is_none() && (wanted.contains(&s.2) || aside.contains(&s.2)))
+            .map(move |s| s.4.is_none() && (wanted.contains(&s.2) || aside.contains(&s.2)))
     }
 
     /// [`Ctx::note_equation_wanted`] for the unnamed scrutinees the `match`

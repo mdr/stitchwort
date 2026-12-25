@@ -642,6 +642,14 @@ impl Places {
             SECOND_TRIES.saturating_sub(self.tries)
         }
     }
+
+    /// Counts `used` second tries made by a check that isn't made again
+    /// ([`crate::known_arms`]).
+    pub(crate) fn use_second_tries(&mut self, used: usize) {
+        if self.depth > 0 {
+            self.tries += used.min(self.second_tries_left());
+        }
+    }
 }
 
 /// The steps a second try gets beyond what the first took: enough to find
@@ -712,7 +720,7 @@ fn as_written_first(
         }
     };
     let before = Snapshot::take(cx);
-    let work = cx.g().machine.budget.total_work();
+    let work = crate::known_arms::steps(cx.e);
     let first = run(cx);
     let error = match first {
         Err(error) if !fatal(&error) => error,
@@ -767,7 +775,7 @@ fn as_written_first(
         places.tries += 1;
         places.trying = true;
     }
-    let spent = cx.g().machine.budget.total_work().saturating_sub(work);
+    let spent = crate::known_arms::steps(cx.e).saturating_sub(work);
     let mut steps = spent.saturating_add(SECOND_TRY_STEPS);
     let g = cx.g();
     let second = g.machine.budget.limited(&mut steps, || run(cx));

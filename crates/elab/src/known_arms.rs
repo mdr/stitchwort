@@ -39,7 +39,11 @@
 //! - one that failed in fewer than [`WORTH_KEEPING`] steps.
 //!
 //! How many partly unfolded goals an arm kept is a note of that kind which
-//! nearly every arm leaves: it is counted, and given again.
+//! nearly every arm leaves: it is counted, and given again. So are:
+//! - the steps it took ([`steps`]): what a `rewrite`'s second try may take
+//!   grows with what the first took;
+//! - the second tries of the `rewrite`s in it, which it shares with those
+//!   around it (`rewrite::Places`).
 //!
 //! The next attempt at the body starts with none ([`KnownArms::clear`]): it
 //! follows other rules, or has helpers admitted that this one hadn't.
@@ -67,6 +71,10 @@ const MOST_WAITING: usize = 16;
 /// `match` and of those inside it.
 const MOST_KEPT: usize = 256;
 
+/// The most steps an arm not checked again counts for: past any limit, and so
+/// few that no number of them overflows.
+const MOST_STEPS: u64 = 1 << 40;
+
 /// What becomes of what is elaborated now, if it fails.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Fate {
@@ -85,6 +93,18 @@ pub(crate) enum Fate {
 pub(crate) struct KnownArms {
     fate: Cell<Fate>,
     failed: RefCell<Vec<FailedArm>>,
+    /// The steps of the checks not made again, never reset while a
+    /// declaration is checked.
+    saved: Cell<u64>,
+}
+
+/// The evaluation steps taken so far, those of the arms not checked again
+/// counted as if they had been. Whatever sets a limit by the steps something
+/// took reads this and not the budget's own count, or what checks with every
+/// arm checked would run out where some are known to fail.
+pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
+    let taken = e.kernel.machine.budget.total_work();
+    taken.saturating_add(e.decl.known_arms.saved.get())
 }
 
 struct FailedArm {
@@ -96,8 +116,11 @@ struct FailedArm {
     /// arm kept.
     unfold_path: bool,
     kept: u64,
-    /// How many second tries the `rewrite`s in it had left.
+    /// How many second tries the `rewrite`s in it had left, and used.
     second_tries: usize,
+    second_tries_used: usize,
+    /// The steps it took ([`steps`]).
+    steps: u64,
     question: Question,
     around: Around,
     waiting: Vec<WaitingAuto>,
@@ -179,7 +202,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
     Began {
         metas: mark.metas(),
         trail: mark.trail(),
-        steps: cx.g().machine.budget.total_work(),
+        steps: steps(cx.e),
         kept: crate::unfold_path::kept(),
         builds: cx.e.decl.builds.borrow().made.len(),
         waits: something_waits(cx),
@@ -204,9 +227,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     let here = |arm: &FailedArm| {
         arm.at == at
             && arm.second_tries >= second_tries
-            // One that kept no result of the partial unfold goes the same
-            // way with it off.
-            && (arm.unfold_path == unfold_path || arm.unfold_path && arm.kept == 0)
+            && arm.unfold_path == unfold_path
             && match fate {
                 Fate::Undone => true,
                 // That many only grow.
@@ -232,6 +253,8 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
+    (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
+    (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     crate::metrics::collect("arm: known to fail");
     crate::retries::note_arm("known to fail", at.1);
     Some(arm.error.clone())
@@ -242,7 +265,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
 /// check found it.
 #[inline(never)]
 pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
-    let steps = (cx.g().machine.budget.total_work()).saturating_sub(began.steps);
+    let steps = steps(cx.e).saturating_sub(began.steps);
     if steps < WORTH_KEEPING || crate::undo::fatal(error) || error.code == crate::goals::UNFINISHED
     {
         return;
@@ -278,6 +301,9 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         unfold_path,
         kept: crate::unfold_path::kept() - began.kept,
         second_tries: began.second_tries,
+        second_tries_used: (began.second_tries)
+            .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
+        steps,
         question,
         around,
         waiting,
@@ -371,8 +397,15 @@ struct Around {
     written: Vec<Option<(Term, Vec<Term>)>>,
     kinds: Vec<Icit>,
     order: Vec<usize>,
+    /// [`Ctx::guard_facts`]: the facts of the tests around it (an `if`'s, an
+    /// `&&`'s left side), which its open goals and their errors list.
+    guard_facts: Vec<usize>,
     /// [`Ctx::scrutinees`], then [`Ctx::unread_scrutinees`].
     scrutinees: [Vec<Scrutinee>; 2],
+    /// For each, whether its `match` is to check its arms again with its
+    /// equation: a `byFacts` waits for that before it searches further
+    /// ([`Ctx::equation_retry_due`]).
+    equations_due: Vec<bool>,
     /// [`Ctx::stated`].
     stated: Vec<(Term, [usize; 3])>,
 }
@@ -395,6 +428,7 @@ impl Around {
         self.modes == other.modes
             && self.kinds == other.kinds
             && self.order == other.order
+            && self.guard_facts == other.guard_facts
             && self.written.len() == other.written.len()
             && (self.written.iter().zip(&other.written)).all(|pair| match pair {
                 (None, None) => true,
@@ -402,6 +436,7 @@ impl Around {
                 _ => false,
             })
             && (self.scrutinees.iter().zip(&other.scrutinees)).all(|(a, b)| same_scrutinees(a, b))
+            && self.equations_due == other.equations_due
             && self.stated.len() == other.stated.len()
             && (self.stated.iter().zip(&other.stated))
                 .all(|(a, b)| a.1 == b.1 && same_term(&a.0, &b.0))
@@ -462,10 +497,12 @@ fn around(cx: &Ctx) -> Option<Around> {
         written,
         kinds: cx.kinds.to_vec(),
         order: cx.order.clone(),
+        guard_facts: cx.guard_facts.clone(),
         scrutinees: [
             scrutinees(&cx.scrutinees)?,
             scrutinees(&cx.unread_scrutinees)?,
         ],
+        equations_due: cx.equations_due().collect(),
         stated,
     })
 }
@@ -475,7 +512,7 @@ fn around(cx: &Ctx) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 struct Modes {
     counts: [usize; 14],
-    switches: [bool; 16],
+    switches: [bool; 17],
     holes_retry: HolesRetry,
     /// Expressions, by address: one of the arm's own is still allocated, and
     /// any other is met by no check inside it.
@@ -512,6 +549,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         settling,
         in_hint_trial,
         in_arm_probe,
+        in_left_out_trial,
         total_rows_only,
         guard_refined,
         unrefined_guards,
@@ -525,6 +563,8 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         recursion,
         hole_log,
         search_rows,
+        // Compared for the scrutinees around it ([`Around::equations_due`]).
+        equation_wanted_aside: _,
         // Left by a failure for what is around it (`left_a_note`).
         failed_mentioned: _,
         stuck_on_goal: _,
@@ -557,7 +597,6 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         wanted_equation: _,
         failed_cases: _,
         failed_instance: _,
-        equation_wanted_aside: _,
         type_names: _,
         performs_memo: _,
         context_mentions: _,
@@ -569,6 +608,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         // inside it.
         holes_watched: _,
         app_expected: _,
+        call_checked: _,
         conjunction: _,
         failed_arms: _,
         guard_nodes: _,
@@ -634,6 +674,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             settling.get(),
             in_hint_trial.get(),
             in_arm_probe.get(),
+            in_left_out_trial.get(),
             total_rows_only.get(),
             errors_only.get() > 0,
             coverage_only.get() > 0,
