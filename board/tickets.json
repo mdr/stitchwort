@@ -1,5 +1,5 @@
 {
-  "next": 8437,
+  "next": 8438,
   "tickets": [
     {
       "id": 47,
@@ -84207,7 +84207,7 @@
     {
       "id": 8363,
       "title": "match name: e where e isn't in the goal, but the same call with one other argument is: say so and name the goal's term (a second read answered way, not way.asked)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84218,7 +84218,9 @@
       "body": "From SW-8317. Today a plain E-TYPE-MISMATCH that expects (Std.Effect.runPure (handle …)).Keeps …. General: by the terms, no library name. Overmind's.\n\n1003aa4c6c on lane/SW-8363-note read by the orchestrator: the search runs in Budget::aside and its steps are left out of known_arms::steps and attempt_plain. Merges into batch 64 if by 06:30 the 14 declarations' hashes are the same on and off, and undo, the examples, SW-8372's hash snapshot and clippy pass.\n\nIn batch 65 (398c012359). Hashes the same with the search on and off for the 15 declarations whose --timings steps differ. 18 steps in Std.Sql.Write.then unexplained, its hash the same. The whole prelude's hashes not run by the lane: batch 65's check. Model result: Opus (Overmind), needed fixes (the search spent the declaration's steps).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8364,
@@ -84275,7 +84277,7 @@
     {
       "id": 8367,
       "title": "A bare if on a Bool condition (a < b ∨ b < a) does give its branches the fact when they need it: docs/syntax.md and L-IF-NAME-UNUSED.md say not, and the lint is too quiet on arithmetic [h] there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84286,7 +84288,9 @@
       "body": "From SW-8346; boolRead in lint-if-name-not-firing.sw. The hint also fires where a branch is still ?, when the name may yet be wanted (goals/if-line-proof-goal).\n\nIn batch 65 (afab2ed033). A bare if on a plain Bool in a definition gives its branches the fact only when an arithmetic, auto or [auto] argument fails without it; byFacts and cases don't ask. The hint was wrong both ways (5 of 29 probes broke when it was followed); it now tries the bare if, undone, and speaks only where that checks. Step counts of declarations not compared with an equal baseline. Not swept over aoc, rogue, std, tools/fmt. Model result: Opus, worked, 53 min for two.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8368,
@@ -84467,7 +84471,7 @@
     {
       "id": 8378,
       "title": "A match that splits on what isn't in the goal, told at the last arm: Note 2 'a function still waiting for 2 more arguments' misleads for a forall",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84478,7 +84482,9 @@
       "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 2. SW-8363 is the main part.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8379,
@@ -84603,7 +84609,7 @@
     {
       "id": 8386,
       "title": "explain_computed_match hangs its advice on printed text: better wording can drop the note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84614,7 +84620,9 @@
       "body": "From SW-8372. The advice (match reify, the label on the match) should depend on the term, not on '(match … with …)' being printed.\n\nIn batch 65 (0b4cecb51c). The place was explain_lifted, not explain_computed_match. A cases error records which match a value or a side of the goal waits at (Detail::waits_at); no test of its own, tried once with a temporary build.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8387,
@@ -85007,7 +85015,7 @@
     {
       "id": 8410,
       "title": "Sixth newcomer trial: a theatre's box office from the guide alone",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85018,12 +85026,14 @@
       "body": "Measures the night's aim with batch 63's compiler and the chapters as they read after SW-8400. A list of adds, a unique rule over two columns, a clock, eight breaks.\n\nReport: docs/reviews/sixth-database-trial.md, the program beside it (batch 65). 13 min from the brief to two copies on PostgreSQL, 12 to all rules proved, never stuck over 3 min; the fifth trial took 16 min to the rules and five of its eleven breaks gave no error in 200 s, here every break had its first error within 8 s of check, but six of fifteen didn't say what was wrong. Same model as the fifth, a different service, so compare with care. Findings: SW-8422 to SW-8429. The compiler's library changed under it at 06:11 (my doing: a compiler reads its library from the checkout it was built in; give a trial its own copy with STITCHWORT_STD_DIR). Model result: Opus, worked, 29 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8411,
       "title": "audit says nothing of a program that performs Sql.ask itself, which can answer a text falsely: an operation can't carry the mark",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85034,12 +85044,14 @@
       "body": "From SW-8382.\n\ndocs/reviews/SW-8382-instances.md, last part. First the mark on the operation (listed by audit, nothing refused), on Overmind. The better end is a token that only Sql.Reading.fetch can make, so that a program can't perform Sql.ask itself; that refuses programs accepted today, so it is Matt's: ask only when the work comes up.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8412,
       "title": "A program's own instance of Sql.Ranked (Worded, Numeric, Extremal, Dated) can state a false order, and a false theorem about .orderBy passes unsaid by audit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85050,7 +85062,9 @@
       "body": "From SW-8382. Being written up on Overmind: docs/reviews/SW-8382-instances.md.\n\ndocs/reviews/SW-8382-instances.md: seven interfaces let a false theorem through (Ranked, Worded, Numeric, Extremal, Dated, Stored with Plain, and the core's Ord in least and greatest), each audited and put to PostgreSQL 18.6. Recommended end: order, amount and words worked out from what Stored writes, two more laws in Stored, least and greatest without the caller's Ord. It refuses programs accepted today, so D4235 is Matt's. Until then, the orchestrator's call: @[audit.byWord] on Ranked, Worded, Numeric, Extremal and Dated, and a mark on Sql.ask (SW-8411); nothing is refused by that.\n\nIn batch 65 (ef72da91e7, with SW-8411). A program's own Ranked, Worded, Numeric, Extremal or Dated instance, and a definition performing Sql.ask, are named under each theorem and for main; an honest instance is named too. audit's JSON has a kind for each. Nothing refused. The real mend is D4235. Model result: Opus (Overmind), worked, 29 min.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8413,
@@ -85199,7 +85213,7 @@
     {
       "id": 8422,
       "title": "A law from Sql.keepsAnswering to Sql.keeps, and chapter 15 with a section of its own on a handler that saves an order and its lines",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85210,7 +85224,9 @@
       "body": "Sixth trial, findings 2 and 4 and 'Chapters 14 and 15'. The newcomer proved the law by recursion on Sql.Pieces, 17 lines (trial-6/app Rules.sw, weaker and ruleOnly). Chapter 15 proves finished twice; 'About the answer' should say to prove the stronger one only. The order with its lines gets five lines and a pointer; it deserves a section, before 'Kept by looking first'. Also: a theorem about a read of all rows (allowedFrom, fetchAllowed) beside jobFound; thenSaved for a write joined with .then; where to look for the way in a long goal; which writes need what.\n\nIn batch 65 (ced51e6966 the law, d716b402e3 the chapter). The law is Sql.Pieces.Keeps.keeps, used as proof.keeps. Chapter 15's new section quotes sql-keeps-list.sw, whose long proof is split into four; placedKeeps' statement unchanged. finished stays proved twice in the workshop, the chapter says to leave the weaker one out. Model result: Opus, worked, 16 min (est. 25).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8423,
@@ -85263,7 +85279,7 @@
     {
       "id": 8426,
       "title": "schema --check succeeds for a column narrower than the program's, so a build script lets through a service that won't start",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85274,12 +85290,14 @@
       "body": "Sixth trial, finding 3. SW-8403 (batch 64) says it in schema's own output with the alter table line; check that schema --check fails, or decide that it should: it is there for build scripts.\n\nIn batch 65 (11a6deacea; SW-8427 is 9649089f74). schema --check exits 1 with the start's own words, unless the stop is in accepted, a new optional argument of Sql.Migrate.command (the orchestrator's provisional spelling, the same word as Sql.overPostgres has); schema itself exits 0 still, since its file is right. Model result: Opus, worked, 18 min for two (est. 25).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8427,
       "title": "A missing ) on an import list over several lines gives nine more errors after the right one; the caret doesn't show where the list opened",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85290,7 +85308,9 @@
       "body": "Sixth trial (small/bracket.sw). On one line the rest is folded into 'can't be checked until it's fixed'.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8428,
@@ -85343,7 +85363,7 @@
     {
       "id": 8431,
       "title": "An accepted proof of the guide printed an error and took it back: errors held back are now shown after 40 million steps, not 20",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85351,10 +85371,12 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8412's lane, confirmed with batch 63's and 64's compilers: docs/guide/examples/workshop-leaving.sw, finishedByKeeps, accepted after 31,761,258 steps. The only one of the guide's 47 programs that did it. Batch 65 raises HELD_AFTER to 40 million (four or five seconds in a proof, was two or three). A number is a stopgap: an accepted declaration that needs more would do it again. Better: know which errors a later try is likely to cure, or word the first note as provisional.",
+      "body": "Found by SW-8412's lane, confirmed with batch 63's and 64's compilers: docs/guide/examples/workshop-leaving.sw, finishedByKeeps, accepted after 31,761,258 steps. The only one of the guide's 47 programs that did it. Batch 65 raises HELD_AFTER to 40 million (four or five seconds in a proof, was two or three). A number is a stopgap: an accepted declaration that needs more would do it again. Better: know which errors a later try is likely to cure, or word the first note as provisional.\n\nHELD_AFTER is 40 million (batch 65): none of the guide's 47 programs shows an error and takes it back. Two tests resized. Stays a stopgap: an accepted declaration that takes longer after meeting an error still does it.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "ec2a591c69"
+      ]
     },
     {
       "id": 8432,
@@ -85432,6 +85454,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8427.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8437,
+      "title": "An error shown early can still be taken back for an accepted proof that takes over 40 million steps after meeting it: know which errors a later try is likely to cure, or word the first note as provisional",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "What is left of SW-8431.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
