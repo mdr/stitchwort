@@ -103,29 +103,20 @@ pub(super) fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Opti
 
 /// The data type of `ty` and its field's type, when `ty` is a `new` type
 /// whose field is a `Nat` or an `Int` (docs/proposals/microtypes-2.md,
-/// stage 2): `arithmetic` reads an equation between two of them as one
-/// between their `.value`s. Its order needs nothing here: the derived
-/// instance is `Ord.byKey T.value T.ext`, which [`native_relation`] sees
-/// through.
+/// stage 2), or another type with only such a field, where those are read
+/// ([`one_field_base`]): `arithmetic` reads an equation between two of them
+/// as one between their fields. A `new` type's order needs nothing here: the
+/// derived instance is `Ord.byKey T.value T.ext`, which [`native_relation`]
+/// sees through. For the others' it is [`field_order`].
 pub(super) fn new_type_base(cx: &Ctx, lib: &Lib, ty: &Value) -> Result<Option<(DataId, Value)>> {
     let g = cx.g();
     let Value::Data(d, args) = force(&g, ty.clone())? else {
         return Ok(None);
     };
-    let data = g.data(d);
-    if !data.new_type() {
-        return Ok(None);
-    }
-    let params: Vec<Value> = args[..data.params().len()].to_vec();
-    let base = stitchwort_core::value::eval(&g, &params, &data.ctors()[0].fields[0].1)?;
-    if is_data(cx, &base, lib.nat)? || is_data(cx, &base, lib.int)? {
-        Ok(Some((d, base)))
-    } else {
-        Ok(None)
-    }
+    Ok(one_field_base(cx, lib, d, &args)?.map(|base| (d, base)))
 }
 
-/// `x.value` for `x` of the `new` type `d`.
+/// `x.value` for `x` of the type `d` of one field.
 pub(super) fn new_type_value(cx: &Ctx, d: DataId, x: &Value) -> Result<Value> {
     cx.eval(&Term::Proj(d, 0, Rc::new(cx.quote_folded(x)?)))
 }
@@ -299,6 +290,11 @@ impl Reader<'_> {
             let hyp = (proof, prop.clone());
             let (values, ty) = cong(cx, lib, ty, &base, new_type_field(d), a, b, hyp)?;
             return self.read(cx, values, &ty, origin, depth + 1);
+        }
+        // `a < b` in the order of a type of one number.
+        if let Some(order) = field_order(cx, lib, &value, None)? {
+            let (numbers, ty) = order.on_numbers(cx, proof, prop)?;
+            return self.read(cx, numbers, &ty, origin, depth + 1);
         }
         let fact = |kind, int, a: &Value, b: &Value| Fact {
             kind,
@@ -491,11 +487,25 @@ impl Reader<'_> {
                     return Ok(());
                 };
                 let p = force(&cx.g(), p)?;
+                // `a ≤ b` in the order of a type of one number, and `¬(a < b)`.
+                if let Some(order) = field_order(cx, lib, &value, Some(&p))? {
+                    let (numbers, ty) = order.on_numbers(cx, proof, prop)?;
+                    return self.read(cx, numbers, &ty, origin, depth + 1);
+                }
+                if let Some(order) = field_order(cx, lib, &p, None)? {
+                    let (refuted, ty) = order.refuted_on_numbers(cx, lib, &proof)?;
+                    return self.read(cx, refuted, &ty, origin, depth + 1);
+                }
                 // `¬¬q` for an equation `q` of numbers or of `Bool`s (which
                 // `a ≤ b` and `a < b` are): `q`, since it is decided. So the
                 // `else` of `if h: n != 0` gives `n = 0`.
                 if let Some(q) = negated(cx, lib, &p)? {
                     let q = force(&cx.g(), q)?;
+                    // `¬(a ≤ b)` in the order of a type of one number.
+                    if let Some(order) = field_order(cx, lib, &p, Some(&q))? {
+                        let (refuted, ty) = order.refuted_on_numbers(cx, lib, &proof)?;
+                        return self.read(cx, refuted, &ty, origin, depth + 1);
+                    }
                     let q = native_relation(cx, lib, &q)?.unwrap_or(q);
                     let Value::Eq(ty, a, b) = &q else {
                         return Ok(());

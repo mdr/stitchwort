@@ -46,8 +46,8 @@ theorem notFoundApart ∀ (shed: Shed) (tool: Nat) (starts ends: Date) (loan: Lo
         ((overlapping tool starts ends).notAny none member (
           Sql.isFinds .tool loan same,
           Sql.isNullFinds .returned loan open,
-          rewrite Sql.atMostHoldsDate .starts ends loan then (Date.leIsDays loan.starts ends).forward first,
-          rewrite Sql.atLeastHoldsDate .ends starts loan then (Date.leIsDays starts loan.ends).forward second,
+          rewrite Sql.atMostHoldsDate .starts ends loan then arithmetic,
+          rewrite Sql.atLeastHoldsDate .ends starts loan then arithmetic,
           ()
         ))
 

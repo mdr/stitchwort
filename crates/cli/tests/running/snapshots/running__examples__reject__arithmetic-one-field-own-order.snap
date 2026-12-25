@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.place < b.place`
+    ╭─[ reject/arithmetic-one-field-own-order.sw:16:65 ]
+    │
+ 16 │ theorem wrongWay ∀ (a b: Rank) (h: a < b): a.place < b.place := arithmetic
+    │                                                                 ─────┬────  
+    │                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = { place = 1 }
+    │           b = { place = 0 }
+    │         `a < b` holds
+    │         `a.place < b.place` is false
+    │ 
+    │ Note 2: facts: none in scope
+    │ 
+    │ Note 3: atoms: `a.place`, `b.place`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.place = 0, b.place = 0
+────╯
