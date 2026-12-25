@@ -71,6 +71,8 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::module::{Ref, free_names_of};
+
 /// A mark: an attribute on a type that asks for an instance of a format's
 /// interface, and the attributes that go with it.
 #[derive(Debug)]
@@ -1094,14 +1096,6 @@ impl<'a> Gen<'a> {
             .unwrap_or("")
     }
 
-    /// Whether the source at `span` has the word `name`.
-    fn mentions(&self, span: Span, name: &str) -> bool {
-        let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || c == '.';
-        self.written(span)
-            .split(|c: char| !is_word(c))
-            .any(|word| word == name || word.strip_prefix(name).is_some_and(|r| r.starts_with('.')))
-    }
-
     fn to_data(&self, to: &To, value: Expr) -> Expr {
         match to {
             To::Function(f) => self.app(f.clone(), vec![value]),
@@ -1512,7 +1506,7 @@ impl<'a> Gen<'a> {
                 if let Some(Some(default)) = ctor.defaults.get(k)
                     && let Some(earlier) = ctor.fields[..k]
                         .iter()
-                        .find(|earlier| self.mentions(default.span(), &earlier.name.text))
+                        .find(|earlier| uses_field(default, &earlier.name.text))
                 {
                     return Err(Box::new(
                         Diagnostic::error(
@@ -1994,6 +1988,15 @@ impl<'a> Gen<'a> {
         };
         self.equation(&instance, Vec::new(), rhs);
     }
+}
+
+/// Whether a field's default uses the earlier field `name`: not where the
+/// name is a record's label, or bound inside the default.
+fn uses_field(default: &Expr, name: &str) -> bool {
+    free_names_of(default).iter().any(|r| match r {
+        Ref::Name(n) => n.text.split('.').next() == Some(name),
+        Ref::Dot(..) => false,
+    })
 }
 
 /// Makes the shapes of a group's types.
