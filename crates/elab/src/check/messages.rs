@@ -510,6 +510,10 @@ impl<'e> Ctx<'e> {
             None => d,
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
+        let d = match self.abilities_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = match self.row_argument_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,
@@ -931,6 +935,23 @@ impl<'e> Ctx<'e> {
         ))
     }
 
+    /// For a function that performs abilities the expected type's closed row
+    /// doesn't have: which, and what that row allows.
+    fn abilities_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let (missing, allowed) = effects::abilities_not_allowed(self, expected, found).ok()??;
+        let list = |names: &[String]| {
+            let names: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+            crate::scope::or_list(&names).replacen(" or ", " and ", 1)
+        };
+        let missing = list(&missing);
+        Some(format!(
+            "this function may perform {missing}, and one used here may perform only {}, whatever \
+             the enclosing function may: perform {missing} before or after, or handle that \
+             inside the function",
+            list(&allowed)
+        ))
+    }
+
     /// For a mismatch between two types that differ in a row given as an
     /// argument, `T e` expected and `T {A | _}` found: that the value
     /// performs `A`, which a row variable can't be made to hold, and that
@@ -1030,12 +1051,18 @@ impl<'e> Ctx<'e> {
                 }
                 if let Some(origin) = self.metas().meta_origin(*m) {
                     // Where the types are built from different type formers,
+                    // or one's abilities have no place in the other's row,
                     // no solution of the unknown would mend the mismatch, so
                     // saying it is not worked out only distracts from it.
                     // The name would then stand unexplained, so it is
                     // printed as the bare `_`.
                     if *heads.get_or_insert_with(|| {
-                        values.len() == 2 && self.heads_clash(values[0], values[1])
+                        values.len() == 2
+                            && (self.heads_clash(values[0], values[1])
+                                || matches!(
+                                    effects::abilities_not_allowed(self, values[0], values[1]),
+                                    Ok(Some(_))
+                                ))
                     }) {
                         present.retain(|(o, _)| o != m);
                         plain.push((name.clone(), "_".to_string()));
@@ -1546,6 +1573,10 @@ impl crate::Elaborator {
     }
 }
 
+/// The most characters of a side of an `E-REFL` shown where the error says in
+/// which fields the two differ.
+const SIDE_SHOWN: usize = 80;
+
 /// The `E-REFL` error for sides `a` and `b` that aren't equal (kept out of
 /// `check`, whose stack frame is on every recursion).
 #[inline(never)]
@@ -1592,6 +1623,15 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let unclear = |x: &str, y: &str| x == y || x.contains('…') || y.contains('…');
     let difference = !hidden
         && (unclear(&side_a, &side_b) || computed.is_some() && unclear(&normal_a, &normal_b));
+    // Two records say where they differ, and are shown whole only if short.
+    let fields = (!hidden)
+        .then(|| crate::record_difference::sides(cx, a, b))
+        .flatten();
+    let short = |shown: &String| shown.chars().count() <= SIDE_SHOWN;
+    let (label, others) = match fields {
+        Some(fields) => (fields.first, Some((label, fields.others))),
+        None => (label, None),
+    };
     let error = cx.error("E-REFL", "`byComputing` can't prove this", label);
     let mut error = crate::logic::with_bool_statement_note(cx, error, a, b);
     if hidden {
@@ -1599,14 +1639,24 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             "the two sides differ only in arguments the compiler fills in, shown here in \
              `[brackets]` (an implicit or instance argument; proofs are never compared)",
         );
+    } else if let Some((whole, others)) = &others {
+        if let Some(others) = others {
+            error = error.with_note(others.clone());
+        }
+        if short(&side_a) && short(&side_b) {
+            error = error.with_note(whole.clone());
+        }
     } else if let Some(computed) = computed {
         error = error.with_note(computed);
     }
-    if difference && let Some(note) = cx.first_difference_note(a, b) {
+    if difference
+        && others.is_none()
+        && let Some(note) = cx.first_difference_note(a, b)
+    {
         error = error.with_note(note);
     }
     // Both sides still print the same, as written or computed.
-    if alike {
+    if alike && others.is_none() {
         error = cx.with_alike_updates_note_in(error, &sides);
     }
     if let Some(note) = stuck_side_note(cx, a, b) {

@@ -14,7 +14,8 @@ type Sql.Schema.Reference = { column: Text, target: Text, key: Text }
 --| A table as the database has it: its columns, its primary key's
 --| columns, the columns of each unique constraint, its foreign keys, and
 --| the text of each check, as the database shows it (`CHECK ((grams >
---| 0))`). The checks are for a reader: nothing compares them.
+--| 0))`). The checks are for a reader, and nothing compares them, but for
+--| one that lists the words of a column ([`Sql.Schema.Table.wordFaults`]).
 type Sql.Schema.Table = {
   name: Text,
   columns: List Sql.Schema.Column,
@@ -40,6 +41,32 @@ type Sql.Schema = {
   migrations: List Sql.Schema.Migration := []
 }
 
+--| The words that a check of the column lists, if that is all the check
+--| does: `check (role in ('owner', 'reader'))`, on a `text` or a `varchar`
+--| column. The database shows the first as `CHECK ((role = ANY
+--| (ARRAY['owner'::text, 'reader'::text])))`, and in other ways for a
+--| `varchar`, for a list of one word, and after a restore from a dump
+--| ([`Sql.CheckText.read`]). Any other check is `None`.
+def Sql.Schema.wordsOf (column check: Text): Option (List Text) :=
+  let (name, words) <- (Sql.CheckText.read check).flatMap .listed
+  if name == column then Some words else None
+
+--| How the words of a column's type ([`Spelling.stored`]) differ from those
+--| that the schema's checks of the column list ([`Sql.Schema.wordsOf`]). A
+--| word the check lacks would be refused by the database when it is
+--| written, and one the type lacks couldn't be read. Nothing is said where
+--| the type takes every text, or no check lists words.
+def Sql.Schema.Table.wordFaults (shape: Sql.Schema.Table) (field: Sql.Field row): List Text := match field.words () with
+  | [] => []
+  | words =>
+    let place := "${shape.name}.${field.name}"
+    shape.checks.filterMap (Sql.Schema.wordsOf field.name)
+      |> .flatMap (listed =>
+        (words.filter (word => word ∉ listed)).map (word =>
+          "${place}: the schema's check refuses ${Show.quoteText word}, a word of the type here: add it to the check in a migration")
+          ++ (listed.filter (word => word ∉ words)).map (word =>
+            "${place}: the schema's check takes ${Show.quoteText word}, which is no word of the type here: a row with it couldn't be read"))
+
 --| How one column of a table value differs from the schema's table;
 --| `made` is whether the table value declares it as numbered by the
 --| database.
@@ -47,6 +74,7 @@ def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (made: Bool) (field: 
   match shape.columns.find (.name == field.name) with
     | None => ["${shape.name} has no column ${field.name} in the schema"]
     | Some column => [
+      ..shape.wordFaults field,
       if column.kind
         != field.kind => "${shape.name}.${field.name} is ${column.kind.name} in the schema and ${field.kind.name} here",
       if column.nullable
@@ -118,6 +146,8 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
 --| a missing table or column, a column of another kind, one that may be
 --| null on one side only or numbered by the database on one side only,
 --| a column called otherwise than its field ([`Sql.Table.misnamed`]),
+--| a column whose check lists other words than its type has
+--| ([`Sql.Schema.Table.wordFaults`]),
 --| a key, unique constraint or reference that only
 --| one side has, and a reference to this table that its `referredBy`
 --| leaves out or has pointing at another column (which would let the

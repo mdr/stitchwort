@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-IMPORT] Hint: `List` is imported but not used
+   ╭─[ extension-hint-capital-name/src/rules.sw:2:13 ]
+   │
+ 2 │ import Std (List, Nat)
+   │             ──┬─  
+   │               ╰─── nothing in this file uses `List`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[E-UNKNOWN-FIELD] Error: `Shelves.Shelf` has no field or function `Tidy`
+   ╭─[ extension-hint-capital-name/src/shop.sw:4:40 ]
+   │
+ 4 │ def tidy (shelf: Shelf): Prop := shelf.Tidy
+   │                                        ──┬─  
+   │                                          ╰─── looked in `Shelves.Shelf`
+   │ 
+   │ Note 1: its fields are `boxes`
+   │ 
+   │ Note 2: `Rules` adds `Shelf.Tidy`; import all of `Rules` with `import Rules (..)`: only a function whose name starts with a small letter can be imported from there by itself
+───╯
+try: add `import Rules (..)`
+[E-UNKNOWN-FIELD] Error: `Shelves.Shelf` has no field or function `small`
+   ╭─[ extension-hint-capital-name/src/shop.sw:5:40 ]
+   │
+ 5 │ def small (shelf: Shelf): Nat := shelf.small
+   │                                        ──┬──  
+   │                                          ╰──── looked in `Shelves.Shelf`
+   │ 
+   │ Note 1: its fields are `boxes`
+   │ 
+   │ Note 2: `Rules` adds `Shelf.small`; import just it with `import Rules (Shelf.small)`, or all of `Rules` with `import Rules (..)`
+───╯
+try: add `import Rules (Shelf.small)`

@@ -922,26 +922,3 @@ pub(super) fn match_not_inside_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Option<S
          `match`"
     ))
 }
-
-/// SW-1478: the comparison an enclosing `match` split on without naming its
-/// equation, as printed (`a < b`), if there is one: the fact it gives
-/// is out of scope for `arithmetic` unless the `match` names it.
-pub(crate) fn unnamed_comparison_scrutinee(cx: &Ctx) -> Option<String> {
-    let g = cx.g();
-    let level = cx.level();
-    cx.scrutinees
-        .iter()
-        .chain(&cx.unread_scrutinees)
-        .rev()
-        .find_map(|(base, needle, _, _, equation)| {
-            if equation.is_some() {
-                return None;
-            }
-            let needle = needle.shift(&g, level.checked_sub(*base)?, 0).ok()?;
-            let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
-            [" <= ", " < ", " >= ", " > "]
-                .iter()
-                .any(|op| shown.contains(op))
-                .then_some(shown)
-        })
-}

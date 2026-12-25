@@ -63,10 +63,21 @@ expression: warnings
     │ 
     │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
+[L-SPLIT-TRANSACTION] Warning: `handedOnLate` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:68:27 ]
+    │
+ 68 │   lookThenUse id (room => saved room.id guest)
+    │                           ─────────┬─────────  
+    │                                    ╰─────────── written here (`saved`): what `lookThenUse` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
 [L-ALLOW-UNUSED] Hint: `split-transaction` doesn't fire here, so this allows nothing
-     ╭─[ accept/lint-split-transaction.sw:114:3 ]
+     ╭─[ accept/lint-split-transaction.sw:130:3 ]
      │
- 114 │ @[allow "split-transaction"]
+ 130 │ @[allow "split-transaction"]
      │   ────────────┬────────────  
      │               ╰────────────── `split-transaction` finds nothing in this declaration
      │ 

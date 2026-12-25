@@ -3,7 +3,9 @@
 //! to a temporary folder.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 /// The repository's own folder isn't a project, so running `stitchwort`
 /// anywhere in it, an example included, never finds an accidental one
@@ -28,7 +30,7 @@ fn project(test: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-/// `args`, with `--no-cache` for a command that checks: tests don't use the
+/// `args`, with [`FRESH`] for a command that checks: tests don't use the
 /// check cache (docs/proposals/check-cache.md, D286) unless they say so.
 fn without_caches<'a>(args: &[&'a str]) -> Vec<&'a str> {
     let mut args = args.to_vec();
@@ -36,8 +38,8 @@ fn without_caches<'a>(args: &[&'a str]) -> Vec<&'a str> {
         args.first(),
         Some(&("check" | "test" | "run" | "eval" | "build"))
     );
-    if checks && !args.contains(&"--no-cache") {
-        args.push("--no-cache");
+    if checks && !args.contains(&FRESH) {
+        args.push(FRESH);
     }
     args
 }
@@ -52,9 +54,7 @@ fn with_caches(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn out(output: &Output) -> &str {
@@ -314,7 +314,7 @@ fn check_lint_and_audit_include_the_namespaces_under_a_target() {
         "{}",
         err(&checked)
     );
-    let linted = stitchwort(&dir, &["lint", "A", "--no-cache"]);
+    let linted = stitchwort(&dir, &["lint", "A", FRESH]);
     assert!(
         err(&linted).contains("lints: 0 errors, 3 warnings, 0 hints"),
         "{}",
@@ -463,7 +463,7 @@ fn the_project_flag() {
 #[test]
 fn test_a_namespace_runs_its_dependencies_tests_grouped() {
     let dir = standard("test_grouped");
-    let stdout = succeeds(&dir, &["test", "Day", "--no-cache"]);
+    let stdout = succeeds(&dir, &["test", "Day", FRESH]);
     insta::assert_snapshot!("test_a_namespace_grouped", stdout);
 }
 
@@ -680,7 +680,7 @@ fn a_wildcard_makes_the_dependency() {
             ),
         ],
     );
-    let stdout = succeeds(&dir, &["test", "Alpha", "--no-cache"]);
+    let stdout = succeeds(&dir, &["test", "Alpha", FRESH]);
     assert!(stdout.contains("zed"), "{stdout}");
     assert!(stdout.contains("client"), "{stdout}");
 }
@@ -1117,7 +1117,7 @@ fn lint_project(test: &str) -> PathBuf {
 fn lint(dir: &Path, args: &[&str]) -> Output {
     let mut all = vec!["lint"];
     all.extend_from_slice(args);
-    all.push("--no-cache");
+    all.push(FRESH);
     with_caches(dir, &all)
 }
 
@@ -1136,7 +1136,7 @@ fn a_hidden_definition_lint_hint_prints_only_its_count_under_check() {
             ),
         ],
     );
-    let checked = with_caches(&dir, &["check", "T", "--no-cache"]);
+    let checked = with_caches(&dir, &["check", "T", FRESH]);
     assert_eq!(checked.status.code(), Some(0), "{}", err(&checked));
     assert_eq!(
         err(&checked).trim_end(),

@@ -3249,8 +3249,9 @@ fn arrow(text: &str, from: usize, to: usize) -> Vec<Edit> {
 
 /// The edit that makes `item` of namespace `path` importable in `text`:
 /// `item` appended to the file's `import <path> (…)` line when it has one,
-/// else a new `import` line after the last one (or, with none, after the
-/// `namespace` line, or above the first declaration and its comments).
+/// else (or where `item` is `..`) a new `import` line after the last one (or,
+/// with none, after the `namespace` line, or above the first declaration and
+/// its comments).
 /// `None` if the file already imports it.
 pub fn add_import(text: &str, path: &str, item: &str) -> Option<Edit> {
     let lines: Vec<&str> = text.lines().collect();
@@ -3276,6 +3277,11 @@ pub fn add_import(text: &str, path: &str, item: &str) -> Option<Edit> {
         let listed: Vec<&str> = items[..close].split(',').map(str::trim).collect();
         if listed.iter().any(|i| *i == item || *i == "..") {
             return None;
+        }
+        // `..` goes on its own, in an import beside this one: the names here
+        // may have others in this file (`x as y`).
+        if item == ".." {
+            continue;
         }
         let column = "import ".len() + namespace.len() + 1 + close;
         let column = u32::try_from(text_columns(line, column)).ok()?;
@@ -3811,6 +3817,16 @@ mod tests {
             imported("-- file\n\n--| doc\ndef f: Nat := 1\n", "Std", "Eq").unwrap(),
             "-- file\n\nimport Std (Eq)\n\n--| doc\ndef f: Nat := 1\n"
         );
+    }
+
+    #[test]
+    fn everything_is_imported_on_a_line_of_its_own() {
+        let text = "import B (x as y)\n\ndef f: Nat := 1\n";
+        assert_eq!(
+            imported(text, "B", "..").unwrap(),
+            "import B (x as y)\nimport B (..)\n\ndef f: Nat := 1\n"
+        );
+        assert!(add_import("import B (..)\n", "B", "..").is_none());
     }
 
     #[test]

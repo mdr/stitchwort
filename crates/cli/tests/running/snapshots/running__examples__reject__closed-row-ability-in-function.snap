@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+    ╭─[ reject/closed-row-ability-in-function.sw:14:35 ]
+    │
+ 14 │ def stamp (): {Clock, IO, Db Nat, Fail, Throw Text} Instant :=
+    │                                   ──┬─  
+    │                                     ╰─── nothing here performs `Fail`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+    ╭─[ reject/closed-row-ability-in-function.sw:14:41 ]
+    │
+ 14 │ def stamp (): {Clock, IO, Db Nat, Fail, Throw Text} Instant :=
+    │                                         ─────┬────  
+    │                                              ╰────── nothing here performs `Throw`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/closed-row-ability-in-function.sw:19:79 ]
+    │
+ 19 │ def named (): {Clock, IO, Db Nat, Fail, Throw Text} Instant := Db.transaction stamp
+    │                                                                               ──┬──  
+    │                                                                                 ╰──── expected `() → {Fail, Throw Text, Db _} _`, but this has type `() → {Fail, Throw Text, Clock, IO, Db Nat} Instant`
+    │ 
+    │ Note: this function may perform `Clock` and `IO`, and one used here may perform only `Fail`, `Throw` and `Db`, whatever the enclosing function may: perform `Clock` and `IO` before or after, or handle that inside the function
+────╯
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/closed-row-ability-in-function.sw:24:3 ]
+    │
+ 24 │   IO.print "marked"
+    │   ────────┬────────  
+    │           ╰────────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: this is inside a lambda passed to a parameter that takes a function in `{Fail, Throw r, Db db}`: the lambda may perform those and no others, whatever the enclosing function may; perform `IO` before or after the call, or have the lambda return what to do
+────╯

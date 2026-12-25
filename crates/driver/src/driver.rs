@@ -1051,6 +1051,19 @@ impl Session {
         Session::with_prelude(prelude())
     }
 
+    /// [`Session::new`] for a test of what a program does: the library files
+    /// it uses load through the test std cache
+    /// ([`Session::use_test_std_cache`]). [`Session::eager`] loads the whole
+    /// library, so while its cache is empty one test checks it all, for
+    /// minutes, and the others wait: it is for a test that reads the whole
+    /// library, or counts the steps of a load.
+    #[doc(hidden)]
+    pub fn with_test_library() -> Self {
+        let mut session = Self::new();
+        session.use_test_std_cache();
+        session
+    }
+
     /// A session recording what code navigation needs (the index of
     /// `nav::index_json`), from the core on: recording turned on after the
     /// session was made would miss the names in the core (`std/core/`).

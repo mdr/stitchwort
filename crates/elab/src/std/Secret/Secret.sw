@@ -26,8 +26,8 @@
 --| - Text that `reveal` gave is ordinary text again, and prints.
 --| - A password an author types as `Text` is not a secret; nothing notices.
 --| - Comparing `secret.reveal == offered` stops at the first difference, so
---|   how long it takes says how much of a guess was right. A comparison
---|   that doesn't is the host's to give and isn't here yet.
+--|   how long it takes says how much of a guess was right. Compare with
+--|   `Crypto.sameBytes secret.reveal.utf8 offered.utf8` ([`Crypto.sameBytes`]).
 --| - The text stays in memory until the runtime frees it, and is not wiped.
 --| - Proofs and `byComputing` see a secret written in the source. Don't
 --|   write one there: read it with [`Secret.fromEnv`].

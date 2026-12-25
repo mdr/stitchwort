@@ -1,6 +1,6 @@
 -- Chapter 14: a rule about one row, which the migration writes as a `check`.
 -- Chapter 15: that every booking there is keeps it.
-import Std (Fail, Http, List, Nat, Result, Sql, Throw)
+import Std (Fail, Http, List, Nat, Result, Sql, Throw, auto)
 import Std.Http (ApiError, Response, Status)
 import Std.Sql.Clash (CheckFails)
 import Std.Sql.Way (Kept)
@@ -50,27 +50,29 @@ test "the caller is told with a 422" :=
     ∧ [12, 11].map (starts => status (() => moved (id := 1) (starts := starts))) == [422, 204]
 
 -- begin check-laws
---| A booking that was moved ends after it starts, if every booking did before.
-theorem movedChecked ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Checked hall)
-    (done: (startAt id starts).apply hall = Ok after):
-    Bookings.table.Checked after :=
-  Sql.Table.setChecked .id (Sql.is id) before done
+--| Every saved write of the bookings keeps what their table declares.
+theorem bookingsKeep: Bookings.table.Keeps Bookings.table.Enforced := _ _ _ _ => auto
 
---| What the rule says of one of them.
-theorem inOrder ∀ (hall: Hall) (booking: Booking) (checked: Bookings.table.Checked hall)
+theorem movedSound ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Enforced hall)
+    (done: (startAt id starts).apply hall = Ok after):
+    Bookings.table.Enforced after :=
+  bookingsKeep.set before done
+
+--| What the table's rule says of one booking.
+theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enforced hall)
     (there: booking ∈ hall.bookings):
     (booking.starts < booking.ends) = True :=
-  Bookings.table.rowKeeps "ends_after_start" checked there
+  Bookings.table.rowKeeps "ends_after_start" sound.checked there
 -- end check-laws
 
-theorem bookedKeeps ∀ (hall: Hall) (way: Sql.Way) (room starts ends: Nat) (before: Bookings.table.Checked hall):
-    Sql.keeps (hall => Bookings.table.Checked hall) hall way (Sql.outcome (() => booked room starts ends)) :=
+theorem bookedKeeps ∀ (hall: Hall) (way: Sql.Way) (room starts ends: Nat) (before: Bookings.table.Enforced hall):
+    Sql.keeps Bookings.table.Enforced hall way (Sql.outcome (() => booked room starts ends)) :=
   match ran: (book room starts ends).onModel way hall with
-    | Ok (id, after) => Sql.Table.addChecked before (Sql.Add.onModelSaved _ way hall after id ran)
+    | Ok (id, after) => bookingsKeep.add before (Sql.Add.onModelSaved _ way hall after id ran)
     | Err clash => cases clash then before
 
-theorem movedKeeps ∀ (hall: Hall) (way: Sql.Way) (id starts: Nat) (before: Bookings.table.Checked hall):
-    Sql.keeps (hall => Bookings.table.Checked hall) hall way (Sql.outcome (() => moved id starts)) :=
+theorem movedKeeps ∀ (hall: Hall) (way: Sql.Way) (id starts: Nat) (before: Bookings.table.Enforced hall):
+    Sql.keeps Bookings.table.Enforced hall way (Sql.outcome (() => moved id starts)) :=
   match ran: (startAt id starts).apply hall with
-    | Ok after => movedChecked hall after id starts before ran
+    | Ok after => movedSound hall after id starts before ran
     | Err clash => cases clash then before

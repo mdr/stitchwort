@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: an `Ask` made again from its own fields isn't the same `Ask`: `limit` is given `skip`, and `skip` is given `limit`
+    ╭─[ reject/path-holes-swapped.sw:10:3 ]
+    │
+ 10 │ ╭─▶   Path.of (team limit skip => { team, limit, skip })
+    ┆ ┆   
+ 14 │ ├─▶     |> .path
+    │ │                  
+    │ ╰────────────────── so `Http.RecordPath.path` can't be called
+    │     
+    │     Note: the values are given in the wrong order: the function that makes the record takes them in the order of its parameters, whatever the names of the fields they come from
+────╯

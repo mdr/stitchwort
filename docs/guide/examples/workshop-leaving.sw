@@ -98,11 +98,10 @@ theorem signedKeeps ∀ (shop after: Shop) (job mechanic: Nat) (before: shop.Sig
 --| The handler ends in four ways, and in each the rule is kept.
 theorem finishedByKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: shop.Signed):
     Sql.keeps Shop.Signed shop way (Sql.outcome (() => finishedBy job mechanic)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        let known := (Jobs.table.all |> .whereIs .id job).any.value shop
-        let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
-        let saving := (signed job mechanic).apply shop
-        cases known, there, saving then byFacts [signedKeeps]
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    let known := (Jobs.table.all |> .whereIs .id job).any.value shop
+    let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
+    let saving := (signed job mechanic).apply shop
+    cases known, there, saving then byFacts [signedKeeps]
 -- end outcomes

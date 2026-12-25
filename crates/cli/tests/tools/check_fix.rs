@@ -3,18 +3,19 @@
 //! nothing.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use serde_json::Value;
+
+use crate::library::{FRESH, Fresh as _};
 
 fn stitchwort(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
+        .arg(FRESH)
         .current_dir(dir)
         .env("STITCHWORT_JOBS", "1")
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn project(name: &str, source: &str) -> PathBuf {

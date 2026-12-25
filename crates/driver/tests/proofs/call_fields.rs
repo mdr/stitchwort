@@ -123,7 +123,7 @@ fn applied(g: &Ev, field: Value) -> Value {
 }
 
 fn loaded() -> Session {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("fields.sw", PROGRAM).expect("loads");
     session
 }
@@ -543,7 +543,7 @@ fn a_folded_calls_field_through_a_solved_metavariable_stays_the_calls() {
 /// and conversion stopped at it.
 #[test]
 fn a_folded_call_ending_in_another_computes_to_the_end() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session
         .load(
             "chained.sw",

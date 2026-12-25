@@ -1,0 +1,108 @@
+role in ('owner', 'reader')
+role in ('owner')
+role = 'owner'
+role in ('it''s', 'reader')
+role in ('two words', 'a, b')
+role in ('a'', ''b', 'c')
+role in ('back\slash', 'b')
+role in ('', 'b')
+role in ('x''::text, ''y', 'c')
+role = 'it''s'
+role in ('NULL', '{a}', 'b"c')
+role in ('owner', null)
+role = any ('{owner,reader}')
+role = any ('{owner,"it''s","a, b"}'::text[])
+code in ('owner', 'editor')
+code in ('owner')
+code = 'owner'
+code in ('it''s', 'a, b')
+code = 'it''s'
+code::text in ('owner', 'editor')
+code = any (array['owner','editor'])
+code = any (array['owner'::varchar,'editor'])
+code = any (array['owner','editor']::text[])
+code = any (array['owner','editor']::varchar[])
+code in ('owner'::text, 'editor'::text)
+bare in ('owner', 'editor')
+bare = 'owner'
+fixed in ('owner', 'ed')
+fixed = 'ed'
+"Odd Name" in ('owner', 'editor')
+role is null or role in ('owner')
+role is not null and role in ('owner', 'b')
+role in ('a','b') and role in ('b','c')
+role not in ('a','b')
+role <> 'a'
+role collate "C" in ('a','b')
+n > 0
+0 < n
+m > 0
+m >= 0
+m <= 100
+m < 100
+m = 1
+m <> 13
+m != 13
+m > -5
+m > - 5
+m > 3000000000
+m > 99999999999999999999
+m between 1 and 10
+i > 0
+s > 0
+i < m
+i > 3000000000
+f > 0
+f > 0.5
+num > 0
+num > 0.5
+m > 0.5
+n < m
+m < n
+m < i
+m = i
+m > 0 and m < 10
+m > 0 and m < 10 and i > 2
+(m > 0 and m < 10) and (i > 2 and s < 4)
+m > 0 or m < 10
+not (m > 0)
+tx = 'a'
+tx <> 'a'
+tx < 'a'
+tx > 'a'
+tx <> ''
+tx > code
+tx = role
+tx <> role
+tx = code
+code <> 'a'
+code <> bare
+fixed = tx
+tx = 'it''s'
+length(tx) > 0
+m % 2 = 0
+m + 1 > 3
+d > '2020-01-01'
+at > '2020-01-01 00:00Z'
+at < ts
+d < at
+flag
+not flag
+flag = true
+flag is true
+m is not null
+m > 0 and tx <> 'x AND y'
+m in (1, 2)
+m in (1)
+m = any (array[1,2])
+tx = 'a' and tx in ('b','c')
+tx = tx
+m > 0 is true
+tx like 'a%'
+m = 5::int
+m > 5::smallint
+-m > 3
+i > -5
+s > -5
+s = 7
+"load.grams" > 3

@@ -2539,11 +2539,20 @@ impl Elaborator {
 
     /// For an unknown `T.f` or `x.f`, `target` being `T.f`'s key in `T`'s
     /// namespace: where a namespace this file doesn't import adds it, the
-    /// note saying so, with the namespace and the item to import.
+    /// note saying so, with the namespace and the item to import (`..` where
+    /// only all of it can be: an import by name takes a function whose own
+    /// name starts with a small letter, so not `Db.Homed`, a proposition).
     pub(crate) fn hidden_extender_note(&self, target: &str) -> Option<(String, String, String)> {
         let ns = self.hidden_extenders(target).into_iter().next()?;
         let (ty, member) = target.rsplit_once('.')?;
         let item = format!("{}.{member}", short(ty));
+        if !stitchwort_syntax::extension_item(&item) {
+            let note = format!(
+                "`{ns}` adds `{item}`; import all of `{ns}` with `import {ns} (..)`: only a \
+                 function whose name starts with a small letter can be imported from there by itself"
+            );
+            return Some((note, ns, "..".to_string()));
+        }
         let note = format!(
             "`{ns}` adds `{item}`; import just it with `import {ns} ({item})`, or all of `{ns}` with `import {ns} (..)`"
         );
@@ -3434,13 +3443,21 @@ impl Elaborator {
             d = d.with_note(match &additions {
                 Some((ty, ns, member)) => {
                     let extender = parent(ns).unwrap_or(ns);
+                    let item = format!("{}.{member}", short(ty));
+                    let import = match stitchwort_syntax::extension_item(&item) {
+                        true => format!(
+                            "import them by name, `import {extender} ({item})`, or all of \
+                             `{extender}`, `import {extender} (..)`,"
+                        ),
+                        false => {
+                            format!("import all of `{extender}`, `import {extender} (..)`,")
+                        }
+                    };
                     format!(
                         "importing `{ns}` by name makes `{first}` a qualifier for the functions \
                          `{extender}` adds to `{ty}`, and an imported namespace never hides \
                          another meaning; to call them as `{first}.{member}` and with a dot, \
-                         import them by name, `import {extender} ({}.{member})`, or all of \
-                         `{extender}`, `import {extender} (..)`, in place of that item",
-                        short(ty)
+                         {import} in place of that item"
                     )
                 }
                 None => format!(

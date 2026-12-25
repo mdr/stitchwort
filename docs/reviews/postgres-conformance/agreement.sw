@@ -13,9 +13,10 @@
 -- A difference prints the statement, its values and both answers, and the
 -- exit status is 1. A difference already reported can be named in `known`:
 -- it is then printed and counted apart, and doesn't fail the run.
--- agreement.txt is what it printed against PostgreSQL 18.6 at the defaults.
+-- agreement.txt is what it printed against PostgreSQL 18.7 at the defaults.
 import Std (
   Bool,
+  Char,
   Clock,
   Date,
   DecEq,
@@ -824,6 +825,169 @@ def wordCases: List Case :=
     for text in unheld => ofQuery "words: not at least ${[text]}" words (parcels.whereThat (owner.atLeast text).not)
   ]
 
+-- Text searched, and a value that is one of several (SW-8450): names in many
+-- scripts in a column that is never null and one that may be.
+
+@[sql]
+type Name = { id: Nat, name: Text, nick: Option Text, met: Option Date }
+
+type Guests = { names: List Name, calls: List Name }
+
+def Names.table: Sql.Table Guests Name := Sql.table .names (key := .id)
+
+--| A second table of the same rows, to join to.
+def Calls.table: Sql.Table Guests Name := Sql.table .calls (key := .id)
+
+def nameTables: List Text := ["drop table if exists names, calls",
+  "create table names (id bigint primary key, name text not null, nick varchar, met date)",
+  "create table calls (id bigint primary key, name text not null, nick varchar, met date)"]
+
+--| What a name can be made of: quotes, `like`'s wildcards, a backslash, an
+--| array's brackets and commas, letters of both cases in several scripts,
+--| the characters whose case is odd (`ß`, `ẞ`, `ſ`, the Kelvin sign, the
+--| three sigmas, the Turkish `İ` and `ı`, a titlecase `ǅ`), `é` as one
+--| character and as two, a lone combining accent, right-to-left letters,
+--| Cherokee, Deseret (above U+FFFF), emoji, one with a joiner.
+def syllables: List Text := ["a", "A", "s", "S", "ſ", "k", "K", "\u{212A}", "i", "I", "İ", "ı", "ß", "ẞ", "ss", "é",
+  "É", "e\u{301}", "E\u{301}", "\u{301}", "ñ", "Ñ", "σ", "ς", "Σ", "ί", "Ί", "\u{390}", "\u{1FD3}", "ж", "Ж", "Ё", "ё",
+  "ա", "Ա", "ა", "Ა", "Ꭰ", "ꭰ", "\u{10400}", "\u{10428}", "ǅ", "Ǆ", "ǆ", "שלום", "م", "日本", "ＡＢ", "ａｂ", "😀",
+  "👩\u{200D}🚀", "%", "_", "\\", "'", "\"", "{", "}", ",", "NULL", " ", "\n", "0", "\u{FFFF}", "\u{10FFFF}"]
+
+def genText (most: Nat): {State Nat} Text :=
+  Text.concat ((0 ..< Random.drawBelow (most + 1)).map (_ => pick syllables "x"))
+
+--| A few days, for `Sql.isIn` of a day.
+def someDays: List Date := [Date.of 1 1 1, Date.of 1999 12 31, Date.of 2026 12 25]
+
+def genName (id: Nat): {State Nat} Name :=
+  { id, name = genText 5, nick = perhaps (() => genText 3), met = perhaps (() => pick someDays (Date.of 2000 2 29)) }
+
+def genGuests (): {State Nat} Guests := { names = (1 ..= 12).map genName, calls = (1 ..= 5).map genName }
+
+--| A text to look for: made up, a piece of a stored one, a stored one with
+--| every letter's case changed where it can be, or one no column holds.
+def genPart (stored: List Text): {State Nat} Text :=
+  let one := pick stored "x"
+  match Random.drawBelow 6 with
+    | 0 => genText 2
+    | 1 => one
+    | 2 => one.drop (Random.drawBelow 3) |> .take (Random.drawBelow 4)
+    | 3 => Text.fromList (one.toList.map (char => pick char.foldCase.unfoldCase char.foldCase))
+    | 4 => one.take 2 |> .foldCase
+    | _ => if Random.drawChance 4 then pick unheld "" else ""
+
+--| One of the tests of a text, by its name.
+def genSearch [auto worded: Sql.Worded a] (stored: List Text): {State Nat} (Text, Sql.Test a) :=
+  let part := genPart stored
+  let (name, check) := match Random.drawBelow 5 with
+    | 0 => ("contains", Sql.contains part)
+    | 1 => ("starts with", Sql.startsWith part)
+    | 2 => ("contains, ignoring case,", Sql.containsIgnoringCase part)
+    | 3 => ("starts with, ignoring case,", Sql.startsWithIgnoringCase part)
+    | _ => ("is, ignoring case,", Sql.isIgnoringCase part)
+  if Random.drawChance 4 then ("not: ${name} ${[part]}", check.not) else ("${name} ${[part]}", check)
+
+--| Up to four of the options, or none.
+def some (options: List a): {State Nat} List a :=
+  (0 ..< Random.drawBelow 5).flatMap (_ => options.drop (Random.drawBelow (options.length + 1)) |> .take 1)
+
+def perhapsNot (check: Sql.Test a): {State Nat} Sql.Test a := if Random.drawChance 3 then check.not else check
+
+def genSearchQuery (guests: Guests) (number: Nat): {State Nat} Case :=
+  let all := Names.table.all
+  let stored := guests.names.map .name ++ guests.names.filterMap .nick
+  let titled := (what: Text) => "names ${number}: ${what}"
+  match Random.drawBelow 13 with
+    | 0 | 1 | 2 =>
+      let (name, check) := genSearch stored
+      ofQuery (titled "name ${name}") guests (all.where .name check)
+    | 3 | 4 =>
+      let (name, check) := genSearch stored
+      ofQuery (titled "nick ${name}") guests (all.where .nick check)
+    | 5 =>
+      ofQuery
+        (titled "id is in")
+        guests
+        (all.where .id (perhapsNot (Sql.isIn (some [1, 2, 3, 99, largest, largest + 1]))))
+    | 6 => ofQuery (titled "name is in") guests (all.where .name (perhapsNot (Sql.isIn (some (stored ++ unheld)))))
+    | 7 =>
+      let nicks := [None, None, ..guests.names.map .nick] ++ unheld.map Some
+      ofQuery (titled "nick is in") guests (all.where .nick (perhapsNot (Sql.isIn (some nicks))))
+    | 8 =>
+      let days := [None, ..(someDays ++ unheldDays).map Some]
+      ofQuery (titled "met is in") guests (all.where .met (perhapsNot (Sql.isIn (some days))))
+    | 9 =>
+      let counts := some [1, 2, 3, 4]
+      ofGroups
+        (titled "the days with one of ${counts} names")
+        guests
+        (all.groupBy (Sql.the .met) Sql.count |> .having (Sql.isIn counts))
+    | _ =>
+      let (name, check) := genSearch stored
+      let ids := some [1, 2, 3, 4, 5]
+      let same: Sql.On Name Name := { left = Sql.field .id, right = Sql.field .id }
+      let right := Calls.table.all |> .where .id (Sql.isIn ids) |> .where .name check
+      if Random.drawChance 2 then
+        ofFrom (titled "joined to those of ${ids} whose name ${name}") guests (all.join right same)
+      else ofFrom (titled "left-joined to those of ${ids} whose name ${name}") guests (all.leftJoin right same)
+
+--| Texts of 30 characters that Unicode folds to others, all of them in order,
+--| with what they fold to beside them.
+def folding: Guests :=
+  let chars := Char.foldRuns.flatMap ((first, last, step, _) =>
+    ((0 ..= last - first).filter (past => past % step == 0)).filterMap (past => Char.fromNat (first + past)))
+  {
+    names = (chars.chunksOf 30).withIndex.map ((index, some) =>
+      { id = index + 1, name = Text.fromList some, nick = Some (Text.fromList (some.map .foldCase)), met = None }),
+    calls = []
+  }
+
+--| Each found by its letters folded, as they are, and by a few of them.
+def foldingCases: List Case := folding.names.flatMap (row =>
+  [
+    ofQuery
+      "folding ${row.id}: by what it folds to"
+      folding
+      (Names.table.all.where .name (Sql.isIgnoringCase row.name.foldCase)),
+    ofQuery
+      "folding ${row.id}: what it folds to, by itself"
+      folding
+      (Names.table.all.where .nick (Sql.startsWithIgnoringCase row.name)),
+    ofQuery
+      "folding ${row.id}: a few"
+      folding
+      (Names.table.all.where .name (Sql.containsIgnoringCase (row.name.foldCase.drop 7 |> .take 3)))
+  ])
+
+--| A name of each syllable between two letters, and no other.
+def eachSyllable: Guests := {
+  names = syllables.withIndex.map ((index, syllable) =>
+    { id = index + 1, name = "x${syllable}y", nick = Some syllable, met = None }),
+  calls = []
+}
+
+--| Each syllable looked for by itself, and beside a text that no row has.
+def syllableCases: List Case := syllables.flatMap (syllable =>
+  [
+    ofQuery "syllable ${[syllable]}: contained" eachSyllable (Names.table.all.where .name (Sql.contains syllable)),
+    ofQuery
+      "syllable ${[syllable]}: contained, ignoring case"
+      eachSyllable
+      (Names.table.all.where .name (Sql.containsIgnoringCase syllable)),
+    ofQuery "syllable ${[syllable]}: started with" eachSyllable (Names.table.all.where .nick (Sql.startsWith syllable)),
+    ofQuery
+      "syllable ${[syllable]}: one of two"
+      eachSyllable
+      (Names.table.all.where .name (Sql.isIn ["x${syllable}y", "none"])),
+    ofQuery
+      "syllable ${[syllable]}: neither of two"
+      eachSyllable
+      (Names.table.all.where .nick (Sql.isIn [Some "none", Some syllable]).not)
+  ])
+
+--| More values than a statement can have parameters.
+def many: Case := ofQuery "names: an id of 70,000" folding (Names.table.all.where .id (Sql.isIn (3 ..< 70003)))
+
 -- Moments and days: visits, each beginning at a moment no other does.
 
 @[sql]
@@ -1530,6 +1694,23 @@ def Run.holdsHouse (run: Run) (name: Text) (state: House): {Net, Clock, IO} Run 
   ofQuery "shifts after ${name}" state Shifts.table.all
 ]
 
+def Run.fillGuests (run: Run) (state: Guests): {Net, Clock, IO} Run :=
+  run.store "truncate names, calls"
+    (state.names.flatMap (row => (Names.table.insert row).steps)
+      ++ state.calls.flatMap (row => (Calls.table.insert row).steps))
+    "${state}"
+
+--| Generated names, with `count` searches of them.
+def Run.guests (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
+  let (guests, queries) := Random.eval seed (() =>
+    let made := genGuests ()
+    (made, (0 ..< count).map (number => genSearchQuery made number)))
+  let done := run.fillGuests guests |> .readAll queries
+  if done.differences == run.differences then done
+  else
+    IO.print "  the names of seed ${seed}: ${guests}"
+    done
+
 --| Generated houses, `count` of them, with ten writes each.
 def Run.houses (run: Run) (seed count: Nat): {Net, Clock, IO} Run := (0 ..< count).foldLeft run (soFar number =>
   let (house, writes) := Random.eval (seed * 100000 + number) (() =>
@@ -1708,6 +1889,14 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .strangers
       |> .fillDiary telltale
       |> .readAll telltaleCases
+      |> .plainly nameTables
+      |> .fillGuests folding
+      |> .readAll [many, ..foldingCases]
+      |> .fillGuests eachSyllable
+      |> .readAll syllableCases
+      |> .guests seed count
+      |> .guests (seed + 1000) count
+      |> .guests (seed + 2000) count
       |> .plainly houseTables
       |> .houses seed count
   (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count |> .diary (seed + round) count)

@@ -2026,6 +2026,30 @@ pub(crate) fn failed_signature_notes(e: &Elaborator, interface: DataId) -> Vec<S
         .collect()
 }
 
+/// For a type of the program's whose constructors have no fields, and an
+/// interface that a mark says such a type can have from its words: what to
+/// write for it ([`crate::marks::words`]).
+pub(crate) fn words_note(e: &Elaborator, interface: DataId, held: DataId) -> Option<String> {
+    let data = e.kernel.data(held);
+    let key = e.data_key(held);
+    if key.starts_with("Std.")
+        || !data.params().is_empty()
+        || data.ctors().is_empty()
+        || data.ctors().iter().any(|ctor| !ctor.fields.is_empty())
+    {
+        return None;
+    }
+    e.declare_marks();
+    let (interface, function) = crate::marks::all().flat_map(|mark| mark.words).find(
+        |(name, _)| matches!(e.scope.get(name), Some((Global::Data(d), _)) if d == interface),
+    )?;
+    let ctors: Vec<&str> = (data.ctors().iter())
+        .map(|ctor| ctor.name.rsplit('.').next().unwrap_or(&ctor.name))
+        .collect();
+    let spelled = e.scope.get(&format!("{key}.spelling")).is_some();
+    crate::marks::words(data.name(), &ctors, interface, function, spelled)
+}
+
 /// `E-INSTANCE-NONE` for `goal`, that of `ob`, with what might help.
 fn none(
     cx: &Ctx,
@@ -2177,6 +2201,9 @@ fn none(
                     g.data(h).name()
                 );
                 d.detail_mut().declare_note = Some(note.clone());
+                d = d.with_note(note);
+            }
+            if user && let Some(note) = words_note(e, interface, h) {
                 d = d.with_note(note);
             }
         }

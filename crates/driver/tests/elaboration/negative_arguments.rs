@@ -29,7 +29,7 @@ def flooredBracketed: Nat := (-2.5).den
 
 #[test]
 fn a_negative_argument_has_the_hash_of_its_bracketed_form() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(errors) = session.load("negative.sw", SOURCE) {
         panic!("{errors:#?}");
     }

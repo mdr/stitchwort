@@ -7,13 +7,15 @@ expression: output
    │
  8 │ theorem leak: ({ fs = [t => (t.vote True).yeses] }: Fns) = { fs = [t => t.yeses + 1] } := byComputing
    │                                                                                           ─────┬─────  
-   │                                                                                                ╰─────── `{ fs = [t => (t.vote True).yeses] }` and `{ fs = [t => t.yeses + 1] }` aren't equal
+   │                                                                                                ╰─────── the two sides differ in `fs[0]`: `t => (t.vote True).yeses` on the left, `t => t.yeses + 1` on the right
    │ 
-   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ Note 1: `{ fs = [t => (t.vote True).yeses] }` and `{ fs = [t => t.yeses + 1] }` aren't equal
    │ 
-   │ Note 2: `Tally.yeses` and `Tally.vote` are functions of the abstract type `Tally`. Outside `Counts` they compute only on values with no variables in them
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
    │ 
-   │ Note 3: lemmas about `Tally.yeses` and `Tally.vote`: `Tally.yesesVoteTrue`
+   │ Note 3: `Tally.yeses` and `Tally.vote` are functions of the abstract type `Tally`. Outside `Counts` they compute only on values with no variables in them
    │ 
-   │ Note 4: if none says what you need, a lemma is missing: add it in `Counts`, stated with `Tally`'s functions only
+   │ Note 4: lemmas about `Tally.yeses` and `Tally.vote`: `Tally.yesesVoteTrue`
+   │ 
+   │ Note 5: if none says what you need, a lemma is missing: add it in `Counts`, stated with `Tally`'s functions only
 ───╯

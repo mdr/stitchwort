@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-NONE] Error: a `Job` made again from its own columns isn't the same `Job`: `owner` is given `row.owner.trim`
+[E-AUTO-NONE] Error: a `Job` made again from its own fields isn't the same `Job`: `owner` is given `row.owner.trim`
     ╭─[ reject/sql-table-column-changed.sw:14:17 ]
     │
  14 │ ╭─▶     [columns := Sql.Shape.of ((id: Nat) (owner: Text) => { id, owner = owner.trim })
@@ -13,5 +13,5 @@ expression: output
     │     
     │     Note 1: `row` is the `Job` it is made from
     │     
-    │     Note 2: each field must be given its own column, as it is
+    │     Note 2: each field must be given its own value, as it is
 ────╯

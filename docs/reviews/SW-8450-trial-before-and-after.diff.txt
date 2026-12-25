@@ -1,0 +1,177 @@
+The seventh trial's service (docs/reviews/seventh-database-trial/app) before and after the tests
+of SW-8450: its search, its import, its report and the addresses of a page. 48 lines go, 33 come,
+seven of them a test.
+The import's proof loses its loop. The change of `numbered.refusal` in Rule.sw is SW-8279's, not
+this one's: the unchanged service stops checking there too.
+Its 9 tests and all its proofs pass, and it was run on PostgreSQL 18.7: `?q=JOSÉ` finds `José Ñandú`.
+
+--- before/Book/Data.sw
++++ after/Book/Data.sw
+@@ -112,8 +112,8 @@
+ 
+ theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
+ 
+---| The name as it is sorted and searched: in small letters.
+-def fold (name: Text): Text := name.toAsciiLower
++--| The name as it is sorted: ignoring case.
++def fold (name: Text): Text := name.foldCase
+ 
+ def personByToken (token: Text): Sql.Query Db Person := People.table.all |> .whereIs .token token
+ 
+@@ -130,18 +130,8 @@
+ 
+ def contactById (id: Nat): Sql.Query Db Contact := Contacts.table.all |> .whereIs .id id
+ 
+---| The rows whose field is one of `xs`. The library has no `in`, so this is
+---| a row of `or`s.
+-def isOneOf [auto stored: Sql.Stored a] [auto same: DecEq a] (field: FieldOf row a) (xs: List a):
+-    Option (Sql.Condition row) :=
+-  match xs with
+-    | [] => None
+-    | [x, ..rest] => Some (rest.foldLeft ((Sql.is x).on field) (sofar y => sofar.or ((Sql.is y).on field)))
+-
+-def addressesOf (contacts: List Nat): List (Sql.Ordered Db Address Address) :=
+-  match isOneOf (.contact: FieldOf Address Nat) contacts with
+-    | None => []
+-    | Some among => [Addresses.table.all |> .whereThat among |> .orderBy .id]
++def addressesOf (contacts: List Nat): Sql.Ordered Db Address Address :=
++  Addresses.table.all |> .where .contact (Sql.isIn contacts) |> .orderBy .id
+ 
+ --| How a list of contacts is put in order: by name, or the last changed first.
+ type Sort = | ByName | ByChange
+@@ -158,13 +148,6 @@
+   | AfterChange changed id =>
+     ((Sql.lessThan changed).on .changed).or (((Sql.is changed).on .changed).and ((Sql.lessThan id).on .id))
+ 
+---| The field holds `part` somewhere. The library has no such test, so its
+---| SQL is written here by hand, beside what it means on the model.
+-def holding (part: Text): Sql.Test Text := {
+-  pieces = subject => [Raw "strpos(${subject}, ", Hole (Words part), Raw ") > 0"],
+-  truth = text => Some (text.contains part)
+-}
+-
+ --| What a list of contacts is narrowed to.
+ type Filter = {
+   team: Nat,
+@@ -177,7 +160,7 @@
+   let all := Contacts.table.all |> .whereIs .team filter.team
+   let named := match filter.part with
+     | None => all
+-    | Some part => all |> .where .folded (holding (fold part))
++    | Some part => all |> .where .name (Sql.containsIgnoringCase part)
+   let reachable := match filter.hasEmail with
+     | None => named
+     | Some True => named |> .where .email Sql.notNull
+@@ -190,12 +173,12 @@
+     | ByChange => rest |> .ordered (Sql.descending .changed) |> .thenBy (Sql.descending .id)
+ 
+ --| How many contacts each of these teams has. A team with none isn't in it.
+-def countsOf (teams: Sql.Condition Contact): Sql.Groups Db Nat Nat :=
+-  Contacts.table.all |> .whereThat teams |> .groupBy (Sql.the .team) Sql.count
++def countsOf (teams: List Nat): Sql.Groups Db Nat Nat :=
++  Contacts.table.all |> .where .team (Sql.isIn teams) |> .groupBy (Sql.the .team) Sql.count
+ 
+ --| How many of each team's contacts have an e-mail address.
+-def emailCountsOf (teams: Sql.Condition Contact): Sql.Groups Db Nat Nat :=
+-  Contacts.table.all |> .whereThat teams |> .groupBy (Sql.the .team) (Sql.the .email).counted
++def emailCountsOf (teams: List Nat): Sql.Groups Db Nat Nat :=
++  Contacts.table.all |> .where .team (Sql.isIn teams) |> .groupBy (Sql.the .team) (Sql.the .email).counted
+ 
+ type Latest = { team: Nat, id: Nat, name: Text, changed: Instant }
+ 
+--- before/Book/Service.sw
++++ after/Book/Service.sw
+@@ -68,7 +68,7 @@
+   let Some member := (membership contact.team me.id).first.fetch else Refuse.contact
+   (contact, member.role)
+ 
+-def addressesFor (contacts: List Nat): {Sql Db, Fail} List Address := (addressesOf contacts).flatMap .fetch
++def addressesFor (contacts: List Nat): {Sql Db, Fail} List Address := (addressesOf contacts).fetch
+ 
+ def shown (contact: Contact): {Sql Db, Fail} ContactOut := contact.out (addressesFor [contact.id])
+ 
+@@ -326,10 +326,8 @@
+ --| The rows whose e-mail address a contact of the team has.
+ def alreadyThere (team: Nat) (rows: List (Nat, NewContact)): {Sql Db, Fail, Throw ApiError} List RowFault :=
+   let emails := rows.filterMap ((_, new) => new.email)
+-  let there := (emails.chunksOf 100).flatMap (some =>
+-    match isOneOf (.email: FieldOf Contact (Option Text)) (some.map Some) with
+-      | None => []
+-      | Some among => (Contacts.table.all |> .whereIs .team team |> .whereThat among).fetch.filterMap .email)
++  let there :=
++    (Contacts.table.all |> .whereIs .team team |> .where .email (Sql.isIn (emails.map Some))).fetch.filterMap .email
+   let there := there.toSet
+   rows.filterMap ((row, new) =>
+     let email <- new.email
+@@ -373,21 +371,19 @@
+ 
+ def report (me: Person): {Sql Db, Fail, Throw ApiError} Response := Sql.transaction (busy := Http.busy) (() =>
+   let teams := (teamsOf me.id).fetch.map .right
+-  match isOneOf (.team: FieldOf Contact Nat) (teams.map .id) with
+-    | None => Http.ok ([]: List TeamReport)
+-    | Some among =>
+-      let counts := ((countsOf among).fetch.map (group => (group.key, group.total))).toMap
+-      let emails := ((emailCountsOf among).fetch.map (group => (group.key, group.total))).toMap
+-      let latest := latestOf.fetch me.id |> Map.indexBy .team
+-      Http.ok
+-        (teams.map (team =>
+-          ({
+-            team = team.id,
+-            name = team.name,
+-            contacts = counts.getOr team.id 0,
+-            withEmail = emails.getOr team.id 0,
+-            latest = (latest.get team.id).map (last => { id = last.id, name = last.name, changed = last.changed })
+-          }: TeamReport))))
++  let ids := teams.map .id
++  let counts := ((countsOf ids).fetch.map (group => (group.key, group.total))).toMap
++  let emails := ((emailCountsOf ids).fetch.map (group => (group.key, group.total))).toMap
++  let latest := latestOf.fetch me.id |> Map.indexBy .team
++  Http.ok
++    (teams.map (team =>
++      ({
++        team = team.id,
++        name = team.name,
++        contacts = counts.getOr team.id 0,
++        withEmail = emails.getOr team.id 0,
++        latest = (latest.get team.id).map (last => { id = last.id, name = last.name, changed = last.changed })
++      }: TeamReport))))
+ 
+ --| Whether the service can answer: 503 when its database can't.
+ def health (): {Sql Db, Throw ApiError} Response := match Fail.toResult (() => People.table.all.any.fetch) with
+--- before/Book/Rule.sw
++++ after/Book/Rule.sw
+@@ -47,7 +47,7 @@
+     (id: Nat) (done: (Contacts.table.add make).Allows db (Ok (id, after))):
+     after.Homed :=
+   let (_, saved) := done
+-  match numbered.refusal (numbered.row make id) with | None => settledHomed db after _ saved
++  match numbered.refusal make (numbered.row make id) with | None => settledHomed db after _ saved
+ 
+ theorem changeHomed ∀ (db after: Db) (row: Contact)
+     (done: (Contacts.table.change row).apply db = Ok after):
+@@ -280,12 +280,7 @@
+ 
+ theorem alreadyThereSteps ∀ (team: Nat) (rows: List (Nat, NewContact)):
+     Sql.Steps Db.Homed (() => alreadyThere team rows) :=
+-  Sql.Steps.flatMapThen
+-    (some =>
+-      match isOneOf (.email: FieldOf Contact (Option Text)) (some.map Some) with
+-        | None => byComputing
+-        | Some among => now way kept => byComputing)
+-    (there => byComputing)
++  now way kept => byComputing
+ 
+ theorem checkedImportSteps ∀ (at: Instant) (team: Nat) (faults: List RowFault) (rows: List (Nat, NewContact)):
+     Sql.Steps Db.Homed (() => checkedImport at team faults rows) :=
+--- before/Book/Tests.sw
++++ after/Book/Tests.sw
+@@ -142,3 +142,9 @@
+         "[{\"team\":1,\"name\":\"Tools\",\"contacts\":3,\"withEmail\":2,\"latest\":{\"id\":2,\"name\":\"adam\",\"changed\":\"2026-12-25T12:00:00Z\"}},{\"team\":2,\"name\":\"Boats\",\"contacts\":1,\"withEmail\":0,\"latest\":{\"id\":4,\"name\":\"Cy\",\"changed\":\"2026-12-25T09:00:00Z\"}}]"
+       )
+     ]
++
++test "a name is found however its case is typed, in any script" :=
++  let named := (part: Text) =>
++    let some := { db | contacts = [contact 1 1 "José Ñandú" None morning, contact 2 1 "50% Off_" None morning] }
++    ((contactsIn { team = 1, part = Some part, hasEmail = None, after = None } ByName).run some).map .id
++  named "JOSÉ" == [1] ∧ named "ñAND" == [1] ∧ named "%" == [2] ∧ named "o_" == [] ∧ named "" == [2, 1]

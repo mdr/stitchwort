@@ -1,6 +1,6 @@
 import Http.Method (Head)
 import Http.Segment (Fixed, Typed)
-import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Described.Written (Bounded, Digits, Quoted)
 
 --| A description of a service for other tools, from its routes: an
@@ -207,6 +207,7 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
   | SInt written => Http.OpenApi.whole written True
   | SText => JObject [("type", JText "string")]
   | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
+  | SWords words => JObject [("type", JText "string"), ("enum", JList (words.map JText))]
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
@@ -727,6 +728,15 @@ test "OpenApi: a parameter has its hole's schema, also through .as and .refine" 
       (.toText)
       == Some
           "[{\"name\":\"day\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\",\"format\":\"date\"}},{\"name\":\"from\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"string\",\"format\":\"date-time\"}}]"
+
+test "OpenApi: a type with a spelling is an enum of its words, in a query and in a body" :=
+  let words := JList [JText "booked", JText "delivered"]
+  let enum := JObject [("type", JText "string"), ("enum", words)]
+  ((Http.Tests.OpenApi.at (Http.OpenApi.document "Parcels" "1" Http.Tests.stagedRoutes) "/parcels" "get").flatMap
+    (.field "parameters"))
+    == Some
+      (JList [JObject [("name", JText "stage"), ("in", JText "query"), ("required", JBool False), ("schema", enum)]])
+    ∧ Http.OpenApi.schema (Json.shapeOf Http.Tests.Stage [codec := Http.Tests.Stage.spelling.json]) == enum
 
 --| Two types called `Ask` with different contents, each holding itself.
 def Http.Tests.OpenApi.askByPost: Described.Shape :=

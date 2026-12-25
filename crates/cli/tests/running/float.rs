@@ -6,6 +6,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use crate::library::{FRESH, Fresh as _};
+
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("stitchwort-float-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
@@ -116,8 +118,8 @@ fn floats_print_the_same_both_ways() {
     std::fs::write(&path, PROGRAM).expect("write source");
     let run = |js: bool| {
         let mut command = crate::common::cli_with("run", if js { &["--js"] } else { &[] });
-        command.arg("--no-cache");
-        let out = command.arg(&path).output().expect("start stitchwort");
+        command.arg(FRESH);
+        let out = command.arg(&path).fresh_output();
         assert!(
             out.status.success(),
             "{}",
@@ -192,8 +194,8 @@ fn operators_sorts_and_printing_agree_both_ways() {
     std::fs::write(&path, OPERATORS).expect("write source");
     let run = |js: bool| {
         let mut command = crate::common::cli_with("run", if js { &["--js"] } else { &[] });
-        command.arg("--no-cache");
-        let out = command.arg(&path).output().expect("start stitchwort");
+        command.arg(FRESH);
+        let out = command.arg(&path).fresh_output();
         assert!(
             out.status.success(),
             "{}",

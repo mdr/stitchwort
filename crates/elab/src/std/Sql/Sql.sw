@@ -2,7 +2,7 @@ import Sql.Value (Null, Words, Whole, Flag, Moment, Day)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind, DateKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade, CheckFails)
-import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, OutOfRange, Extra, NotOne)
+import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, OutOfRange, NotAWord, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
 --| and write holds two things: the statement that would be sent (names
@@ -51,7 +51,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
 --| `Sql.atMost x`, `Sql.lessThan x`, `Sql.moreThan x`, `Sql.isNull`,
---| `Sql.notNull`, and its `not`) put on a
+--| `Sql.notNull`, `Sql.contains part`, `Sql.startsWith part`, the same
+--| ignoring case, and `Sql.isIn xs`, with its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
 --| write is built with `insert`, `change`, `set` and `delete` (the last
@@ -91,6 +92,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
+--| `Sql/Search.sw`: the tests of a text (contains, starts with, ignoring
+--| case) and `Sql.isIn`, with their laws.
 --| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
 --| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
@@ -154,7 +157,8 @@ def Sql.Value.sent: (value: Sql.Value) → Option Text
   | Day date => Some (Sql.Times.day date)
 
 --| What was wrong with a column of a row a database sent. It never holds
---| the value itself, which may be private.
+--| the value itself, which may be private, but for `NotAWord`: the text
+--| `found` in a column that should hold one of `words` ([`Spelling`]).
 type Sql.Wrong =
   | NoColumn
   | Named (found: Text)
@@ -164,6 +168,7 @@ type Sql.Wrong =
   | Unreadable
   | OutOfReach (kind: Sql.Kind)
   | OutOfRange (held: Text)
+  | NotAWord (found: Text) (words: List Text)
   | Extra
   | NotOne (rows: Nat)
 
@@ -410,7 +415,7 @@ instance Sql.Stored.safeInt: Sql.Stored SafeInt := Sql.Stored.ofPlain
 --|
 --| Every value of the other type must be one of yours. A type that takes
 --| only some of them says so in its own `read`, as [`Sql.Plain.ofSafeNat`]
---| does (`OutOfRange`). For an `Option` of the type in a column that may be
+--| does (`OutOfRange`); a closed set of words has [`Spelling.stored`]. For an `Option` of the type in a column that may be
 --| null, [`Sql.Plain.through`].
 def Sql.Stored.through [auto stored: Sql.Stored b] (to: a → b) (from: b → a)
     (same: ∀ (x: a) => from (to x) = x):
@@ -562,8 +567,9 @@ def Sql.column (of: FieldOf row a): Sql.Column row a :=
 
 --| A column with its value's type forgotten: its name, the field it is
 --| for (`path`, as in [`Sql.Column`]), its kind and whether
---| it may be null, the value it writes for a row, and whether a database
---| can hold that value.
+--| it may be null, the value it writes for a row, whether a database
+--| can hold that value, and, where its type takes only some words
+--| ([`Spelling.stored`]), those words.
 @[audit.byWord]
 type Sql.Field (row: Type) = {
   name: Text,
@@ -571,8 +577,17 @@ type Sql.Field (row: Type) = {
   kind: Sql.Kind,
   nullable: Bool,
   write: row → Sql.Value,
-  fits: row → Bool
+  fits: row → Bool,
+  words: () → List Text := () => []
 }
+
+--| The words a column of the type takes, if it takes only some
+--| ([`Spelling.stored`]), and none otherwise. The type's `read` says them
+--| when it refuses a text; the one it is given here, U+0000, is one no
+--| database can hold.
+def Sql.Stored.words (stored: Sql.Stored a): List Text := match stored.read (Some "\u{0}") with
+  | Err (NotAWord _ words) => words
+  | _ => []
 
 --| The column with its value's type forgotten.
 def Sql.Column.field [auto stored: Sql.Stored a] (column: Sql.Column row a): Sql.Field row := {
@@ -581,7 +596,8 @@ def Sql.Column.field [auto stored: Sql.Stored a] (column: Sql.Column row a): Sql
   kind = stored.kind,
   nullable = stored.nullable,
   write = stored.write ∘ column.get,
-  fits = stored.fits ∘ column.get
+  fits = stored.fits ∘ column.get,
+  words = () => stored.words
 }
 
 --| The field's column with its value's type forgotten: for a
@@ -608,7 +624,9 @@ def Sql.Field.cell (field: Sql.Field row) (r: row): Sql.Cell :=
 --| A row that wasn't read: the table, the column, and what was wrong.
 type Sql.Unread = { table: Text, column: Text, wrong: Sql.Wrong }
 
---| The fault in words, naming the table and column and never the value.
+--| The fault in words, naming the table and column and never the value,
+--| but for a text that is none of a [`Spelling`]'s words, whose beginning
+--| is given.
 def Sql.Unread.words (unread: Sql.Unread): Text :=
   let place := "${unread.table}.${unread.column}"
   match unread.wrong with
@@ -621,6 +639,8 @@ def Sql.Unread.words (unread: Sql.Unread): Text :=
     | OutOfReach kind =>
       "${place}: a value that is no ${kind.name} the library reads: only the years 1 to 9999 in UTC are, not `infinity`, a year BC or a later year"
     | OutOfRange held => "${place}: a value outside the range of ${held}, the type here"
+    | NotAWord found words =>
+      "${place}: ${(JText found).brief} is no word of the type here, whose words are ${Spelling.listed words}"
     | Extra => "${place}: a column the table doesn't have"
     | NotOne rows => "${place}: ${rows} rows where exactly one was expected"
 
@@ -721,7 +741,12 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --|
 --| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.lessThan x`,
 --| `Sql.moreThan x`, `Sql.isNull` and `Sql.notNull` are the tests, with
---| [`Sql.Test.not`]. A query takes one
+--| [`Sql.Test.not`], and for a text or for several values
+--| [`Sql.contains`], [`Sql.startsWith`], [`Sql.containsIgnoringCase`],
+--| [`Sql.startsWithIgnoringCase`], [`Sql.isIgnoringCase`] and [`Sql.isIn`].
+--| A test that isn't here can be written as this record, but then that
+--| `truth` says what the SQL of `pieces` does is your word: nothing
+--| compares them. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
 --| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
@@ -1070,7 +1095,8 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (rows: F
 --| whole row.
 @[
   mark "sql",
-  mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record"
+  mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record",
+  mark.words "Sql.Stored Spelling.stored, Sql.Plain Spelling.plain"
 ]
 interface Sql.Columns (row: Type) = {
   shape: Sql.Shape row row,

@@ -2,7 +2,9 @@
 //! project, and only the tests it declares run (SW-3390).
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 /// A fresh folder for one test.
 fn work_dir(name: &str) -> PathBuf {
@@ -39,15 +41,14 @@ fn project(name: &str) -> PathBuf {
     dir
 }
 
-/// Runs `stitchwort test --no-cache ARGS` in `cwd` and gives its output.
+/// Runs `stitchwort test ARGS` in `cwd`, its files checked and tests run
+/// afresh, and gives its output.
 fn test(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "--no-cache"])
+        .args(["test", FRESH])
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort test")
+        .fresh_output()
 }
 
 fn text(bytes: &[u8]) -> String {

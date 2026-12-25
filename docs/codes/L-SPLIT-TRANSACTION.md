@@ -4,7 +4,7 @@ A warning: the definition reads something others use too (a database, say), and 
 
 It looks through the functions the definition calls, in any namespace. A write rests on a read when it is given something worked out from it, when the read chose the branch it is in, or when it comes after a check that may have stopped (`Throw`, `Fail`) because of what it read.
 
-Left alone: one write, or reads only; a write that does the same whatever was read; a transaction that reads for itself, whatever was read before it; and a helper that its own namespace uses only inside a transaction. A helper that only other namespaces use is reported, though they may all have a transaction: give it one too, as a transaction inside another joins it.
+Left alone: one write, or reads only; a write that does the same whatever was read; a transaction that reads for itself, whatever was read before it; a function given to one that runs it in the transaction that reads (`signedIn request (me => …)`); and a helper that its own namespace uses only inside a transaction. A helper that only other namespaces use is reported, though they may all have a transaction: give it one too, as a transaction inside another joins it.
 
 Also left alone: a function that plays a handler on a model, as a test does (`Sql.onModel`, `Sql.mixed` and then `.ends`). What runs the handler there answers its reads and writes itself and can do nothing outside itself, so no database is read or written. The warning comes once, at the handler, or at the function that writes the handler out where it is played. What the model's run answers still rests on a real read it was given: a write of that is reported. If what runs it could reach a database, through `IO` say, the warning comes there too.
 
