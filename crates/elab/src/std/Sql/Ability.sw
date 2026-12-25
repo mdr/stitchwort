@@ -431,7 +431,8 @@ theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] [bus
 --| them at a conflict with another transaction: a refusal of the body's own
 --| type, from the reason. A service answers a 503 with
 --| `Sql.transaction (busy := Http.busy) (() => …)` ([`Http.busy`]), and
---| the caller may ask again: nothing was saved. Left out, that is a `Fail`
+--| the caller may ask again: nothing was saved. The reason is for the log
+--| and not for the client, as `Http.busy` has it. Left out, that is a `Fail`
 --| like any other. Every other failure is a `Fail` with `busy` too, for
 --| asking again may never help. The model never meets another transaction,
 --| so [`Sql.keeps`] and its proofs are the same with `busy`;

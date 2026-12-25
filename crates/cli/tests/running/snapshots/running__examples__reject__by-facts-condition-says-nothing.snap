@@ -1,0 +1,114 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-FACTS] Error: `byFacts` left a part of the goal open
+   ╭─[ reject/by-facts-condition-says-nothing.sw:7:67 ]
+   │
+ 7 │ def equation (n: Nat) (use: n = 5 → Bool): Bool := n == 5 && use (byFacts)
+   │                                                                   ───┬───  
+   │                                                                      ╰───── not proved from the facts in scope
+   │ 
+   │ Note 1: left open: `n = 5`
+   │         no fact or listed term concludes something of its form
+   │ 
+   │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+   │ 
+   │ Note 3: the left side, `n == 5`, is a `Bool` here, which tells `byFacts` nothing: write it with `=` instead of `==`, and the right side knows it
+───╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+   ╭─[ reject/by-facts-condition-says-nothing.sw:9:81 ]
+   │
+ 9 │ def member (n: Nat) (xs: List Nat) (use: n ∈ xs → Bool): Bool := n ∈ xs && use (byFacts)
+   │                                                                                 ───┬───  
+   │                                                                                    ╰───── not proved from the facts in scope
+   │ 
+   │ Note 1: left open: `n ∈ xs`
+   │         no fact or listed term concludes something of its form
+   │ 
+   │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+   │ 
+   │ Note 3: the left side, `n ∈ xs`, is a `Bool` here, which tells `byFacts` nothing: test it on its own, `if h: n ∈ xs then … else …`, whose branches know it as `h`
+───╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:11:70 ]
+    │
+ 11 │ def tested (n: Nat) (use: n = 5 → Bool): Bool := if n == 5 then use (byFacts) else False
+    │                                                                      ───┬───  
+    │                                                                         ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `n = 5`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+    │ 
+    │ Note 3: the test, `n == 5`, is a `Bool` here, which tells `byFacts` nothing: name it, `if h: n == 5`, and a proof can use `h`
+────╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:13:100 ]
+    │
+ 13 │ def notMember (n: Nat) (xs: List Nat) (use: n ∉ xs → Bool): Bool := if n ∈ xs then False else use (byFacts)
+    │                                                                                                    ───┬───  
+    │                                                                                                       ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `Void`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+    │ 
+    │ Note 3: the test, `n ∈ xs`, is a `Bool` here, which tells `byFacts` nothing: name it, `if h: n ∈ xs`, and a proof can use `h`
+────╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:16:25 ]
+    │
+ 16 │   | k if n == 5 => use (byFacts)
+    │                         ───┬───  
+    │                            ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `k = 5`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+    │ 
+    │ Note 3: the test, `n == 5`, is a `Bool` here, which tells `byFacts` nothing: name it, `if h: n == 5`, and a proof can use `h`
+────╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:19:69 ]
+    │
+ 19 │ def named (n: Nat) (use: n ≤ 5 → Bool): Nat := if h: n <= 5 && use (byFacts) then 1 else 0
+    │                                                                     ───┬───  
+    │                                                                        ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `n ≤ 5`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+    │ 
+    │ Note 3: `byFacts` doesn't know the left side, `n <= 5`: each side of a named condition is a proposition on its own; leave out the name, where no branch uses it (`if n <= 5 && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: n <= 5 then (if k: … then … else …) else …`
+────╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:21:64 ]
+    │
+ 21 │ theorem stated ∀ (n: Nat) (use: n ≤ 5 → Bool) (h: n ≤ 5 ∧ use (byFacts)): n ≤ 5 := h.left
+    │                                                                ───┬───  
+    │                                                                   ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `n ≤ 5`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+    │ 
+    │ Note 3: `byFacts` doesn't know the left side, `n <= 5`: each side is a proposition on its own; state it as two hypotheses, `(h: n <= 5) (k: …)`, or as `n <= 5 → …`
+────╯
+[E-FACTS] Error: `byFacts` left a part of the goal open
+    ╭─[ reject/by-facts-condition-says-nothing.sw:23:79 ]
+    │
+ 23 │ def unrelated (n: Nat) (flag: Bool) (use: n = 5 → Bool): Bool := flag && use (byFacts)
+    │                                                                               ───┬───  
+    │                                                                                  ╰───── not proved from the facts in scope
+    │ 
+    │ Note 1: left open: `n = 5`
+    │         no fact or listed term concludes something of its form
+    │ 
+    │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+────╯

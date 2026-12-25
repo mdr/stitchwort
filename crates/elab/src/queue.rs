@@ -806,15 +806,7 @@ impl Elaborator {
 /// unification hasn't solved either, if any: for a choice that must wait for
 /// it (invariant 8; `check::decide_to_bool`). Free while nothing waits.
 pub(crate) fn unfilled_in(cx: &Ctx, v: &Value) -> Result<Option<usize>> {
-    let q = &cx.e.attempt.queue;
-    let unfilled: Vec<usize> = {
-        let (items, states) = (q.items.borrow(), q.states.borrow());
-        (0..items.len())
-            .filter(|&i| !matches!(states[i], State::Done) && !items[i].constraint)
-            .map(|i| items[i].meta)
-            .filter(|&m| cx.g().meta_solution(m).is_none())
-            .collect()
-    };
+    let unfilled = unfilled(cx);
     if unfilled.is_empty() {
         return Ok(None);
     }
@@ -833,19 +825,23 @@ pub(crate) fn unfilled_in(cx: &Ctx, v: &Value) -> Result<Option<usize>> {
 /// on a term whose value is large to compute (step 4.3: `bananasBySequence
 /// 50 buyers == …`).
 pub(crate) fn unfilled_in_term(cx: &Ctx, term: &Term) -> Result<Option<usize>> {
-    let q = &cx.e.attempt.queue;
-    let unfilled: Vec<usize> = {
-        let (items, states) = (q.items.borrow(), q.states.borrow());
-        (0..items.len())
-            .filter(|&i| !matches!(states[i], State::Done) && !items[i].constraint)
-            .map(|i| items[i].meta)
-            .filter(|&m| cx.g().meta_solution(m).is_none())
-            .collect()
-    };
+    let unfilled = unfilled(cx);
     if unfilled.is_empty() {
         return Ok(None);
     }
     unfilled_among(cx, term, &unfilled)
+}
+
+/// The placeholders whose checks haven't filled them, and that unification
+/// hasn't solved either.
+pub(crate) fn unfilled(cx: &Ctx) -> Vec<usize> {
+    let q = &cx.e.attempt.queue;
+    let (items, states) = (q.items.borrow(), q.states.borrow());
+    (0..items.len())
+        .filter(|&i| !matches!(states[i], State::Done) && !items[i].constraint)
+        .map(|i| items[i].meta)
+        .filter(|&m| cx.g().meta_solution(m).is_none())
+        .collect()
 }
 
 /// The first of the placeholders `unfilled` that `term`, with the solved

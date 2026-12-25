@@ -446,7 +446,7 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         // something `E-FACTS` doesn't.
         Err(e) => return Err(e),
         Ok(None) => {
-            let error = search.error(cx, call);
+            let error = crate::silent::noted(cx, "byFacts", expected, search.error(cx, call));
             match further_search(cx, call, expected, search, &before_items)? {
                 Some(found) => found,
                 None => return Err(error),

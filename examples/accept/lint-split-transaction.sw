@@ -1,7 +1,7 @@
 -- expect-warning: L-SPLIT-TRANSACTION
 -- `L-SPLIT-TRANSACTION`: a write that rests on something read before it, with
 -- no transaction round the two. The definitions in the first part are
--- reported, those in the second are not. The guide's chapter 14, "Handlers".
+-- reported, those in the second are not. The guide's chapter 14, "Two requests at once".
 import Std (Bool, Fail, List, Nat, Sql, Text, Throw)
 
 @[sql]

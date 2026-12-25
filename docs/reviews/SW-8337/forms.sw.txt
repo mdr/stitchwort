@@ -1,0 +1,53 @@
+-- Laws about a write's `apply` with the changes left out (SW-8337). As a
+-- `.sw` file, `stitchwort check` refuses the first five and takes the last two.
+import Std (Bool, FieldOf, List, Nat, Sql, Text)
+
+@[sql]
+type Job = { id: Nat, bike: Text, owner: Text, done: Bool, quoted: Nat }
+type Shop = { jobs: List Job }
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id
+
+def markDone (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .done True] .id (Sql.is id)
+def raise (job: Job) (by: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .quoted (job.quoted + by)] .id (Sql.is job.id)
+
+-- Refused: E-TYPE-MISMATCH at `saved`.
+theorem named ∀ (shop after: Shop) (id: Nat) (saved: (markDone id).apply shop = Ok after): Jobs.table.Keyed after :=
+  Sql.Table.setKeyed .id (Sql.is id) saved
+
+-- Refused, the same: so it isn't the program's own name that is in the way.
+theorem inPlace ∀ (shop after: Shop) (id: Nat)
+    (saved: (Jobs.table.set [Sql.to .done True] .id (Sql.is id)).apply shop = Ok after):
+    Jobs.table.Keyed after :=
+  Sql.Table.setKeyed .id (Sql.is id) saved
+
+-- Refused, the same: so it isn't this one law.
+theorem otherLaw ∀ (shop after: Shop) (id: Nat) (saved: (markDone id).apply shop = Ok after):
+    Jobs.table.sound after = True :=
+  (Jobs.table.setSaved shop after _ _ saved).right
+
+-- Refused, at `saved` in `asEquation`: `?write.apply ?state` isn't solved, so
+-- a law of this shape is no way round. (Its own proof is left open here.)
+theorem Shaped ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)] [write: Sql.Write db]
+    (of: FieldOf row a) (check: Sql.Test a)
+    (saved: write.apply state = Ok after)
+    (is: write = table.set changes of check):
+    table.Keyed after :=
+  ?
+
+theorem asEquation ∀ (shop after: Shop) (id: Nat) (saved: (markDone id).apply shop = Ok after):
+    Jobs.table.Keyed after :=
+  Shaped .id (Sql.is id) saved Eq.refl
+
+theorem asEquationComputed ∀ (shop after: Shop) (id: Nat) (saved: (markDone id).apply shop = Ok after):
+    Jobs.table.Keyed after :=
+  Shaped .id (Sql.is id) saved byComputing
+
+-- Accepted: the changes named.
+theorem changesGiven ∀ (shop after: Shop) (id: Nat) (saved: (markDone id).apply shop = Ok after):
+    Jobs.table.Keyed after :=
+  Sql.Table.setKeyed [changes := [Sql.to .done True]] .id (Sql.is id) saved
+
+-- Accepted: whether `job.quoted + by` fits a column isn't known, so both sides stop there.
+theorem unknownValue ∀ (shop after: Shop) (job: Job) (by: Nat) (saved: (raise job by).apply shop = Ok after):
+    Jobs.table.Keyed after :=
+  Sql.Table.setKeyed .id (Sql.is job.id) saved

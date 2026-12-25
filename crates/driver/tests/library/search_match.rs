@@ -988,6 +988,65 @@ theorem plainBool (b: Bool): b = b := byComputing
     assert_eq!(found("Some _ = _"), ["withSome"]);
 }
 
+/// A type's name with none or only the first of its arguments is the type
+/// at any others, on its own and inside a pattern (SW-8331: it was
+/// `E-ARITY`). An `auto` parameter is left open too, and more arguments
+/// than a type has are still an error.
+#[test]
+fn a_type_named_without_its_arguments_is_the_type_at_any() {
+    const TYPES: &str = "\
+import Std (List, Nat, Option, Text)
+
+type Total (row: Type) (a: Type) = { of: List row → a }
+
+type Keyed (k: Type) [auto eq: DecEq k] = { keys: List k }
+
+theorem ofKeyed (keyed: Keyed Nat): keyed = keyed := byComputing
+
+theorem ofTotal (total: Total Text Nat): total = total := byComputing
+
+theorem ofOther (total: Total Nat Nat): total = total := byComputing
+
+theorem inside (total: Option (Total Text Nat)): total = total := byComputing
+
+theorem without (n: Nat): n = n := byComputing
+
+def toNat (total: Total Text Nat): Nat := total.of []
+";
+    let found = |query: &str| {
+        with_session(STACK, Session::for_stack, |session| {
+            session.load("types.sw", TYPES).expect("the file checks");
+            let options = Options {
+                within: vec!["Main".to_string()],
+                ..Options::default()
+            };
+            (session.search(query, &options, &Scope::File))
+                .map(|report| {
+                    let mut names = names(&report);
+                    names.sort();
+                    names
+                })
+                .map_err(|d| d.code.to_string())
+        })
+    };
+    let all = found("Total _ _, \"of\"").unwrap();
+    assert!(all.contains(&"ofTotal".to_string()), "{all:?}");
+    assert_eq!(found("Total, \"of\"").unwrap(), all);
+    assert_eq!(
+        found("Total → Nat").unwrap(),
+        found("Total _ _ → Nat").unwrap()
+    );
+    assert!(found("Total → Nat").unwrap().contains(&"toNat".to_string()));
+    let texts = found("(_: Total Text) = _").unwrap();
+    assert!(texts.contains(&"ofTotal".to_string()), "{texts:?}");
+    assert!(!texts.contains(&"ofOther".to_string()), "{texts:?}");
+    let options = found("(_: Option Total) = _").unwrap();
+    assert!(options.contains(&"inside".to_string()), "{options:?}");
+    let keyed = found("Keyed, \"of\"").unwrap();
+    assert!(keyed.contains(&"ofKeyed".to_string()), "{keyed:?}");
+    assert!(found("Total _ _ _ → Nat").is_err());
+}
+
 /// The helpers a `partial` definition generates (`f.description`,
 /// `f.recur`, `f.body`, `f.Request`, `f.Response`) aren't results, unless
 /// `--all` asks for them (SW-4957).
