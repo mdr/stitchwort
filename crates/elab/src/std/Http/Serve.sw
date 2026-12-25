@@ -82,6 +82,20 @@ import Http.Reading (More, Complete, Refused)
 --| and the headers, where tokens travel; the reason is the handler's own
 --| text, so a failure's message shouldn't quote a secret (a [`Secret`] prints
 --| as `***` there).
+--|
+--| **What the service never sees.** Some requests are answered before the
+--| service is called: 400 for one that isn't well formed, 413, 414 and 431
+--| for one too long, 408 for one that didn't arrive in time, 417, 501 and
+--| 505. `unread` is told of each, so that a service's log can have them:
+--|
+--|   Http.serve routes (unread := refusal => IO.print "${refusal.status.code} ${refusal.reason}")
+--|
+--| It gets the [`Http.Refusal`]: the status, and the reason the client is
+--| sent. The reasons are the library's own sentences and quote nothing of
+--| the request, neither its address nor its body. `unread` runs before the
+--| answer is written, and if it fails, that is ignored. Without it nothing is
+--| said of these requests. A connection that is closed without an answer
+--| (it sent nothing, or hung up) isn't among them.
 -- docs/proposals/first-service.md step 6; the loop is over `Net`
 -- (docs/proposals/net.md) and is tested against `Net.scripted`.
 
@@ -111,11 +125,16 @@ def Http.Serve.stopShare (settings: Http.Serve.Settings): Nat := Nat.max (settin
 --| functions, not abilities of the loop's own, so that no handler of the
 --| loop's is ever round a service's code: whatever a route handler
 --| performs reaches the service's own handler.
+--|
+--| `unread` is told of each request that is answered without the service
+--| having seen it, before the answer is written: one the reader refuses, or
+--| that didn't arrive in time.
 type Http.Serve.Host (r: Effect.Effects) = {
   now: () → {r} Instant,
   elapsed: () → {r} Duration,
   pause: Duration → {r} (),
-  say: Text → {r} ()
+  say: Text → {r} (),
+  unread: Http.Refusal → {r} () := _ => ()
 }
 
 --| An error of `Net`'s in words, for a line or a failure.
@@ -223,11 +242,11 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
     (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (firstBy deadline: Nat) (stopBy: Option Nat)
     (continued: Bool) (reader: Http.Reader):
     {Net, Partial | r} () :=
+  let refuse: Option Nat → Http.Refusal → {Net, Partial | r} () := end refusal =>
+    host.unread refusal
+    Http.Serve.write host settings socket end Http.Method.Get refusal.toResponse
   let late: Option Nat → {Net, Partial | r} () := end =>
-    if reader.isIdle then ()
-    else
-      Http.Serve.write host settings socket end Http.Method.Get
-        (Http.Wire.no 408 "the request didn't arrive in time").toResponse
+    if reader.isIdle then () else refuse end (Http.Wire.no 408 "the request didn't arrive in time")
   -- `held` answers as `reader` would, and doesn't read again what has been read ([`Http.Reader.readingsAgree`]).
   let (reading, held) := reader.next
   match reading with
@@ -239,7 +258,7 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
           host.say "${outcome.response.status.code} ${Http.Serve.requestLine request}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
-    | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
+    | Refused refusal => refuse stopBy refusal
     | More =>
       let now := (host.elapsed ()).toMicros
       let share := Http.Serve.stopShare settings
@@ -338,10 +357,22 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| handler is still running when `stopTime` is up, the line that says so
 --| names its request by method and path ([`Http.Serve.requestLine`]), since
 --| a function has no routes to name it by.
+--|
+--| `unread` is told of the requests that are refused before `respond` is
+--| called ([`Http.serve`]). It may perform what `respond` may, so a service's log
+--| can take them: `(unread := refusal => Log.log "${refusal.status.code}
+--| ${refusal.reason}")`.
 def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
-    (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
+    (reach: Net.Interface := Net.Interface.Loopback)
+    (settings: Http.Serve.Settings := {}) (unread: Http.Refusal → {Fail, IO | e} () := _ => ()):
     {IO, Fail, Partial | e} () :=
-  Http.serveNaming Http.Serve.requestLine port respond reach settings
+  Http.serveNaming Http.Serve.requestLine port respond reach settings (unread := unread)
+
+--| `unread` with a failure of its own ignored: the caller is answered
+--| whatever becomes of the note.
+def Http.Serve.heard (unread: Http.Refusal → {Fail | e} ()) (refusal: Http.Refusal): {e} () :=
+  let _ := Fail.toResult (() => unread refusal)
+  ()
 
 --| What a scripted run of a service left behind ([`Http.Test.scripted`]):
 --| the lines the server said, how it ended (`Ok` once the callers ran
@@ -364,15 +395,18 @@ def Http.Test.Served.statuses (served: Http.Test.Served): List Text :=
 --| [`Http.serveWith`] for a test: the same loop, on the test's clock, its
 --| lines kept instead of printed. It is run inside [`Http.Test.scripted`],
 --| with the handlers `main` puts round `Http.serveWith` put round it.
-def Http.Test.serve
-    (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (settings: Http.Serve.Settings := {}):
+--| Where the service's `unread` prints, a test's does `Emit.emit`, which
+--| adds to the same lines.
+def Http.Test.serve (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
+    (settings: Http.Serve.Settings := {}) (unread: Http.Refusal → {Emit Text, Fail | e} () := _ => ()):
     {Net, Clock, Emit Text, Fail, Partial | e} () :=
   Http.serveOver
     {
       now = () => Clock.now (),
       elapsed = () => Clock.elapsed (),
       pause = duration => Clock.pause duration,
-      say = line => Emit.emit line
+      say = line => Emit.emit line,
+      unread = Http.Serve.heard unread
     }
     Net.Interface.Loopback
     8080
@@ -422,10 +456,10 @@ def Http.Serve.doing (name: Text): Host.Wire := Host.Wire.Words name.showingDire
 --| client's only as [`Http.Serve.requestLine`] encodes them: a client's text
 --| as it came could forge a line. A direction mark in the
 --| name is written out all the same ([`Http.Serve.doing`]). The host keeps
---| the name while the handler runs.
+--| the name while the handler runs. `unread` is [`Http.serve`]'s.
 def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
-    (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
-    (reach: Net.Interface) (settings: Http.Serve.Settings):
+    (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response) (reach: Net.Interface)
+    (settings: Http.Serve.Settings) (unread: Http.Refusal → {Fail, IO | e} () := _ => ()):
     {IO, Fail, Partial | e} () :=
   Net.stopCleanly settings.stopTime
   Net.listenOnly (() =>
@@ -434,7 +468,8 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
         now = () => Clock.real (() => Clock.now ()),
         elapsed = () => Clock.real (() => Clock.elapsed ()),
         pause = duration => Clock.real (() => Clock.pause duration),
-        say = line => IO.print line
+        say = line => IO.print line,
+        unread = Http.Serve.heard unread
       }
       reach
       port
@@ -467,9 +502,14 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
 --| or SIGQUIT; a second one ends the program at once), once the request
 --| in hand is answered ([`Http.serveWith`]).
+--|
+--| `unread` is told of the requests refused before any route is looked at,
+--| for a log (this file's notes, "What the service never sees"). Unlike a
+--| route's handler, it may print.
 def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
     [auto reachable: Http.Routes.hidden routes = []]
-    (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
+    (reach: Net.Interface := Net.Interface.Loopback)
+    (settings: Http.Serve.Settings := {}) (unread: Http.Refusal → {Fail, IO | e} () := _ => ()):
     {IO, Fail, Partial | e} () :=
   Http.serveNaming
     (request => (Http.Routes.lineFor routes request).getOrElse "a request no route takes")
@@ -477,6 +517,7 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
     (Http.Routes.respondUnchecked routes)
     reach
     settings
+    (unread := unread)
 
 -- Tests, against scripted callers: no network.
 
@@ -784,6 +825,30 @@ test "Http.serve: a caller who asks first and is refused by the head alone isn't
   Http.Tests.Serve.statuses run
     == ["HTTP/1.1 413 Content Too Large", "HTTP/1.1 400 Bad Request", "HTTP/1.1 417 Expectation Failed",
       "HTTP/1.1 200 OK"]
+test "Http.serve: unread is told of each request that respond never saw, with nothing of the caller's in it, and no other" :=
+  let calls: List (List Net.Step) := [
+    [Net.Step.Says "POST /a?token=s3cret HTTP/1.1\r\nHost: a\r\nContent-Length: 9999999\r\n\r\n".utf8],
+    [Net.Step.Says "POST /a?token=s3cret HTTP/1.1\r\nHost: a\r\nExpect: s3cret\r\n\r\n".utf8],
+    [Net.Step.Says "s3cret\r\n\r\n".utf8],
+    [Net.Step.Says "GET /s3cret".utf8],
+    [Net.Step.Says Http.Tests.Serve.hello.utf8],
+    [Net.Step.Says "GET /nowhere HTTP/1.1\r\nHost: a\r\n\r\n".utf8],
+    [],
+    [Net.Step.Says "GET /hel".utf8, Net.Step.HangsUp]
+  ]
+  let noting := Http.Test.scripted calls (() =>
+    Http.Test.serve Http.Tests.Serve.respond
+      (unread := refusal => Emit.emit "${refusal.status.code} ${refusal.reason}"))
+  let failing := Http.Test.scripted calls (() =>
+    Http.Test.serve Http.Tests.Serve.respond (unread := refusal => Fail.fail refusal.reason))
+  let quiet := Http.Test.scripted calls (() => Http.Test.serve Http.Tests.Serve.respond)
+  noting.lines
+    == ["listening on 127.0.0.1:8080", "413 the body is over 1048576 bytes", "417 the only Expect met is 100-continue",
+      "400 the request line is a method, a target and a version, one space between",
+      "408 the request didn't arrive in time", "stopped"]
+    ∧ quiet.lines == ["listening on 127.0.0.1:8080", "stopped"]
+    ∧ (failing.lines, failing.ended) == (quiet.lines, Ok ())
+    ∧ [noting.statuses, failing.statuses] == [quiet.statuses, quiet.statuses]
 test "Http.serve: told to go on, a caller who sends nothing gets a 408, and one that can't be told is closed" :=
   let asks :=
     [Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 6\r\n\r\n".utf8]
