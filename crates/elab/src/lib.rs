@@ -136,6 +136,7 @@ mod cases_failed;
 mod facts;
 mod failed_part;
 pub mod false_part;
+mod further;
 mod numbers;
 mod omega;
 mod omega_search;
@@ -2209,10 +2210,31 @@ impl Elaborator {
     }
 
     fn infer_expr_glued(&mut self, expr: &Expr, usage: ExprUse) -> Result<(Term, Value)> {
-        self.clear_metas();
         self.session.standalone_inputs += 1;
         let key = format!("<input {}>", self.session.standalone_inputs);
-        *self.decl.owner.borrow_mut() = vec![key.clone()];
+        let term = self.stated_further(|e| e.input_term(expr, &key))?;
+        self.clear_metas();
+        // A `?` typed in is never shown as a goal; and nothing unfinished
+        // runs, except what relies only on goals standing for data, which
+        // runs until it reaches one (D3777).
+        self.clear_goals();
+        let unfinished = match usage {
+            ExprUse::TypeOnly => false,
+            ExprUse::Evaluate => self.mentions_unfinished_beyond_goals(&term, true),
+            ExprUse::Run => self.mentions_unfinished_beyond_holes(&term),
+        };
+        if unfinished {
+            return Err(goals::uses_unfinished(Some(expr.span())));
+        }
+        kernel::without_glue(&self.ev(), || {
+            kernel::infer_closed(&self.ev(), &term, expr.span())
+        })
+    }
+
+    /// The expression typed in, elaborated and finished under `key`.
+    fn input_term(&mut self, expr: &Expr, key: &str) -> Result<Term> {
+        self.clear_metas();
+        *self.decl.owner.borrow_mut() = vec![key.to_string()];
         self.attempt.local_keys.borrow_mut().clear();
         let elaborated = (|| -> Result<(Term, Term)> {
             let mut cx = Ctx::new(self, expr.span());
@@ -2230,25 +2252,10 @@ impl Elaborator {
         // REPL can take a mark (a declaration) after it.
         let (term, ty) = elaborated.inspect_err(|_| self.clear_metas())?;
         // A `match` typed in is lifted to a helper, as in a definition.
-        self.lift(&key, false)?;
+        self.lift(key, false)?;
         let term = self.finish(&term, 0)?;
         self.finish(&ty, 0)?;
-        self.clear_metas();
-        // A `?` typed in is never shown as a goal; and nothing unfinished
-        // runs, except what relies only on goals standing for data, which
-        // runs until it reaches one (D3777).
-        self.clear_goals();
-        let unfinished = match usage {
-            ExprUse::TypeOnly => false,
-            ExprUse::Evaluate => self.mentions_unfinished_beyond_goals(&term, true),
-            ExprUse::Run => self.mentions_unfinished_beyond_holes(&term),
-        };
-        if unfinished {
-            return Err(goals::uses_unfinished(Some(expr.span())));
-        }
-        kernel::without_glue(&self.ev(), || {
-            kernel::infer_closed(&self.ev(), &term, expr.span())
-        })
+        Ok(term)
     }
 
     pub fn eval(&self, term: &Term) -> std::result::Result<Value, stitchwort_core::ResourceError> {
@@ -3466,7 +3473,7 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.data_header(decl) {
+            match self.stated_further(|e| e.data_header(decl)) {
                 Ok((params, indices, sort)) => {
                     headers.push((params, sort));
                     member_indices.push(indices);
@@ -3545,7 +3552,7 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.data_ctors(decl, *d, &group_interfaces) {
+            match self.stated_further(|e| e.data_ctors(decl, *d, &group_interfaces)) {
                 Ok(ctors) => defined.push((*d, ctors)),
                 Err(d) => out.push((item, d)),
             }
@@ -4305,10 +4312,12 @@ impl Elaborator {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
-            e.rows_joined(|e| {
-                e.propositions_retried(|e| {
-                    e.variables_retried(|e| {
-                        e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+            e.checked_further(|e| {
+                e.rows_joined(|e| {
+                    e.propositions_retried(|e| {
+                        e.variables_retried(|e| {
+                            e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                        })
                     })
                 })
             })
@@ -5702,10 +5711,21 @@ impl Elaborator {
         Ok(true)
     }
 
+    /// [`Self::signature_type_once`], checked further if it fails.
+    fn signature_type(
+        &mut self,
+        ty: &Expr,
+        instance: bool,
+        span: Span,
+        key: &str,
+    ) -> Result<(Term, Vec<String>)> {
+        self.stated_further(|e| e.signature_type_once(ty, instance, span, key))
+    }
+
     /// A definition's signature `ty`, elaborated and finished, with its
     /// implicitly bound variables in front, and the notes the kernel's
     /// errors about it should carry.
-    fn signature_type(
+    fn signature_type_once(
         &mut self,
         ty: &Expr,
         instance: bool,

@@ -1027,6 +1027,15 @@ it. When a lemma's middle point is in no fact
 (transitivity through a value nobody named), give the argument: `lessTrans x y
 z`.
 
+**In a case, an `else` or with a rule about a record.** Where a definition
+(or a type's declaration) doesn't check and a `byFacts` in it failed, it is
+checked once more with a further search, which also uses the equation of the case (`p n = False` under `cases then`), reads `¬(e =
+True)` as `e = False`, and lets the premises of a rule settle an unknown its
+first premise or its conclusion says too little of (`fine new.book`). So
+`byFacts` closes these with no lemma named, at the price of a second check of
+the definition each time. In a slow one, give the fact: `byFacts
+[Bool.falseOfNotTrue (p n) h]`, or the rule applied, `rule _ done`.
+
 **Keeping the term.** `check --expand-facts` writes each `byFacts` back as
 the term it found, in the form you would write (`imp h.left`, `step 1 (step 0
 base)`). Keep `byFacts` where the written term is noise that breaks when a

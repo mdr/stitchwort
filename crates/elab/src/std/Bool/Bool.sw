@@ -60,6 +60,11 @@ theorem Bool.falseOfNotTrue ∀ (x: Bool) (h: x ≠ True): x = False := match x 
 
 theorem Bool.falseOfNotTrueExample: Nat.leq 3 2 = False := Bool.falseOfNotTrue (Nat.leq 3 2) Bool.falseNotTrue
 
+--| A `Bool` that isn't `False` is `True`: [`Bool.falseOfNotTrue`] the other way round.
+theorem Bool.trueOfNotFalse ∀ (x: Bool) (h: x ≠ False): x = True := match x with
+  | True => byComputing
+  | False => (h byComputing).impossible
+
 theorem Bool.orElim ∀ [a b: Bool] [goal: Prop]
     (h: (a ∨ b) = True)
     (left: a = True → goal) (right: b = True → goal):

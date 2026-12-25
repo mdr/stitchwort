@@ -1,0 +1,238 @@
+//! What fails with a note left that a `byFacts` had more to go on is checked
+//! once more, with each `byFacts` that fails searching further
+//! (`Elaborator::checked_further`, `checked_further` in
+//! `STITCHWORT_RETRY_METRICS`; SW-8340). What checks never is, nor what fails
+//! once the proofs with those `byFacts`es in them were made another way.
+
+use stitchwort_core::Limits;
+use stitchwort_driver::driver::Session;
+
+use crate::diagnostics::error_codes;
+
+/// Stack for the thread the source is checked on, so that a debug build has
+/// room as a release build does.
+const STACK: usize = 64 << 20;
+
+/// Loads `source` in a fresh session on a thread of its own: its error
+/// codes, and what the further checks came to.
+fn load(source: &str) -> (Vec<&'static str>, Vec<String>) {
+    load_within(Limits::default().work, source)
+}
+
+/// [`load`], each declaration within `work` steps.
+fn load_within(work: u64, source: &str) -> (Vec<&'static str>, Vec<String>) {
+    let (errors, lines) = load_collecting(work, source);
+    let further = (lines.iter())
+        .filter_map(|l| l.strip_prefix("retry checked_further: "))
+        .map(str::to_string)
+        .collect();
+    (errors, further)
+}
+
+/// [`load_within`], with every line the metrics collected.
+fn load_collecting(work: u64, source: &str) -> (Vec<&'static str>, Vec<String>) {
+    let source = source.to_string();
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || {
+            let mut session = Session::for_stack(STACK);
+            session.elab.options.limits.work = work;
+            stitchwort_elab::metrics::start_collecting();
+            let loaded = session.load("test.sw", &source);
+            let lines = stitchwort_elab::metrics::finish_collecting();
+            let errors = loaded.err().unwrap_or_default();
+            (error_codes(&errors), lines)
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// `n ≤ 6` follows by `rule`, once `h` is read as `p n = False`, and from
+/// nothing else.
+const FACTS: &str = "(n: Nat) (p: Nat → Bool) (h: ¬(p n = True)) (rule: p n = False → n ≤ 6)";
+
+const OUT: &str = "type Out (n: Nat) = | A (k: Nat) (ok: n ≤ 6) | B (first: n ≤ 6 ∨ 6 < n)\n\n\
+    theorem same ∀ (n: Nat): (7 <= n) = (7 <= n) := byComputing\n\n";
+
+/// Its `byFacts` fails until the arms are checked again with the equation
+/// `n <= 6`.
+const ARMS: &str = "match 7 <= n with\n    | False => A 1 (byFacts)\n    \
+    | True => B (cases then (same n))";
+
+#[test]
+fn a_body_that_checks_is_checked_once() {
+    let (errors, further) = load(&format!(
+        "{OUT}def noted {FACTS}: Out n := {ARMS}\n\n\
+         theorem plain ∀ (a b: Prop) (h: a ∧ b): b := byFacts\n"
+    ));
+    assert_eq!((errors, further), (vec![], vec![]));
+}
+
+#[test]
+fn a_body_or_a_statement_that_fails_is_checked_once_more() {
+    let (errors, further) = load(&format!(
+        "theorem body ∀ {FACTS}: n ≤ 6 := byFacts\n\n\
+         def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         theorem statement ∀ {FACTS}: at n (byFacts) = n := byComputing\n"
+    ));
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
+}
+
+#[test]
+fn the_first_errors_are_reported_when_both_checks_fail() {
+    let (errors, further) = load(&format!(
+        "theorem both ∀ {FACTS}: n ≤ 5 ∧ n ≤ 6 := byFacts\n"
+    ));
+    assert_eq!(errors, ["E-FACTS"]);
+    assert_eq!(further, ["fired", "failed again"]);
+}
+
+/// The first check stops at the `byFacts`, which the second closes: the
+/// error is what else is wrong.
+#[test]
+fn an_error_the_second_check_gets_to_is_the_one_reported() {
+    let (errors, further) = load(&format!(
+        "theorem later ∀ {FACTS}: n ≤ 6 ∧ 1 = 2 :=\n  \
+         let small: n ≤ 6 := byFacts\n  (small, byComputing)\n"
+    ));
+    assert_eq!(errors, ["E-REFL"]);
+    assert_eq!(further, ["fired", "failed again"]);
+}
+
+/// The `byFacts` fails with more to go on before its arm has the equation,
+/// but what the theorem is refused for is the line after, and the proof
+/// before it was made.
+#[test]
+fn an_error_elsewhere_is_no_reason_to_search_further() {
+    let (errors, further) = load(&format!(
+        "{OUT}theorem noted ∀ {FACTS}: n ≤ 6 ∨ 6 < n :=\n  \
+         let out: n ≤ 6 ∨ 6 < n :=\n    match 7 <= n with\n      \
+         | False => Inl (byFacts)\n      | True => cases then (same n)\n  \
+         let wrong: 1 = 2 := byComputing\n  out\n"
+    ));
+    assert_eq!((errors, further), (vec!["E-REFL"], vec![]));
+}
+
+/// Data made another way than with a further search may be what is wrong, so
+/// it is made again; the error is still the first check's.
+#[test]
+fn an_error_after_data_made_without_is_a_reason_to() {
+    let (errors, further) = load(&format!(
+        "{OUT}def noted {FACTS}: Out n :=\n  let out: Out n := {ARMS}\n  \
+         let wrong: 1 = 2 := byComputing\n  out\n"
+    ));
+    assert_eq!(errors, ["E-REFL"]);
+    assert_eq!(further, ["fired", "failed again"]);
+}
+
+/// Each case is checked with the same `byFacts`: the one that needs a further
+/// search leaves its note, whichever comes first.
+#[test]
+fn a_note_outlasts_a_success_at_the_same_place() {
+    let (errors, further) = load(
+        "theorem before ∀ (n: Nat) (p: Nat → Bool) (q: Prop) (h: ¬(p n = True) ∨ q)\n    \
+         (one: q → n ≤ 6) (rule: p n = False → n ≤ 6): n ≤ 6 :=\n  cases h then byFacts\n\n\
+         theorem after ∀ (n: Nat) (p: Nat → Bool) (q: Prop) (h: q ∨ ¬(p n = True))\n    \
+         (one: q → n ≤ 6) (rule: p n = False → n ≤ 6): n ≤ 6 :=\n  cases h then byFacts\n",
+    );
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
+}
+
+/// Each part of a type's declaration: its header, and then its constructors.
+#[test]
+fn a_type_declaration_is_checked_once_more_too() {
+    let (errors, further) = load(&format!(
+        "def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         type Header {FACTS} (is: at n (byFacts) = n) = | Any\n\n\
+         type Field {FACTS} = {{ is: at n (byFacts) = n }}\n\n\
+         type Refused {FACTS} = {{ is: at n (byFacts) = n, no: at n (byFacts [n]) = 1 2 }}\n\n\
+         type Plain (n: Nat) (ok: n ≤ 6) = {{ is: at n (byFacts) = n }}\n"
+    ));
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(
+        further,
+        [
+            "fired",
+            "rescued",
+            "fired",
+            "rescued",
+            "fired",
+            "failed again"
+        ]
+    );
+}
+
+/// `count n` takes about 27 steps for each of `n`.
+const COUNT: &str = "def count: (n: Nat) → Nat\n  | Zero => 0\n  | Succ n => Succ (count n)\n\n";
+
+/// The first check stops at the `byFacts`, early, so the second isn't held to
+/// what the first cost: what follows takes 26 million steps, in the last also
+/// between two of them.
+#[test]
+fn what_follows_a_by_facts_that_closes_may_cost_any_amount() {
+    let (errors, further) = load(&format!(
+        "{COUNT}theorem costly ∀ {FACTS}: n ≤ 6 ∧ count 1000000 = 1000000 :=\n  \
+         let small: n ≤ 6 := byFacts\n  (small, byComputing)\n\n\
+         theorem arms ∀ {FACTS} (c: Bool): n ≤ 6 ∧ count 500000 = 500000 :=\n  \
+         match c with\n    \
+         | True =>\n      let small: n ≤ 6 := byFacts\n      (small, byComputing)\n    \
+         | False =>\n      let small: n ≤ 6 := byFacts\n      (small, byComputing)\n"
+    ));
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
+}
+
+/// The other part of the pair isn't left open in the second check
+/// (`failed_part.rs`): that would take a third to make the proof.
+#[test]
+fn a_pair_that_the_second_check_closes_is_not_checked_a_third_time() {
+    let (errors, further) = load(&format!(
+        "theorem pair ∀ {FACTS}: 1 = 1 ∧ n ≤ 6 := (byComputing, byFacts)\n"
+    ));
+    assert_eq!((errors, further.len()), (vec![], 2));
+    assert_eq!(further, ["fired", "rescued"]);
+}
+
+/// Where the steps run out after it closed, that is the error, not the
+/// `byFacts`.
+#[test]
+fn running_out_after_a_by_facts_that_closed_is_the_error() {
+    let (errors, further) = load_within(
+        5_000_000,
+        &format!(
+            "{COUNT}theorem costly ∀ {FACTS}: n ≤ 6 ∧ count 1000000 = 1000000 :=\n  \
+             let small: n ≤ 6 := byFacts\n  (small, byComputing)\n"
+        ),
+    );
+    assert_eq!(errors, ["E-RESOURCE"]);
+    assert_eq!(further, ["fired", "failed again"]);
+}
+
+/// In the first check each arm fails after some work, and isn't checked again
+/// where the `match` around it is (`known_arms.rs`, SW-8326); the second check
+/// still searches further in it.
+#[test]
+fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
+    let (errors, lines) = load_collecting(
+        Limits::default().work,
+        &format!(
+            "{COUNT}def Fine (n: Nat): Prop := n ≤ 6\n\n\
+             theorem nested ∀ {FACTS} (q r s: Nat → Bool): Fine n :=\n  \
+             match q n with\n    \
+             | False => byFacts\n    \
+             | True =>\n      match r n with\n        \
+             | False => byFacts\n        \
+             | True =>\n          match s n with\n            \
+             | False => byFacts\n            \
+             | True =>\n              let big: count 40000 = 40000 := byComputing\n              \
+             byFacts\n"
+        ),
+    );
+    assert_eq!(errors, [""; 0]);
+    let count = |line: &str| lines.iter().filter(|l| *l == line).count();
+    assert!(count("arm: known to fail") > 0, "{lines:#?}");
+    assert_eq!(count("retry checked_further: rescued"), 1);
+}
