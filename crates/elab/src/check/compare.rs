@@ -1057,6 +1057,9 @@ pub(super) fn compare_failed(
     if let Some(term) = decide_results(cx, &term, found, expected)? {
         return Ok(term);
     }
+    if equal_by_arguments(cx, found, expected)? {
+        return Ok(term);
+    }
     let site = crate::build::site(cx, found, expected)?;
     // The message shows the types as the failed comparison left them, as it
     // always has: repeat it, keeping what it solved before failing.
@@ -1076,6 +1079,57 @@ pub(super) fn compare_failed(
         crate::build::Site::Note(note) => d.with_note(note),
         crate::build::Site::Nothing => d,
     })
+}
+
+/// Whether `found` and `expected`, which nothing else makes equal, are equal
+/// because calls in them have equal arguments
+/// ([`crate::unify::unify_equal_arguments`]): a hypothesis about
+/// `(markDone id).apply shop`, for a law about `(table.set ?changes …).apply
+/// ?state`, where what `markDone` changes is known, so that its call
+/// computes on past where the law's stops at `?changes`, and the two
+/// unfoldings never meet (SW-8337).
+///
+/// Never a step of a body's first check, where a comparison that fails may
+/// be a signal: a search tries its next candidate, an `if` is checked again
+/// as a `match`. There it is only noted, with nothing solved, and the body,
+/// if it fails, is checked again with this on
+/// (`Elaborator::first_error_retried`). So what checks without it keeps its
+/// meaning, and what fails with it too keeps its error.
+///
+/// Equal arguments needn't be the only solution (`f ?x` against `f 5`,
+/// where `f` ignores its argument, is solved with 5): the one chosen is
+/// what the other side has written there. The calls are the same call then,
+/// whatever else would do, and where another part of the body needs another
+/// solution, the body is refused with its first error, as without this.
+///
+/// It has steps of its own ([`crate::omega::RECORDS_TRY`]), so that no
+/// declaration runs out of its limit for it, and little work on big
+/// numbers, which steps don't bound.
+#[inline(never)]
+fn equal_by_arguments(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let on = cx.e.decl.equal_arguments.get();
+    if !on && cx.e.decl.equal_arguments_wanted.get() {
+        return Ok(false);
+    }
+    let words = (cx.g().machine.budget).start_words(crate::unify::CHEAP_WORDS);
+    let tried = crate::omega::within_try(cx, crate::omega::RECORDS_TRY, |cx| {
+        if !crate::interfaces::has_unsolved(cx, found)?
+            && !crate::interfaces::has_unsolved(cx, expected)?
+        {
+            return Ok(None);
+        }
+        crate::undo::transaction(cx, |cx| {
+            let g = &cx.u_typed();
+            let same = crate::unify::unify_equal_arguments(g, cx.level(), found, expected)?;
+            if same && !on {
+                cx.e.decl.equal_arguments_wanted.set(true);
+            }
+            Ok((same && on).then_some(()))
+        })
+    });
+    // Out of these, it was out of its own steps, and `tried` is none.
+    let _ = cx.g().machine.budget.end_words(words);
+    Ok(tried.transpose()?.flatten().is_some())
 }
 
 /// Where a function returning `Bool` is expected, `term`, a function of the

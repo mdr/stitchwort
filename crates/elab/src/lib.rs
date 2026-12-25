@@ -4303,10 +4303,14 @@ impl Elaborator {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
-            e.rows_joined(|e| {
-                e.propositions_retried(|e| {
-                    e.variables_retried(|e| {
-                        e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+            // Outside the others, so that a body one of them saves is as it
+            // was (`check::equal_by_arguments`).
+            e.first_error_retried(retries::Site::EqualArguments, |e| {
+                e.rows_joined(|e| {
+                    e.first_error_retried(retries::Site::PropositionsBody, |e| {
+                        e.variables_retried(|e| {
+                            e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                        })
                     })
                 })
             })
@@ -4321,22 +4325,48 @@ impl Elaborator {
         result
     }
 
-    /// Runs `attempt`, the elaboration of a body; if it fails and a named
-    /// condition or an annotation in it was a proposition with literals or
-    /// dictionaries still to be settled (`if h: 1200 ≤ 30000 then …`), runs
-    /// it once more with those settled before the proof is used
-    /// ([`Self::settle_proposition`], SW-7790). A body that checks without
-    /// is the same term as before the rule. If both fail, the first error is
-    /// given (unless the second found false what the first couldn't
-    /// decide), with what the first attempt left for the messages; the goals
-    /// and the types noted for the editor are the second's, as in
-    /// [`Self::settle_retried`].
-    fn propositions_retried<T>(
+    /// Runs `attempt`, the elaboration of a body; if it fails and noted that
+    /// the rule of `site` might help, runs it once more with the rule on. A
+    /// body that checks without is the same term as before the rule. If both
+    /// fail, the first error is given, with what the first attempt left for
+    /// the messages; the goals and the types noted for the editor are the
+    /// second's, as in [`Self::settle_retried`]. The rules:
+    ///
+    /// - [`retries::Site::PropositionsBody`], where a named condition or an
+    ///   annotation was a proposition with literals or dictionaries still to
+    ///   be settled (`if h: 1200 ≤ 30000 then …`): they are settled before
+    ///   the proof is used ([`Self::settle_proposition`], SW-7790). The
+    ///   second error is given if it found false what the first couldn't
+    ///   decide.
+    /// - [`retries::Site::EqualArguments`], where a mismatch was of two
+    ///   calls that equal arguments make equal: they do
+    ///   (`check::equal_by_arguments`, SW-8337). Not after a failure that
+    ///   has a caller check the body in another way (a test's as a partial
+    ///   one, a definition's with its row total or its time functions made),
+    ///   which may accept it as it always has; nor after an unknown name,
+    ///   which no comparison mends.
+    fn first_error_retried<T>(
         &mut self,
+        site: retries::Site,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        let outer_on = self.decl.settle_propositions.replace(false);
-        let outer_waited = self.decl.proposition_waited.replace(false);
+        let propositions = site == retries::Site::PropositionsBody;
+        let rule = |e: &Self, on: bool, wanted: bool| {
+            let decl = &e.decl;
+            let (rule, noted) = if propositions {
+                (&decl.settle_propositions, &decl.proposition_waited)
+            } else {
+                (&decl.equal_arguments, &decl.equal_arguments_wanted)
+            };
+            (rule.replace(on), noted.replace(wanted))
+        };
+        let not_after = |e: &Self, d: &Diagnostic| {
+            !propositions
+                && (matches!(d.kind, Kind::Partial | Kind::Ability | Kind::UnknownName)
+                    || e.attempt.rigid_divergence.get()
+                    || !e.caches.cost_wanted.borrow().is_empty())
+        };
+        let (outer_on, outer_wanted) = rule(self, false, false);
         let warnings = self.unit.warnings.len();
         let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
         let branch_errors = self.attempt.branch_errors.borrow().len();
@@ -4345,13 +4375,17 @@ impl Elaborator {
             self.decl.stuck_on_goal.borrow().clone(),
         );
         let first = attempt(self);
-        let waited = self.decl.proposition_waited.replace(outer_waited);
+        let (_, wanted) = rule(self, outer_on, outer_wanted);
         let first_error = match first {
-            Err(e) if waited && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
-            first => {
-                self.decl.settle_propositions.set(outer_on);
-                return first;
+            Err(e)
+                if wanted
+                    && !undo::fatal(&e)
+                    && e.code != goals::UNFINISHED
+                    && !not_after(self, &e) =>
+            {
+                e
             }
+            first => return first,
         };
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
@@ -4366,19 +4400,30 @@ impl Elaborator {
             self.decl.failed_mentioned.replace(flags.0),
             self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
-        self.decl.settle_propositions.set(true);
-        let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
-        let again = attempt(self);
+        rule(self, true, false);
+        let fired = retries::fire(site, None, &first_error);
+        let again = if propositions {
+            attempt(self)
+        } else {
+            self.with_limits_afresh(&mut attempt)
+        };
         fired.outcome(&again);
-        self.decl.settle_propositions.set(outer_on);
-        self.decl.proposition_waited.set(outer_waited);
+        rule(self, outer_on, outer_wanted);
+        // With limits of its own, running out of them is only a failure.
+        let ends = |e: &Self, d: &Diagnostic| {
+            undo::fatal(d) && (propositions || e.kernel.machine.budget.exhausted().is_some())
+        };
         match again {
             // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
             // says more than that it couldn't be decided.
-            Err(again) if first_error.kind == Kind::StuckGoal && again.kind == Kind::FalseGoal => {
+            Err(again)
+                if propositions
+                    && first_error.kind == Kind::StuckGoal
+                    && again.kind == Kind::FalseGoal =>
+            {
                 Err(again)
             }
-            Err(again) if !undo::fatal(&again) && again.code != goals::UNFINISHED => {
+            Err(again) if !ends(self, &again) && again.code != goals::UNFINISHED => {
                 self.unit.warnings.truncate(warnings);
                 self.unit.warnings.extend(first_warnings);
                 let mut lambda = self.attempt.lambda_warnings.borrow_mut();
@@ -4544,6 +4589,20 @@ impl Elaborator {
         }
     }
 
+    /// `attempt`, a further one at a body, with the declaration's limits
+    /// afresh and not charged to it.
+    fn with_limits_afresh<T>(
+        &mut self,
+        attempt: &mut impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let limits = self.kernel.machine.budget.limits();
+        let saved = self.kernel.machine.budget.start_attempt(limits);
+        let result = attempt(self);
+        // What it passes on (the stack, a deadline) is the declaration's.
+        let _ = self.kernel.machine.budget.restore_attempt(saved);
+        result
+    }
+
     /// Before an attempt at the body of the declaration `key`: forgets the
     /// last attempt's unknowns, the helpers it declared that weren't kept,
     /// and what it noted for itself. `others` is how many bad branches'
@@ -4631,12 +4690,7 @@ impl Elaborator {
             e.decl.step_lines.borrow_mut().truncate(step_lines);
             (e.decl.preadmitted.borrow_mut().marks.refused).truncate(refused);
             e.start_body_attempt(key, others);
-            let limits = e.kernel.machine.budget.limits();
-            let saved = e.kernel.machine.budget.start_attempt(limits);
-            let result = attempt(e);
-            // What it passes on (the stack, a deadline) is the declaration's.
-            let _ = e.kernel.machine.budget.restore_attempt(saved);
-            result
+            e.with_limits_afresh(attempt)
         };
         let fired = retries::fire_unfailed(retries::Site::RowOrder, at);
         effects::trace_seeds(self, &seeds);

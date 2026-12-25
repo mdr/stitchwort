@@ -2068,7 +2068,7 @@ impl Elaborator {
     /// would leave a proof of it computed to `True = True`, which no longer
     /// says what `k` is to a function that takes `n ≤ k` (SW-7790).
     ///
-    /// Only in a body's second attempt ([`Elaborator::propositions_retried`]):
+    /// Only in a body's second attempt ([`Elaborator::first_error_retried`]):
     /// in the first, its literals may still take their type from where the
     /// proof is used (`if h: 3 ≤ 5 then f h`, with `f` on `Int`), and what is
     /// left to settle is noted, as a reason to try again.

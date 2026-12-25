@@ -126,12 +126,19 @@ pub(crate) struct Decl {
     /// Set while the literals and dictionaries of an `if h: p` or an
     /// annotation `(proof: p)` are settled before `h` is used
     /// (`Elaborator::settle_proposition`): in a body's second attempt
-    /// (`Elaborator::propositions_retried`), made when the first failed.
+    /// (`Elaborator::first_error_retried`), made when the first failed.
     pub(crate) settle_propositions: Cell<bool>,
     /// Whether such a proposition had something of its own left to settle,
     /// in the body attempt being elaborated, also in parts of it later
     /// undone.
     pub(crate) proposition_waited: Cell<bool>,
+    /// Set while a comparison that fails may be made by calls' arguments
+    /// (`check::equal_by_arguments`): in a body's second attempt
+    /// (`Elaborator::first_error_retried`), made when the first failed.
+    pub(crate) equal_arguments: Cell<bool>,
+    /// Whether a comparison that failed would have been made so, in the
+    /// body attempt being elaborated, also in parts of it later undone.
+    pub(crate) equal_arguments_wanted: Cell<bool>,
     /// Above zero while an application is elaborated again after its
     /// result type, compared with its expected type by the arguments of the
     /// two calls (the plain comparison having failed), was used first and
@@ -645,6 +652,8 @@ impl Decl {
             variable_plans,
             settle_propositions,
             proposition_waited,
+            equal_arguments,
+            equal_arguments_wanted,
             no_argument_propagation,
             no_holding,
             holes_by_arguments,
@@ -745,6 +754,8 @@ impl Decl {
             ("variable_plans", variable_plans.get() == 0),
             ("settle_propositions", !settle_propositions.get()),
             ("proposition_waited", !proposition_waited.get()),
+            ("equal_arguments", !equal_arguments.get()),
+            ("equal_arguments_wanted", !equal_arguments_wanted.get()),
             (
                 "no_argument_propagation",
                 no_argument_propagation.get() == 0,

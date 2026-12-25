@@ -35,7 +35,7 @@
 //!
 //! Only those two retries ask, since they repeat the whole body only for
 //! rules that seldom matter. The others (`local_retries`, `rows_joined`,
-//! `propositions_retried`, `rows_in_order`) run as they did, but for the
+//! `first_error_retried`, `rows_in_order`) run as they did, but for the
 //! passes they make inside one of these two. Not with code navigation on,
 //! which shows what the last attempt learnt about every part.
 

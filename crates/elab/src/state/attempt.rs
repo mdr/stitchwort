@@ -211,6 +211,8 @@ pub(crate) struct Attempt {
     /// `unify::arguments_over_scope`'s reading since
     /// `unify::unify_reading_arguments` began. Set by a guard there.
     pub(crate) read_an_argument: Cell<bool>,
+    /// While `unify::unify_equal_arguments` runs. Set by a guard.
+    pub(crate) equal_arguments: Cell<bool>,
     /// How many comparisons of two calls of one definition by their
     /// arguments (`unify::unify_step`'s first rule) are open around the
     /// current pair. Set by a guard.
@@ -346,6 +348,7 @@ impl Attempt {
             held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
+            equal_arguments: _,
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
@@ -412,6 +415,7 @@ impl Attempt {
             held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
+            equal_arguments: _,
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
@@ -496,6 +500,7 @@ impl Attempt {
             held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
+            equal_arguments: _,
             argument_checks: _,
             nested_runs: _,
             call_memo: _,
@@ -569,6 +574,7 @@ impl Attempt {
             held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
+            equal_arguments: _,
             argument_checks: _,
             nested_runs: _,
             call_memo: _,

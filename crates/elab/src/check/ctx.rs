@@ -405,7 +405,7 @@ impl<'e> Ctx<'e> {
     /// variable (`n ≤ 5`) the test stays, and with it the numbers (SW-7869).
     ///
     /// Only in a body's second attempt
-    /// (`Elaborator::propositions_retried`), so a `match` that checks with
+    /// (`Elaborator::first_error_retried`), so a `match` that checks with
     /// the equation keeps it.
     pub(crate) fn restate(&mut self, x: usize) -> Result<()> {
         let Some(s) = self.stated.iter().rev().find(|s| s.matched == x) else {

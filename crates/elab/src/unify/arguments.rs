@@ -33,6 +33,32 @@ pub(crate) fn unify_solving_arguments_at(
     unify_at(g, level, a, b, at)
 }
 
+/// [`unify_solving_arguments`], also for a call against one of another
+/// definition that unfolds to a call of the first, whatever the two compute
+/// to ([`one_step_apart`]). For a caller whose other comparisons have all
+/// failed, since a call can be equal to another without equal arguments.
+///
+/// Not if that solves an implicit whose type is an interface and which isn't
+/// `auto`: one that nothing else in the call fixes is reported, with the
+/// advice to declare it `[auto …]`.
+#[track_caller]
+pub(crate) fn unify_equal_arguments(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+) -> Result<bool> {
+    let _equal = ScopedCell::set(&g.attempt.equal_arguments, true);
+    let trail = g.store.meta_trail.borrow().len();
+    if !unify_solving_arguments(g, level, a, b)? {
+        return Ok(false);
+    }
+    let dictionaries: Vec<usize> = (solved_since(g, trail).iter().copied())
+        .filter(|m| g.store.meta_instance(*m).is_some())
+        .collect();
+    only_auto_arguments(g, &dictionaries)
+}
+
 /// Whether `a` and `b`, two calls of the same definition, are equal by
 /// their arguments, solving only unknowns that stand for whole arguments
 /// of either call (`?doc`, perhaps applied to the variables in scope), at

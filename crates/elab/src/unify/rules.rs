@@ -443,7 +443,7 @@ pub(super) fn plus_rule(
 
 /// Whether [`unify_abbreviation`] applies to `a` and `b`.
 pub(crate) fn abbreviation_meets(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<bool> {
-    Ok(meeting(g, a, b, true)?.is_some())
+    Ok(meeting(g, a, b, 1)?.is_some())
 }
 
 /// A sum stuck on an unknown, as [`plus_rule`] takes it apart.

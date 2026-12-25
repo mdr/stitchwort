@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-two sites do:
+//! last, came out in a form to improve. Twenty-three sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -13,7 +13,7 @@
 //! | `lambda_late` | a lambda argument after the application's expected type, after it failed in place |
 //! | `late_literals` | an application with its number-list literals checked last |
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
-//! | `propositions_body` | the whole body, with the literals of a named condition settled before its proof is used (`propositions_retried`) |
+//! | `propositions_body` | the whole body, with the literals of a named condition settled before its proof is used (`first_error_retried`) |
 //! | `settle_body` | the whole body, with no call's type arguments settled from its expected type (`settle_retried`) |
 //! | `local_retries` | the whole body again, after a helper or test fact was admitted (`local_retries`'s loop) |
 //! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
@@ -27,6 +27,7 @@
 //! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all (`rows_joined`, SW-8109, SW-7737) |
+//! | `equal_arguments` | the whole body, with two calls that differ only by an unknown one is stuck on made equal by their arguments (`first_error_retried`, `check::equal_by_arguments`, SW-8337) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -77,9 +78,10 @@ pub(crate) enum Site {
     MatchApart,
     RowOrder,
     RowsJoined,
+    EqualArguments,
 }
 
-const N: usize = 22;
+const N: usize = 23;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -104,6 +106,7 @@ const NAMES: [&str; N] = [
     "match_apart",
     "row_order",
     "rows_joined",
+    "equal_arguments",
 ];
 
 #[derive(Clone, Copy, Default)]

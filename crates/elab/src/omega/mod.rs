@@ -347,7 +347,7 @@ fn prove_reading_records(
 /// with, and a dozen records of a few disjunctions each multiply the
 /// searches. The library's proofs that need a record take at most 90,000
 /// steps each, for the whole declaration.
-const RECORDS_TRY: Limits = Limits {
+pub(crate) const RECORDS_TRY: Limits = Limits {
     work: 500_000,
     stack: 4 * 1024 * 1024,
     size: 100_000,

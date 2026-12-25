@@ -725,9 +725,16 @@ pub(super) fn same_field_records(
 /// meet or the arguments don't unify, and the caller compares the two as
 /// before. A call whose unknowns are deeper, `List.sum [?x, ..?xs]`, can
 /// take a step itself, so the unfoldings are compared as before: solving
-/// from arguments there can choose another solution than they would.
+/// from arguments there can choose another solution than they would. While
+/// [`unify_equal_arguments`] runs, also calls that compute to the same outer
+/// layer: `markDone id` against `table.set ?changes …`, both records.
 pub(super) fn one_step_apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
-    match meeting(g, a, b, false)? {
+    let alike = if g.attempt.equal_arguments.get() {
+        UNFOLD_STEPS
+    } else {
+        0
+    };
+    match meeting(g, a, b, alike)? {
         Some((_, spine, args)) => same_arguments(g, level, &spine, &args),
         None => Ok(false),
     }
@@ -735,15 +742,14 @@ pub(super) fn one_step_apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value
 
 /// Where [`one_step_apart`] finds `a` and `b` meet: the definition, the
 /// spine of the call with an unknown argument, and that of the other call
-/// unfolded to one of the same definition. `abbreviation`: also where the
-/// two compute to the same outer layer, if the other call is the
-/// definition with arguments filled in, one unfolding away
-/// ([`unify_abbreviation`]).
+/// unfolded to one of the same definition. Where the two compute to the same
+/// outer layer, only if that is at most `alike` unfoldings away: 1 for the
+/// definition with arguments filled in ([`unify_abbreviation`]).
 pub(super) fn meeting(
     g: &Unifier<'_>,
     a: &Value,
     b: &Value,
-    abbreviation: bool,
+    alike: usize,
 ) -> Result<Option<(DefId, Spine, Spine)>> {
     let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (a, b) else {
         return Ok(None);
@@ -759,10 +765,8 @@ pub(super) fn meeting(
     };
     let steps = if !same_outer_layer(&force(g, a.clone())?, &force(g, b.clone())?) {
         UNFOLD_STEPS
-    } else if abbreviation {
-        1
     } else {
-        return Ok(None);
+        alike
     };
     Ok(unfold_to(g, head, other, steps)?.map(|args| (head, spine.clone(), args)))
 }
@@ -809,7 +813,7 @@ pub(crate) fn unify_abbreviation(
     a: &Value,
     b: &Value,
 ) -> Result<Option<bool>> {
-    match meeting(g, a, b, true)? {
+    match meeting(g, a, b, 1)? {
         Some((_, spine, args)) => Ok(Some(same_arguments(g, level, &spine, &args)?)),
         None => Ok(None),
     }
