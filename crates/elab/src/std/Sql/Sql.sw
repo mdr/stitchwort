@@ -447,6 +447,14 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
 --| its collation's, which the model doesn't know, and the one order both
 --| sides can agree on is not the dictionary's. It is asked for by name,
 --| at the call: [`Sql.ByCodePoint`].
+--|
+--| An instance for a type of your own must give the order of the values as
+--| they are written in the column ([`Sql.Stored`]'s `write`), and nothing
+--| checks that it does. A `Severity` held as the texts `low`, `medium` and
+--| `high` can't be ranked from low to high: the database puts `high` first.
+--| Hold it as a number whose order is the one you mean. `stitchwort audit`
+--| names a program's own instances under the theorems that rest on them.
+@[audit.byWord]
 interface Sql.Ranked (a: Type) = { rank: a → (Nat, List Int) }
 
 instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, [n.toInt]) }
@@ -476,7 +484,9 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
 def Sql.codePoints (text: Text): List Int := text.toList.map (.toNat.toInt + 1) ++ [0]
 
 --| A type that is text in a database: `Text`, and an `Option` of it,
---| whose `None` is a null.
+--| whose `None` is a null. An instance for a type of your own must give the
+--| text as it is written in the column, which nothing checks.
+@[audit.byWord]
 interface Sql.Worded (a: Type) = { words: a → Option Text }
 
 instance Sql.Worded.text: Sql.Worded Text := { words = text => Some text }

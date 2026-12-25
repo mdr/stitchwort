@@ -183,9 +183,11 @@ type Sql.Reading (db: Type) (a: Type) = {
 --| It tells the model from a database, so a program that performs
 --| `Sql.ask` itself and looks at the answer can do one thing on the model,
 --| where theorems are proved, and another on a database. The library's
---| reads never show a program which it was.
+--| reads never show a program which it was. `stitchwort audit` names the
+--| definitions of a program that perform `Sql.ask`.
 -- Not an abstract type: its reader would then be sealed, and no proof about
 -- a handler would compute through a fetch (SW-8187).
+@[audit.byWord]
 type Sql.Answer (db: Type) =
   | Known (state: db) (way: Sql.Way)
   | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
