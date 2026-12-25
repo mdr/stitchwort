@@ -1,5 +1,5 @@
 {
-  "next": 8385,
+  "next": 8403,
   "tickets": [
     {
       "id": 47,
@@ -81174,7 +81174,7 @@
     {
       "id": 8189,
       "title": "Result has okInjective and no errInjective",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81184,7 +81184,7 @@
       "epic": "std-library",
       "body": "SW-8139 wrote Sql.Clash.ofRefused to get round it.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -81306,7 +81306,7 @@
     {
       "id": 8197,
       "title": "A task that refills a guide chapter's snippets from its examples",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81316,7 +81316,7 @@
       "epic": "docs-tutorials",
       "body": "Every guide lane writes a throwaway script for it. S/requote.py does the output quotations. From SW-8149.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -82029,7 +82029,7 @@
     {
       "id": 8239,
       "title": "A list of adds in one transaction: a version of Sql.Add.onModelEvery for several",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82037,9 +82037,9 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From the review of SW-8186: today it is the one-add step repeated.",
+      "body": "From the review of SW-8186: today it is the one-add step repeated.\n\nIn batch 63 (e7fd34ca73, 43209b50fd, 9188b90a65, 43cb4055c1 for the four). Open: Sql.Within covers a handler that ends with its transaction. The four byComputing proofs of addEachSaved could be carried by the table. Model result: Opus, worked, 36 min for four (est. 40).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -82323,7 +82323,7 @@
     {
       "id": 8256,
       "title": "A checklist of what a new lint or attribute must touch: registry, codes.txt, its page, two tables of docs/syntax.md, four snapshots that list every name",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82331,9 +82331,9 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-8228's friction.",
+      "body": "From SW-8228's friction.\n\nIn batch 63 (b8ddea5ccc; 34db81a8d5 for SW-8197, f9cdd26690 for the docs of SW-8359). Model result: Opus, worked, 9 min for three (est. 30).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -82913,7 +82913,7 @@
     {
       "id": 8290,
       "title": "Sql.Members.filterWithin (a filter after a weaker one) belongs in Std.List",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82923,7 +82923,7 @@
       "epic": "std-library",
       "body": "From SW-8231, std/Sql/JoinLaws.sw.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -84055,7 +84055,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8341. It seems to be read as a Bool test, though it looks like a statement; with an auto argument it is E-AUTO-STUCK, whose note doesn't explain it.\n\nReproduced (Opus, 25 Dec): ∈ in a condition is made as a Bool, so if, guard and && give a proof nothing, where docs/syntax.md says it is decided as any proposition is and its branches know it. The orchestrator's call: a bug; cure A: in a condition (if, guard, a side of && or ||) x ∈ c and x ∉ c are read as the decided proposition, as n <= 5 is. One rule, no second try. Hashes move for if x ∈ c, and proofs that split on such a test may need edits: a lane of its own that first counts them over std, examples, aoc and rogue. Adding E-FACTS to wants_test_fact was tried and rejected: it changes the term of an accepted program and mends neither lists nor &&.",
+      "body": "From SW-8341. It seems to be read as a Bool test, though it looks like a statement; with an auto argument it is E-AUTO-STUCK, whose note doesn't explain it.\n\nReproduced (Opus, 25 Dec): ∈ in a condition is made as a Bool, so if, guard and && give a proof nothing, where docs/syntax.md says it is decided as any proposition is and its branches know it. The orchestrator's call: a bug; cure A: in a condition (if, guard, a side of && or ||) x ∈ c and x ∉ c are read as the decided proposition, as n <= 5 is. One rule, no second try. Hashes move for if x ∈ c, and proofs that split on such a test may need edits: a lane of its own that first counts them over std, examples, aoc and rogue. Adding E-FACTS to wants_test_fact was tried and rejected: it changes the term of an accepted program and mends neither lists nor &&.\n\nNot merged on the night of 25 Dec: the third design (the if tests List.inRange, the branch's fact is the membership itself; the plain ifThenElse stays where the fact isn't used). Open: a test inside the element may double per level. Page, measurement and independent review are to be on the branch in the morning. Without the old fallback nothing fails in std, fmt, examples, aoc or rogue.\n\nOne form always (elimDec), built and pushed for the day. The 15 ways of using the fact pass; of 24 proofs about such a function one that passed is refused: x m s = Decidable.elim (Bool.decTrue (s.contains m)) … := byComputing for a list, now decided by its instance (with 'if s.contains m' on the right it passes). That narrows what is accepted, so it is Matt's before a merge. aoc, rogue and fmt must run again after SW-8391.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84125,7 +84125,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8326. Also: failed_arm_cost checks the Sql library at each load, 85 s under load; docs/testing.md names only half of what STITCHWORT_RETRY_METRICS=trace says.",
+      "body": "From SW-8326. Also: failed_arm_cost checks the Sql library at each load, 85 s under load; docs/testing.md names only half of what STITCHWORT_RETRY_METRICS=trace says.\n\nThe trace's lines are described in docs/testing.md (f9cdd26690, batch 63); the speed part remains.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84159,7 +84159,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8355's lane. a && b && use (…) works. With SW-8355: the same rule in the same place.",
+      "body": "From SW-8355's lane. a && b && use (…) works. With SW-8355: the same rule in the same place.\n\nWith SW-8355, on the same branch.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84217,7 +84217,7 @@
     {
       "id": 8365,
       "title": "docs/reviews/SW-8316 lacks its second migration, so the program doesn't check as saved",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84251,7 +84251,7 @@
     {
       "id": 8367,
       "title": "A bare if on a Bool condition (a < b ∨ b < a) does give its branches the fact when they need it: docs/syntax.md and L-IF-NAME-UNUSED.md say not, and the lint is too quiet on arithmetic [h] there",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84337,7 +84337,7 @@
     {
       "id": 8372,
       "title": "A case's path shows List.head (List.filter …) where the source has (courierById id).first.means way now: remember the call a split value came from",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84345,7 +84345,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8368. Needs the split finder or the evaluator to remember the outermost call. Also: decEq … .holds could print as ==, and the open part's ∧ True = True could go.",
+      "body": "From SW-8368. Needs the split finder or the evaluator to remember the outermost call. Also: decEq … .holds could print as ==, and the open part's ∧ True = True could go.\n\nHalf done at 63 min: lookup of the call as written works (497cc4e99f, WIP); it searched also for cases that fail on the way to a proof that passes, and lost match reify's advice. Resumed for the 06:40 batch.\n\nIn batch 63 (b61bf75cc8, 7d573c489f). The calls are looked for only on a declaration's final errors, with a budget aside; Sql/Steps.sw checked against batch 63: 5,122 lines of steps the same. No test guards that a passing proof never searches. Model result: Opus, worked, 63 + 43 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84401,7 +84401,7 @@
     {
       "id": 8376,
       "title": "An error known in seconds is held back for minutes while the check tries other ways: print it whole at the first 'still checking' note",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84409,7 +84409,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1. progress.rs has it already (current_error; a stop prints it).",
+      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1. progress.rs has it already (current_error; a stop prints it).\n\nIn batch 63 (c29ef87c69): the newcomer's error whole after 9 s, where the end came at 87 s. Shown once it has been known for 20M steps. Model result: Opus, worked, 57 min (est. 35).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84425,7 +84425,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1; the sum's if before the wrong match makes the difference.",
+      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1; the sum's if before the wrong match makes the difference.\n\nFirst cause merged (58b4600536, batch 63) after a second reader: 139 programs of theirs, 1,234 hashes, about 780 known arms checked again in a trial build: no verdict, text or hash differs. Left: where a solved type is large and nothing is skipped, up to 30% more steps (call waiting_autos before around); the test lacks an accepted program that skips (facts_self.sw in review-8377/p).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84449,7 +84449,7 @@
     {
       "id": 8379,
       "title": "Stockroom: a unique constraint over several columns by .withUniqueAll, one theorem that every table is in the list, and outcomeAt for handlers that don't read the clock",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84457,7 +84457,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 3, 4 and 5.",
+      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 3, 4 and 5.\n\nIn batch 63 (81efc79135, c3ed7c5767). Provisional spellings: .withUniqueAll (.item, .room) (more := [Sql.field .seat]), Schema.current.faults Tables.all, Sql.keepsWithClock. Model result: Opus, worked, 28 min for both (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84465,7 +84465,7 @@
     {
       "id": 8380,
       "title": "Chapters 14 and 15 after the fifth trial: two reads and a write between them, holes first when a check is slow, outcomeAt for all, history and foreign keys, Keyed earlier",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84473,7 +84473,7 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 1 to 4, small ones and 'What went well'.",
+      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 1 to 4, small ones and 'What went well'.\n\nIn batch 63 (81efc79135, c3ed7c5767). Provisional spellings: .withUniqueAll (.item, .room) (more := [Sql.field .seat]), Schema.current.faults Tables.all, Sql.keepsWithClock. Model result: Opus, worked, 28 min for both (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84481,7 +84481,7 @@
     {
       "id": 8381,
       "title": "Small messages: an import that doesn't parse gives a dozen unknown names; rewrite takes a record's comma; cases of an expression; setKeyed with a number written out",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84538,6 +84538,294 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Older than SW-8364, found by its review: programs 42, 43 and 45 on lane/SW-8363-review.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8385,
+      "title": "Work done aside for a message still counts in the steps --timings reports",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8372: Budget::aside protects a proof's budget, but its steps are in --timings' figures, so a message computed on the way to a passing proof inflates them.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8386,
+      "title": "explain_computed_match hangs its advice on printed text: better wording can drop the note",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8372. The advice (match reify, the label on the match) should depend on the term, not on '(match … with …)' being printed.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8387,
+      "title": "A set that breaks a constraint on several columns is Taken on the model and a 500 (23505) on PostgreSQL",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8379. Nothing is saved either way; documented at setThat, but .withUniqueAll makes it easy to meet. Sql.Table.setGuards should ask first for these constraints too.\n\nIn batch 63 (3cffd4ad38). Side by side with PostgreSQL 18.7: 4,000 generated writes on each of two databases, no difference (58 of 400 with the old guards). Also: a 23505 on any table of the schema after such a question is now a conflict, run again. Model result: Opus, worked, 23 min (est. 45).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8388,
+      "title": "A proof by computing over 'if h: m ∈ a ..< N' builds the whole range: 26 s for a million",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Measured by Overmind in SW-8355: N = 1,000 0.28 s; 10,000 0.51; 100,000 2.7; 1,000,000 26.5 s (about 26 µs an element). SW-8355's design tests List.inRange and converts the fact by List.inRangeIff, which would mend the named form too.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8389,
+      "title": "One rule for every if: the fact's form (elimDec) only where a branch uses the fact, for n <= 5 as for a membership",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8355. Today if n <= 5 always makes elimDec, which has the test in its proposition too. On SW-8355's branch a membership makes it only where the fact is used. Decide together with SW-8355, after its page says whether proofs about a function notice the form (cases, rewrite, byComputing, the same if in a statement), and what asking costs in a long else-if chain. It moves many hashes; that is no argument against it.\n\nAnswered by SW-8355's experiment, the other way round: a proof elsewhere does notice the form (def x m s := if m ∈ s then 1 else 2; theorem (h: x m s = 7): (if m ∈ s then 1 else 2) = 7 := rewrite h is refused where the form depends on use; 2 of 25 proofs). So one form always, elimDec, for every decided if. Nothing to build here.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8390,
+      "title": "A compiler run with an older or newer --std-dir says 'arithmetic made a proof that doesn't check … a bug in the compiler': say that library and compiler are of different versions",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Seen in two lanes on 25 Dec, reproduced: batch 62's compiler with batch 61's library (Std.Nat.moreOfCompare isn't available). omega/library.rs Lib::new and ring.rs:972 use internal(). A missing library name is a mismatch, not a wrong proof (Kind::WrongProof is fatal and never a 'no'). Perhaps told once for the whole library, as the registry does for known declarations.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8391,
+      "title": "A test inside a test costs twice per level: if n <= 5 and if h: x ∈ s run their test again in the proposition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Measured in SW-8355 (steps, a test inside the element, 1 to 5 levels): if n <= 5 today 3.4k 6.2k 11k 21k 40k; plain if x ∈ s today 16k 31k 47k 62k 77k, and with SW-8355 31k 92k 214k 458k 947k. Proposed by Overmind's lane: a core function that takes the test once, (t: Bool) (yes: t = True → a) (no: ¬(t = True) → a), unfolding to Decidable.elim (Bool.decTrue t) yes no; about 20 places in the compiler look for Decidable.elim. Comes before SW-8355's merge. Touches how every if is evaluated: a review, and Matt is told first, since performance work is closed until he asks (this one is for SW-8355's sake).\n\nFrom SW-8355's lane: the function that takes the test once and Decidable.elim (Bool.decTrue t) convert by unfolding alone, on variables, and rewrite goes both ways. Steps for 1 to 4 levels of a test inside a test: 16k 32k 48k 63k, today's cost for a plain membership, no doubling. So no statement about an if should break.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8392,
+      "title": "A long chain of else if x ∈ s checks worse than linearly: 10, 40, 160 tests take 32 ms, 561 ms, 10 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Measured by Overmind in SW-8355, before that change.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8393,
+      "title": "Two sessions racing for one key through the real handler, Sql.overPostgres: the retry rule is only tested by scripted exchanges",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8387: agreement.sw runs a write's steps with a runner of its own.\n\nIn batch 63 (40c7225ef9): task test:postgres-race. 3,300 rounds of four sessions, 4,136 conflicts and 2,162 refusals for a row not seen, no failure and no round without an order. Controls found: no re-run of 23505 (83 failures), the rule before SW-8387 (40), no transaction (24 rounds). Not covered: busy, foreign keys, a lost connection. Model result: Opus, worked, 24 min (est. 60).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8394,
+      "title": "E-ARITHMETIC-INTERNAL seen five times on Overmind while two processes of one compiler shared a cache folder; not reproduced since",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "25 Dec, 04:49 to 04:51 (Overmind's clock), SW-8363's lane: compiler and library of batch-63, same commit, two small Sql files; the error's label wasn't kept. Clean afterwards, on that cache and on a fresh one. Not the older-library case (SW-8390). Suspect: one process's sweep deleting an entry the other has found and not yet read (check_cache.rs sweep/own_names; writes themselves are atomic). Overmind is trying three checks at once.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8395,
+      "title": "The editor shows an error held back while a declaration is tried in other ways, as provisional",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8376: check prints it after a few seconds (progress::Held). In the language server: send Held::Found from the sink to the checker thread's sender with the document's version, merge it into the published list as provisional, drop it when the real answers come or the text is edited.\n\nf014887584 on lane/SW-8395, read, for batch 64: the editor shows the held-back error as a warning marked provisional, 38 s where the answer comes at 81. Two older faults fixed on the way, without a test each: a note naming another workspace's file, and noted errors kept for as long as the server ran. Batch 64's checks: the two new held tests, an_include_goes_to_its_file_and_is_a_link, a few faults:: by name, wasm. Model result: Opus, worked, 26 min (est. 40).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8396,
+      "title": "A handler proved directly with cases still shows List.head (List.filter …) in the way to a case",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8372 (examples/reject/sql-only-reads-writes.sw): the read is inside {Sql} code, so the call exists only once the handler has supplied way and state; the search meets them as unknowns. Probably needs the evaluator to record which call a stuck value came from as it runs the handler.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8397,
+      "title": "E-REFL's 'computing the left side gives' and the kernel's refusal of a split could name calls as written, as cases does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8372: reword only a declaration's final errors (Elaborator::show_calls). For E-REFL, check first what keeping a context per error costs: auto makes many. For 'cases can't split' when the kernel refuses, the kept case is probably dropped when the failed helpers are forgotten; not traced.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8398,
+      "title": "Two texts behind the library: SW-8278's clash.sh and README describe a set before SW-8387, and Postgres.connect's doc doesn't say its connections are serializable",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8393. A second session's rows aren't seen within a transaction, which cost its author two runs.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8399,
+      "title": "@[json] and its field and tag attributes have no row in docs/syntax.md's Attributes table; no test notices a lint without a row or a code without a page",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8256. All 70 lints have a row and a page today; a small test in codes.rs could keep it so.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8400,
+      "title": "Read the guide's database chapters from start to end after tonight's additions",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Chapters on services and databases have had about ten separate additions in a night; the aim is that a newcomer gets through on the guide alone.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8401,
+      "title": "rewrite p at a, b then … inside a record says only expected , or }, but found then; outside brackets there is a good message",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8381.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8402,
+      "title": "docs/testing.md says 40 s for filling the server tests' library cache: under load it takes over 10 minutes, longer than the tests' own limit",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8381 on Overmind: two server tests ran into the 600 s limit.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
