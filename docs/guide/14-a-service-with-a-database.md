@@ -222,8 +222,49 @@ def uncharged: Sql.Query Shop Job :=
 | `Sql.atLeast x`, `Sql.atMost x` | `>= x`, `<= x` |
 | `Sql.lessThan x`, `Sql.moreThan x` | `< x`, `> x` |
 | `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
+| `Sql.isIn xs` | `in (…)`: the value is one of `xs` |
+| `Sql.contains part`, `Sql.startsWith part` | the text contains, or starts with, `part` |
+| `Sql.containsIgnoringCase part`, `Sql.startsWithIgnoringCase part`, `Sql.isIgnoringCase x` | the same, and `=`, ignoring case |
 
 One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on .owner).or ((Sql.is True).on .done))`.
+
+**Searching.** The examples from here to "Order" are of the workshop's address book, in [examples/workshop-search.sw](examples/workshop-search.sw):
+
+<!-- snippet: workshop-search.sw#search -->
+```stitchwort
+--| The customers whose name has `part` in it, in capitals or not.
+def named (part: Text): Sql.Ordered Book Customer Customer :=
+  Customers.table.all |> .where .name (Sql.containsIgnoringCase part) |> .orderBy .id
+```
+
+`named "JOSÉ"` finds `José Ñandú`. What is looked for means itself: a `%` or a `_` is only that character, and every name contains the empty text. Case is ignored in every script, one letter for one letter, so `STRASSE` doesn't find `Straße`. An accent counts: `jose` doesn't find `José`. It all means the same on every database, whatever its collation.
+
+A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of [Sql/Search.sw](../../crates/elab/src/std/Sql/Search.sw) says how to use an index.
+
+**The children of some rows.** Don't ask once for each customer. Ask once for the phones of them all, with `Sql.isIn`, and share them out:
+
+<!-- snippet: workshop-search.sw#children -->
+```stitchwort
+--| Each customer with their phones: one query for all the phones.
+def withPhones (customers: List Customer): {Sql Book, Fail} List (Customer, List Phone) :=
+  let phones := (Phones.table.all |> .where .customer (Sql.isIn (customers.map .id)) |> .orderBy .id).fetch
+  customers.map (customer => (customer, phones.filter (.customer == customer.id)))
+```
+
+However many customers there are, their numbers are sent as one value. With none, no phone is found.
+
+**When a test is missing**, write it: a `Sql.Test` is the SQL, given what is tested, and what it means for a value.
+
+<!-- snippet: workshop-search.sw#by-hand -->
+```stitchwort
+--| The text has more than `count` characters.
+def longerThan (count: Nat): Sql.Test Text := {
+  pieces = subject => [Raw "char_length(${subject}) > ", Hole (Whole count.toInt), Raw "::bigint"],
+  truth = text => Some (text.length > count)
+}
+```
+
+It goes where the others do: `.where .name (longerThan 5)`. Put a value in a `Hole`, never in the text. That the two halves say the same is your word: no test on the model can find a slip in the SQL, so try it on a database. For a column that may be null, `truth` gives `None` for a null. If the other tests leave few rows, it may be simpler to fetch them and use `.filter`.
 
 **Order.** Rows come in no particular order until you ask for one. `.orderBy .id` puts the smallest first. It takes a number, a truth value, a moment or a day. For anything else use `.ordered`:
 
