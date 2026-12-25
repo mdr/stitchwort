@@ -830,7 +830,10 @@ fn search_with(
             place,
             equation,
             goal,
-            Shape::Whole(&written),
+            match mode {
+                Mode::TooLarge => Shape::Opened(&written),
+                _ => Shape::Whole(&written),
+            },
             0,
             false,
             reading,

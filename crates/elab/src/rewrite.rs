@@ -2432,6 +2432,9 @@ fn replaced_by_match(cx: &Ctx, lhs: &Value, place: Place, error: Diagnostic) -> 
 #[derive(Clone, Copy)]
 enum Shape<'a> {
     Whole(&'a Term),
+    /// The whole of a goal too large to read back unfolded, with the calls
+    /// on the path to the left side opened ([`as_written::too_large_on_path`]).
+    Opened(&'a Term),
     Right {
         ty: &'a Term,
         left: &'a Term,
@@ -2731,7 +2734,7 @@ fn data_blocking_note(
     let lhs = reading.quote(cx, &equation.lhs)?;
     let changes = |a: &Term| crate::matching::occurs(&lhs, a);
     let targets: Vec<&Term> = match shape {
-        Shape::Whole(term) => vec![term],
+        Shape::Whole(term) | Shape::Opened(term) => vec![term],
         Shape::Right { ty, left, right } => vec![ty, left, right],
     };
     let found = crate::matching::ill_typed_argument(cx, targets, &changes, false)?;
@@ -2779,7 +2782,7 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Res
     }
     let carry = crate::carry::Carry::new(cx)?;
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     let with_calls = crate::carry::Carry::with_calls(cx)?;
@@ -2794,7 +2797,7 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Res
 fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
     let carry = crate::carry::Carry::new(cx)?;
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()))
@@ -2804,7 +2807,7 @@ fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
 /// ([`crate::carry::elim_helper`]).
 fn holds_if(cx: &Ctx, shape: Shape) -> bool {
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     crate::carry::elim_helper(&cx.g())
@@ -2827,7 +2830,7 @@ fn if_step_barred(cx: &Ctx) -> bool {
 /// Whether the terms `shape` keeps in the motive hold an unknown.
 fn has_unknowns(shape: Shape) -> bool {
     let terms = match shape {
-        Shape::Whole(term) => vec![term],
+        Shape::Whole(term) | Shape::Opened(term) => vec![term],
         Shape::Right { ty, left, right } => vec![ty, left, right],
     };
     terms
@@ -2908,7 +2911,7 @@ fn replace_occurrences_carrying(
     // The goal with the occurrences replaced by `x`, under `x _ =>`.
     let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
     let searched_term = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     let searched = replace_with(&g, searched_term, level, &moved, &|t, under| {
@@ -2947,7 +2950,7 @@ fn replace_occurrences_carrying(
         });
     }
     let body = match shape {
-        Shape::Whole(_) => searched,
+        Shape::Whole(_) | Shape::Opened(_) => searched,
         Shape::Right { ty, left, .. } => {
             let keep = |t: &Term| replace_with(&g, t, level, &moved, &|_, _| None);
             Term::Eq(
@@ -3032,7 +3035,9 @@ fn replace_occurrences_carrying(
     // `Nat.divFuel` step per `Succ` of the `+ 12345`, took 24 s).
     // Only when the new goal reads back the same either way: one that
     // computes further now would change what the body (and a later rule)
-    // is elaborated against, and so the hashes.
+    // is elaborated against, and so the hashes. A goal too large to read
+    // back takes the solutions without asking: no `rewrite` of it checked
+    // before it could be opened, so there is none to change.
     // The type of a hypothesis rewritten with an `if`'s branch kept holds the
     // proof the branch is given, made from the rule's own: `byComputing`
     // isn't one of `lhs = rhs`.
@@ -3044,8 +3049,9 @@ fn replace_occurrences_carrying(
     let mut next = goal_with(equation.rhs.clone())?;
     if open && found.conversions > 0 {
         let refreshed = goal_with(crate::interfaces::refresh(cx, &equation.rhs)?)?;
-        if same(&cx.quote_folded(&refreshed)?, &cx.quote_folded(&next)?)
-            && same(&cx.quote_unfolded(&refreshed)?, &cx.quote_unfolded(&next)?)
+        if matches!(shape, Shape::Opened(_))
+            || same(&cx.quote_folded(&refreshed)?, &cx.quote_folded(&next)?)
+                && same(&cx.quote_unfolded(&refreshed)?, &cx.quote_unfolded(&next)?)
         {
             next = refreshed;
         }
