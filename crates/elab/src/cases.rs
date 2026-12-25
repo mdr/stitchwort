@@ -209,6 +209,7 @@ use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::auto::Marks;
+use crate::case_path::CasePath;
 use crate::cases_failed::{self, Asked, Found};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::trace::case_phase;
@@ -290,13 +291,13 @@ enum Doing {
 struct OpenPart {
     /// The inner `cases`.
     span: Span,
-    goal: String,
+    goal: CasePath,
     /// [`unknown_predicate_note`].
     why: Option<String>,
     /// The inner one's splits on the way there.
-    path: Vec<String>,
+    path: CasePath,
     /// The outer one's case that `t` was tried in.
-    outer: Vec<String>,
+    outer: CasePath,
 }
 
 /// A case's context, kept to show its path once there are steps again.
@@ -304,10 +305,13 @@ struct KeptCase {
     env: Vec<Value>,
     types: Vec<Value>,
     names: Vec<Name>,
+    goal: Option<(usize, Rc<Term>)>,
 }
 
 /// One `cases`, while its cases are checked.
 pub(crate) struct Run {
+    /// The `cases` whose `t` this one is in, if any.
+    outer: Option<Rc<Run>>,
     /// `t`, for `cases then t`.
     body: Option<Box<Expr>>,
     /// The `cases` as written: the alternatives' bodies are `cases`s with
@@ -344,8 +348,8 @@ pub(crate) struct Run {
     /// type with a `Finite` instance: those variables, `x : T`, for the
     /// note pointing to `Finite.check`.
     over_finite: RefCell<Option<Vec<String>>>,
-    /// The first case still open when the budget ran out, as shown.
-    open_at: RefCell<Option<String>>,
+    /// The first case still open when the budget ran out.
+    open_at: RefCell<Option<CasePath>>,
     /// Facts added by taking equations apart, for their names.
     facts: Cell<usize>,
     /// The names of the facts [`take_apart`] added (and of their copies,
@@ -888,6 +892,7 @@ fn attempt_plain(
     let (out_of_cases, split_or) = (Cell::new(false), Cell::new(false));
     let wants = Wants::default();
     let before = crate::known_arms::taken(cx.e);
+    let lines = cx.e.decl.case_lines.borrow().len();
     let result = attempt_once(
         cx,
         &[],
@@ -918,7 +923,7 @@ fn attempt_plain(
         wants: (wants.closing.get(), wants.inside.get()),
     };
     if steps >= cases_failed::WORTH_KEEPING {
-        cases_failed::keep(cx, asked, expected, found.clone());
+        cases_failed::keep(cx, asked, expected, found.clone(), lines);
     }
     Ok(Err(Box::new(found)))
 }
@@ -940,6 +945,7 @@ fn attempt_once(
         (_, _, Last::Inside) => "last, inside computations",
     };
     let run = Rc::new(Run {
+        outer: cx.cases.clone(),
         thrifty,
         or_first,
         last,
@@ -1100,31 +1106,32 @@ fn steps_note(cx: &Ctx, run: &Run) -> String {
     };
     let path = match &*run.ran_out_at.borrow() {
         Some(kept) => {
-            let cx = Ctx::from_parts(
+            let mut cx = Ctx::from_parts(
                 cx.e,
                 kept.env.clone(),
                 kept.types.clone(),
                 kept.names.clone(),
                 run.span,
             );
+            cx.goal = kept.goal.clone();
             // Its names aren't in scope, which is how `path` tells the
             // latest copy of an equation.
             let levels: Vec<usize> = (0..cx.level())
                 .filter(|&l| is_equation(&cx, l) && !stale(&cx, l))
                 .collect();
-            crate::case_path::shown(&cx, &levels, &[])
+            CasePath::new(&cx, run.span, levels, &[], true)
         }
-        None => Vec::new(),
+        None => CasePath::default(),
     };
-    let case = match path.is_empty() {
-        true if last == Doing::Splitting => "at the first one".to_string(),
-        true => "before any split".to_string(),
-        false => format!("in the case {}", path.join(", ")),
-    };
-    format!(
-        "most of the steps went on {}; they ran out {there}, {case}",
+    let went = format!(
+        "most of the steps went on {}; they ran out {there}, ",
         shown(most)
-    )
+    );
+    match path.is_empty() {
+        true if last == Doing::Splitting => format!("{went}at the first one"),
+        true => format!("{went}before any split"),
+        false => path.said(cx.e, &format!("{went}in the case "), ""),
+    }
 }
 
 fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
@@ -1151,17 +1158,18 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
     if let Some(left) = &*left {
         d = d
             .with_label(left.span, "the open part is in this `cases`")
-            .with_note(format!("the open part: {}", left.goal));
+            .with_note(left.goal.said(cx.e, "the open part: ", ""));
         if let Some(why) = &left.why {
             d = d.with_note(why.clone());
         }
         if !left.path.is_empty() {
-            d = d.with_note(format!("it is in the case {}", left.path.join(", ")));
+            d = d.with_note(left.path.said(cx.e, "it is in the case ", ""));
         }
         if !left.outer.is_empty() {
-            d = d.with_note(format!(
-                "the term after `then` was being tried in the case {}",
-                left.outer.join(", ")
+            d = d.with_note(left.outer.said(
+                cx.e,
+                "the term after `then` was being tried in the case ",
+                "",
             ));
         }
         // Nothing `cases` does could prove it, so where the steps went and
@@ -1212,7 +1220,11 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
         );
     }
     if let Some(open) = &*run.open_at.borrow() {
-        d = d.with_note(format!("the first case still open: {open}"));
+        let before = "the first case still open: ";
+        d = d.with_note(match open.is_empty() {
+            true => format!("{before}the first, before any split"),
+            false => open.said(cx.e, before, ""),
+        });
     }
     if let Some(vars) = &*run.over_finite.borrow() {
         d = d.with_note(format!(
@@ -1249,7 +1261,9 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
 /// splits the proof names are made here too, after the first half has
 /// returned (SW-6809).
 fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
-    crate::trace::case_begins(&cx.g(), || path(cx, &[goal]));
+    crate::trace::case_begins(&cx.g(), || {
+        crate::case_path::shown(cx, &path_levels(cx), &[goal])
+    });
     let level = cx.level();
     let was = run.turn_to(cx, Doing::Reading);
     let result = match node_closers(cx, run, goal) {
@@ -1281,6 +1295,7 @@ fn note_ran_out(cx: &Ctx, run: &Run, level: usize) {
         env: cx.env[..level].to_vec(),
         types: cx.types[..level].to_vec(),
         names: cx.names[..level].to_vec(),
+        goal: cx.goal.clone(),
     });
 }
 
@@ -1560,7 +1575,7 @@ fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<
             if run.left_open.borrow().is_none()
                 && let Some(mut left) = run.left_by_term.take()
             {
-                left.outer = path(cx, &[]);
+                left.outer = path(cx, run.span, &[], true);
                 *run.left_open.borrow_mut() = Some(left);
             }
             Ok(Err(e))
@@ -2491,12 +2506,17 @@ const FACT: &str = "%fact";
 
 /// The splits made on the way to this case, oldest first, as shown
 /// ([`crate::case_path::shown`]): the latest copy of each. `beside`: what
-/// the message shows next to them.
-fn path(cx: &Ctx, beside: &[&Value]) -> Vec<String> {
-    let levels: Vec<usize> = (0..cx.level())
+/// the message shows next to them. `reported`: whether the message may be
+/// reported ([`CasePath`]).
+fn path(cx: &Ctx, span: Span, beside: &[&Value], reported: bool) -> CasePath {
+    CasePath::new(cx, span, path_levels(cx), beside, reported)
+}
+
+/// The levels of the equations of [`path`].
+fn path_levels(cx: &Ctx) -> Vec<usize> {
+    (0..cx.level())
         .filter(|&l| is_equation(cx, l) && cx.name_of_level(l).is_some())
-        .collect();
-    crate::case_path::shown(cx, &levels, beside)
+        .collect()
 }
 
 /// `cases`' failure where the kernel refuses, for the reason `e`, the type
@@ -2617,18 +2637,21 @@ fn open_case(
             .filter(|&l| !is_equation(cx, l) && cx.name_of_level(l).is_some())
             .map(|l| &cx.types[l]),
     );
-    let path = path(cx, &beside);
-    let case = if path.is_empty() {
-        String::new()
-    } else {
-        path.join(", ")
-    };
+    // The first open case is the one reported, and where this `cases` is in
+    // the `t` of another, only until that one has an open part to report.
+    let reported = run.open_part.borrow().is_none()
+        && (run.outer.as_ref()).is_none_or(|outer| outer.left_open.borrow().is_none());
+    let case = path(cx, run.span, &beside, reported);
     if let Some(e) = failed_body {
         let note = if case.is_empty() {
             "`cases` found nothing to split on, and this is what the term after `then` gave"
                 .to_string()
         } else {
-            format!("in the case {case}, this is what the term after `then` gave")
+            case.said(
+                cx.e,
+                "in the case ",
+                ", this is what the term after `then` gave",
+            )
         };
         return e.with_note(note);
     }
@@ -2661,7 +2684,11 @@ fn open_case(
     } else {
         Diagnostic::error(
             "E-CASES",
-            format!("`cases` couldn't close the case it reached by the splits {case}"),
+            case.said(
+                cx.e,
+                "`cases` couldn't close the case it reached by the splits ",
+                "",
+            ),
         )
         .with_label(run.span, "this `cases`")
     };
@@ -2710,10 +2737,10 @@ fn open_case(
     if run.open_part.borrow().is_none() {
         *run.open_part.borrow_mut() = Some(OpenPart {
             span: run.span,
-            goal: shown.clone(),
+            goal: CasePath::goal(cx, run.span, goal, shown.clone()),
             why: why.clone(),
-            path: self::path(cx, &[goal]),
-            outer: Vec::new(),
+            path: path(cx, run.span, &[goal], reported),
+            outer: CasePath::default(),
         });
     }
     d = d.with_note(format!("goal: {shown}"));
@@ -2866,9 +2893,28 @@ fn trivial(cx: &Ctx, ty: &Value) -> bool {
     }
 }
 
+/// `goal` without the sides of its `∧`s that are [`trivial`], for a message:
+/// `rule s`, not `rule s ∧ True = True`. As it is if every side is.
+pub(crate) fn without_trivial(cx: &Ctx, goal: &Value) -> Value {
+    let g = cx.g();
+    let mut left = goal.clone();
+    loop {
+        let sides = match force(&g, left.clone()) {
+            Ok(Value::Data(d, sides)) if g.env.registry().is_data(Builtin::And, d) => sides,
+            _ => return left,
+        };
+        let [a, b] = &sides[..] else { return left };
+        left = match (trivial(cx, a), trivial(cx, b)) {
+            (true, false) => b.clone(),
+            (false, true) => a.clone(),
+            _ => return left,
+        };
+    }
+}
+
 /// Whether a hypothesis of type `ty` is worth showing: a proposition, as
 /// far as can be told cheaply (an equation, or a type of proofs).
-fn is_fact(cx: &Ctx, ty: &Value) -> bool {
+pub(crate) fn is_fact(cx: &Ctx, ty: &Value) -> bool {
     match force(&cx.g(), ty.clone()) {
         Ok(Value::Eq(..)) => true,
         Ok(Value::Data(d, _)) => cx.g().data(d).sort() == Sort::Prop,
@@ -6130,12 +6176,7 @@ fn split_match(
             let ty = atom_type(cx, &cx.quote_folded(&atom.value)?, atom.d)?;
             *run.over_fallback.borrow_mut() = Some(format!("{shown} : {}", cx.show(&ty)));
         }
-        let path = path(cx, &[]);
-        *run.open_at.borrow_mut() = Some(if path.is_empty() {
-            "the first, before any split".to_string()
-        } else {
-            path.join(", ")
-        });
+        *run.open_at.borrow_mut() = Some(path(cx, run.span, &[], true));
         return Err(Diagnostic::cases_budget("over budget"));
     }
     // A decision's test, `d.holds`, is split as what it computes to: that
@@ -6597,12 +6638,7 @@ fn disjunction_match(
     run.cases.set(run.cases.get() + 1);
     if run.cases.get() > run.limit() {
         run.over.set(true);
-        let path = path(cx, &[]);
-        *run.open_at.borrow_mut() = Some(if path.is_empty() {
-            "the first, before any split".to_string()
-        } else {
-            path.join(", ")
-        });
+        *run.open_at.borrow_mut() = Some(path(cx, run.span, &[], true));
         return Err(Diagnostic::cases_budget("over budget"));
     }
     let ty = cx.types[level].clone();

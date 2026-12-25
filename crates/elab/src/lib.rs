@@ -161,6 +161,7 @@ mod rewind;
 mod rewrite;
 mod unfold_path;
 mod walk;
+mod written_call;
 pub use nested_match::matches_at_end;
 pub use rewrite::{Closer, ExpandedRule, Expansion, RuleSource, expand_call, expand_file};
 pub use walk::{
@@ -2332,6 +2333,7 @@ impl Elaborator {
         decl.local_helpers.retain(|(_, id, _)| live(id));
         decl.owner_helpers.get_mut().retain(live);
         decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.case_lines.get_mut().forget_from(defs);
         decl.stuck_on_goal.get_mut().retain(live);
         for contexts in decl.wanted_equation.get_mut().values_mut() {
             contexts.retain(|(context, _)| !context.mentions_from(defs));
@@ -4381,8 +4383,10 @@ impl Elaborator {
             self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settle_propositions.set(true);
+        let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
         let again = attempt(self);
+        drop(telling);
         fired.outcome(&again);
         self.decl.settle_propositions.set(outer_on);
         self.decl.proposition_waited.set(outer_waited);
@@ -4462,8 +4466,10 @@ impl Elaborator {
         self.decl.failed_mentioned.set(flags.0);
         *self.decl.stuck_on_goal.borrow_mut() = flags.1;
         self.decl.variable_propagation.set(false);
+        let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::VariablesBody, None, &first_error);
         let again = attempt(self);
+        drop(telling);
         fired.outcome(&again);
         self.failed_part_retried(outer_part);
         self.decl.variable_propagation.set(outer_on);
@@ -4539,8 +4545,10 @@ impl Elaborator {
             self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settling.set(false);
+        let telling = progress::retrying(self, &e);
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
         let again = attempt(self);
+        drop(telling);
         fired.outcome(&again);
         self.failed_part_retried(outer_part);
         self.decl.settling.set(outer_settling);
@@ -4715,6 +4723,7 @@ impl Elaborator {
             *e.decl.row_joins.borrow_mut() = joins;
             attempt(e)
         };
+        let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
         let mut second = again(self, row_joins::Joins::again());
         fired.outcome(&second);
@@ -4723,6 +4732,7 @@ impl Elaborator {
         if matches!(&second, Err(e) if e.kind == Kind::ItemsJoin) {
             second = again(self, row_joins::Joins::default());
         }
+        drop(telling);
         *self.decl.row_joins.borrow_mut() = outer;
         second
     }

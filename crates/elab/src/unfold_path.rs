@@ -129,7 +129,7 @@ pub(crate) fn retried<T>(
             snapshot.restore(cx);
             cx.written_goal = written;
             retrying();
-            let _noted = crate::progress::retrying(&e);
+            let _noted = crate::progress::retrying(cx.e, &e);
             let fired = crate::retries::fire(crate::retries::Site::UnfoldPath, None, &e);
             let result = without(|| once(cx));
             fired.outcome(&result);

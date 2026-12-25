@@ -2351,6 +2351,7 @@ impl Elaborator {
             files: vec![crate::module::FileInfo {
                 id: Some(file.id),
                 name: format!("std/{}", file.path),
+                unparsed_imports: Vec::new(),
             }],
             file: Some(0),
             ..ModuleState::default()

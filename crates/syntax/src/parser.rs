@@ -58,7 +58,7 @@ pub use entry::{
     parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
     parse_result_type_within, parse_tree,
 };
-pub(crate) use failed_names::{failed_names_in, failed_names_of};
+pub(crate) use failed_names::{failed_names_in, failed_names_of, imported_names_of};
 
 /// The parser's results box their error: with an unboxed `Diagnostic`,
 /// every `Result<()>` would be as large as a `Diagnostic`, and each level
@@ -407,6 +407,13 @@ struct Parser<'t> {
     /// `match`'s arms have, and the bracket depth its arms are at, for a note
     /// on an arm that belongs to a `match` in the body instead.
     arm_around: Option<(usize, i32)>,
+    /// The last `rewrite` that read more than one rule: its token, the last
+    /// comma between its rules, and the position after them
+    /// ([`Self::field_read_as_rule`]).
+    rules_read: Option<(usize, usize, usize)>,
+    /// The last `cases` with no `then` after its names: its token, and the
+    /// position after the names ([`Self::cases_of_expression`]).
+    cases_read: Option<(usize, usize)>,
 }
 
 /// What to write where an arm belongs to a `match` in the arm before it and

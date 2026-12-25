@@ -113,6 +113,14 @@ theorem Result.mapMap ∀ (f: a → b) (g: b → c) (r: Result a e):
 
 theorem Result.okInjective ∀ [x y: a] (h: (Ok x: Result a e) = Ok y): x = y := Eq.cong (.getOrElse x) h
 
+--| Two refusals that are equal have equal errors.
+theorem Result.errInjective ∀ [x y: e] (h: (Err x: Result a e) = Err y): x = y :=
+  Eq.cong
+    (match
+      | Ok _ => x
+      | Err error => error)
+    h
+
 --| If `flatMap f r` is `Ok v`, then `r` held some `u` with `f u = Ok v`.
 theorem Result.flatMapEqOk [goal: Prop]:
     ∀ (r: Result a e) (f: a → Result b e) (v: b) => Result.flatMap r f = Ok v

@@ -788,6 +788,7 @@ mod apply;
 mod checking;
 mod compare;
 mod ctx;
+pub(crate) use ctx::KeptCtx;
 mod infer;
 mod messages;
 mod transport;

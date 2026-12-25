@@ -2238,6 +2238,7 @@ impl Elaborator {
                 .map(|f| crate::module::FileInfo {
                     id: f.file,
                     name: f.name.to_string(),
+                    unparsed_imports: f.module.failed_imports.clone(),
                 })
                 .collect(),
             namespace: Some(ns.to_string()),

@@ -170,6 +170,63 @@ fn membership_and_negation_beside_subset_say_what_is_wrong() {
     }
 }
 
+/// The advice of the error for `def f: Nat := body`, by its last notes.
+fn body_notes(body: &str) -> Vec<String> {
+    let file = SourceMap::new().next_id();
+    let errors =
+        parse_module(file, &format!("def f: Nat := {body}\n")).expect_err("the body is refused");
+    errors[0].notes.clone()
+}
+
+/// A `rewrite` in a record's field reads the comma after it as one between
+/// its rules, and the advice brackets what was meant as the field.
+#[test]
+fn a_field_read_as_a_rewrites_rule_says_so() {
+    for (body, brackets) in [
+        ("{ a = rewrite p, b = 1 }", "`(rewrite p)`"),
+        ("{ a = rewrite p, <- q x, b = 1 }", "`(rewrite p, <- q x)`"),
+        ("{ r | a = x => rewrite p, b = 1 }", "`(rewrite p)`"),
+        ("{ a = rewrite p then rewrite q, b = 1 }", "`(rewrite q)`"),
+        ("{ a = rewrite p,\n    b = 1 }", "`(rewrite p)`"),
+    ] {
+        let message = body_error(body).1;
+        assert!(message.starts_with("`b` is read as another rule"), "{body}");
+        assert!(body_notes(body)[0].ends_with(brackets), "{body}");
+    }
+    // Not where no field was meant.
+    for body in ["rewrite p, b = 1", "{ a = (rewrite p, b = 1) }"] {
+        assert!(body_error(body).1.starts_with("expected "), "{body}");
+    }
+}
+
+/// `cases` takes names, and what is written after it when that is an
+/// expression is put in the advice.
+#[test]
+fn a_cases_of_an_expression_says_what_splits_one() {
+    for (body, written, named) in [
+        ("{ a = cases r.x == y then t }", "r.x == y", true),
+        ("cases r.x == y then t", "r.x == y", true),
+        ("cases x == y then t", "x == y", true),
+        ("cases f x then t", "f x", true),
+        ("cases (x == y) then t", "(x == y)", true),
+        ("cases z, r.x then t", "r.x", true),
+        ("cases r.x", "r.x", false),
+        ("cases r.x, y then t", "r.x", false),
+    ] {
+        assert!(body_error(body).1.starts_with("`cases` splits"), "{body}");
+        let notes = body_notes(body);
+        let arms = format!("`match same: {written} with`");
+        assert!(notes[0].starts_with(&arms), "{body}: {notes:?}");
+        let name = format!("`let value := {written}`");
+        assert_eq!(notes.len(), 1 + usize::from(named), "{body}: {notes:?}");
+        assert!(!named || notes[1].contains(&name), "{body}: {notes:?}");
+    }
+    // An error after a `cases` that has only names is as before.
+    for body in ["{ a = cases x ] }", "f (cases x, y z)", "(cases x"] {
+        assert!(body_error(body).1.starts_with("expected "), "{body}");
+    }
+}
+
 #[test]
 fn a_row_outside_a_result_type_says_it_is_read_as_a_record() {
     for row in [
