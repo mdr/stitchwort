@@ -315,7 +315,7 @@ def placed (customer: Text) (asked: List Asked): {Sql Shop, Fail, Throw Text} Na
 def Shop.Linked (shop: Shop): Prop := ∀ (line ∈ shop.lines) => ∃ (order ∈ shop.orders) => order.id = line.order
 ```
 
-The rule is that every line belongs to an order. `lineOf` is the row for one thing asked for, given the two numbers. Write it as a function of its own: the proof has to name the same row, and can then use the same name.
+The rule is that every line belongs to an order. `lineOf` is the row for one thing asked for, given the two numbers. Write it as a function of its own: the proof has to name the same row, and can then use the same name. If the two rows are not the same, the message says in which field they differ, and how.
 
 **What the loop saved.** This theorem is the same for every such loop. Put in your own table, its number's column, and the function that makes a row:
 

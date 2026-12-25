@@ -505,6 +505,10 @@ impl<'e> Ctx<'e> {
                 ),
             },
         };
+        let d = match crate::record_difference::note(self, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
         let d = match self.row_argument_note(expected, found) {
             Some(note) => d.with_note(note),

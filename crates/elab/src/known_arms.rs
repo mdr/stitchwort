@@ -122,6 +122,16 @@ pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) ->
     out
 }
 
+/// [`uncounted`], for a note worded with nothing but a look at the context.
+pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) -> T {
+    let before = e.kernel.machine.budget.total_work();
+    let out = f();
+    let own = e.kernel.machine.budget.total_work() - before;
+    let noted = &e.decl.known_arms.noted;
+    noted.set(noted.get().saturating_add(own));
+    out
+}
+
 /// The evaluation steps taken so far, those of the arms not checked again
 /// counted as if they had been. Whatever sets a limit by the steps something
 /// took reads this and not the budget's own count, or what checks with every
