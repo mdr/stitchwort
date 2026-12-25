@@ -1006,6 +1006,21 @@ its sides:
   again with those parameters made (`Checker::make_all`), so what it found before it still
   finds. That costs at most the inputs run until then, within the same time limit.
 
+**Hypotheses that a list has an element (SW-8424).** `job ∈ (after id).reading.means way shop`
+says what a read of all the rows found. A `job` made at random is almost never in the list that
+the read computes (the hypothesis held for 59 of 8,251 inputs, none of which made the statement
+false), so nothing was said, where `… .first … = Some job` gave its `job`. Such a hypothesis,
+`C x ∈ xs` with `xs` computed, now gives its parameters too (`element_derivation`): `xs` is run,
+and `x` taken from one of its elements by the same patterns. Which element is one more number
+made with each input, counted round the list, so that a counterexample that needs the second one
+is found, and is shrunk to the first where that will do. An input whose list is empty is one the
+hypothesis is false for.
+
+Only where `xs` names a definition: a parameter itself, or a field of one (`job ∈ shop.jobs`), is
+a list the search makes, whose elements it can make as well, and the fast runtime runs those.
+Also not where part of the list is known, `x ∈ a :: f xs`, which computes to `a = x ∨ …`, nor for
+a hypothesis inside another (`x ∈ xs ∧ p x`).
+
 ## Sources
 
 - **[I1]** L. C. Paulson, T. Nipkow, M. Wenzel, *From LCF to Isabelle/HOL*, Formal Aspects of
