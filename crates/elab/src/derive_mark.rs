@@ -19,11 +19,11 @@
 
 use std::rc::Rc;
 
-use crate::marks::{self, FieldKind, Held, Made, Mark, Marked, Member};
+use crate::marks::{self, FieldDefault, FieldKind, Fill, Held, Made, Mark, Marked, Member};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
-use stitchwort_syntax::ast::{self, Decl};
+use stitchwort_syntax::ast::{self, BinOp, Decl, Expr};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
@@ -31,6 +31,15 @@ use crate::check::Ctx;
 use crate::lint::MARK_UNUSED;
 use crate::module::{Status, failed_name};
 use crate::{Elaborator, Generated, Global, Result, interfaces};
+
+/// The most steps taken to compute whether a field's default is read back
+/// from its data. One that needs more is given to the reader as itself, which
+/// is right for any default.
+const DEFAULT_STEPS: u64 = 200_000;
+
+/// Each default's [`Fill`], by the type's place in its group, the constructor
+/// and the field.
+type Fills = Vec<Vec<Vec<Fill>>>;
 
 /// A placeholder of the module for the instance a mark asks for.
 pub(crate) struct Placeholder<'a> {
@@ -123,13 +132,14 @@ impl Elaborator {
     /// alone.
     fn marked_group(&mut self, group: &[(&Placeholder, DataId)]) -> Vec<(usize, Diagnostic)> {
         let types: Vec<DataId> = group.iter().map(|(_, d)| *d).collect();
-        let members: Vec<Member> = (group.iter())
+        let mut members: Vec<Member> = (group.iter())
             .map(|(p, d)| Member {
                 marked: &p.marked,
                 fields: self.field_kinds(*d, p.marked.mark, &types),
+                fills: Vec::new(),
             })
             .collect();
-        let generated = match marks::generate(&members) {
+        let mut generated = match marks::generate(&members) {
             Ok(generated) => generated,
             Err(errors) => return self.failed_marks(group, errors),
         };
@@ -151,7 +161,26 @@ impl Elaborator {
         self.flush_navigation();
         let nav = self.present.nav.take();
         let reader = generated.groups.len().saturating_sub(1);
-        for (n, definitions) in generated.groups.iter().enumerate() {
+        for n in 0..generated.groups.len() {
+            // The fields' descriptions are defined, which the defaults are
+            // tried with; nothing made from the answer is yet.
+            if n == generated.fields && !generated.defaults.is_empty() {
+                match self.default_fills(group, &generated.defaults) {
+                    Ok(None) => {}
+                    Ok(Some(fills)) => {
+                        for (member, fills) in members.iter_mut().zip(fills) {
+                            member.fills = fills;
+                        }
+                        generated = marks::generate(&members)
+                            .unwrap_or_else(|_| unreachable!("generated once already"));
+                    }
+                    Err((m, e)) => {
+                        errors.push((m, e));
+                        break;
+                    }
+                }
+            }
+            let definitions = &generated.groups[n];
             self.clear_metas();
             let checked: Vec<Generated> = (definitions.iter())
                 .map(|d| Generated {
@@ -199,6 +228,74 @@ impl Elaborator {
         self.clear_metas();
         self.present.nav = nav;
         found
+    }
+
+    /// How a reader is told each of `defaults`, by the type's place in
+    /// `group`, the constructor and the field; `None` if each by its data.
+    /// An error, which is running out of resources, is with its type's place.
+    fn default_fills(
+        &mut self,
+        group: &[(&Placeholder, DataId)],
+        defaults: &[FieldDefault],
+    ) -> std::result::Result<Option<Fills>, (usize, Diagnostic)> {
+        let mut fills: Fills = (group.iter())
+            .map(|(_, d)| {
+                (self.kernel.data(*d).ctors().iter())
+                    .map(|ctor| vec![Fill::Data; ctor.fields.len()])
+                    .collect()
+            })
+            .collect();
+        let mut any = false;
+        for default in defaults {
+            let (p, d) = &group[default.member];
+            self.unit.module.item = Some(p.index);
+            self.clear_metas();
+            let fill = self
+                .default_fill(*d, &p.marked, default)
+                .map_err(|e| (default.member, e))?;
+            any |= fill != Fill::Data;
+            fills[default.member][default.ctor][default.field] = fill;
+        }
+        Ok(any.then_some(fills))
+    }
+
+    fn default_fill(&mut self, d: DataId, marked: &Marked, default: &FieldDefault) -> Result<Fill> {
+        let mark = marked.mark;
+        let Some(Global::Data(interface)) = self.scope.get(mark.interface).map(|(g, _)| g) else {
+            return Ok(Fill::Data);
+        };
+        // The constructor that means a key left out, if the field's type
+        // has one.
+        let left_out = {
+            let ty = &self.kernel.data(d).ctors()[default.ctor].fields[default.field].1;
+            match ty.strip_loc() {
+                Term::Data(held, _) => (mark.left_out.iter())
+                    .find(|(ty, _)| self.data_key(*held) == *ty)
+                    .map(|(_, ctor)| *ctor),
+                _ => None,
+            }
+        };
+        let mut cx = Ctx::new(self, marked.at);
+        bind_params(&mut cx, d, interface)?;
+        if let Some(ctor) = left_out {
+            let equation = Expr::Binary(
+                BinOp::Eq,
+                Box::new(Expr::Var(ast::Name {
+                    text: ctor.to_string(),
+                    span: marked.at,
+                })),
+                Box::new(default.value.clone()),
+                marked.at,
+            );
+            if computes(&mut cx, &equation) {
+                return Ok(Fill::Unsaid);
+            }
+        }
+        Ok(if computes(&mut cx, &default.reads_back) {
+            Fill::Data
+        } else {
+            Fill::Itself
+        })
     }
 
     /// The types `mark`'s attributes choose a codec for, by name.
@@ -347,7 +444,7 @@ impl Elaborator {
         let mut errors = Vec::new();
         // The fields to ask about, with where they are written.
         let mut asks = Vec::new();
-        let params: Vec<(Name, Term)> = self.kernel.data(d).params().to_vec();
+        let params = self.kernel.data(d).params().len();
         {
             let g = &self.ev();
             let data = g.data(d);
@@ -418,23 +515,12 @@ impl Elaborator {
         // Asked as the generated code will: under the type's parameters,
         // each parameter that is a type with its own instance.
         let mut cx = Ctx::new(self, marked.at);
-        for (x, ty) in &params {
-            let ty = cx.eval(ty)?;
-            cx.bind_hidden(x.clone(), ty);
-        }
-        for (j, (_, ty)) in params.iter().enumerate() {
-            if matches!(ty.strip_loc(), Term::Sort(Sort::Type(0))) {
-                cx.bind_hidden(
-                    format!("%codec{j}").as_str().into(),
-                    Value::Data(interface, vec![cx.env[j].clone()].into()),
-                );
-            }
-        }
+        bind_params(&mut cx, d, interface)?;
         // The fields that say how their numbers are written.
         let mut written = Vec::new();
         for (what, span, k, ty, chosen) in asks {
             // No earlier field is mentioned (above), so none has a value.
-            let env: Vec<Value> = (cx.env[..params.len()].iter().cloned())
+            let env: Vec<Value> = (cx.env[..params].iter().cloned())
                 .chain((0..k).map(|_| unused()))
                 .collect();
             let value = {
@@ -469,6 +555,60 @@ impl Elaborator {
         }
         Ok(errors)
     }
+}
+
+/// Binds the parameters of the marked type `d` in `cx`, by name, and an
+/// instance of `interface` for each that is a type.
+fn bind_params(cx: &mut Ctx, d: DataId, interface: DataId) -> Result<()> {
+    let params: Vec<(Name, Term)> = cx.e.kernel.data(d).params().to_vec();
+    for (x, ty) in &params {
+        let ty = cx.eval(ty)?;
+        cx.bind(x, ty);
+    }
+    for (j, (_, ty)) in params.iter().enumerate() {
+        if matches!(ty.strip_loc(), Term::Sort(Sort::Type(0))) {
+            cx.bind_hidden(
+                format!("%codec{j}").as_str().into(),
+                Value::Data(interface, vec![cx.env[j].clone()].into()),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Whether `equation` is seen to hold by computing, within
+/// [`DEFAULT_STEPS`]: `false` also where it doesn't check. It is tried on
+/// the side: nothing it does is kept, and it takes nothing from the
+/// declaration's own limits.
+fn computes(cx: &mut Ctx, equation: &Expr) -> bool {
+    let mut holds = false;
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let limits = stitchwort_core::Limits {
+        work: DEFAULT_STEPS,
+        ..crate::assume::side_limits()
+    };
+    let tried = budget.aside(limits, || {
+        crate::check::only_tested(cx, |cx| {
+            crate::undo::transaction(cx, |cx| {
+                let (ty, _) = crate::check::check_type(cx, equation)?;
+                // Evaluated after the instances it goes through are found.
+                cx.e.solve_ready_instances()?;
+                let ty = cx.eval(&ty)?;
+                if let Value::Eq(_, left, right) = force(&cx.g(), ty)? {
+                    holds = cx.unify(&left, &right)?;
+                }
+                Ok(None::<()>)
+            })
+        })
+    });
+    if tried.is_err() {
+        // It ran out, or found an error that ends elaboration, which the
+        // generated code meets again if it is there too.
+        crate::undo::recovered(cx);
+        return false;
+    }
+    holds
 }
 
 /// A hint for each attribute of `member`'s fields that says how numbers are

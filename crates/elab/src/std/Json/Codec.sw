@@ -305,7 +305,8 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
     Result Described.Data Json.Error :=
   match shape with
     | SRecord _ fields =>
-      (Json.toFound (scope.inside shape) fields entries).flatMap (found => Json.inOrder found fields) |> .map (DCase 0)
+      (Json.toFound (scope.inside shape) fields entries).flatMap (found => Json.inOrder found fields)
+        |> .map (Described.fieldsData 0)
     | SUnion _ tag alts =>
       match entries.lookup tag with
         | None => Err (Mismatch [] "missing field ${Json.quote tag}")
@@ -318,7 +319,7 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
                   "no case ${Json.quote case}: expected ${alts.map (alt => Json.quote alt.tag) |> .joinWith " or "}")
             | Some (index, alt) =>
               (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
-                |> .map (DCase index)
+                |> .map (Described.fieldsData index)
         | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
     | _ => Err (Mismatch [] "a reference to a shape that is no record or union")
 
