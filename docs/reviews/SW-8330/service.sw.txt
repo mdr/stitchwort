@@ -1,0 +1,54 @@
+-- The service round theatre.sw's handlers. rounds.sh puts this after the
+-- example's own text, so the handlers are the guide's:
+--
+--   stitchwort run theatre-service.sw -- DBPORT PORT clock|kept
+import Std (Entropy, IO, Int, Net, Postgres, Text)
+import Std.Http (Hole, Path, Request, Route)
+import Std.Http.Method (Post)
+import Std.Sql.Kind (InstantKind, IntegerKind)
+
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "holds",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False, made = True },
+        { name = "until", kind = InstantKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = []
+    }
+  ],
+  migrations = []
+}
+
+def respond (book: () → {Clock, Sql Theatre, Fail, Throw ApiError} Response)
+    (pay: Nat → {Clock, Sql Theatre, Fail, Throw ApiError} Response) (request: Request):
+    {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Post (Path.from "holds") book,
+      Route.on Post (Path.from "holds" |> .hole (Hole.nat "id") |> .at "pay") pay
+    ]
+    request
+
+def serve (dbPort port: Nat) (respond: Request → {Clock, Sql Theatre, Fail, Throw ApiError} Response):
+    {IO, Fail, Partial} () :=
+  Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        Sql.overPostgres { address = { host = "127.0.0.1", port = dbPort }, user = "desk", database = "desk" }
+          Schema.current
+          (tables := [Holds.table.described])
+          (accepted := ["holds: the trigger logged"])
+          (notes := notes => notes.forEach (note => IO.printError "the database: ${note}"))
+          (() => Http.serveWith (port := port) (request => respond request)))))
+
+def main (): {IO, Fail, Partial} () := match (IO.args ()) with
+  | [dbPort, port, how] =>
+    let (dbPort, port) := (dbPort.toNat.getOr 0, port.toNat.getOr 0)
+    if how == "clock" then serve dbPort port (respond bookedByClock paidByClock)
+    else serve dbPort port (respond booked paidAfterWaiting)
+  | _ => Fail.fail "usage: DBPORT PORT clock|kept"

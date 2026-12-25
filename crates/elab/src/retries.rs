@@ -248,6 +248,20 @@ impl Drop for Fired {
     }
 }
 
+/// Prints, with the trace on, what an attempt made of the arm whose
+/// right-hand side is at `at` ([`crate::known_arms`]).
+pub(crate) fn note_arm(what: &str, at: Span) {
+    if tracing() {
+        let depth = DEPTH.with(Cell::get);
+        eprintln!(
+            "{:indent$}arm {}: {what}",
+            "",
+            place(Some(at)),
+            indent = depth * 2
+        );
+    }
+}
+
 /// `file:line:col` of `span`, or a stand-in.
 pub(crate) fn place(span: Option<Span>) -> String {
     span.and_then(stitchwort_syntax::describe_span).map_or(

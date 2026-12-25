@@ -1,0 +1,57 @@
+Evaluation steps of whole files, before the cure and with cure.patch.txt (before its field ordersAfterFailures was added).
+sql-keeps.sw is with its second read's way written way.asked.
+sql-keeps-dates.old.txt 1271238 1280058
+sql-keeps-failures.old.txt 5187181 5212656
+    Main.finishedSurelyKeeps 501633 507562 +1%
+sql-keeps-linked.old.txt 32562426 32583548
+sql-keeps-loop.old.txt 4481368 4480933
+    Main.oldestKeeps 802489 793739 -1%
+    Main.spentOnKeeps 427510 435295 +2%
+sql-keeps-numbers.old.txt 20066044 20082435
+sql-keeps-race.old.txt 4434063 4465675
+    Main.apartDoesNot 404349 410220 +1%
+sql-keeps.old.txt 8078863 8105155
+sql-none-found.old.txt 737554 738507
+sql-service.old.txt 30965394 31015397
+workshop.old.txt 14536613 14600744
+
+Unedited, sql-keeps.sw is refused, after:
+Main.billedKeeps  407.4 s, 689,790,230 steps (7,062,636 before, 7,086,958 with the edit)
+
+Trial projects, the second reads' way edited (new) and as they are (old): elab ms, kernel ms, total ms, steps
+== database-newcomer-trial new
+== second-database-trial new
+Desk.Rules.everyRequestKeeps     19029.3      4325.2     23354.5      23995878      341164       60445         198
+Desk.Rules.movedKeeps            12900.8      5244.4     18145.2      19958289      334797       49591         124
+Desk.Rules.bookedKeeps            7638.1      3263.6     10901.7      12795679      172194      153096          95
+Desk.Rules.everyMixtureKeeps        80.3        27.0       107.3         78706         165          83          65
+Desk.Rules.bookedKeeps              153096            95
+Desk.Rules.everyRequestKeeps         60445           198
+Desk.Rules.movedKeeps                49591           124
+== library-loans new
+Village.respondSteps                37990.0     10280.8     48270.7      61015019      447310      213021          89
+Village.respondSteps                   213021            89
+== database-newcomer-trial old
+== second-database-trial old
+Desk.Rules.everyRequestKeeps      9314.7      2577.8     11892.6      23951754      340778       60419         198
+Desk.Rules.movedKeeps             8751.7      2510.4     11262.1      19969072      334407       49558         124
+Desk.Rules.bookedKeeps            8174.4      2300.3     10474.7      12801931      171804      153069          95
+Desk.Rules.bookedKeeps              153069            95
+Desk.Rules.everyRequestKeeps         60419           198
+Desk.Rules.movedKeeps                49558           124
+== library-loans old
+Village.respondSteps                35074.1      6136.9     41211.0      60903165      446163      212937          89
+Village.respondSteps                   212937            89
+
+after.sw with the cure:
+note: found an error at after.sw:88:26 (E-TYPE-MISMATCH: type mismatch); still checking, the full report comes at the end
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ after.sw:88:26 ]
+    │
+ 88 │               | False => byComputing
+    │                          ─────┬─────  
+    │                               ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `(Std.Effect.runPure (handle (handle … with …) with …) { world = { now = …, kept = …, 
+────╯
+1 error: in `takeKeepsTwo`
+1 lint hint, not shown: `stitchwort lint` lists them
+unit                                              elab ms   kernel ms       nodes     decls

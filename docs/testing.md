@@ -495,7 +495,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_REBUILD_CENSUS` | Notes each non-trivial rebuild lowering makes. | switch | `run`, `build` | |
 | `STITCHWORT_RECORD_BOUND_CHECKS` | Records pin checks made where a builtin is bound. Needs `stitchwort-core/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | switch | tests | [Pin-check recording](#pin-check-recording) |
 | `STITCHWORT_REQUIRE_WASM` | Makes the float-path tests fail, not skip, without a WebAssembly runtime. | switch | tests | [Browser tests](#browser-tests) |
-| `STITCHWORT_RETRY_METRICS` | Counts how often each elaborator retry fires (`trace` also prints a line per fire). | switch or `trace` | `check` | |
+| `STITCHWORT_RETRY_METRICS` | Counts how often each elaborator retry fires (`trace` also prints a line per fire, and per `match` arm not checked again since it is known to fail). | switch or `trace` | `check` | |
 | `STITCHWORT_REWRITE_METRICS` | Prints the outcome of each `rewrite` attempt. | set | `check` | |
 | `STITCHWORT_RUNTIME` | The runtime library the CLI tests link with (default the newest `libstitchwort_standalone*.a`). | path | tests | |
 | `STITCHWORT_RUN_JS_DIR` | `run --js` writes the generated program here and keeps it. | path | `run --js` | |

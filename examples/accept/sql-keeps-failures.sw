@@ -98,7 +98,8 @@ def finishedSurely (id pence: Nat): {Sql Shop, Fail} Text := match Fail.toResult
 
 --| A pair where the program goes on after the failure: the piece that goes
 --| well, and then what the program does from whatever shop it finds, `now`,
---| that `kept` the rule. The look is a piece, so there is a gap after it.
+--| that `kept` the rule. The look is a piece, so there is a gap after it. It
+--| is answered `way.failed`, the way after a failure.
 theorem finishedSurelyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id pence: Nat) (before: shop.Charged):
     Sql.keepsThroughFailures Shop.Charged shop way why (() => Fail.toResult (() => finishedSurely id pence)) :=
   (
@@ -106,7 +107,7 @@ theorem finishedSurelyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id penc
       | Ok after => finishCharged shop after id pence before saved
       | Err clash => before),
     now why kept =>
-      match found: (chargeFor id).first.means way now with
+      match found: (chargeFor id).first.means way.failed now with
         | Some charge => kept
         | None => (
           kept,

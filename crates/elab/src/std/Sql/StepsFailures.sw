@@ -73,7 +73,7 @@ theorem Sql.Stepping.keepsThroughFrom ∀ (rule: db → Prop) (prog: () → {Sql
               Sql.Stepping.keepsThroughFrom rule
                 (() => k (Known on.world.now on.world.way))
                 (later (Known on.world.now on.world.way))
-                on
+                { on | world = { on.world | way = on.world.way.asked } }
                 isRuled
                 (steps.left on.world.now on.world.way isRuled.left))
             (fault on isRuled =>

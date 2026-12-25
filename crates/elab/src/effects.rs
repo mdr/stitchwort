@@ -1236,8 +1236,11 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
     if label.ability == REC {
         return escape(cx);
     }
-    cx.e.attempt.lambda_rows.borrow_mut().refused =
-        Some(to.labels.iter().map(|l| l.ability).collect());
+    {
+        let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
+        noted.refused = Some(to.labels.iter().map(|l| l.ability).collect());
+        noted.changes += 1;
+    }
     let name = ability_name(cx, label);
     let error = cx
         .error(
@@ -1741,7 +1744,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         && div_state(cx, &dt)? == DivState::Unknown
     {
         if from.partial {
-            cx.e.attempt.lambda_rows.borrow_mut().ran_partial = Some(cx.span);
+            (cx.e.attempt.lambda_rows.borrow_mut()).set_ran_partial(Some(cx.span));
             cx.unify_settling(&dt, &div_ctor(cx, Builtin::DivMay)?)?;
         } else if let Some(df) = &from.div {
             cx.unify_settling(&dt, df)?;
@@ -1870,6 +1873,25 @@ pub(crate) struct LambdaRows {
     /// them [`lambda_not_allowed`] tells a lambda's own row from the row of
     /// something inside it, a local helper with a type of its own.
     refused: Option<Vec<usize>>,
+    /// How often any of these changed, for [`crate::known_arms`]: clearing
+    /// what is clear is no change.
+    changes: u64,
+}
+
+impl LambdaRows {
+    pub(crate) fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    fn set_lacking(&mut self, to: Option<Lacking>) -> Option<Lacking> {
+        self.changes += u64::from(self.lacking.is_some() || to.is_some());
+        std::mem::replace(&mut self.lacking, to)
+    }
+
+    fn set_ran_partial(&mut self, to: Option<Span>) -> Option<Span> {
+        self.changes += u64::from(self.ran_partial != to);
+        std::mem::replace(&mut self.ran_partial, to)
+    }
 }
 
 /// What a row had no room for.
@@ -1895,12 +1917,13 @@ fn note_lacking(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
         .filter(|l| to.position(l.ability).is_none())
         .cloned()
         .collect();
-    cx.e.attempt.lambda_rows.borrow_mut().lacking = Some(Lacking {
+    let lacking = Lacking {
         partial: from.partial && !to.partial,
         labels,
         tail: to.tail,
         at: cx.span,
-    });
+    };
+    (cx.e.attempt.lambda_rows.borrow_mut()).set_lacking(Some(lacking));
     crate::row_joins::note_row(cx, from, &row)
 }
 
@@ -1929,7 +1952,7 @@ impl RowNeeds {
     /// to lack, if that is something new: then the body is worth checking
     /// again. `false` when the failure was about something else.
     pub(crate) fn learn(&mut self, cx: &Ctx, row: &Value) -> Result<bool> {
-        let lacking = cx.e.attempt.lambda_rows.borrow_mut().lacking.take();
+        let lacking = cx.e.attempt.lambda_rows.borrow_mut().set_lacking(None);
         let Some(Lacking {
             partial,
             labels,
@@ -2217,14 +2240,14 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
 /// [`end_lambda_row`].
 pub(crate) fn begin_lambda_row(cx: &Ctx) -> Option<Span> {
     let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
-    noted.lacking = None;
-    noted.ran_partial.take()
+    noted.set_lacking(None);
+    noted.set_ran_partial(None)
 }
 
 /// After a lambda's body is checked: what is noted from here on is the
 /// lambda around it's, which had run something partial at `around`.
 pub(crate) fn end_lambda_row(cx: &Ctx, around: Option<Span>) {
-    cx.e.attempt.lambda_rows.borrow_mut().ran_partial = around;
+    (cx.e.attempt.lambda_rows.borrow_mut()).set_ran_partial(around);
 }
 
 /// Notes that the lambda at `at` turned out partial, if it did, for the
@@ -2243,6 +2266,7 @@ pub(crate) fn note_partial_lambda(
     let cause = needs.partial.or(noted.ran_partial);
     if partial {
         noted.partial_lambda = cause.map(|cause| (at, cause));
+        noted.changes += 1;
     }
     Ok(())
 }

@@ -88,7 +88,7 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 
 Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. Where nothing was written the shop is as it was, which is `before`.
 
-(In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).)
+**Two reads in one transaction.** The second is answered `way.asked` and not `way`, since a database may give its rows in another order. Write it in the proof: `match other: (jobById id).first.means way.asked shop with`. After two adds it is `way.next` for the second ([sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw)). With the wrong one, the error is a type mismatch that names a long `runPure` term.
 
 A handler that answers one clash differently, as chapter 14's `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
 
@@ -425,6 +425,8 @@ For a handler that doesn't read the clock, leave `WithClock` out of all the name
 
 If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler that only reads, this is the way round it.
 
+For a handler that writes, the line can't be proved. The error shows an open part `rule …` of the database as the write leaves it. Prove `Sql.keeps` for your own rule there, as in [the handlers](#the-handlers).
+
 **With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
 
 <!-- snippet: ../../../examples/accept/sql-keeps-loop.sw@listing,listingKeeps -->
@@ -548,7 +550,7 @@ Three more things stand between the theorems and the real service:
 - **Nobody else writes the tables.** Another program, a migration or an `update` typed by hand has to keep the rule as well. A row put in with a number written by hand can also make a later booking `Taken`, which never happens on the model.
 - **The library's own functions are used.** In a `Sql.Write` or a `Sql.Reading` put together by hand as a record, or a handler of your own for `Sql`, nothing checks that the SQL does what the model does.
 
-One more, about rows in no order: the model gives them in one order throughout a transaction, and PostgreSQL may not. A handler that reads the same rows twice there, and minds their order, needs an `orderBy`.
+Rows in no order are not among them. PostgreSQL may give the same rows in two orders, even twice in one transaction, and a theorem about every `way` is about all of those. A handler that leans on an order can't be proved, and needs an `orderBy` that ends with the key. The same row read twice by its key is the same row, where the rule has `keyed`: `Jobs.table.firstByKey .id id way.asked way shop keyed byComputing` says so ([sql-any-order.sw](../../examples/accept/sql-any-order.sw)).
 
 **After a `Fail`.** On the model the database never fails, so these theorems say nothing of a handler that catches a `Fail` outside a transaction and then uses the database again. If you must write one, state its theorem with `Sql.keepsThroughFailures` ([sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw)).
 
