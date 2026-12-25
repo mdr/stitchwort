@@ -13,7 +13,7 @@ expression: output
     │ 
     │ Note 2: `cases` is taking an `Int` apart into `OfNat` and `NegSucc` (`Int.natAbs`, `max`, `Int.subNatNat` … test them); split on a comparison of the `Int`s instead, as `match a <= b with` or an `if` the goal depends on, and let `arithmetic` read each side
     │ 
-    │ Note 3: the first case still open: a = n✝⁶.toInt, b = n✝⁵.toInt, c = n✝⁴.toInt, d = -(n✝³ + 1).toInt, e = -(n✝² + 1).toInt, f = -(n✝¹ + 1).toInt, g = -(n✝ + 1).toInt
+    │ Note 3: the first case still open: a = _.toInt, b = _.toInt, c = _.toInt, d = -(_ + 1).toInt, e = -(_ + 1).toInt, f = -(_ + 1).toInt, g = -(_ + 1).toInt
     │ 
     │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
     │ 

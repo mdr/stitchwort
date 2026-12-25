@@ -1,8 +1,8 @@
 -- `Sql.keeps`: a rule about a handler that does several things to the database
 -- with no transaction round them, so that other requests can come between.
 -- Two handlers of a workshop that keep their rule all the same, and why; the
--- one that doesn't is in sql-keeps-race.sw. The guide's chapter 14 is the
--- whole service, and docs/proposals/outside-a-transaction.md the design.
+-- one that doesn't is in sql-keeps-race.sw. The guide's chapter 15 proves one of a
+-- whole service, and docs/proposals/outside-a-transaction.md is the design.
 import Std (Fail, List, Nat, Option, Result, Sql, Text, Throw)
 
 @[sql]
@@ -103,7 +103,9 @@ def billed (id: Nat): {Sql Shop, Parts, Fail, Throw Text} Text := match (jobById
 --| One call, any price: whatever the other service answers `billed`, the
 --| rule is kept. It is a theorem about the stand-in, so it would say too
 --| little of a handler that asks twice, which could be given two prices, or
---| of a call that fails.
+--| of a call that fails. The first read is answered `way` and the second
+--| `way.asked`, since a database may give the rows of each in an order of its
+--| own.
 theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
     Sql.keeps Shop.Charged shop way (() =>
       Fail.toResult (() => Throw.toResult (() => Parts.always pence (() => billed id)))) :=
@@ -116,7 +118,7 @@ theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: sho
             (
               before,
               now kept =>
-                match again: (jobById id).first.means way now with
+                match again: (jobById id).first.means way.asked now with
                   | None => kept
                   | Some current =>
                     match changed: current.bike != job.bike with

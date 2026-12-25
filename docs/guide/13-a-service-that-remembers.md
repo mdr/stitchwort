@@ -312,4 +312,4 @@ Stop the service (Ctrl-C; it prints `stopped`) and start it again with the same 
 - The key is compared with `==`, which stops at the first character that differs, so the time it takes says something about how much of a guess was right. The library has no comparison that takes the same time whatever the guess.
 - One key for everyone: the service doesn't know who is asking.
 - A tool can't be given back, and a loan has no due date. The desk counts what is out and nothing more.
-- The theorem is about `Desk.lend` alone. That the handlers call it, and save what it gives, is what the tests check. Chapter 12 proves a fact about every answer of a service from its list of routes; that isn't yet possible here, since these routes perform `State` and `Files` and so can't be a named list for a theorem to walk.
+- The theorem about lending is about `Desk.lend` alone. That the handlers call it, and save what it gives, is what the tests check. `lookingWritesNothing` is about every request, but only says that a `GET` leaves the file alone.

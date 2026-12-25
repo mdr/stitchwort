@@ -814,6 +814,11 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// Whether a local definition is in scope, shadowed or not.
+    pub(crate) fn has_locals(&self) -> bool {
+        !self.locals.is_empty()
+    }
+
     /// Every local definition that can be referred to: its name, its term in
     /// the current context, and its type (for `arithmetic`, which reads them as
     /// facts).
@@ -1380,7 +1385,7 @@ impl<'e> Ctx<'e> {
     /// written as they were (`(Some v).get (h n)`), the goal at an arm as
     /// the user wrote it: display only, the value and the term are what they
     /// were (SW-6899). `None` if no such proof is in scope, the usual case.
-    pub(super) fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
+    pub(crate) fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
         let taken = self.taken_proofs_in_scope();
         let g = self.g();
         proofs_as_written(&g, &self.env, &taken, value)

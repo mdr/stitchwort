@@ -803,11 +803,12 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
     for (name, count, written) in [
         (
             "lint-if-name-unused.sw",
-            3,
+            4,
             [
                 "Nat := if a < b then b else a\n",
                 "Nat := if limit < n then limit else n\n",
                 "  if n = 0 then Inl arithmetic\n  Inr arithmetic\n",
+                "p := if n = 0 then byFacts else byFacts\n",
             ]
             .as_slice(),
         ),

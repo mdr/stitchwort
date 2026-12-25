@@ -1,0 +1,174 @@
+--- a/Sql/AbilityLaws.sw	2026-12-24 23:29:47.920077423 +0000
++++ b/Sql/AbilityLaws.sw	2026-12-25 00:05:20.174961253 +0000
+@@ -6,11 +6,67 @@
+ -- name, and the ability's own tests. A file of its own, so that programs
+ -- using `Sql` don't check these proofs. docs/proposals/sql-ability.md.
+ 
++theorem Sql.Way.getPerm [a: Type]: ∀ (rows: List a) (pick: Nat) (row: a) (there: rows.get pick = Some row) =>
++    List.Perm [row, ..rows.removeAt pick] rows
++  | [], pick, row, there, p => cases
++  | [x, ..xs], Zero, row, there, p => rewrite Option.someInjective there
++  | [x, ..xs], Succ pick, row, there, p =>
++    let deeper := Sql.Way.getPerm xs pick row there p
++    rewrite List.occurrencesCons xs x p, <- deeper,
++        List.occurrencesCons [x, ..xs.removeAt pick] row p,
++        List.occurrencesCons (xs.removeAt pick) x p,
++        List.occurrencesCons (xs.removeAt pick) row p then
++      Nat.addLeftComm (Bool.toNat (p row)) (Bool.toNat (p x)) _
++
++theorem Sql.Way.pickedPerm [a: Type]: ∀ (picks: List Nat) (rows: List a) => List.Perm (Sql.Way.picked picks rows) rows
++  | [], rows, p => byComputing
++  | [pick, ..later], rows, p =>
++    match found: rows.get pick with
++      | None => Sql.Way.pickedPerm later rows p
++      | Some row =>
++        List.permTrans _ _ _
++          (p => rewrite List.occurrencesCons (Sql.Way.picked later (rows.removeAt pick)) row p,
++            List.occurrencesCons (rows.removeAt pick) row p, Sql.Way.pickedPerm later (rows.removeAt pick) p)
++          (Sql.Way.getPerm rows pick row found) p
++
++theorem Sql.Way.getOfMem [a: Type]: ∀ (rows: List a) (row: a) (there: row ∈ rows) =>
++    ∃ (pick: Nat) => rows.get pick = Some row
++  | [], row, there => there.impossible
++  | [x, ..xs], row, there =>
++    match there with
++      | Inl same => Witness 0 (rewrite same)
++      | Inr later =>
++        match Sql.Way.getOfMem xs row later with
++          | Witness pick is => Witness (Succ pick) is
++
++theorem Sql.Way.pickedEvery [a: Type] [auto eq: DecEq a]: ∀ (answer rows: List a) (same: List.Perm answer rows) =>
++    ∃ (picks: List Nat) => Sql.Way.picked picks rows = answer
++  | [], rows, same => Witness [] (List.lengthZero rows (List.permLength [] rows same).flipped)
++  | [row, ..rest], rows, same =>
++    match Sql.Way.getOfMem rows row (List.memPerm _ _ same row (Inl byComputing)) with
++      | Witness pick there =>
++        let left: List.Perm rest (rows.removeAt pick) := p =>
++          Nat.addCancelLeft (Bool.toNat (p row)) _ _
++            (Eq.trans (List.occurrencesCons rest row p).flipped
++              (Eq.trans (same p)
++                (Eq.trans (Sql.Way.getPerm rows pick row there p).flipped (List.occurrencesCons (rows.removeAt pick) row p))))
++        match Sql.Way.pickedEvery rest (rows.removeAt pick) left with
++          | Witness picks is => Witness [pick, ..picks] (rewrite there, is)
++
+ --| Either way round, the rows are the same rows.
+ theorem Sql.Way.arrangePerm ∀ (way: Sql.Way) (rows: List a): List.Perm (way.arrange rows) rows :=
+-  match way.reversed with
+-    | False => List.permRefl rows
+-    | True => List.reversePerm rows
++  List.permTrans _ _ _
++    (Sql.Way.pickedPerm (way.orders.head.getOr []) (if way.reversed then rows.reverse else rows))
++    (match way.reversed with
++      | False => List.permRefl rows
++      | True => List.reversePerm rows)
++
++--| No order is left out: every permutation of the rows is some way's.
++theorem Sql.Way.arrangeEvery ∀ [auto eq: DecEq a] (rows answer: List a) (same: List.Perm answer rows):
++    ∃ (picks: List Nat) => ∀ (orders: List (List Nat)) (numbers: List Nat) =>
++      ({ reversed = False, orders = [picks, ..orders], numbers }: Sql.Way).arrange rows = answer :=
++  match Sql.Way.pickedEvery answer rows same with
++    | Witness picks is => Witness picks (orders numbers => is)
+ 
+ --| Whichever way the model answers a query, it is an answer a database
+ --| may give: so what is proved of every allowed answer
+--- a/Sql/Ability.sw	2026-12-24 23:45:24.959763807 +0000
++++ b/Sql/Ability.sw	2026-12-25 00:21:58.417904909 +0000
+@@ -78,8 +78,10 @@
+ --| proof that needs the order splits on `way.reversed`.
+ type Sql.Way = {
+   reversed: Bool,
++  orders: List (List Nat) := [],
+   numbers: List Nat := [],
+   afterFailures: List (List Nat) := [],
++  ordersAfterFailures: List (List (List Nat)) := [],
+   busy: List Bool := []
+ }
+ 
+@@ -91,14 +93,32 @@
+ def Sql.Way.Reversed: Sql.Way := { reversed = True }
+ 
+ --| The rows this way round.
+-def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := if way.reversed then rows.reverse else rows
++def Sql.Way.picked: (picks: List Nat) → (rows: List a) → List a
++  | [], rows => rows
++  | [pick, ..later], rows =>
++    match rows.get pick with
++      | Some row => [row, ..Sql.Way.picked later (rows.removeAt pick)]
++      | None => Sql.Way.picked later rows
++
++--| The rows this way round.
++def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a :=
++  Sql.Way.picked (way.orders.head.getOr []) (if way.reversed then rows.reverse else rows)
++
++--| The way after a read: its order is used.
++def Sql.Way.asked (way: Sql.Way): Sql.Way := { way | orders = way.orders.drop 1 }
+ 
+ --| The way after an add: its number is used.
+ def Sql.Way.next (way: Sql.Way): Sql.Way := { way | numbers = way.numbers.drop 1 }
+ 
+ --| The way after a failure of the database.
+ def Sql.Way.failed (way: Sql.Way): Sql.Way :=
+-  { way | numbers = way.afterFailures.head.getOr [], afterFailures = way.afterFailures.drop 1, busy = way.busy.drop 1 }
++  { way |
++    numbers = way.afterFailures.head.getOr [],
++    afterFailures = way.afterFailures.drop 1,
++    orders = way.ordersAfterFailures.head.getOr [],
++    ordersAfterFailures = way.ordersAfterFailures.drop 1,
++    busy = way.busy.drop 1
++  }
+ 
+ --| Why a database's handler didn't do what a [`Sql.Mark`] asked. `why` is
+ --| for a log. `busy` is said of a transaction that met another on its last
+@@ -484,7 +504,7 @@
+   let go: Sql.World db → {e} (db, a) :=
+     handle prog() with
+       | return result => world => (world.now, result)
+-      | Sql.ask statement, resume => world => resume (Known world.now world.way) world
++      | Sql.ask statement, resume => world => resume (Known world.now world.way) { world | way = world.way.asked }
+       | Sql.write write, resume => world =>
+         match write.apply world.now with
+           | Ok after => resume (Ok (Ok ())) { world | now = after }
+--- a/Sql/Failures.sw	2026-12-24 23:45:24.961763847 +0000
++++ b/Sql/Failures.sw	2026-12-24 23:50:26.621900069 +0000
+@@ -128,7 +128,7 @@
+   handle prog() with
+     | return answer => inside => Last inside.world.now answer
+     | Sql.ask statement, resume =>
+-      .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (fault inside =>
++      .attempt (inside => resume (Known inside.world.now inside.world.way) { inside | world = { inside.world | way = inside.world.way.asked } }) (fault inside =>
+         resume (Broken fault.why) inside)
+     | Sql.write write, resume =>
+       .attempt
+--- a/Sql/Keeps.sw	2026-12-24 21:40:42.357744109 +0000
++++ b/Sql/Keeps.sw	2026-12-24 23:50:26.621344162 +0000
+@@ -90,7 +90,7 @@
+ def Sql.piecesFrom (prog: () → {Sql db} a): Sql.Pieces.World db → Sql.Pieces db a :=
+   handle prog() with
+     | return answer => inside => Last inside.world.now answer
+-    | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) inside)
++    | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) { inside | world = { inside.world | way = inside.world.way.asked } })
+     | Sql.write write, resume =>
+       .next (inside =>
+         match write.apply inside.world.now with
+--- a/Sql/StepsFailures.sw	2026-12-24 23:45:24.962763867 +0000
++++ b/Sql/StepsFailures.sw	2026-12-25 00:03:22.371960385 +0000
+@@ -73,7 +73,7 @@
+               Sql.Stepping.keepsThroughFrom rule
+                 (() => k (Known on.world.now on.world.way))
+                 (later (Known on.world.now on.world.way))
+-                on
++                { on | world = { on.world | way = on.world.way.asked } }
+                 isRuled
+                 (steps.left on.world.now on.world.way isRuled.left))
+             (fault on isRuled =>
+--- a/Sql/Steps.sw	2026-12-24 23:45:24.962763867 +0000
++++ b/Sql/Steps.sw	2026-12-25 00:03:22.370932192 +0000
+@@ -199,7 +199,7 @@
+           Sql.Stepping.keepsFrom rule
+             (() => k (Known on.world.now on.world.way))
+             (later _)
+-            on
++            { on | world = { on.world | way = on.world.way.asked } }
+             isRuled
+             (steps on.world.now on.world.way isRuled.left))
+     | Sql.write write, k =>

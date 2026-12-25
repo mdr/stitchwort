@@ -153,7 +153,7 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (now: Instant) (
                 match finish: (finishOf id).first.means way event with
                   | Some _ => before
                   | None =>
-                    match read: (runnerById id).first.means way event with
+                    match read: (runnerById id).first.means way.asked event with
                       | None => before
                       | Some runner =>
                         match saved: (withdraw id).apply event with

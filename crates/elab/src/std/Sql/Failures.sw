@@ -97,7 +97,8 @@ type Sql.Attempts.World (db: Type) = {
 }
 
 --| The program after a failure. What failed may be saved after all, with
---| the numbers it had, so the program's next adds have others.
+--| the numbers it had and the rows in the orders it read them, so the
+--| program's next adds and reads have others.
 def Sql.Attempts.World.failed (inside: Sql.Attempts.World db): Sql.Attempts.World db :=
   { inside | world = { inside.world | way = inside.world.way.failed } }
 
@@ -128,8 +129,12 @@ def Sql.attemptsFrom (prog: () → {Sql db} a): Sql.Attempts.World db → Sql.At
   handle prog() with
     | return answer => inside => Last inside.world.now answer
     | Sql.ask statement, resume =>
-      .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (fault inside =>
-        resume (Broken fault.why) inside)
+      .attempt
+        (inside =>
+          resume (Known inside.world.now inside.world.way) { inside |
+            world = { inside.world | way = inside.world.way.asked }
+          })
+        (fault inside => resume (Broken fault.why) inside)
     | Sql.write write, resume =>
       .attempt
         (inside =>

@@ -56,6 +56,7 @@ use stitchwort_core::{DefId, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use crate::check::{Ctx, Result, quote_folded};
+use crate::known_arms::{Fate, undone_if_failed};
 use crate::lift::{replace_with, replace_with_under};
 use crate::rewrite::{Key, key, mentions_bound};
 
@@ -122,7 +123,8 @@ pub(crate) fn retried<T>(
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
     let before = kept();
-    match once(cx) {
+    let first = undone_if_failed(cx, Fate::UndoneIfUnfolded(before), &mut once);
+    match first {
         Err(e) if !crate::undo::fatal(&e) && kept() > before => {
             snapshot.restore(cx);
             cx.written_goal = written;

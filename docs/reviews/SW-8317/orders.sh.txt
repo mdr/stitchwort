@@ -1,0 +1,46 @@
+#!/bin/sh
+# orders.sw on a throwaway PostgreSQL (SW-8317). PostgreSQL's tools on PATH:
+#   nix shell --inputs-from . nixpkgs#postgresql -c \
+#     sh docs/reviews/SW-8317/orders.sh.txt STITCHWORT STD WORK PORT CACHE
+# WORK is a folder that doesn't exist yet, PORT a free one, and CACHE a folder
+# for this STD's check cache. The server is stopped by this script, however it
+# ends. Every row is written and read by the library's own SQL; the server's
+# log of it is printed at the end.
+set -u
+stitchwort=$1
+std=$2
+work=$3
+port=$4
+cache=$5
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir "$work" || exit 1
+data=$work/data
+initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" || exit 1
+trap 'pg_ctl stop -m fast -D "$data" > /dev/null' EXIT
+pg_ctl start -w -D "$data" -l "$work/server.log" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk desk || exit 1
+cp "$here/orders.sw.txt" "$work/orders.sw"
+cd "$work" || exit 1
+export STITCHWORT_JOBS=2 STITCHWORT_STD_DIR="$std"
+echo "== the theorems"
+"$stitchwort" check --cache-dir "$cache" orders.sw 2>&1 | grep -v '^note: checking'
+sql() { psql -h 127.0.0.1 -p "$port" -U desk -d desk -v ON_ERROR_STOP=1 -q "$@"; }
+program() { "$stitchwort" run --cache-dir "$cache" orders.sw -- "$port" "$1" 2>&1 | grep -v '^note: '; }
+fresh() {
+  sql -c 'drop table if exists jobs' -c 'create table jobs (id bigint primary key, opened bigint not null, tries bigint not null)' 2> /dev/null
+  program fill
+}
+sql -c 'select version()' -At
+sql -c "alter database desk set log_statement = 'all'"
+echo "== one read, on the rows as they were added"
+fresh; program one
+echo "== one read, after job 1 was updated once"
+fresh; program touch; program one
+echo "== two reads in one transaction, with an update between, on the rows as they were added"
+fresh; program two
+echo "== two reads in one transaction, nothing between, after job 1 was updated once"
+fresh; program touch; program reads
+sql -c 'explain (costs off) select "id", "opened", "tries" from "jobs" where "id" >= 1' -At
+echo "== what was sent, from the server's log"
+grep -E 'LOG:  (execute|statement)|DETAIL' "$work/server.log" | sed 's/^.*\(LOG\|DETAIL\):  //' | grep -E 'jobs|Param|BEGIN|COMMIT|SAVEPOINT|ROLLBACK' | grep -v pg_class

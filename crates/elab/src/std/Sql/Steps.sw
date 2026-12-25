@@ -200,7 +200,7 @@ theorem Sql.Stepping.keepsFrom ∀ (rule: db → Prop) (prog: () → {Sql db} a)
           Sql.Stepping.keepsFrom rule
             (() => k (Known on.world.now on.world.way))
             (later _)
-            on
+            { on | world = { on.world | way = on.world.way.asked } }
             isRuled
             (steps on.world.now on.world.way isRuled.left))
     | Sql.write write, k =>

@@ -9,7 +9,7 @@ expression: output
     │   ──┬──  
     │     ╰──── this `cases`
     │ 
-    │ Note 1: the case was reached by the splits headers = [head✝¹, ..tail✝¹], Text.toList head✝¹.fst = [head✝, ..tail✝], Std.Nat.equal head✝.code 97 = True
+    │ Note 1: the case was reached by the splits headers = [head✝¹, .._], Text.toList head✝¹.fst = [head✝, .._], Std.Nat.equal head✝.code 97 = True
     │ 
     │ Note 2: the kernel's reason: type mismatch
     │ 

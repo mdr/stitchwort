@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES-BUDGET] Error: a part of this proof stayed open, and then `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/sql-only-reads-writes.sw:25:11 ]
+    │
+ 25 │   rule => cases then Sql.Steps.transaction cases
+    │           ───────────────────┬───────────────┬──  
+    │                              ╰──────────────────── this `cases`
+    │                                              │    
+    │                                              ╰──── the open part is in this `cases`
+    │ 
+    │ Note 1: the open part: rule { couriers = [] } ∧ True = True
+    │ 
+    │ Note 2: nothing proves `rule { couriers = [] }`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `hypothesis 2 (unnamed): rule now`. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
+    │ 
+    │ Note 3: it is in the case way.orders.head = None, way.reversed = False, List.head (List.filter now✝.couriers (Sql.Condition.holds { pieces = …, truth = … })) = Some _, name.any (x => x.toNat == 0) = False, now.couriers = []
+────╯
