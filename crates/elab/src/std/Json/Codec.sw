@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Described.Step (InField, AtItem)
 import Json.Step (AtKey, AtIndex)
 import Json.Error (Mismatch)
@@ -19,6 +19,9 @@ import Json.Whole (Whole, Fraction, TooBig)
 -- - text, booleans, lists: themselves.
 -- - `Instant`, `Date`: their standard text, `"2026-12-24T14:08:01Z"` and
 --   `"2026-12-24"`.
+-- - a type with a `Spelling`, where its author gives it that codec
+--   (`Spelling.json`): the value's word, `"owner"`. Reading takes the words
+--   and no other text.
 -- - a map with text keys: an object.
 -- - a record: an object of its fields. A field that is `None` is left out,
 --   unless the field has a default: a missing key then means the default,
@@ -139,6 +142,7 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SInt _, DInt number => Json.int number
   | SText, DText text => JText text
   | SFormatted _, DText text => JText text
+  | SWords _, DText text => JText text
   | SBool, DBool bool => JBool bool
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
@@ -239,6 +243,7 @@ def Json.expects: (shape: Described.Shape) → Text
   | SInt _ => "a whole number"
   | SText => "text"
   | SFormatted _ => "text"
+  | SWords words => Spelling.listed words
   | SBool => "true or false"
   | SList _ => "a list"
   | SRef _ => "an object"
@@ -282,6 +287,7 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SInt written, json => Json.toInt written json
   | SText, JText text => Ok (DText text)
   | SFormatted _, JText text => Ok (DText text)
+  | SWords _, JText text => Ok (DText text)
   | SBool, JBool bool => Ok (DBool bool)
   | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
   | SOption _, JNull => Ok Json.noneData
@@ -432,8 +438,10 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
   | SUnion name _ alts => Json.refersToInAlts name alts
 
 --| The outline `text` of a shape, where something is written before or
---| after it: in brackets if it begins with a name.
-def Json.bracketed (shape: Described.Shape) (text: Text): Text := if Json.isNamed shape then "(${text})" else text
+--| after it: in brackets if it begins with a name, or is a choice of words.
+def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
+  | SWords [_, _, .._] => "(${text})"
+  | _ => if Json.isNamed shape then "(${text})" else text
 
 --| A shape's JSON form as text; see [`Json.outline`].
 def Json.outlineOf: (shape: Described.Shape) → Text
@@ -445,6 +453,7 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SInt Quoted => "\"Int\""
   | SText => "Text"
   | SFormatted format => "Text(${format})"
+  | SWords words => words.map Json.quote |> .joinWith " | "
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   | SOption item => "${Json.bracketed item (Json.outlineOf item)}?"
@@ -482,7 +491,8 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| `name?: T` for a field that may be left out; a union is its
 --| constructors, `Leaf {weight: SafeNat} | Node {…}`, each an object that
 --| also has the tag; a list is `[T]`, an option outside a record `T?`, a
---| map `{Text: T}`; `"Nat"` is a number in quotes. A type inside itself is
+--| map `{Text: T}`; `"Nat"` is a number in quotes, and `"on" | "off"` one of
+--| the words of a [`Spelling`]. A type inside itself is
 --| its name, and the part of the outline that the name means begins with
 --| it: `Tree = Leaf {weight: SafeNat} | Node {children: [Tree]}`.
 def Json.outline (a: Type) [auto codec: Json.Codec a]: Text := Json.outlineOf codec.described.shape

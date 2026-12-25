@@ -52,6 +52,8 @@ type Described.Shape =
   | SText
   -- Text in a known form, named as JSON Schema's `format` names it: "date-time", "date".
   | SFormatted (format: Text)
+  -- Text that is one of these words, and no other.
+  | SWords (words: List Text)
   | SBool
   | SList (item: Described.Shape)
   | SOption (item: Described.Shape)
