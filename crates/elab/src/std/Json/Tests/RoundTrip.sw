@@ -63,7 +63,7 @@ test "Json.fits: a reference inside an option must name a record or union" :=
 
 test "Json.fits: a map's entries may share a key, and are all read back" :=
   let entries := DList [DCase 0 [DText "a", DBool True], DCase 0 [DText "a", DBool False]]
-  [Json.Tests.fits (SMap SBool) entries, Json.Tests.readBack (SMap SBool) entries] == [True, True]
+  [Json.Tests.fits (SMap SText SBool) entries, Json.Tests.readBack (SMap SText SBool) entries] == [True, True]
 
 test "Json.fits: the test types' values fit their shapes" :=
   let chain: Json.Tests.Chain := {
@@ -163,7 +163,7 @@ type Json.Tests.Twice = { first: Bool, second: Bool }
 
 instance Json.Tests.Twice.json: Json.Codec Json.Tests.Twice := {
   described = {
-    shape = SMap SBool,
+    shape = SMap SText SBool,
     toData = twice => DList [DCase 0 [DText "a", DBool twice.first], DCase 0 [DText "a", DBool twice.second]],
     fromData = match
       | DList [DCase 0 [_, DBool first], DCase 0 [_, DBool second]] => Ok { first, second }
@@ -193,9 +193,12 @@ test "Json.FaithfulAsText: JSON with one key twice is read back as a value, and 
 test "Json.mapless: a map anywhere, and a reference to nothing around it" :=
   let holding := (shape: Described.Shape) => SRecord "Box" [{ name = "a", shape }]
   [
-    holding (SMap SText),
-    SList (SOption (holding (SMap SText))),
-    SUnion "Kinds" "tag" [{ tag = "A", fields = [] }, { tag = "B", fields = [{ name = "b", shape = SMap SText }] }],
+    holding (SMap SText SText),
+    SList (SOption (holding (SMap SText SText))),
+    SUnion "Kinds" "tag" [
+      { tag = "A", fields = [] },
+      { tag = "B", fields = [{ name = "b", shape = SMap SText SText }] }
+    ],
     holding (SRef "Other"),
     SRef "Box",
     holding (SRef "Box"),
@@ -213,7 +216,7 @@ test "Json.shapeKeysApart: a clash of names, or of a name and the union's tag, a
         SRecord "Pair" twice,
         SUnion "Kinds" "kind" [{ tag = "A", fields = tagged }],
         SUnion "Kinds" "tag" [{ tag = "A", fields = tagged }],
-        SList (SOption (SMap (SRecord "Pair" twice))),
+        SList (SOption (SMap SText (SRecord "Pair" twice))),
         SAny,
         Json.shapeOf Json.Tests.Tree,
         Json.shapeOf Json.Tests.Order
@@ -226,9 +229,15 @@ test "Json.nestsWithin: what each kind of shape adds, and that the bound is reac
     (0, SOption SBool),
     (1, SOption (SOption SBool)),
     (1, SList SText),
-    (2, SMap (SList SText)),
+    (2, SMap SText (SList SText)),
     (2, SRecord "Box" [{ name = "a", shape = SBool }, { name = "b", shape = SList SText }]),
-    (2, SUnion "Kinds" "tag" [{ tag = "A", fields = [] }, { tag = "B", fields = [{ name = "b", shape = SMap SText }] }])
+    (
+      2,
+      SUnion "Kinds" "tag" [
+        { tag = "A", fields = [] },
+        { tag = "B", fields = [{ name = "b", shape = SMap SText SText }] }
+      ]
+    )
   ]
   shapes.all ((depth, shape) => Json.nestsWithin depth shape ∧ (depth == 0 ∨ !(Json.nestsWithin (depth - 1) shape)))
     ∧ !(Json.nestsWithin 1000 (Json.shapeOf Json.Tests.Tree))

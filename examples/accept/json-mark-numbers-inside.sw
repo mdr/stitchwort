@@ -37,7 +37,7 @@ test "and are read back" :=
 
 test "the outline says which" :=
   Json.outline Ledger
-    == "{entries: [Nat], balance?: \"Int\", rows: [[Int]], held: {Text: \"Nat\"}, page: {items: [Nat], total: SafeNat}, price: Nat}"
+    == "{entries: [Nat], balance?: \"Int\", rows: [[Int]], held: {\"Nat\": \"Nat\"}, page: {items: [Nat], total: SafeNat}, price: Nat}"
 
 -- Each field speaks for itself, beside a type's parameter too.
 @[json]

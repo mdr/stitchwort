@@ -57,8 +57,10 @@ type Described.Shape =
   | SBool
   | SList (item: Described.Shape)
   | SOption (item: Described.Shape)
-  -- A map from text to `item`.
-  | SMap (item: Described.Shape)
+  -- As `item`, an option, but for its `None`: no value has it, and the description's `fromData` refuses it.
+  | SNotNull (item: Described.Shape)
+  -- A map to `item` from keys written as text, in the form `keys` says: any text, some words, or a number's digits.
+  | SMap (keys: Described.Shape) (item: Described.Shape)
   | SRecord (name: Text) (fields: List Described.Field)
   -- `tag` is the name a format gives the entry that says which constructor a value is.
   | SUnion (name: Text) (tag: Text) (alts: List Described.Alt)
@@ -270,11 +272,13 @@ def Described.entry (item: Described a) (keyOf: Text → Result k Text): Describ
 
 --| A map of described items whose keys are written as text (`keyText`) and
 --| read back with `keyOf`, which may refuse; its entries are in key order.
---| Reading data with a key twice keeps the later entry.
-def Described.map [auto ord: Ord k] (item: Described a) (keyText: k → Text) (keyOf: Text → Result k Text):
+--| Reading data with a key twice keeps the later entry. `keys` is the
+--| shape of those texts.
+def Described.map [auto ord: Ord k] (item: Described a) (keys: Described.Shape)
+    (keyText: k → Text) (keyOf: Text → Result k Text):
     Described (Map k a) :=
   {
-    shape = SMap item.shape,
+    shape = SMap keys item.shape,
     toData = map => DList (map.toList.map ((key, value) => DCase 0 [DText (keyText key), item.toData value])),
     fromData = match
       | DList entries => (Result.traverse entries (Described.entry item keyOf)).map .toMap

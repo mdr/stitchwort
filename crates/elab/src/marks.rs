@@ -128,6 +128,9 @@ pub struct KeyForm {
     pub to: &'static str,
     /// Its field that reads one back, which may refuse.
     pub from: &'static str,
+    /// The function that makes an instance from the two, as a program
+    /// writes it.
+    pub make: &'static str,
 }
 
 /// The marks the compiler knows without a declaration.
@@ -147,6 +150,7 @@ pub const MARKS: &[Mark] = &[Mark {
         interface: "Std.Json.Key",
         to: "toText",
         from: "fromText",
+        make: "Json.Key.of",
     },
     made: Made::Described,
     left_out: &[
@@ -216,6 +220,7 @@ pub fn declare(module: &Module) {
                 interface: "",
                 to: "",
                 from: "",
+                make: "",
             },
             made: Made::Folded,
             left_out: &[],

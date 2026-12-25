@@ -1,6 +1,21 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (
+  SNat,
+  SInt,
+  SText,
+  SFormatted,
+  SWords,
+  SBool,
+  SList,
+  SOption,
+  SNotNull,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef,
+  SAny
+)
 import Json.Whole (Whole, Fraction)
 
 -- What is written as JSON is read back: `Json.decodeEncode`, and the fact
@@ -34,6 +49,7 @@ def Json.isObject: (shape: Described.Shape) → Bool := matches
 --| reference (`SRef`) names a record or a union in `scope`.
 def Json.writtenBare (scope: Described.Scope): (shape: Described.Shape) → Bool
   | SOption _ => False
+  | SNotNull _ => False
   | SAny => False
   | SRef name => Json.isObject (scope.resolve (SRef name))
   | _ => True
@@ -70,7 +86,8 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SOption item, DCase 1 [value] =>
     if Json.nullable item then Json.fits scope item value
     else Json.writtenBare scope item && Json.fits scope (scope.resolve item) value
-  | SMap item, DList entries => Json.fitsEntries scope (scope.resolve item) entries
+  | SNotNull item, data => Json.fits scope item data
+  | SMap _ item, DList entries => Json.fitsEntries scope (scope.resolve item) entries
   | SRecord name fields, DCase 0 values =>
     Json.namesApart fields && Json.fitsFields (scope.inside (SRecord name fields)) fields values
   | SUnion name tag alts, DCase index values =>
@@ -402,7 +419,7 @@ theorem Json.toFoundNull ∀ (scope: Described.Scope) (all: List Described.Field
     Json.toFound scope all [(name, JNull), ..more]
       = (Json.toFound scope all more).map (found => [(name, DCase 0 []), ..found]) :=
   match item with
-    | SOption _ | SAny => rewrite finds
+    | SOption _ | SNotNull _ | SAny => rewrite finds
     | other => rewrite finds
 
 --| Reading the entry of an optional field whose value could itself be
@@ -419,6 +436,7 @@ theorem Json.toFoundNullable ∀ (scope: Described.Scope) (all: List Described.F
       = (Json.toFound scope all more).map (found => [(name, DCase 1 [inner]), ..found]) :=
   match item, default with
     | SOption _, None | Some _ => rewrite finds, read
+    | SNotNull _, None | Some _ => rewrite finds, read
     | SAny, None | Some _ => rewrite finds, <- Result.okInjective read
 
 --| Reading the entry of an optional field that holds a reference.
@@ -471,11 +489,13 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits
     | SList item, DList items => rewrite Json.toItemsOfItems scope (scope.resolve item) 0 items fits
-    | SMap item, DList entries => rewrite Json.toEntriesOfEntries scope (scope.resolve item) entries fits
+    | SMap _ item, DList entries => rewrite Json.toEntriesOfEntries scope (scope.resolve item) entries fits
+    | SNotNull item, data => Json.toDataOfData scope item data fits
     | SOption item, DCase 0 [] => byComputing
     | SOption item, DCase 1 [value] =>
       match item with
         | SOption inner => rewrite Json.toDataOfData scope (SOption inner) value fits
+        | SNotNull inner => rewrite Json.toDataOfData scope (SNotNull inner) value fits
         | SAny => rewrite DecEq.sound fits
         | other =>
           Json.toDataSome scope item
@@ -562,7 +582,7 @@ theorem Json.toFoundOfFields ∀ (scope: Described.Scope) (all rest: List Descri
             | DCase 0 [], Some data => rewrite Json.toFoundNull scope all name item data entries finds, later
             | DCase 1 [inner], _ =>
               match item, default with
-                | SOption _ | SAny, _ =>
+                | SOption _ | SNotNull _ | SAny, _ =>
                   rewrite Json.toFoundNullable scope all name item default inner entries finds byComputing read, later
                 | _, None | Some _ =>
                   rewrite Json.toFoundBare scope all name item default
@@ -634,6 +654,12 @@ theorem Json.inOrderOfFound ∀ (scope: Described.Scope) (before: List (Text, De
                           (Json.unnamedMem field.name fields other apart.left mem)))
                 fits.right
 
+--| No shape has both a number and a boolean among its data.
+theorem Json.notNatAndBool ∀ (scope: Described.Scope) (shape: Described.Shape)
+    (nat: Json.fits scope shape (DNat 0)) (bool: Json.fits scope shape (DBool True)):
+    False :=
+  match shape with | SNotNull item => Json.notNatAndBool scope item nat bool
+
 --| Data that fits a shape is not that of a field left out
 --| ([`Described.leftOut`]), which no shape has.
 theorem Json.fitsNotLeftOut ∀ (scope: Described.Scope) (shape: Described.Shape)
@@ -645,9 +671,12 @@ theorem Json.fitsNotLeftOut ∀ (scope: Described.Scope) (shape: Described.Shape
       match data with
         | DList [DNat 0, DBool True, given] =>
           match shape with
+            | SNotNull item =>
+              let never := Json.fitsNotLeftOut scope item (DList [DNat 0, DBool True, given]) fits
+              cases
             | SList item =>
-              match scope.resolve item with
-                | SNat _ => cases
+              let never := Json.notNatAndBool scope (scope.resolve item) fits.left fits.right.left
+              cases
 
 --| Fields whose data fits are read as they are: none was left out.
 theorem Json.fieldsDataOfFits ∀ (scope: Described.Scope) (index: Nat) (fields: List Described.Field)

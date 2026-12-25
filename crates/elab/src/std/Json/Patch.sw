@@ -1,4 +1,5 @@
 import Json.Patch (LeftOut, Null, Value)
+import Described.Shape (SOption, SNotNull)
 
 -- What the body of a PATCH says of one field of a record: a key may be left
 -- out, `null` or a value, and each means something else. `Json.Patch` is
@@ -62,8 +63,9 @@ instance Json.Patch.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Json.P
 --| value, such as a name: the key is left out, so the field stays as it is,
 --| or it is the field's new value. `null` is refused, with a message that
 --| names the field: `name: null isn't a value here: …`. Otherwise it is as
---| [`Json.Patch`], whose doc has an example of both. An OpenAPI document
---| ([`Http.OpenApi.document`]) says of either that it may be `null`.
+--| [`Json.Patch`], whose doc has an example of both. The outline and an
+--| OpenAPI document say that the key may be left out, and not that it may
+--| be `null`.
 type Json.Replace (a: Type) = | LeftOut | Value (value: a)
 
 --| The field's value after the change, from its `current` one: that if the
@@ -86,7 +88,8 @@ def Json.Replace.ofOption: (option: Option (Option a)) → Result (Json.Replace 
 
 --| A field of this type is no key or the value's JSON; `null` is refused.
 instance Json.Replace.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Json.Replace a) :=
-  Json.Codec.via Json.Replace.toOption Json.Replace.ofOption
+  let options: Json.Codec (Json.Replace a) := Json.Codec.via Json.Replace.toOption Json.Replace.ofOption
+  { described = { options.described | shape = SOption (SNotNull (SOption codec.described.shape)) } }
 
 --| A codec made from a faithful one by [`Json.Codec.via`] is faithful if
 --| `from` takes back what `to` gives.
@@ -113,5 +116,14 @@ theorem Json.faithfulPatch ∀ [a: Type] [auto codec: Json.Codec a]
 theorem Json.faithfulReplace ∀ [a: Type] [auto codec: Json.Codec a]
     (item: Json.Faithful a codec):
     Json.Faithful (Json.Replace a) Json.Replace.instJsonCodec :=
-  Json.faithfulVia Json.Replace.toOption Json.Replace.ofOption (Json.faithfulOption (Json.faithfulOption item)) (match
-    | Json.Replace.LeftOut | Json.Replace.Value _ => byComputing)
+  {
+    whole = byComputing,
+    fits = (scope change =>
+      match change with
+        | Json.Replace.LeftOut => byComputing
+        | Json.Replace.Value x =>
+          Json.fitsSome scope codec.described.shape (codec.described.toData x) item.whole (item.fits scope x)),
+    back = (match
+      | Json.Replace.LeftOut => byComputing
+      | Json.Replace.Value x => rewrite item.back x)
+  }

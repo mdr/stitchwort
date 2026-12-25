@@ -91,7 +91,7 @@ def Settings.guard (settings: Settings) (request: Request): {Throw ApiError} () 
   | _ =>
     let isKey := (given: Text) => Crypto.sameBytes given.utf8 settings.key.reveal.utf8
     if (request.headers.get "x-desk-key").any isKey then ()
-    else Http.refuse Status.unauthorized "no_key" "this needs the desk's key in x-desk-key"
+    else Http.refuse Status.forbidden "no_key" "this needs the desk's key in x-desk-key"
 
 def Paths.tool: Path Nat := Path.from "tools" |> .hole (Hole.nat "id")
 
@@ -150,7 +150,7 @@ test "added, lent, and then none is left" :=
 
 test "nothing changes without the key" :=
   let outcome := served Disk.empty [Http.Test.post "/tools" ({ name = "saw", count = 1 }: NewTool)]
-  codes outcome == Ok [401] ∧ outcome.fst == Disk.empty
+  codes outcome == Ok [403] ∧ outcome.fst == Disk.empty
 
 -- begin restart
 test "a restart finds what was saved" :=

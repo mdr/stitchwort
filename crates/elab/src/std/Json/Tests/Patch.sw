@@ -68,10 +68,40 @@ test "Json.Patch: applied to a record's fields" :=
     ∧ [LeftOut, Null, Value "new"].map (.on None) == [None, None, Some "new"]
     ∧ [Json.Replace.LeftOut, Json.Replace.Value "new"].map (.on "old") == ["old", "new"]
 
-test "Json.Patch: the outline and the OpenAPI document say that the key may be left out" :=
-  Json.outline Json.Tests.PatchWithDefaults == "{name?: Text?, email?: Text?}"
+test "Json.Patch: the outline and the OpenAPI document say that the key may be left out, and null only where it is taken" :=
+  Json.outline Json.Tests.PatchWithDefaults == "{name?: Text, email?: Text?}"
     ∧ (JObject (Http.OpenApi.schemas (Json.shapeOf Json.Tests.PatchWithDefaults))).toText
-      == "{\"Json.Tests.PatchWithDefaults\":{\"type\":\"object\",\"properties\":{\"name\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},{\"type\":\"null\"}]},\"email\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},{\"type\":\"null\"}]}},\"required\":[]}}"
+      == "{\"Json.Tests.PatchWithDefaults\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"email\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[]}}"
+
+--| A `Json.Replace` of an option, whose own values may be `null`.
+@[json]
+type Json.Tests.ReplaceOption = { note: Json.Replace (Option Text) }
+
+test "Json.Replace: of an option, a value is in a list of one, as the outline and the OpenAPI document say" :=
+  let read := (text: Text) => (Json.decodeText text: Result Json.Tests.ReplaceOption Json.Error)
+  [read "{}", read "{\"note\":[null]}", read "{\"note\":[\"a\"]}"]
+    == [
+      Ok { note = Json.Replace.LeftOut },
+      Ok { note = Json.Replace.Value None },
+      Ok { note = Json.Replace.Value (Some "a") }
+    ]
+    ∧ (read "{\"note\":null}").mapError (.message)
+      == Err "note: null isn't a value here: leave the key out to change nothing"
+    ∧ Json.outline Json.Tests.ReplaceOption == "{note?: [Text?]}"
+    ∧ (Http.OpenApi.schemas (Json.shapeOf Json.Tests.ReplaceOption)).map (entry =>
+      (entry.snd.field "properties").map (.toText))
+      == [
+        Some
+            "{\"note\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"minItems\":1,\"maxItems\":1}}"
+      ]
+
+test "Json.Replace: outside a record a key left out is null, and a value is in a list of one" :=
+  let read := (text: Text) => (Json.decodeText text: Result (Json.Replace Text) Json.Error).toOption
+  [Json.Replace.LeftOut, Json.Replace.Value "a"].map Json.encodeText == ["null", "[\"a\"]"]
+    ∧ ["null", "[\"a\"]", "[null]", "\"a\""].map read
+      == [Some Json.Replace.LeftOut, Some (Json.Replace.Value "a"), None, None]
+    ∧ (Http.OpenApi.schema (Json.shapeOf (Json.Replace Text))).toText
+      == "{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1,\"maxItems\":1},{\"type\":\"null\"}]}"
 
 --| Every value of a record of patches is read back from its JSON.
 theorem Json.Tests.patchReadBack ∀ (patch: Json.Tests.PatchWithDefaults): Json.decode (Json.encode patch) = Ok patch :=

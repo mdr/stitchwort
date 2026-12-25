@@ -437,9 +437,10 @@ pub(crate) enum FieldProblem {
     /// in the mark's table.
     Number(&'static str),
     /// The type of a map's keys, which the program declares: the instance
-    /// of the keys' interface to write.
+    /// of the keys' interface to write, `None` where another note shows it
+    /// ([`crate::interfaces::words_note`]).
     Key {
-        write: String,
+        write: Option<String>,
     },
     /// The type of a map's keys, which is the library's.
     LibraryKey,
@@ -542,10 +543,14 @@ pub(crate) fn mark_field_error(
                 list.join(" or ")
             ))
         }
-        FieldProblem::Key { write } => out.with_note(format!(
-            "a map is written as an object, whose keys are text, so the type of its keys says how \
-             a key is written and read back:\n{write}"
-        )),
+        FieldProblem::Key { write } => {
+            let how = "a map is written as an object, whose keys are text, so the type of its \
+                       keys says how a key is written and read back";
+            out.with_note(match write {
+                Some(write) => format!("{how}:\n{write}"),
+                None => how.to_string(),
+            })
+        }
         FieldProblem::LibraryKey => out.with_note(format!(
             "a map is written as an object, whose keys are text. `{wanted}` is the library's and \
              has no `{missing}`, and a program can't give it one: make the key a type of your own \
