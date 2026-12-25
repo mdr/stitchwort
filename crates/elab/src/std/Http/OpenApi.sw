@@ -1,6 +1,21 @@
 import Http.Method (Head)
 import Http.Segment (Fixed, Typed)
-import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (
+  SNat,
+  SInt,
+  SText,
+  SFormatted,
+  SWords,
+  SBool,
+  SList,
+  SOption,
+  SNotNull,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef,
+  SAny
+)
 import Described.Written (Bounded, Digits, Quoted)
 
 --| A description of a service for other tools, from its routes: an
@@ -84,6 +99,10 @@ def Http.OpenApi.whole (written: Described.Written) (signed: Bool): Json := matc
 --| `schema`, or `null`.
 def Http.OpenApi.orNull (schema: Json): Json := JObject [("anyOf", JList [schema, JObject [("type", JText "null")]])]
 
+--| A list of one item, of this schema.
+def Http.OpenApi.onlyItem (item: Json): Json :=
+  JObject [("type", JText "array"), ("items", item), ("minItems", Json.nat 1), ("maxItems", Json.nat 1)]
+
 --| A record or union as one place in a document's types: `within` is the
 --| types it is inside that what it means depends on, innermost first: those
 --| its `SRef`s refer to, those theirs do, and so on. Empty for a shape that
@@ -107,7 +126,8 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SRef name => [if name ∉ bound => name]
   | SList item => Http.OpenApi.free bound item
   | SOption item => Http.OpenApi.free bound item
-  | SMap item => Http.OpenApi.free bound item
+  | SNotNull item => Http.OpenApi.free bound item
+  | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
   | _ => []
@@ -147,7 +167,8 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
   ]
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
-  | SMap item => Http.OpenApi.types within item
+  | SNotNull item => Http.OpenApi.types within item
+  | SMap _ item => Http.OpenApi.types within item
   | _ => []
 
 def Http.OpenApi.typesOfFields (within: List Described.Shape): (fields: List Described.Field) → List Http.OpenApi.Named
@@ -201,7 +222,8 @@ def Http.OpenApi.Scope.entering (scope: Http.OpenApi.Scope) (shape: Described.Sh
 --| a record or a union is a reference to its entry under `components`
 --| ([`Http.OpenApi.entries`]), by its name in `scope`. An option is its
 --| item or `null`; one whose item may itself be `null` is a list of the
---| one item, or `null`, as [`Json.Codec`] writes it.
+--| one item, or `null`, as [`Json.Codec`] writes it. A map says what its
+--| keys are, unless they are any text.
 def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) → Json
   | SNat written => Http.OpenApi.whole written False
   | SInt written => Http.OpenApi.whole written True
@@ -211,16 +233,17 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
-    if Json.nullable item then
-      Http.OpenApi.orNull
-        (JObject [
-          ("type", JText "array"),
-          ("items", Http.OpenApi.schemaIn scope item),
-          ("minItems", Json.nat 1),
-          ("maxItems", Json.nat 1)
-        ])
-    else Http.OpenApi.orNull (Http.OpenApi.schemaIn scope item)
-  | SMap item => JObject [("type", JText "object"), ("additionalProperties", Http.OpenApi.schemaIn scope item)]
+    let schema := Http.OpenApi.schemaIn scope item
+    Http.OpenApi.orNull (if Json.nullable item then Http.OpenApi.onlyItem schema else schema)
+  | SNotNull (SOption item) =>
+    let schema := Http.OpenApi.schemaIn scope item
+    if Json.nullable item then Http.OpenApi.onlyItem schema else schema
+  | SNotNull item => Http.OpenApi.schemaIn scope item
+  | SMap keys item =>
+    let names := match keys with
+      | SText => []
+      | _ => [("propertyNames", Http.OpenApi.schemaIn scope keys)]
+    JObject ([("type", JText "object")] ++ names ++ [("additionalProperties", Http.OpenApi.schemaIn scope item)])
   | SRecord name fields => Http.OpenApi.ref (scope.nameOf (SRecord name fields))
   | SUnion name tag alts => Http.OpenApi.ref (scope.nameOf (SUnion name tag alts))
   | SRef name => Http.OpenApi.ref (scope.nameOf (SRef name))
@@ -231,7 +254,8 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
 def Http.OpenApi.schema (shape: Described.Shape): Json := Http.OpenApi.schemaIn (Http.OpenApi.Scope.of []) shape
 
 --| The schema of each field under its key. An optional field may be left
---| out or `null`; one with a default, whose missing key means the default,
+--| out or `null`, unless its shape says that `null` is refused (a
+--| [`Json.Replace`]); one with a default, whose missing key means the default,
 --| is written as an option outside a record is.
 def Http.OpenApi.properties (scope: Http.OpenApi.Scope): (fields: List Described.Field) → List (Text, Json)
   | [] => []
@@ -239,6 +263,9 @@ def Http.OpenApi.properties (scope: Http.OpenApi.Scope): (fields: List Described
     let field: Described.Field := { name, shape = SOption item, default }
     let schema :=
       if Json.boxed field then Http.OpenApi.schemaIn scope (SOption item)
+      -- The item's own schema says whether `null` is one of its values.
+      else if Json.nullable item then
+        Http.OpenApi.schemaIn scope item
       else Http.OpenApi.orNull (Http.OpenApi.schemaIn scope item)
     [(name, schema), ..Http.OpenApi.properties scope rest]
   | [{ name, shape, default = _ }, ..rest] =>
@@ -286,7 +313,8 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
     ]
   | SList item => Http.OpenApi.entries scope item
   | SOption item => Http.OpenApi.entries scope item
-  | SMap item => Http.OpenApi.entries scope item
+  | SNotNull item => Http.OpenApi.entries scope item
+  | SMap _ item => Http.OpenApi.entries scope item
   | _ => []
 
 def Http.OpenApi.entriesOfFields (scope: Http.OpenApi.Scope): (fields: List Described.Field) → List (Text, Json)
@@ -638,7 +666,7 @@ def Http.Tests.OpenApi.order: Described.Shape := SRecord "Order" [
   { name = "gift", shape = SOption (SOption SBool), default = Some (Described.Data.DCase 0 []) },
   { name = "extra", shape = SOption SAny },
   { name = "count", shape = SNat Digits, default = Some (Described.Data.DNat 1) },
-  { name = "prices", shape = SMap (SInt Quoted) },
+  { name = "prices", shape = SMap SText (SInt Quoted) },
   { name = "tree", shape = Http.Tests.OpenApi.tree },
   { name = "balance", shape = SInt Bounded }
 ]
@@ -663,7 +691,7 @@ test "OpenApi: every reference a document writes is defined in it" :=
 
 test "OpenApi: a record's fields, a map, a union by its tag, and a type inside itself" :=
   (JObject (Http.OpenApi.schemas Http.Tests.OpenApi.order)).toText
-    == "{\"Order\":{\"type\":\"object\",\"properties\":{\"note\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"gift\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"boolean\"},{\"type\":\"null\"}]},\"minItems\":1,\"maxItems\":1},{\"type\":\"null\"}]},\"extra\":{\"anyOf\":[{},{\"type\":\"null\"}]},\"count\":{\"type\":\"integer\",\"minimum\":0},\"prices\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\",\"pattern\":\"^(0|-?[1-9][0-9]*)$\"}},\"tree\":{\"$ref\":\"#/components/schemas/Tree\"},\"balance\":{\"type\":\"integer\",\"minimum\":-9007199254740991,\"maximum\":9007199254740991}},\"required\":[\"prices\",\"tree\",\"balance\"]},\"Tree\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Leaf\"}},\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Node\"},\"label\":{\"type\":\"string\"},\"children\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Tree\"}}},\"required\":[\"kind\",\"label\",\"children\"]}]}}"
+    == "{\"Order\":{\"type\":\"object\",\"properties\":{\"note\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"gift\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"boolean\"},{\"type\":\"null\"}]},\"minItems\":1,\"maxItems\":1},{\"type\":\"null\"}]},\"extra\":{},\"count\":{\"type\":\"integer\",\"minimum\":0},\"prices\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\",\"pattern\":\"^(0|-?[1-9][0-9]*)$\"}},\"tree\":{\"$ref\":\"#/components/schemas/Tree\"},\"balance\":{\"type\":\"integer\",\"minimum\":-9007199254740991,\"maximum\":9007199254740991}},\"required\":[\"prices\",\"tree\",\"balance\"]},\"Tree\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Leaf\"}},\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Node\"},\"label\":{\"type\":\"string\"},\"children\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Tree\"}}},\"required\":[\"kind\",\"label\",\"children\"]}]}}"
 
 test "OpenApi: a moment and a day are strings with a format" :=
   [Json.shapeOf Instant, Json.shapeOf Date].map (shape => (Http.OpenApi.schema shape).toText)

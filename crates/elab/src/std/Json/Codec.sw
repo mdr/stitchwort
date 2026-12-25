@@ -1,6 +1,21 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (
+  SNat,
+  SInt,
+  SText,
+  SFormatted,
+  SWords,
+  SBool,
+  SList,
+  SOption,
+  SNotNull,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef,
+  SAny
+)
 import Described.Step (InField, AtItem)
 import Json.Step (AtKey, AtIndex)
 import Json.Error (Mismatch)
@@ -88,8 +103,11 @@ def Json.valueOf [auto codec: Json.Codec a] (data: Described.Data): Result a Des
 -- Writing data
 
 --| Whether JSON for this shape may be `null`: an option, or free-form JSON.
+--| Also so of an option whose `null` is refused (`SNotNull`), which is
+--| written as an option is.
 def Json.nullable: (shape: Described.Shape) → Bool := matches
   | SOption _
+  | SNotNull _
   | SAny
 
 --| Free-form JSON as data: `null` is `DCase 0 []`, a number is `DCase 1` of
@@ -148,7 +166,8 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SOption _, DCase 0 [] => JNull
   | SOption item, DCase 1 [value] =>
     if Json.nullable item then JList [Json.ofData scope item value] else Json.ofData scope (scope.resolve item) value
-  | SMap item, DList entries => JObject (Json.ofEntries scope (scope.resolve item) entries)
+  | SNotNull item, data => Json.ofData scope item data
+  | SMap _ item, DList entries => JObject (Json.ofEntries scope (scope.resolve item) entries)
   | SRecord name fields, DCase 0 values => JObject (Json.ofFields (scope.inside (SRecord name fields)) fields values)
   | SUnion name tag alts, DCase index values =>
     match alts.get index with
@@ -293,12 +312,15 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SOption _, JNull => Ok Json.noneData
   | SOption (SOption item), JList [value] => (Json.toData scope (SOption item) value).map Json.someData
   | SOption (SOption _), json => Json.mismatch "null or a list of one item" json
+  | SOption (SNotNull item), JList [value] => (Json.toData scope (SNotNull item) value).map Json.someData
+  | SOption (SNotNull _), json => Json.mismatch "null or a list of one item" json
   | SOption SAny, JList [value] => Ok (Json.someData (Json.toAny value))
   | SOption SAny, json => Json.mismatch "null or a list of one item" json
   | SOption (SRef name), JObject entries => (Json.toObject scope (scope.resolve (SRef name)) entries).map Json.someData
   | SOption (SRef _), json => Json.mismatch "an object or null" json
   | SOption item, json => (Json.toData scope item json).map Json.someData
-  | SMap item, JObject entries => (Json.toEntries scope (scope.resolve item) entries).map DList
+  | SNotNull item, json => Json.toData scope item json
+  | SMap _ item, JObject entries => (Json.toEntries scope (scope.resolve item) entries).map DList
   | SRecord name fields, JObject entries => Json.toObject scope (SRecord name fields) entries
   | SUnion name tag alts, JObject entries => Json.toObject scope (SUnion name tag alts) entries
   | SAny, json => Ok (Json.toAny json)
@@ -362,6 +384,7 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
           else
             match field.shape, json with
               | SOption (SOption item), _ => (Json.toData scope (SOption item) json).map Json.someData
+              | SOption (SNotNull item), _ => (Json.toData scope (SNotNull item) json).map Json.someData
               | SOption SAny, _ => Ok (Json.someData (Json.toAny json))
               | SOption _, JNull => Ok Json.noneData
               | SOption item, _ => (Json.toData scope (scope.resolve item) json).map Json.someData
@@ -418,7 +441,8 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SRef other => other == name
   | SList item => Json.refersTo name item
   | SOption item => Json.refersTo name item
-  | SMap item => Json.refersTo name item
+  | SNotNull item => Json.refersTo name item
+  | SMap _ item => Json.refersTo name item
   | SRecord other fields => other != name && Json.refersToInFields name fields
   | SUnion other _ alts => other != name && Json.refersToInAlts name alts
   | _ => False
@@ -441,6 +465,7 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
 --| after it: in brackets if it begins with a name, or is a choice of words.
 def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
   | SWords [_, _, .._] => "(${text})"
+  | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
   | _ => if Json.isNamed shape then "(${text})" else text
 
 --| A shape's JSON form as text; see [`Json.outline`].
@@ -457,7 +482,10 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   | SOption item => "${Json.bracketed item (Json.outlineOf item)}?"
-  | SMap item => "{Text: ${Json.bracketed item (Json.outlineOf item)}}"
+  -- `null` is refused: the option's item, in the list of one it is written in where it may itself be `null`.
+  | SNotNull (SOption item) => if Json.nullable item then "[${Json.outlineOf item}]" else Json.outlineOf item
+  | SNotNull item => Json.outlineOf item
+  | SMap keys item => "{${Json.bracketed keys (Json.outlineOf keys)}: ${Json.bracketed item (Json.outlineOf item)}}"
   | SRecord name fields =>
     let label := if Json.refersToInFields name fields then "${name} = " else ""
     "${label}{${Json.outlineOfFields fields |> .joinWith ", "}}"
@@ -491,7 +519,8 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| `name?: T` for a field that may be left out; a union is its
 --| constructors, `Leaf {weight: SafeNat} | Node {…}`, each an object that
 --| also has the tag; a list is `[T]`, an option outside a record `T?`, a
---| map `{Text: T}`; `"Nat"` is a number in quotes, and `"on" | "off"` one of
+--| map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
+--| keys are those; `"Nat"` is a number in quotes, and `"on" | "off"` one of
 --| the words of a [`Spelling`]. A type inside itself is
 --| its name, and the part of the outline that the name means begins with
 --| it: `Tree = Leaf {weight: SafeNat} | Node {children: [Tree]}`.
@@ -625,7 +654,7 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
 --| with a [`Spelling`] by [`Spelling.jsonKey`]). A map
 --| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
-  { described = Described.map codec.described key.toText key.fromText [ord := o] }
+  { described = Described.map codec.described SText key.toText key.fromText [ord := o] }
 
 --| JSON is itself: a field of type `Json` holds free-form JSON.
 instance Json.instJsonCodec: Json.Codec Json :=
