@@ -379,6 +379,52 @@ def Http.Request.json (request: Http.Request) (a: Type) [auto codec: Json.Codec 
         | Ok value => value
         | Err why => Http.refuse Http.Status.badRequest "bad_body" why.message
 
+--| Whether a character may be in a token as an `authorization` header
+--| writes one, before any `=` at its end: a letter, a digit or one of
+--| `-._~+/` (RFC 9110 §11.2's `token68`, RFC 6750 §2.1's `b64token`).
+def Http.Header.token68Char (char: Char): Bool := char.isAsciiAlphanumeric ∨ char ∈ ['-', '.', '_', '~', '+', '/']
+
+--| The token the request signs in with: `abc123` of the one header
+--| `authorization: Bearer abc123` (RFC 6750 §2.1). `Bearer` may be in any
+--| case and have more than one space after it (RFC 9110 §11.1, §11.4).
+--| `None` with no such header or with two, for another scheme, and for a
+--| token with a character none has ([`Http.Header.token68Char`]), a space
+--| among them.
+--|
+--| It says what the caller sent, not that it is good: look the token up.
+--| [`Http.Request.notSignedIn`] is the refusal when it isn't there or isn't
+--| good.
+def Http.Request.bearer (request: Http.Request): Option Text :=
+  let [credentials] := request.headers.getAll "authorization" else None
+  let (scheme, rest) <- credentials.splitOnce " "
+  let token := rest.toList.dropWhile (== ' ')
+  let padding := token.dropWhile Http.Header.token68Char
+  if scheme.toAsciiLower == "bearer" ∧ padding.length < token.length ∧ padding.all (== '=') then
+    Some (Text.fromList token)
+  else None
+
+--| The refusal of a request that needs a caller who is known: 401, the code
+--| `not_signed_in`, and the `www-authenticate` header that a 401 must have
+--| (RFC 9110 §15.5.2), asking for a bearer token. For a request that has
+--| one ([`Http.Request.bearer`]) the header says too that it is no good,
+--| `error="invalid_token"` (RFC 6750 §3.1). With `personOf` the service's
+--| own look-up:
+--|
+--|     let person := (request.bearer.flatMap personOf).orThrow request.notSignedIn
+--|
+--| An ordinary value: for words of your own,
+--| `{ request.notSignedIn | message = "…" }`.
+def Http.Request.notSignedIn (request: Http.Request): Http.ApiError := {
+  status = Http.Status.unauthorized,
+  code = "not_signed_in",
+  message = "this needs a header with a token that is good: authorization: Bearer TOKEN",
+  details = JObject [],
+  headers = [
+    if request.bearer.isSome then Http.Header.of "www-authenticate" "Bearer realm=\"service\", error=\"invalid_token\""
+    else Http.Header.of "www-authenticate" "Bearer realm=\"service\""
+  ]
+}
+
 --| The refusal of a service that could answer if it were asked again: 503,
 --| the code `busy`, and `why` for the log only. Made for a transaction that
 --| met others on each of its tries, `Sql.transaction (busy := Http.busy) (() => …)`
@@ -798,6 +844,24 @@ test "Http: a masked header is still read and compared by its value" :=
   let one := (Http.Test.get "/").withHeader "cookie" "a=1"
   let two := (Http.Test.get "/").withHeader "cookie" "a=2"
   (one.headers.get "cookie", one == two, "${one.headers}" == "${two.headers}") == (Some "a=1", False, True)
+
+test "Http.Request.bearer: one token, after the scheme in any case, and nothing else" :=
+  let signed := (value: Text) =>
+    { Http.Test.get "/" | headers = { entries = (Http.Header.parse "Authorization" value).toList } }
+  ["Bearer mF_9.B5f-4.1JqM", "bearer abc", "BEARER   a+b/c~==", "Bearer a"].map (value => (signed value).bearer)
+    == [Some "mF_9.B5f-4.1JqM", Some "abc", Some "a+b/c~==", Some "a"]
+    ∧ ["", "Bearer", "Bearer ", "Bearer ==", "Bearer a=b", "Bearer a b", "Bearer a, Bearer b", "Bearer \ta", "Bearer é",
+      "Bearera", "Basic YTpi", "abc"].all
+      (value => (signed value).bearer == None)
+    ∧ ((signed "Bearer a").withHeader "authorization" "Bearer a").bearer == None
+    ∧ (Http.Test.get "/").bearer == None
+
+test "Http.Request.notSignedIn: a 401 that asks for a token, and says when the one sent is no good" :=
+  let refused := (request: Http.Request) =>
+    let response := Http.answer (asked => Throw.throw asked.notSignedIn) request
+    (response.status.code, response.headers.getAll "www-authenticate")
+  (refused (Http.Test.get "/"), refused ((Http.Test.get "/").withHeader "authorization" "Bearer abc"))
+    == ((401, ["Bearer realm=\"service\""]), (401, ["Bearer realm=\"service\", error=\"invalid_token\""]))
 
 test "Http.Date.text: the RFC's example, the first second, a leap day and a year's last second" :=
   [784111777, 0, -1, 951782400, 1709251199, 4102444799].map (seconds => Http.Date.text (Instant.ofSeconds seconds))
