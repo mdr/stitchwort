@@ -268,6 +268,10 @@ fn compile<'a>(
         .map(|&l| crate::reading::variable_as_written(cx, l, &cx.types[l]).map(Some))
         .collect::<crate::check::Result<_>>()?;
     let tree = (cx.e.compile_top(cx, &rows, columns, &types, 0, span))
+        .map_err(|d| match kind {
+            MatchKind::Match | MatchKind::Clause => cx.e.with_nested_arm(d, &rows, 0, span),
+            _ => d,
+        })
         .map_err(|d| in_context(cx, d, kind, first_patterns(alts), columns))?;
     cx.e.warn_redundant(&rows[..alts.len()], &tree, kind == MatchKind::LetElse);
     Ok(Compiled { tree, rows, types })
