@@ -166,5 +166,5 @@ theorem raiseSound ∀ (shop after: Shop) (job: Job) (by: Nat)
             let within := before.within job member
             rewrite same, theOne then arithmetic
           | (old, was, Inr (_, same)) => rewrite same then before.within old was),
-    keyed = Sql.Table.setKeyed .id (Sql.is job.id) done
+    keyed = Sql.Table.setKeyed done
   }

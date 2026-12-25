@@ -13,10 +13,10 @@ namespace Sql
 --|
 --| it lets the rule's proofs say that two bookings with one number are one
 --| booking ([`Sql.Table.sameRow`]), and it costs a word at each write:
---| `Sql.Table.setKeyed (.id) (Sql.is id) done` for a write of the table that is
---| a `set` of the rows with that number, and the fact as it was for a write of
---| another table, which leaves these rows alone. Of two writes in one
---| ([`Sql.Write.then`]), [`Sql.Write.thenSaved`] says what each did.
+--| `Sql.Table.setKeyed done` for a `set` of the table that was saved, `done`
+--| saying so, and the fact as it was for a write of another table, which
+--| leaves these rows alone. Of two writes in one ([`Sql.Write.then`]),
+--| [`Sql.Write.thenSaved`] says what each did.
 --|
 --| It is true after every write of the library's that is saved, whatever was
 --| true before: `add`, `insert`, `set`, `change`, `delete` and the `Existing`
@@ -98,33 +98,33 @@ theorem Sql.Table.addKeyed ∀ [table: Sql.Table db row] [state after: db] [make
     | None => cases
 
 --| After a saved `insert` the table is [`Sql.Table.Keyed`].
-theorem Sql.Table.insertKeyed ∀ [table: Sql.Table db row] [state after: db] (new: row)
+theorem Sql.Table.insertKeyed ∀ [table: Sql.Table db row] [state after: db] [new: row]
     (saved: (table.insert new).apply state = Ok after):
     table.Keyed after :=
   (table.insertSaved state after new saved).right
 
 --| After a saved `set` the table is [`Sql.Table.Keyed`].
 theorem Sql.Table.setKeyed ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)]
-    (of: FieldOf row a) (check: Sql.Test a)
+    [of: FieldOf row a] [check: Sql.Test a]
     (saved: (table.set changes of check).apply state = Ok after):
     table.Keyed after :=
   (table.setSaved state after changes (check.on of) saved).right
 
 --| After a saved `change` the table is [`Sql.Table.Keyed`].
-theorem Sql.Table.changeKeyed ∀ [table: Sql.Table db row] [state after: db] (new: row)
+theorem Sql.Table.changeKeyed ∀ [table: Sql.Table db row] [state after: db] [new: row]
     (saved: (table.change new).apply state = Ok after):
     table.Keyed after :=
   (table.changeSaved state after new saved).right
 
 --| After a saved `delete` the table is [`Sql.Table.Keyed`].
-theorem Sql.Table.deleteKeyed ∀ [table: Sql.Table db row] [state after: db] (of: FieldOf row a) (check: Sql.Test a)
+theorem Sql.Table.deleteKeyed ∀ [table: Sql.Table db row] [state after: db] [of: FieldOf row a] [check: Sql.Test a]
     (saved: (table.delete of check).apply state = Ok after):
     table.Keyed after :=
   (table.deleteSaved state after (check.on of) saved).right
 
 --| After a saved `setExisting` the table is [`Sql.Table.Keyed`].
 theorem Sql.Table.setExistingKeyed ∀ [table: Sql.Table db row] [state after: db] [changes: List (Sql.Change row)]
-    (of: FieldOf row a) (check: Sql.Test a)
+    [of: FieldOf row a] [check: Sql.Test a]
     (saved: (table.setExisting changes of check).apply state = Ok after):
     table.Keyed after :=
   (table.setSaved state after changes
@@ -132,14 +132,14 @@ theorem Sql.Table.setExistingKeyed ∀ [table: Sql.Table db row] [state after: d
     (table.findingSaved (check.on of).holds (table.setThat changes (check.on of)) state after saved).left).right
 
 --| After a saved `changeExisting` the table is [`Sql.Table.Keyed`].
-theorem Sql.Table.changeExistingKeyed ∀ [table: Sql.Table db row] [state after: db] (new: row)
+theorem Sql.Table.changeExistingKeyed ∀ [table: Sql.Table db row] [state after: db] [new: row]
     (saved: (table.changeExisting new).apply state = Ok after):
     table.Keyed after :=
   (table.changeSaved state after new (table.findingSaved _ (table.change new) state after saved).left).right
 
 --| After a saved `deleteExisting` the table is [`Sql.Table.Keyed`].
 theorem Sql.Table.deleteExistingKeyed ∀ [table: Sql.Table db row] [state after: db]
-    (of: FieldOf row a) (check: Sql.Test a)
+    [of: FieldOf row a] [check: Sql.Test a]
     (saved: (table.deleteExisting of check).apply state = Ok after):
     table.Keyed after :=
   (table.deleteSaved state after

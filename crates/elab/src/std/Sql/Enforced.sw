@@ -177,7 +177,7 @@ theorem Sql.Table.Keeps.insert ∀ [table: Sql.Table db row] [rule: db → Prop]
     (saved: (table.insert new).apply state = Ok after):
     rule after :=
   match fits: table.insertRefusal new with
-    | None => Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.insertChecked new checked saved)
+    | None => Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.insertChecked [new := new] checked saved)
 
 --| A saved `change` keeps the rule.
 theorem Sql.Table.Keeps.change ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [new: row]
@@ -185,15 +185,14 @@ theorem Sql.Table.Keeps.change ∀ [table: Sql.Table db row] [rule: db → Prop]
     (saved: (table.change new).apply state = Ok after):
     rule after :=
   match fits: table.changeRefusal new with
-    | None => Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.changeChecked new checked saved)
+    | None => Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.changeChecked [new := new] checked saved)
 
 --| A saved `setThat` keeps the rule.
 theorem Sql.Table.Keeps.setThat ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
     [changes: List (Sql.Change row)] [condition: Sql.Condition row] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.setThat changes condition).apply state = Ok after):
     rule after :=
-  let checks: table.Checked state → table.Checked after := checked =>
-    Sql.Table.setThatChecked [changes := changes] condition checked saved
+  let checks: table.Checked state → table.Checked after := checked => Sql.Table.setThatChecked checked saved
   match fits: table.setRefusal changes with
     | None =>
       match breaks: table.setBreaks changes condition (table.rows state) with
@@ -212,7 +211,7 @@ theorem Sql.Table.Keeps.deleteThat ∀ [table: Sql.Table db row] [rule: db → P
     [condition: Sql.Condition row] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.deleteThat condition).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.deleteThatChecked condition checked saved)
+  Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.deleteThatChecked checked saved)
 
 --| A saved `delete` keeps the rule.
 theorem Sql.Table.Keeps.delete ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [of: FieldOf row a]

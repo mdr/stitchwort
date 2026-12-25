@@ -128,4 +128,4 @@ theorem Sql.Table.Checked.example ∀ (hall after: Sql.Table.Checked.Hall) (new 
   Both
     (saved => Sql.Table.Checked.bookings.insertKeepsCheck "no_thirteen" new saved)
     (Both (Sql.Table.Checked.bookings.rowKeeps "no_thirteen" checked inHall) (saved =>
-      Sql.Table.setChecked .id (Sql.is 1) checked saved))
+      Sql.Table.setChecked checked saved))
