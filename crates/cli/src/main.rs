@@ -734,7 +734,8 @@ enum Command {
         /// proof as --no-cache does, and compare each with what the cache
         /// holds for it. An entry or proof record that isn't what checking
         /// gives is an error (E-CACHE-STALE), so the check fails. Writes
-        /// nothing; one job
+        /// nothing; one job. For a project's namespaces: it does nothing for
+        /// a file
         #[arg(long, conflicts_with_all = ["std", "expand_repeatedly", "expand_walk", "expand_facts", "no_cache", "recheck", "carry_over"])]
         verify_cache: bool,
         /// After the check, print stderr tables of where the time went: each
@@ -3969,6 +3970,13 @@ fn check(
         let mut ok = true;
         let mut stopped = false;
         use_index_and_core_cache(cache, Path::new("."), recheck);
+        if verify_cache {
+            eprintln!(
+                "note: --verify-cache did nothing: it compares the cache of a project's \
+                 namespaces, and a file is checked on its own; name namespaces of the project \
+                 instead, or nothing for all of them"
+            );
+        }
         for (i, path) in targets.iter().enumerate() {
             // Each file gets its own session.
             let mut session = new_session(index.is_some());

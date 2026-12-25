@@ -29,6 +29,7 @@ const KIND_CODES: &[&str] = &[
     "E-REWRITE-PREMISE",
     "E-REWRITE-BUDGET",
     "E-INSTANCE-BUDGET",
+    "E-CASES-BUDGET",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -261,13 +262,48 @@ const ALLOWED: &[Allowed] = &[
         count: 1,
         reason: "E-AUTO-NONE only: Kind::NoInstance also covers E-INSTANCE-NONE",
     },
+    Allowed {
+        file: "crates/elab/src/lift.rs",
+        rule: Rule::Code,
+        needle: "",
+        count: 1,
+        reason: "offers `match reify` for a `cases` that failed; shaping note keyed on public code (§2.2)",
+    },
     // ---- Message/label/note text reads: shaping, de-duplication, rewording ----
+    Allowed {
+        file: "crates/cli/src/main.rs",
+        rule: Rule::Text,
+        needle: "Broken pipe",
+        count: 1,
+        reason: "reads a Rust panic's message, which has no kind: the output's reader left",
+    },
+    Allowed {
+        file: "crates/cli/src/oracle_cmd.rs",
+        rule: Rule::Text,
+        needle: "",
+        count: 1,
+        reason: "compares an error with those from before an edit: the same error, whatever it says",
+    },
+    Allowed {
+        file: "crates/cli/src/sweep_cmd.rs",
+        rule: Rule::Text,
+        needle: "",
+        count: 1,
+        reason: "compares an error with those from before an edit: the same error, whatever it says",
+    },
     Allowed {
         file: "crates/driver/src/hint_quote.rs",
         rule: Rule::Text,
         needle: "",
         count: 1,
         reason: "shapes the rewrite suggestion's wording (Result vs Option)",
+    },
+    Allowed {
+        file: "crates/elab/src/arm_display.rs",
+        rule: Rule::Text,
+        needle: "",
+        count: 1,
+        reason: "avoids adding the note twice; shaping",
     },
     Allowed {
         file: "crates/elab/src/arrow_bind.rs",
@@ -301,8 +337,8 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/check/messages.rs",
         rule: Rule::Text,
         needle: "",
-        count: 2,
-        reason: "note de-duplication; shaping",
+        count: 3,
+        reason: "note de-duplication, and the two sides of a mismatch read back for its notes; shaping",
     },
     Allowed {
         file: "crates/elab/src/cost.rs",
@@ -315,8 +351,8 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/effects.rs",
         rule: Rule::Text,
         needle: "",
-        count: 1,
-        reason: "removes a generic note by text; shaping",
+        count: 4,
+        reason: "rewords an ability error from the name in it, and removes a generic note by text; shaping",
     },
     Allowed {
         file: "crates/elab/src/families.rs",
@@ -350,15 +386,15 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/lift.rs",
         rule: Rule::Text,
         needle: "",
-        count: 11,
-        reason: "reads message/label/note text to reword lifted names in place (§2.2)",
+        count: 12,
+        reason: "reads message/label/note text to reword lifted names in place (§2.2), and avoids adding a note twice",
     },
     Allowed {
         file: "crates/elab/src/lint.rs",
         rule: Rule::Text,
         needle: "",
-        count: 1,
-        reason: "shapes a lint fix suggestion from message text",
+        count: 2,
+        reason: "shapes lint fix suggestions from message and label text",
     },
     Allowed {
         file: "crates/elab/src/matching.rs",
@@ -517,11 +553,23 @@ fn is_mod_line(t: &str) -> bool {
     t.starts_with("mod ") || t.contains(" mod ")
 }
 
+/// Whether `line` goes on with the expression of the line before it, as
+/// rustfmt breaks a method chain or a comparison.
+fn continues_expression(line: &str) -> bool {
+    ["==", "!="].iter().any(|op| line.starts_with(op))
+        || (line.strip_prefix('.')).is_some_and(|rest| !rest.starts_with('.'))
+}
+
+/// Whether `code`, a line or a chain of lines joined, decides on message or
+/// note text.
 fn reads_message_text(code: &str) -> bool {
     for pat in [
         "message.contains(",
         "message.starts_with(",
         "message.ends_with(",
+        "message.strip_prefix(",
+        "message.strip_suffix(",
+        "message.trim_start_matches(",
         "message.find(",
         "message ==",
         "message !=",
@@ -556,14 +604,21 @@ fn scan_file(root: &Path, path: &Path, findings: &mut Vec<Finding>) {
         .unwrap()
         .to_string_lossy()
         .replace('\\', "/");
+    scan_source(&rel, &fs::read_to_string(path).unwrap(), findings);
+}
+
+fn scan_source(rel: &str, source: &str, findings: &mut Vec<Finding>) {
     let check_code_text = rel.starts_with("crates/elab/src/")
         || rel.starts_with("crates/core/src/")
-        || rel.starts_with("crates/driver/src/");
-    let source = fs::read_to_string(path).unwrap();
+        || rel.starts_with("crates/driver/src/")
+        || rel.starts_with("crates/cli/src/");
     let mut skipping = false;
     let mut depth = 0i32;
     let mut pending_cfg = false;
     let mut prev = String::new();
+    // The expression so far, its lines joined, and whether it was reported.
+    let mut chain = String::new();
+    let mut reported = false;
     for (idx, raw) in source.lines().enumerate() {
         let stripped = strip_comment(raw);
         let trimmed_raw = raw.trim();
@@ -614,16 +669,23 @@ fn scan_file(root: &Path, path: &Path, findings: &mut Vec<Finding>) {
                 let maker = stripped.contains("error(\"E-") || prev.trim_end().ends_with("error(");
                 if !maker {
                     findings.push(Finding {
-                        file: rel.clone(),
+                        file: rel.to_string(),
                         line: line_no,
                         rule: Rule::Code,
                         text: stripped_trim.to_string(),
                     });
                 }
             }
-            if reads_message_text(&stripped) {
+            if continues_expression(stripped_trim) {
+                chain.push_str(stripped_trim);
+            } else {
+                chain = stripped_trim.to_string();
+                reported = false;
+            }
+            if !reported && reads_message_text(&chain) {
+                reported = true;
                 findings.push(Finding {
-                    file: rel.clone(),
+                    file: rel.to_string(),
                     line: line_no,
                     rule: Rule::Text,
                     text: stripped_trim.to_string(),
@@ -632,7 +694,7 @@ fn scan_file(root: &Path, path: &Path, findings: &mut Vec<Finding>) {
         }
         if stripped.contains("\"E-RESOURCE\"") {
             findings.push(Finding {
-                file: rel.clone(),
+                file: rel.to_string(),
                 line: line_no,
                 rule: Rule::Resource,
                 text: stripped_trim.to_string(),
@@ -736,6 +798,28 @@ fn definitions_are_opened_only_through_the_metavariable_store() {
         found.extend(uses.into_iter().map(|u| format!("{rel}: {u}")));
     }
     assert!(found.is_empty(), "use `MetaStore::open_only`: {found:?}");
+}
+
+/// A read of a message is found however rustfmt breaks it over lines, and
+/// once each.
+#[test]
+fn a_text_decision_over_several_lines_is_found() {
+    for (found, source) in [
+        (1, "d.message.starts_with(\"no\")"),
+        (1, "d\n    .message\n    .starts_with(\"no\")"),
+        (
+            1,
+            "d.message\n    // why\n    .contains(\"no\")\n    .then(f)",
+        ),
+        (1, "d.message\n    == other"),
+        (2, "d.message == a\n    || d.message == b"),
+        (0, "d.message\n    .clone();\nnames\n    .contains(&x)"),
+        (0, "let message = d.message;\nxs.contains(&x)"),
+    ] {
+        let mut findings = Vec::new();
+        scan_source("crates/driver/src/a.rs", source, &mut findings);
+        assert_eq!(findings.len(), found, "{source}");
+    }
 }
 
 #[test]

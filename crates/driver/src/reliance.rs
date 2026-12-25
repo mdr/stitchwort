@@ -417,7 +417,7 @@ impl Session {
                     let file = self.sources.get(span.file);
                     let before = &file.text[..(span.start as usize).min(file.text.len())];
                     GoalPlace {
-                        declaration: d.message.trim_start_matches("in ").replace('`', ""),
+                        declaration: data.owner.replace('`', ""),
                         file: file.name.clone(),
                         line: before.matches('\n').count() + 1,
                         column: before.rsplit('\n').next().unwrap_or("").chars().count() + 1,
