@@ -403,7 +403,8 @@ def Sql.arrivals (ways: List Sql.Way): (requests: List request) → List (List (
 --| `Reversed` no read has a middle row first, and one request's reads all
 --| go the same way round; for more, give ways with `orders` or `numbers` of
 --| their own, such as `{ Kept | orders = [[1]] }`. A proof of
---| [`Sql.keeps`] is about every way.
+--| [`Sql.keeps`] is about every way. With `(ways := [])` nothing is played
+--| and the list is empty, so a test that asks something of `.all` passes.
 --|
 --| Of the orders of the pieces none is left out ([`Sql.memEveryOrder`]),
 --| though not every one is played. Where two requests' pieces come next to one
