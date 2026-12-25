@@ -295,7 +295,7 @@ fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
          theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
          def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
          theorem anotherWay: Ph Char 0 :=\n{}  ph natSrc 0\n",
-        BUSY.repeat(3)
+        BUSY.repeat(6)
     );
     let dir = project("taken-back", &[("back.sw", &source)]);
     let out = stitchwort(&dir, &["check", "--no-cache", "back.sw"]);

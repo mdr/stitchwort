@@ -4613,7 +4613,7 @@ fn an_error_held_back_goes_when_its_declaration_is_accepted() {
          theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
          def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
          theorem anotherWay: Ph Bool 0 :=\n{}  ph natSrc 0\n",
-        BUSY.repeat(3)
+        BUSY.repeat(6)
     );
     std::fs::write(&file, &text).unwrap();
     let uri = uri(&file);
