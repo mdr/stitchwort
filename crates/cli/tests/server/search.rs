@@ -191,6 +191,31 @@ fn theorems_definitions_and_constructors_are_searched_and_marked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What the compiler makes with a type (`T.iso`) follows everything written
+/// about it, unless the query asks for its own type. A field's accessor is
+/// made with the type too, and stays where it was (SW-8360).
+#[test]
+fn what_a_type_brings_ranks_after_what_is_written_of_it() {
+    let dir = folder("made");
+    std::fs::write(
+        dir.join("a.sw"),
+        "import Std (Nat, Pair)\n\n\
+         type Point = { x: Nat, y: Nat }\n\n\
+         def Point.scale (p: Point) (by: Nat) (more: Nat) (again: Nat): Point :=\n  \
+         { x = p.x * by * more * again, y = p.y }\n",
+    )
+    .unwrap();
+    let (code, report) = json(&dir, &["Point", "a.sw"]);
+    assert_eq!(code, 0, "{report}");
+    let found = names(&report);
+    assert_eq!(found.last(), Some(&"Main.Point.iso"), "{found:?}");
+    assert!(found.contains(&"Main.Point.x"), "{found:?}");
+    let (code, report) = json(&dir, &["Iso Point _", "a.sw"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(names(&report)[0], "Main.Point.iso", "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn hidden_helpers_are_searched_only_with_all() {
     let dir = folder("hidden");
@@ -610,20 +635,16 @@ def noDocHere (n: Nat): Nat := n
 #[test]
 fn a_text_only_query_ranks_the_exact_name_first() {
     let dir = folder("exact");
-    let (code, report) = json(&dir, &["\"filterMap\""]);
+    let (code, report) = json(&dir, &["\"filterMap\"", "--limit", "10000"]);
     assert_eq!(code, 0, "{report}");
-    // Which `filterMap` comes first among the three is the usual order (type
-    // size), which moves whenever one of their signatures does.
-    let mut exact = names(&report)[..3].to_vec();
-    exact.sort();
-    assert_eq!(
-        exact,
-        [
-            "Std.List.filterMap",
-            "Std.Map.filterMap",
-            "Std.NonEmptyList.filterMap"
-        ]
-    );
+    // Every `filterMap` comes before every name that only contains it. How
+    // many there are, and which of them is first, is the library's.
+    let found = names(&report);
+    let exact = |name: &&&str| name.ends_with(".filterMap");
+    let first = found.iter().take_while(exact).count();
+    assert_eq!(first, found.iter().filter(exact).count(), "{found:?}");
+    assert!(found[..first].contains(&"Std.List.filterMap"), "{found:?}");
+    assert!(first < found.len(), "{found:?}");
     // A qualified text names the declaration too.
     let (_, report) = json(&dir, &["\"List.filterMap\""]);
     assert_eq!(names(&report)[0], "Std.List.filterMap");

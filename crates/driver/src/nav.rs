@@ -817,6 +817,7 @@ pub fn index_data_within(
     }
     let mut diags = Vec::with_capacity(diagnostics.len());
     for d in diagnostics {
+        let d = &*crate::nested_arm::explained(sources, d);
         let at = d.labels.first().map(|first| {
             let file = file_of(first.span, &mut files);
             (file, range(&mut lines, sources, first.span, None))

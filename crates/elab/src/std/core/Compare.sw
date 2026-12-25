@@ -92,6 +92,12 @@ theorem Nat.compareOfLess ∀ (m n: Nat) (h: m < n): Nat.compare m n = Less := m
   | Zero, Succ n => byComputing
   | Succ m, Succ n => Nat.compareOfLess m n h
 
+theorem Nat.moreOfCompare ∀ (m n: Nat) (h: Nat.compare m n = Greater): n < m :=
+  Nat.lessOfCompare n m (Eq.trans (Nat.compareFlip m n) (Eq.cong Ordering.flip h))
+
+theorem Nat.compareOfMore ∀ (m n: Nat) (h: n < m): Nat.compare m n = Greater :=
+  Eq.trans (Nat.compareFlip n m) (Eq.cong Ordering.flip (Nat.compareOfLess n m h))
+
 theorem Nat.leOfCompare ∀ (m n: Nat) (h: Nat.compare m n ≠ Greater): m ≤ n := match m, n with
   | Zero, n => byComputing
   | Succ m, Zero => (h byComputing).impossible
@@ -134,6 +140,12 @@ theorem Int.compareOfLess ∀ (a b: Int) (h: Int.LessThan a b): Int.compare a b 
   | OfNat m, OfNat n => Nat.compareOfLess m n h
   | NegSucc m, OfNat n => byComputing
   | NegSucc m, NegSucc n => Nat.compareOfLess n m h
+
+theorem Int.moreOfCompare ∀ (a b: Int) (h: Int.compare a b = Greater): Int.LessThan b a :=
+  Int.lessOfCompare b a (Eq.trans (Int.compareFlip a b) (Eq.cong Ordering.flip h))
+
+theorem Int.compareOfMore ∀ (a b: Int) (h: Int.LessThan b a): Int.compare a b = Greater :=
+  Eq.trans (Int.compareFlip b a) (Eq.cong Ordering.flip (Int.compareOfLess b a h))
 
 theorem Int.leOfCompare ∀ (a b: Int) (h: Int.compare a b ≠ Greater): Int.LessEq a b := match a, b with
   | OfNat m, OfNat n => Nat.leOfCompare m n h

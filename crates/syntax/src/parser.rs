@@ -403,7 +403,17 @@ struct Parser<'t> {
     /// bracket whose contents ran out there and has read nothing since was
     /// left open ([`Self::close_bracket`]).
     ran_out_at: Option<usize>,
+    /// While the body of a `match`'s arm is parsed: how many patterns that
+    /// `match`'s arms have, and the bracket depth its arms are at, for a note
+    /// on an arm that belongs to a `match` in the body instead.
+    arm_around: Option<(usize, i32)>,
 }
+
+/// What to write where an arm belongs to a `match` in the arm before it and
+/// was meant for the `match` around both.
+pub const NESTED_MATCH_NOTE: &str = "an arm belongs to the nearest `match` before it that isn't in \
+     brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines \
+     of their own, further in than the outer `match`'s";
 
 const NO_PARTNER: u32 = u32::MAX;
 

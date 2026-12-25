@@ -1274,6 +1274,10 @@ impl Elaborator {
     /// The measure, elaborated in the context of the header's parameters: a
     /// `Nat`.
     fn measure_term(&mut self, key: &str, header: &[Binder], measure: &Expr) -> Result<Term> {
+        self.stated_further(|e| e.measure_term_once(key, header, measure))
+    }
+
+    fn measure_term_once(&mut self, key: &str, header: &[Binder], measure: &Expr) -> Result<Term> {
         self.clear_metas();
         *self.decl.owner.borrow_mut() = vec![key.to_string()];
         let nat = self

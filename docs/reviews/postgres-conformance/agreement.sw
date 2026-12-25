@@ -13,7 +13,7 @@
 -- A difference prints the statement, its values and both answers, and the
 -- exit status is 1. A difference already reported can be named in `known`:
 -- it is then printed and counted apart, and doesn't fail the run.
--- agreement.txt is what it printed against PostgreSQL 18.7 at the defaults.
+-- agreement.txt is what it printed against PostgreSQL 18.6 at the defaults.
 import Std (
   Bool,
   Clock,
@@ -897,10 +897,24 @@ def genDay (): {State Nat} Date :=
   if Random.drawChance 2 then pick telltaleDays (Date.of 2024 2 29)
   else (Date.of 1 1 1).addDays (Random.drawBelow 3652059).toInt
 
---| A telltale moment, or any microsecond of the years 1 to 9999.
-def genMoment (): {State Nat} Instant :=
-  if Random.drawChance 2 then pick telltaleMoments (Instant.ofMicros 0)
-  else
+--| The first and the last moment a column holds.
+def firstHeld: Instant := firstOf (Date.of 1 1 1)
+
+def lastHeld: Instant := lastOf (Date.of 9999 12 31)
+
+--| How far from an end of what a column holds: a few microseconds, or
+--| anything up to two days.
+def genNear (): {State Nat} Duration :=
+  if Random.drawChance 2 then Duration.ofMicros (Random.drawBelow 4)
+  else Duration.ofMicros (Random.drawBelow 172800 * 1000000 + Random.drawBelow 1000000)
+
+--| A telltale moment, one close to either end of the years 1 to 9999, or
+--| any microsecond of them.
+def genMoment (): {State Nat} Instant := match Random.drawBelow 8 with
+  | 0 => firstHeld.plus (genNear ())
+  | 1 => lastHeld.minus (genNear ())
+  | 2 | 3 | 4 => pick telltaleMoments (Instant.ofMicros 0)
+  | _ =>
     let start := firstOf (genDay ())
     let seconds := Random.drawBelow 86400
     start.plus (Duration.ofMicros (seconds * 1000000 + Random.drawBelow 1000000))
@@ -908,11 +922,13 @@ def genMoment (): {State Nat} Instant :=
 def perhaps (draw: () → {State Nat} a): {State Nat} Option a := if Random.drawChance 3 then None else Some (draw ())
 
 --| A diary its table allows: no two visits begin at one moment. Some
---| end a microsecond after they began.
+--| end a microsecond after they began, or as they began at the last
+--| moment a column holds.
 def genDiary (): {State Nat} Diary :=
   let drawn := (1 ..= Random.drawBelow 10).map (id =>
     let began := genMoment ()
-    let ended := if Random.drawChance 3 then Some (justAfter began) else perhaps genMoment
+    let ended :=
+      if Random.drawChance 3 then Some (if began == lastHeld then began else justAfter began) else perhaps genMoment
     newVisit id began (genDay ()) ended (perhaps genDay))
   { visits = drawn.foldLeft [] (kept visit => if kept.any (.began == visit.began) then kept else kept ++ [visit]) }
 

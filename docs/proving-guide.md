@@ -591,7 +591,10 @@ Import what you use: std's theorems live in namespaces that need an import
   definition (neither needs a name), and `let`s; and, when those aren't
   enough, from the proof fields of the records in scope (`weight.ok` of a
   `weight: Weight`, `n.fits` of a `SafeNat`), so don't write `let ok :=
-  weight.ok` or `arithmetic [weight.ok]` for it. Pass other facts as
+  weight.ok` or `arithmetic [weight.ok]` for it. `<`, `≤`, `=` and `≠`
+  between two `Date`s, `Instant`s, `Duration`s or values of any type with
+  one field, a number, are read as the same between the numbers, so don't
+  turn them into numbers by hand with `Date.lessIsDays`. Pass other facts as
   `arithmetic [lemma a b]`. It knows `-`, `max`, `min`, multiplication by a literal, and `x / k`
   by a literal only by its two bounds (`(x / k) * k ≤ x ≤ (x / k) * k + k -
   1`), with `x % k` as what is left; so it proves that a multiple of the
@@ -1026,6 +1029,15 @@ is (each fact that fits tried in turn, nearest first); one left unknown fails
 it. When a lemma's middle point is in no fact
 (transitivity through a value nobody named), give the argument: `lessTrans x y
 z`.
+
+**In a case, an `else` or with a rule about a record.** Where a definition
+(or a type's declaration) doesn't check and a `byFacts` in it failed, it is
+checked once more with a further search, which also uses the equation of the case (`p n = False` under `cases then`), reads `¬(e =
+True)` as `e = False`, and lets the premises of a rule settle an unknown its
+first premise or its conclusion says too little of (`fine new.book`). So
+`byFacts` closes these with no lemma named, at the price of a second check of
+the definition each time. In a slow one, give the fact: `byFacts
+[Bool.falseOfNotTrue (p n) h]`, or the rule applied, `rule _ done`.
 
 **Keeping the term.** `check --expand-facts` writes each `byFacts` back as
 the term it found, in the form you would write (`imp h.left`, `step 1 (step 0

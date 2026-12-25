@@ -122,3 +122,142 @@ theorem viaLib ∀ (t: Tag) (h: t = Red ∧ True): Good t := byFacts [goodOf]
         String::from_utf8_lossy(&check.stderr)
     );
 }
+
+/// The `--expand` options write only the files asked for: a file one of them
+/// uses is checked too, without the check cache, whether the project's or
+/// the library's, and is left as it is (SW-8371).
+#[test]
+fn only_the_files_asked_for_are_expanded() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("expand_only_asked");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).expect("make the project's folder");
+    let write = |path: &str, text: &str| {
+        std::fs::write(dir.join(path), text).expect("write the project");
+    };
+    let read = |path: &str| std::fs::read_to_string(dir.join(path)).expect("read the project");
+    write("stitchwort.yaml", "# only what is asked for is expanded\n");
+    let lib = "namespace Lib
+
+theorem both ∀ (a b: Bool) (x: a = True) (y: b = True): (a && b) = True := byFacts
+
+theorem twice ∀ (a b: Nat) (h: a = b): a + a = b + b := rewrite repeatedly [h]
+";
+    // `Std.List.lengthAppend`'s file has calls of both.
+    let day = "namespace Day
+
+import Lib (both, twice)
+
+theorem again ∀ (a b: Bool) (x: a = True) (y: b = True): (a && b) = True := byFacts
+
+theorem twiceAgain ∀ (a b: Nat) (h: a = b): a + a = b + b := rewrite repeatedly [h]
+
+theorem length ∀ (xs ys: List Nat): (xs ++ ys).length = xs.length + ys.length :=
+  Std.List.lengthAppend xs ys
+";
+    for (option, call) in [
+        ("--expand-facts", "byFacts"),
+        ("--expand-repeatedly", "repeatedly"),
+    ] {
+        write("src/lib.sw", lib);
+        write("src/day.sw", day);
+        let expand = output(common::cli_with("check", &[option, "Day"]), &dir);
+        let stderr = String::from_utf8_lossy(&expand.stderr);
+        assert!(expand.status.success(), "{option} failed:\n{stderr}");
+        assert_eq!(
+            stderr.matches("expanded ").count(),
+            1,
+            "one file:\n{stderr}"
+        );
+        assert!(!read("src/day.sw").contains(call), "{call} left");
+        assert_eq!(
+            read("src/lib.sw"),
+            lib,
+            "{option} wrote a file not asked for"
+        );
+    }
+}
+
+/// `--dry-run` is `--fix`'s: with an `--expand` option, which would write
+/// the files all the same, it is refused (SW-8371).
+#[test]
+fn a_dry_run_of_an_expansion_is_refused() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("expand_dry_run");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("make the test's folder");
+    let text = "theorem twice ∀ (a b: Nat) (h: a = b): a + a = b + b := rewrite repeatedly [h]\n";
+    std::fs::write(dir.join("a.sw"), text).expect("write the file");
+    for (option, says) in [
+        ("--expand-repeatedly", "always writes the files"),
+        ("--expand-walk", "--stdout"),
+        ("--expand-facts", "--stdout"),
+    ] {
+        let run = output(
+            common::cli_with("check", &[option, "--dry-run", "a.sw"]),
+            &dir,
+        );
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(2), "{stderr}");
+        assert!(
+            stderr.contains("--dry-run is only for --fix") && stderr.contains(says),
+            "{stderr}"
+        );
+        let after = std::fs::read_to_string(dir.join("a.sw")).expect("read the file");
+        assert_eq!(after, text, "{option} --dry-run wrote the file");
+    }
+}
+
+/// A definition checked again with further searches (SW-8340) may find a
+/// call's proof at another place than its first check did. Each call is
+/// written as the check that stands found it, not left for having two terms.
+#[test]
+fn facts_expansions_are_the_second_checks() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("facts_second_check_expand");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("make the test's folder");
+    let file = "pair.sw";
+    std::fs::write(
+        dir.join(file),
+        "import Std (List)
+
+type Loan = { book: Nat, reader: Nat }
+
+type Pair (a b n: Nat) = { sums: a = b, small: n ≤ 6 }
+
+def pair (x: Nat) (xs: List Nat) (n: Nat) (free: Nat → Bool) (saved: Loan → Prop) (b r: Nat)
+    (rule: ∀ (new: Loan) => free new.book = True → saved new → x + xs.sum + 1 = [1, ..xs].sum + x)
+    (low: ∀ (new: Loan) => free new.book = True → saved new → n ≤ 6)
+    (out: free b = True) (done: saved { book = b, reader = r }):
+    Pair ([x, ..xs].sum + 1) ([1, ..xs].sum + x) n :=
+  { sums = rewrite List.sumCons, List.sumCons then byFacts, small = byFacts }
+",
+    )
+    .expect("write the file");
+    let expand = output(
+        common::cli_with("check", &["--expand-facts", "--stdout", file]),
+        &dir,
+    );
+    let (text, stderr) = (
+        String::from_utf8_lossy(&expand.stdout),
+        String::from_utf8_lossy(&expand.stderr),
+    );
+    assert!(expand.status.success(), "--expand-facts failed:\n{stderr}");
+    let written = "{ sums = rewrite List.sumCons, List.sumCons then rule _ out done, small = low _ out done }";
+    assert!(text.contains(written), "{text}\n{stderr}");
+}
+
+/// `check --std` writes nothing, so it refuses the `--expand` options rather
+/// than leave them out without a word (SW-8375).
+#[test]
+fn an_expansion_of_the_library_is_refused() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    for option in ["--expand-repeatedly", "--expand-walk", "--expand-facts"] {
+        let args = ["--std", option, "List/Append.sw"];
+        let run = output(common::cli_with("check", &args), dir);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(2), "{stderr}");
+        assert!(
+            stderr.contains(&format!("{option} is for files")),
+            "{stderr}"
+        );
+    }
+}

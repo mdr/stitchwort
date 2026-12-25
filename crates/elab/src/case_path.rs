@@ -52,10 +52,10 @@ impl Side {
     /// functions) or longer (`if True then x else y`).
     fn print(&self, cx: &Ctx, names: &[Name]) -> String {
         let g = cx.g();
-        let print = |t: &Term, limit| pretty::side_term_for_message_in(&g, cx.e, names, t, limit);
+        let limited = |t: &Term, limit| pretty::side_term_for_message_in(&g, cx.e, names, t, limit);
         // Long enough to tell which is shorter where either is of a length
         // anyone would read.
-        let whole = |t: &Term| print(t, 4 * SIDE);
+        let whole = |t: &Term| limited(t, 4 * SIDE);
         let shown = whole(&self.shown);
         let (term, text) = match self.written.as_ref().map(|t| (t, whole(t))) {
             Some((t, text)) if text.chars().count() < shown.chars().count() => (t, text),
@@ -64,7 +64,7 @@ impl Side {
         if text.chars().count() <= SIDE || pretty::full_terms() {
             return text;
         }
-        print(term, SIDE)
+        limited(term, SIDE)
     }
 }
 

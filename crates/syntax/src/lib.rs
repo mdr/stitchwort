@@ -19,8 +19,8 @@ pub mod tree;
 
 pub use diagnostic::{
     AlternativeError, BuildSite, COMPUTES_TO_LIMIT, Counterexample, Detail, Diagnostic,
-    DiagnosticData, GoalData, Hypothesis, Kind, Label, Limit, MissingCases, MissingWords, Severity,
-    SuggestedImport, computes_to_shown,
+    DiagnosticData, GoalData, Hypothesis, Kind, Label, Limit, MissingCases, MissingWords,
+    NestedArm, Severity, SuggestedImport, computes_to_shown,
 };
 /// The token stream, for tools that edit source text at token spans.
 pub use lexer::{
@@ -32,8 +32,8 @@ pub use negation::{
     opens_argument, opens_atom,
 };
 pub use parser::{
-    DEFAULT_STACK, MAX_UNIVERSE_LEVEL, ROW_AS_RECORD, ROW_AS_RECORD_NOTE, decl_ranges,
-    parse_expression, parse_expression_tree, parse_expression_within, parse_module,
+    DEFAULT_STACK, MAX_UNIVERSE_LEVEL, NESTED_MATCH_NOTE, ROW_AS_RECORD, ROW_AS_RECORD_NOTE,
+    decl_ranges, parse_expression, parse_expression_tree, parse_expression_within, parse_module,
     parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
     parse_result_type_within, parse_tree, record_braces,
 };

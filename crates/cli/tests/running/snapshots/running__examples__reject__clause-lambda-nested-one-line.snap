@@ -7,6 +7,11 @@ expression: output
     ╭─[ reject/clause-lambda-nested-one-line.sw:11:32 ]
     │
  11 │ def area: Shape → Nat := match | Circle r => match r with | 0 => 1 | _ => 2 | Square => 3
-    │                                ─────────────────────────────┬────────────────────────────  
+    │                                ─────────────────────────────┬────────────────────┬───────  
     │                                                             ╰────────────────────────────── missing case: no arm matches `Square`
+    │                                                                                  │         
+    │                                                                                  ╰───────── this arm belongs to the inner `match`
+    │ 
+    │ Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
+try: put the inner `match` in brackets

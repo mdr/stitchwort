@@ -1,0 +1,36 @@
+# Before the change (0bd2cfd25d)
+== the user desk, which has no limit of its own
+  POST /alone with a pause of 0 s: 200 after 0.010895 s; saved 1 times
+  POST /alone with a pause of 7 s: 200 after 7.007503 s; saved 1 times
+  POST /within with a pause of 7 s: 200 after 7.010963 s; saved 1 times
+  POST /late with a pause of 7 s: 200 after 7.006725 s; saved 1 times
+  POST /alone while another connection holds the row for 3 s: 200 after 2.470357 s; saved 2 times, the other's one included
+  POST /alone while another connection holds the row for 7 s: 200 after 6.470166 s; saved 2 times, the other's one included
+  a stop during POST /alone with a pause of 12 s: ended with 143 after 9049 ms; the client got 000 (000 is no answer); saved 1 times
+  a stop during POST /within with a pause of 12 s: ended with 143 after 9045 ms; the client got 000 (000 is no answer); saved 0 times
+  a stop during POST /late with a pause of 12 s: ended with 143 after 9022 ms; the client got 000 (000 is no answer); saved 1 times
+== the user hurried, whose statement_timeout is 2 s
+  POST /alone with a pause of 1 s: 200 after 1.006443 s; saved 1 times
+  POST /alone with a pause of 3 s: 500 after 2.004213 s; saved 0 times
+    the log: 500 POST /alone: the database refused a statement: error 57014
+
+# After it
+== the user desk, which has no limit of its own
+  POST /alone with a pause of 0 s: 200 after 0.012822 s; saved 1 times
+  POST /alone with a pause of 7 s: 500 after 5.016266 s; saved 0 times
+    the log: 500 POST /alone: a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more); nothing of it was saved
+  POST /within with a pause of 7 s: 500 after 5.004374 s; saved 0 times
+    the log: 500 POST /within: the database failed inside a transaction, and nothing of it was saved: a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more)
+  POST /late with a pause of 7 s: 200 after 7.005571 s; saved 1 times
+  POST /alone while another connection holds the row for 3 s: 200 after 2.481118 s; saved 2 times, the other's one included
+  POST /alone while another connection holds the row for 7 s: 500 after 5.004396 s; saved 1 times, the other's one included
+    the log: 500 POST /alone: a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more); nothing of it was saved
+  a stop during POST /alone with a pause of 12 s: ended with 0 after 4106 ms; the client got 500 (000 is no answer); saved 0 times
+    the log: 500 POST /alone: a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more); nothing of it was saved
+  a stop during POST /within with a pause of 12 s: ended with 0 after 4113 ms; the client got 500 (000 is no answer); saved 0 times
+    the log: 500 POST /within: the database failed inside a transaction, and nothing of it was saved: a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more)
+  a stop during POST /late with a pause of 12 s: ended with 143 after 9037 ms; the client got 000 (000 is no answer); saved 1 times
+== the user hurried, whose statement_timeout is 2 s
+  POST /alone with a pause of 1 s: 200 after 1.008402 s; saved 1 times
+  POST /alone with a pause of 3 s: 500 after 2.005141 s; saved 0 times
+    the log: 500 POST /alone: a statement took longer than 2s, waiting for other connections included, or somebody cancelled it (the limit is the database's own `statement_timeout`, for this user or for all); nothing of it was saved
