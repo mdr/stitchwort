@@ -497,6 +497,7 @@ impl Session {
             }
             diagnostics.extend(found);
         }
+        self.elab.tell_library_syntax_errors_once(&mut diagnostics);
         // The syntax errors come first: they are what to fix.
         diagnostics.sort_by_key(|d| d.code != PARSE_ERROR);
         if let Some(summary) = hidden_summary(&broken, &hidden) {
@@ -1851,6 +1852,9 @@ fn analyse_units(
             }
         };
         let Some(line) = line else {
+            // The file is left out, so its syntax errors are told here. One
+            // may be why it has no namespace line (`namespce Shop`).
+            diagnostics.extend(errors);
             diagnostics.push(no_namespace(project, &path, &display));
             continue;
         };
