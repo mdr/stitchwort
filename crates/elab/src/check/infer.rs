@@ -186,7 +186,7 @@ pub(crate) fn call_argument_count(args: &[Arg<'_>]) -> Option<usize> {
 }
 
 /// Where an argument is written, for a label that points at it.
-pub(super) fn argument_span(arg: &Arg) -> Option<Span> {
+pub(crate) fn argument_span(arg: &Arg) -> Option<Span> {
     match arg {
         Arg::Explicit(e) | Arg::Named(_, e) | Arg::NamedExplicit(_, e) => Some(e.span()),
         Arg::Piped(piped) => Some(piped.span),
@@ -578,13 +578,21 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 }
 
 /// [`infer_value`] of a name or an application.
-pub(super) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+pub(crate) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     if let Some((call, args)) = finished_call(cx, expr) {
         let head = infer(cx, call)?;
         return apply_args(cx, head, &args);
     }
     let (head, args) = spine(expr);
-    infer_app(cx, head, &args)
+    let mark = cx.mark();
+    // Read first: what is checked inside replaces it for a while.
+    let checked = cx.e.decl.call_checked.get() == std::ptr::from_ref(expr) as usize;
+    match infer_app(cx, head, &args) {
+        Err(e) if !checked && crate::left_out::may_explain(expr) => {
+            Err(crate::left_out::explained(cx, (expr, mark), e, infer_call))
+        }
+        result => result,
+    }
 }
 
 /// [`infer_value`] of an effect type.

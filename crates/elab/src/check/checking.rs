@@ -1835,13 +1835,25 @@ pub(crate) fn check_value(
             | Expr::Facts(..)
             | Expr::Ring { .. }
     ) && !matches!(expected, Value::Pi(_, icit, ..) if icit.is_implicit());
+    let checked = std::ptr::from_ref(expr) as usize;
+    let outer_checked = cx.e.decl.call_checked.replace(checked);
+    let mark = cx.mark();
     let result = if tactic {
         tactic_against(cx, expr, expected, named)
     } else {
         check_value_against(cx, expr, expected, named)
     };
+    cx.e.decl.call_checked.set(outer_checked);
     *cx.e.decl.written_expected.borrow_mut() = outer;
-    result
+    match result {
+        Err(e) if crate::left_out::may_explain(expr) => Err(crate::left_out::explained(
+            cx,
+            (expr, mark),
+            e,
+            |cx, call| crate::left_out::check_whole(cx, call, expected, named),
+        )),
+        result => result,
+    }
 }
 
 /// The lints [`check_value_against`] notes from the expected type: a list

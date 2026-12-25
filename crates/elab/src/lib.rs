@@ -86,6 +86,7 @@ mod if_line;
 mod induct_match;
 mod interfaces;
 mod kernel;
+mod left_out;
 mod let_facts;
 mod library;
 #[cfg(test)]
