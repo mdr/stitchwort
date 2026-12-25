@@ -882,6 +882,44 @@ fn check_only_a_proofs_local_definition_is_proof_private() {
     );
 }
 
+/// A theorem that doesn't parse has its file's syntax errors, as `check`
+/// shows them, and a misspelt name the nearest theorem.
+#[test]
+fn check_only_shows_a_syntax_error_and_the_nearest_theorem() {
+    let dir = project(
+        "check_only_unread",
+        &[
+            ("stitchwort.yaml", ""),
+            (
+                "src/a.sw",
+                "namespace P\n\ntheorem fine : 1 = 1 := byComputing\n\n\
+                 theorem unread : 2 = := byComputing\n",
+            ),
+            ("src/b.sw", "namespace P\n\ndef other: Nat := := 1\n"),
+        ],
+    );
+    let only = |name: &str| {
+        let output = stitchwort(&dir, &["check", "--only", name]);
+        assert_eq!(output.status.code(), Some(1), "{name}: {}", err(&output));
+        err(&output).to_string()
+    };
+    let said = only("P.unread");
+    assert!(
+        said.contains("[E-PARSE]") && said.contains("a.sw:5"),
+        "{said}"
+    );
+    assert!(!said.contains("b.sw"), "{said}");
+    assert!(!said.contains("E-UNKNOWN-THEOREM"), "{said}");
+    for (name, place) in [
+        ("P.fien", "the namespaces being checked"),
+        ("Q.fine", "the project"),
+    ] {
+        let said = only(name);
+        let message = format!("there's no theorem `{name}` in {place}; did you mean `P.fine`?");
+        assert!(said.contains(&message), "{said}");
+    }
+}
+
 /// Passing a namespace to `--only` is an error that says where the namespace
 /// goes: it is a target, and `--only` takes theorem names.
 #[test]

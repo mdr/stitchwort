@@ -119,13 +119,15 @@ impl<'f> Lower<'f> {
         }
     }
 
-    /// `(e)`: `e`, the brackets leaving no trace (but see [`Self::app`] and
-    /// [`Self::list`]).
+    /// `(e)`: `e`, the brackets leaving no trace (but see [`Self::app`],
+    /// [`Self::list`] and [`bracket`]).
     #[inline(never)]
     fn paren(&self, node: Node<'f>) -> Lowering<Expr> {
         at_most(node, 3)?;
         let inner = node.after(&Tok::LParen);
-        self.expr(required(inner, NodeKind::Paren, "its expression")?)
+        let mut inner = self.expr(required(inner, NodeKind::Paren, "its expression")?)?;
+        bracket(&mut inner);
+        Ok(inner)
     }
 
     /// `(e : T)`
@@ -711,6 +713,7 @@ fn tuple_of(node: Node<'_>, mut items: Vec<Expr>) -> Lowering<Expr> {
         return Err(Unsupported::Missing(NodeKind::Tuple, "two components"));
     }
     let mut last = items.pop().expect("two components");
+    bracket(&mut last);
     while let Some(first) = items.pop() {
         let s = if items.is_empty() {
             span
@@ -720,6 +723,14 @@ fn tuple_of(node: Node<'_>, mut items: Vec<Expr>) -> Lowering<Expr> {
         last = Expr::Tuple(Box::new(first), Box::new(last), s);
     }
     Ok(last)
+}
+
+/// Notes on `e`, if it is a `rewrite`, that a `)` ends it
+/// (`Expr::Rewrite::bracketed`).
+fn bracket(e: &mut Expr) {
+    if let Expr::Rewrite { bracketed, .. } = e {
+        *bracketed = true;
+    }
 }
 
 /// A node's parts other than its own tokens in `punctuation`: the

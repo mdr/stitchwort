@@ -402,20 +402,13 @@ fn is_steps_or_depth(kind: ErrorKind) -> bool {
 /// the same way.
 fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     let mut counts: HashMap<(FileId, String), usize> = HashMap::default();
-    for d in &diagnostics {
-        if d.code == AMBIGUOUS
-            && let Some(span) = d.primary_span()
-        {
-            *counts.entry((span.file, d.message.clone())).or_default() += 1;
-        }
+    for key in diagnostics.iter().filter_map(one_for_the_file) {
+        *counts.entry(key).or_default() += 1;
     }
     let mut seen: HashSet<(FileId, String)> = HashSet::default();
     let mut out = Vec::with_capacity(diagnostics.len());
     for mut d in diagnostics {
-        if d.code == AMBIGUOUS
-            && let Some(span) = d.primary_span()
-        {
-            let key = (span.file, d.message.clone());
+        if let Some(key) = one_for_the_file(&d) {
             if !seen.insert(key.clone()) {
                 continue;
             }
@@ -432,6 +425,13 @@ fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
         out.push(d);
     }
     out
+}
+
+/// What the errors have in common of which [`report_each_ambiguity_once`]
+/// keeps one, if `d` is one of them.
+fn one_for_the_file(d: &Diagnostic) -> Option<(FileId, String)> {
+    let span = d.primary_span().filter(|_| d.code == AMBIGUOUS)?;
+    Some((span.file, d.message.clone()))
 }
 
 impl Elaborator {
@@ -774,7 +774,7 @@ impl Elaborator {
             crate::retries::end_declaration(|| self.component_label(&items, &component));
             self.kernel.machine.budget.restore(saved);
             if let Some(frame) = frame {
-                let label = current.unwrap_or_else(|| self.component_label(&items, &component));
+                let label = self.component_names(&items, &component, self.timings_prefix());
                 crate::timings::decl_end(frame, &self.ev(), label);
             }
             self.finish_component(
@@ -786,11 +786,7 @@ impl Elaborator {
             );
             if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
                 let new = diagnostics.iter().skip(before);
-                // The report has the parser's error in place of an unparsed
-                // body's.
-                crate::progress::note_errors(new.map(|(_, d)| d), |d| {
-                    self.is_own_error(d) && d.code != UNPARSED_BODY
-                });
+                crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
             }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
@@ -926,6 +922,19 @@ impl Elaborator {
         d.severity == Severity::Error
             && !matches!(d.code, FAILED_DEPENDENCY | USES_FAILED)
             && !self.lost_to_a_failed_import(d)
+    }
+
+    /// Whether the namespace's diagnostics have `d`, an error of a component
+    /// just finished, whatever its other declarations give: nothing that is
+    /// done with them at the end ([`Self::elaborate_namespace`],
+    /// [`with_syntax_errors`]) leaves it out. Never one of a kind of which
+    /// one is kept for a file, since which one isn't known yet, nor one in
+    /// a library file, which the program's own error may stand for.
+    fn is_reported(&self, d: &Diagnostic) -> bool {
+        self.is_own_error(d)
+            && !left_to_the_parser(d)
+            && one_for_the_file(d).is_none()
+            && self.library_stack_is_empty()
     }
 
     /// Whether `d` is `E-UNKNOWN-NAME` for a name an import that failed
@@ -4166,13 +4175,29 @@ impl Elaborator {
         }
     }
 
-    /// The full names of a component's declarations, for `STITCHWORT_TIMINGS`.
+    /// The full names of a component's declarations, for traces and notes.
     fn component_label(&self, items: &[Item], component: &[usize]) -> String {
         let prefix = if self.unit.namespace_root.is_empty() {
             format!("{}.", self.unit.module_path)
         } else {
             self.unit.namespace_root.clone()
         };
+        self.component_names(items, component, &prefix)
+    }
+
+    /// What `--timings` puts before a declaration's name: its namespace, or
+    /// nothing in a file without one, so that a name can be given to
+    /// `check --only` as it is printed.
+    pub(crate) fn timings_prefix(&self) -> &str {
+        if self.unit.loading_prelude {
+            "Std."
+        } else {
+            &self.unit.namespace_root
+        }
+    }
+
+    /// The names of a component's declarations, each after `prefix`.
+    fn component_names(&self, items: &[Item], component: &[usize], prefix: &str) -> String {
         let names: Vec<String> = component
             .iter()
             .map(|&i| match items[i].decl {
@@ -4791,7 +4816,7 @@ pub fn with_syntax_errors(
         // A body that didn't parse fails with its own error, which isn't
         // reported: the parser's error at the same place is. What the check
         // found about its statement, a counterexample, belongs on that one.
-        if d.code == UNPARSED_BODY {
+        if left_to_the_parser(&d) {
             if let Some(at) = d.primary_span()
                 && let Some(error) = all.iter_mut().find(|e| e.primary_span() == Some(at))
             {
@@ -4812,6 +4837,11 @@ pub fn with_syntax_errors(
         })
     });
     all
+}
+
+/// Whether [`with_syntax_errors`] leaves out `d` for the parser's error.
+fn left_to_the_parser(d: &Diagnostic) -> bool {
+    d.code == UNPARSED_BODY
 }
 
 /// The error failing a definition whose body has a syntax error at `at`

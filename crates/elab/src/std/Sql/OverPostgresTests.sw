@@ -874,7 +874,13 @@ def Sql.Tests.starting (schema: Sql.Schema) (accepted: List Text) (script: List 
 
 test "Sql.overPostgres: a database behind the schema's migrations stops the handler at the start, and the connection is closed" :=
   Sql.Tests.starting Sql.Tests.ahead [] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
-    == (([], "failed: the database is not what the schema says:\nstop: ${Sql.Tests.behind}"), [])
+    == (
+      (
+        [],
+        "failed: the database is not what the schema says:\nstop: ${Sql.Tests.behind}\nto start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:\n  (accepted := [\"${Sql.Tests.behind}\"])"
+      ),
+      []
+    )
 
 test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the program as a note" :=
   Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
@@ -965,8 +971,10 @@ def Sql.Tests.shelfSchema: Sql.Schema := {
 def Sql.Tests.dueUnread: Text := "the schema's column loans.due is not among the table's columns"
 
 test "Sql.overPostgres: a table behind the schema stops the handler before it connects" :=
-  Sql.Tests.comparing [] [Sql.Tests.books.described, Sql.Tests.loans.described] []
-    == (([], "failed: the program's tables are not what the schema says:\nstop: ${Sql.Tests.dueUnread}"), [])
+  let ((notes, said), left) := Sql.Tests.comparing [] [Sql.Tests.books.described, Sql.Tests.loans.described] []
+  said.startsWith "failed: the program's tables are not what the schema says:\nstop: ${Sql.Tests.dueUnread}\n"
+    ∧ said.endsWith "\n  (accepted := [\"${Sql.Tests.dueUnread}\"])"
+    ∧ (notes, left) == ([], [])
 
 test "Sql.Schema.compared: tables that fit say nothing, one not given is a note, and so is giving none" :=
   Sql.Tests.shelfSchema.compared [Sql.Tests.books.described]
@@ -977,7 +985,7 @@ test "Sql.Schema.compared: tables that fit say nothing, one not given is a note,
     ∧ (Sql.Tests.shelfSchema.compared []).stops.isEmpty
     ∧ (Sql.Tests.shelfSchema.compared []).notes.length == 1
     ∧ ({ tables = [] }: Sql.Schema).compared [] == { stops = [], notes = [] }
-    ∧ (Sql.Tests.shelfSchema.compared [Sql.Tests.books.described, Sql.Tests.loans.described]).stops
+    ∧ (Sql.Tests.shelfSchema.compared [Sql.Tests.books.described, Sql.Tests.loans.described]).stops.map Sql.Verify.named
       == [Sql.Tests.dueUnread]
 
 test "Sql.overPostgres: a table's difference can be accepted, and is the first note" :=

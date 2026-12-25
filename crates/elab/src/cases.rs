@@ -206,7 +206,7 @@ use stitchwort_core::value::{
 };
 use stitchwort_core::{DataId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::auto::Marks;
 use crate::cases_failed::{self, Asked, Found};
@@ -571,7 +571,10 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// the others prove they prove as before; a `cases` that fails pays for
 /// those it makes, of at most [`CASES`] cases each. If they fail too, the
 /// last one's error is reported: the usual tries' can be about a case that
-/// can't happen, or about running out of cases by splitting inside one.
+/// can't happen, or about running out of cases by splitting inside one. Not
+/// one that ran out of its budget, which says less than the error before it:
+/// that is reported, but still as [`Kind::CasesBudget`], since the caller
+/// goes by the kind, and only the words are to be the earlier ones.
 ///
 /// Not where the failure tells the caller something, which a proof from an
 /// impossible value would hide:
@@ -627,6 +630,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             (false, targets.is_empty(), last),
             (&unused, &unused, &Wants::default()),
         ) {
+            Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
             Err(e) if !crate::undo::fatal(&e) => error = e,
             result => return result,
         }
@@ -703,7 +707,9 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
             // Both failed: the `∨` split's error says which side was left
             // open; the retry's can only say it found nothing to split.
             match without {
-                Err(_) if e.code == "E-CASES" => Err(e),
+                // One of [`cases_start`]'s errors after a last try that ran
+                // out isn't the split's own.
+                Err(_) if e.code == "E-CASES" && e.kind != Kind::CasesBudget => Err(e),
                 without => without,
             }
         }
@@ -721,7 +727,7 @@ fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Re
     let Err(e) = first else {
         return first;
     };
-    if crate::undo::fatal(&e) || e.code == "E-CASES-BUDGET" && !out_of_cases.get() {
+    if crate::undo::fatal(&e) || e.kind == Kind::CasesBudget && !out_of_cases.get() {
         return Err(e);
     }
     let ran_out = out_of_cases.get();
@@ -912,7 +918,7 @@ fn attempt_once(
         Ok(None) => {
             run.over.set(true);
             run.over_steps.set(true);
-            Err(Diagnostic::error("E-CASES-BUDGET", "over budget"))
+            Err(Diagnostic::cases_budget("over budget"))
         }
         Err(e) => Err(e),
     };
@@ -991,7 +997,7 @@ fn budget_error(run: &Run) -> Diagnostic {
     } else {
         format!("`cases` made more than {CASES} cases without closing them all")
     };
-    let mut d = Diagnostic::error("E-CASES-BUDGET", message).with_label(run.span, "this `cases`");
+    let mut d = Diagnostic::cases_budget(message).with_label(run.span, "this `cases`");
     if let Some(split) = &*run.splitting.borrow()
         && !run.over_steps.get()
     {
@@ -1092,7 +1098,7 @@ enum Closers {
 #[inline(never)]
 fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if run.over.get() {
-        return Err(Diagnostic::error("E-CASES-BUDGET", "over budget"));
+        return Err(Diagnostic::cases_budget("over budget"));
     }
     let g = cx.g();
     if let Some(term) = case_phase(&g, "by computation", || by_computation(cx, goal))? {
@@ -5824,7 +5830,7 @@ fn split_match(
         } else {
             path.join(", ")
         });
-        return Err(Diagnostic::error("E-CASES-BUDGET", "over budget"));
+        return Err(Diagnostic::cases_budget("over budget"));
     }
     // A decision's test, `d.holds`, is split as what it computes to: that
     // is what an `if` on `d`, unfolded, is stuck on.
@@ -6290,7 +6296,7 @@ fn disjunction_match(
         } else {
             path.join(", ")
         });
-        return Err(Diagnostic::error("E-CASES-BUDGET", "over budget"));
+        return Err(Diagnostic::cases_budget("over budget"));
     }
     let ty = cx.types[level].clone();
     let Value::Data(or, _) = force(&g, ty.clone())? else {

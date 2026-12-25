@@ -186,7 +186,8 @@ fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
 /// A check that goes on for long says on a line of its own which errors it
 /// has found, each once though a worker and the check after the workers both
 /// find it; not one that another way of elaborating the proof got past
-/// (SW-8233). A check that ends sooner says it in its report alone.
+/// (SW-8233). A worker's is said once all that its namespace uses (`Good`)
+/// has passed. A check that ends sooner says it in its report alone.
 #[cfg(unix)]
 #[test]
 fn a_long_check_says_which_errors_it_has_found() {
@@ -199,14 +200,16 @@ fn a_long_check_says_which_errors_it_has_found() {
                  theorem wrong: 1 = 2 := byComputing\n";
     let run = |test: &str, second: &str| {
         let second = format!(
-            "namespace Second\n\nimport First (ph)\nimport Std (Eq, Nat)\n\n\
+            "namespace Second\n\nimport Good (one)\nimport Std (Eq, Nat)\n\n\
              theorem wrongToo: 3 = 4 := byComputing\n\n{second}"
         );
+        let good = "namespace Good\n\nimport Std (Eq, Nat)\n\ntheorem one: 1 = 1 := byComputing\n";
         project(
             test,
             &[
                 ("stitchwort.yaml", "sources: [src]\n"),
                 ("src/First.sw", first),
+                ("src/Good.sw", good),
                 ("src/Second.sw", &second),
             ],
         )
@@ -230,10 +233,14 @@ fn a_long_check_says_which_errors_it_has_found() {
     assert!(!ended_sooner || !stderr.contains(early), "{stderr}");
 }
 
-/// Every error a long check says it has found is in its report too: a worker
-/// finds `Second`'s against the statements of `First`, whose proofs fail
-/// only later; and where `First` has a syntax error, so that the report
-/// leaves `Second`'s errors out, no line says one (SW-8233).
+/// Every error a long check says it has found is in its report too, where
+/// the report leaves some out (SW-8233):
+///
+/// - One worker finds `Second`'s errors against the statements of `First`,
+///   whose proofs the other works on for longer than a check is silent.
+///   They fail, and the report says of `wrongType` only that it waits.
+/// - Of the uses of one ambiguous name in `Third`, the report has the first.
+/// - Where `First` has a syntax error, the report has none of `Second`'s.
 #[test]
 fn an_error_said_early_is_in_the_report() {
     let count = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
@@ -243,7 +250,13 @@ fn an_error_said_early_is_in_the_report() {
                    | Succ n => (let other := odd n; byComputing)\n\n\
                    theorem odd: ∀ (n: Nat) => n = n\n  \
                    | Zero => (let big: count 3000000 0 = 5 := byComputing; byComputing)\n  \
-                   | Succ n => (let other := even n; byComputing)\n";
+                   | Succ n => (let other := even n; byComputing)\n\n\
+                   theorem slowToo: count 3000000 0 = 5 := byComputing\n";
+    let one = "namespace One\n\nimport Std (Nat)\n\ndef value: Nat := 1\n";
+    let two = "namespace Two\n\nimport Std (Nat)\n\ndef value: Nat := 1\n";
+    let third = "namespace Third\n\nimport One (..)\nimport Two (..)\nimport Std (Eq, Nat)\n\n\
+                 theorem uses: value = 1 := byComputing\n\n\
+                 theorem usesToo: value = 2 := byComputing\n";
     let wrong = "theorem wrong: 3 = 4 :=\n  let e := even 2\n  byComputing\n\n\
                  theorem wrongType: 3 = 4 := even 2\n";
     let early = "note: found an error at ";
@@ -258,7 +271,10 @@ fn an_error_said_early_is_in_the_report() {
             &[
                 ("stitchwort.yaml", "sources: [src]\n"),
                 ("src/First.sw", &first),
+                ("src/One.sw", one),
                 ("src/Second.sw", &second),
+                ("src/Third.sw", third),
+                ("src/Two.sw", two),
             ],
         );
         let stderr = text(&stitchwort(&dir, &["check", "--jobs", "2"]).stderr);
@@ -269,7 +285,9 @@ fn an_error_said_early_is_in_the_report() {
     };
 
     let (said, stderr) = check("late", failing, "");
-    assert!(said.iter().any(|at| at.contains("Second.sw")), "{stderr}");
+    for left_out in ["`even` depends on `odd`", "and 1 more use in this file"] {
+        assert!(stderr.contains(left_out), "{left_out}: {stderr}");
+    }
     for at in said {
         assert!(stderr.contains(&format!("─[ {at} ]")), "{at}: {stderr}");
     }

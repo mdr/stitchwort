@@ -42,7 +42,7 @@ fn declaration_rows(path: &PathBuf, value: &str) -> (Vec<Row>, String) {
     let mut rows = Vec::new();
     let mut after = String::new();
     for line in lines.by_ref() {
-        // The name may contain spaces (`Main.test "x"`, `Main.a, Main.b`):
+        // The name may contain spaces (`test "x"`, `a, b`):
         // the seven numbers are the last seven columns.
         let words: Vec<&str> = line.split_whitespace().collect();
         let numbers: Option<Vec<f64>> = words
@@ -98,25 +98,25 @@ fn declarations_are_listed_slowest_first_with_full_names() {
         );
     }
     assert!(all.iter().any(|r| r.name == "Std.List.length"));
-    // This file's, by their full names; a mutually recursive pair is one row.
+    // This file's, by the names `check --only` takes; a mutually recursive pair is one row.
     // The equations a definition made are rows of their own
-    // (`Main.small0 (equations)`), checked by their own test below.
+    // (`small0 (equations)`), checked by their own test below.
     let rows: Vec<&Row> = all
         .iter()
-        .filter(|r| r.name.starts_with("Main.") && !r.name.ends_with("(equations)"))
+        .filter(|r| !r.name.starts_with("Std.") && !r.name.ends_with("(equations)"))
         .collect();
     let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(rows.len(), 28, "{names:?}");
-    assert!(names.contains(&"Main.slow"), "{names:?}");
-    assert!(names.contains(&"Main.even, Main.odd"), "{names:?}");
-    assert!(names.contains(&"Main.test \"small\""), "{names:?}");
-    assert!(names.contains(&"Main.small24"), "{names:?}");
+    assert!(names.contains(&"slow"), "{names:?}");
+    assert!(names.contains(&"even, odd"), "{names:?}");
+    assert!(names.contains(&"test \"small\""), "{names:?}");
+    assert!(names.contains(&"small24"), "{names:?}");
     // The table is sorted by wall-clock time, so under load a descheduled
     // trivial declaration can overtake `slow`; the sortedness loop above
     // checks the order itself. `slow`'s work is deterministic: it took
     // evaluation steps, more than any other row from this file, where a
     // constant made one small term.
-    let slow = rows.iter().find(|r| r.name == "Main.slow").expect("slow");
+    let slow = rows.iter().find(|r| r.name == "slow").expect("slow");
     assert!(slow.steps > 3000, "{}", slow.steps);
     assert!(
         rows.iter().all(|r| r.steps <= slow.steps),
@@ -124,7 +124,7 @@ fn declarations_are_listed_slowest_first_with_full_names() {
         slow.name,
         rows.iter().map(|r| (&r.name, r.steps)).collect::<Vec<_>>()
     );
-    let small = rows.iter().find(|r| r.name == "Main.small3").unwrap();
+    let small = rows.iter().find(|r| r.name == "small3").unwrap();
     assert!(small.nodes > 0 && small.nodes < 10, "{}", small.nodes);
 
     // By default, the 20 slowest, and a count of the rest.
@@ -157,7 +157,7 @@ fn the_largest_read_back_and_deepest_frames_are_reported() {
     let theorem = |k: usize| {
         let path = source_file(&format!("readback{k}.sw"), &source(k));
         let (rows, _) = declaration_rows(&path, "decls");
-        let row = rows.into_iter().find(|r| r.name == "Main.t").expect("t");
+        let row = rows.into_iter().find(|r| r.name == "t").expect("t");
         (row.readback, row.frames)
     };
     let (small, small_frames) = theorem(50);
@@ -175,16 +175,13 @@ fn the_largest_read_back_and_deepest_frames_are_reported() {
             &format!("import Std (List, Nat)\n\ntheorem l: {list} = {list} := byComputing\n"),
         );
         let (rows, _) = declaration_rows(&path, "decls");
-        rows.into_iter()
-            .find(|r| r.name == "Main.l")
-            .expect("l")
-            .frames
+        rows.into_iter().find(|r| r.name == "l").expect("l").frames
     };
     assert_eq!((list(10), list(20)), (10, 20));
     // Declarations that read nothing back say so.
     let path = source_file("readback_none.sw", "def one: Nat := 1\n");
     let (rows, _) = declaration_rows(&path, "decls");
-    let one = rows.iter().find(|r| r.name == "Main.one").expect("one");
+    let one = rows.iter().find(|r| r.name == "one").expect("one");
     assert_eq!(one.readback, 0);
     // The summary table lists the declaration among the largest read-backs;
     // std's own derived instances read back more, so it isn't the largest.
@@ -197,13 +194,13 @@ fn the_largest_read_back_and_deepest_frames_are_reported() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let row = stderr
         .lines()
-        .rfind(|l| l.trim_start().starts_with("Main.t ") && !l.contains("(equations)"))
+        .rfind(|l| l.trim_start().starts_with("t ") && !l.contains("(equations)"))
         .unwrap_or_else(|| panic!("{stderr}"));
     // 3 frames: a call's arguments are evaluated under one frame, not two
     // per argument as nested applications were (SW-6505), where this was 5.
     assert_eq!(
         row.split_whitespace().collect::<Vec<_>>(),
-        ["Main.t", "205", "3"]
+        ["t", "205", "3"]
     );
 }
 

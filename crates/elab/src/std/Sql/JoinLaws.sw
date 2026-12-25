@@ -3,6 +3,47 @@
 -- is tested against a real one, not proved
 -- (docs/proposals/sql-library.md, "Step 2").
 
+--| A column of a join's left side is written with that side, whatever it is
+--| called, `left.due` itself included.
+theorem Sql.sidedLeft ∀ (name: Text): Sql.sided (Text.append "left." name) = "\"l\"." ++ Sql.name name :=
+  rewrite Text.stripPrefixAppend "left." name
+
+--| A column of a join's right side is written with that side.
+theorem Sql.sidedRight ∀ (name: Text): Sql.sided (Text.append "right." name) = "\"r\"." ++ Sql.name name :=
+  rewrite Text.stripPrefixAppend "right." name
+
+--| A field of a field is called by both names joined with a dot. A field
+--| that a program writes has a step, so `named` holds of it.
+theorem Sql.columnThen ∀ [a b row: Type] (outer: FieldOf row a) (inner: FieldOf a b) (step: FieldOf.Step)
+    (one: outer.steps = [step])
+    (named: inner.steps ≠ []):
+    (Sql.column (outer.then inner)).name = Text.append step.name (Text.append "." (Sql.column inner).name) :=
+  let more: inner.steps.map .name ≠ [] := match inner.steps, named with
+    | [], some => (some byComputing).impossible
+    | [first, ..rest], _ => List.consNotNil first.name (rest.map .name)
+  rewrite one then Text.joinWithConsNonEmpty step.name (inner.steps.map .name) "." more
+
+--| A field of a join's left row is sent as [`Sql.ofLeft`] sends that
+--| column: `(.left.due)` as `"l"."due"`, whatever columns the two tables
+--| have.
+theorem Sql.theLeft ∀ [a row other: Type] (of: FieldOf row a)
+    (named: of.steps ≠ []):
+    (Sql.the ((.left: FieldOf (Sql.Joined row other) row).then of)).said Sql.sided
+      = (Sql.ofLeft [other := other] of).said Sql.sided :=
+  Eq.trans
+    (Eq.cong Sql.sided (Sql.columnThen (.left: FieldOf (Sql.Joined row other) row) of _ byComputing named))
+    (Sql.sidedLeft (Sql.column of).name)
+
+--| A field of a join's right row is sent as [`Sql.ofRight`] sends that
+--| column.
+theorem Sql.theRight ∀ [a row other: Type] (of: FieldOf row a)
+    (named: of.steps ≠ []):
+    (Sql.the ((.right: FieldOf (Sql.Joined other row) row).then of)).said Sql.sided
+      = (Sql.ofRight [other := other] of).said Sql.sided :=
+  Eq.trans
+    (Eq.cong Sql.sided (Sql.columnThen (.right: FieldOf (Sql.Joined other row) row) of _ byComputing named))
+    (Sql.sidedRight (Sql.column of).name)
+
 --| Every row of a join is a row of each side, and the two go together.
 theorem Sql.Query.joinSound ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b)
     (state: db) (pair: Sql.Joined a b)
@@ -727,7 +768,7 @@ theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stor
     (key: Sql.Expr row k) (total: Sql.Total row t) (order: Sql.Order (Sql.Group k t)) (r: row) (x: t):
     ((from.groupBy key total).ordered order).read [{ key.column.field.cell r | name = "key" }, total.cell "total" x]
       = Ok { key = key.column.get r, total = x } :=
-  from.groupReadBack key total r total.text x
+  from.groupReadBack key total r (total.said from.naming) x
 
 --| Groups in order are always selected from the groups as a query of their
 --| own, whatever they are ordered by and whatever is chosen of them. So

@@ -1,0 +1,64 @@
+import Std (Bool, Date, DecEq, Fail, List, Nat, Option, Sql, Text, Throw, Void, byDecision)
+
+@[sql]
+type Tool = { id: Nat, name: Text }
+@[sql]
+type Loan = { id: Nat, tool: Nat, ends: Date }
+type Shed = { tools: List Tool, loans: List Loan }
+
+def Shed.toolOf: Sql.Link Shed Loan Tool := Sql.link .loans .tool (to := .tools) (key := .id)
+def Tools.table: Sql.Table Shed Tool := Sql.table .tools (key := .id) |> .withMade .id |> .referredToBy Shed.toolOf
+def Loans.table: Sql.Table Shed Loan := Sql.table .loans (key := .id) |> .withMade .id |> .refersBy Shed.toolOf
+
+def late (day: Date): Sql.Ordered Shed (Sql.Joined Loan Tool) (Nat, Text, Date) :=
+  Loans.table.all
+    |> .where .ends (Sql.lessThan day)
+    |> .join Tools.table.all Shed.toolOf.toTarget
+    |> .ordered (Sql.ofLeft .ends).ascending
+    |> .thenBy (Sql.ofLeft .id).ascending
+    |> .select
+      (Sql.Choice.of ((id: Nat) (name: Text) (ends: Date) => (id, name, ends))
+        |> .with (Sql.ofLeft .id)
+        |> .with (Sql.ofRight .name)
+        |> .with (Sql.ofLeft .ends))
+
+def perDay: Sql.Ordered Shed (Sql.Group Date Nat) (Sql.Group Date Nat) :=
+  Loans.table.all.join Tools.table.all Shed.toolOf.toTarget
+    |> .groupBy (Sql.ofLeft .ends) Sql.count
+    |> .ordered Sql.byKey.ascending
+
+def lend (tool: Nat) (day: Date): Sql.Add Shed := Loans.table.add (id => { id, tool, ends = day })
+
+def Few (shed: Shed): Prop := shed.loans.length ≤ 100
+
+def lending (tool: Nat) (day: Date): {Sql Shed, Fail, Throw Text} Nat := Sql.transaction (() =>
+  if !((late day).fetch.isEmpty) then Throw.throw "one is late"
+  if perDay.fetch.length ≥ 5 then Throw.throw "too many days"
+  if (Loans.table.all.total Sql.count).fetch ≥ 100 then Throw.throw "too many"
+  tool)
+
+theorem lendingKeeps ∀ (shed: Shed) (way: Sql.Way) (tool: Nat) (day: Date)
+    (before: Few shed):
+    Sql.keeps Few shed way (Sql.outcome (() => lending tool day)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (late day).reading.means way shed with
+          | [_, .._] => before
+          | [] =>
+            match perDay.reading.means way shed with
+              | days =>
+                match days.length ≥ 5 with
+                  | True => before
+                  | False =>
+                    match (Loans.table.all.total Sql.count).value shed ≥ 100 with
+                      | True => before
+                      | False => before
+
+--| By computing alone: the join, its order and its groups on a model.
+theorem lateHere: (late (Date.of 2026 12 24)).run {
+      tools = [{ id = 1, name = "saw" }],
+      loans = [{ id = 1, tool = 1, ends = Date.of 2026 12 20 }, { id = 2, tool = 1, ends = Date.of 2026 12 19 }]
+    }
+      = [(2, "saw", Date.of 2026 12 19), (1, "saw", Date.of 2026 12 20)] :=
+  byDecision

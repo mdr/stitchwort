@@ -132,6 +132,8 @@ impl<'f> Lower<'f> {
             repeatedly,
             at: at.map(|at| at.span()),
             then: then.map(|then| then.span()),
+            // Set by the brackets around it, if any.
+            bracketed: false,
             span: keyword.to(end),
         })
     }

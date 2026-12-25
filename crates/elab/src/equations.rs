@@ -2601,12 +2601,7 @@ impl Elaborator {
         let frame = crate::timings::decl_begin(&self.ev());
         let result = self.generate_equations_inner(f, signature, equations, kind, local_key);
         if let Decl::Signature { name, .. } = signature {
-            let prefix = if self.unit.namespace_root.is_empty() {
-                format!("{}.", self.unit.module_path)
-            } else {
-                self.unit.namespace_root.clone()
-            };
-            let label = format!("{prefix}{} (equations)", name.text);
+            let label = format!("{}{} (equations)", self.timings_prefix(), name.text);
             crate::timings::equations_end(frame, &self.ev(), label);
         }
         result
