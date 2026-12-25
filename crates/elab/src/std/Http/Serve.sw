@@ -388,9 +388,12 @@ type Http.Test.Served = {
   elapsed: Duration
 }
 
---| The first line of what each caller was sent: `HTTP/1.1 200 OK`.
-def Http.Test.Served.statuses (served: Http.Test.Served): List Text :=
-  served.callers.map (caller => ((caller.heard.splitOnce "\r\n").map .fst).getOr caller.heard)
+--| The first line of the answer each caller was sent: `HTTP/1.1 200 OK`.
+--| For a caller that was first told `100 Continue` it is the line of the
+--| answer after that, if one came.
+def Http.Test.Served.statuses (served: Http.Test.Served): List Text := served.callers.map (caller =>
+  let answer := (caller.heard.stripPrefix "HTTP/1.1 100 Continue\r\n\r\n").filter (!= "") |> .getOr caller.heard
+  ((answer.splitOnce "\r\n").map .fst).getOr answer)
 
 --| [`Http.serveWith`] for a test: the same loop, on the test's clock, its
 --| lines kept instead of printed. It is run inside [`Http.Test.scripted`],
@@ -849,6 +852,19 @@ test "Http.serve: unread is told of each request that respond never saw, with no
     ∧ quiet.lines == ["listening on 127.0.0.1:8080", "stopped"]
     ∧ (failing.lines, failing.ended) == (quiet.lines, Ok ())
     ∧ [noting.statuses, failing.statuses] == [quiet.statuses, quiet.statuses]
+test "Http.Test.Served.statuses: the answer's, after a 100 Continue too" :=
+  let ran :=
+    Http.Test.scripted
+      [
+        [
+          Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 6\r\n\r\n".utf8,
+          Net.Step.Says "abcdef".utf8
+        ],
+        [Net.Step.Says Http.Tests.Serve.hello.utf8]
+      ]
+      (() => Http.Test.serve Http.Tests.Serve.respond)
+  ran.callers.map (.heard.startsWith "HTTP/1.1 100 Continue\r\n") == [True, False]
+    ∧ ran.statuses == ["HTTP/1.1 200 OK", "HTTP/1.1 200 OK"]
 test "Http.serve: told to go on, a caller who sends nothing gets a 408, and one that can't be told is closed" :=
   let asks :=
     [Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 6\r\n\r\n".utf8]
