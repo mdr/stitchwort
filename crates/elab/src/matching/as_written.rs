@@ -69,6 +69,12 @@
 //! and by the kernel; what can go wrong is only a copy hidden inside a
 //! call left unrefined, which makes an arm fail with its own error.
 //!
+//! A scrutinee found nowhere as written leaves the arms the goal as it is
+//! ([`unrefined`]): `let (closed, same) := Sql.Closed.aroundIs` before a
+//! handler that hashes a token it doesn't know, whose goal is too large only
+//! for what the hash would compute to (SW-8468). The caller warns of that
+//! too, unless there is nothing to find ([`absent`]).
+//!
 //! Lean's rule (abstract what is visible, leave hidden copies) was not taken:
 //! `std`'s `Result.traverseCons` and `List.foldMaxMember` rely on the copy a
 //! `match` refines inside a definition (goal-as-written.md, option B; D2478).
@@ -77,6 +83,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
+use stitchwort_core::value::{Head, force, sealed};
 use stitchwort_core::{Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
@@ -145,6 +152,12 @@ pub(crate) enum Outcome {
     Unchecked,
     /// Found, with the usual test unable to run ([`unconfirmed`]).
     Unconfirmed,
+    /// Found nothing, with the usual test unable to run, though a copy may
+    /// be hidden in a call ([`unrefined`]).
+    Unfound,
+    /// Found nothing, with the usual test unable to run, and there is
+    /// nothing to find ([`absent`]).
+    Absent,
 }
 
 /// Prints `outcome` for the `match` at `span` when
@@ -201,6 +214,8 @@ fn report_as(what: &str, outcome: Outcome, span: stitchwort_syntax::Span) {
         Outcome::Failed => "failed",
         Outcome::Unchecked => "unchecked",
         Outcome::Unconfirmed => "unconfirmed",
+        Outcome::Unfound => "unfound",
+        Outcome::Absent => "absent",
     };
     crate::metrics::emit(
         "STITCHWORT_MATCH_METRICS",
@@ -325,8 +340,79 @@ pub(super) fn unconfirmed(
             Outcome::Failed
         }
     };
+    // A split `cases` makes is chosen to refine something, so for one that
+    // finds nothing the error stands, and `cases` goes on to its next way.
+    if matches!(outcome, Outcome::Nothing) && skip.is_none() {
+        let mut remaining = search_budget(cx);
+        let tried = (g.machine.budget).limited(&mut remaining, || unrefined(cx, exprs, goal, base));
+        match tried {
+            Ok(Some(written)) => return Ok(Some(written)),
+            Ok(None) => {}
+            Err(e) if fatal(&e) && !recoverable(cx, &e) => return Err(e),
+            Err(_) => recovered(cx),
+        }
+    }
     report(outcome, span);
     Ok(None)
+}
+
+/// The generalisation that refines nothing, for scrutinees not found as
+/// written where the usual test couldn't run: every arm has the goal as it
+/// is. [`Outcome::Absent`] where the usual test would have found nothing
+/// either, and [`Outcome::Unfound`] where a copy may be hidden in a call.
+fn unrefined(cx: &Ctx, exprs: &[Scrut], goal: &Value, base: usize) -> Result<Written> {
+    let g = cx.g();
+    let goal = cx.quote_folded(goal)?;
+    let outcome = match absent(cx, exprs, &goal, base)? {
+        true => Outcome::Absent,
+        false => Outcome::Unfound,
+    };
+    Ok(Written {
+        goal: goal.shift(&g, exprs.len(), 0)?,
+        copied: Vec::new(),
+        found: vec![false; exprs.len()],
+        outcome,
+    })
+}
+
+/// Whether no scrutinee occurs in `goal` (read back folded) or a variable's
+/// type, however far their calls are unfolded. Told only of a scrutinee that
+/// is a call of a definition that doesn't unfold here, such as a theorem's:
+/// every copy of it is then a call of that definition, so there is none
+/// where no definition the goal and the types reach mentions it.
+fn absent(cx: &Ctx, exprs: &[Scrut], goal: &Term, base: usize) -> Result<bool> {
+    let g = cx.g();
+    let mut heads = Vec::with_capacity(exprs.len());
+    for s in exprs {
+        match force(&g, cx.eval(&s.term)?)? {
+            Value::Neutral(Head::Def(id), _) if sealed(&g, id) => heads.push(id),
+            _ => return Ok(false),
+        }
+    }
+    let types = (0..base)
+        .map(|l| cx.quote_folded(&cx.types[l]))
+        .collect::<Result<Vec<_>>>()?;
+    let targets = types.iter().chain([goal]);
+    Ok(!crate::unfold_path::may_hold(&g, targets, &heads))
+}
+
+/// `W-MATCH-UNCONFIRMED`, for a `match` generalised by [`unconfirmed`],
+/// whose (first) scrutinee is at `span` and wasn't found as written.
+pub(super) fn unfound_warning(span: stitchwort_syntax::Span) -> Diagnostic {
+    Diagnostic::warning(
+        "W-MATCH-UNCONFIRMED",
+        "this `match` didn't find its expression in the goal and hypotheses as they are \
+         written, and didn't check for copies of it hidden inside calls",
+    )
+    .with_label(span, "every arm has the goal and hypotheses unchanged")
+    .with_note(
+        "the goal or a hypothesis is too large once its calls are computed, so the usual \
+         search, over what they compute to, couldn't run",
+    )
+    .with_note(
+        "a copy left inside a call shows up as an error in an arm; the proof itself is \
+         checked in full",
+    )
 }
 
 /// `W-MATCH-UNCONFIRMED`, for a `match` generalised by [`unconfirmed`],

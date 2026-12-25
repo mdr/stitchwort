@@ -51,8 +51,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{eval, unfold_once};
-use stitchwort_core::{DefId, Icit, Term, Value};
+use stitchwort_core::{DefId, Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use crate::check::{Ctx, Result, quote_folded};
@@ -223,7 +224,7 @@ struct Walk<'c, 'e, 'k, 'o> {
     /// definition's call: only a call that can reach one is opened.
     heads: Option<Vec<DefId>>,
     /// Whether each definition met so far can reach one of [`Walk::heads`].
-    reaches: RefCell<stitchwort_core::collections::HashMap<DefId, bool>>,
+    reaches: RefCell<HashMap<DefId, bool>>,
     /// By level, below `level`.
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
@@ -360,31 +361,8 @@ impl Walk<'_, '_, '_, '_> {
     /// Whether one of `heads` is `start` or mentioned in the body of a
     /// definition reachable from it through the bodies' mentions.
     fn reaches(&self, start: DefId, heads: &[DefId]) -> bool {
-        if let Some(&known) = self.reaches.borrow().get(&start) {
-            return known;
-        }
         let g = self.cx.borrow().g();
-        let mut seen = stitchwort_core::collections::HashSet::default();
-        let mut pending = vec![start];
-        let mut found = false;
-        while let Some(d) = pending.pop() {
-            if heads.contains(&d) || self.reaches.borrow().get(&d) == Some(&true) {
-                found = true;
-                break;
-            }
-            if !seen.insert(d) {
-                continue;
-            }
-            let def = g.def(d);
-            if let Some(body) = def.computing_body() {
-                pending.extend(body.subterms().filter_map(|(t, _)| match t {
-                    Term::Def(other) => Some(*other),
-                    _ => None,
-                }));
-            }
-        }
-        self.reaches.borrow_mut().insert(start, found);
-        found
+        reaches(&g, &mut self.reaches.borrow_mut(), start, heads)
     }
 
     /// Whether `t`, under `under` binders of the target, mentions a relevant
@@ -407,6 +385,53 @@ impl Walk<'_, '_, '_, '_> {
         }
         false
     }
+}
+
+/// Whether one of `heads` is `start` or mentioned in the body of a definition
+/// reachable from it through the bodies' mentions. `known` keeps the answers
+/// for these `heads`.
+fn reaches(g: &Ev, known: &mut HashMap<DefId, bool>, start: DefId, heads: &[DefId]) -> bool {
+    if let Some(&known) = known.get(&start) {
+        return known;
+    }
+    let mut seen = HashSet::default();
+    let mut pending = vec![start];
+    let mut found = false;
+    while let Some(d) = pending.pop() {
+        if heads.contains(&d) || known.get(&d) == Some(&true) {
+            found = true;
+            break;
+        }
+        if !seen.insert(d) {
+            continue;
+        }
+        if let Some(body) = g.def(d).computing_body() {
+            pending.extend(body.subterms().filter_map(|(t, _)| match t {
+                Term::Def(other) => Some(*other),
+                _ => None,
+            }));
+        }
+    }
+    known.insert(start, found);
+    found
+}
+
+/// Whether some call in one of `targets` may unfold, at any depth, to a call
+/// of one of `heads`: always where a target holds an unknown, whose solution
+/// may.
+pub(crate) fn may_hold<'t>(
+    g: &Ev,
+    targets: impl IntoIterator<Item = &'t Term>,
+    heads: &[DefId],
+) -> bool {
+    let mut known = HashMap::default();
+    targets.into_iter().any(|target| {
+        target.subterms().any(|(t, _)| match t {
+            Term::Def(d) => reaches(g, &mut known, *d, heads),
+            Term::Meta(_) => true,
+            _ => false,
+        })
+    })
 }
 
 fn mark(t: &Term) -> Term {
