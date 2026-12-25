@@ -267,6 +267,13 @@ type Http.QueryHole = { name: Text, kind: Text, shape: Described.Shape }
 --| `.query`, `.body` or `.request`. A route's handler takes an `a`
 --| ([`Http.Route.on`]), [`Http.Path.link`] prints an address from one, and
 --| [`Http.Request.to`] makes the request that the path reads one back from.
+--|
+--| Each hole after the first makes a pair of what was there and its own
+--| value, so the values of many holes nest to the left: three are a
+--| `Path ((a, b), c)`, and four a `Path (((a, b), c), d)`, whose handler
+--| takes `(((a, b), c), d) => …`. From the third hole on, or for two of one
+--| type side by side, a record of your own reads better, with each hole
+--| tied to its field by name: [`Http.Path.of`].
 type Http.Path (a: Type) = {
   shape: List Http.Segment,
   -- The query parameters it reads and its body's shape: for a listing, and a description of the service.
