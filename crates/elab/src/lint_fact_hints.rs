@@ -181,6 +181,15 @@ fn trial_limits() -> stitchwort_core::budget::Limits {
     TRIAL
 }
 
+/// Runs `f`, work done for a hint only, in the limits of a trial and apart
+/// from the steps of the declaration, which are those it takes without the
+/// lint.
+pub(crate) fn apart<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> T) -> T {
+    let e = cx.e;
+    let budget = &e.kernel.machine.budget;
+    budget.uncounted(|| budget.aside(trial_limits(), || f(cx)))
+}
+
 /// Notes the hints `expr` earns, if it has one of the two shapes and the
 /// rewritten form checks against the same goal too. Leaves the checker's state
 /// as it found it.

@@ -4,50 +4,6 @@ expression: json
 ---
 [
   {
-    "code": "L-IF-NAME-UNUSED",
-    "file": 0,
-    "fixes": [
-      {
-        "applicability": "check",
-        "edits": [
-          {
-            "range": [
-              6,
-              5,
-              6,
-              8
-            ],
-            "replacement": ""
-          }
-        ],
-        "title": "Drop the name"
-      }
-    ],
-    "labels": [
-      {
-        "file": 0,
-        "message": "`h` isn't mentioned in either branch",
-        "range": [
-          6,
-          5,
-          6,
-          7
-        ]
-      }
-    ],
-    "message": "drop the name `h`: the branches don't mention it",
-    "notes": [
-      "the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`"
-    ],
-    "range": [
-      6,
-      5,
-      6,
-      7
-    ],
-    "severity": "hint"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],

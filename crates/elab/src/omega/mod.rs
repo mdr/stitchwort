@@ -261,6 +261,9 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     };
     let mut extra = Vec::new();
     for (i, fact) in facts.iter().enumerate() {
+        if cx.e.decl.unlisted.borrow().contains(&fact.span()) {
+            continue;
+        }
         let (term, ty) = crate::Elaborator::settled_fact(cx, fact)?;
         extra.push(Extra {
             term,
@@ -279,7 +282,9 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         // The enclosing `match` may check this arm again with its equation.
         cx.note_equation_wanted(&[expected]);
     })?;
-    note_redundant_items(cx, &lib, facts, &extra, expected, *span);
+    if extra.len() == facts.len() {
+        note_redundant_items(cx, &lib, facts, &extra, expected, *span);
+    }
     Ok(proof)
 }
 

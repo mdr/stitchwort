@@ -3782,23 +3782,41 @@ pub(crate) fn check_if(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
-    // In a `decreasing` definition the name is judged on the elaborated
-    // branches, so it is noted after them.
+    let Some(h) = binder.filter(|_| cx.e.records_lint_facts()) else {
+        return check_if_branches(cx, binder, cond, then, otherwise, expected, named);
+    };
+    let lists = match cx.e.decl.in_hint_trial.get() {
+        true => None,
+        false => crate::lint_if_name::if_name_uses(h, then, otherwise),
+    };
+    // Where the bare `if` would give its branches another fact than `h`, or
+    // none, the name is judged on the elaborated branches, so after them.
     let decreasing = crate::logic::in_decreasing(cx);
-    if let Some(h) = binder
-        && !decreasing
-    {
-        note_if_name(cx, h, cond, then, otherwise, expected)?;
+    let same_fact = match &lists {
+        Some(lists) if !decreasing => bare_condition_binds_proof(cx, cond, expected, lists)?,
+        _ => false,
+    };
+    let term = check_if_branches(cx, binder, cond, then, otherwise, expected, named);
+    let needless = same_fact
+        || match (&term, &lists) {
+            (Ok(term), lists) if decreasing => {
+                !branches_use_proof(cx, term, decreasing)? && lists.is_some()
+            }
+            (Ok(term), Some(lists)) => {
+                let used = crate::lint_fact_hints::apart(cx, |cx| {
+                    branches_use_proof(cx, term, decreasing).unwrap_or(true)
+                });
+                !used
+                    || crate::lint_if_name::bare_if_checks(cx, lists, |cx| {
+                        check_if_branches(cx, None, cond, then, otherwise, expected, named)
+                    })
+            }
+            _ => false,
+        };
+    if needless {
+        cx.e.note_lint_if_name(h.span);
     }
-    let term = check_if_branches(cx, binder, cond, then, otherwise, expected, named)?;
-    if let Some(h) = binder
-        && decreasing
-        && cx.e.records_lint_facts()
-        && !branches_use_proof(cx, &term)?
-    {
-        note_if_name(cx, h, cond, then, otherwise, expected)?;
-    }
-    Ok(term)
+    term
 }
 
 /// Whether an elaborated `if h:` (`elimDec d (h => a) (h => b)`) may use
@@ -3807,15 +3825,16 @@ pub(crate) fn check_if(
 /// `if` would bind that proof as `_`, and a used `_` gives the definition a
 /// `%plain` form and states its `unfold` with it (`decreasing/plain.rs`):
 /// another hash and other goals. An unsolved metavariable left in a branch
-/// counts as a use.
-pub(super) fn branches_use_proof(cx: &mut Ctx, term: &Term) -> Result<bool> {
+/// counts as a use, and so does another term than that `elimDec` outside a
+/// `decreasing` definition, where the bare `if` is then tried.
+fn branches_use_proof(cx: &mut Ctx, term: &Term, decreasing: bool) -> Result<bool> {
     let Ok(term) = cx.e.zonk_keeping(term, cx.level(), &|_| true) else {
         return Ok(true);
     };
     let elim = builtin_def(cx, Builtin::ElimDec)?;
     let (head, args) = term.spine();
     if !matches!(head, Term::Def(d) if *d == elim) || args.len() != 5 {
-        return Ok(false);
+        return Ok(!decreasing);
     }
     Ok(args[3..].iter().any(|branch| match branch.strip_loc() {
         Term::Lam(_, _, body, _) => {
@@ -3891,51 +3910,37 @@ pub(super) fn check_if_branches(
     )
 }
 
-/// Notes for `L-IF-NAME-UNUSED` that the name of `if h: cond` isn't needed:
-/// the branches don't mention it, or only list it in `arithmetic [...]`, and
-/// the bare `if cond` would put the condition in scope for `arithmetic`.
-pub(super) fn note_if_name(
-    cx: &mut Ctx,
-    h: &AstName,
-    cond: &Expr,
-    then: &Expr,
-    otherwise: &Expr,
-    expected: &Value,
-) -> Result<()> {
-    if !cx.e.records_lint_facts() {
-        return Ok(());
-    }
-    let Some(lists) = crate::lint_if_name::if_name_uses(h, then, otherwise) else {
-        return Ok(());
-    };
-    if !lists.is_empty() && !bare_condition_binds_proof(cx, cond, expected)? {
-        return Ok(());
-    }
-    cx.e.note_lint_if_name(h.span);
-    Ok(())
-}
-
-/// Whether the branches of the bare `if cond` have a proof of `cond` in
-/// scope: always for proofs and in a `decreasing` definition; else only where
-/// `cond` is read as a proposition (a comparison, a conjunction of them),
-/// not as a plain `Bool`. Reading it is undone.
-pub(super) fn bare_condition_binds_proof(
+/// Whether the branches of the bare `if cond` have the fact that those of
+/// `if h: cond` do, for `L-IF-NAME-UNUSED`: always for proofs; else where
+/// `cond` is read as a proposition (a comparison, a conjunction of them). On
+/// a plain `Bool` they get it only where a proof in them fails without it in
+/// one of the ways [`wants_test_fact`] knows. Reading `cond` is undone.
+fn bare_condition_binds_proof(
     cx: &mut Ctx,
     cond: &Expr,
     expected: &Value,
+    lists: &[crate::lint_if_name::ArithmeticUse],
 ) -> Result<bool> {
-    if proof_expected(cx, expected)? || crate::logic::in_decreasing(cx) {
-        return Ok(true);
+    fn binds(cx: &mut Ctx, cond: &Expr, expected: &Value) -> Result<bool> {
+        if proof_expected(cx, expected)? {
+            return Ok(true);
+        }
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let read = crate::undo::attempt(cx, |cx| {
+            Ok(matches!(
+                crate::logic::condition(cx, cond, "if")?,
+                crate::logic::Condition::Decided { .. }
+                    | crate::logic::Condition::Conjunction { .. }
+            ))
+        });
+        snapshot.restore(cx);
+        Ok(read?.unwrap_or(false))
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let read = crate::undo::attempt(cx, |cx| {
-        Ok(matches!(
-            crate::logic::condition(cx, cond, "if")?,
-            crate::logic::Condition::Decided { .. } | crate::logic::Condition::Conjunction { .. }
-        ))
-    });
-    snapshot.restore(cx);
-    Ok(read?.unwrap_or(false))
+    if !lists.is_empty() {
+        return binds(cx, cond, expected);
+    }
+    let read = crate::lint_fact_hints::apart(cx, |cx| binds(cx, cond, expected));
+    Ok(read.unwrap_or(false))
 }
 
 /// One branch of an `if`: an expression, or for a guarded arm of a `match`

@@ -816,6 +816,20 @@ impl Elaborator {
     /// search's): a later step may fill a hypothesis in and make the goal
     /// provable.
     pub(crate) fn unprovable_since(&self, since: usize, keep: bool) -> Result<Option<Unprovable>> {
+        Ok(self.judged_since(since, keep)?.0)
+    }
+
+    /// Whether every obligation queued since `since` can be proved now, but
+    /// an interface's, which reads no fact: `false` where one may yet be
+    /// ([`Elaborator::unprovable_since`]). Nothing found is kept.
+    pub(crate) fn provable_since(&self, since: usize) -> Result<bool> {
+        let (unprovable, all_settled) = self.judged_since(since, false)?;
+        Ok(unprovable.is_none() && all_settled)
+    }
+
+    /// [`Elaborator::unprovable_since`], and whether each obligation before
+    /// that one could be judged.
+    fn judged_since(&self, since: usize, keep: bool) -> Result<(Option<Unprovable>, bool)> {
         let new: Vec<Obligation> = self
             .attempt
             .obligations
@@ -824,9 +838,11 @@ impl Elaborator {
             .skip(since)
             .cloned()
             .collect();
+        let made = new.len();
         let new = self.judgeable(new, keep)?;
+        let mut all_settled = new.len() == made;
         let Some(first) = new.first() else {
-            return Ok(None);
+            return Ok((None, all_settled));
         };
         let mut outer = Ctx::from_parts(self, Vec::new(), Vec::new(), Vec::new(), first.span);
         let before = (!keep).then(|| crate::undo::Snapshot::take(&outer));
@@ -846,6 +862,7 @@ impl Elaborator {
             }
             let values = std::iter::once(&ob.goal).chain(cx.types.iter());
             if !self.settle(&cx, values, &mut tried)? {
+                all_settled = false;
                 continue;
             }
             let kept = keep || ob.is_proof(&cx);
@@ -864,7 +881,7 @@ impl Elaborator {
         if let Some(before) = before {
             before.restore(&mut outer);
         }
-        Ok(unprovable)
+        Ok((unprovable, all_settled))
     }
 
     /// [`Elaborator::unprovable_since`], as `cases then t` asks it of `t`:

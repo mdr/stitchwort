@@ -601,6 +601,8 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         recursion,
         hole_log,
         search_rows,
+        // Set only with `in_hint_trial`, the same all through the trial.
+        unlisted: _,
         // Left by a failure for what is around it (`left_a_note`).
         failed_mentioned: _,
         stuck_on_goal: _,

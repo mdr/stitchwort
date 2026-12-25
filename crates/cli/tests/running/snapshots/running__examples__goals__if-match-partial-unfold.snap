@@ -22,15 +22,6 @@ expression: output
     │                      _: ¬(n == 0)
     │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ()))
 ────╯
-[L-IF-NAME-UNUSED] Hint: drop the name `h`: the branches don't mention it
-    ╭─[ goals/if-match-partial-unfold.sw:26:6 ]
-    │
- 26 │   if h: n = 0 then ?
-    │      ─┬  
-    │       ╰── `h` isn't mentioned in either branch
-    │ 
-    │ Note: the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`
-────╯
 [GOAL] Goal: in `followsStartH`
     ╭─[ goals/if-match-partial-unfold.sw:26:20 ]
     │

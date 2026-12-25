@@ -225,6 +225,10 @@ pub struct Detail {
     /// For a failed proof whose note says that the statement, a `match` or
     /// an `if`, was read as a `Bool`: where that `match` or `if` is.
     pub bool_statement: Option<Span>,
+    /// For a `cases` that left a case open: the `match`es, by where they are
+    /// written, that a side of the case's goal or a value split on waits at,
+    /// however the message shows it.
+    pub waits_at: Vec<Span>,
     /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``: the name, which
     /// the report's failed-import checks compare (SW-1975).
     pub unknown_name: Option<String>,
@@ -559,6 +563,14 @@ impl Diagnostic {
     /// was read as a `Bool` ([`Detail::bool_statement`]).
     pub fn with_bool_statement(mut self, at: Span) -> Self {
         self.detail_mut().bool_statement = Some(at);
+        self
+    }
+
+    /// Adds to [`Detail::waits_at`].
+    pub fn with_waits_at(mut self, matches: &[Span]) -> Self {
+        if !matches.is_empty() {
+            self.detail_mut().waits_at.extend(matches);
+        }
         self
     }
 
