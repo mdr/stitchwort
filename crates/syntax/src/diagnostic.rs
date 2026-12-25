@@ -68,6 +68,9 @@ pub enum Kind {
     FalseGoal,
     /// A search pattern that is a hole on its own, as written.
     HoleAlone,
+    /// `arithmetic` or `algebra` made a proof that doesn't check: a bug in
+    /// the compiler, never a "no".
+    WrongProof,
 }
 
 impl Kind {
