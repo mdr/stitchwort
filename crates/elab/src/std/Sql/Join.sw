@@ -36,13 +36,16 @@ type Sql.Joined (left: Type) (right: Type) = { left: left, right: right }
 --| Something to choose rows from, as a `from` clause has it: a query, or
 --| two queries joined. `name` is for messages, `columns` are its columns
 --| as its statement names them, `source` is what follows `from`, and
---| `read` makes a row of the cells a database sends for one.
+--| `read` makes a row of the cells a database sends for one. `naming` is
+--| how the statement writes the column of a field of the row, given the
+--| field's name: in quotes, or for a join with its side ([`Sql.sided`]).
 type Sql.From (db: Type) (row: Type) = {
   name: Text,
   columns: List Text,
   source: List Sql.Piece,
   rows: db → List row,
-  read: List Sql.Cell → Result row Sql.Unread
+  read: List Sql.Cell → Result row Sql.Unread,
+  naming: Text → Text := Sql.name
 }
 
 --| A query's `where`, as pieces: nothing when it has no condition.
@@ -73,6 +76,18 @@ def Sql.joinPieces (word: Text) (left: Sql.Query db a) (right: Sql.Query db b) (
 def Sql.joinColumns (left: Sql.Query db a) (right: Sql.Query db b): List Text :=
   left.columns.map (name => "\"l\"." ++ Sql.name name) ++ right.columns.map (name => "\"r\"." ++ Sql.name name)
 
+--| How a join's statement writes the column of a field of its row
+--| ([`Sql.Joined`]): `left.due` is the left side's column `due`, `"l"."due"`,
+--| which is what [`Sql.ofLeft`] sends, and `left.left.due` its column
+--| `left.due`, `"l"."left.due"`. The side is always written: `"left.due"`
+--| alone would be a column of that name on either side, or none.
+def Sql.sided (name: Text): Text := match name.stripPrefix "left." with
+  | Some column => "\"l\"." ++ Sql.name column
+  | None =>
+    match name.stripPrefix "right." with
+      | Some column => "\"r\"." ++ Sql.name column
+      | None => Sql.name name
+
 --| Each row of this query with each row of `right` that goes with it: a
 --| row with none is left out, and one with several appears once for
 --| each. A condition on either side is put on that side's query before
@@ -87,7 +102,8 @@ def Sql.Query.join (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a 
     match left.read (cells.take left.columns.length), right.read (cells.drop left.columns.length) with
       | Ok l, Ok r => Ok { left = l, right = r }
       | Err unread, _ => Err unread
-      | _, Err unread => Err unread
+      | _, Err unread => Err unread,
+  naming = Sql.sided
 }
 
 --| The right rows that go with a left row, or `None` once when there are
@@ -121,7 +137,8 @@ def Sql.Query.leftJoin (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.O
         | Err unread => Err unread
         | Ok l =>
           if on.absent (cells.drop left.columns.length) then Ok { left = l, right = None }
-          else (right.read (cells.drop left.columns.length)).map (r => { left = l, right = Some r })
+          else (right.read (cells.drop left.columns.length)).map (r => { left = l, right = Some r }),
+    naming = Sql.sided
   }
 
 --| `exists` over the rows of `others` that go with the row of the table
@@ -168,30 +185,44 @@ def Sql.On.Says (on: Sql.On a b) (rights: List b) (l: a): (right: Option b) → 
 def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.Wrong :=
   if stored.kind.takes cell.number then stored.read cell.text else Err (Typed stored.kind cell.number)
 
---| A value of each row with the SQL that names it: a field's column, of a
---| query's own row (`Sql.the (.grams)`) or of one side of a join
---| (`Sql.ofLeft (.due)`, `Sql.ofRight (.name)`, `Sql.ifAny (.name)`).
---| `column` reads the value from the row, and names and reads its cell in
---| an answer.
+--| A value of each row with the SQL that names it: a field's column
+--| (`Sql.the (.grams)`), or one of a side of a join (`Sql.ofLeft (.due)`,
+--| `Sql.ofRight (.name)`, `Sql.ifAny (.name)`). `column` reads the value
+--| from the row, and names and reads its cell in an answer.
+--|
+--| `said` is the SQL, given how the statement it goes into writes a
+--| field's column ([`Sql.From`]'s `naming`): the same field is `"due"` of a
+--| table's row, and `"l"."due"` of a join's.
 type Sql.Expr (row: Type) (a: Type) = {
-  text: Text,
+  said: (naming: Text → Text) → Text,
   column: Sql.Column row a,
   worked: Bool := False -- the SQL is no column but worked out from one, so its answer has no name of its own
 }
 
---| The value as an answer's column: its SQL, and `as` its column's name
---| where it would have none, since a cell is read by its name.
-def Sql.Expr.answered (expr: Sql.Expr row a): Text :=
-  if expr.worked then "${expr.text} as ${Sql.name expr.column.name}" else expr.text
+--| The value's SQL in a statement on one table.
+def Sql.Expr.text (expr: Sql.Expr row a): Text := expr.said Sql.name
 
---| The field's column, of a query on its own table: `Sql.the (.grams)`.
-def Sql.the (of: FieldOf row a): Sql.Expr row a := { text = Sql.name (Sql.column of).name, column = Sql.column of }
+--| The value as an answer's column: its SQL, and `as` its column's name
+--| where the answer would have none or another, since a cell is read by
+--| its name. A join answers `"l"."due"` as `due`, and the field of its row
+--| is `left.due`.
+def Sql.Expr.answered (expr: Sql.Expr row a) (naming: Text → Text): Text :=
+  let text := expr.said naming
+  let name := Sql.name expr.column.name
+  if expr.worked || (text != name && text == naming expr.column.name) then "${text} as ${name}" else text
+
+--| The field's column: `Sql.the (.grams)`. A join's row has the fields
+--| `left` and `right`, so of a join `Sql.the (.left.due)` is what
+--| `Sql.ofLeft (.due)` is ([`Sql.theLeft`]).
+def Sql.the (of: FieldOf row a): Sql.Expr row a :=
+  let column := Sql.column of
+  { said = naming => naming column.name, column }
 
 --| The field's column, of a join's left side.
 def Sql.ofLeft (of: FieldOf row a): Sql.Expr (Sql.Joined row other) a :=
   let column := Sql.column of
   {
-    text = "\"l\"." ++ Sql.name column.name,
+    said = _ => "\"l\"." ++ Sql.name column.name,
     column = {
       name = column.name,
       get = pair => column.get pair.left,
@@ -203,7 +234,7 @@ def Sql.ofLeft (of: FieldOf row a): Sql.Expr (Sql.Joined row other) a :=
 def Sql.ofRight (of: FieldOf row a): Sql.Expr (Sql.Joined other row) a :=
   let column := Sql.column of
   {
-    text = "\"r\"." ++ Sql.name column.name,
+    said = _ => "\"r\"." ++ Sql.name column.name,
     column = {
       name = column.name,
       get = pair => column.get pair.right,
@@ -217,7 +248,7 @@ def Sql.ofRight (of: FieldOf row a): Sql.Expr (Sql.Joined other row) a :=
 def Sql.ifAny (of: FieldOf row a): Sql.Expr (Sql.Joined other (Option row)) (Option a) :=
   let column := Sql.column of
   {
-    text = "\"r\"." ++ Sql.name column.name,
+    said = _ => "\"r\"." ++ Sql.name column.name,
     column = {
       name = column.name,
       get = pair => pair.right.map column.get,
@@ -234,7 +265,7 @@ def Sql.ifAny (of: FieldOf row a): Sql.Expr (Sql.Joined other (Option row)) (Opt
 def Sql.ifAnyValue (of: FieldOf row (Option a)): Sql.Expr (Sql.Joined other (Option row)) (Option a) :=
   let column := Sql.column of
   {
-    text = "\"r\"." ++ Sql.name column.name,
+    said = _ => "\"r\"." ++ Sql.name column.name,
     column = {
       name = column.name,
       get = pair => pair.right.flatMap column.get,
@@ -261,7 +292,7 @@ instance Sql.Dated.option [auto dated: Sql.Dated a b]: Sql.Dated (Option a) (Opt
 --| the moment's column is, it would be what `order by` that column means,
 --| since there PostgreSQL takes an answer's name before a table's.
 def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr row b := {
-  text = "(${expr.text} at time zone 'UTC')::date",
+  said = naming => "(${expr.said naming} at time zone 'UTC')::date",
   column = {
     name = "day in UTC",
     get = dated.day ∘ expr.column.get,
@@ -306,8 +337,10 @@ def Sql.Shape.whole (shape: Sql.Shape row f) (table: Text) (cells: List Sql.Cell
 --| Which values to answer for each row, and what to make of them: a
 --| [`Sql.Shape`], as a table has, with each value's SQL. Begun with
 --| [`Sql.Choice.of`] and given each value with `with`, as a shape is.
+--| `columns` is each value's SQL, given how the statement writes a
+--| field's column, as [`Sql.Expr`]'s `said` is.
 type Sql.Choice (row: Type) (out: Type) = {
-  columns: List Text,
+  columns: (naming: Text → Text) → List Text,
   shape: Sql.Shape row out
 }
 
@@ -315,12 +348,12 @@ type Sql.Choice (row: Type) (out: Type) = {
 --| to be added: `Sql.Choice.of ((tracking: Text) (grams: Nat) =>
 --| { tracking, grams }) |> .with Parcels.tracking.expr |> .with
 --| Parcels.grams.expr`.
-def Sql.Choice.of (make: out): Sql.Choice row out := { columns = [], shape = Sql.Shape.of make }
+def Sql.Choice.of (make: out): Sql.Choice row out := { columns = _ => [], shape = Sql.Shape.of make }
 
 --| The choice with its next value.
 def Sql.Choice.with [auto stored: Sql.Stored a] (choice: Sql.Choice row (a → out)) (expr: Sql.Expr row a):
     Sql.Choice row out :=
-  { columns = choice.columns ++ [expr.answered], shape = choice.shape.withColumn expr.column }
+  { columns = naming => choice.columns naming ++ [expr.answered naming], shape = choice.shape.withColumn expr.column }
 
 --| A finished `select` with no order: what is sent, the rows it means on
 --| the model, in the model's order, which the database doesn't promise,
@@ -384,7 +417,7 @@ def Sql.From.statement (from: Sql.From db row): Sql.Statement := from.listed.sta
 --| Only the chosen values of each row, made into what the choice makes.
 --| Rows are not merged: two rows with the same values are two answers.
 def Sql.From.select (from: Sql.From db row) (choice: Sql.Choice row out): Sql.Rows db out := {
-  pieces = Sql.selectPieces choice.columns from.source,
+  pieces = Sql.selectPieces (choice.columns from.naming) from.source,
   rows = state => (from.rows state).map choice.shape.again,
   read = choice.shape.whole from.name
 }
@@ -412,17 +445,24 @@ def Sql.From.any (from: Sql.From db row): Sql.One db Bool := {
 --| Whether the query has any row.
 def Sql.Query.any (query: Sql.Query db row): Sql.One db Bool := query.asFrom.any
 
---| One column of an order: its SQL, and each row's place in it.
-type Sql.Order (row: Type) = { text: Text, rank: row → (Int, List Int) }
+--| One column of an order: its SQL, given how the statement writes a
+--| field's column ([`Sql.Expr`]'s `said`), and each row's place in it.
+type Sql.Order (row: Type) = {
+  said: (naming: Text → Text) → Text,
+  rank: row → (Int, List Int)
+}
+
+--| The order's SQL in a statement on one table.
+def Sql.Order.text (order: Sql.Order row): Text := order.said Sql.name
 
 --| Smallest first, nulls last.
 def Sql.Expr.ascending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row :=
-  { text = expr.text, rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (group.toInt, place) }
+  { said = expr.said, rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (group.toInt, place) }
 
 --| Greatest first, nulls first: the ascending order turned round, which
 --| is where PostgreSQL puts nulls under `desc`.
 def Sql.Expr.descending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row := {
-  text = expr.text ++ " desc",
+  said = naming => expr.said naming ++ " desc",
   rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (0 - group.toInt, place.map (n => 0 - n))
 }
 
@@ -469,16 +509,24 @@ def Sql.Expr.byCodePoint [auto worded: Sql.Worded a] (expr: Sql.Expr row a): Sql
 --| point: see [`Sql.ByCodePoint`].
 def Sql.byCodePoint [auto worded: Sql.Worded a] (of: FieldOf row a): Sql.ByCodePoint row a := (Sql.the of).byCodePoint
 
---| The value's SQL with its order named.
-def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.expr.text ++ " collate \"C\""
+--| The value's SQL with its order named, given how the statement writes a
+--| field's column.
+def Sql.ByCodePoint.said (by: Sql.ByCodePoint row a) (naming: Text → Text): Text :=
+  by.expr.said naming ++ " collate \"C\""
+
+--| The value's SQL with its order named, in a statement on one table.
+def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.said Sql.name
 
 --| First by code point first, nulls last.
 def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row :=
-  { Sql.Expr.ascending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text }
+  { Sql.Expr.ascending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | said = by.said }
 
 --| Last by code point first, nulls first.
-def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row :=
-  { Sql.Expr.descending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text ++ " desc" }
+def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.descending
+  [ranked := Sql.Worded.ranked [worded := by.worded]]
+  by.expr |
+  said = naming => by.said naming ++ " desc"
+}
 
 --| A text up to its first U+0000, and whether it had one. No column
 --| holds that character, so a comparison with a text that has it is
@@ -549,7 +597,9 @@ def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition r
 --| only some values of each: `row` is what is put in order and `out` what
 --| is answered, the same until a `select` (`shown`, with `columns` its
 --| SQL and `read` how a database's row is read). The order is of the
---| whole rows, so it may use a value the answer leaves out.
+--| whole rows, so it may use a value the answer leaves out. `naming` is
+--| how the statement writes the column of a field of `row`, as in
+--| [`Sql.From`].
 type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   name: Text,
   columns: List Text,
@@ -559,7 +609,8 @@ type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   rank: row → List (Int, List Int),
   count: Option Nat,
   shown: row → out,
-  read: List Sql.Cell → Result out Sql.Unread
+  read: List Sql.Cell → Result out Sql.Unread,
+  naming: Text → Text := Sql.name
 }
 
 --| The rows in the given order.
@@ -568,11 +619,12 @@ def Sql.From.ordered (from: Sql.From db row) (order: Sql.Order row): Sql.Ordered
   columns = from.columns,
   source = from.source,
   rows = from.rows,
-  by = [order.text],
+  by = [order.said from.naming],
   rank = r => [order.rank r],
   count = None,
   shown = r => r,
-  read = from.read
+  read = from.read,
+  naming = from.naming
 }
 
 --| The query's rows in the given order: `.ordered (Sql.descending (.grams))`.
@@ -587,7 +639,7 @@ def Sql.Query.orderBy [auto ranked: Sql.Ranked a] (query: Sql.Query db row) (of:
 
 --| Rows that the earlier orders leave tied, in this one.
 def Sql.Ordered.thenBy (ordered: Sql.Ordered db row out) (order: Sql.Order row): Sql.Ordered db row out :=
-  { ordered | by = ordered.by ++ [order.text], rank = r => ordered.rank r ++ [order.rank r] }
+  { ordered | by = ordered.by ++ [order.said ordered.naming], rank = r => ordered.rank r ++ [order.rank r] }
 
 --| At most the first `count` rows.
 def Sql.Ordered.limit (ordered: Sql.Ordered db row out) (count: Nat): Sql.Ordered db row out :=
@@ -596,14 +648,15 @@ def Sql.Ordered.limit (ordered: Sql.Ordered db row out) (count: Nat): Sql.Ordere
 --| Only the chosen values of each row, in the same order.
 def Sql.Ordered.select (ordered: Sql.Ordered db row any) (choice: Sql.Choice row out): Sql.Ordered db row out := {
   name = ordered.name,
-  columns = choice.columns,
+  columns = choice.columns ordered.naming,
   source = ordered.source,
   rows = ordered.rows,
   by = ordered.by,
   rank = ordered.rank,
   count = ordered.count,
   shown = choice.shape.again,
-  read = choice.shape.whole ordered.name
+  read = choice.shape.whole ordered.name,
+  naming = ordered.naming
 }
 
 --| Whether `first` may come before `second`.
@@ -765,6 +818,22 @@ test "Sql: chosen columns of a join, each from its side" :=
     ∧ chosen.statement.text
       == "select \"l\".\"a\", \"r\".\"a\" from (select \"a\", \"b\" from \"pairs\") as \"l\" join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"b\" = \"r\".\"a\""
 
+test "Sql: a field of a join's row is sent with its side, in an order and in a choice" :=
+  let joined := Sql.Example.table.all.join Sql.Example.table.all Sql.Example.above
+  let sorted := joined.ordered (Sql.descending (.left.a)) |> .thenBy (Sql.ascending (.right.b)) |> .limit 5
+  let chosen := sorted.select (Sql.Choice.of ((above: Nat) => above) |> .with (Sql.the (.right.a)))
+  let from :=
+    "from (select \"a\", \"b\" from \"pairs\") as \"l\" join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"b\" = \"r\".\"a\" order by \"l\".\"a\" desc, \"r\".\"b\" limit $1"
+  (sorted.run Sql.Example.rows).map .left.a == [3, 2]
+    ∧ sorted.statement.text == "select \"l\".\"a\", \"l\".\"b\", \"r\".\"a\", \"r\".\"b\" ${from}"
+    ∧ chosen.run Sql.Example.rows == [1, 1]
+    ∧ chosen.statement.text == "select \"r\".\"a\" as \"right.a\" ${from}"
+    ∧ chosen.read [{ name = "right.a", number = 20, text = Some "1" }] == Ok 1
+
+test "Sql: a column called left.a is told from the left side's a" :=
+  ["due", "left.due", "right.due", "left.left.due", "right.left.due", "leftover"].map Sql.sided
+    == ["\"due\"", "\"l\".\"due\"", "\"r\".\"due\"", "\"l\".\"left.due\"", "\"r\".\"left.due\"", "\"leftover\""]
+
 test "Sql: whether there is any row is one answer" :=
   let any := Sql.Example.table.all.where Sql.Example.a (Sql.atLeast 99) |> .any
   any.run Sql.Example.rows == False
@@ -816,7 +885,8 @@ test "Sql: a limit past bigint is not sent" :=
     == { text = "select \"a\", \"b\" from \"pairs\" order by \"a\"", values = [] }
 
 test "Sql: text is ordered by code point, and what is sent says so" :=
-  let word: Sql.Expr Text Text := { text = "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
+  let word: Sql.Expr Text Text :=
+    { said = _ => "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
   let texts := ["apple", "Zebra", "", "École", "ab", "a", "zoo"]
   word.byCodePoint.ascending.text == "\"w\" collate \"C\""
     ∧ word.byCodePoint.descending.text == "\"w\" collate \"C\" desc"
@@ -826,7 +896,8 @@ test "Sql: text is ordered by code point, and what is sent says so" :=
     ∧ (word.byCodePoint.atMost "ab").pieces == [Raw "\"w\" collate \"C\" <= ", Hole (Words "ab")]
 
 test "Sql: a comparison with a text that has U+0000 is settled by the part before it" :=
-  let word: Sql.Expr Text Text := { text = "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
+  let word: Sql.Expr Text Text :=
+    { said = _ => "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
   let texts := ["a", "ab", "b", ""]
   (word.byCodePoint.atLeast "a\u{0}b").pieces == [Raw "not (\"w\" collate \"C\" <= ", Hole (Words "a"), Raw ")"]
     ∧ (word.byCodePoint.atMost "a\u{0}b").pieces == [Raw "\"w\" collate \"C\" <= ", Hole (Words "a")]
@@ -838,7 +909,8 @@ test "Sql: a comparison with a text that has U+0000 is settled by the part befor
     ∧ texts.filter (word.byCodePoint.lessThan "a\u{0}b").holds == ["a", ""]
 
 test "Sql: texts before one and after one by code point, itself in neither" :=
-  let word: Sql.Expr Text Text := { text = "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
+  let word: Sql.Expr Text Text :=
+    { said = _ => "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
   let texts := ["apple", "Zebra", "ab", "zoo"]
   texts.filter (word.byCodePoint.lessThan "apple").holds == ["Zebra", "ab"]
     ∧ texts.filter (word.byCodePoint.moreThan "apple").holds == ["zoo"]
@@ -847,7 +919,7 @@ test "Sql: texts before one and after one by code point, itself in neither" :=
 
 test "Sql: a text column that may be null: nulls last, and unknown in a comparison" :=
   let word: Sql.Expr (Option Text) (Option Text) :=
-    { text = "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
+    { said = _ => "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
   [None, Some "b", Some "a"].sortOn word.byCodePoint.ascending.rank == [Some "a", Some "b", None]
     ∧ [None, Some "b", Some "a"].sortOn word.byCodePoint.descending.rank == [None, Some "b", Some "a"]
     ∧ (word.byCodePoint.atLeast (Some "a")).truth None == None

@@ -1,0 +1,231 @@
+-- SW-8307: a join's columns, on the model and on PostgreSQL: by
+-- `Sql.ofLeft (.due)`, and by the field of the join's row, `(.left.due)`,
+-- as an order, a choice, a total and a group's key. The left table has a
+-- column called `left.due` itself, whose order is not that of `due`; both
+-- tables have `due`, `at` and `name`. joins.sh runs it, before and after.
+import Std (
+  Bool,
+  Clock,
+  Date,
+  DecEq,
+  Entropy,
+  Fail,
+  IO,
+  Instant,
+  Int,
+  List,
+  Nat,
+  Net,
+  Option,
+  Postgres,
+  Result,
+  Sql,
+  Text
+)
+
+type Side = { due: Nat }
+
+type Trip = {
+  id: Nat,
+  due: Nat,
+  name: Option Text,
+  at: Option Instant,
+  left: Side
+}
+
+@[sql]
+type Bill = { id: Nat, due: Option Nat, name: Text, at: Instant }
+
+--| Two names of 59 bytes that differ in the last, and one of 63, the
+--| longest PostgreSQL keeps.
+@[sql]
+type Wide = {
+  id: Nat,
+  nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna: Nat,
+  nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb: Nat,
+  mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc: Nat
+}
+
+type Store = { trips: List Trip, bills: List Bill, wides: List Wide }
+
+def Trips.table: Sql.Table Store Trip :=
+  Sql.table .trips
+    (key := .id)
+    [columns := Sql.Shape.of ((id due: Nat) (name: Option Text) (at: Option Instant) (side: Nat) =>
+      { id, due, name, at, left = { due = side } })
+      |> .with .id
+      |> .with .due
+      |> .with .name
+      |> .with .at
+      |> .with .left.due
+      |> .columns]
+
+def Bills.table: Sql.Table Store Bill := Sql.table .bills (key := .id)
+
+def Wides.table: Sql.Table Store Wide := Sql.table .wides (key := .id)
+
+def eve: Date := Date.of 2026 12 24
+
+def store: Store := {
+  trips = [
+    { id = 1, due = 3, name = Some "zebra", at = Some (Instant.at eve 23 59 59), left = { due = 7 } },
+    { id = 2, due = 1, name = Some "Zebra", at = Some (Instant.at (eve.addDays 1) 0 0 0), left = { due = 9 } },
+    { id = 3, due = 2, name = Some "École", at = None, left = { due = 8 } },
+    { id = 4, due = 2, name = None, at = Some (Instant.at (eve.addDays 1) 9 0 0), left = { due = 6 } }
+  ],
+  bills = [
+    { id = 1, due = Some 5, name = "b", at = Instant.at eve 1 0 0 },
+    { id = 2, due = None, name = "É", at = Instant.at (eve.addDays 2) 1 0 0 },
+    { id = 3, due = Some 4, name = "B", at = Instant.at eve 2 0 0 }
+  ],
+  wides = [
+    {
+      id = 1,
+      nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna = 5,
+      nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb = 1,
+      mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc = 2
+    },
+    {
+      id = 2,
+      nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna = 4,
+      nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb = 2,
+      mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc = 1
+    }
+  ]
+}
+
+def trips: Sql.Query Store Trip := Trips.table.all
+
+def said [auto eq: DecEq a] (name text: Text) (model: a) (fetch: () → {Sql Store, Fail} a): {Sql Store, IO} () :=
+  let answer := match Fail.toResult fetch with
+    | Err why => "REFUSED   "
+    | Ok found => if found == model then "same      " else "DIFFERENT "
+  let _ := IO.print "${answer}${name}"
+  IO.print "          ${text}"
+
+--| The rows compared in order. The queries here leave no ties.
+def same [auto eq: DecEq out] (name: Text) (query: Sql.Ordered Store row out): {Sql Store, IO} () :=
+  said name query.statement.text (query.run store) (() => query.fetch)
+
+def everything: {Sql Store, Fail, IO} () :=
+  let link: Sql.On Trip Bill := { left = Sql.field (.id), right = Sql.field (.id) }
+  let joined := trips.join Bills.table.all link
+  let left := trips.leftJoin Bills.table.all link
+  let _ := IO.print "-- by side"
+  let _ := same "ordered by the left due" (joined.ordered (Sql.ofLeft (.due)).ascending)
+  let _ := same "ordered by the left left.due" (joined.ordered (Sql.ofLeft (.left.due)).ascending)
+  let _ := same "ordered by the right due, a null one first" (joined.ordered (Sql.ofRight (.due)).descending)
+  let _ :=
+    same "left join, ordered by the right due, ifAny"
+      (left.ordered (Sql.ifAnyValue (.due)).ascending |> .thenBy (Sql.ofLeft (.id)).ascending)
+  let _ :=
+    same "left join, by the right name, ifAny, by code point" (left.ordered (Sql.ifAny (.name)).byCodePoint.descending)
+  let _ :=
+    same "left join, ifAny chosen"
+      (left.ordered (Sql.ofLeft (.id)).ascending
+        |> .select
+          (Sql.Choice.of ((id: Nat) (name: Option Text) => (id, name))
+            |> .with (Sql.ofLeft (.id))
+            |> .with (Sql.ifAny (.name))))
+  let _ :=
+    same "left join, left.due chosen by side"
+      (left.ordered (Sql.ofLeft (.due)).ascending
+        |> .thenBy (Sql.ofLeft (.id)).ascending
+        |> .select (Sql.Choice.of ((side: Nat) => side) |> .with (Sql.ofLeft (.left.due))))
+  let _ :=
+    same "left join, grouped, ifAny counted"
+      (left.groupBy (Sql.ofLeft (.due)) (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.ascending)
+  let _ := IO.print "-- by the field of the join's row: an order"
+  let _ := same "(.left.due)" (joined.ordered (Sql.ascending (.left.due)))
+  let _ := same "(.left.due), going down" (joined.ordered (Sql.descending (.left.due)))
+  let _ := same "(.left.left.due)" (joined.ordered (Sql.ascending (.left.left.due)))
+  let _ := same "(.right.due), a null one first" (joined.ordered (Sql.descending (.right.due)))
+  let _ := same "(.left.name), by code point" (joined.ordered (Sql.byCodePoint (.left.name)).ascending)
+  let _ :=
+    same "the day of (.left.at), then (.left.id)"
+      (joined.ordered (Sql.dayOf (.left.at)).ascending |> .thenBy (Sql.descending (.left.id)))
+  let _ :=
+    same "left join, (.left.due), then (.left.id), the first 3"
+      (left.ordered (Sql.ascending (.left.due)) |> .thenBy (Sql.ascending (.left.id)) |> .limit 3)
+  let _ :=
+    said "the first by (.left.due)"
+      (joined.ordered (Sql.ascending (.left.due))).first.statement.text
+      ((joined.ordered (Sql.ascending (.left.due))).run store).head
+      (() => (joined.ordered (Sql.ascending (.left.due))).first.fetch)
+  let _ := IO.print "-- a choice"
+  let byId := joined.ordered (Sql.ofLeft (.id)).ascending
+  let _ := same "(.left.due) chosen" (byId.select (Sql.Choice.of ((due: Nat) => due) |> .with (Sql.the (.left.due))))
+  let _ :=
+    same "(.left.left.due), (.left.due) and (.right.due) chosen, ordered by (.left.due)"
+      (joined.ordered (Sql.ascending (.left.due))
+        |> .select
+          (Sql.Choice.of ((side due: Nat) (bill: Option Nat) => (side, due, bill))
+            |> .with (Sql.the (.left.left.due))
+            |> .with (Sql.the (.left.due))
+            |> .with (Sql.the (.right.due))))
+  let _ :=
+    same "the day of (.right.at) chosen"
+      (byId.select (Sql.Choice.of ((day: Date) => day) |> .with (Sql.dayOf (.right.at))))
+  let _ := IO.print "-- a total"
+  let total := joined.total (Sql.the (.left.due)).sum
+  let _ := said "(.left.due), summed" total.statement.text (total.run store) (() => total.fetch)
+  let total := joined.total (Sql.the (.right.due)).counted
+  let _ := said "(.right.due), counted" total.statement.text (total.run store) (() => total.fetch)
+  let total := left.total (Sql.byCodePoint (.left.name)).greatest
+  let _ := said "left join, the last (.left.name)" total.statement.text (total.run store) (() => total.fetch)
+  let _ := IO.print "-- a group's key"
+  let _ :=
+    same "grouped by (.left.due), (.left.left.due) summed"
+      (left.groupBy (Sql.the (.left.due)) (Sql.the (.left.left.due)).sum |> .ordered Sql.byKey.ascending)
+  let _ :=
+    same "grouped by (.left.left.due), ordered by its (.key)"
+      (left.groupBy (Sql.the (.left.left.due)) Sql.count |> .ordered (Sql.ascending (.key)))
+  let _ :=
+    same "grouped by the day of (.left.at) and (.left.due)"
+      (left.groupByAll (Sql.dayOf (.left.at), Sql.the (.left.due)) Sql.count
+        |> .ordered Sql.byKey.first.ascending
+        |> .thenBy Sql.byKey.second.ascending)
+  let unordered := left.groupBy (Sql.the (.left.due)) (Sql.ofLeft (.id)).greatest
+  let sorted := (groups: List (Sql.Group Nat (Option Int))) => groups.sortOn (.key)
+  let _ := said "groups in no order, by (.left.due)" unordered.statement.text (sorted (unordered.run store)) (() =>
+    sorted unordered.fetch)
+  let _ := IO.print "-- names of 59 and 63 bytes"
+  let wides := Wides.table.all.join Wides.table.all { left = Sql.field (.id), right = Sql.field (.id) }
+  let _ :=
+    same "59, by side"
+      (wides.ordered (Sql.ofLeft (.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna)).ascending)
+  let _ :=
+    same "59, the other, by side"
+      (wides.ordered (Sql.ofLeft (.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb)).ascending)
+  let _ :=
+    same "63, by side, chosen"
+      (wides.ordered (Sql.ofRight (.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc)).ascending
+        |> .select
+          (Sql.Choice.of ((n: Nat) => n)
+            |> .with (Sql.ofLeft (.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc))))
+  let _ :=
+    same "59, by the field"
+      (wides.ordered (Sql.ascending (.left.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna)))
+  let _ :=
+    same "59, the other, by the field"
+      (wides.ordered (Sql.ascending (.right.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb)))
+  let _ :=
+    same "63, by the field"
+      (wides.ordered (Sql.ascending (.left.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc)))
+  same "59, by the field, chosen"
+    (wides.ordered (Sql.ofLeft (.id)).ascending
+      |> .select
+        (Sql.Choice.of ((n: Nat) => n)
+          |> .with (Sql.the (.left.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna))))
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() =>
+          Fail.toResult (() => Sql.overPostgres settings { tables = [] } (tables := []) (() => everything))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"
