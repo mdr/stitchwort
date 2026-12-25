@@ -27,12 +27,6 @@ theorem Sql.Table.findingHonest ∀ (table: Sql.Table db row) (finds: row → Bo
     (table.finding finds write).Honest :=
   state clash known => match fit: write.refused with | Some other => Eq.cong Err (Option.someInjective known)
 
---| The clash of a refusal: for proofs, to say that two refusals that are
---| equal have equal clashes.
-def Sql.Clash.ofRefused: (result: Result a Sql.Clash) → Option Sql.Clash
-  | Ok _ => None
-  | Err clash => Some clash
-
 --| No constraint of a table is reported as `NoSuchRow`.
 theorem Sql.Table.settleNotNone ∀ (table: Sql.Table db row) (state: db) (new: List row) (name: Text):
     table.settle state new ≠ Err (NoSuchRow name) :=
@@ -79,7 +73,7 @@ theorem Sql.Table.changeNotNone ∀ (table: Sql.Table db row) (state: db) (new: 
   (
     known,
     match fit: table.changeRefusal new with
-      | Some _ => refused => known (Eq.cong Sql.Clash.ofRefused refused)
+      | Some _ => refused => known (Eq.cong Some (Result.errInjective refused))
       | None => table.settleNotNone state _ name
   )
 
@@ -92,7 +86,7 @@ theorem Sql.Table.findingRefused ∀ (table: Sql.Table db row) (finds: row → B
     (refused: (table.finding finds write).apply state = Err (NoSuchRow name)):
     (table.rows state).any finds = False :=
   match fit: write.refused with
-    | Some other => Void.impossible (known (Eq.cong Sql.Clash.ofRefused refused))
+    | Some other => Void.impossible (known (Eq.cong Some (Result.errInjective refused)))
     | None =>
       match found: (table.rows state).any finds with
         | False => byComputing
