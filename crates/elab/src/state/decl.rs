@@ -354,6 +354,9 @@ pub(crate) struct Decl {
     /// The lists, `if`s and `match`es of a body whose items are functions
     /// with different abilities (`row_joins`).
     pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
+    /// Whether `byFacts` may search further, and which would have
+    /// (`Elaborator::facts_retried`).
+    pub(crate) facts: crate::facts::Passes,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -439,9 +442,6 @@ pub(crate) struct Decl {
     /// purpose: the attempt that wanted the equation is undone before the
     /// `match` reads it.
     pub(crate) equation_wanted: RefCell<Vec<Span>>,
-    /// What `equation_wanted` held where a `match` checks its arms again
-    /// with its equation, which notes what that try wants afresh.
-    pub(crate) equation_wanted_aside: RefCell<Vec<Span>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms made an `[auto]` argument that
     /// wanted its equation (effectful-let-facts.md (c3)), and for each goal
@@ -690,6 +690,7 @@ impl Decl {
             total_rows_only,
             row_seeds,
             row_joins,
+            facts,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -708,7 +709,6 @@ impl Decl {
             coverage_only,
             only_tested,
             equation_wanted,
-            equation_wanted_aside,
             auto_equation,
             auto_equation_failed,
             if_retry_failed,
@@ -793,6 +793,7 @@ impl Decl {
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
+            ("facts", facts.is_empty()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
@@ -811,10 +812,6 @@ impl Decl {
             ("coverage_only", coverage_only.get() == 0),
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
-            (
-                "equation_wanted_aside",
-                equation_wanted_aside.borrow().is_empty(),
-            ),
             ("auto_equation", auto_equation.borrow().is_empty()),
             (
                 "auto_equation_failed",

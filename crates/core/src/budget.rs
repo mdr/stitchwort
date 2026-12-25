@@ -806,6 +806,11 @@ pub const FIRST_READ_STEPS: u64 = 20_000;
 #[derive(Debug)]
 pub struct WordAllowance(Option<(Option<u64>, u64, u64)>);
 
+/// [`Budget::start_steps`]'s: the steps taken before it, the limit it set and
+/// the one around it; `None` where the operation had already run out.
+#[must_use]
+pub struct StepAllowance(Option<(u64, u64, u64)>);
+
 /// The steps that take about as long as [`READ_WORDS`] words of big-number
 /// work.
 const STEPS_LIKE_READ_WORDS: u64 = 2_000_000;
@@ -1314,31 +1319,51 @@ impl Budget {
         remaining: &mut u64,
         f: impl FnOnce() -> std::result::Result<T, E>,
     ) -> std::result::Result<Option<T>, E> {
-        let before = self.work.get();
-        if self.exhausted.get().is_some() {
-            return f().map(Some);
+        let allowance = self.start_steps(*remaining);
+        let result = f();
+        match self.end_steps(allowance, remaining) {
+            true => Ok(None),
+            false => result.map(Some),
         }
+    }
+
+    /// Starts [`Budget::limited`]'s allowance of `steps`, for a caller whose
+    /// work needs the budget's owner mutably; [`Budget::end_steps`] ends it.
+    pub fn start_steps(&self, steps: u64) -> StepAllowance {
+        if self.exhausted.get().is_some() {
+            return StepAllowance(None);
+        }
+        let before = self.work.get();
         let outer = self.limit.get();
-        let cap = before.saturating_add(*remaining).min(outer);
+        let cap = before.saturating_add(steps).min(outer);
         self.limit.set(cap);
         self.arm();
-        let result = f();
+        StepAllowance(Some((before, cap, outer)))
+    }
+
+    /// Ends `allowance`, taking what was used off `remaining`: whether the
+    /// work since it started was stopped by running out of it, so that its
+    /// result is none.
+    #[must_use]
+    pub fn end_steps(&self, allowance: StepAllowance, remaining: &mut u64) -> bool {
+        let Some((before, cap, outer)) = allowance.0 else {
+            return false;
+        };
         let used = self.work.get().saturating_sub(before);
         *remaining = remaining.saturating_sub(used);
-        if cap < outer && self.exhausted.get() == Some(ResourceError::Work) && self.work.get() > cap
-        {
+        let out = cap < outer
+            && self.exhausted.get() == Some(ResourceError::Work)
+            && self.work.get() > cap;
+        if out {
             self.exhausted.set(None);
             self.ran_out_in.set(None);
-            self.limit.set(outer);
-            self.arm();
             *remaining = 0;
-            return Ok(None);
         }
-        // Also where something ran out: a caller further out may take that
-        // back (`limited_words`), and carries on with its own limit.
+        // Also where something else ran out: a caller further out may take
+        // that back (`limited_words`), and carries on with its own limit.
         self.limit.set(outer);
         self.arm();
-        result.map(Some)
+        out
     }
 
     /// Runs `f` within `steps` steps and as much big-number work as takes

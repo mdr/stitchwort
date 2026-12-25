@@ -3447,13 +3447,7 @@ fn with_hidden_equation(
             // The enclosing scrutinees whose equations the retry wants are
             // noted afresh, then added to those noted before.
             let noted = std::mem::take(&mut *cx.e.decl.equation_wanted.borrow_mut());
-            let aside = {
-                let mut aside = cx.e.decl.equation_wanted_aside.borrow_mut();
-                aside.extend(&noted);
-                aside.len() - noted.len()
-            };
             let outcome = arms(cx, &named, None, not_found.clone());
-            (cx.e.decl.equation_wanted_aside.borrow_mut()).truncate(aside);
             let wants = {
                 let mut list = cx.e.decl.equation_wanted.borrow_mut();
                 let wants = std::mem::replace(&mut *list, noted);
