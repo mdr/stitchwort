@@ -614,7 +614,7 @@ Two body types that share a short name but differ in content (an `Ask` in each o
 
 ## What it can touch
 
-Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
+Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main`, or a project's program, it also lists what the program trusts that no proof covers:
 
 <!-- output: audit quotes.sw --no-search -->
 ```
@@ -1074,7 +1074,7 @@ test "the parcel service against the address service's own routes" :=
   [asked "IV27 4AA", asked "XX1"] == ["zone 4", "not delivered to XX1"]
 ```
 
-If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back.
+If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back. An answer that holds a time has `Http.Endpoint.callServedOne`, since only the years 1 to 9999 read back.
 
 Two services are built and started at different times, though, and are only as equal as their builds. If the address service was built last week from an older definition, it still answers in the old shape, and the parcel service gets a `Misread` when it runs.
 

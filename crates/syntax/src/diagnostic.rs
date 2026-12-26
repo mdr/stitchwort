@@ -233,6 +233,10 @@ pub struct Detail {
     /// ability of a row or an operation of a clause that nothing has: the name, which the report's
     /// failed-import checks compare (SW-1975).
     pub unknown_name: Option<String>,
+    /// For `E-ABILITY` where the row of a function or handler hasn't the
+    /// ability performed: which it is, for the advice to a `main`, whose
+    /// type can't have it (SW-8651).
+    pub refused_ability: Option<RefusedAbility>,
     /// For `E-UNKNOWN-NAME` when an import would bring the name in: the
     /// import to add, for the editor's quick fix.
     pub import: Option<SuggestedImport>,
@@ -450,6 +454,17 @@ pub struct Hypothesis {
     pub splits: Option<Vec<String>>,
 }
 
+/// An ability performed where the row hasn't it ([`Detail::refused_ability`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefusedAbility {
+    /// Its full name, `Std.Http.Client`.
+    pub ability: String,
+    /// Its name as the message shows it.
+    pub name: String,
+    /// How many notes, from the first, are advice for any function.
+    pub advice: usize,
+}
+
 /// A counterexample the search found, as the note shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Counterexample {
@@ -529,6 +544,11 @@ impl Diagnostic {
                 self.detail = None;
             }
         }
+    }
+
+    /// [`Detail::refused_ability`].
+    pub fn refused_ability(&self) -> Option<&RefusedAbility> {
+        self.detail.as_ref()?.refused_ability.as_ref()
     }
 
     /// [`Detail::unknown_name`].

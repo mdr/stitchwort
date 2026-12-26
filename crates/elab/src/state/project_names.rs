@@ -448,6 +448,14 @@ impl ProjectNames {
             .collect()
     }
 
+    /// Whether what project namespace `ns` declares as `name` is an ability,
+    /// for a name that [`Self::declaring`] gave (which records the question).
+    pub(crate) fn declares_ability(&self, ns: &str, name: &str) -> bool {
+        let kind =
+            (self.tables.declared.get(ns)).and_then(|keys| keys.get(&format!("{ns}.{name}")));
+        kind == Some(&KeyKind::Ability)
+    }
+
     /// The project namespaces project namespace `k` uses directly, sorted.
     pub(crate) fn uses(&self, k: &str) -> Vec<String> {
         self.record(|| Question::Uses(k.to_string()));

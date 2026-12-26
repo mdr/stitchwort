@@ -3817,7 +3817,8 @@ const FIXABLE: &str = "namespace Demo\nimport Std (List)\n\n\
     def b: Option Nat -> Nat\n  | Some n => n\n\n\
     theorem addZero: ∀ (n: Nat) => n + 0 = n\n  | Zero => byComputing\n  | Succ k => byComputing\n\n\
     theorem addZero2: (n: Nat) -> n + 0 = n := n => byComputing\n\n\
-    def g (xs: List Nat): Nat := xs.lenght\n";
+    def g (xs: List Nat): Nat := xs.lenght\n\n\
+    def ask (): {Client} () := ()\n";
 
 /// Every quick fix the server offers for a diagnostic is among the `fixes`
 /// of the same diagnostic in `check --index` (D3646: a fix the editor
@@ -3893,6 +3894,7 @@ fn every_quick_fix_of_the_server_is_in_check_index() {
         titles,
         [
             "Add `import Std (Map)`",
+            "Add `import Std.Http (Client)`",
             "Add the missing arm",
             "Move ∀ variables before the colon",
             "Replace with `length`",
