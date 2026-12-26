@@ -364,6 +364,52 @@ instance Http.Problem.instShow: Show Http.Problem := Show.fromText Http.Problem.
 --| reason is in the log and not in the answer.
 def Http.Problem.fail (problem: Http.Problem): {Fail} a := Fail.fail problem.describe
 
+--| Whether the other side is out of order for now, so that asking again later
+--| may go better. These are:
+--|
+--| - `NotSent` and `NoAnswer`: it can't be reached, or is silent.
+--| - a refusal of 408 (it waited too long for the request), 429 (too many
+--|   requests) or a 5xx, but for 501 and 505, which say that it can't do this
+--|   at all.
+--| - a `Misread` with one of those statuses: a refusal whose body wasn't
+--|   what [`Http.Problem.refusedAs`] was told.
+--|
+--| Every other problem is a mistake, theirs or ours, that comes back with the
+--| next try: another 4xx, a redirect, an answer that isn't the type promised
+--| or isn't HTTP, a `BadCall`. In a service the first kind is a 503 to its own
+--| caller, and the second a 500 ([`Http.Problem.fail`]).
+--|
+--| It doesn't say that nothing was done. After a `NoAnswer`, a 408 or a 5xx
+--| the other side may have acted on the call, so one that changes something is
+--| repeated only if doing it twice does no harm: a `Put`, or a `Post` with an
+--| idempotency key (RFC 9110 §9.2.2). When to ask again is
+--| [`Http.Problem.retryAfter`].
+def Http.Problem.isOutage: (problem: Http.Problem) → Bool
+  | BadCall _ _ => False
+  | NotSent _ _ => True
+  | NoAnswer _ _ => True
+  | Refused response _ => response.status.isOutage
+  | Misread misread => misread.status.any (.isOutage)
+
+--| How long the other side asks to be left alone, from the `retry-after` of a
+--| refusal (RFC 9110 §10.2.3), which is a number of seconds or a date; `now`
+--| is for the date, and one that has gone by is no time at all. `None` if it
+--| doesn't say, or says something else.
+--|
+--|     let wait := (problem.retryAfter (Clock.now ())).getOr (Duration.ofSeconds 10)
+--|
+--| The number is theirs and may be of any size: put a limit to it,
+--| `Ord.min wait (Duration.ofHours 1)`, before a program waits so long or
+--| saves the moment in a database. A 429 or a 503 often has one, and
+--| [`Http.Problem.isOutage`] is true of many problems that have none.
+def Http.Problem.retryAfter (problem: Http.Problem) (now: Instant): Option Duration := match problem with
+  | Refused response _ =>
+    let asked <- response.headers.get "retry-after"
+    match asked.toNat with
+      | Some seconds => Some (Duration.ofSeconds seconds)
+      | None => (Http.Date.read asked now).map (.since now)
+  | _ => None
+
 --| The `code` of a refusal written as our own services write them
 --| ([`Http.ApiError`]), or `None` for a body of another shape.
 def Http.Response.refusalCode (response: Http.Response): Option Text :=
@@ -1153,6 +1199,36 @@ test "Http.Client.callOrFail: the answer, or a Fail with the problem's words" :=
     ∧ Fail.toResult (() => Http.Client.answeredBy (_ => Http.noContent) ask)
       == Err
           "GET https://api.example.com/v2/items/a: 204, and the answer doesn't read: line 1, column 1: expected a value, found the end"
+
+test "Http.Problem.isOutage: what may go better later, by status and by kind" :=
+  let status := (code: Http.Status) => (Refused (Http.Response.empty code) "GET /").isOutage
+  let misread := (status: Option Http.Status) => (Misread { asked = "GET /", status, why = "" }).isOutage
+  [408, 429, 500, 502, 503, 504, 599].all (code => (Http.Status.parse code).any status)
+    ∧ [301, 400, 401, 402, 404, 409, 410, 422, 501, 505].all (code =>
+      (Http.Status.parse code).any (code => ¬status code))
+    ∧ [NotSent "" "", NoAnswer "" ""].all (.isOutage)
+    ∧ ¬(BadCall "" "").isOutage
+    ∧ [None, Some Http.Status.ok, Some Http.Status.serviceUnavailable].map misread == [False, False, True]
+
+test "Http.Problem.retryAfter: seconds, a date in each of its three forms, and what is neither" :=
+  let now := Instant.at (Date.of 1994 11 6) 8 49 7
+  let asked := (text: Text) =>
+    let error := (Http.busy "").withHeaders [("retry-after", text)]
+    (Refused error.toResponse "GET /").retryAfter now |> .map (.toSeconds)
+  ["120", "Sun, 06 Nov 1994 08:49:37 GMT", "Sunday, 06-Nov-94 08:49:37 GMT", "Sun Nov  6 08:49:37 1994"].map asked
+    == [Some 120, Some 30, Some 30, Some 30]
+    ∧ ["Sun, 06 Nov 1994 08:49:00 GMT", "Sun Nov 16 08:49:07 1994", "Sun, 06 Nov 1994 08:49:60 GMT"].map asked
+      == [Some 0, Some 864000, Some 52]
+    ∧ ["-1", "1.5", "soon", "Sun, 31 Feb 1994 08:49:37 GMT", "Sun, 06 Nov 1994 08:49:37 CET"].all (text =>
+      (asked text).isNone)
+    ∧ ((Refused (Http.Response.empty Http.Status.serviceUnavailable) "GET /").retryAfter now).isNone
+
+test "Http.Date.read: what Http.Date.text writes, and two digits of a year by the clock" :=
+  let now := Instant.at (Date.of 2026 12 26) 19 0 0
+  let year := (text: Text) => (Http.Date.read text now).map (.date.year)
+  Http.Date.read (Http.Date.text now) now == Some now
+    ∧ ["76", "77", "00", "26"].map (two => year "Sunday, 06-Nov-${two} 08:49:37 GMT")
+      == [Some 2076, Some 1977, Some 2000, Some 2026]
 
 test "Http.Problem.code, refusedAs and refusedWith: our own services' code, and another's body as its type" :=
   let problemOf := (response: Http.Response) =>

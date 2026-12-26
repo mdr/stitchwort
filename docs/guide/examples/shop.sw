@@ -1,8 +1,7 @@
 -- Chapter 12: a shop's service, which asks the parcel service (quotes.sw) over HTTP what a delivery costs.
-import Std (Bool, Clock, Duration, Env, Fail, Http, IO, Json, List, Nat, Net, Option, Result, SafeNat, Text, Throw)
+import Std (Clock, Duration, Env, Fail, Http, IO, Json, List, Nat, Net, Option, Result, SafeNat, Text, Throw)
 import Std.Http (ApiError, Client, Hole, Origin, Path, Problem, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
-import Std.Http.Problem (BadCall, Misread, NoAnswer, NotSent, Refused)
 import Std.Net.Step (HangsUp, Says)
 
 -- begin asking
@@ -20,18 +19,10 @@ def quoted (parcels: Origin) (postcode: Text): {Client} Result Quote Problem :=
 -- end asking
 
 -- begin failed
---| Whether asking the parcel service again later may help: it can't be reached, or says that it is in trouble.
-def isOutage (problem: Problem): Bool := match problem with
-  | NotSent _ _ => True
-  | NoAnswer _ _ => True
-  | Refused response _ => 500 ≤ response.status.code ∨ response.status == Status.tooManyRequests
-  | Misread misread => misread.status.any (status => 500 ≤ status.code)
-  | BadCall _ _ => False
-
 --| The shop's answer to a problem that it has no better answer for. An outage is a 503. The rest is a mistake, ours or
 --| theirs, that asking again won't mend: a 500. The caller is told neither reason, and the log is told both.
 def failed (problem: Problem): {Throw ApiError, Fail} a :=
-  if isOutage problem then
+  if problem.isOutage then
     let error: ApiError := {
       status = Status.serviceUnavailable,
       code = "no_price",
