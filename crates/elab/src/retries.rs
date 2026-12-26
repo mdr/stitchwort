@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-three sites do:
+//! last, came out in a form to improve. Twenty-four sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -25,6 +25,7 @@
 //! | `match_carried` | a `match` whose scrutinees overlap, checked again without the hypotheses it only carries along (`check_match_as_match`, SW-7730) |
 //! | `lambda_row` | a lambda whose type isn't written, its row made to hold what the body turned out to need (`check::infer::with_own_row`, SW-7886, SW-7883) |
 //! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
+//! | `match_nested` | a proof's `match` on several expressions, one of them not found, as `match`es nested in each other (`matching/one_by_one.rs`, SW-8587) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all (`rows_joined`, SW-8109, SW-7737) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
@@ -76,12 +77,13 @@ pub(crate) enum Site {
     MatchCarried,
     LambdaRow,
     MatchApart,
+    MatchNested,
     RowOrder,
     RowsJoined,
     CheckedFurther,
 }
 
-const N: usize = 23;
+const N: usize = 24;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -104,6 +106,7 @@ const NAMES: [&str; N] = [
     "match_carried",
     "lambda_row",
     "match_apart",
+    "match_nested",
     "row_order",
     "rows_joined",
     "checked_further",

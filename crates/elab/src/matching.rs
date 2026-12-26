@@ -37,6 +37,7 @@ use crate::{Row, check_tree_here};
 
 mod as_written;
 mod near;
+mod one_by_one;
 mod untouched;
 pub(crate) use as_written::{
     Outcome as AsWritten, note_kept as note_kept_as_written, report_transport, transport_target,
@@ -828,6 +829,7 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
     let before = crate::undo::Snapshot::take(cx);
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
     // Whether an error is about this `match`, not one inside an alternative.
     let own = |e: &Diagnostic| e.primary_span() == Some(span);
     let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
@@ -867,6 +869,11 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
                 }
                 None => Err(e),
             }
+        }
+        Err(e) => {
+            cx.statement_arms = statement_arms;
+            cx.reset(mark);
+            return one_by_one::nested_or(cx, expr, goal, before, warned, e);
         }
         result => result,
     };
@@ -4724,6 +4731,10 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
     // (SW-3742). The error is the one to report.
     let mut body = body;
     if !not_found.is_empty() && !matches!(kind, MatchKind::Let | MatchKind::ClauseArgument) {
+        if body.is_err() {
+            let column = one_by_one::column_of(columns, not_found[0].0);
+            cx.e.decl.unfound.set(column.map(|column| (span, column)));
+        }
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
         let used = body.as_ref().ok().map(|body| free_levels(body, depth));
