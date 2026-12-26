@@ -55,7 +55,8 @@ def noted (id: Nat): {Sql Shop, Fail, Throw Text} (Nat, Nat) := Sql.transaction 
       let Some second := (jobById id).first.fetch else Throw.throw "gone"
       (first.tries, second.tries))
 
---| The shop after the write is known by a proof only, so `unchanged` is given.
+--| The shop after the write is known by a proof only. That its jobs are the same
+--| is in scope, `jobs`, and `readAgain` finds it.
 theorem notedAlike ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (keyed: Jobs.table.Keyed shop):
     Sql.keepsAnswering Jobs.table.Keyed alike shop way (Sql.outcome (() => noted id)) :=
   let (closed, same) := Sql.Closed.aroundIs
@@ -69,4 +70,4 @@ theorem notedAlike ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (keyed: Jobs.table.
             let jobs: after.jobs = shop.jobs :=
               rewrite (noteOf id).savedIs shop key after (Sql.Add.onModelSaved _ _ shop after key ran)
             let kept: Jobs.table.Keyed after := rewrite jobs then keyed
-            rewrite Sql.Table.readAgain keyed found [unchanged := { is = jobs }] then (kept, byComputing)
+            rewrite Sql.Table.readAgain keyed found then (kept, byComputing)

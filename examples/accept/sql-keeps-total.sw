@@ -80,10 +80,7 @@ theorem cancelRoomy ∀ (depot after: Depot) (id: Nat)
   let coaches: after.coaches = depot.coaches := rewrite (cancel id).savedIs depot after done
   {
     room = each member =>
-      arithmetic [
-        Bookings.table.deleteSumLe .id (Sql.is id) (seatsOn each.id) done,
-        before.room each (rewrite <- coaches then member)
-      ],
+      arithmetic [Bookings.table.deleteSumLe (seatsOn each.id) done, before.room each (rewrite <- coaches then member)],
     keyed = rewrite (cancel id).savedIs depot after done then before.keyed
   }
 
@@ -145,7 +142,7 @@ theorem replaceChanges ∀ (depot after: Depot) (booking new: Booking) (keyed: B
 theorem moveKeeps ∀ (depot after: Depot) (old new: Nat)
     (done: (Bookings.table.set [Sql.to .coach new] .coach (Sql.is old)).apply depot = Ok after):
     after.bookings.sumBy .seats = depot.bookings.sumBy .seats :=
-  Bookings.table.setSumSame .coach (Sql.is old) .seats (booking there => byComputing) done
+  Bookings.table.setSumSame .seats done (booking there => byComputing)
 
 --| How many bookings a coach has is a sum too, of 1 for each.
 theorem countIs ∀ (coach: Nat) (depot: Depot):
