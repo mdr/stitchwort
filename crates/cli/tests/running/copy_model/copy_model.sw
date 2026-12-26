@@ -796,3 +796,234 @@ def foldRightOptionKept (a: Array Nat): Nat := match [1].foldRight (Some a) (x y
 test "foldRightOptionKept charged 1" := foldRightOptionKept.time (mk size) / size == 1
 
 def runFoldRightOptionKept (n: Nat): Bool := foldRightOptionKept (mk n) == 2 * n
+
+-- A `let` made by a change, changed again in a `match`: the runtime gives the
+-- `match` the caller's array, which is still held where it is used after.
+def pushSize (b: Array Nat) (k: Nat): Nat := (b.push k).size
+
+def letMatchKept (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => (b.push k).size
+    | None => 0
+  r + b.size
+
+test "letMatchKept charged 1" := letMatchKept.time (mk size) / size == 1
+
+def runLetMatchKept (n: Nat): Bool := letMatchKept (mk n) == 2 * n + 1
+
+def letMatchOperand (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  (match o with
+    | Some k => (b.push k).size
+    | None => 0)
+    + b.size
+
+test "letMatchOperand charged 1" := letMatchOperand.time (mk size) / size == 1
+
+def runLetMatchOperand (n: Nat): Bool := letMatchOperand (mk n) == 2 * n + 1
+
+def letMatchCalled (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => pushSize b k
+    | None => 0
+  r + b.size
+
+test "letMatchCalled charged 1" := letMatchCalled.time (mk size) / size == 1
+
+def runLetMatchCalled (n: Nat): Bool := letMatchCalled (mk n) == 2 * n + 1
+
+def letMatchPushed (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => (b.push k).size
+    | None => 0
+  r + (b.push 9).size
+
+test "letMatchPushed charged 1" := letMatchPushed.time (mk size) / size == 1
+
+def runLetMatchPushed (n: Nat): Bool := letMatchPushed (mk n) == 2 * n + 2
+
+def letPushMatchSet (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.push 1
+  let r := match o with
+    | Some k => (b.set 0 k).size
+    | None => 0
+  r + (b.push 9).size
+
+test "letPushMatchSet charged 1" := letPushMatchSet.time (mk size) / size == 1
+
+def runLetPushMatchSet (n: Nat): Bool := letPushMatchSet (mk n) == 2 * n + 3
+
+def letLetMatch (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let c := b.push 1
+  let r := match o with
+    | Some k => (c.push k).size
+    | None => 0
+  r + c.size
+
+test "letLetMatch charged 1" := letLetMatch.time (mk size) / size == 1
+
+def runLetLetMatch (n: Nat): Bool := letLetMatch (mk n) == 2 * n + 3
+
+def letIfMatch (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := if a.size == 3 then a.set 0 5 else a.push 1
+  let r := match o with
+    | Some k => (b.push k).size
+    | None => 0
+  r + b.size
+
+test "letIfMatch charged 1" := letIfMatch.time (mk size) / size == 1
+
+def runLetIfMatch (n: Nat): Bool := letIfMatch (mk n) == 2 * n + 3
+
+def letMatchReturned (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => b.push k
+    | None => b
+  r.size + b.size
+
+test "letMatchReturned charged 1" := letMatchReturned.time (mk size) / size == 1
+
+def runLetMatchReturned (n: Nat): Bool := letMatchReturned (mk n) == 2 * n + 1
+
+def letMatchInFold (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  [1, 2, 3].foldLeft 0 (acc x =>
+    acc
+      + (match o with
+        | Some _ => (b.push x).size
+        | None => 0))
+
+test "letMatchInFold charged 3" := letMatchInFold.time (mk size) / size == 3
+
+def runLetMatchInFold (n: Nat): Bool := letMatchInFold (mk n) == 3 * n + 3
+
+def letMatchFoldReturned (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  [1, 2, 3, 4, 5].foldLeft 0 (acc x =>
+    acc
+      + ((match o with
+            | Some _ => b
+            | None => Array.replicate 1 0).push x).size)
+
+test "letMatchFoldReturned charged 5" := letMatchFoldReturned.time (mk size) / size == 5
+
+def runLetMatchFoldReturned (n: Nat): Bool := letMatchFoldReturned (mk n) == 5 * n + 5
+
+def letLocalKept (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  def go (k: Nat): Nat := (b.push k).size
+  go 1 + b.size
+
+test "letLocalKept charged 1" := letLocalKept.time (mk size) / size == 1
+
+def runLetLocalKept (n: Nat): Bool := letLocalKept (mk n) == 2 * n + 1
+
+def letMatchOnly (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  match o with
+    | Some k => (b.push k).size
+    | None => 0
+
+test "letMatchOnly charged 0" := letMatchOnly.time (mk size) / size == 0
+
+def runLetMatchOnly (n: Nat): Bool := letMatchOnly (mk n) == n + 1
+
+def letMatchThenOnly (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.push 1
+  let c := match o with
+    | Some k => b.push k
+    | None => b
+  (c.push 2).size
+
+test "letMatchThenOnly charged 0" := letMatchThenOnly.time (mk size) / size == 0
+
+def runLetMatchThenOnly (n: Nat): Bool := letMatchThenOnly (mk n) == n + 3
+
+def letSetMatchSet (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => (b.set k 1).size
+    | None => 0
+  r + b.size
+
+test "letSetMatchSet charged 1" := letSetMatchSet.time (mk size) / size == 1
+
+def runLetSetMatchSet (n: Nat): Bool := letSetMatchSet (mk n) == 2 * n
+
+def letPushMatchPush (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.push 5
+  let r := match o with
+    | Some k => (b.push k).size
+    | None => 0
+  r + b.size
+
+test "letPushMatchPush charged 1" := letPushMatchPush.time (mk size) / size == 1
+
+def runLetPushMatchPush (n: Nat): Bool := letPushMatchPush (mk n) == 2 * n + 3
+
+def letTwoMatchSet (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := (a.set 0 5).push 1
+  let r := match o with
+    | Some k => (b.set k 1).size
+    | None => 0
+  r + b.size
+
+test "letTwoMatchSet charged 1" := letTwoMatchSet.time (mk size) / size == 1
+
+def runLetTwoMatchSet (n: Nat): Bool := letTwoMatchSet (mk n) == 2 * n + 2
+
+def letSetMatchSetOnly (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  match o with
+    | Some k => (b.set k 1).size
+    | None => 0
+
+test "letSetMatchSetOnly charged 0" := letSetMatchSetOnly.time (mk size) / size == 0
+
+def runLetSetMatchSetOnly (n: Nat): Bool := letSetMatchSetOnly (mk n) == n
+
+def letPairMatch (a: Array Nat): Nat :=
+  let o := a.get 1
+  let p := (a.set 0 5, 1)
+  let r := match o with
+    | Some k => (p.fst.push k).size
+    | None => 0
+  r + p.fst.size
+
+test "letPairMatch charged 1" := letPairMatch.time (mk size) / size == 1
+
+def runLetPairMatch (n: Nat): Bool := letPairMatch (mk n) == 2 * n + 1
+
+def letMatchFold (a: Array Nat): Nat :=
+  let o := a.get 1
+  let b := a.set 0 5
+  let r := match o with
+    | Some k => [1, 2].foldLeft 0 (acc x => acc + (b.push x).size)
+    | None => 0
+  r + b.size
+
+test "letMatchFold charged 2" := letMatchFold.time (mk size) / size == 2
+
+def runLetMatchFold (n: Nat): Bool := letMatchFold (mk n) == 3 * n + 2

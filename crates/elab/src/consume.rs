@@ -68,6 +68,12 @@
 //! but an array read out of it is shared with any other use of what was put
 //! in. Which item a read gives isn't known, so it relies on them all.
 //!
+//! **Which body.** What a definition runs isn't always what the kernel
+//! holds as its body: a lifted `match` is given the `let`s its kernel body
+//! makes again. Every question here is asked of one body,
+//! [`Elaborator::analysed_body`], the one that runs or, where `f.time`
+//! couldn't follow that one's calls, the kernel's as a program of its own.
+//!
 //! **Not known.** An answer the analysis gives up on is the dear one, and
 //! which that is depends on who asks, so there is no one answer for "don't
 //! know". A callee's change that has no verdict at a call is a copy, charged
@@ -300,9 +306,22 @@ fn named_by(from: &[(Vec<Step>, Source)], n: usize, items: bool) -> Vec<usize> {
 /// The deepest position a part of a result is placed at exactly.
 const MAX_PLACE: usize = 3;
 
+/// The definitions `t` names.
+fn named(t: &Term) -> impl Iterator<Item = DefId> + '_ {
+    t.subterms().filter_map(|(t, _)| match t {
+        Term::Def(d) => Some(*d),
+        _ => None,
+    })
+}
+
 /// What a [`Own::Split`]'s parts rely on to be unshared, all of them, or
-/// only those at `step`: the first that fails fails the whole.
+/// only those at `step`: the first that fails fails the whole. Every part
+/// that can hold an array has an entry, a new one too (relying on nothing),
+/// so a `step` with none is one nothing is known of: shared.
 fn split_roots(parts: &[(Step, Judged)], step: Option<&Step>) -> Judged {
+    if step.is_some_and(|step| !parts.iter().any(|(s, _)| s == step)) {
+        return Err((Reason::NotOwned, None));
+    }
     parts
         .iter()
         .filter(|(s, _)| step.is_none_or(|step| s == step))
@@ -563,7 +582,10 @@ pub(crate) struct Table {
     busy: HashSet<DefId>,
     /// Definitions whose verdicts are recorded.
     done: HashSet<DefId>,
-    sites: HashMap<(Span, DefId), Vec<Verdict>>,
+    /// The verdicts in each definition's body, by call. Kept apart by the
+    /// definition whose body it is: a lifted helper's calls have their
+    /// owner's places, and one's verdict says nothing about the other's.
+    sites: HashMap<DefId, HashMap<(Span, DefId), Vec<Verdict>>>,
 }
 
 /// A group being analysed. Dropped before it is `finished` (the budget ran
@@ -619,7 +641,9 @@ impl Elaborator {
         let Some(site) = site else {
             return Ok(Vec::new());
         };
-        Ok((self.caches.consume.borrow().sites.get(&(site, callee)))
+        let table = self.caches.consume.borrow();
+        Ok((table.sites.get(&owner))
+            .and_then(|sites| sites.get(&(site, callee)))
             .cloned()
             .unwrap_or_default())
     }
@@ -628,9 +652,8 @@ impl Elaborator {
     /// tests.
     pub fn consume_verdicts_of(&self, id: DefId) -> Result<Vec<Verdict>, ResourceError> {
         self.consume_group(id)?;
-        let mut out: Vec<Verdict> = (self.caches.consume.borrow().sites.values())
-            .flatten()
-            .filter(|v| v.owner == id)
+        let mut out: Vec<Verdict> = (self.caches.consume.borrow().sites.get(&id).into_iter())
+            .flat_map(|sites| sites.values().flatten())
             .cloned()
             .collect();
         out.sort_by_key(|v| (v.site.start, v.callee.0, v.param));
@@ -657,7 +680,13 @@ impl Elaborator {
         let mut out = Vec::new();
         type Copies = Vec<(usize, Vec<Step>)>;
         let mut copied: HashMap<(Span, DefId), Copies> = HashMap::default();
-        for (key, verdicts) in &table.sites {
+        // The counter doesn't know whose body it is in, so a call two bodies
+        // have is in place only if it is in both.
+        let mut sites: HashMap<(Span, DefId), Vec<&Verdict>> = HashMap::default();
+        for (key, verdicts) in table.sites.values().flatten() {
+            sites.entry(*key).or_default().extend(verdicts);
+        }
+        for (key, verdicts) in &sites {
             if self.consuming_native(key.1).is_some() {
                 if verdicts.iter().all(|v| v.reason.in_place()) {
                     out.push((*key, SiteCharge::InPlace));
@@ -1050,6 +1079,7 @@ impl Elaborator {
         for &m in &ids {
             let (_, v) = self.analyse(m, settled, ctors);
             verdicts.extend(v);
+            verdicts.extend(self.unrun_verdicts(m, ctors));
         }
         // Every walk above stops short once the budget has run out, and it
         // stays run out, so this sees it wherever it happened.
@@ -1059,7 +1089,8 @@ impl Elaborator {
         unfinished.finished = true;
         let mut table = self.caches.consume.borrow_mut();
         for v in verdicts {
-            let entry = table.sites.entry((v.site, v.callee)).or_default();
+            let owned = table.sites.entry(v.owner).or_default();
+            let entry = owned.entry((v.site, v.callee)).or_default();
             if !entry.contains(&v) {
                 entry.push(v);
             }
@@ -1127,83 +1158,89 @@ impl Elaborator {
         out
     }
 
-    /// Whether the run body `run` of `id` is what to analyse: `id` is a
-    /// lifted `match`'s helper, given `let`s its kernel body re-creates from
-    /// the variables they were computed from (`Elaborator::run_body`). The
-    /// runtimes run that body, reading the `let` from its parameter, and
-    /// pass nothing for a variable it then never reads ([`An::surely_unread`]
-    /// already looks at it), so a change of the `let` is a change of that
-    /// parameter, not of the variable it came from (`let { cells, .. } :=
-    /// s`, re-created as `s.cells`). Its calls are the kernel body's, at the
-    /// same sites, where `f.time` and the reference counter look the
-    /// verdicts up, less the re-creations: a re-created call has no
-    /// verdict, so `f.time` charges it as written (a native change as a
-    /// copy), never less. Only a body whose re-creations
-    /// are field reads and reading natives is taken: one that re-creates a
-    /// call that may change an array (`match store.step p with`) would move
-    /// that change to the caller's argument, judged there as a call's
-    /// result, which is coarser. A run body that calls a definition the
-    /// kernel body doesn't (a run twin, `owner.f%run`) has sites `f.time`
-    /// can't find, so the kernel body is analysed instead.
-    fn match_run_body(&self, id: DefId, run: &Term) -> bool {
-        if !crate::carry::is_user_match_helper(&self.ev(), id) {
-            return false;
+    /// The body of `id` the analysis reads, for every question it asks: the
+    /// one the runtimes run, so that what it says a call changes, reads and
+    /// returns is what happens. That is the run body, where there is one,
+    /// with one exception.
+    ///
+    /// A lifted `match`'s helper given `let`s as parameters is the usual one
+    /// (`Elaborator::run_body` in `lift.rs`): it reads a `let` its kernel body
+    /// makes anew from the variables it was computed from, so that a change
+    /// of the `let` is a change of the caller's value (SW-8590).
+    ///
+    /// The exception is a run body that calls a definition the kernel body
+    /// doesn't: a run twin (`owner.f%run`, `run_lets.rs`) or a built-in's
+    /// loop (`RUN_LOOPS`). `f.time` walks kernel bodies, and would find no
+    /// verdict for such a call. The kernel body is a program too, one that
+    /// makes each `let` the twin is given again at every call, from what it
+    /// was made from; its time counts all of those, and the last-use
+    /// analysis of it sees that what the `let` was made from is used again.
+    /// So it is judged whole, as that program: nothing about it is taken
+    /// from the run body.
+    fn analysed_body(&self, id: DefId) -> Option<&Term> {
+        let def = self.kernel.def(id);
+        let kernel = def.computing_body()?;
+        let Some(run) = def.own_run_body() else {
+            return Some(kernel);
+        };
+        if crate::time::runs_step(def.name().as_ref(), def.arity(), run, &self.kernel) {
+            return Some(run);
         }
-        let Some(body) = self.kernel.def(id).computing_body() else {
-            return false;
-        };
-        let defs = |t: &Term| -> HashSet<DefId> {
-            (t.subterms())
-                .filter_map(|(t, _)| match t {
-                    Term::Def(d) => Some(*d),
-                    _ => None,
-                })
-                .collect()
-        };
-        let (kernel, ran) = (defs(body), defs(run));
-        let cheap = |d: &DefId| {
-            let def = self.kernel.def(*d);
-            def.proof()
-                || def.ty().is_type_former_type()
-                || self.reading_native(*d).is_some()
-                || self.field_function(*d)
-        };
-        ran.is_subset(&kernel) && kernel.difference(&ran).all(cheap)
+        let known: HashSet<DefId> = named(kernel).collect();
+        Some(if named(run).all(|d| known.contains(&d)) {
+            run
+        } else {
+            kernel
+        })
     }
 
-    /// Whether `id` is a record's field function (`Store.cells`): a `case`
-    /// on its last parameter, a record, whose one branch returns a field.
-    fn field_function(&self, id: DefId) -> bool {
+    /// The verdicts of the calls in `id`'s kernel body, where `f.time` looks
+    /// for them, that its [`Self::analysed_body`] doesn't have: those in a
+    /// `let` that body is given and the kernel's makes anew. The runtimes
+    /// don't make these calls, so each change in them copies nothing.
+    fn unrun_verdicts(&self, id: DefId, ctors: bool) -> Vec<Verdict> {
         let def = self.kernel.def(id);
-        let n = def.arity();
-        if n == 0 {
-            return false;
+        let (Some(run), Some(kernel)) = (self.analysed_body(id), def.computing_body()) else {
+            return Vec::new();
+        };
+        if std::ptr::eq(run, &**kernel)
+            || crate::time::runs_step(def.name().as_ref(), def.arity(), run, &self.kernel)
+        {
+            return Vec::new();
         }
-        let Some(body) = def.computing_body() else {
-            return false;
-        };
-        let Term::Case(0, d, branches) = body.peel_lams(n).strip_loc() else {
-            return false;
-        };
-        let [branch] = &**branches else { return false };
-        matches!(
-            branch.body.as_ref().map(|b| b.strip_loc()),
-            Some(Term::Var(_))
-        ) && record(&self.kernel, *d)
+        let mut places: HashSet<Span> = (run.subterms())
+            .filter_map(|(t, _)| match t {
+                Term::Loc(at, _) => Some(*at),
+                _ => None,
+            })
+            .collect();
+        places.insert(def.span());
+        let (_, mut verdicts) = self.analyse_body(id, kernel, true, ctors);
+        verdicts.retain(|v| !places.contains(&v.site));
+        for v in &mut verdicts {
+            v.reason = Reason::Fresh;
+            v.at = None;
+        }
+        verdicts
     }
 
     /// One pass over `id`'s body with the summaries as they stand: its
     /// summary, and its verdicts. With `owning` false nothing is owned.
     fn analyse(&self, id: DefId, owning: bool, ctors: bool) -> (Summary, Vec<Verdict>) {
+        let body = self.analysed_body(id).expect("analysable");
+        self.analyse_body(id, body, owning, ctors)
+    }
+
+    /// [`Self::analyse`], of `body` as `id`'s.
+    fn analyse_body(
+        &self,
+        id: DefId,
+        body: &Term,
+        owning: bool,
+        ctors: bool,
+    ) -> (Summary, Vec<Verdict>) {
         let def = self.kernel.def(id);
         let n = def.arity();
-        let body = match def.own_run_body() {
-            Some(run) if crate::time::runs_step(def.name().as_ref(), n, run, &self.kernel) => {
-                run.clone()
-            }
-            Some(run) if self.match_run_body(id, run) => run.clone(),
-            _ => def.computing_body().cloned().expect("analysable"),
-        };
         let functions = self.function_params(id);
         let erased = self.erased_params(id, n);
         let mut env = Vec::new();
@@ -1243,7 +1280,7 @@ impl Elaborator {
         // A body that is a lambda past the arity (a function value) is a
         // leaf: the lambda isn't a callback of anything known.
         if n == 0 && matches!(tree, Term::Lam(..)) {
-            tree = &body;
+            tree = body;
         }
         // The root's location is gone (`peel_lams`): its calls are keyed by
         // the definition's span, as the counter and `f.time` key them.
@@ -1689,7 +1726,7 @@ impl An<'_> {
         {
             return None;
         }
-        let run = def.own_run_body().or_else(|| def.computing_body())?;
+        let run = self.e.analysed_body(id)?;
         if k >= n || run.count_lams() < n {
             return None;
         }
@@ -1758,7 +1795,7 @@ impl An<'_> {
         search.known.insert((id, k), false);
         let def = self.kernel().def(id);
         let n = def.arity();
-        let read = match def.own_run_body().or_else(|| def.computing_body()) {
+        let read = match self.e.analysed_body(id) {
             Some(run) if k < n && run.count_lams() >= n => {
                 self.reads(run.peel_lams(n), n - 1 - k, search)
             }
@@ -3631,6 +3668,11 @@ impl An<'_> {
                 steps.push(step);
             }
         }
+        // The summary lists every place the result holds something at, so
+        // its other fields are new.
+        let others: Vec<Step> = (self.result_steps(*id).into_iter())
+            .filter(|step| !steps.contains(step))
+            .collect();
         let cut = self.end(v, lf);
         Some(
             steps
@@ -3641,8 +3683,36 @@ impl An<'_> {
                         .map(|placed| place(&[step], placed));
                     (step, judged)
                 })
+                .chain(others.into_iter().map(|step| (step, Ok(Vec::new()))))
                 .collect(),
         )
+    }
+
+    /// The first steps into a result of `id`: each field of each constructor
+    /// of the data type it is declared to return. None for another type.
+    fn result_steps(&self, id: DefId) -> Vec<Step> {
+        let g = &self.e.kernel;
+        let mut ty = g.def(id).ty().strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = ty {
+            ty = cod.strip_loc();
+        }
+        let Term::Data(data, _) = ty else {
+            return Vec::new();
+        };
+        if g.env.registry().is_data(Builtin::Array, *data) {
+            return Vec::new();
+        }
+        (g.env.data(*data).ctors().iter().enumerate())
+            .flat_map(|(c, ctor)| {
+                (0..ctor.fields.len()).map(move |k| {
+                    if record(g, *data) {
+                        Step::Field(k)
+                    } else {
+                        Step::Ctor(c, k)
+                    }
+                })
+            })
+            .collect()
     }
 
     /// A `let`'s value `v`, a record literal or constructor application of
@@ -4237,5 +4307,26 @@ fn glue_parts<'t>(
             }
         }
         RowGlue::Bind => Glue::Other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A part of a split value that has no entry is shared; a new one has an
+    /// entry, relying on nothing (SW-8590). Nothing builds a split value
+    /// without one of its parts, so no program reaches this.
+    #[test]
+    fn a_part_nothing_was_said_of_is_shared() {
+        let parts = [(Step::Field(0), Ok(Vec::new()))];
+        assert!(split_roots(&parts, Some(&Step::Field(0))).is_ok());
+        assert!(split_roots(&parts, None).is_ok());
+        for step in [Step::Field(1), Step::Ctor(0, 0), Step::Items] {
+            assert!(
+                split_roots(&parts, Some(&step)).is_err(),
+                "a use of {step:?} was taken as unshared"
+            );
+        }
     }
 }
