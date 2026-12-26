@@ -228,6 +228,7 @@ def Text.splitTexts: (state: Pair (List Char) (List (List Char))) → List Text
 def Text.splitList (text: Text) (separator: Char): List Text := Text.splitChars separator text.toList |> Text.splitTexts
 
 --| The texts with `separator` between them: `Text.join (Text.split text separator).toList separator = text` ([`Text.joinSplit`]).
+--| The separator is a character, `Text.join words ' '`; [`Text.joinWith`] takes a text.
 def Text.join: (texts: List Text) → (separator: Char) → Text
   | [], _ => MkText []
   | [text, ..texts], separator => MkText (Text.joinChars separator (Text.toList text) (Text.charListsOf texts))

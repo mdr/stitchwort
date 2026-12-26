@@ -304,3 +304,41 @@ theorem Sql.Ordered.pagesAreAll ∀ [auto eq: DecEq row] (ordered: Sql.Ordered d
             rewrite next.wholeIs state rest nextApart restAllowed, unlimited
           rewrite after, later, nextIs, all then
             (rewrite <- List.mapAppend (whole.take size) rest ordered.shown, List.appendTakeDrop whole size)
+
+-- That an order can be gone on from, found by computing for one written with
+-- the library's orders: [`Sql.Table.pagesAreAll`] looks for it.
+
+instance Sql.Order.decResumesAscending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] [of: FieldOf row a]:
+    Decidable (Sql.Order.Resumes row (Sql.ascending of)) :=
+  { holds = True, sound = yes => (Sql.the of).ascendingResumes, complete = given => byComputing }
+
+instance Sql.Order.decResumesDescending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] [of: FieldOf row a]:
+    Decidable (Sql.Order.Resumes row (Sql.descending of)) :=
+  { holds = True, sound = yes => (Sql.the of).descendingResumes, complete = given => byComputing }
+
+instance Sql.Order.decResumesTextAscending [by: Sql.ByCodePoint row a]:
+    Decidable (Sql.Order.Resumes row by.ascending) :=
+  { holds = True, sound = yes => by.ascendingResumes, complete = given => byComputing }
+
+instance Sql.Order.decResumesTextDescending [by: Sql.ByCodePoint row a]:
+    Decidable (Sql.Order.Resumes row by.descending) :=
+  { holds = True, sound = yes => by.descendingResumes, complete = given => byComputing }
+
+--| A query's rows in one order can be gone on from where the order can.
+instance Sql.Ordered.decResumesOrdered [query: Sql.Query db row] [order: Sql.Order row]
+    [auto resumes: Sql.Order.Resumes row order]:
+    Decidable (Sql.Ordered.Resumes db row row (query.ordered order)) :=
+  { holds = True, sound = yes => query.asFrom.orderedResumes order resumes, complete = given => byComputing }
+
+--| And in one more.
+instance Sql.Ordered.decResumesThenBy [ordered: Sql.Ordered db row out] [order: Sql.Order row]
+    [auto before: Sql.Ordered.Resumes db row out ordered]
+    [auto resumes: Sql.Order.Resumes row order]:
+    Decidable (Sql.Ordered.Resumes db row out (ordered.thenBy order)) :=
+  { holds = True, sound = yes => ordered.thenByResumes order before resumes, complete = given => byComputing }
+
+--| Only some values of each.
+instance Sql.Ordered.decResumesSelect [ordered: Sql.Ordered db row any] [choice: Sql.Choice row out]
+    [auto before: Sql.Ordered.Resumes db row any ordered]:
+    Decidable (Sql.Ordered.Resumes db row out (ordered.select choice)) :=
+  { holds = True, sound = yes => { some = before.some, back = before.back }, complete = given => byComputing }

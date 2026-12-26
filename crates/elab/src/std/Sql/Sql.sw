@@ -97,8 +97,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| case) and `Sql.isIn`, with their laws.
 --| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
---| `Sql/MadeLaws.sw`, `Sql/ExistingLaws.sw` and `Sql/PagingLaws.sw` (the
---| pages are the list): the theorems. What a
+--| `Sql/MadeLaws.sw`, `Sql/ExistingLaws.sw`, `Sql/PagingLaws.sw` (the
+--| pages are the list) and `Sql/PagingKeys.sw` (an order that ends in the
+--| table's key leaves no two rows level): the theorems. What a
 --| comparison keeps is said by a law named for it and the column's type:
 --| `Sql.lessThanHoldsInstant`, and `Sql.notLessThanHoldsInstant` of its
 --| opposite.
