@@ -1,5 +1,5 @@
 {
-  "next": 8578,
+  "next": 8581,
   "tickets": [
     {
       "id": 47,
@@ -87421,7 +87421,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.\n\nDone on lane/SW-8545 (01914ceceb), in batch-71: the note says through which abilities each side was moved, and for a database handler names the law that carries it. Left: name Effect.passes too, now that it is in. Model result: Opus, worked, 20 min for two tickets (est. 50).",
+      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.\n\nDone on lane/SW-8545 (01914ceceb), in batch-71: the note says through which abilities each side was moved, and for a database handler names the law that carries it. Left: name Effect.passes too, now that it is in. Model result: Opus, worked, 20 min for two tickets (est. 50).\n\nmoves_note also names Effect.passesInto (a0ac2c0398, batch-72).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
@@ -87641,7 +87641,7 @@
     {
       "id": 8559,
       "title": "L-SPLIT-TRANSACTION fires on handlers whose transaction is in the function that finds the caller, the guide's own pattern",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87649,7 +87649,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/eighth-database-trial.md finding 9: @[allow] on five handlers of app/src/Billing.",
+      "body": "docs/reviews/eighth-database-trial.md finding 9: @[allow] on five handlers of app/src/Billing.\n\nDone on lane/SW-8559 (906b513379, a0512bf44b), in batch-72: a definition that reads and then writes, and that nothing in its own namespace runs, is left to its callers; the namespace that runs it outside a transaction gets the warning, at the call. The trial's five allows are gone. Model result: Opus, worked, 65 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87657,7 +87657,7 @@
     {
       "id": 8560,
       "title": "The start-up note reports checks that list a Spelling's words as unknown to the program, though tablesFit has compared them",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87665,7 +87665,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 10.",
+      "body": "docs/reviews/eighth-database-trial.md finding 10.\n\nDone on lane/SW-8559 (3a66ea6285), in batch-72: a check that lists every word of its column's type is left out of the start-up note.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87753,7 +87753,7 @@
     {
       "id": 8566,
       "title": "A function whose only purpose is to widen a row gets a hint that the ability is declared but never performed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87761,7 +87761,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?",
+      "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?\n\nDone on lane/SW-8559 (089971284e), in batch-72: no hint where the body only runs a computation handed in. A mistaken ability on a function of exactly that shape is no longer reported.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87938,6 +87938,54 @@
       ],
       "epic": "test-infra",
       "body": "It timed out at 600 s on batch 71, alone. Checking a program that uses Sql without a cache takes about 41 s of CPU (42 on batch 70, 35 on batch 62), so the library has outgrown the test. It asks only which files are loaded: load once for the programs that name one namespace, or don't check theorem bodies. SW-6158 has why the test exists.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8578,
+      "title": "The sixth trial's app no longer checks: Theatre.Rules.cancelSound has a type mismatch (Rules.sw:308), with batch 71's compiler and before SW-8559's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8559. docs/reviews/sixth-database-trial/app. A proof that was accepted and isn't: find which change did it, before mending the app. Also docs/reviews/SW-8230/desk lacks Desk.Schema.current, probably a generated file that isn't committed. A task that checks every review app would have told us.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8579,
+      "title": "The hint for an unused Throw on signUpWith (seventh trial, Service.sw:84) and once in Sql/OverPostgresTests.sw: right or not?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8559, not looked into.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8580,
+      "title": "Checked alone and read from the whole project's cache, 32 AoC namespaces number their definitions differently (time functions made earlier): only the numbers, or more?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8523's long sweep, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache, on 7310089216: all in 2026, Day01 to Day10. First differing line: the cached run has a time function (Bool.ifThenElse.time) where the fresh one has Map.raw. Likely from make_time_dependencies (SW-5727), which makes them before a replay (read, not proven). The test stops at the first difference, so compare by name: accepted or not, errors, hashes, index; with one small namespace, Aoc.Year2026.Day05.Spec. If only numbers differ, the test compares by name; if more, find the cause. With Overmind.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
