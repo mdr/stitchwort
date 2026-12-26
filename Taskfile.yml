@@ -811,7 +811,8 @@ tasks:
       FROM=n starts at case n, ONLY=n runs case n alone and prints it, and
       DUMP=1 writes every program out. Any uncharged copy fails; KNOWN=all
       sets the faults mended so far (FAULTS) apart, for a compiler that has
-      them. Finds, shrunk, go to target/fuzz-copies/. Builds only this test.
+      them. A panic is a find of its program, and the run goes on. Finds,
+      shrunk, go to target/fuzz-copies/. Builds only this test.
     cmds:
       - |
         if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi

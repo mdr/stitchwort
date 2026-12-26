@@ -599,13 +599,22 @@ impl stitchwort_core::Shown for Elaborator {
         self.attempt.store.mirrors.syntax(m)
     }
 
-    fn unknown(&self, m: usize, names: &[Name]) -> Option<String> {
+    fn unknown(&self, m: usize, names: &[Name], args: &[&Term]) -> Option<String> {
         if lift::is_match_draft(self, m) {
             return Some(lift::DRAFT_SHOWN.into());
         }
         self.note_unknown_printed();
-        if let Some(ty) = self.attempt.store.meta_instance(m) {
-            return Some(pretty::value(&self.ev(), names, &ty));
+        if let Some(made) = self.attempt.store.meta_instance(m) {
+            // Printed under fewer or other variables than it was made with,
+            // its type is about what it is applied to there.
+            return Some(pretty::value_from(
+                &self.ev(),
+                names,
+                &made.ty,
+                made.level,
+                &made.scope,
+                args,
+            ));
         }
         Some(
             self.attempt

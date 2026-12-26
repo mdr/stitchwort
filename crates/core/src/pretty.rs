@@ -342,6 +342,36 @@ pub fn value(g: &Ev, names: &[Name], value: &Value) -> String {
     })
 }
 
+/// Prints `value`, made where `level` variables were in scope, in another
+/// context, whose variables are named by `names`: `args` are what stands
+/// there for the variables at the levels `scope`, in order. A variable
+/// nothing stands for is shown as `…`.
+pub fn value_from(
+    g: &Ev,
+    names: &[Name],
+    value: &Value,
+    level: usize,
+    scope: &[usize],
+    args: &[&Term],
+) -> String {
+    let elided = Term::Meta(crate::value::ELIDED);
+    let moved = || -> Result<Term> {
+        let mut term = quote_unfolded_shown(g, level, value)?;
+        // Its variables are the innermost of a context that begins with
+        // `names`, replaced from the last.
+        for l in (0..level).rev() {
+            let arg = scope.iter().position(|s| *s == l);
+            let arg = arg.and_then(|i| args.get(i)).copied().unwrap_or(&elided);
+            term = term.instantiate(g, &arg.shift(g, l, 0)?)?;
+        }
+        Ok(term)
+    };
+    with_operation(g, || match moved() {
+        Ok(t) => term(g, names, &t),
+        Err(_) => "…".into(),
+    })
+}
+
 /// How a definition's name reads in a message: the generated transparent
 /// copy `f.%body` (docs/proposals/opaque-definitions.md §6.3) is "the body
 /// of `f`", in parentheses so `(body of f) x` still reads as a call. A
@@ -2821,7 +2851,7 @@ impl<'g> Printer<'g> {
             Term::Meta(m) => (
                 self.g
                     .shown
-                    .unknown(*m, names)
+                    .unknown(*m, names, &[])
                     .unwrap_or_else(|| format!("?{m}")),
                 Prec::Atom,
             ),
@@ -2831,7 +2861,7 @@ impl<'g> Printer<'g> {
             // its name: those variables are not what the reader cares about.
             Term::App(..)
                 if let (Term::Meta(m), args) = term.spine()
-                    && let Some(name) = self.g.shown.unknown(*m, names) =>
+                    && let Some(name) = self.g.shown.unknown(*m, names, &args) =>
             {
                 // After a case split a context argument is the pattern that
                 // replaced its variable (`Succ k`, `0`), so the first

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/instance-under-an-if.sw:7:4 ]
+   │
+ 7 │ ╭─▶   (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |>
+   ┆ ┆   
+ 9 │ ├─▶       | (a, b) => a)
+   │ │                          
+   │ ╰────────────────────────── expected `Text`, but this has type `Nat`
+───╯

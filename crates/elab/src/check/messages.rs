@@ -1065,11 +1065,26 @@ impl<'e> Ctx<'e> {
             let Ok(term) = self.e.zonk_keeping(&term, self.level(), &|_| true) else {
                 continue;
             };
-            for (t, _) in term.subterms() {
-                let Term::Meta(m) = t else { continue };
-                let Some(name) =
-                    stitchwort_core::Shown::unknown(self.e, *m, &self.shown_names(false))
-                else {
+            let names = self.shown_names(false);
+            // The heads of the applications met: each is a sub-term too,
+            // met again without its arguments.
+            let mut heads_met: Vec<*const Term> = Vec::new();
+            for (t, under) in term.subterms() {
+                if !matches!(t, Term::Meta(_) | Term::App(..)) {
+                    continue;
+                }
+                let (head, args) = t.spine();
+                let Term::Meta(m) = head else { continue };
+                if heads_met.contains(&std::ptr::from_ref(head)) {
+                    continue;
+                }
+                heads_met.push(head);
+                // The binders in the value aren't named here: an instance's
+                // type that mentions one isn't found in the message below,
+                // and gets no note.
+                let mut names = names.clone();
+                names.extend((0..under).map(|_| Name::from("%bound")));
+                let Some(name) = stitchwort_core::Shown::unknown(self.e, *m, &names, &args) else {
                     continue;
                 };
                 if self.metas().meta_param_label(*m).is_none() {

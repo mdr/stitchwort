@@ -15,7 +15,7 @@ use std::rc::Rc;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::{PlaceholderSyntax, PrintLabel};
 use stitchwort_core::machine::{Transparency, TransparencyGuard};
-use stitchwort_core::{BigUint, DefId, Term, Value};
+use stitchwort_core::{BigUint, DefId, Name, Term, Value};
 use stitchwort_syntax::Span;
 
 /// A metavariable created by the elaborator. Solutions are closed values
@@ -59,7 +59,7 @@ pub struct Meta {
     pub context: Option<usize>,
     /// For an instance argument, its type (`Add Int`), which a message
     /// prints it by instead of its parameter's name.
-    pub instance: Option<Value>,
+    pub instance: Option<InstanceType>,
     /// Its proof mark as last worked out from [`Meta::ty`], with the
     /// `meta_epoch` and the solution trail's length then
     /// (`unify::meta_mark`).
@@ -74,19 +74,34 @@ pub struct Meta {
     pub subject: Option<MetaSubject>,
 }
 
+/// [`Meta::instance`]: a type, and the context it is a value in, since the
+/// unknown may be printed in another.
+#[derive(Clone)]
+pub struct InstanceType {
+    pub ty: Value,
+    /// How many variables were in scope where the unknown was made.
+    pub level: usize,
+    /// The levels of those that are the first arguments of its spine there.
+    pub scope: Rc<[usize]>,
+}
+
 /// [`Meta::subject`]: the value as elaborated, and the type it was checked
-/// against (which holds the unknown).
+/// against (which holds the unknown), both in the context it was checked in.
 #[derive(Clone)]
 pub struct MetaSubject {
     pub term: Term,
     pub ty: Value,
+    /// The names a message shows that context's variables by: it is written
+    /// elsewhere, as a lambda's body is noted and its function's argument
+    /// reported.
+    pub names: Rc<[Name]>,
 }
 
 /// One [`MetaStore::field_log`] entry: the metavariable, how many there
 /// were when it was written, and the value the field had.
 pub enum FieldUndo {
     Type(usize, usize, Option<(Value, usize)>),
-    Instance(usize, usize, Option<Value>),
+    Instance(usize, usize, Option<InstanceType>),
     Fallback(usize, usize, Option<Value>),
 }
 
@@ -271,7 +286,7 @@ impl MetaStore {
     }
 
     /// Records that unknown `m` is an instance of `ty`.
-    pub fn set_meta_instance(&self, m: usize, ty: Value) {
+    pub fn set_meta_instance(&self, m: usize, ty: InstanceType) {
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
         let old = metas[m].instance.replace(ty);
@@ -297,7 +312,7 @@ impl MetaStore {
 
     /// See [`Meta::instance`]. `None` too for an unknown of an attempt that is
     /// over, whose terms a message may still print.
-    pub fn meta_instance(&self, m: usize) -> Option<Value> {
+    pub fn meta_instance(&self, m: usize) -> Option<InstanceType> {
         self.metas.borrow().get(m)?.instance.clone()
     }
 
@@ -330,19 +345,28 @@ impl MetaStore {
     }
 
     /// Records that unknown `m` is part of the type of the value `term`,
-    /// checked against `ty`. The first record stays: an inner check finishes
+    /// checked against `ty` in a context of `names()`. The first record stays: an inner check finishes
     /// before the checks around it, and names the value more precisely.
-    pub fn note_subject(&self, m: usize, term: &Term, ty: &Value) {
+    pub fn note_subject(
+        &self,
+        m: usize,
+        term: &Term,
+        ty: &Value,
+        names: impl FnOnce() -> Rc<[Name]>,
+    ) {
+        let noted = |meta: &Meta| meta.subject.is_some();
+        if self.metas.borrow().get(m).is_none_or(noted) {
+            return;
+        }
+        let subject = MetaSubject {
+            term: term.clone(),
+            ty: ty.clone(),
+            names: names(),
+        };
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
-        let Some(meta) = metas.get_mut(m) else { return };
-        if meta.subject.is_none() {
-            meta.subject = Some(MetaSubject {
-                term: term.clone(),
-                ty: ty.clone(),
-            });
-            self.subject_log.borrow_mut().push((m, made));
-        }
+        metas[m].subject = Some(subject);
+        self.subject_log.borrow_mut().push((m, made));
     }
 
     /// See [`Meta::subject`].
