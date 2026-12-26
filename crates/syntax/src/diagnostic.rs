@@ -276,6 +276,9 @@ pub struct Detail {
     /// name written where nothing binds it that nothing in scope has):
     /// the elaborator reports it as it is, without trying again.
     pub certain: bool,
+    /// Set on an error that running a computation can't avoid: what it
+    /// depends on (`unavoidable` in the elaborator).
+    pub unavoidable: Option<Unavoidable>,
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
@@ -292,6 +295,24 @@ pub struct Detail {
     /// prelude has bound it, so the loader can say which file is misordered.
     pub needs_prelude: bool,
 }
+
+/// [`Detail::unavoidable`]: the error is the same wherever these are.
+#[derive(Clone, Copy, Debug)]
+pub struct Unavoidable {
+    /// How many of the context's variables, outermost first.
+    pub levels: usize,
+    /// How many of the unknowns' solutions, oldest first.
+    pub solutions: usize,
+}
+
+/// It says nothing of what the error is, so it doesn't tell two apart.
+impl PartialEq for Unavoidable {
+    fn eq(&self, _: &Unavoidable) -> bool {
+        true
+    }
+}
+
+impl Eq for Unavoidable {}
 
 /// [`Detail::false_of`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -652,6 +673,19 @@ impl Diagnostic {
     /// Marks this error certain ([`Detail::certain`]).
     pub fn with_certain(mut self) -> Self {
         self.detail_mut().certain = true;
+        self
+    }
+
+    /// What this error depends on, if running can't avoid it
+    /// ([`Detail::unavoidable`]).
+    pub fn unavoidable(&self) -> Option<Unavoidable> {
+        self.detail.as_ref().and_then(|d| d.unavoidable)
+    }
+
+    /// Marks this error as one that running can't avoid
+    /// ([`Detail::unavoidable`]).
+    pub fn with_unavoidable(mut self, needs: Unavoidable) -> Self {
+        self.detail_mut().unavoidable = Some(needs);
         self
     }
 

@@ -447,7 +447,12 @@ pub(crate) fn pure_first(
             Err(e)
         }
         Err(e) => {
+            let solutions = snapshot.solutions();
             snapshot.restore(cx);
+            // Nor is it run where that gives the same error (SW-8704).
+            if crate::unavoidable::unavoidable(cx, solutions, &e) {
+                return Err(e);
+            }
             // The run elaborates the expression again, in its own context,
             // where a `match` may find what it didn't here (a helper
             // admitted early from the run's context is only met there):

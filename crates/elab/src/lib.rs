@@ -216,6 +216,7 @@ mod method_cost;
 mod tailrec;
 mod time;
 mod type_arguments;
+mod unavoidable;
 mod undo;
 mod unify;
 #[cfg(test)]

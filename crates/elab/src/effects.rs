@@ -4006,6 +4006,31 @@ pub fn performs_only_in_bare_rows(cx: &Ctx, expr: &Expr, expected: Option<&Value
     Ok(!performs?)
 }
 
+/// [`performs_only_in_bare_rows`], and `expr` has no call that can't be judged
+/// ([`unjudged`]) either.
+pub(crate) fn performs_in_bare_rows_alone(cx: &Ctx, expr: &Expr) -> Result<bool> {
+    let counted = &cx.e.decl.further.unjudged_counted;
+    let before = counted.replace(true);
+    let alone = performs_only_in_bare_rows(cx, expr, None);
+    counted.set(before);
+    alone
+}
+
+/// Whether `ty` is a computation type, or a data type with one among its
+/// arguments, at any depth.
+pub(crate) fn holds_computation(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let mut left = vec![ty.clone()];
+    while let Some(ty) = left.pop() {
+        if is_comp_type(cx, &ty)? {
+            return Ok(true);
+        }
+        if let Value::Data(_, args) = force(&cx.g(), ty)? {
+            left.extend(args.iter().cloned());
+        }
+    }
+    Ok(false)
+}
+
 /// The pre-pass's answer for a call it can't judge: a function that isn't a
 /// name (`(if c then f else g) ()`), a name bound inside the expression
 /// asked about, whose type isn't in the context yet, or a method of a
@@ -4024,7 +4049,9 @@ pub fn performs_only_in_bare_rows(cx: &Ctx, expr: &Expr, expected: Option<&Value
 /// written, unrun, in one that takes any type ([`Places`]).
 fn unjudged(cx: &Ctx) -> bool {
     let decl = &cx.e.decl;
-    !decl.bare_rows_pure.get() && !decl.unjudged_pure.get() && decl.further.unjudged()
+    (!decl.bare_rows_pure.get() || decl.further.unjudged_counted.get())
+        && !decl.unjudged_pure.get()
+        && decl.further.unjudged()
 }
 
 /// Whether `expr`, which [`may_perform`], does so only by calls that can't
@@ -6906,11 +6933,13 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
                 return Ok(Plain::Fails);
             }
             let snapshot = crate::undo::Snapshot::take(cx);
+            let solutions = snapshot.solutions();
             let found = check(cx, expr, t);
             snapshot.restore(cx);
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) if crate::unavoidable::unavoidable(cx, solutions, &e) => Err(e),
                 Err(_) => Ok(Plain::Fails),
             };
         }
@@ -6937,6 +6966,8 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         }
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
+        // Running it is no way out.
+        Err(e) if crate::unavoidable::unavoidable(cx, snapshot.solutions(), &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -7989,7 +8020,11 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
     let queued = crate::queue::queued(cx);
     let found = whole(cx, &mut places);
     let types = places.asking.take().unwrap_or_default();
-    if types.is_empty() || matches!(&found, Err(e) if crate::undo::fatal(e)) {
+    if types.is_empty()
+        || matches!(&found, Err(e) if crate::undo::fatal(e)
+            || (cx.level() == level
+                && crate::unavoidable::unavoidable(cx, snapshot.solutions(), e)))
+    {
         return found;
     }
     let mut needs_value = Vec::with_capacity(types.len());

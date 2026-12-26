@@ -69,6 +69,49 @@ fn long_dot_chains_are_cheap() {
     assert!(inner.load("inner.sw", &source).is_err());
 }
 
+/// A name misspelt at the start of a chain is reported once, in time that
+/// doesn't double with each expression around the chain. Each of these was
+/// tried as pure and then as performing, and each try elaborated the parts
+/// inside it both ways again (SW-8704).
+#[test]
+fn a_misspelt_name_deep_inside_calls_is_cheap() {
+    let mut programs = 0;
+    let mut around = |n: usize, before: &str, after: &str| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let (before, after) = (before.repeat(n), after.repeat(n));
+        format!("def r{programs}: List Nat := {before}xs.nope.reverse{after}\n")
+    };
+    let mut session = Session::new();
+    let names = "def xs: List Nat := [1, 2, 3]\ndef idl (ys: List Nat): List Nat := ys\n";
+    assert!(session.load("names.sw", names).is_ok());
+    let mut steps = |program: &str| {
+        let before = session.elab.kernel.machine.budget.total_work();
+        let errors = session
+            .load("misspelt.sw", program)
+            .expect_err("`nope` is no field of a list");
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        assert_eq!(errors[0].code, "E-UNKNOWN-FIELD", "{errors:#?}");
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    for (before, after) in [
+        ("", ".reverse"),
+        ("idl (", ")"),
+        ("", " |> List.reverse"),
+        ("(if xs.isEmpty then idl else idl) (", ")"),
+        ("idl (if xs.isEmpty then xs else ", ")"),
+        ("idl (match xs with | [] => xs | [y, ..ys] => ", ")"),
+    ] {
+        // The first checks what the shape uses of the library.
+        let [_, four, eight] = [1, 4, 8].map(|n| steps(&around(n, before, after)));
+        println!("`{before}…{after}`: 4 levels {four} steps, 8 levels {eight}");
+        assert!(
+            eight <= 5 * four,
+            "`{before}…{after}`: 4 levels {four} steps, 8 levels {eight}"
+        );
+    }
+}
+
 /// A postponed dot call is checked again from a copy of its syntax. When
 /// the dot-call caches were keyed by where syntax sat in memory, a copy put
 /// where an earlier, freed one had been found what that one left, so this

@@ -100,6 +100,11 @@ impl Snapshot {
         self.attempt.metas()
     }
 
+    /// How many solutions had been made.
+    pub(crate) fn solutions(&self) -> usize {
+        self.attempt.trail()
+    }
+
     /// How many number literals had been made `Nat` at once
     /// (`numbers::Defaulted`).
     pub(crate) fn defaulted(&self) -> usize {

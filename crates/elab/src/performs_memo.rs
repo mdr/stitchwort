@@ -7,10 +7,10 @@
 //!
 //! An answer depends on the expression, the context ([`Ctx::identity`]),
 //! the abilities declared so far, whether a description's recursion is in
-//! scope, `bare_rows_pure`, `unjudged_pure`, and what the metavariables are
-//! solved to; for a list, tuple or record literal, also on the type
-//! expected, so a literal asked about against a type is neither looked up
-//! nor recorded. The first six are the key. (Which check of the declaration
+//! scope, `bare_rows_pure`, `unjudged_pure`, `unjudged_counted`, and what the
+//! metavariables are solved to; for a list, tuple or record literal, also on
+//! the type expected, so a literal asked about against a type is neither
+//! looked up nor recorded. The first seven are the key. (Which check of the declaration
 //! it is, [`crate::further`], counts too, and changes only while no scope is
 //! open.) The solutions are covered by a stamp: an answer is
 //! reused only while nothing has been taken back (the store's
@@ -70,9 +70,10 @@ use crate::Elaborator;
 use crate::check::Ctx;
 
 /// The expression's address, the context's identity, and the number of
-/// abilities declared with whether a description's recursion is in scope
-/// `bare_rows_pure` and `unjudged_pure` in its low three bits. (The memo holds an entry per
-/// expression walked, so the key and entry are kept small.)
+/// abilities declared with `unjudged_counted`, whether a description's
+/// recursion is in scope, `bare_rows_pure` and `unjudged_pure` in its low four
+/// bits. (The memo holds an entry per expression walked, so the key and entry
+/// are kept small.)
 type Key = (usize, u64, u32);
 
 /// The answers of one declaration (see the module doc).
@@ -348,12 +349,13 @@ pub(crate) struct Walk {
 }
 
 fn key(cx: &Ctx, expr: &Expr) -> Key {
-    // A declaration can't have 2^29 abilities: each is a table entry.
-    let abilities = u32::try_from(cx.e.tables.abilities.count()).unwrap_or(u32::MAX >> 3);
+    // A declaration can't have 2^28 abilities: each is a table entry.
+    let abilities = u32::try_from(cx.e.tables.abilities.count()).unwrap_or(u32::MAX >> 4);
     (
         std::ptr::from_ref(expr) as usize,
         cx.identity(),
-        abilities << 3
+        abilities << 4
+            | u32::from(cx.e.decl.further.unjudged_counted.get()) << 3
             | u32::from(cx.e.decl.recursion.is_some()) << 2
             | u32::from(cx.e.decl.bare_rows_pure.get()) << 1
             | u32::from(cx.e.decl.unjudged_pure.get()),
