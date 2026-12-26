@@ -1,5 +1,5 @@
 {
-  "next": 8691,
+  "next": 8692,
   "tickets": [
     {
       "id": 47,
@@ -89273,7 +89273,7 @@
     {
       "id": 8643,
       "title": "Net can't send and watch for an answer at once: an early 413 from a server that keeps the connection open arrives only at the call's limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89281,7 +89281,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).",
+      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).\n\nDone on lane/SW-8643 (63d1a1ef53), read by the orchestrator; in batch 80. Net.sendWatching (host net.sendWatching): a send that, where it would wait for room, also stops when there is something to receive, and says how much went. The client stops on a status of 300 or over (RFC 9112 9.5, curl's line) and sends on after a success (RFC 9110 7.5). A 413 with the connection left open: 20.08 s to 0.13 s. A 200 before the end from a server that never reads the rest still waits for the limit. Linux: docs/reviews/SW-8643-linux.sh, for Overmind. Model result: Opus, worked, 29 min with SW-8687 (est. 90).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90036,7 +90036,7 @@
     {
       "id": 8687,
       "title": "A Secret given where a Text is wanted: the error suggests token.value, which E-ABSTRACT then refuses; it should name .reveal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90044,7 +90044,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.",
+      "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.\n\nDone (63b6fba17d), in batch 80: outside an abstract new type's home the note names the type's own functions, both ways (secret.reveal, Secret.of text).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90093,6 +90093,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8683's lane: Sql.Steps.ifElse stated with a clock that the handler doesn't use doesn't unify, as its if sits under a move of rows; the error shows two programs that look alike. A note should say that one was moved from which row to which, and that the law fits at the smaller row (keepsWithClock and its like carry the result over). Two failed probes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8691,
+      "title": "Six programs under docs/reviews that no test checked: two had stopped checking, mended, and all six are in the test",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8643's lane (serializable-rerun/rerun.sw); typed-database-probe/desk.sw had the same missing arm. Added to REVIEW_PROGRAMS: those two, serializable-rerun/model.sw, http-client-probe/quotes.sw, sql-over-postgres/taken.sw and words.sw.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
