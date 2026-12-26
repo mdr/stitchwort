@@ -1,5 +1,5 @@
 {
-  "next": 8663,
+  "next": 8665,
   "tickets": [
     {
       "id": 47,
@@ -27676,7 +27676,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call\n\nAgain on 26 Dec 2026 (Overmind, SW-8580's lane): two dumps made in memory differ in one position, 15103-1=122 against 15103-15122; 5 (0x35) and = (0x3D) are one bit apart, and that text was never on disk, so memory or the processor. The kernel log shows no hardware error, but no error reporting was found on the machine either. Asked Matt as D4243: a memory test overnight.\n\nThird case, 26 Dec 2026 about 14:47 (Overmind's report): a doc comment's backtick (0x60) read as h (0x68), in memory only. All three cases are bit 0x08 of their byte (the first worked out from the encoding); by chance about once in 64. A test of the free memory, without a restart, goes before batch 73's wide check there. The full test needs Matt (D4243).",
+      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call\n\nAgain on 26 Dec 2026 (Overmind, SW-8580's lane): two dumps made in memory differ in one position, 15103-1=122 against 15103-15122; 5 (0x35) and = (0x3D) are one bit apart, and that text was never on disk, so memory or the processor. The kernel log shows no hardware error, but no error reporting was found on the machine either. Asked Matt as D4243: a memory test overnight.\n\nThird case, 26 Dec 2026 about 14:47 (Overmind's report): a doc comment's backtick (0x60) read as h (0x68), in memory only. All three cases are bit 0x08 of their byte (the first worked out from the encoding); by chance about once in 64. A test of the free memory, without a restart, goes before batch 73's wide check there. The full test needs Matt (D4243).\n\n26 Dec, 16:35 to 18:20: Overmind's own test of 11.2 of 15.9 GB, 47 full passes in 105 min on a quiet machine, found no fault (bit 0x08 set and cleared, walking bits, random words, copies). It can't rule out the other 4.7 GB, a fault only under load, or the processor. The full test with a restart waits for Matt's D4243; several passes, overnight if possible.",
       "created": "2026-11-28",
       "updated": "2026-12-26",
       "commits": []
@@ -87319,7 +87319,7 @@
     {
       "id": 8537,
       "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87327,7 +87327,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.\n\nNarrowed (26 Dec): Sql.outcomeFrom doesn't need the let; it is being removed from signing-in.sw and chapter 15. The error comes with a hand-written Sql.outcome (() => Entropy.given source (() => answer ())): the row of answer () is settled empty because a call in a bare row is tried as plain code first (pure_first in check/infer.rs). Try again once SW-8531 is merged.\n\nFirst part done on lane/SW-8537 (e14d41ac38), in batch-71: the let is gone from the example and chapter 15. Left: the hand-written form's error; programs and output in the scratchpad's keep-8537 (given-by-hand.sw, state-by-hand.sw). Try once SW-8531 is merged; if not mended, the error should say that the row of answer isn't known and show the let.\n\nTried with SW-8531 in (batch-75): given-by-hand.sw and state-by-hand.sw have the same errors as without. So the second way: the error should say that the row of answer isn't known, and show the let.",
+      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.\n\nNarrowed (26 Dec): Sql.outcomeFrom doesn't need the let; it is being removed from signing-in.sw and chapter 15. The error comes with a hand-written Sql.outcome (() => Entropy.given source (() => answer ())): the row of answer () is settled empty because a call in a bare row is tried as plain code first (pure_first in check/infer.rs). Try again once SW-8531 is merged.\n\nFirst part done on lane/SW-8537 (e14d41ac38), in batch-71: the let is gone from the example and chapter 15. Left: the hand-written form's error; programs and output in the scratchpad's keep-8537 (given-by-hand.sw, state-by-hand.sw). Try once SW-8531 is merged; if not mended, the error should say that the row of answer isn't known and show the let.\n\nTried with SW-8531 in (batch-75): given-by-hand.sw and state-by-hand.sw have the same errors as without. So the second way: the error should say that the row of answer isn't known, and show the let.\n\nDone on lane/SW-8622 (da21c75fce), for batch 77. A body that fails after using a row before it was known is checked again with it known (retry rows_known); Entropy.given and State.run round answer () need no let. A let round answer () still needs its type written.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
@@ -88426,7 +88426,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88517,7 +88517,7 @@
     {
       "id": 8601,
       "title": "cases over a write splits on every table with a key, so one more table breaks proofs that have nothing to do with it (E-CASES-BUDGET); rule => cases runs out on the guide's own paging with a search",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88852,7 +88852,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88868,7 +88868,7 @@
     {
       "id": 8622,
       "title": "ran is refused on wide tables where byComputing works, and the message is a mismatch of two long terms",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88876,7 +88876,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8551: a loop of adds to a nine-column table, examples/accept/match-saved-add-in-loop.sw. The guide says to write byComputing; better that ran works.",
+      "body": "From SW-8551: a loop of adds to a nine-column table, examples/accept/match-saved-add-in-loop.sw. The guide says to write byComputing; better that ran works.\n\nDone on lane/SW-8622 (533b41e15b), read by the orchestrator; for batch 77. Where comparing what a type computes to ran out, the matched expression is replaced as the type shows it, both sides still checked; so ran works on a nine-column table, and chapter 15 loses its workaround. No library hash moves (29,903). Model result: Opus, worked, 77 min (est. 60), with SW-8537.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89563,6 +89563,38 @@
       ],
       "epic": "test-infra",
       "body": "Found by task audit:deps (SW-8654). See why each was withdrawn before moving.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8663,
+      "title": "An unknown plain word is offered any library function of that name, helpers included: missing gives 'the library has Std.Json.missing'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "scope.rs, the note 'the library has …: write it in full'. Json.missing makes a JSON error and is no help where a Nat is wanted. Ideas: leave out what the library marks as its own helper, or what can't have the type wanted there. Seen in batch 76; examples/reject/unknown-names-every.sw uses another word since.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8664,
+      "title": "An untyped let service := () => answer () in everyRespond's property: the error is about _holds and _handler, and could say to write the type on the let",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8537's lane. With it: a test that a ? in such a rule shows its goal (checked by hand only; needs an example in examples/goals), and how much longer a body that fails takes to say so (up to four more attempts; none of 14 rejected examples was noticeably slower).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
