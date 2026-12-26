@@ -87185,7 +87185,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.",
+      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87673,7 +87673,7 @@
     {
       "id": 8561,
       "title": "Small finds of the eighth trial: Http.Test.putText, withHeader with a text made at run time, a transaction that throws nothing, a namespace named like a table, askedKeeps in chapter 15, Text.join and joinWith",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87681,7 +87681,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 11 and the documentation section.",
+      "body": "docs/reviews/eighth-database-trial.md finding 11 and the documentation section.\n\nDone on lane/SW-8571 (5de5b36377), in batch-72: Http.Test.putText and withHeader, signedInKeeps in chapter 15, three notes in the guide. Left: a transaction that throws nothing (its signature is what the laws rest on), and four language matters.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87833,7 +87833,7 @@
     {
       "id": 8571,
       "title": "The PostgreSQL comparison counts generated pages and calendar questions by kind, as it does the others",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87841,7 +87841,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-8553's lane and SW-8540's met in the merge into batch 72: genParcelPage, genVisitPage and genCalendar draw from a match on a number, so a kind that never tells anything isn't seen. Make them kinds (inTurn, allKinds), and run the merged program against PostgreSQL: it checks, but hasn't been run since the merge.",
+      "body": "SW-8553's lane and SW-8540's met in the merge into batch 72: genParcelPage, genVisitPage and genCalendar draw from a match on a number, so a kind that never tells anything isn't seen. Make them kinds (inTurn, allKinds), and run the merged program against PostgreSQL: it checks, but hasn't been run since the merge.\n\nDone on lane/SW-8571 (daf5302caa, 0cc903928f), in batch-72: 15 more kinds counted; about 73,000 comparisons on two databases, none new. A false difference of the comparison's own mended (numbers past 60 weren't tried). Model result: Opus, worked, 20 min for three tickets (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87849,7 +87849,7 @@
     {
       "id": 8572,
       "title": "A lemma that an order ending in the table's own key leaves no two rows level, for pagesAreAll",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87857,7 +87857,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8553: using Sql.Ordered.pagesAreAll on a real list takes about 25 lines of glue; this would take most of it away.",
+      "body": "From SW-8553: using Sql.Ordered.pagesAreAll on a real list takes about 25 lines of glue; this would take most of it away.\n\nDone on lane/SW-8571 (ed4d523392), in batch-72: Sql.Table.noneLevel and Sql.Table.pagesAreAll (Sql/PagingKeys.sw); a real list's theorem is one line. Joins and groups aren't covered. Its Decidable instances still go on std_library.rs's lists, with SW-8577.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87929,7 +87929,7 @@
     {
       "id": 8577,
       "title": "every_decision_procedure_is_loaded_with_the_propositions_it_decides takes 10 minutes: it loads the SQL library from scratch for 14 programs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
