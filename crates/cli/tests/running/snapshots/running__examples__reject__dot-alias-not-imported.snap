@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `answer`
+    ╭─[ reject/dot-alias-not-imported.sw:11:11 ]
+    │
+ 11 │   (routes.answer (Http.Test.get "/reports")).status.code == 200
+    │           ───┬──  
+    │              ╰──── looked in `List`
+    │ 
+    │ Note 1: `routes` has type `List (Route _e)` here, which doesn't mention `Routes`, so `.answer` was looked up in `List`; `Http.Routes.answer` takes a `Routes`: write `Http.Routes.answer routes …`, or annotate the value as `Routes` where it's made
+    │ 
+    │ Note 2: with `Routes` imported, `import Std.Http (Routes)`, `.answer` is found on this value as it is
+────╯
+try: add `import Std.Http (Routes)`
