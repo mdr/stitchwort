@@ -314,7 +314,10 @@ type Http.Path (a: Type) = {
   refusesBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: read request segments
     = Refused error) => error.status = Http.Status.badRequest,
   -- Puts what the holes hold into a request being made: segments and query after those there, the body in place.
-  print: a → Http.Request → Http.Request
+  print: a → Http.Request → Http.Request,
+  -- What the path reads that its address, query and body don't show, in words: a `.request`. Such a path is no
+  -- [`Http.Endpoint`]'s.
+  hides: List Text := []
 }
 
 --| A path with no holes: `/`, `/parcels/new`. Made with [`Http.Path.from`]
@@ -559,7 +562,8 @@ def Http.Path.ofRequest: Http.Path Http.Request := {
   read = request segments => Fits (request, segments),
   refusesBadly = request segments error refused => cases,
   print = held request =>
-    { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body }
+    { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body },
+  hides = ["the path ends in .request, so its handler sees more of a request than a caller is told to send"]
 }
 
 --| How two paths read one after the other: the second from the segments
@@ -609,7 +613,8 @@ def Http.Path.join (first: Http.Path a) (second: Http.Path b) (combine: a → b 
       second.refusesBadly,
   print = value request =>
     let (left, right) := split value
-    second.print right (first.print left request)
+    second.print right (first.print left request),
+  hides = first.hides ++ second.hides
 }
 
 --| A segment read by `hole`, the path's first hole:
@@ -739,6 +744,11 @@ def Http.Path.parse (path: Http.Path a) (target: Text): Option a :=
           | Fits (value, []) => value
     | None => None
 
+--| One of the answers a route is known to give, for a description of the
+--| service: its status, and the shape of its JSON body, or `None` for no
+--| body.
+type Http.Route.Answer = { status: Http.Status, shape: Option Described.Shape }
+
 --| One route: a method, an address, and the handler for a request that
 --| fits. A handler may refuse (`Throw Http.ApiError`) and fail (`Fail`);
 --| `e` is whatever else it performs.
@@ -751,6 +761,8 @@ type Http.Route (e: Effect.Effects) = {
   contentType: Option Text := None,
   -- Whether that 200 is bytes and not text ([`Http.Route.answersBytes`]).
   answersInBytes: Bool := False,
+  -- The answers with JSON in them, or nothing, that a route made from an [`Http.Endpoint`] knows it gives.
+  answersWith: List Http.Route.Answer := [],
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 

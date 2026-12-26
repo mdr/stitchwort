@@ -606,7 +606,7 @@ test "the service, described for other tools" :=
 
 The document is a `Json`: `document.toText` writes it, to a file from a small program of its own, or from a route if you want the service to answer with it. Nothing serves it unless you say so, and a service that never calls the function doesn't load it.
 
-It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. A route for text can say its content type, with [`.answers`](#an-answer-that-isnt-json). `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
+It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. A route made from an [`Endpoint`](#one-definition-for-both-sides) does say it: the answer's status and type, and those of a refusal that has a type. A route for text can say its content type, with [`.answers`](#an-answer-that-isnt-json). `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
 
 Nor does it say which operations need a token, since only a handler knows. `Http.OpenApi.securedBy` adds that, and [chapter 14](14-a-service-with-a-database.md#saying-which-routes-need-a-token) shows it with a test that it is true.
 
@@ -791,6 +791,116 @@ test "the tracker is down, and what a log is told of it" :=
 ```
 
 A call can't be made inside a database transaction: it would hold the transaction open for as long as the other side takes, and couldn't be taken back. The compiler refuses it (`E-ABILITY`), and says to make the call before or after. The example is [examples/issue-tracker.sw](examples/issue-tracker.sw).
+
+## One definition for both sides
+
+An `Http.Endpoint` is one call of an API as a value: the method, the path, the type of the answer and its status. A service can make its route from it, and a program can make its call from it. Which of the two you use depends on whose the two sides are:
+
+- **Both are yours.** Put the endpoint in a file that both programs use. When one side changes the definition, the other doesn't compile until it follows.
+- **You only call.** The API is somebody else's. `Client.call` with a path and a type, as in the last section, is all you need. An endpoint is worth having when several places make the same call, or when a test needs a pretend server.
+- **You only serve.** Your callers are written in something else. `Route.on`, as in the rest of this chapter, is all you need. With an endpoint, the compiler checks that the handler answers what you said, and the OpenAPI document tells your callers what that is.
+
+### Both sides
+
+An address service says which zone a postcode is in, and a parcel service asks it. This is what they share:
+
+<!-- snippet: both-sides.sw#shared -->
+```stitchwort
+@[json]
+type Zone = { zone: SafeNat }
+
+@[json]
+type NoZone = { postcode: Text }
+
+def Addresses.zone: Endpoint Text (Result Zone NoZone) :=
+  Endpoint.on Get (Path.from "postcodes" |> .hole (Hole.text "postcode") |> .at "zone") Zone
+    |> .refusing Status.unprocessable NoZone
+```
+
+`Endpoint Text (Result Zone NoZone)` is a call that is given a `Text` and answered with a `Zone`, or refused with a `NoZone`. Leave out the `.refusing` line for a call with one answer, and the type is `Endpoint Text Zone`. The status is 200 unless you say otherwise, `(status := Status.created)` after the type. `Endpoint.noContent` is for an answer with no body, and `Endpoint.fixed` for a path with no holes.
+
+The service gives the endpoint a handler with `Route.serving`. The handler returns the value itself, not a response, and the route stands in the list with any others:
+
+<!-- snippet: both-sides.sw#service -->
+```stitchwort
+def Addresses.routes: Http.Routes e := [
+  Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+  Route.serving Addresses.zone (postcode => if postcode.startsWith "IV" then Ok { zone = 4 } else Err { postcode })
+]
+```
+
+The parcel service calls it with `.call`, an origin and what the holes hold:
+
+<!-- snippet: both-sides.sw#caller -->
+```stitchwort
+def addresses: Origin := Origin.of "http://addresses:8080"
+
+def deliverable (postcode: Text): {Client} Text := match Addresses.zone.call addresses postcode with
+  | Ok (Ok found) => "zone ${found.zone}"
+  | Ok (Err missing) => "not delivered to ${missing.postcode}"
+  | Err problem => "try again later (${problem})"
+```
+
+The outer `Ok` says that an answer came that the endpoint describes, and the inner `Result` is that answer. Everything else is a `Problem`, the same five as before, and that includes a refusal with a status the endpoint doesn't name. A test puts the two together, with no network:
+
+<!-- snippet: both-sides.sw#together -->
+```stitchwort
+test "the parcel service against the address service's own routes" :=
+  let asked := (postcode: Text) => Client.answeredBy Addresses.routes.answer (() => deliverable postcode)
+  [asked "IV27 4AA", asked "XX1"] == ["zone 4", "not delivered to XX1"]
+```
+
+If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back.
+
+Two services are built and started at different times, though, and are only as equal as their builds. If the address service was built last week from an older definition, it still answers in the old shape, and the parcel service gets a `Misread` when it runs.
+
+A handler still refuses with `Http.refuse` for what isn't part of the agreement, such as a missing token. The library itself refuses with 400, 404 and 405, so give a refusal of your own another status, such as 409 or 422. A path with `.request` in it can't be an endpoint, since a caller couldn't know what the handler looks at. Use `Route.on` there.
+
+### Only the client
+
+The tracker belongs to somebody else. Nothing about an endpoint assumes that Stitchwort is on the other side, and the test's pretend tracker is made from the same value as the call:
+
+<!-- snippet: both-sides.sw#caller-only -->
+```stitchwort
+@[json]
+type Repo = { name: Text, stars: SafeNat }
+
+def Tracker.repo: Endpoint Text Repo := Endpoint.on Get (Path.from "repos" |> .hole (Hole.text "name")) Repo
+
+def stars (name: Text): {Client} Result SafeNat Problem :=
+  (Tracker.repo.call (Origin.of "https://api.tracker.example/v2") name).map (.stars)
+
+def Tracker.pretend: Http.Routes e := [Route.serving Tracker.repo (name => { name, stars = 3 })]
+
+test "the tracker isn't ours, and its endpoint gives the pretend one its route" :=
+  (Client.answeredBy Tracker.pretend.answer (() => stars "wort")).toOption == Some 3
+```
+
+### Only the service
+
+A shop's callers may be written in anything. Its document has a 201 with a `Receipt` in it, because the endpoint says so:
+
+<!-- snippet: both-sides.sw#service-only -->
+```stitchwort
+@[json]
+type Order = { item: Text, count: SafeNat }
+
+@[json]
+type Receipt = { number: SafeNat }
+
+def Shop.order: Endpoint Order Receipt :=
+  Endpoint.on Post (Path.from "orders" |> .body Order) Receipt (status := Status.created)
+
+def Shop.routes: Http.Routes e := [Route.serving Shop.order (order => { number = order.count })]
+
+test "whoever calls the shop, its document says what is answered" :=
+  let document := Http.OpenApi.document "Shop" "1" Shop.routes
+  let answers :=
+    (document.field "paths").flatMap (.field "/orders") |> .flatMap (.field "post") |> .flatMap (.field "responses")
+  (answers.flatMap (.field "201")).isSome
+```
+
+The example is [examples/both-sides.sw](examples/both-sides.sw).
 
 ## A service that calls another
 
