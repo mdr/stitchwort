@@ -22,6 +22,7 @@ stitchwort-host.workspace = true
 # executables against (`find_library` in src/build.rs finds the one with the
 # CLI's own runtime build hash among those in `deps/`).
 stitchwort-standalone.workspace = true
+stitchwort-tls = { path = "../tls", optional = true }
 stitchwort-fmt.workspace = true
 clap.workspace = true
 rustyline.workspace = true
@@ -58,6 +59,9 @@ native = ["dep:stitchwort-native"]
 # `run --alloc-trace FILE`: the bring-up allocation trace of the fast
 # runtime (`stitchwort_rt::alloc_trace`). Off in release builds.
 alloc-trace = ["stitchwort-rt/alloc-trace"]
+# Throwaway (SW-8629): `run` can secure a connection.
+tls-aws = ["dep:stitchwort-tls", "stitchwort-tls/aws"]
+tls-ring = ["dep:stitchwort-tls", "stitchwort-tls/ring"]
 # `STITCHWORT_APPLY_SITES=1 run`: applies by call site (`stitchwort_rt::apply_sites`,
 # SW-6654). Off in release builds.
 apply-sites = ["stitchwort-rt/apply-sites"]

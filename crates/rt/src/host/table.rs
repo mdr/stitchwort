@@ -315,6 +315,14 @@ pub const TABLE: &[Operation] = &[
         js: None,
         waits: true,
     },
+    // Throwaway, for the figures of SW-8629.
+    Operation {
+        name: "net.secure",
+        does: "secures a connection with TLS",
+        native: on_unix!(|state, argument| state.net.secure(argument)),
+        js: None,
+        waits: true,
+    },
     Operation {
         name: "net.receive",
         does: "reads what a caller has sent on a connection",

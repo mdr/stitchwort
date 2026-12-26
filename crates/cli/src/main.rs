@@ -1802,6 +1802,8 @@ fn jobs_asked(jobs: Option<usize>) -> usize {
 }
 
 fn main() -> ExitCode {
+    #[cfg(any(feature = "tls-aws", feature = "tls-ring"))]
+    stitchwort_tls::sw_use_tls();
     // Arguments after a bare `--` are a `run` program's own, not ours.
     let json_asked = std::env::args()
         .skip(1)

@@ -19,12 +19,19 @@ call-counts = ["stitchwort-rt/call-counts"]
 # (`stitchwort_rt::value_census`).
 value-census = ["stitchwort-rt/value-census"]
 
+# Throwaway (SW-8629).
+tls-aws = ["dep:stitchwort-tls", "stitchwort-tls/aws"]
+tls-ring = ["dep:stitchwort-tls", "stitchwort-tls/ring"]
+# In every executable, for comparison.
+tls-always = []
+
 [dependencies]
 stitchwort-core.workspace = true
 stitchwort-rt.workspace = true
 stitchwort-syntax.workspace = true
 stitchwort-host.workspace = true
 stitchwort-alloc.workspace = true
+stitchwort-tls = { path = "../tls", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # Ignoring `SIGPIPE`, as Rust's own start-up does before a Rust `main`.

@@ -39,6 +39,13 @@ use stitchwort_rt::native_aot::RunExecutable;
 
 pub mod aot;
 
+// Throwaway (SW-8629): in the library, for a program that names it.
+#[cfg(any(feature = "tls-aws", feature = "tls-ring"))]
+extern crate stitchwort_tls as _;
+#[cfg(feature = "tls-always")]
+#[used]
+static TLS_ALWAYS: extern "C" fn() = stitchwort_tls::sw_use_tls;
+
 /// Puts [`stitchwort_rt::BUILD_MARKER`] in the library's data, where
 /// `stitchwort build` looks for it (`find_library` in crates/cli).
 #[used]

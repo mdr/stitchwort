@@ -1,0 +1,18 @@
+# Throwaway (SW-8629): crates/tls/src/lib.rs in a program of its own, to
+# try it against real servers. Not a member of the main workspace.
+[workspace]
+
+[package]
+name = "tls-measure"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+aws = ["rustls/aws_lc_rs"]
+ring = ["rustls/ring"]
+
+[dependencies]
+libc = "0.2.190"
+rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12"] }
+rustls-platform-verifier = "0.7.1"

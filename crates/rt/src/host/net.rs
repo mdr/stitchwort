@@ -181,6 +181,21 @@ fn connect_to(addresses: &[SocketAddr], until: Instant) -> Result<TcpStream, Wir
 enum Open {
     Listener(TcpListener),
     Socket(TcpStream),
+    /// Throwaway (SW-8629).
+    Secured(Box<dyn super::session::Session>),
+}
+
+/// Secures a connected socket (SW-8629).
+pub type Secure =
+    fn(TcpStream, &str, Instant) -> Result<Box<dyn super::session::Session>, super::session::Fault>;
+
+/// What `net.secure` calls. Empty unless the program was linked with a use
+/// of `sw_use_tls`, so that the linker drops all of TLS from one that wasn't.
+static SECURE: std::sync::OnceLock<Secure> = std::sync::OnceLock::new();
+
+/// Gives `net.secure` its body.
+pub fn use_secure(secure: Secure) {
+    let _ = SECURE.set(secure);
 }
 
 /// A place in the table. `opened` is the count of handles opened when the
@@ -352,6 +367,52 @@ impl Net {
 
     fn find(&self, handle: &Wire) -> Option<&Open> {
         self.slots[self.slot_of(handle)?].open.as_ref()
+    }
+
+    fn find_secured(&mut self, handle: &Wire) -> Option<&mut Box<dyn super::session::Session>> {
+        let slot = self.slot_of(handle)?;
+        match self.slots[slot].open.as_mut()? {
+            Open::Secured(session) => Some(session),
+            _ => None,
+        }
+    }
+
+    /// `net.secure`: `Items [Number handle, Words name, Number millis]`: the
+    /// connection goes on under the same handle, secured; on a failure it is
+    /// closed.
+    pub fn secure(&mut self, argument: Wire) -> Wire {
+        let Wire::Items(items) = argument else {
+            return wrong_shape("net.secure");
+        };
+        let [handle, Wire::Words(name), Wire::Number(millis)] = items.as_slice() else {
+            return wrong_shape("net.secure");
+        };
+        let Some(until) = deadline(millis) else {
+            return wrong_shape("net.secure");
+        };
+        let Some(secure) = SECURE.get() else {
+            return failure("Other", "this program was built without TLS");
+        };
+        let Some(slot) = self.slot_of(handle) else {
+            return stale();
+        };
+        let socket = match self.slots[slot].open.take() {
+            Some(Open::Socket(socket)) => socket,
+            other => {
+                self.slots[slot].open = other;
+                return stale();
+            }
+        };
+        match secure(socket, name, until) {
+            Ok(session) => {
+                self.slots[slot].open = Some(Open::Secured(session));
+                Wire::Number(0.into())
+            }
+            Err(fault) => {
+                self.free.push(slot);
+                failure(fault.code, fault.why)
+            }
+        }
     }
 
     /// Whether another handle may be opened.
@@ -562,11 +623,23 @@ impl Net {
         let Some(until) = deadline(millis) else {
             return wrong_shape("net.receive");
         };
+        let mut buffer = vec![0; MAX_RECEIVE];
+        if let Some(session) = self.find_secured(handle) {
+            return match session.receive(&mut buffer, until) {
+                Ok(super::session::Got::Bytes(count)) => {
+                    buffer.truncate(count);
+                    buffer.shrink_to_fit();
+                    Wire::Bytes(buffer)
+                }
+                Ok(super::session::Got::End) => Wire::Number(0.into()),
+                Ok(super::session::Got::Nothing) => Wire::Number(1.into()),
+                Err(fault) => failure(fault.code, fault.why),
+            };
+        }
         let Some(Open::Socket(stream)) = self.find(handle) else {
             return stale();
         };
         let mut stream: &TcpStream = stream;
-        let mut buffer = vec![0; MAX_RECEIVE];
         // Whether the system has said there is something to read: if the
         // read then finds nothing, the time limit is looked at here, so it
         // holds even against a system that keeps saying so.
@@ -619,6 +692,20 @@ impl Net {
         let Some(mut until) = deadline(millis) else {
             return wrong_shape("net.send");
         };
+        if let Some(session) = self.find_secured(handle) {
+            let pieces: Vec<&[u8]> = pieces
+                .iter()
+                .filter_map(|piece| match piece {
+                    Wire::Bytes(piece) => Some(piece.as_slice()),
+                    _ => None,
+                })
+                .collect();
+            return match session.send(&pieces, until) {
+                Ok(true) => Wire::Number(0.into()),
+                Ok(false) => failure("TooSlow", "the caller didn't take the bytes in time"),
+                Err(fault) => failure(fault.code, fault.why),
+            };
+        }
         // Watched until it is written to, which is for good: only a program
         // that heeds has anyone to write to it. A negative descriptor is
         // one `poll` skips.
@@ -693,6 +780,9 @@ impl Net {
     /// Anything else, a caller already gone, or a second finish does
     /// nothing. Answers `Absent`.
     pub fn finish(&mut self, argument: Wire) -> Wire {
+        if let Some(session) = self.find_secured(&argument) {
+            session.finish();
+        }
         if let Some(Open::Socket(stream)) = self.find(&argument) {
             let _ = stream.shutdown(std::net::Shutdown::Write);
         }
@@ -703,7 +793,9 @@ impl Net {
     /// else, a listener's handle included, or one closed already, does
     /// nothing. Answers `Absent`.
     pub fn close(&mut self, argument: Wire) -> Wire {
-        self.shut(&argument, |open| matches!(open, Open::Socket(_)))
+        self.shut(&argument, |open| {
+            matches!(open, Open::Socket(_) | Open::Secured(_))
+        })
     }
 
     /// `net.stopListening`: a listener's `Number handle`. Stops listening and gives
