@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Throw`, which isn't allowed here
+   ╭─[ reject/throw-nothing-settles.sw:9:29 ]
+   │
+ 9 │ def count (): {Fail} Nat := tried (() => 3)
+   │                             ───────┬──────  
+   │                                    ╰──────── `Throw` isn't in the abilities of the enclosing function or handler
+   │ 
+   │ Note: nothing here says what `Throw` throws. Leave it to the caller, with `Throw r` in the function's type (`-> {Throw r} …`); or, where nothing is thrown, take it away: `Throw.never (() => …)` around this
+───╯
+[E-ABILITY] Error: this may perform `Throw`, which isn't allowed here
+    ╭─[ reject/throw-nothing-settles.sw:11:31 ]
+    │
+ 11 │ def refused (): {Fail} Nat := tried (() => Throw.throw "closed")
+    │                               ────────────────┬────────────────  
+    │                                               ╰────────────────── `Throw` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Throw` to the function's type (`-> {Throw Text} …`), or handle it
+────╯
