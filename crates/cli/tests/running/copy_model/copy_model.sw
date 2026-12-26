@@ -1027,3 +1027,90 @@ def letMatchFold (a: Array Nat): Nat :=
 test "letMatchFold charged 2" := letMatchFold.time (mk size) / size == 2
 
 def runLetMatchFold (n: Nat): Bool := letMatchFold (mk n) == 3 * n + 2
+
+-- The same, with the array inside a pair or a record the `let` makes, and
+-- with a `let` nothing reads, which changes nothing.
+type BoxedArray = { arr: Array Nat, tag: Nat }
+
+def letPairMatchSet (a: Array Nat): Nat :=
+  let o := a.get 1
+  let e := (a.push 1, 1)
+  let r := match o with
+    | Some k => e.fst.set 1 3
+    | None => e.fst
+  r.size + e.fst.size
+
+test "letPairMatchSet charged 1" := letPairMatchSet.time (mk size) / size == 1
+
+def runLetPairMatchSet (n: Nat): Bool := letPairMatchSet (mk n) == 2 * n + 2
+
+def letRecordMatchSwap (a: Array Nat): Nat :=
+  let o := a.get 1
+  let e := ({ arr = a.push 1, tag = 1 }: BoxedArray)
+  let r := match o with
+    | Some k => (e.arr.swap 0 1).size
+    | None => 0
+  r + e.arr.size
+
+test "letRecordMatchSwap charged 1" := letRecordMatchSwap.time (mk size) / size == 1
+
+def runLetRecordMatchSwap (n: Nat): Bool := letRecordMatchSwap (mk n) == 2 * n + 2
+
+def letSetMatchSwap (a: Array Nat): Nat :=
+  let o := a.get 1
+  let e := a.set 1 3
+  let r := match o with
+    | Some k => e.swap 0 1
+    | None => e
+  r.size + e.size
+
+test "letSetMatchSwap charged 1" := letSetMatchSwap.time (mk size) / size == 1
+
+def runLetSetMatchSwap (n: Nat): Bool := letSetMatchSwap (mk n) == 2 * n
+
+def letPushRecordMatch (a: Array Nat): Nat :=
+  let o := a.get 1
+  let e := a.push 2
+  let r := match ({ arr = Array.replicate 1 0, tag = 1 }: BoxedArray) with | { arr, tag } => (e.swap 0 tag).size
+  r + e.size
+
+test "letPushRecordMatch charged 1" := letPushRecordMatch.time (mk size) / size == 1
+
+def runLetPushRecordMatch (n: Nat): Bool := letPushRecordMatch (mk n) == 2 * n + 2
+
+def letSetMatchPush (a: Array Nat): Nat :=
+  let o := a.get 1
+  let e := a.set 1 3
+  let r := match o with
+    | Some k => (e.push 1).size
+    | None => 0
+  r + e.size
+
+test "letSetMatchPush charged 1" := letSetMatchPush.time (mk size) / size == 1
+
+def runLetSetMatchPush (n: Nat): Bool := letSetMatchPush (mk n) == 2 * n + 1
+
+def unreadLetPairMatchSet (a: Array Nat): Nat :=
+  let o := a.get 1
+  let u := 3
+  let e := (a.push 1, 1)
+  let r := match o with
+    | Some k => e.fst.set 1 3
+    | None => e.fst
+  r.size + e.fst.size
+
+test "unreadLetPairMatchSet charged 1" := unreadLetPairMatchSet.time (mk size) / size == 1
+
+def runUnreadLetPairMatchSet (n: Nat): Bool := unreadLetPairMatchSet (mk n) == 2 * n + 2
+
+def unreadLetMatchOnly (a: Array Nat): Nat :=
+  let o := a.get 1
+  let u := 3
+  let e := a.set 0 5
+  match o with
+    | Some k => (e.set k 1).size
+    | None => 0
+
+test "unreadLetMatchOnly charged 0" := unreadLetMatchOnly.time (mk size) / size == 0
+
+def runUnreadLetMatchOnly (n: Nat): Bool := unreadLetMatchOnly (mk n) == n

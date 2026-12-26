@@ -4684,6 +4684,12 @@ fn a_time_bound_without_its_copy_is_refused() {
         "def shared (a: Array Nat): Nat :=\n  match a with\n    | { toList = [x, ..rest] } => x\n    | { toList = [] } => 0\n".to_string(),
         "def shared (a: Array Nat): Nat :=\n  match Some a with\n    | Some { toList = [x, ..rest] } => x\n    | _ => 0\n".to_string(),
         "def shared (a: Array Nat): Nat :=\n  let { toList } := a\n  toList.headOr 0\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let e := (a.push 1, 1)\n  let r := match o with\n    | Some k => e.fst.set 1 3\n    | None => e.fst\n  r.size + e.fst.size\n".to_string(),
+        "type BoxedArray = { arr: Array Nat, tag: Nat }\n\ndef shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let e := ({ arr = a.push 1, tag = 1 }: BoxedArray)\n  let r := match o with\n    | Some k => (e.arr.swap 0 1).size\n    | None => 0\n  r + e.arr.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let e := a.set 1 3\n  let r := match o with\n    | Some k => e.swap 0 1\n    | None => e\n  r.size + e.size\n".to_string(),
+        "type BoxedArray = { arr: Array Nat, tag: Nat }\n\ndef shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let e := a.push 2\n  let r := match ({ arr = Array.replicate 1 0, tag = 1 }: BoxedArray) with\n    | { arr, tag } => (e.swap 0 tag).size\n  r + e.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let e := a.set 1 3\n  let r := match o with\n    | Some k => (e.push 1).size\n    | None => 0\n  r + e.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let u := 3\n  let e := (a.push 1, 1)\n  let r := match o with\n    | Some k => e.fst.set 1 3\n    | None => e.fst\n  r.size + e.fst.size\n".to_string(),
     ];
     let names = [
         "def only (n: Nat): Nat := (reduced (Array.replicate (count := n) 0)).size",
