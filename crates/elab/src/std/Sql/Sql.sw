@@ -1045,9 +1045,14 @@ instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
   { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
 
 --| A rule about one row of a table: SQL's `check`, under the constraint's
---| name. `holds` is run by the program. [`Sql.Table.withCheck`] puts one on
---| a table.
-type Sql.Check (row: Type) = { name: Text, holds: row → Bool }
+--| name. `holds` is run by the program. `readsNumber` says that it reads the
+--| number the database makes, so an add is not judged by it before the number
+--| is there. [`Sql.Table.withCheck`] puts one on a table.
+type Sql.Check (row: Type) = {
+  name: Text,
+  holds: row → Bool,
+  readsNumber: Bool := False
+}
 
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the rules each of its rows keeps
@@ -1265,13 +1270,21 @@ def Sql.Table.withUniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored 
 --| an `Option` says itself what it makes of `None`: to agree, true.
 --|
 --| **The number the database makes.** A rule that reads the column of
---| [`Sql.Table.withMade`] can't be judged before that number is there. An
---| `add` is refused before sending when the row would break the rule both with
---| the least number and with the greatest; otherwise the rule is judged again
---| once the number is made, and the row taken back if it breaks it. If the
+--| [`Sql.Table.withMade`] can't be judged before that number is there, and
+--| nothing sees from outside that it reads it, so say so:
+--|
+--|     |> .withCheck "three_digits" (badge => 100 ≤ badge.id && badge.id ≤ 999) (readsNumber := True)
+--|
+--| An `add` is then judged by it once the number is made, and the row taken
+--| back if it breaks it: the number is used up, as PostgreSQL's own check uses
+--| it up. Without the word, an `add` is refused before sending when the row
+--| would break the rule both with the least number and with the greatest. That
+--| is right of a rule that doesn't read the number, and of one that holds at
+--| either end (`0 < badge.id`), and would refuse every badge above. If the
 --| database has the check as well, its error comes first there, a failure.
-def Sql.Table.withCheck (table: Sql.Table db row) (name: Text) (holds: row → Bool): Sql.Table db row :=
-  { table | checks = table.checks ++ [{ name, holds }] }
+def Sql.Table.withCheck (table: Sql.Table db row) (name: Text) (holds: row → Bool) (readsNumber: Bool := False):
+    Sql.Table db row :=
+  { table | checks = table.checks ++ [{ name, holds, readsNumber }] }
 
 --| The table with the column whose numbers the database makes: in
 --| PostgreSQL, `bigint generated always as identity`.

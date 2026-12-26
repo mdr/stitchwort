@@ -811,6 +811,8 @@ Keep the constraint in the migration too: it holds for every other program that 
 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
 
+A rule that reads the number the database makes says so: `.withCheck "three_digits" (badge => 100 ≤ badge.id && badge.id ≤ 999) (readsNumber := True)`. A new row is then judged once it has its number, and taken back if it breaks the rule. Every other rule is judged before anything is sent.
+
 A rule about several rows, such as "no two bookings overlap", is not one of these. Read the rows in a transaction and then write, as in [Two requests at once](#two-requests-at-once).
 
 ### A column of a few words

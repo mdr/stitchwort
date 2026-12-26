@@ -163,9 +163,11 @@ def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
 --| The first rule of the table's that the new row breaks both with 1 as its
 --| number and with the greatest a `bigint` holds, as the refusal. A rule that
 --| doesn't read the number answers the same for both, so this is its answer; one
---| that does (`id > 0`, `parent != id`) is judged when the number is known.
-def Sql.Made.broken (made: Sql.Made db row) (make: Nat → row): Option Sql.Clash :=
-  made.table.failing (check => !(check.holds (made.row make 1)) && !(check.holds (made.row make 9223372036854775807)))
+--| that does (`id > 0`, `parent != id`) is judged when the number is known. One
+--| that may hold between the two and at neither says that it reads the number
+--| (`readsNumber`), and is not asked here.
+def Sql.Made.broken (made: Sql.Made db row) (make: Nat → row): Option Sql.Clash := made.table.failing (check =>
+  !check.readsNumber && !(check.holds (made.row make 1)) && !(check.holds (made.row make 9223372036854775807)))
 
 --| Why an add is refused before sending: the table doesn't declare the
 --| column as made (`NotMade`), so the database would not number the row;
