@@ -232,7 +232,8 @@ pub(crate) const REGISTRY: &[Spec] = &[
         targets: &[Target::DataType, Target::Record],
         argument: "",
         doc: "the type converts to and from JSON: it gets its `Json.Codec`, written from its \
-              declaration (docs/syntax.md, \"Marks\")",
+              declaration; one whose constructors all have no fields is text, the \
+              constructor's name (docs/syntax.md, \"Marks\")",
     },
     Spec {
         name: "json.name",
@@ -246,7 +247,8 @@ pub(crate) const REGISTRY: &[Spec] = &[
         targets: &[Target::DataType],
         argument: "KEY",
         doc: "the key that says which constructor a JSON object is, for a type marked \
-              `@[json]` (without it, `tag`)",
+              `@[json]` (without it, `tag`); a type whose constructors all have no fields \
+              is an object only with this, and text without it",
     },
     Spec {
         name: "json.text",

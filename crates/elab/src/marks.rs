@@ -51,6 +51,10 @@
 //! list (`T.%json%items1`, `T.%json%read1`, `T.%json%from1`) and option
 //! (`T.%json%to2`, `T.%json%from2`), numbered as they are met.
 //!
+//! A type whose constructors all have no fields is words, unless it names
+//! the key for its tag: its shape is `SWords`, `to` gives each value's word
+//! and `from` looks a word up ([`Mark::read_word`]).
+//!
 //! Types that hold each other are generated for together: a field that holds
 //! another of them calls that one's `to` and `from`, and a shape has the
 //! others' written out in it (`T.%json%shape%U` is that of `T` inside `U`).
@@ -88,6 +92,10 @@ pub struct Mark {
     pub tag: &'static str,
     /// The tag key without that attribute.
     pub default_tag: &'static str,
+    /// The library's function that reads a value of a type whose
+    /// constructors have no fields, from each of its words with the value it
+    /// means and the data. In the interface's file, which is loaded for it.
+    pub read_word: &'static str,
     /// Field attributes that choose a named codec for a field of a type
     /// that has no instance: the attribute, the field's type, the codec.
     pub codecs: &'static [(&'static str, &'static str, &'static str)],
@@ -140,6 +148,7 @@ pub const MARKS: &[Mark] = &[Mark {
     rename: "json.name",
     tag: "json.tag",
     default_tag: "tag",
+    read_word: "Std.Json.readWord",
     codecs: &[
         ("json.text", "Nat", "Std.Json.text"),
         ("json.text", "Int", "Std.Json.intText"),
@@ -214,6 +223,7 @@ pub fn declare(module: &Module) {
             rename: "",
             tag: "",
             default_tag: "",
+            read_word: "",
             codecs: &[],
             key: KeyForm {
                 interface: "",
@@ -821,11 +831,14 @@ struct Recursive {
 }
 
 /// What a type's form is made of: each constructor's fields, the names its
-/// constructors are written with, and the key they are written under.
+/// constructors are written with, and the key they are written under, if
+/// they are written as objects.
 struct Form {
     kinds: Vec<Vec<Kind>>,
     tags: Vec<String>,
     tag_key: String,
+    /// Whether a value is one word, its constructor's tag, and no object.
+    words: bool,
 }
 
 /// How a value that holds a type of the group becomes data.
@@ -1626,10 +1639,16 @@ impl<'a> Gen<'a> {
             }
             kinds.push(ctor_kinds);
         }
+        // A type that names the key asks for the object.
+        let words = union
+            && !ctors.is_empty()
+            && ctors.iter().all(|c| c.fields.is_empty())
+            && attr(self.attrs, self.mark.tag).is_none();
         Ok(Form {
             kinds,
             tags: tags.into_iter().map(|(tag, _)| tag).collect(),
             tag_key,
+            words,
         })
     }
 
@@ -1794,6 +1813,10 @@ impl<'a> Gen<'a> {
                 vec![self.str(&self.name.text), fields_of(0)],
             );
         }
+        if form.words {
+            let words = form.tags.iter().map(|tag| self.str(tag)).collect();
+            return self.call("Std.Described.Shape.SWords", vec![self.list(words)]);
+        }
         let alts = (0..self.ctors.len())
             .map(|c| Expr::Record {
                 base: None,
@@ -1883,7 +1906,12 @@ impl<'a> Gen<'a> {
                     patterns,
                     self.span,
                 );
-                self.equation(&to_name, vec![pattern], self.case(c, data));
+                let data = if form.words {
+                    self.call("Std.Described.Data.DText", vec![self.str(&form.tags[c])])
+                } else {
+                    self.case(c, data)
+                };
+                self.equation(&to_name, vec![pattern], data);
             }
         }
 
@@ -1903,7 +1931,11 @@ impl<'a> Gen<'a> {
                 .into_iter()
                 .take(if itself { 2 } else { 1 })
         });
-        let readings: Vec<(usize, &CtorDecl, bool)> = readings.collect();
+        let readings: Vec<(usize, &CtorDecl, bool)> = if form.words {
+            Vec::new()
+        } else {
+            readings.collect()
+        };
         for (c, ctor, left_out) in readings {
             let built = if self.new_type {
                 self.call(
@@ -2031,7 +2063,18 @@ impl<'a> Gen<'a> {
             };
             self.equation(&from_name, vec![pattern], body);
         }
-        if !self.new_type {
+        if form.words {
+            let words = (ctors.iter().zip(&form.tags))
+                .map(|(ctor, tag)| {
+                    let value = self.var(&format!("{}.{}", self.name.text, ctor.name.text));
+                    self.call("Std.Pair.MkPair", vec![self.str(tag), value])
+                })
+                .collect();
+            let data = self.n("%d");
+            let read = vec![self.list(words), Expr::Var(data.clone())];
+            let rhs = self.call(self.mark.read_word, read);
+            self.equation(&from_name, vec![Pattern::Var(data)], rhs);
+        } else if !self.new_type {
             let rhs = self.call("Std.Described.notA", vec![self.str(&self.name.text)]);
             self.equation(&from_name, vec![Pattern::Wildcard(self.span)], rhs);
         }

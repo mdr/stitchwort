@@ -10,14 +10,14 @@ def Spelling.described (spelling: Spelling a): Described a := {
   shape = SWords spelling.words,
   toData = x => DText (spelling.word x),
   fromData = match
-    | DText text =>
-      (spelling.read text).toResult
-        (Described.Refusal.of "expected ${Spelling.listed spelling.words}, found ${(JText text).brief}")
+    | DText text => (spelling.read text).toResult (Json.notWord spelling.words text)
     | _ => Described.notA "one of ${Spelling.listed spelling.words}"
 }
 
---| The codec that writes a value as its word, `"owner"`, where `@[json]` on
---| the type would write `{"tag":"Owner"}`:
+--| The codec that writes a value as its word. For JSON alone `@[json]` on the
+--| type does as much, with the constructor's name or its `@[json.name "…"]`
+--| for the word; a spelling's words are also a column's, a key's or a query
+--| parameter's:
 --|
 --|   import Std (Json, Spelling)
 --|

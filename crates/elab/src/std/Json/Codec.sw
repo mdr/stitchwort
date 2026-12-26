@@ -34,9 +34,9 @@ import Json.Whole (Whole, Fraction, TooBig)
 -- - text, booleans, lists: themselves.
 -- - `Instant`, `Date`: their standard text, `"2026-12-24T14:08:01Z"` and
 --   `"2026-12-24"`.
--- - a type with a `Spelling`, where its author gives it that codec
---   (`Spelling.json`): the value's word, `"owner"`. Reading takes the words
---   and no other text.
+-- - a type marked `@[json]` whose constructors all have no fields, and one
+--   whose author gives it its `Spelling`'s codec (`Spelling.json`): the
+--   value's word, `"owner"`. Reading takes the words and no other text.
 -- - a map with text keys: an object.
 -- - a record: an object of its fields. A field that is `None` is left out,
 --   unless the field has a default: a missing key then means the default,
@@ -44,7 +44,8 @@ import Json.Whole (Whole, Fraction, TooBig)
 --   have, takes a missing field as its default or as `None`, and otherwise
 --   refuses.
 -- - a union: an object of the constructor's fields and one more entry, the
---   shape's `tag`, whose value is the constructor's tag.
+--   shape's `tag`, whose value is the constructor's tag. A type without a
+--   field in any constructor is one if it names that key, `@[json.tag "kind"]`.
 -- - an option outside a record: `null`, or the value. Where the value could
 --   itself be `null` (an option of an option, or of free-form JSON) `Some x`
 --   is the one-item list `[x]`, so that reading tells `Some None` from
@@ -432,6 +433,22 @@ def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result 
   }
 }
 
+-- Words
+
+--| Why a text that is none of the words is refused.
+def Json.notWord (words: List Text) (text: Text): Described.Refusal :=
+  Described.Refusal.of "expected ${Spelling.listed words}, found ${(JText text).brief}"
+
+--| The value whose word the data is, where `words` has each word with its
+--| value. `@[json]` on a type whose constructors have no fields reads by it.
+@[noReceiver]
+def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal := match data with
+  | DText text =>
+    match words.lookup text with
+      | Some value => Ok value
+      | None => Err (Json.notWord (words.map Pair.fst) text)
+  | _ => Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
+
 -- The outline
 
 --| Whether a type inside the shape is written as `name`, meaning the type
@@ -526,7 +543,7 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| or `[T]?` where the item may itself be `null` and so is in a list of
 --| one; a map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
 --| keys are those; `"Nat"` is a number in quotes, and `"on" | "off"` one of
---| the words of a [`Spelling`]. A type inside itself is
+--| the words of a type without fields. A type inside itself is
 --| its name, and the part of the outline that the name means begins with
 --| it: `Tree = Leaf {weight: SafeNat} | Node {children: [Tree]}`.
 def Json.outline (a: Type) [auto codec: Json.Codec a]: Text := Json.outlineOf codec.described.shape
