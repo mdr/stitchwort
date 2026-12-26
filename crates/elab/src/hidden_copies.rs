@@ -104,16 +104,16 @@ impl Sought {
     }
 }
 
-/// `f`, with at most `budget` steps and whatever it solved or bound undone:
-/// `None` where it runs out or fails.
+/// `f`, with at most `budget` steps, which leaves there those it didn't take,
+/// and whatever it solved or bound undone: `None` where it runs out or fails.
 pub(crate) fn tried<'e, T>(
     cx: &mut Ctx<'e>,
-    mut budget: u64,
+    budget: &mut u64,
     f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<Option<T>> {
     let g = cx.g();
     let snapshot = Snapshot::take(cx);
-    let result = g.machine.budget.limited(&mut budget, || f(cx));
+    let result = g.machine.budget.limited(budget, || f(cx));
     snapshot.restore(cx);
     match result {
         Ok(result) => Ok(result),

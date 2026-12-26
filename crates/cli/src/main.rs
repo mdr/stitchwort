@@ -1990,7 +1990,7 @@ fn start(json_asked: bool) -> ExitCode {
         // `--json` is for a program to read, and the language server's
         // standard error is the editor's log.
         if !json_asked && !matches!(cli.command, Command::Lsp) {
-            stitchwort_elab::progress::show_held_errors(print_held_error);
+            stitchwort_elab::progress::show_held_errors(note_held_error);
         }
         // `search` loads all of the library, and says so before it starts.
         // The language server's standard error is the editor's log, and
@@ -3238,15 +3238,10 @@ fn report_found_so_far() {
         let s = if count == 1 { "" } else { "s" };
         eprintln!("{count} error{s} found before the check was stopped");
     }
-    if let (Some(at), Some((sources, error))) = (progress::current(), progress::current_error()) {
-        let place = place_of(&sources, &error);
-        if held_errors_printed().contains(&render(&sources.to_source_map(), &error, false)) {
-            eprintln!(
-                "the error{place}, shown above, is in {at}, which was being tried another way after it"
-            );
-        } else if show(&sources, &[error]) > 0 {
-            eprintln!("this error is in {at}, which was being tried another way after it");
-        }
+    if let (Some(at), Some((sources, error))) = (progress::current(), progress::current_error())
+        && show(&sources, &[error]) > 0
+    {
+        eprintln!("this error is in {at}, which was being tried another way after it");
     }
     const NAMED: usize = 3;
     let names: Vec<String> = (found.finished.iter().take(NAMED))
@@ -3317,66 +3312,33 @@ fn place_of(sources: &stitchwort_syntax::RecordedSources, error: &Diagnostic) ->
         .map_or(String::new(), |at| format!(" at {at}"))
 }
 
-/// What [`print_held_error`] has printed: each error without colours, and
-/// each line about one.
-fn held_errors_printed() -> std::sync::MutexGuard<'static, BTreeSet<String>> {
-    static PRINTED: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
-    PRINTED.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// Prints on standard error an error that a declaration still being checked
-/// has met, whole, and a line saying what it is (SW-8376); and a line if the
-/// declaration is accepted after it. Each once, though a parallel check may
-/// check a declaration twice. The report at the end is as it would be
-/// without them: it has the error again if it stands, with every note
-/// ([`report`] cuts the ones it repeats itself, and isn't told of these).
-fn print_held_error(held: stitchwort_elab::progress::Held<'_>) {
+/// Prints on standard error, once for each declaration that takes long
+/// because a way of checking it failed and others are being tried, that it is
+/// still being checked. The error isn't printed: many a program that meets
+/// one is accepted, and its author couldn't tell it from a wrong one
+/// (SW-8582). The report at the end has it if it stands, and a check that is
+/// stopped shows it ([`report_found_so_far`]).
+fn note_held_error(held: stitchwort_elab::progress::Held<'_>) {
     use stitchwort_elab::progress::Held;
-    let mut printed = held_errors_printed();
-    match held {
-        Held::Found {
-            declaration,
-            sources,
-            error,
-        } => {
-            let sources = sources.to_source_map();
-            if printed.insert(render(&sources, error, false)) {
-                // First what it is, so that nobody sets about an error that
-                // may not be one (SW-8552); in one write, as a check can be
-                // stopped at any time.
-                let shown = render(&sources, error, color_on_stderr());
-                let whole = format!(
-                    "note: provisional: what follows was found in `{declaration}`, which is \
-                     still being checked: other ways of checking it are being tried, and it is \
-                     an error only if they fail too\n{shown}"
-                );
-                let _ = std::io::stderr().write_all(whole.as_bytes());
-            }
-        }
-        Held::Accepted {
-            declaration,
-            errors,
-        } => {
-            let mut places: Vec<String> = Vec::new();
-            for (sources, error) in errors {
-                let place = place_of(sources, error);
-                if !places.contains(&place) {
-                    places.push(place);
-                }
-            }
-            let (s, holds) = if errors.len() == 1 {
-                ("", "holds")
-            } else {
-                ("s", "hold")
-            };
-            let line = format!(
-                "note: `{declaration}` is accepted: the error{s} shown above{} no longer {holds}",
-                places.join(" and")
-            );
-            if printed.insert(line.clone()) {
-                eprintln!("{line}");
-            }
-        }
+    // A parallel check may check a declaration twice.
+    static NOTED: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
+    let Held::Found {
+        declaration,
+        sources,
+        error,
+        elapsed,
+    } = held
+    else {
+        return;
+    };
+    let first = (NOTED.lock().unwrap_or_else(|e| e.into_inner())).insert(declaration.to_string());
+    if first {
+        eprintln!(
+            "note: still checking `{declaration}`, for {} s so far: one way of checking it failed{}, \
+             and others are being tried",
+            elapsed.as_secs().max(1),
+            place_of(sources, error)
+        );
     }
 }
 

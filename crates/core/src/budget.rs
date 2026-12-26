@@ -1123,6 +1123,30 @@ impl Budget {
         result
     }
 
+    /// Runs `f`, which makes what a trace prints, so that the budget is as if
+    /// it hadn't run: as [`Budget::uncounted`], and with the
+    /// allowances, the peaks and what is noted of running out as they were
+    /// too. `f` has `limits` of its own, whatever the operation has left.
+    pub fn unseen<T>(&self, limits: Limits, f: impl FnOnce() -> T) -> T {
+        let read_words = self.read_words.take();
+        let read_words_out = self.read_words_out.take();
+        let tightened = self.tightened.get();
+        let too_large = self.too_large.get();
+        let timed_out = self.timed_out.get();
+        let deepest = self.take_deepest();
+        let peaks = self.take_peaks();
+        let result = self.uncounted(|| self.aside(limits, f));
+        self.read_words.set(read_words);
+        self.read_words_out.set(read_words_out);
+        self.tightened.set(tightened);
+        self.too_large.set(too_large);
+        self.timed_out.set(timed_out);
+        self.set_deepest(deepest);
+        self.peak_readback.set(peaks.readback);
+        self.peak_frames.set(peaks.frames);
+        result
+    }
+
     pub fn restore(&self, saved: Saved) {
         if step_phases() {
             flush_phase(self);
@@ -2154,6 +2178,34 @@ mod tests {
 
     /// SW-8396: work done apart has the operation's own limits afresh, and
     /// whatever it runs out of, the operation has all it had.
+    /// What a trace prints may take any number of steps, or run out: the
+    /// attempt it is printed in has all it had (SW-8581).
+    #[test]
+    fn work_unseen_leaves_the_operation_as_it_was() {
+        let b = Budget::default();
+        let _operation = b.operation(Limits {
+            work: 100,
+            ..Limits::default()
+        });
+        let mut remaining = 20;
+        let result = b.limited(&mut remaining, || -> Result<()> {
+            steps(&b, 10)?;
+            let before = (b.clock(), b.work_left());
+            let within = Limits {
+                work: 50,
+                ..Limits::default()
+            };
+            assert_eq!(b.unseen(within, || steps(&b, 40)), Ok(()));
+            assert_eq!(b.unseen(within, || steps(&b, 60)), Err(ResourceError::Work));
+            assert_eq!((b.clock(), b.work_left()), before);
+            assert_eq!(b.exhausted(), None);
+            assert_eq!(b.take_ran_out_in(), None);
+            steps(&b, 10)
+        });
+        assert_eq!(result, Ok(Some(())));
+        assert_eq!(remaining, 0);
+    }
+
     #[test]
     fn work_done_apart_leaves_the_operation_all_it_had() {
         let b = Budget::default();

@@ -330,8 +330,8 @@ pub(super) fn too_large_on_path(
 /// the usual search couldn't have solved them otherwise. `false` where that
 /// can't be told.
 fn none_left(cx: &mut Ctx, equation: &Equation, motive: &Term) -> Result<bool> {
-    let budget = super::search_budget(cx);
-    let found = tried(cx, budget, |cx| {
+    let mut budget = super::search_budget(cx);
+    let found = tried(cx, &mut budget, |cx| {
         let level = cx.level();
         let Some(sought) = Sought::of(cx, std::slice::from_ref(&equation.lhs), level)? else {
             return Ok(true);

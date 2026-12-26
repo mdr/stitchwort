@@ -31,8 +31,9 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::ThreadId;
+use std::time::Duration;
 
-use stitchwort_core::budget::{Budget, Due, PROGRESS_FIRST, Progress, with_commas};
+use stitchwort_core::budget::{Budget, Due, Instant, PROGRESS_FIRST, Progress, with_commas};
 use stitchwort_core::globals::Def;
 use stitchwort_core::term::Name;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, RecordedSources, Severity, Span};
@@ -61,6 +62,8 @@ pub enum Held<'a> {
         declaration: &'a str,
         sources: &'a RecordedSources,
         error: &'a Diagnostic,
+        /// How long the declaration has been checked for.
+        elapsed: Duration,
     },
     /// It was accepted, though these were shown.
     Accepted {
@@ -297,7 +300,7 @@ thread_local! {
 
     /// Of the declaration this thread is checking ([`begin`]).
     static SHOWING: RefCell<Showing> = const {
-        RefCell::new(Showing { after: HELD_AFTER, known: None, shown: Vec::new() })
+        RefCell::new(Showing { after: HELD_AFTER, began: None, known: None, shown: Vec::new() })
     };
 }
 
@@ -305,6 +308,8 @@ thread_local! {
 struct Showing {
     /// [`HELD_AFTER`], or fewer in a test.
     after: u64,
+    /// When the declaration's check began.
+    began: Option<Instant>,
     /// The error last retried, if it is one to show, and
     /// [`Budget::total_work`] when it was met. An error met in a `match`
     /// inside others is retried at each of them in turn, so it stays when a
@@ -336,10 +341,12 @@ fn show_retried(declaration: &str) {
         new
     });
     if new {
+        let began = SHOWING.with_borrow(|showing| showing.began);
         show(Held::Found {
             declaration,
             sources: &sources,
             error: &error,
+            elapsed: began.map_or(Duration::ZERO, |began| began.elapsed()),
         });
     }
 }
@@ -414,13 +421,13 @@ fn set_retrying(error: Option<(RecordedSources, Diagnostic)>) {
     }
 }
 
-/// "re-checking after an error at FILE:LINE:COL (CODE: message)" for the
-/// outermost retry running, the error that started the re-elaboration, with
-/// how many retries are nested inside it.
+/// "trying other ways after one failed at FILE:LINE:COL" for the outermost
+/// retry running, with how many retries are nested inside it. Not the error
+/// itself: the declaration may yet be accepted (SW-8582).
 fn retry_note() -> Option<String> {
     RETRIES.with(|r| {
         let r = r.borrow();
-        let (span, code, message) = r.first()?;
+        let (span, ..) = r.first()?;
         let place = span.and_then(stitchwort_syntax::describe_span).map_or(
             "an unplaced position".to_string(),
             |s| {
@@ -428,15 +435,13 @@ fn retry_note() -> Option<String> {
                     .map_or(s.clone(), |(at, _)| at.to_string())
             },
         );
-        let first_line = message.lines().next().unwrap_or("");
-        let shown: String = first_line.chars().take(80).collect();
         let more = match r.len() {
             0 | 1 => String::new(),
             2 => ", 1 more retry inside it".to_string(),
             n => format!(", {} more retries inside it", n - 1),
         };
         Some(format!(
-            "re-checking after an error at {place} ({code}: {shown}){more}"
+            "trying other ways after one failed at {place}{more}"
         ))
     })
 }
@@ -504,6 +509,7 @@ pub(crate) fn begin(
     }));
     let showing = SHOWING.replace(Showing {
         after: after.map_or(HELD_AFTER, |after| after.min(HELD_AFTER)),
+        began: Some(Instant::now()),
         known: None,
         shown: Vec::new(),
     });
@@ -597,10 +603,10 @@ mod tests {
                 250_000_000,
                 10_000_000_000,
                 None,
-                Some("re-checking after an error at a.sw:3:5 (E-MISMATCH: no)")
+                Some("trying other ways after one failed at a.sw:3:5")
             ),
-            "still checking `Main.t`: over 250,000,000 evaluation steps so far, re-checking \
-             after an error at a.sw:3:5 (E-MISMATCH: no) (it stops at 10,000,000,000)"
+            "still checking `Main.t`: over 250,000,000 evaluation steps so far, trying \
+             other ways after one failed at a.sw:3:5 (it stops at 10,000,000,000)"
         );
         assert_eq!(
             message("Main.t", 500_000_000, 10_000_000_000, None, None),
