@@ -12,6 +12,11 @@ A failure memo was built on 25 December 2026 for the arms of a failing
 input compared (SW-8326, `crates/elab/src/known_arms.rs`): a proof about a
 handler that took 2.65 billion steps to be refused takes 232 million.
 
+What is left of a wrong proof about a handler is measured in
+[§10](#10-a-wrong-rule-about-a-handler-26-december-2026) (SW-8596, SW-8621):
+the same comparison made again by several retries, about half the steps, and
+no single cause for the rest.
+
 How claims are marked:
 
 - **[measured]**: from two runs of the release binary on the repro below
@@ -667,3 +672,63 @@ declaration costs, and the editor shows it as fast as it shows success.
 - SW-6256's attribution to `unfold_path::retried` doesn't hold for this
   repro: it fired 0 times inside `searchDistinct` [measured]. The ticket
   title of SW-6291 names it; the fix is the same either way.
+
+## 10. A wrong rule about a handler (26 December 2026)
+
+SW-8596 and SW-8621, measured on `lane/SW-8601`. Nothing is built from this
+section; §4 (b)'s memo is the design it bears on.
+
+`examples/reject/handler-rule-false.sw` has two tests before its write. With
+one, two and three tests its refusal takes 14.6, 216 and 582 million steps
+[measured]. A service with three tests and a transaction (the ninth trial's
+planted fault in `paidKeeps`) has no verdict after 1,000 million steps and
+seven minutes; the same trial's fault in `settledByKeeps` is refused after 326
+million, and one in a query after 54 million [measured].
+
+**What the steps go on.** Nearly all are in a few outermost comparisons, the
+type of a law against the type expected, which differ only deep in the handler
+as it runs under its abilities:
+
+| tests | steps in all | in comparisons over 300,000 steps | how many | counting equal ones once |
+|---|---|---|---|---|
+| 2 | 216 M | 193 M | 20 | 137 M |
+| 3 | 582 M | 545 M | 46 | 282 M |
+
+Two comparisons count as equal here if both sides are the same with fresh
+unknowns numbered from 0, at the same level, with the same switches on (solving
+from arguments, abstracting, reading arguments). The dearest is made three
+times over at 37 million steps each, and twice more with abstraction on. The
+retries that repeat them are `lambda_late` (62 fires, 28 of them rescues, with
+three tests), `propagate_failed` (18), `unfold_path` (16) and `lambdas_held`
+(6). `rows_known` fired in none of the programs above.
+
+**So a memo of failed comparisons would halve this, not mend it**: 282 million
+steps with three tests is still over ten seconds, and the count grows with each
+test. It would also have to be right about more than the two sides. Each of
+these failures leaves six to nine unknowns solved, which its caller may undo or
+build on, so a hit has to leave the same behind or be confined to callers that
+undo; and the key must hold what the comparison reads beside its sides: the
+types of the unknowns, which of them are frozen or pending, and the postponed
+constraints. SW-8584's review found a true theorem refused because one switch
+was missing from the key of a smaller memo.
+
+**Inside one comparison** (34.6 million steps with two tests):
+
+- It compares 196,000 pairs, but only some 1,500 are pairs of calls the memo of
+  calls (`CallMemo`) can file, 808 of them distinct. The rest are handlers that
+  are stuck, and the ability rows in them.
+- The same part of the handler is compared about 16 times: at each `let` once
+  by the arguments and once in the unfolding, and each time once before an
+  unknown beside it is solved and once after, since a part put aside is compared
+  afresh when anything was solved, though not what it waits for.
+- Three ways of finding more pairs again were tried and gave little: a state
+  known again when the same solutions are made after an undo (no change);
+  stuck handlers filed as calls are (206 million for the whole program, from
+  216); those and the level left out of the key (196 million).
+- A sample of the running checker is flat: hashing shapes 16%, reading values
+  back 15%, forcing 9%, evaluating a part put aside again 6%.
+
+**What to look at next**, in this order: whether a part put aside need be
+compared again when no unknown it is stuck on has been solved, which would take
+much of the doubling at each level away [estimated]; then the memo across
+retries, for callers that undo.

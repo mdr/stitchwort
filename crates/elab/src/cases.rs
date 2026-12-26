@@ -123,6 +123,8 @@
 //! §6.1.1): `theorem t: (x: Bool) → P x := cases` is the proof `x => cases`.
 //! This comes after the closers, so a `Π` goal they prove whole (a
 //! hypothesis of that type, `arithmetic` on `P → Void`, `t`) keeps that proof.
+//! A try that ran out having met such a goal is followed by one that goes
+//! under its binders before it splits anything ([`binders_try`], SW-8601).
 //!
 //! A case still open then, not a `Π`, is closed if applying an implication
 //! once to a hypothesis, or a part of one, that is its premise (a plain
@@ -284,6 +286,10 @@ struct Manner {
     /// full is split all the same, in what they compute to but for the calls
     /// that can't hold what is split ([`split_large`], SW-8535).
     large: bool,
+    /// Whether a case whose goal is a `Π` goes under its binders before
+    /// anything is split ([`binders_try`], SW-8601), and not only once
+    /// nothing is left to split.
+    binders: bool,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -309,7 +315,7 @@ impl Manner {
     /// an attempt at a body has for them, not from the declaration's
     /// ([`crate::known_arms::KnownArms::whole_left`]).
     fn apart(self) -> bool {
-        self.reads == Reads::Whole || self.seals == Seals::Past
+        self.reads == Reads::Whole || self.seals == Seals::Past || self.binders
     }
 }
 
@@ -342,6 +348,9 @@ pub(crate) struct Wants {
     brief: Cell<bool>,
     /// [`Manner::large`]: a case was too large to split, or to decide.
     large: Cell<bool>,
+    /// [`Manner::binders`]: a try that ran out had met a case, still open,
+    /// whose goal is a `Π`.
+    binders: Cell<bool>,
 }
 
 impl Wants {
@@ -362,6 +371,7 @@ impl Wants {
         self.add_sealed(&other.sealed.borrow());
         self.brief.set(self.brief.get() || other.brief.get());
         self.large.set(self.large.get() || other.large.get());
+        self.binders.set(self.binders.get() || other.binders.get());
     }
 
     fn add_sealed(&self, ids: &[DefId]) {
@@ -430,6 +440,9 @@ pub(crate) struct Run {
     looked_for_seals: Cell<bool>,
     /// Whether a program was split as data ([`splits_past_a_seal`]).
     took_program_apart: Cell<bool>,
+    /// Whether a case the closers left open, of this try or of a `cases` in
+    /// its `t`, had a `Π` for its goal ([`Wants::binders`]).
+    met_binders: Cell<bool>,
     /// Set while a case's goal is decided ([`decide_case`]), and still where
     /// the steps ran out in that.
     deciding: Cell<bool>,
@@ -841,12 +854,20 @@ fn large_try(cx: &mut Ctx, expr: &Expr, expected: &Value, error: Diagnostic) -> 
                     reads: Reads::Whole,
                     seals,
                     large: true,
+                    binders: false,
                 },
             };
             let told = (&unused, &unused, &met);
             match attempt(cx, targets, body, *span, expected, way, told) {
                 Err(e) if !crate::undo::fatal(&e) => {
                     (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+                    let e = match met.binders.get() {
+                        true => match binders_try(cx, expr, expected, way.manner, e) {
+                            Err(e) if !crate::undo::fatal(&e) => e,
+                            result => return result.map(Some),
+                        },
+                        false => e,
+                    };
                     // One that stopped early has nothing to say.
                     if !met.brief.get() {
                         open = Some(match open {
@@ -1040,6 +1061,7 @@ fn program_tries(
         reads: Reads::Inside,
         seals,
         large: false,
+        binders: false,
     };
     let Expr::Cases {
         targets,
@@ -1068,6 +1090,11 @@ fn program_tries(
     // without this try, one that fails takes nothing from the declaration's
     // limits, nor from those set by the steps taken so far.
     let before = budget.total_work();
+    let manner = Manner {
+        reads: Reads::Whole,
+        ..inside
+    };
+    let met = Wants::default();
     let (whole, steps) = budget.apart(|| {
         if holds_unknown(cx, expected)? {
             return Ok(None);
@@ -1077,14 +1104,9 @@ fn program_tries(
             thrifty: false,
             or_first: true,
             last: Last::No,
-            manner: Manner {
-                reads: Reads::Whole,
-                seals,
-                large: false,
-            },
+            manner,
         };
         let errors = cx.e.attempt.branch_errors.borrow().len();
-        let whole = Wants::default();
         let result = attempt(
             cx,
             targets,
@@ -1092,9 +1114,9 @@ fn program_tries(
             *span,
             expected,
             way,
-            (&unused, &unused, &whole),
+            (&unused, &unused, &met),
         );
-        wants.add_later(&whole);
+        wants.add_later(&met);
         if result.is_err() {
             (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
         }
@@ -1113,7 +1135,11 @@ fn program_tries(
     if cut_short(left, cx.e.decl.known_arms.whole_left()) {
         return Err(error.with_note(no_last_try("cut short", WHOLE_READS)));
     }
-    Err(later_error(error, whole))
+    let error = later_error(error, whole);
+    match met.binders.get() {
+        true => binders_try(cx, expr, expected, manner, error),
+        false => Err(error),
+    }
 }
 
 /// Whether a try [apart](Manner::apart) had fewer steps than any other try
@@ -1123,10 +1149,11 @@ fn cut_short(before: u64, after: u64) -> bool {
 }
 
 /// What a [`Reads::Whole`] try does, one that goes [past](Seals::Past)
-/// sealed calls, and [`large_try`], for [`no_last_try`].
+/// sealed calls, [`large_try`], and [`binders_try`], for [`no_last_try`].
 const WHOLE_READS: &str = "splits what a program tests as the program itself does";
 const PAST_SEALS: &str = "goes past a call that is sealed here by what its home says it is";
 const LARGE_CASES: &str = "splits a case too large to write out in full";
+const UNDER_BINDERS: &str = "introduces what a case's goal is about before it splits anything";
 
 /// The note for a `cases` that `did` something with its last try, which
 /// `does` that, for want of steps, which those before it took.
@@ -1311,6 +1338,12 @@ fn usual_tries(
         return first;
     }
     let first = match first {
+        Err(e) if !crate::undo::fatal(&e) && wants.binders.get() => {
+            binders_try(cx, expr, expected, manner, e)
+        }
+        first => first,
+    };
+    let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
             out_of_cases.set(false);
             let without = attempt(
@@ -1366,6 +1399,93 @@ fn usual_tries(
         ))),
         Err(_) => Err(e),
     }
+}
+
+/// One more try of a `cases` whose try in this `manner` ran out, giving
+/// `error`, after meeting a case whose goal is a `Π`: one that takes such a
+/// goal under its binders at once ([`Manner::binders`], SW-8601). Gives
+/// `error`, or what it can better say, if it fails.
+///
+/// Nothing in a `Π` goal is stuck, so what is split there is what the
+/// hypotheses wait for, in every combination, though what lies under the
+/// binders may need none of it: a rule that names every table of a database
+/// splits a proof about a write to one of them on the key of each. In a case
+/// too large to write out, only finding out that nothing is to be split takes
+/// millions of steps.
+///
+/// It isn't what the other tries do, since under the binders a hypothesis no
+/// longer has the goal's type: a split may have been what gave it that. As
+/// after those of [`program_tries`], a `cases` goes on after this one fails as
+/// if it had not been made: its steps are apart, in a pool of their own
+/// ([`crate::known_arms::Pool::Binders`]). It isn't made for a goal with an
+/// unknown, whose failure the caller waits for, nor by a `cases` in another's
+/// `t`: the outermost makes it, and those inside do as it does.
+#[inline(never)]
+fn binders_try(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    manner: Manner,
+    error: Diagnostic,
+) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    if manner.binders || cx.cases.is_some() || !targets.is_empty() {
+        return Err(error);
+    }
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let pool = crate::known_arms::Pool::Binders;
+    cx.e.decl.known_arms.change_pools(pool);
+    let left = cx.e.decl.known_arms.whole_left();
+    let before = budget.total_work();
+    let (under, steps) = budget.apart(|| {
+        if left == 0 || holds_unknown(cx, expected)? {
+            return Ok(None);
+        }
+        let errors = cx.e.attempt.branch_errors.borrow().len();
+        let unused = Cell::new(false);
+        let way = Way {
+            thrifty: false,
+            or_first: true,
+            last: Last::No,
+            manner: Manner {
+                binders: true,
+                ..manner
+            },
+        };
+        let told = (&unused, &unused, &Wants::default());
+        let result = attempt(cx, targets, body, *span, expected, way, told);
+        if result.is_err() {
+            (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+        }
+        result.map(Some)
+    });
+    let short = cut_short(left, cx.e.decl.known_arms.whole_left());
+    cx.e.decl.known_arms.change_pools(pool);
+    let under = match under {
+        Ok(Some(term)) => {
+            budget.take_in(steps)?;
+            return Ok(term);
+        }
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    // The tries it is one of there leave its steps out with their own.
+    if !manner.large && manner.seals != Seals::Past {
+        crate::known_arms::leave_out(cx.e, before);
+    }
+    Err(match (left, short) {
+        (0, _) => error.with_note(no_last_try("didn't make", UNDER_BINDERS)),
+        (_, true) => error.with_note(no_last_try("cut short", UNDER_BINDERS)),
+        _ => later_error(error, under),
+    })
 }
 
 /// One try of [`cases_goal`]'s `cases`; `thrifty` for the second
@@ -1516,6 +1636,9 @@ fn attempt_once(
     };
     cx.cases = saved;
     split_or.set(split_or.get() || run.split_or.get());
+    run.wants
+        .binders
+        .set(run.over.get() && run.met_binders.get());
     wants.add(&run.wants);
     match result {
         Err(e) if !crate::undo::fatal(&e) => {
@@ -1543,8 +1666,13 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
         (_, _, Last::Closing) => "last, closing",
         (_, _, Last::Inside) => "last, inside computations",
     };
+    let under = match manner.binders {
+        true => "under binders first: ",
+        false => "",
+    };
     match manner.seals == Seals::Past {
-        true => format!("past sealed calls: {name}").into(),
+        true => format!("{under}past sealed calls: {name}").into(),
+        false if manner.binders => format!("{under}{name}").into(),
         false => name.into(),
     }
 }
@@ -1574,6 +1702,7 @@ fn new_run(
         reached: Cell::new(false),
         looked_for_seals: Cell::new(false),
         took_program_apart: Cell::new(false),
+        met_binders: Cell::new(false),
         deciding: Cell::new(false),
         thrifty,
         or_first,
@@ -2404,6 +2533,18 @@ fn node_choice(
     goal: &Value,
     failed_body: Option<Diagnostic>,
 ) -> Result<Choice> {
+    if matches!(force(&cx.g(), goal.clone())?, Value::Pi(..)) {
+        if run.manner.binders
+            && let Some(term) = introduce(cx, run, goal)?
+        {
+            return Ok(Choice::Closed(term));
+        }
+        let mut met = Some(run);
+        while let Some(run) = met {
+            run.met_binders.set(true);
+            met = run.outer.as_ref();
+        }
+    }
     // Where the case would split: the facts inside the hypotheses' `∧`s
     // that a closer or a split here reads, bound as facts of their own.
     // Not before, so a case closed above keeps its proof.
