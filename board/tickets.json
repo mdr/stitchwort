@@ -1,5 +1,5 @@
 {
-  "next": 8544,
+  "next": 8563,
   "tickets": [
     {
       "id": 47,
@@ -85888,7 +85888,7 @@
     {
       "id": 8458,
       "title": "The counterexample search doesn't take an element from a partly known list (x ∈ a :: f xs) or from a membership inside another hypothesis (x ∈ xs ∧ p x)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85898,7 +85898,7 @@
       "epic": "diagnostics",
       "body": "From SW-8424.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86853,7 +86853,7 @@
     {
       "id": 8513,
       "title": "byFacts doesn't close a premise Some k = Some _ by taking the unknown to be k",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86861,7 +86861,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8488.",
+      "body": "From SW-8488.\n\nDone on lane/SW-8537 (75245f83b8), in batch-71: in the further search an unknown that a premise's shape fixes (Some k = Some x, tuples, n + 1) has that value; never one inside a call. No library hash moved. It uses the same limit of 200 tries. Model result: Opus, worked, 20 min for two tickets (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -87232,7 +87232,7 @@
     {
       "id": 8536,
       "title": "A computation moved between ability rows in two steps isn't equal by computing to the one moved in one step: so the laws about outcome come in one form for each pair of abilities",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87240,7 +87240,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8467: three general forms of outcomeFrom/outcomeAtFrom were tried and none applies through Http.Routes.everyRespond. A third ability (an HTTP client) multiplies the pairs. A design question (kernel or elaborator); a note in docs/proposals first.",
+      "body": "From SW-8467: three general forms of outcomeFrom/outcomeAtFrom were tried and none applies through Http.Routes.everyRespond. A third ability (an HTTP client) multiplies the pairs. A design question (kernel or elaborator); a note in docs/proposals first.\n\nDesign note docs/proposals/laws-across-abilities.md (lane/SW-8536 fa518c2903, in batch-71). A move between rows waits on an unknown computation, so two moves stay two; joining them in the kernel would cost several lanes and still leave 12 laws for three abilities. Orchestrator's call: no kernel rule, no more pair laws; the library gets Effect.passes (its own ticket). For Matt when a third ability comes, not before: does the guide teach a service's own run and one small law, or does the library grow names for each combination? (rec: the service's own run). Model result: Fable, worked, 17 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87248,7 +87248,7 @@
     {
       "id": 8537,
       "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -87256,7 +87256,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.",
+      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.\n\nNarrowed (26 Dec): Sql.outcomeFrom doesn't need the let; it is being removed from signing-in.sw and chapter 15. The error comes with a hand-written Sql.outcome (() => Entropy.given source (() => answer ())): the row of answer () is settled empty because a call in a bare row is tried as plain code first (pure_first in check/infer.rs). Try again once SW-8531 is merged.\n\nFirst part done on lane/SW-8537 (e14d41ac38), in batch-71: the let is gone from the example and chapter 15. Left: the hand-written form's error; programs and output in the scratchpad's keep-8537 (given-by-hand.sw, state-by-hand.sw). Try once SW-8531 is merged; if not mended, the error should say that the row of answer isn't known and show the let.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87353,6 +87353,310 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8529 (Overmind): the refusal hid behind a number for a night, and the sweep had not found it in 2,757 of 3,512 examples.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8544,
+      "title": "Effect.passes into the library: a handler that hands every other operation on changes nothing; KeepsWithEntropy's three inductions proved with it, and chapter 15 says a handler's theorem may name the service's own run",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/laws-across-abilities.md, section 6, points 1 and 3; the probe is passes.sw.txt beside it. About 60 lines fewer. The instance line should read well (a named form or implicit arguments).\n\nDone on lane/SW-8544 (59017981cb), in batch-71: Effect.passes and passesInto, used as Effect.passes run cases; the three inductions are a line each. No lines saved over the two files (347 to 356, with full docs), against the 60 the note foresaw; what is saved is the induction for each new ability. KeepsWithClock doesn't go the same way (SW-8546). Model result: Opus, worked, 12 min (est. 30).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8545,
+      "title": "A refused equation says 'computing both sides gives c () and c ()': show the moves between ability rows when the two sides print alike",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8546,
+      "title": "Sql.outcomeAt could handle the clock inside Sql.outcome, as outcomeFrom does the source, so laws about one handler chain by rewriting",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8547,
+      "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8548,
+      "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8513.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8549,
+      "title": "Eighth trial, an invoice service at full size: money, states, gapless numbers, paging, reports, three rules proved",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md. Done 26 Dec: ten steps on PostgreSQL, three rules proved for every request and mixture; findings are the tickets after this one.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8550,
+      "title": "A handler's proof in chapter 15's style stops working at full size: match saved: write.apply … no longer finds the write, and the check runs on until stopped",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8551,
+      "title": "Laws for each kind of step a handler takes (find, total, save, add, test, refuse, list, transaction) in the library, and chapter 15 on them, or a tactic that walks the handler",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md findings 1 and 2; app/src/Billing/Steps.sw has eight, none about invoices. 337 of 727 proof lines only satisfied the checker, 144 of them walking through handlers. Decide after the cause of the ticket before this one is known.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8552,
+      "title": "Proofs of handlers are slow: paidKeeps takes 2.5 min, and errors are printed that later turn out not to hold",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/eighth-database-trial.md finding 2. app/src/Billing/Proofs.sw. An error of a first attempt is printed in full, then 'is accepted: the error shown above no longer holds': say it once the declaration has failed, or say plainly that it is provisional.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8553,
+      "title": "Paging: the rows after the last one seen, for a query in any order, with the cursor made from the order and a row (.thenBy, .after)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 3; 40 lines by hand in app/src/Billing/Listing.sw, and nothing checks that the order and the cursor agree. Also an optional filter (.whereSome).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8554,
+      "title": "A repeated query parameter is dropped in silence (?state=sent&state=draft): read all, or refuse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 4. Unknown fields are D4236 / SW-8455. Hole.many for a parameter given several times.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8555,
+      "title": "An exact decimal type: Decimal 3 for a numeric(12,3) column and for JSON, with rounding that is named",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8556,
+      "title": "Grouping by a function of a column: the month or year of a date",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 6. .groupBy (Sql.monthOf .day).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8557,
+      "title": "A response that isn't JSON (Http.okText with a content type), and a CSV row writer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 7.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8558,
+      "title": "A log line for each request: in the library, or ten lines in chapter 12",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 8; Service.logged in the app.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8559,
+      "title": "L-SPLIT-TRANSACTION fires on handlers whose transaction is in the function that finds the caller, the guide's own pattern",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/eighth-database-trial.md finding 9: @[allow] on five handlers of app/src/Billing.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8560,
+      "title": "The start-up note reports checks that list a Spelling's words as unknown to the program, though tablesFit has compared them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 10.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8561,
+      "title": "Small finds of the eighth trial: Http.Test.putText, withHeader with a text made at run time, a transaction that throws nothing, a namespace named like a table, askedKeeps in chapter 15, Text.join and joinWith",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 11 and the documentation section.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8562,
+      "title": "cases on a goal whose ability row isn't known yet runs out its 20,000,000 steps splitting records: say early that the row is unknown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8544: rewrite Effect.passes (…) cases in place.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
