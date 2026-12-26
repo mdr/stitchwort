@@ -737,6 +737,23 @@ def openIssue (name: Text) (draft: Draft): {Client} Result Opened Problem :=
     | Err problem => (problem.refusedWith Status.unprocessable Invalid).map Rejected
 ```
 
+Some APIs take a form and not JSON, `content-type: application/x-www-form-urlencoded`. Then the path ends in `.form` where it would have `.body Draft`, and holds the form's fields, pairs of a name and a value:
+
+<!-- snippet: issue-tracker.sw#form -->
+```stitchwort
+@[json]
+type Watcher = { id: SafeNat }
+
+def Tracker.watch: Path (Text, List (Text, Text)) :=
+  Path.from "repos" |> .hole (Hole.text "name") |> .at "watchers" |> .form
+
+--| Has the tracker write to `email` about a repo, for one of our teams.
+def watch (name email team: Text): {Client} Result Watcher Problem :=
+  Client.call Post tracker Tracker.watch (name, [("email", email), ("metadata[team]", team)]) Watcher
+```
+
+A name such as `metadata[team]` is a name like any other, and one given twice is sent twice. A route takes a form in the same way: `.form` gives its handler the pairs.
+
 For a list that comes in pages, `Client.pages` follows a cursor from each page to the next, for at most as many pages as you allow. What it gives when it can't get to the end holds the items it did read.
 
 <!-- snippet: issue-tracker.sw#pages -->
@@ -774,6 +791,19 @@ def commentsSoon (name: Text): {Client, Clock} Result (List Comment) (Unfinished
 
 The time limit is for each page, so ten pages may take ten times as long. `Client.allWithin` is one limit for all the calls inside it, whatever makes them. A call gets what is left, and when nothing is left it is `NotSent`.
 
+One item that isn't as the manual said makes the whole page a `Misread`. If you'd rather have the others, say so in the type: a `Json.Tried Comment` is `Good` with the comment, or `Bad` with the reason. `Json.sift` parts them, and gives each bad one's place in the whole list. There is no way to the comments that doesn't also give you those that are missing.
+
+<!-- snippet: issue-tracker.sw#tried -->
+```stitchwort
+--| Every comment that reads, and those that don't.
+def commentsTried (name: Text): {Client} Result (Json.Sifted Comment) (Unfinished (Json.Tried Comment)) :=
+  (Client.linkedPages (most := 10) tracker Tracker.comments name (List (Json.Tried Comment)) id).map Json.sift
+```
+
+`item.describe` is a line for a log, `[1]: missing field "body"`, without the values. This also does for a field of your own page type: `items: List (Json.Tried Issue)`.
+
+In a change that you send, a field left out and a field that is `null` often mean two things: leave the due date, or clear it. `Json.Patch Date` as the field's type has both, `LeftOut` and `Null`, beside `Value day`, and tells them apart in an answer too. An `Option` can't.
+
 A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
 
 An older API may want a user name and a password, by HTTP Basic: `Client.signedInBasic tracker (Secret.of "ada") (password := password) (() => …)`. Some take their key as the user name, with no password: `Client.signedInBasic tracker key (() => …)`. Both are `Secret`s, and neither is ever printed.
@@ -800,6 +830,36 @@ An API's key may be in a header whose name the compiler doesn't know for a secre
 A request says `user-agent: stitchwort` unless you give another. Some public APIs ask for your program's name there, and an address to write to.
 
 An answer's headers come with `Client.callWhole`, which gives the whole response. With `(headers := [("if-none-match", tag)])`, an answer that hasn't changed is a 304, which is a `Refused` like every status that isn't a 2xx.
+
+### Waiting for a rate limit
+
+An API that you call too often refuses, for a while. Nothing waits for it unless you say so, with `Client.waiting` round the calls and a rule for how long:
+
+<!-- snippet: issue-tracker.sw#limit -->
+```stitchwort
+--| The tracker's limit, from its manual: a `retry-after`, or else no calls left until a second of 1970's count.
+def Tracker.limit: RateLimit :=
+  RateLimit.retryAfter.or (RateLimit.resetAt (left := "x-ratelimit-remaining") (reset := "x-ratelimit-reset"))
+
+--| Every comment, waiting where the tracker says to, for two minutes at most in all.
+def commentsPatiently (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
+  let total := Duration.ofMinutes 2
+  Client.waiting tracker Tracker.limit (() =>
+    Client.allWithin total (() =>
+      Client.linkedPages (most := 10) tracker Tracker.comments name (List Comment) id (within := total)))
+```
+
+`RateLimit.retryAfter` goes by the `retry-after` header of a 429 or a 403. `RateLimit.resetAt` is for an API that sends the time when it will answer again, in seconds since 1970, as GitHub does. `RateLimit.after (Duration.ofSeconds 2)` waits that long after any 429, for an API that names no time, and `.or` puts one rule after another. For anything else, a rule is a function of the answer and the time now: `{ wait = response now => … }`.
+
+Only the refused call is sent again, so pages go on from where they were. It has these limits:
+
+- **Three more times for each call**, or `(most := 5)`.
+- **A minute for each wait**, or `(longest := Duration.ofMinutes 10)`.
+- **The call's own time limit**, waits included. That is five seconds unless you give more, which is why the example has a `within`. For all the pages together there is `Client.allWithin`, inside.
+
+A wait that doesn't fit isn't begun: you have the refusal at once, as a `Refused`. A 4xx says that nothing was done, so any call may be sent again after it. After a 5xx that isn't sure, so only a call that may be done twice is, by its method: a `GET`, `PUT` or `DELETE`, and never a `POST`. After no answer at all, none is.
+
+The program does nothing else while it waits. In a service that means its other callers, so keep this for programs that run by themselves, and for a service's rounds between requests ([chapter 16](16-somebody-elses-api.md#the-worker)).
 
 ### Testing the calls
 
@@ -906,6 +966,26 @@ test "a refusal as the manual shows it" :=
 
 If `description` were spelt `descripton` in the type, the list would have `description` in it. A key inside a record is `owner.id`, and one inside a list's items `items[].id`.
 
+`Client.given` is for answers in an order: a function from how many calls came before, and the call. With `Clock.fixed` no time passes in a test but what is waited for, so it can say how long that was:
+
+<!-- snippet: issue-tracker.sw#limited -->
+```stitchwort
+test "a page refused for the limit is waited for, and the pages go on from there" :=
+  let none := (Response.empty Status.forbidden).withHeader "x-ratelimit-remaining" "0"
+  let answers: Client.Answers := count _ =>
+    match count with
+      | 0 =>
+        Ok
+          ((Http.okText "application/json" "[{\"id\":1,\"body\":\"a\"}]").withHeader "link"
+              "</v2/repos/wort/comments?page=2>; rel=next")
+      | 1 => Ok (none.withHeader "x-ratelimit-reset" "1030")
+      | _ => Ok (Http.okText "application/json" "[{\"id\":2,\"body\":\"b\"}]")
+  let (read, waited) := Clock.fixed (Instant.ofSeconds 1000) (() =>
+    let read := Client.given answers (() => commentsPatiently "wort")
+    (read, Clock.elapsed ()))
+  read.map (.map (.body)) |> .toOption == Some ["a", "b"] ∧ waited == Duration.ofSeconds 30
+```
+
 `Client.failing` is the other side being down:
 
 <!-- snippet: issue-tracker.sw#down -->
@@ -980,7 +1060,7 @@ def failed (problem: Problem): {Throw ApiError, Fail} a :=
 
 `problem.isOutage` is whether asking again later may go better: the other side can't be reached or is silent, or it answered 408, 429 or a 5xx (but for 501 and 505, which mean that it can't do this at all). A 503 tells the shop's caller to try again later, so it is only for an outage. If the shop has asked for something that isn't there, or reads the wrong type, trying again won't help: `problem.fail` makes that a 500. Neither answer says why. The server prints the reason of both.
 
-`problem.retryAfter (Clock.now ())` is how long the other side asked to be left alone, if it did: its `retry-after` header, which is a number of seconds or a date. The number is theirs, so put a limit to it before you wait that long: `Ord.min wait (Duration.ofHours 1)`. And after an outage you don't know that nothing was done. Send a call that changes something again only if doing it twice does no harm, as with an `idempotency-key`.
+`problem.retryAfter (Clock.now ())` is how long the other side asked to be left alone, if it did: its `retry-after` header, which is a number of seconds or a date. The number is theirs, so put a limit to it before you wait that long: `Ord.min wait (Duration.ofHours 1)`. To wait on the spot and send the call again, there is [`Client.waiting`](#waiting-for-a-rate-limit). And after an outage you don't know that nothing was done. Send a call that changes something again only if doing it twice does no harm, as with an `idempotency-key`.
 
 <!-- snippet: shop.sw#main -->
 ```stitchwort
@@ -1008,7 +1088,7 @@ Stop the parcel service and ask again: the answer is a 503, and the shop prints 
 What to know of a call that is sent:
 
 - **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows ([chapter 16](16-somebody-elses-api.md#why-the-route-doesnt-call) has a way round).
-- **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again.
+- **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again, or [`Client.waiting`](#waiting-for-a-rate-limit) does after a refusal.
 - **An answer can come before the whole request has gone.** A server that refuses a long body from its headers alone, with a 413 say, is heard at once: from a status of 300 or over, no more of the request is sent. After a success the rest is still sent.
 - **`NotSent` means that nothing can have arrived**, because the network didn't get there. If any of the request may have, it is `NoAnswer`.
 - **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`. A longer answer is a `Misread`.
