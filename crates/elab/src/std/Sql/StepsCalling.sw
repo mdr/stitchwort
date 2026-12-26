@@ -2,12 +2,14 @@
 -- whatever each call is answered, or fails with, the rule is kept. A file of
 -- its own, so that only the proofs that use it load it.
 --
--- `call` and `keeps` are there twice, since a law about a program with a given row of
+-- Every law is there twice, since a law about a program with a given row of
 -- abilities doesn't fit one with fewer: `Sql.StepsCalling` for a request's
 -- handler, which may refuse, and `Sql.WorkerSteps` for a worker, which has
 -- nobody to refuse. docs/proposals/laws-across-abilities.md says why.
 namespace Sql
 import Effect.AlwaysTreeOf (AlwaysCall)
+import Sql.Answer (Known)
+import Sql.Mark (Begin, Unmeant)
 
 --| [`Http.Client.givenFrom`] in the row of a request's handler.
 def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
@@ -60,6 +62,19 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --|             | Ok after => (added now after advice kept saved, byComputing)
 --|             | Err _ => _ => byComputing)
 --|
+--|     --| Many jobs in one request, and how many there were.
+--|     def advisedAll (expert: Origin) (ids: List Nat): {Client, Clock, Sql Shop, Fail, Throw Text} Nat :=
+--|       (ids.map (id => advised expert id)).length
+--|
+--|     theorem advisedAllSteps ∀ (rule: Shop → Prop) (expert: Origin) (ids: List Nat)
+--|         (added: ∀ (shop after: Shop) (id: Nat) (advice: Text) (before: rule shop)
+--|             (done: (Jobs.table.insert { id, advice }).apply shop = Ok after) =>
+--|           rule after):
+--|         Sql.StepsCalling rule (() => advisedAll expert ids) :=
+--|       Sql.StepsCalling.bind
+--|         (Sql.StepsCalling.map (id => advisedSteps rule expert id (shop after => added shop after id)))
+--|         (all _ _ => byComputing)
+--|
 --| `(advisedSteps …).keeps before` is then [`Sql.keeps`]. Where nothing is
 --| called, `_ _ now kept => …` goes on as for [`Sql.Steps`]: the first two are
 --| the answers and how many calls were made. A `_ => byComputing` is a program
@@ -98,34 +113,120 @@ theorem Sql.StepsCalling.call ∀ [rule: db → Prop]
     (Effect.Always.tree (x => Unit) (call ()) (Effect.alwaysUnit (call ())))
     after
 
---| `first`, which calls nobody, and then the rest with its calls answered.
-def Sql.Stepping.thenAnswered (answers: Http.Client.Answers) (made: Nat) (first: () → {Clock, Sql db, Fail, Throw r} b)
-    (next: b → {Http.Client, Clock, Sql db, Fail, Throw r} a) ():
-    {Clock, Sql db, Fail, Throw r} a :=
-  let x := first ()
-  Sql.Stepping.answered answers made (() => next x) ()
+--| For the proof of [`Sql.StepsCalling.bind`]. Proof idea: induction on the
+--| first part. Its calls are answered by `answers`, each leaving one call fewer,
+--| and its other operations are the whole program's until it ends; then `after`
+--| speaks of any number of calls made.
+theorem Sql.StepsCalling.bindFrom ∀ (rule: db → Prop) (answers: Http.Client.Answers) (made: Nat)
+    (first: () → {Http.Client, Clock, Sql db, Fail, Throw r} b)
+    (next: b → {Http.Client, Clock, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (steps: Sql.StepsWithClock rule (Sql.Stepping.answered answers made first))
+    (after: ∀ (x: b) => Sql.StepsCalling rule (() => next x)):
+    Sql.StepsWithClock rule (Sql.Stepping.answered answers made (() => next (first ()))) :=
+  match reify first with
+    | return x => after x answers made
+    | Fail.stop _, _ => .impossible
+    | Throw.raise _, _ => .impossible
+    | Http.Client.send asked, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.StepsCalling.bindFrom rule answers
+            (made + 1)
+            (() => k (answers made asked))
+            next
+            (later (answers made asked))
+            steps
+            after
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => time =>
+          Sql.StepsCalling.bindFrom rule answers made (() => k time) next (later time) (steps time) after
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later => soFar =>
+          Sql.StepsCalling.bindFrom rule answers made (() => k soFar) next (later soFar) (steps soFar) after
+    | Clock.pause _, k =>
+      match tree with
+        | AlwaysCall later =>
+          match
+            | () => Sql.StepsCalling.bindFrom rule answers made (() => k ()) next (later ()) (steps ()) after
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          Sql.StepsCalling.bindFrom rule answers made
+            (() => k (Known now way))
+            next
+            (later (Known now way))
+            (steps now way kept)
+            after
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (
+              was.left,
+              Sql.StepsCalling.bindFrom rule answers made
+                (() => k (Ok (Ok ())))
+                next
+                (later (Ok (Ok ())))
+                was.right
+                after
+            )
+            | Err clash =>
+              Sql.StepsCalling.bindFrom rule answers made
+                (() => k (Ok (Err clash)))
+                next
+                (later (Ok (Err clash)))
+                was
+                after
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (
+              was.left,
+              Sql.StepsCalling.bindFrom rule answers made
+                (() => k (Ok (Ok key)))
+                next
+                (later (Ok (Ok key)))
+                was.right
+                after
+            )
+            | Err clash =>
+              Sql.StepsCalling.bindFrom rule answers made
+                (() => k (Ok (Err clash)))
+                next
+                (later (Ok (Err clash)))
+                was
+                after
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => Sql.StepsCalling.bindFrom rule answers made (() => k (Ok ())) next (later (Ok ())) steps after
+            | _ => Sql.StepsCalling.bindFrom rule answers made (() => k (Ok ())) next (later (Ok ())) steps after
 
---| Answering the calls of a program does nothing to a first part without any.
-theorem Sql.Stepping.answeredFirst ∀ (answers: Http.Client.Answers) (made: Nat)
-    (first: () → {Clock, Sql db, Fail, Throw r} b) (next: b → {Http.Client, Clock, Sql db, Fail, Throw r} a):
-    Sql.Stepping.answered answers made (() => next (first ())) ()
-      = Sql.Stepping.thenAnswered answers made first next () :=
-  Effect.passesFirst (Sql.Stepping.answered answers made) cases
-
---| At a part that calls nobody and has a proof of its own, such as a loop of
---| writes: the rest is to keep the rule whatever the part came to.
-theorem Sql.StepsCalling.bind ∀ [rule: db → Prop]
-    [first: () → {Clock, Sql db, Fail, Throw r} b] [next: b → {Http.Client, Clock, Sql db, Fail, Throw r} a]
-    (steps: Sql.StepsWithClock rule first)
+--| At a part with a proof of its own, `steps`, such as a loop or a function that
+--| calls another service and writes: the rest is to keep the rule whatever the
+--| part came to. For a part that calls nobody `steps` is
+--| [`Sql.StepsCalling.noCalls`] of what was proved of it, and for one that does
+--| nothing but call there is [`Sql.StepsCalling.call`]. For what a program does
+--| after a loop, `steps` is the loop's law:
+--| `Sql.StepsCalling.bind (Sql.StepsCalling.forEach (id => advisedSteps id)) (_ => …)`.
+theorem Sql.StepsCalling.bind ∀ [rule: db → Prop] [first: () → {Http.Client, Clock, Sql db, Fail, Throw r} b]
+    [next: b → {Http.Client, Clock, Sql db, Fail, Throw r} a]
+    (steps: Sql.StepsCalling rule first)
     (after: ∀ (x: b) => Sql.StepsCalling rule (() => next x)):
     Sql.StepsCalling rule (() => next (first ())) :=
   answers made =>
-    rewrite Sql.Stepping.answeredFirst answers made first next then
-      Sql.StepsWithClock.bind
-        [prog := first]
-        [next := x => Sql.Stepping.answered answers made (() => next x) ()]
-        steps
-        (x => after x answers made)
+    Sql.StepsCalling.bindFrom rule answers made first next
+      (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+      (steps answers made)
+      after
 
 --| Answering the calls of a program does nothing to one without any.
 theorem Sql.Stepping.answeredNone ∀ (answers: Http.Client.Answers)
@@ -139,6 +240,46 @@ theorem Sql.StepsCalling.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, S
     (steps: Sql.StepsWithClock rule prog):
     Sql.StepsCalling rule (() => prog ()) :=
   answers made => rewrite Sql.Stepping.answeredNone answers made prog then steps
+
+--| A program that is a `map` whose function calls other services: each step
+--| keeps the rule if each step of the function does, for any element, whatever
+--| its calls are answered.
+theorem Sql.StepsCalling.map ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail, Throw r} b]
+    (each: ∀ (x: a) => Sql.StepsCalling rule (() => f x)):
+    Sql.StepsCalling rule (() => xs.map f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] => Sql.StepsCalling.bind [first := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
+      Sql.StepsCalling.bind
+        [first := () => rest.map f]
+        [next := all => [y, ..all]]
+        (Sql.StepsCalling.map [f := f] each)
+        (all _ _ => byComputing))
+
+--| [`Sql.StepsCalling.map`] for a `filterMap`.
+theorem Sql.StepsCalling.filterMap ∀ [rule: db → Prop]
+    [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail, Throw r} Option b]
+    (each: ∀ (x: a) => Sql.StepsCalling rule (() => f x)):
+    Sql.StepsCalling rule (() => xs.filterMap f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] =>
+      Sql.StepsCalling.bind [first := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
+        Sql.StepsCalling.bind
+          [first := () => rest.filterMap f]
+          [next := all => List.consSome y all]
+          (Sql.StepsCalling.filterMap [f := f] each)
+          (all _ _ => byComputing))
+
+--| [`Sql.StepsCalling.map`] for a `forEach`.
+theorem Sql.StepsCalling.forEach ∀ [rule: db → Prop]
+    [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail, Throw r} ()]
+    (each: ∀ (x: a) => Sql.StepsCalling rule (() => f x)):
+    Sql.StepsCalling rule (() => xs.forEach f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] => Sql.StepsCalling.bind [first := () => f x] [next := _ => rest.forEach f] (each x) (_ =>
+      Sql.StepsCalling.forEach [f := f] each)
 
 --| Whatever the other services answer, or fail to, the rule is kept, beside
 --| other requests that keep it.
@@ -191,6 +332,164 @@ theorem Sql.WorkerSteps.call ∀ [rule: db → Prop]
     (after: ∀ (x: b) => Sql.WorkerSteps rule (() => next x)):
     Sql.WorkerSteps rule (() => next (call ())) :=
   Sql.WorkerSteps.callFrom rule call next (Effect.Always.tree (x => Unit) (call ()) (Effect.alwaysUnit (call ()))) after
+
+--| For the proof of [`Sql.WorkerSteps.bind`], as [`Sql.StepsCalling.bindFrom`].
+theorem Sql.WorkerSteps.bindFrom ∀ (rule: db → Prop) (answers: Http.Client.Answers) (made: Nat)
+    (first: () → {Http.Client, Clock, Sql db, Fail} b) (next: b → {Http.Client, Clock, Sql db, Fail} a)
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (steps: Sql.StepsWithClock [r := Empty] rule (() => Sql.Stepping.worked answers made first ()))
+    (after: ∀ (x: b) => Sql.WorkerSteps rule (() => next x)):
+    Sql.StepsWithClock [r := Empty] rule (() => Sql.Stepping.worked answers made (() => next (first ())) ()) :=
+  match reify first with
+    | return x => after x answers made
+    | Fail.stop _, _ => .impossible
+    | Http.Client.send asked, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.WorkerSteps.bindFrom rule answers
+            (made + 1)
+            (() => k (answers made asked))
+            next
+            (later (answers made asked))
+            steps
+            after
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => time =>
+          Sql.WorkerSteps.bindFrom rule answers made (() => k time) next (later time) (steps time) after
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later => soFar =>
+          Sql.WorkerSteps.bindFrom rule answers made (() => k soFar) next (later soFar) (steps soFar) after
+    | Clock.pause _, k =>
+      match tree with
+        | AlwaysCall later =>
+          match
+            | () => Sql.WorkerSteps.bindFrom rule answers made (() => k ()) next (later ()) (steps ()) after
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          Sql.WorkerSteps.bindFrom rule answers made
+            (() => k (Known now way))
+            next
+            (later (Known now way))
+            (steps now way kept)
+            after
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (
+              was.left,
+              Sql.WorkerSteps.bindFrom rule answers made
+                (() => k (Ok (Ok ())))
+                next
+                (later (Ok (Ok ())))
+                was.right
+                after
+            )
+            | Err clash =>
+              Sql.WorkerSteps.bindFrom rule answers made
+                (() => k (Ok (Err clash)))
+                next
+                (later (Ok (Err clash)))
+                was
+                after
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (
+              was.left,
+              Sql.WorkerSteps.bindFrom rule answers made
+                (() => k (Ok (Ok key)))
+                next
+                (later (Ok (Ok key)))
+                was.right
+                after
+            )
+            | Err clash =>
+              Sql.WorkerSteps.bindFrom rule answers made
+                (() => k (Ok (Err clash)))
+                next
+                (later (Ok (Err clash)))
+                was
+                after
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => Sql.WorkerSteps.bindFrom rule answers made (() => k (Ok ())) next (later (Ok ())) steps after
+            | _ => Sql.WorkerSteps.bindFrom rule answers made (() => k (Ok ())) next (later (Ok ())) steps after
+
+--| [`Sql.StepsCalling.bind`] for a worker: at a part with a proof of its own,
+--| `steps`, the rest is to keep the rule whatever the part came to.
+theorem Sql.WorkerSteps.bind ∀ [rule: db → Prop]
+    [first: () → {Http.Client, Clock, Sql db, Fail} b] [next: b → {Http.Client, Clock, Sql db, Fail} a]
+    (steps: Sql.WorkerSteps rule first)
+    (after: ∀ (x: b) => Sql.WorkerSteps rule (() => next x)):
+    Sql.WorkerSteps rule (() => next (first ())) :=
+  answers made =>
+    Sql.WorkerSteps.bindFrom rule answers made first next
+      (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+      (steps answers made)
+      after
+
+--| Answering the calls of a worker does nothing to one without any.
+theorem Sql.Stepping.workedNone ∀ (answers: Http.Client.Answers) (made: Nat) (prog: () → {Clock, Sql db, Fail} a):
+    Sql.Stepping.worked answers made (() => prog ()) () = prog () :=
+  Effect.passes (Sql.Stepping.worked answers made) cases
+
+--| [`Sql.StepsCalling.noCalls`] for a worker: a part that makes no calls and has
+--| a proof of its own.
+theorem Sql.WorkerSteps.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, Sql db, Fail} a]
+    (steps: Sql.StepsWithClock [r := Empty] rule (() => prog ())):
+    Sql.WorkerSteps rule (() => prog ()) :=
+  answers made => rewrite Sql.Stepping.workedNone answers made prog then steps
+
+--| [`Sql.StepsCalling.map`] for a worker.
+theorem Sql.WorkerSteps.map ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail} b]
+    (each: ∀ (x: a) => Sql.WorkerSteps rule (() => f x)):
+    Sql.WorkerSteps rule (() => xs.map f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] => Sql.WorkerSteps.bind [first := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
+      Sql.WorkerSteps.bind
+        [first := () => rest.map f]
+        [next := all => [y, ..all]]
+        (Sql.WorkerSteps.map [f := f] each)
+        (all _ _ => byComputing))
+
+--| A worker's round over what waits, as a `filterMap` whose function calls
+--| another service: each step keeps the rule if each step of the function does,
+--| for any element, whatever its calls are answered. A round that reads what
+--| waits first is followed past the read:
+--|
+--|     answers made now way kept => Sql.WorkerSteps.filterMap (order => collectSteps order.id) answers made
+theorem Sql.WorkerSteps.filterMap ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail} Option b]
+    (each: ∀ (x: a) => Sql.WorkerSteps rule (() => f x)):
+    Sql.WorkerSteps rule (() => xs.filterMap f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] =>
+      Sql.WorkerSteps.bind [first := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
+        Sql.WorkerSteps.bind
+          [first := () => rest.filterMap f]
+          [next := all => List.consSome y all]
+          (Sql.WorkerSteps.filterMap [f := f] each)
+          (all _ _ => byComputing))
+
+--| [`Sql.WorkerSteps.map`] for a `forEach`.
+theorem Sql.WorkerSteps.forEach ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail} ()]
+    (each: ∀ (x: a) => Sql.WorkerSteps rule (() => f x)):
+    Sql.WorkerSteps rule (() => xs.forEach f) :=
+  match xs with
+    | [] => _ _ => byComputing
+    | [x, ..rest] => Sql.WorkerSteps.bind [first := () => f x] [next := _ => rest.forEach f] (each x) (_ =>
+      Sql.WorkerSteps.forEach [f := f] each)
 
 --| Whatever the other services answer, or fail to, a worker keeps the rule,
 --| beside others that keep it.

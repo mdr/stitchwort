@@ -457,7 +457,7 @@ test "what the API sends that we don't read" := Json.unread Payment (shownPaymen
 
 ## A paid order stays paid
 
-The tests try the answers we thought of. The theorem is about all of them. The rule is about one order and one payment:
+The tests try the answers we thought of, on one order. The theorems are about all answers, and any number of orders, requests and rounds. The rule is about one order and one payment:
 
 <!-- snippet: bakery.sw#rule -->
 ```stitchwort
@@ -466,31 +466,41 @@ The tests try the answers we thought of. The theorem is about all of them. The r
 def Bakery.PaidBy (id: Nat) (payment: Text) (bakery: Bakery): Prop :=
   ∃ (o ∈ bakery.orders) => o.id = id ∧ o.standing = Paid ∧ o.payment = Some payment
 
---| No news changes a paid order, whichever order it is about: `settle` leaves it alone.
-theorem settleKeeps ∀ (bakery after: Bakery) (id order: Nat) (paid: Text) (standing: Standing) (payment: Option Text)
-    (before: Bakery.PaidBy id paid bakery)
-    (done: (settle order standing payment).apply bakery = Ok after):
-    Bakery.PaidBy id paid after :=
-  match before with
-    | (o, there, isIt, isPaid, by) =>
-      rewrite (settle order standing payment).savedIs bakery after done then
-        let chosen := ((Sql.is order).on (.id)).and ((Sql.is Paid).not.on (.standing))
-        let change := (r: Order) =>
-          if chosen.holds r then Sql.Change.all [Sql.to .standing standing, Sql.to .payment payment] r else r
-        let same: change o = o := match o.id == order with
-          | True => rewrite isPaid
-          | False => byComputing
-        (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
+--| `settle` keeps the rule, whichever order the news is about and whatever it says.
+def KeptBySettle (rule: Bakery → Prop): Prop :=
+  ∀ (bakery after: Bakery) (order: Nat) (standing: Standing) (payment: Option Text) => rule bakery
+    → (settle order standing payment).apply bakery = Ok after
+    → rule after
+
+--| No news changes a paid order: `settle` leaves it alone.
+theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy id paid) :=
+  bakery after order standing payment before done =>
+    match before with
+      | (o, there, isIt, isPaid, by) =>
+        rewrite (settle order standing payment).savedIs bakery after done then
+          let chosen := ((Sql.is order).on (.id)).and ((Sql.is Paid).not.on (.standing))
+          let change := (r: Order) =>
+            if chosen.holds r then Sql.Change.all [Sql.to .standing standing, Sql.to .payment payment] r else r
+          let same: change o = o := match o.id == order with
+            | True => rewrite isPaid
+            | False => byComputing
+          (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
 ```
 
-`settleKeeps` is about the write, as in [chapter 15](15-a-rule-about-every-request.md#the-writes). It holds for any order and any news, and its proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
+`KeptBySettle rule` says that `settle` keeps `rule`, for any order and any news. `settleKeepsPaid` proves it of our rule, as [chapter 15](15-a-rule-about-every-request.md#the-writes) does for a write. The proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
 
-The worker has a call between its read and its write. `Sql.WorkerSteps rule work` says that each write of `work` keeps the rule, whatever each call is answered or fails with:
+All that follows is about any `rule` that `settle` keeps. The worker and the service are then gone through once, whatever the rule.
 
-<!-- snippet: bakery.sw@collectSteps,collectKeeps -->
+### The worker's round
+
+The worker has a call between its read and its write. `Sql.WorkerSteps rule work` says that each write of `work` keeps the rule, whatever each call is answered or fails with. First for one order, then for the whole round:
+
+<!-- snippet: bakery.sw@collectSteps,roundSteps,roundKeepsPaid -->
 ```stitchwort
-theorem collectSteps ∀ (api: Origin) (order id: Nat) (paid: Text):
-    Sql.WorkerSteps (Bakery.PaidBy id paid) (() => collect api order) :=
+theorem collectSteps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (api: Origin) (order: Nat):
+    Sql.WorkerSteps rule (() => collect api order) :=
   answers made now way kept =>
     match (orderBy order).first.means way now with
       | None => byComputing
@@ -501,30 +511,145 @@ theorem collectSteps ∀ (api: Origin) (order id: Nat) (paid: Text):
             match time.since row.placed > patience with
               | True => now kept =>
                 match saved: (settle order Unsure None).apply now with
-                  | Ok after => (settleKeeps now after id order paid Unsure None kept saved, byComputing)
+                  | Ok after => (settles now after order Unsure None kept saved, byComputing)
                   | Err _ => _ => byComputing
               | False =>
                 Sql.WorkerSteps.call
                   [call := () => ask api row]
                   [next := answered order]
-                  (answer => answeredSteps answer order id paid)
+                  (answeredSteps settles order)
                   answers
                   made
 
-theorem collectKeeps ∀ (api: Origin) (order id: Nat) (paid: Text) (start: Bakery) (way: Sql.Way)
+theorem roundSteps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule) (api: Origin):
+    Sql.WorkerSteps rule (() => round api) :=
+  answers made now way kept => Sql.WorkerSteps.filterMap (order => collectSteps settles api order.id) answers made
+
+theorem roundKeepsPaid ∀ (api: Origin) (id: Nat) (paid: Text) (bakery: Bakery) (way: Sql.Way)
     (now: Instant) (answers: Client.Answers)
-    (before: Bakery.PaidBy id paid start):
-    Sql.keeps (Bakery.PaidBy id paid) start way (Sql.workerOutcome now answers (() => collect api order)) :=
-  (collectSteps api order id paid).keeps before
+    (before: Bakery.PaidBy id paid bakery):
+    Sql.keeps (Bakery.PaidBy id paid) bakery way (Sql.workerOutcome now answers (() => round api)) :=
+  (roundSteps (settleKeepsPaid id paid) api).keeps before
 ```
 
-`answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name. `answeredSteps`, in the file, has a case for each answer.
+In `collectSteps`, `answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name. `answeredSteps`, in the file, has a case for each answer.
 
-For a request's handler, which may refuse, the same law is `Sql.StepsCalling`. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler.
+`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof.
 
-As in chapter 15, `Sql.keeps` lets others write in the gap, if what they write keeps the rule too. Here that is the service, and we haven't proved it: its routes need a theorem each, in chapter 15's way. The webhook's rests on `settleKeeps` again.
+`roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 
-What the theorem doesn't say at all: that nobody is charged twice. That rests on the API's promise about its keys, which no proof of ours can reach, and on our key being the same each time, which you can see in `ask`.
+For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler.
+
+### The service
+
+The others are the service. It writes with `settle`, in the webhook, and it adds orders. So its theorem asks for one fact more, that a new order keeps the rule:
+
+<!-- snippet: bakery.sw@KeptByAdding,toldKeeps,everyRequest -->
+```stitchwort
+def KeptByAdding (rule: Bakery → Prop): Prop :=
+  ∀ (bakery after: Bakery) (new: NewOrder) (now: Instant) (id: Nat) => rule bakery
+    → (adding new now).Allows bakery (Ok (id, after))
+    → rule after
+
+theorem toldKeeps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
+    Sql.keeps rule bakery way (Sql.outcomeAt now (() => told key request)) :=
+  guardedKeeps
+    (!(signedBy key request)) _
+    (heard request)
+    bakery
+    way
+    now
+    before
+    (heardKeeps settles request bakery way now before)
+
+theorem everyRequest ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (adds: KeptByAdding rule)
+    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
+    Sql.keeps rule bakery way (Sql.outcomeAt now (() => respond key request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps rule bakery way (Sql.outcomeAt now (() => answer ())))
+    (error => before)
+    (
+      Route.handles (new =>
+        match ran: (adding new now).onModel way bakery with
+          | Ok (id, after) => adds bakery after new now id before (Sql.Add.onModelSaved _ way bakery after id ran)
+          | Err _ => before),
+      Route.handles (id =>
+        match (orderBy id).first.means way bakery with
+          | Some _ => before
+          | None => before),
+      Route.fixedHandles (toldKeeps settles key request bakery way now before),
+      ()
+    )
+```
+
+`adding` is the add that `placed` makes, under a name. `everyRequest` is chapter 15's [whole service](15-a-rule-about-every-request.md#the-service), with one proof for each route. The webhook's follows `told` case by case, in `heardKeeps` in the file. `key` is any key and `request` any request, so `toldKeeps` covers a message with a good signature, a forged one, and one signed by somebody who stole the key. None of them changes a paid order.
+
+### Both together
+
+The worker's theorem supposes that the service keeps the rule, and the service's that the worker does. Both are proved from the same facts about our two writes, so they fit, and `Sql.everyMixtureKeeps` ([chapter 15](15-a-rule-about-every-request.md#many-requests-at-once)) takes the two as one. What it needs is a type for everything that the bakery does:
+
+<!-- snippet: bakery.sw#whole -->
+```stitchwort
+--| Something the bakery does: the service answers a request, or the worker goes round once.
+type Doing =
+  | Serving (now: Instant) (request: Request)
+  | Working (now: Instant) (answers: Client.Answers)
+
+def play (key: Secret) (api: Origin) (what: Doing) (): {Sql Bakery} () := match what with
+  | Serving now request =>
+    let _ := Sql.outcomeAt now (() => respond key request) ()
+    ()
+  | Working now answers =>
+    let _ := Sql.workerOutcome now answers (() => round api) ()
+    ()
+
+--| However many of these there are, and however the things they do to the database fall between one another,
+--| the bakery keeps a rule that its two writes keep.
+theorem wholeKeeps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (adds: KeptByAdding rule)
+    (key: Secret) (api: Origin) (bakery: Bakery) (turns: List (Sql.Turn Doing)) (before: rule bakery):
+    rule (Sql.mixed (play key api) bakery turns).now :=
+  Sql.everyMixtureKeeps rule
+    (play key api)
+    bakery
+    turns
+    (what way now kept =>
+      match what with
+        | Serving time request => Sql.keepsMap (_ => ()) (everyRequest settles adds key request now way time kept)
+        | Working time answers => Sql.keepsMap (_ => ()) ((roundSteps settles api).keeps kept))
+    before
+
+theorem staysPaid ∀ (id: Nat) (paid: Text) (key: Secret) (api: Origin) (bakery: Bakery) (turns: List (Sql.Turn Doing))
+    (before: Bakery.PaidBy id paid bakery):
+    Bakery.PaidBy id paid (Sql.mixed (play key api) bakery turns).now :=
+  wholeKeeps (settleKeepsPaid id paid) (addingKeepsPaid id paid) key api bakery turns before
+
+theorem staysOrdered ∀ (id: Nat) (cake: Text) (pence: Nat) (key: Secret) (api: Origin)
+    (bakery: Bakery) (turns: List (Sql.Turn Doing))
+    (before: Bakery.Ordered id cake pence bakery):
+    Bakery.Ordered id cake pence (Sql.mixed (play key api) bakery turns).now :=
+  wholeKeeps (settleKeepsOrdered id cake pence) (addingKeepsOrdered id cake pence) key api bakery turns before
+```
+
+The answers of the two are of different types, and the rule isn't about them, so `play` throws them away and `Sql.keepsMap` says that this changes nothing. `turns` is any list: any number of requests and rounds, begun at any time, their steps in any order, and any of them stopped halfway, as by our `kill -9`. Two workers at once are among them.
+
+`staysOrdered` is a second rule: once an order is in the table it stays there, for the same cake at the same price. It cost two short proofs, `settleKeepsOrdered` and `addingKeepsOrdered`, and no second walk through the program.
+
+### What it doesn't say
+
+- **That nobody is charged twice.** That rests on the API's promise about its keys, which no proof of ours can reach, and on our key being the same each time, which you can see in `ask`.
+- **That an order is ever paid.** The theorems say what doesn't happen. With an API that never answers, every order waits, and is `Unsure` in the end.
+- **That `Paid` is true.** Somebody who has the webhook's key can tell us that an unpaid order is paid. The theorems are about an order once we have it as paid.
+- **Anything of `rounds` itself**, which has no end, and which `Partial` marks. The theorem has any number of rounds, one after another or at once, and a round that fails is one that stopped. That `rounds` does nothing else to the database you can see in its few lines.
+- **How the time passes.** In `play` the clock stands still for the length of a request or a round, though each has a time of its own. `roundSteps` is about any clock.
+- **That PostgreSQL does as the model says**: that is trusted, as in [chapter 15](15-a-rule-about-every-request.md#what-is-trusted).
+- **Another program on the same tables.** One that writes there, such as a script to mend an order by hand, needs a proof of its own.
 
 ## What a real API needs
 
