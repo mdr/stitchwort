@@ -396,6 +396,17 @@ tasks:
       - '{{.ROOT_DIR}}/dev/features-check'
       - '{{.ROOT_DIR}}/dev/test-alloc-check'
 
+  audit:deps:
+    desc: Look up Cargo.lock's crates in the RustSec database of known faults, which it downloads (a few seconds; run by hand)
+    summary: |
+      `cargo audit`: fails on a locked version that is vulnerable or
+      unsound, and only warns of a crate that is unmaintained or withdrawn
+      from crates.io. Each advisory names the first fixed version; take it with
+      `cargo update -p NAME --precise VERSION` and read the diff of
+      Cargo.lock, since cargo may move other crates in the same step.
+    cmds:
+      - cargo audit --deny unsound {{.CLI_ARGS}}
+
   test:lanes-nonempty:
     desc: Fail if any `lane-*` nextest profile selects no tests (lists only, runs nothing)
     summary: |

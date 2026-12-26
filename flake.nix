@@ -524,6 +524,7 @@
             packages = hooks.enabledPackages ++ [
               (toolchainFor pkgs)
               pkgs.cargo-insta # snapshot tests for example programs
+              pkgs.cargo-audit # task audit:deps
               pkgs.cargo-watch
               pkgs.cargo-llvm-cov # test coverage
               pkgs.cargo-mutants # mutation testing: do the tests notice when code changes?
