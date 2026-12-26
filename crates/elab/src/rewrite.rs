@@ -58,7 +58,7 @@ use crate::kernel;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, apply, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Term, Value};
-use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteRule};
+use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteEnd, RewriteRule};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::calc::lemma;
@@ -351,14 +351,14 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
         body,
         keyword,
         at,
-        then,
+        end,
         span,
         ..
     } = expr
     else {
         unreachable!("only called on a rewrite with a target");
     };
-    let extra = [Some(*keyword), *at, *then]
+    let extra = [Some(*keyword), *at, end.then()]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>();
@@ -543,7 +543,7 @@ fn note_tuple_part(d: Diagnostic, expr: &Expr) -> Diagnostic {
         target: None,
         body: None,
         repeatedly: None,
-        bracketed: true,
+        end: RewriteEnd::WithoutThen { bracketed: true },
         ..
     } = expr
     else {
@@ -881,7 +881,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
         body,
         keyword,
         at,
-        then,
+        end,
         span,
         ..
     } = expr
@@ -900,7 +900,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
     if target.is_some() {
         return Ok(rewrite_at(cx, expr, Some(expected))?.0);
     }
-    let extra = [Some(*keyword), *at, *then]
+    let extra = [Some(*keyword), *at, end.then()]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>();
@@ -1221,7 +1221,7 @@ fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnos
     let Expr::Rewrite {
         rules,
         keyword,
-        then,
+        end: ending,
         target,
         ..
     } = expr
@@ -1232,7 +1232,7 @@ fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnos
     let (start, end) = if pointless == rules.len() {
         let last = rules.last().expect("a rule").span;
         let bare = target.as_ref().map_or(last.end, |t| t.span().end);
-        (keyword.start, then.map_or(bare, |t| t.end))
+        (keyword.start, ending.then().map_or(bare, |t| t.end))
     } else if let Some(next) = rules.get(index + 1) {
         (rule.start, next.span.start)
     } else {

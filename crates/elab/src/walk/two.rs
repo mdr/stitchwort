@@ -348,8 +348,10 @@ fn rewrite_twin(
         keyword: span,
         repeatedly: None,
         at: None,
-        then: Some(span),
-        bracketed: false,
+        end: ast::RewriteEnd::Then {
+            keyword: span,
+            bracketed: false,
+        },
         span,
     };
     set_text(

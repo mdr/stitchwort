@@ -12,7 +12,7 @@
 //! differently. The quick fixes (`crates/driver/src/fixes.rs`) delete or
 //! replace the span of the first label.
 
-use stitchwort_syntax::ast::{Decl, Expr, Guard};
+use stitchwort_syntax::ast::{Decl, Expr, Guard, RewriteEnd};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::proof_chain::sub_expressions;
@@ -29,10 +29,10 @@ fn goal_rewrite_then(e: &Expr) -> Option<(Span, &Expr)> {
         Expr::Rewrite {
             target: None,
             repeatedly: None,
-            then: Some(then),
+            end: RewriteEnd::Then { keyword, .. },
             body: Some(body),
             ..
-        } => Some((*then, body)),
+        } => Some((*keyword, body)),
         _ => None,
     }
 }

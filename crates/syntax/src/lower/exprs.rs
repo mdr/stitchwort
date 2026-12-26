@@ -10,7 +10,9 @@
 
 use super::sections::{compose, fill_receiver, leads_with_section, ne_form, section_dot};
 use crate::Span;
-use crate::ast::{BinOp, Bracket, CHAIN, Expr, Name, NegForm, NodeId, SECTION, is_composition};
+use crate::ast::{
+    BinOp, Bracket, CHAIN, Expr, Name, NegForm, NodeId, RewriteEnd, SECTION, is_composition,
+};
 use crate::lexer::Tok;
 use crate::negation::{argument_minus, negative_numeral};
 use crate::tree::{Element, Leaf, Node, NodeKind};
@@ -726,10 +728,14 @@ fn tuple_of(node: Node<'_>, mut items: Vec<Expr>) -> Lowering<Expr> {
 }
 
 /// Notes on `e`, if it is a `rewrite`, that a `)` ends it
-/// (`Expr::Rewrite::bracketed`).
+/// ([`RewriteEnd`]).
 fn bracket(e: &mut Expr) {
-    if let Expr::Rewrite { bracketed, .. } = e {
-        *bracketed = true;
+    if let Expr::Rewrite { end, .. } = e {
+        match end {
+            RewriteEnd::WithoutThen { bracketed } | RewriteEnd::Then { bracketed, .. } => {
+                *bracketed = true;
+            }
+        }
     }
 }
 

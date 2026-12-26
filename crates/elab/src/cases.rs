@@ -1870,8 +1870,10 @@ fn through_seal(
         keyword: run.span,
         repeatedly: None,
         at: None,
-        then: Some(run.span),
-        bracketed: false,
+        end: ast::RewriteEnd::Then {
+            keyword: run.span,
+            bracketed: false,
+        },
         span: run.span,
     };
     crate::trace::case_goes_past(|| cx.show(call));

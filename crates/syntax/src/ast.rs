@@ -395,12 +395,8 @@ pub enum Expr {
         repeatedly: Option<Span>,
         /// The `at` keyword's span, with a target.
         at: Option<Span>,
-        /// The `then` keyword's span, with a body.
-        then: Option<Span>,
-        /// Whether the closing `)` of a pair of brackets, or of a tuple,
-        /// ends it: `(rewrite p, q)` and `(a, rewrite p, q)`, where the
-        /// rules after its first could be meant as the tuple's parts.
-        bracketed: bool,
+        /// Its `then`, if any, and whether a `)` ends it.
+        end: RewriteEnd,
         span: Span,
     },
     /// `arithmetic`, or `arithmetic [e1, e2]` with extra facts (docs/syntax.md,
@@ -489,6 +485,36 @@ pub struct RewriteRule {
     pub unfold: bool,
     /// From the `<-` (if any) to the end of the proof.
     pub span: Span,
+}
+
+/// How a `rewrite` ends. `bracketed` says that the closing `)` of a pair of
+/// brackets, or of a tuple, ends it: `(rewrite p, q)` and
+/// `(a, rewrite p, q)`, where the rules after its first could be meant as
+/// the tuple's parts.
+///
+/// One enum, since `Expr::Rewrite` is among the largest expressions: a
+/// `bool` beside an `Option<Span>` would make every [`Expr`] 8 bytes larger,
+/// while a `bool` in each variant leaves this the size of the option.
+#[derive(Clone, Copy, Debug)]
+pub enum RewriteEnd {
+    WithoutThen {
+        bracketed: bool,
+    },
+    /// With a `then`, and so a body.
+    Then {
+        keyword: Span,
+        bracketed: bool,
+    },
+}
+
+impl RewriteEnd {
+    /// The `then` keyword's span.
+    pub fn then(self) -> Option<Span> {
+        match self {
+            RewriteEnd::WithoutThen { .. } => None,
+            RewriteEnd::Then { keyword, .. } => Some(keyword),
+        }
+    }
 }
 
 /// One line of a `calc`: `_ R rhs := proof`. Without a proof the step is
