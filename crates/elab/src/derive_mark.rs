@@ -610,6 +610,7 @@ impl Elaborator {
             return Ok(Ok(FieldKind::Given {
                 whole: true,
                 codecs,
+                unused: false,
             }));
         }
         if !holds_type(&mut cx, &value, &codec_of)? {
@@ -633,14 +634,12 @@ impl Elaborator {
         }
         let refused = cx.e.refused_types();
         let asked = field.asked(value);
-        let error = ask_with(cx, marked, interface, &refused, asked, vec![codec_of])?;
-        Ok(match error {
-            Some(error) => Err(Box::new(error)),
-            None => Ok(FieldKind::Given {
-                whole: false,
-                codecs,
-            }),
-        })
+        let asked = ask_with(cx, marked, interface, &refused, asked, vec![codec_of])?;
+        Ok(asked.map(|used| FieldKind::Given {
+            whole: false,
+            codecs,
+            unused: !used,
+        }))
     }
 
     /// The codecs that `a`, `@[json.either]` on `field`, asks for, or why it
@@ -719,19 +718,18 @@ impl Elaborator {
             return Ok(Ok(FieldKind::Given {
                 whole: true,
                 codecs,
+                unused: false,
             }));
         }
         let types = given.into_iter().map(|(_, of, _)| of).collect();
         let refused = cx.e.refused_types();
         let asked = field.asked(value);
-        let error = ask_with(cx, marked, interface, &refused, asked, types)?;
-        Ok(match error {
-            Some(error) => Err(Box::new(error)),
-            None => Ok(FieldKind::Given {
-                whole: false,
-                codecs,
-            }),
-        })
+        let asked = ask_with(cx, marked, interface, &refused, asked, types)?;
+        Ok(asked.map(|used| FieldKind::Given {
+            whole: false,
+            codecs,
+            unused: !used,
+        }))
     }
 
     /// A context with the parameters of the marked type, the mark's
@@ -786,7 +784,8 @@ impl GivenField<'_> {
 }
 
 /// Asks for the instance that `field` needs, with a codec for each of
-/// `types` in place of the ones they have.
+/// `types` in place of the ones they have: whether it uses one of them, or
+/// the field's error. With no `types` there is nothing to leave unused.
 fn ask_with(
     mut cx: Ctx,
     marked: &Marked,
@@ -794,14 +793,23 @@ fn ask_with(
     refused: &[(DataId, ast::Name)],
     field: AskedField,
     types: Vec<Value>,
-) -> Result<Option<Diagnostic>> {
+) -> Result<std::result::Result<bool, Box<Diagnostic>>> {
+    let count = types.len();
     for (i, of) in types.into_iter().enumerate() {
         cx.bind_hidden(
             format!("%given{i}").as_str().into(),
             Value::Data(interface, vec![of].into()),
         );
     }
-    field.error(&mut cx, marked, interface, refused)
+    if let Some(error) = field.error(&mut cx, marked, interface, refused)? {
+        return Ok(Err(Box::new(error)));
+    }
+    let goal = Value::Data(interface, vec![field.value].into());
+    // Another error is met again where the generated code is checked.
+    let found = interfaces::findable(&mut cx, &goal)?.is_none();
+    Ok(Ok(count == 0
+        || !found
+        || interfaces::uses_last(&mut cx, &goal, count)?))
 }
 
 /// Whether `ty` is `wanted`, or holds it as a value: anywhere among its
@@ -1035,7 +1043,9 @@ fn computes(cx: &mut Ctx, equation: &Expr) -> bool {
 
 /// A hint for each attribute of `member`'s fields that says how numbers are
 /// written, on a field that holds a type of `group`: the field is written by
-/// that type's own functions, which the attribute doesn't reach.
+/// that type's own functions, which the attribute doesn't reach. Also one
+/// for each attribute that gives a codec for what a field's type holds,
+/// where that type's instance uses none.
 fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
     let marked = member.marked;
     let Decl::Data { ctors, .. } = &marked.decl else {
@@ -1044,8 +1054,13 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
     let mut hints = Vec::new();
     for (ctor, kinds) in ctors.iter().zip(&member.fields) {
         for (field, kind) in ctor.fields.iter().zip(kinds) {
-            let FieldKind::Holds(held) = kind else {
-                continue;
+            let held = match kind {
+                FieldKind::Holds(held) => held,
+                FieldKind::Given { unused: true, .. } => {
+                    hints.extend(codec_unused(marked.mark, field));
+                    continue;
+                }
+                _ => continue,
             };
             let held = &group[held.member()].marked.name().text;
             let numbers = |a: &&ast::Attribute| {
@@ -1073,6 +1088,31 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
         }
     }
     hints
+}
+
+/// The hint for the attribute of `field` that gives a codec which the
+/// instance of its type, written by hand, has no use for.
+fn codec_unused(mark: &Mark, field: &ast::Binder) -> Option<Diagnostic> {
+    let find = |name: &str| field.attrs.iter().find(|a| a.name.text == name);
+    let a = find(mark.with_codec).or(find(mark.either))?;
+    let interface = mark.interface_shown();
+    Some(
+        Diagnostic::hint(
+            MARK_UNUSED,
+            format!("`{}` does nothing on `{}`", a.name.text, field.name.text),
+        )
+        .with_label(a.span, "changes nothing")
+        .with_label(
+            field.ty.span(),
+            format!("its `{interface}` doesn't ask how what it holds is written"),
+        )
+        .with_note(format!(
+            "a `{interface}` written by hand for a type with a parameter `a` is given one for \
+             `a` if it asks for it, with `[auto codec: {interface} a]` before its type: ask for \
+             it there and use it, or remove `{}`",
+            a.name.text
+        )),
+    )
 }
 
 /// A data field of a marked type, to be asked for its codec.

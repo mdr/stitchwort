@@ -608,7 +608,7 @@ impl Scope {
     /// loaded, or, while the core's equations are made, a name the core
     /// didn't declare.
     fn is_hidden(&self, global: &Global) -> bool {
-        matches!(global, Global::Pending(f, _) if self.loading == Some(*f))
+        matches!(global, Global::Pending(at, _) if self.loading == Some(at.file))
             || self.core_only.is_some_and(|c| !c.has(global))
     }
 

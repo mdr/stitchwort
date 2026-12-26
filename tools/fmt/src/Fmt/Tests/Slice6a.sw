@@ -100,3 +100,9 @@ test "an `if` line, an `if` with no `else` followed by more lines of its block, 
 test "a `let … else`, a `let` whose pattern may not match with what happens otherwise, is refused: no slice has it yet (D4065)" :=
   fails "def a (m: Option Nat): Nat :=\n  let Some x := m else 0\n  x\n"
     && fails "def b (m: Option Nat): Nat :=\n  let Some x := m\n    else 0\n  x\n"
+
+test "a mark that names a value, and one that takes nothing, are refused and not printed another way: no slice has attributes (SW-8648)" :=
+  let plain := "def size: Nat := 1\n"
+  formats plain plain
+    && ["@[json.as Json.seconds]", "@[json.as   Json.seconds]", "@[json.either]", "@[json, json.either]"].all (mark =>
+      refuses "${mark}\n${plain}" && fails "@[json]\ntype A = { ${mark} at: Instant }\n")

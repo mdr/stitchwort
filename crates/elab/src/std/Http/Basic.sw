@@ -32,15 +32,13 @@ import Http.Problem (Refused)
 type Http.Login = { user: Std.Secret, password: Std.Secret }
 
 --| Whether the caller gave this user and this password. As with
---| [`Crypto.sameBytes`], which compares both parts every time, how long it
+--| [`Std.Secret.same`], which it asks of both parts every time, how long it
 --| takes says how long they are and nothing else about them. For a service
 --| with one user, whose password comes from the environment. A table of
 --| users keeps a slow hash of each password instead
 --| ([`Crypto.pbkdf2HmacSha256`]).
 def Http.Login.is (login: Http.Login) (user password: Std.Secret): Bool :=
-  let sameUser := Crypto.sameBytes login.user.reveal.utf8 user.reveal.utf8
-  let samePassword := Crypto.sameBytes login.password.reveal.utf8 password.reveal.utf8
-  (sameUser, samePassword) == (True, True)
+  (login.user.same user, login.password.same password) == (True, True)
 
 --| The user and the password that a header's Base64 stands for: UTF-8,
 --| divided at the first colon. `None` if it isn't that, and for what a

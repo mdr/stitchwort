@@ -61,6 +61,9 @@ import Http.ResponseReader.Stage (AtHead, ToLength, ToLastChunk, ToClose, Finish
 --| refused, and so is a 101: it says that what follows isn't HTTP.
 --|
 --| Bytes after the response are never looked at.
+--|
+--| What [`Http.Response.toBytes`] writes is read back as it was sent:
+--| [`Http.Response.readBack`].
 -- docs/proposals/http-client.md §7.3.
 
 --| How a response's body ends.

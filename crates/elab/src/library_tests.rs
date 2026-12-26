@@ -7,7 +7,7 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::{Builtin, Kind};
 use stitchwort_syntax::ast::{Decl, Module};
 
-use crate::library::{IndexedFile, LibraryIndex, file_names};
+use crate::library::{IndexedFile, LibraryIndex, PendingAt, file_names};
 use crate::module::{Ref, decl_refs, result_head};
 use crate::project::grouped;
 use crate::scope::{self, Resolved};
@@ -30,10 +30,10 @@ fn units(index: &LibraryIndex, f: usize) -> Vec<Unit> {
     let mut scratch = Elaborator::new();
     scratch.unit.loading_prelude = true;
     for (g, file) in index.files.iter().enumerate() {
-        for name in &file.names {
+        for (n, name) in file.names.iter().enumerate() {
             scratch.scope.insert(
                 &name.key,
-                Global::Pending(g, name.kind),
+                Global::Pending(PendingAt::new(g, n), name.kind),
                 name.span,
                 name.follower,
             );

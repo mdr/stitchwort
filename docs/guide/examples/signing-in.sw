@@ -2,7 +2,7 @@
 -- it books bicycles in and sees their own jobs and nobody else's. Chapter 15:
 -- the rule kept by a handler that makes a token, and by the whole service. Only
 -- the tables these need are here.
-import Std (Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
+import Std (Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Secret, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
 import Std.Http.OpenApi.Scheme (Bearer)
@@ -48,7 +48,8 @@ def signUp (new: NewOwner): {Entropy, Sql Shop, Fail} Response :=
 -- end sign-up
 
 -- begin signed-in
-def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+def ownerBy (token: Secret): Sql.Query Shop Owner :=
+  Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token.reveal)
 
 --| Answers with `handler`, given the owner whose token the request carries,
 --| or refuses with a 401. Looking the token up and what `handler` does are
@@ -179,10 +180,10 @@ theorem bookHomed ∀ (shop after: Shop) (new: NewJob) (owner: Owner) (id: Nat) 
         | Inr old => before job old)
 
 --| The owner a token finds is one the shop has.
-theorem ownerFound ∀ (shop: Shop) (way: Sql.Way) (token: Text) (owner: Owner)
+theorem ownerFound ∀ (shop: Shop) (way: Sql.Way) (token: Secret) (owner: Owner)
     (found: (ownerBy token).first.means way shop = Some owner):
     owner ∈ shop.owners :=
-  (Owners.table.all.firstWhereIs .tokenHash (Crypto.sha256Hex token) way shop owner found).left
+  (Owners.table.all.firstWhereIs .tokenHash (Crypto.sha256Hex token.reveal) way shop owner found).left
 
 -- begin booked-keeps
 --| Booking a job keeps the rule, whoever asks: a request with no token, or
@@ -249,20 +250,15 @@ theorem shownOnlyReads ∀ (request: Request) (id: Nat): Sql.OnlyReads (() => si
 theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source)
     (request: Request) (before: shop.Homed):
     Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
-  Http.Routes.everyRespond _ request
+  Http.Routes.everyHandler _ request
     (answer => Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => answer ())))
-    before
-    (allowed => before)
+    (error => before)
     (
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.onKeeps _ _ _ _ _ (new => signUpKeeps shop way source new before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before))
-        (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Route.fixedHandles before,
+      Route.handles (new => signUpKeeps shop way source new before),
+      Route.handles (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before)),
+      Route.handles (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before)),
+      Route.fixedHandles before,
       ()
     )
 -- end every-request

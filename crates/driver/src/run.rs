@@ -216,44 +216,20 @@ impl Session {
             Ok(main) => Ok(main),
             Err(CallError::Other(d)) => Err(d),
             Err(CallError::Type { span, ty }) => {
-                // `Files` was allowed in `main`'s row once, and reads as if
-                // it should be: say what to write now. It is the library's
-                // `Files` if `main` runs in a row with that added.
-                let files = self.fits_with_files("main");
                 let error = Diagnostic::error(
                     "E-MAIN-TYPE",
                     "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with either of `Fail` and `Partial` added to the row",
                 )
                 .with_label(span, format!("this has type `{ty}`"));
-                Err(if files {
-                    error.with_note(
-                        "`Files` is handled inside `main`: wrap its body in `Files.onDisk`, as in `def main(): {IO} () := Files.onDisk (() => …)`",
-                    )
-                } else {
-                    error.with_note(
+                let id = stitchwort_core::DefId(index);
+                Err(match self.elab.main_type_note(id, "`main`") {
+                    Some(note) => error.with_note(note),
+                    None => error.with_note(
                         "for example `() -> {IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`",
-                    )
+                    ),
                 })
             }
         }
-    }
-
-    /// Whether a call of `name` checks in `main`'s largest row with the
-    /// library's `Files` added, returning `()` or an `ExitStatus`: whether
-    /// `Files` is all that keeps it from running. `Std.Files` doesn't
-    /// resolve unless the library's file is loaded, and then no call checks.
-    fn fits_with_files(&mut self, name: &str) -> bool {
-        [
-            format!("((u => {name} ()) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} ()) ()"),
-            format!(
-                "((u => Std.ExitStatus.toNat ({name} ())) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} Std.Nat) ()"
-            ),
-        ]
-        .iter()
-        .any(|call| {
-            self.parse_internal("<main>", call)
-                .is_ok_and(|expr| self.elab.infer_expr_to_run(&expr).is_ok())
-        })
     }
 
     /// Elaborates a call of the definition `name` at `index` (the first of
@@ -481,14 +457,19 @@ impl Session {
         match self.main_call(id.0, name) {
             Ok(main) => Ok(main),
             Err(CallError::Other(d)) => Err(d),
-            Err(CallError::Type { span, ty }) => Err(Diagnostic::error(
-                "E-RUN-TYPE",
-                format!("`{name}` can't be run: it has type `{ty}`"),
-            )
-            .with_label(span, "defined here")
-            .with_note(
-                "a function to run takes `()` and returns `()`, with abilities among IO, Fail and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {IO, Fail, Partial} ()` or `() -> ()`; other abilities are handled inside it, the disk by `Files.onDisk`",
-            )),
+            Err(CallError::Type { span, ty }) => {
+                let error = Diagnostic::error(
+                    "E-RUN-TYPE",
+                    format!("`{name}` can't be run: it has type `{ty}`"),
+                )
+                .with_label(span, "defined here");
+                Err(match self.elab.main_type_note(id, "a function to run") {
+                    Some(note) => error.with_note(note),
+                    None => error.with_note(
+                        "a function to run takes `()` and returns `()`, with abilities among IO, Fail and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {IO, Fail, Partial} ()` or `() -> ()`; other abilities are handled inside it",
+                    ),
+                })
+            }
         }
     }
 

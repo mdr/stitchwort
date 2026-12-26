@@ -81,18 +81,6 @@ type Http.Endpoint.Arrives (a b: Type) (endpoint: Http.Endpoint a b) (holes: a):
     = Fits (holes, [])
 }
 
---| A number written in digits isn't a text that no number is written as.
-theorem Nat.toTextNot ∀ (n: Nat) (other: Text) (none: other.toNat = None): (n.toText == other) = False :=
-  match same: n.toText == other with
-    | False => byComputing
-    | True =>
-      let read := Eq.trans (Eq.cong Text.toNat (DecEq.sound same).flipped) (Text.toNatToText n)
-      (Option.noneNotSome n (Eq.trans none.flipped read)).impossible
-
---| Every number can be a segment of an address.
-theorem Http.Hole.natIsSegment ∀ (n: Nat): Http.Link.isSegment n.toText = True :=
-  rewrite Nat.toTextNot n "" byComputing, Nat.toTextNot n "." byComputing, Nat.toTextNot n ".." byComputing
-
 --| What a call comes to, whatever the other side answers: its answer as the
 --| endpoint reads it, for holes that have an address.
 theorem Http.Endpoint.callReads ∀ [a b: Type] (endpoint: Http.Endpoint a b) (to: Http.Origin)

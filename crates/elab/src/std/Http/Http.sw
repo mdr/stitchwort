@@ -91,6 +91,9 @@ def Http.Status.ok: Http.Status := Http.Status.of 200
 --| 201.
 def Http.Status.created: Http.Status := Http.Status.of 201
 
+--| 202: taken on, and not done yet.
+def Http.Status.accepted: Http.Status := Http.Status.of 202
+
 --| 204.
 def Http.Status.noContent: Http.Status := Http.Status.of 204
 
@@ -99,6 +102,10 @@ def Http.Status.badRequest: Http.Status := Http.Status.of 400
 
 --| 401.
 def Http.Status.unauthorized: Http.Status := Http.Status.of 401
+
+--| 402. HTTP leaves its meaning open (RFC 9110 §15.5.3); payment APIs
+--| answer it for a payment that was declined.
+def Http.Status.paymentRequired: Http.Status := Http.Status.of 402
 
 --| 403.
 def Http.Status.forbidden: Http.Status := Http.Status.of 403
@@ -111,6 +118,9 @@ def Http.Status.methodNotAllowed: Http.Status := Http.Status.of 405
 
 --| 409.
 def Http.Status.conflict: Http.Status := Http.Status.of 409
+
+--| 410: it was here, and won't be again.
+def Http.Status.gone: Http.Status := Http.Status.of 410
 
 --| 422.
 def Http.Status.unprocessable: Http.Status := Http.Status.of 422
@@ -132,6 +142,13 @@ def Http.Status.serviceUnavailable: Http.Status := Http.Status.of 503
 
 --| 504: a server this one asked didn't answer in time.
 def Http.Status.gatewayTimeout: Http.Status := Http.Status.of 504
+
+--| Whether an answer with this status says that asking again later may go
+--| better: 408, 429 and each 5xx but 501 and 505, by which a server says that
+--| it can't do this at all. [`Http.Problem.isOutage`] is for all that can go
+--| wrong with a call.
+def Http.Status.isOutage (status: Http.Status): Bool :=
+  status.code == 408 ∨ status.code == 429 ∨ (500 ≤ status.code ∧ status.code ≠ 501 ∧ status.code ≠ 505)
 
 --| Whether the character with this code may be in a header's name: a
 --| lower-case letter, a digit or one of ``!#$%&'*+-.^_`|~`` (RFC 9110
@@ -300,15 +317,55 @@ def Http.Response.withHeader (response: Http.Response) (name value: Text)
     Http.Response :=
   { response | headers = response.headers.with (Http.Header.of name value) }
 
+--| The months as HTTP writes them.
+def Http.Date.months: List Text := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
 --| A moment as HTTP writes one, to the second, in GMT (RFC 9110 §5.6.7):
 --| `Sun, 06 Nov 1994 08:49:37 GMT`.
 def Http.Date.text (instant: Instant): Text :=
   let (year, month, day) := instant.date.civil
   let weekday := "${instant.date.weekday}".take 3
-  let name :=
-    (["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].get (month - 1)).getOr ""
+  let name := (Http.Date.months.get (month - 1)).getOr ""
   let two := (n: Nat) => (Nat.toText n).padLeft 2 '0'
   "${weekday}, ${two day} ${name} ${year.toText.padLeft 4 '0'} ${two instant.hour}:${two instant.minute}:${two instant.second} GMT"
+
+--| The number in a text of exactly this many digits.
+def Http.Date.digits (count: Nat) (text: Text): Option Nat := if text.length == count then text.toNat else None
+
+--| The moment with these parts, each as it was written but the year. A leap
+--| second, `23:59:60`, is the second before it.
+def Http.Date.at (year: Nat) (month day time: Text): Option Instant := match time.splitList ':' with
+  | [hour, minute, second] =>
+    let monthNumber <- Http.Date.months.withIndex.findMap ((before, name) =>
+      if name == month then Some (before + 1) else None)
+    let dayNumber <- Http.Date.digits 2 day
+    let hours <- Http.Date.digits 2 hour
+    let minutes <- Http.Date.digits 2 minute
+    let seconds <- Http.Date.digits 2 second
+    let date <- Date.ofCivil year.toInt monthNumber dayNumber
+    Instant.ofParts date hours minutes (if seconds == 60 then 59 else seconds) 0
+  | _ => None
+
+--| The moment that a header names, in any of the three forms a reader must
+--| take (RFC 9110 §5.6.7): the one that [`Http.Date.text`] writes, and two
+--| old ones, `Sunday, 06-Nov-94 08:49:37 GMT` and `Sun Nov  6 08:49:37 1994`.
+--| `now` is for the first of the old ones, which has two digits of the year:
+--| it is the latest such year that is at most 50 years after `now`. The name
+--| of the day isn't compared with the date.
+def Http.Date.read (text: Text) (now: Instant): Option Instant := match text.splitList ' ' with
+  | [_, day, month, year, time, "GMT"] =>
+    (Http.Date.digits 4 year).flatMap (number => Http.Date.at number month day time)
+  | [_, date, time, "GMT"] =>
+    match date.splitList '-' with
+      | [day, month, year] =>
+        let short <- Http.Date.digits 2 year
+        let latest := now.date.year.toNat + 50
+        Http.Date.at (latest - (latest + 100 - short) % 100) month day time
+      | _ => None
+  | [_, month, "", day, time, year] =>
+    (Http.Date.digits 4 year).flatMap (number => Http.Date.at number month "0${day}" time)
+  | [_, month, day, time, year] => (Http.Date.digits 4 year).flatMap (number => Http.Date.at number month day time)
+  | _ => None
 
 --| The response with a `date` header saying `now`, unless it has one
 --| already: what a server adds as it sends (RFC 9110 §6.6.1).
@@ -478,18 +535,20 @@ def Http.Header.token68Char (char: Char): Bool := char.isAsciiAlphanumeric ∨ c
 --| case and have more than one space after it (RFC 9110 §11.1, §11.4).
 --| `None` with no such header or with two, for another scheme, and for a
 --| token with a character none has ([`Http.Header.token68Char`]), a space
---| among them.
+--| among them. It is a [`Std.Secret`], so printing it shows `***`.
 --|
---| It says what the caller sent, not that it is good: look the token up.
+--| It says what the caller sent, not that it is good: look the token up, by
+--| a hash of `token.reveal`, or compare it with the one there is
+--| ([`Std.Secret.same`]).
 --| [`Http.Request.notSignedIn`] is the refusal when it isn't there or isn't
 --| good.
-def Http.Request.bearer (request: Http.Request): Option Text :=
+def Http.Request.bearer (request: Http.Request): Option Std.Secret :=
   let [credentials] := request.headers.getAll "authorization" else None
   let (scheme, rest) <- credentials.splitOnce " "
   let token := rest.toList.dropWhile (== ' ')
   let padding := token.dropWhile Http.Header.token68Char
   if scheme.toAsciiLower == "bearer" ∧ padding.length < token.length ∧ padding.all (== '=') then
-    Some (Text.fromList token)
+    Some (Std.Secret.of (Text.fromList token))
   else None
 
 --| The refusal of a request that needs a caller who is known: 401, the code
@@ -967,13 +1026,15 @@ test "Http: a masked header is still read and compared by its value" :=
 test "Http.Request.bearer: one token, after the scheme in any case, and nothing else" :=
   let signed := (value: Text) =>
     { Http.Test.get "/" | headers = { entries = (Http.Header.parse "Authorization" value).toList } }
-  ["Bearer mF_9.B5f-4.1JqM", "bearer abc", "BEARER   a+b/c~==", "Bearer a"].map (value => (signed value).bearer)
+  ["Bearer mF_9.B5f-4.1JqM", "bearer abc", "BEARER   a+b/c~==", "Bearer a"].map (value =>
+    (signed value).bearer.map .reveal)
     == [Some "mF_9.B5f-4.1JqM", Some "abc", Some "a+b/c~==", Some "a"]
     ∧ ["", "Bearer", "Bearer ", "Bearer ==", "Bearer a=b", "Bearer a b", "Bearer a, Bearer b", "Bearer \ta", "Bearer é",
       "Bearera", "Basic YTpi", "abc"].all
-      (value => (signed value).bearer == None)
-    ∧ ((signed "Bearer a").withHeader "authorization" "Bearer a").bearer == None
-    ∧ (Http.Test.get "/").bearer == None
+      (value => (signed value).bearer.isNone)
+    ∧ ((signed "Bearer a").withHeader "authorization" "Bearer a").bearer.isNone
+    ∧ (Http.Test.get "/").bearer.isNone
+    ∧ "${(signed "Bearer abc").bearer}" == "Some ***"
 
 test "Http.Request.notSignedIn: a 401 that asks for a token, and says when the one sent is no good" :=
   let refused := (request: Http.Request) =>

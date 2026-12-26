@@ -698,7 +698,9 @@ pub const LINTS: &[Lint] = &[
         fix: None,
         doc: "`json.digits` or `json.text` on a field that holds the marked type itself, or one \
               that holds it in turn (`inside: List Folder` in `Folder`): it changes nothing, as \
-              that type's own fields say how their numbers are written",
+              that type's own fields say how their numbers are written. Also `json.as` or \
+              `json.either` on a field whose type has a `Json.Codec` by hand that doesn't ask \
+              for one of what it holds",
     },
     Lint {
         name: "conditional-item",
@@ -2343,14 +2345,14 @@ impl Elaborator {
             // A file not loaded yet, unless it needs the one being loaded
             // (its own file and the files it builds on come first). The core
             // is checked before any library file is loaded.
-            Some((_, Global::Pending(file, _), _)) => {
+            Some((_, Global::Pending(at, _), _)) => {
                 let (Some(lib), Some(loading)) = (&self.session.library, self.scope.loading) else {
                     return false;
                 };
                 !self.unit.loading_prelude
                     && !lib
                         .index
-                        .closure(&std::collections::BTreeSet::from([file]), &|_| false)
+                        .closure(&std::collections::BTreeSet::from([at.file]), &|_| false)
                         .contains(&loading)
             }
             _ => false,
