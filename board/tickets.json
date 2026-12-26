@@ -1,5 +1,5 @@
 {
-  "next": 8643,
+  "next": 8647,
   "tickets": [
     {
       "id": 47,
@@ -89015,7 +89015,7 @@
     {
       "id": 8638,
       "title": "The HTTP client: headers and mostBody on typed calls and endpoints, a default user-agent, and what the review finds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89023,7 +89023,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8625: Client.call and its neighbours can't set a header or mostBody, only a call made by hand can. Also a next-page link that ends in a slash is NotSent, a line end in a query's value is refused though it would be encoded, and the reader refuses some legal answers. Waits for the review of SW-8625.\n\nNow also mends the review's findings (docs/reviews/SW-8625-http-client-network.md). The orchestrator's calls: next-page links are sent as written; chunk extensions, trailers, a bare status code and headers that aren't UTF-8 are accepted from servers, while our own server stays strict (D4179); 100 header lines stay the limit.",
+      "body": "From SW-8625: Client.call and its neighbours can't set a header or mostBody, only a call made by hand can. Also a next-page link that ends in a slash is NotSent, a line end in a query's value is refused though it would be encoded, and the reader refuses some legal answers. Waits for the review of SW-8625.\n\nNow also mends the review's findings (docs/reviews/SW-8625-http-client-network.md). The orchestrator's calls: next-page links are sent as written; chunk extensions, trailers, a bare status code and headers that aren't UTF-8 are accepted from servers, while our own server stays strict (D4179); 100 header lines stay the limit.\n\nDone on lane/SW-8638 (5cda5bf187, d455b3c78a, c0c11e236e, 8231dd7616, 034db7f3ca), in batch-74, read by the orchestrator. (headers := …) and (mostBody := …) on typed calls, Client.withHeaders, signedIn (header := …), .slash, user-agent: stitchwort by default (the orchestrator's call; GitHub's docs say a request without one is rejected). The review's findings 1 to 3, 5, 6, 8, 9 mended; 4 in part: an early answer from a server that keeps the connection open arrives only at the limit. 9,000 changed answers against the RFC reader again: none read differently. Our server stays strict (D4179), with a test. Left out: a header as a hole of a path or an endpoint. Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89088,6 +89088,70 @@
       ],
       "epic": "proof-automation",
       "body": "Found by the second review of SW-8590, reproduced by the orchestrator on batch 73: firstCs matches MkText [c, ..rest] 300 times on a text of 200,000 characters; check accepts firstCs.time (big 200000) 300 <= 1000 by byComputing, and the machine takes 1.5 s. Building with MkText cs is free too. Walk::tree (list_read) and Walk::cost in crates/elab/src/time.rs charge only Builtin::Array. By D3873 a time is what the runtimes charge. Charge length + 1 as for arrays; see SW-5566 for the natives' table. The comment on list_read says Text is covered, and it isn't.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8643,
+      "title": "Net can't send and watch for an answer at once: an early 413 from a server that keeps the connection open arrives only at the call's limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8644,
+      "title": "Basic sign-in on typed calls: signedIn always sends authorization as Bearer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8638's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8645,
+      "title": "The server's chunk reader keeps a piece for each chunk: about 230 MB for a 1 MiB body of one-byte chunks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "The client's was mended in SW-8638 (ResponseReader.sw, Chunks.with joins pieces); the server's is Http.Wire.chunks. Its laws have to hold after. A stranger can send it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8646,
+      "title": "An endpoint whose service reads a typed header, such as an idempotency key",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Left out of SW-8638: printing a path can't fail, and a header's value can be one that no header can hold. Needs a design.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
