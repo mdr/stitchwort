@@ -45,9 +45,11 @@ fn without_own_notes(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr)
         .lines()
         .filter(|l| !l.starts_with("check cache shadow: "))
-        // Progress of a long check, and an error told early: by the clock.
+        // Progress of a long check, an error told early, and why checking the
+        // library takes a while: by the clock.
         .filter(|l| !l.starts_with("note: still checking "))
         .filter(|l| !(l.starts_with("note: found ") && l.contains("still checking")))
+        .filter(|l| !l.starts_with("note: checking the parts of the standard library "))
         .map(|l| format!("{l}\n"))
         .collect()
 }
