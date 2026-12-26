@@ -39,7 +39,7 @@ import Std (
 )
 import Std.Described.Data (DBool, DCase, DInt, DNat, DText)
 import Std.Described.Shape (SBool, SInt, SNat, SOption, SRecord, SText)
-import Std.Described.Step (AtItem, InField)
+import Std.Described.Step (AtEntry, AtItem, InField)
 import Std.Http (ApiError, Hole, Request, Response, Route, Status)
 import Std.Http.Method (Post)
 import Sql.Request (Find, Insert, Update, Select, Written)
@@ -652,6 +652,7 @@ def Cell.ofData: (data: Described.Data) → Cell
 def stepText: Described.Step → Text
   | InField name => name
   | AtItem index => "${index}"
+  | AtEntry key => key
 
 --| A row read as an `r` by `r`'s description: each field from the column of
 --| its name. A column that is missing, null where the field isn't an
