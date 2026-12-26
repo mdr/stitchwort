@@ -7057,6 +7057,18 @@ fn search(
         }
     };
     use_index_cache(cache, found.as_ref().map_or(Path::new("."), |p| &p.dir));
+    // Before the library is checked, which may take minutes.
+    if duplicates.is_none() {
+        let mut sources = SourceMap::new();
+        let stack = stitchwort_core::Limits::for_stack(STACK).stack;
+        if let Err(d) = stitchwort_driver::search::check_query(query, stack, &mut sources) {
+            if let Some(log) = log {
+                let entry = stitchwort_cli::search_log::error_entry(query, &d, started);
+                stitchwort_cli::search_log::append(log, &entry);
+            }
+            return refuse_query(&sources, d, json);
+        }
+    }
     let mut session = new_session(false);
     let scope = match file {
         Some(path) => {
@@ -7221,19 +7233,22 @@ fn search(
                 ExitCode::FAILURE
             }
         }
-        Err(d) => {
-            if json {
-                println!(
-                    "{}",
-                    serde_json::json!({"ok": false, "version": 1, "error": {"code": d.code, "message": d.message}})
-                );
-            }
-            report(&session.sources, &[d]);
-            ExitCode::from(2)
-        }
+        Err(d) => refuse_query(&session.sources, d, json),
     };
     discard(session);
     code
+}
+
+/// Reports a query `search` can't read, and gives the exit status for it.
+fn refuse_query(sources: &SourceMap, d: Diagnostic, json: bool) -> ExitCode {
+    if json {
+        println!(
+            "{}",
+            serde_json::json!({"ok": false, "version": 1, "error": {"code": d.code, "message": d.message}})
+        );
+    }
+    report(sources, &[d]);
+    ExitCode::from(2)
 }
 
 /// `search --duplicates NAMESPACE` (SW-2185): prints each theorem of the

@@ -1241,6 +1241,45 @@ fn a_broken_doc_link_in_the_std_source_is_only_a_warning() {
     }
 }
 
+/// A lint in a library file (`L-RECEIVER-FIRST`: the `Meter` isn't the first
+/// parameter) is a warning for its author, which `check --std` prints: the
+/// file's tests run, and a program that uses it checks (SW-8509).
+#[test]
+fn a_lint_in_the_std_source_is_only_a_warning() {
+    let scratch = scratch_dir("lint-std");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    std::fs::write(
+        std.join("Probe/Meter.sw"),
+        "--| A meter.\ntype Meter = { v: Nat }\n\n\
+         --| Scales it.\ndef Meter.scale (k: Nat) (m: Meter): Meter := { v = k * m.v }\n\n\
+         test \"scales\" := (Meter.scale 2 { v = 3 }).v == 6\n",
+    )
+    .unwrap();
+    std::fs::write(
+        scratch.join("uses.sw"),
+        "import Std (Meter)\n\ndef six: Nat := (Meter.scale 2 { v = 3 }).v\n",
+    )
+    .unwrap();
+    let dir = std.display().to_string();
+    let run = |args: &[&str]| {
+        let (ok, text) = stitchwort_in(&scratch, &[&["--std-dir", &dir], args].concat());
+        assert!(ok, "{args:?}: {text}");
+        assert!(!text.contains("E-STD-BROKEN"), "{args:?}: {text}");
+        text
+    };
+    let tested = run(&["test", "--std", "Probe/Meter.sw"]);
+    assert!(tested.contains("1 passed, 0 failed"), "{tested}");
+    let checked = run(&["check", "--std", "Probe/Meter.sw"]);
+    assert!(checked.contains("[L-RECEIVER-FIRST] Warning:"), "{checked}");
+    run(&["check", "uses.sw"]);
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// SW-3851: a passing `check --std` prints the named files' warnings and
 /// lint-hint count as `check FILE` does, before the summary line.
 #[test]

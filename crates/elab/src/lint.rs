@@ -1025,21 +1025,7 @@ pub const LINTS: &[Lint] = &[
     },
 ];
 
-/// The levels the standard library and the core give lints that differ
-/// from their defaults, in the form of a project's `lint: levels:`
-/// (docs/proposals/lint.md §1.3). The library keeps its conventions: a
-/// library file that gives a lint at level `error` doesn't load.
-pub const STD_LEVELS: &[(&str, Level)] = &[("receiver-first", Level::Error)];
-
 impl Lint {
-    /// This lint's level in the standard library's files.
-    pub fn std_level(&self) -> Level {
-        STD_LEVELS
-            .iter()
-            .find(|(name, _)| *name == self.name)
-            .map_or(self.level, |(_, level)| *level)
-    }
-
     /// Whether the lint marks code that can be deleted, so the editor fades
     /// it (`DiagnosticTag.Unnecessary`).
     pub fn unnecessary(&self) -> bool {
