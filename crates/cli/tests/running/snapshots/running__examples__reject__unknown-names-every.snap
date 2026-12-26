@@ -5,21 +5,21 @@ expression: output
 [E-UNKNOWN-NAME] Error: unknown name `doubled`
     ╭─[ reject/unknown-names-every.sw:11:34 ]
     │
- 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled nowhere
     │                                  ───┬───  
     │                                     ╰───── not in scope
 ────╯
 [E-UNKNOWN-NAME] Error: unknown name `summed`
     ╭─[ reject/unknown-names-every.sw:11:43 ]
     │
- 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled nowhere
     │                                           ───┬──  
     │                                              ╰──── not in scope
 ────╯
-[E-UNKNOWN-NAME] Error: unknown name `missing`
+[E-UNKNOWN-NAME] Error: unknown name `nowhere`
     ╭─[ reject/unknown-names-every.sw:11:64 ]
     │
- 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled nowhere
     │                                                                ───┬───  
     │                                                                   ╰───── not in scope
 ────╯
