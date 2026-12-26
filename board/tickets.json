@@ -1,5 +1,5 @@
 {
-  "next": 8566,
+  "next": 8567,
   "tickets": [
     {
       "id": 47,
@@ -85888,7 +85888,7 @@
     {
       "id": 8458,
       "title": "The counterexample search doesn't take an element from a partly known list (x ∈ a :: f xs) or from a membership inside another hypothesis (x ∈ xs ∧ p x)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85896,7 +85896,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8424.",
+      "body": "From SW-8424.\n\nDone on lane/SW-8545 (7ec30d3ad0), in batch-71: parameters are taken from a partly known list, from parts of an and, and from an or whose cases give the same ones. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -87376,7 +87376,7 @@
     {
       "id": 8545,
       "title": "A refused equation says 'computing both sides gives c () and c ()': show the moves between ability rows when the two sides print alike",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87384,7 +87384,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.",
+      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.\n\nDone on lane/SW-8545 (01914ceceb), in batch-71: the note says through which abilities each side was moved, and for a database handler names the law that carries it. Left: name Effect.passes too, now that it is in. Model result: Opus, worked, 20 min for two tickets (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87600,7 +87600,7 @@
     {
       "id": 8559,
       "title": "L-SPLIT-TRANSACTION fires on handlers whose transaction is in the function that finds the caller, the guide's own pattern",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87616,7 +87616,7 @@
     {
       "id": 8560,
       "title": "The start-up note reports checks that list a Spelling's words as unknown to the program, though tablesFit has compared them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87705,6 +87705,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8555; also Date.of 2026 2 30.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8566,
+      "title": "A function whose only purpose is to widen a row gets a hint that the ability is declared but never performed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
