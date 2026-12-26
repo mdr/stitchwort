@@ -1,5 +1,5 @@
 {
-  "next": 8641,
+  "next": 8642,
   "tickets": [
     {
       "id": 47,
@@ -88775,7 +88775,7 @@
     {
       "id": 8623,
       "title": "@[json.names] for a whole type and @[json.other] for unknown words",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88783,7 +88783,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4244 and D4242, provisional yes. docs/proposals/json-mapping.md §3.2 (b) and (c). After SW-8607. About 75 min together.",
+      "body": "D4244 and D4242, provisional yes. docs/proposals/json-mapping.md §3.2 (b) and (c). After SW-8607. About 75 min together.\n\nDone on lane/SW-8623 (d42b0670f1 json.names, 8f9d4b6d2c json.other, 03634932b2 and e190a1c8d3 hashes), in batch-74, read by the orchestrator. GitHub's Reason 14 lines to 8, Stripe's Status 18 to 10, no json.name on any field of either. New shape SOpenWords; 1,009 std hashes move (Described, Json, Http and users); the prelude snapshot is left for the batch. userIDs becomes user_i_ds: such a name wants a json.name. Model result: Opus, worked, 55 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88791,7 +88791,7 @@
     {
       "id": 8624,
       "title": "@[json.as VALUE] at a field, Json.seconds and Json.millis, and @[json.either]",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89056,6 +89056,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8584's lane, which compared term sizes instead.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8641,
+      "title": "dev/examples-mentioning with no argument runs tests for the word TEXT; an unknown name in EXAMPLES refuses the whole run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8623's lane. A way to list the examples that use a std namespace would help std lanes.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
