@@ -33,6 +33,16 @@ pub(crate) fn unify_solving_arguments_at(
     unify_at(g, level, a, b, at)
 }
 
+/// What [`unify_by_unknown_arguments`] finds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ByUnknown {
+    Same,
+    /// [`unify_solving_arguments`] finds the two different.
+    Different,
+    /// It isn't for these two to say.
+    Unasked,
+}
+
 /// Whether `a` and `b`, two calls of the same definition, are equal by
 /// their arguments, solving only unknowns that stand for whole arguments
 /// of either call (`?doc`, perhaps applied to the variables in scope), at
@@ -52,15 +62,15 @@ pub(crate) fn unify_by_unknown_arguments(
     a: &Value,
     b: &Value,
     at: &'static std::panic::Location<'static>,
-) -> Result<bool> {
+) -> Result<ByUnknown> {
     let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (a, b) else {
-        return Ok(false);
+        return Ok(ByUnknown::Unasked);
     };
     if i1 != i2 {
-        return Ok(false);
+        return Ok(ByUnknown::Unasked);
     }
     if s1.len() != s2.len() {
-        return Ok(false);
+        return Ok(ByUnknown::Unasked);
     }
     let unknown = |arg: &Value| -> Result<Option<usize>> {
         Ok(match force_solved(g, arg.clone())? {
@@ -147,7 +157,7 @@ pub(crate) fn unify_by_unknown_arguments(
     // a known function to its variables (`x y => SameNat x y`) is that
     // function, and counts as a known argument too.
     if !against_known || (against_lambda && !data_against_known) {
-        return Ok(false);
+        return Ok(ByUnknown::Unasked);
     }
     let trail = g.store.meta_trail.borrow().len();
     let same = unify_solving_arguments_at(g, level, a, b, at)?;
@@ -155,10 +165,14 @@ pub(crate) fn unify_by_unknown_arguments(
         .iter()
         .all(|(m, _)| whole.contains(m));
     if same && only_whole {
-        return Ok(true);
+        return Ok(ByUnknown::Same);
     }
     undo_since(g, trail);
-    Ok(false)
+    Ok(if same {
+        ByUnknown::Unasked
+    } else {
+        ByUnknown::Different
+    })
 }
 
 /// Whether `value`, with `level` variables in scope, is a lambda that

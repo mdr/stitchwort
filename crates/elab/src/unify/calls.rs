@@ -18,6 +18,9 @@ pub(crate) struct CallMemo {
     late: ShapeMemo<CallKey>,
     aside: HashMap<ShapeKey<CallKey>, Vec<Rc<[Aside]>>>,
     sums: (Effects, nat_add::Unread),
+    /// The pairs found equal with nothing solved ("Pairs found equal" in
+    /// `run.rs`): those met outside a comparison of arguments, and inside.
+    equal: [ShapeMemo<CallKey>; 2],
 }
 
 /// A pair put aside ([`Task::Later`]): its level and two sides.
@@ -31,15 +34,14 @@ pub(super) type OpenCalls = (ShapeKey<CallKey>, Value, Value);
 /// aside when it was compared ([`Effects`]).
 pub(super) type CallKey = (usize, DefId, Effects);
 
-/// What a comparison has done so far, as far as a later one can tell: the
-/// `meta_epoch`, the length of the trail, and how many row constraints
-/// [`unify_postponing`] has put aside.
-pub(super) type Effects = (u64, usize, usize);
+/// What a comparison has done so far, as far as a later one can tell: what
+/// is solved ([`MetaStore::solved_state`](crate::state::MetaStore::solved_state)),
+/// and how many row constraints [`unify_postponing`] has put aside.
+pub(super) type Effects = ((u64, u64), usize);
 
 pub(super) fn effects(g: &Unifier<'_>) -> Effects {
     (
-        g.store.meta_epoch.get(),
-        g.store.meta_trail.borrow().len(),
+        g.store.solved_state(),
         g.attempt.postponed.borrow().as_ref().map_or(0, Vec::len),
     )
 }
@@ -100,6 +102,53 @@ pub(super) fn known_different(
         Some(memo) => memo.calls.contains(&g.ev, at, a, b),
         None => Ok(false),
     }
+}
+
+/// Whether `a` against `b`, filed at `at`, are alike or were found equal
+/// ([`CallMemo`]'s `equal`).
+pub(super) fn known_equal(
+    g: &Unifier<'_>,
+    at: &ShapeKey<CallKey>,
+    a: &Value,
+    b: &Value,
+) -> Result<bool> {
+    if at.1 == at.2 && stitchwort_core::value::same_value(a, b) {
+        return Ok(true);
+    }
+    if without_eta() {
+        return Ok(false);
+    }
+    match g.attempt.call_memo.borrow().as_ref() {
+        Some(memo) => memo.equal[in_arguments(g)].contains(&g.ev, at, a, b),
+        None => Ok(false),
+    }
+}
+
+/// Records `a` against `b`, filed at `at` when their comparison began, as
+/// equal, now that it has ended without failing and `work` is what is left:
+/// if it solved nothing and put no part aside.
+pub(super) fn record_equal(
+    g: &Unifier<'_>,
+    at: ShapeKey<CallKey>,
+    (a, b): (&Value, &Value),
+    work: &[Task],
+) {
+    let waits = |task: &Task| match task {
+        Task::Later(.., under) => under.iter().any(|(other, _, _)| *other == at),
+        _ => false,
+    };
+    if at.0.2 != effects(g) || without_eta() || work.iter().any(waits) {
+        return;
+    }
+    if let Some(memo) = g.attempt.call_memo.borrow_mut().as_mut() {
+        memo.equal[in_arguments(g)].insert(at, a, b);
+    }
+}
+
+/// Which of [`CallMemo`]'s `equal` a pair met now belongs to: a few rules
+/// differ inside a comparison of arguments.
+fn in_arguments(g: &Unifier<'_>) -> usize {
+    usize::from(g.attempt.argument_checks.get() > 0)
 }
 
 /// The parts `a` against `b`, filed at `at`, had put aside when it failed

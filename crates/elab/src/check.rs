@@ -8,7 +8,7 @@ use stitchwort_core::ProofMark;
 use crate::goals::StepForm;
 use crate::kernel;
 use crate::state::AppExpected;
-use crate::state::HolesRetry;
+use crate::state::{HolesRetry, LambdaWaits};
 use stitchwort_core::budget::{Phase, ResourceError, step_phases};
 use stitchwort_core::chars::{self as compact, Chars};
 use stitchwort_core::partial::Primitive;
@@ -21,7 +21,7 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
-use crate::unify::unify;
+use crate::unify::{ByUnknown, unify};
 use crate::{Elaborator, Global, effects, records, scope};
 
 pub type Result<T> = std::result::Result<T, Diagnostic>;

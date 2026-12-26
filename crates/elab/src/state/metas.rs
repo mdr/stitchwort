@@ -114,6 +114,14 @@ pub struct MetaStore {
     /// how the elaborator undoes a failed attempt (`undo.rs`). Cleared
     /// with `metas`.
     pub meta_trail: RefCell<Vec<(usize, Option<Value>)>>,
+    /// For each entry of `meta_trail`, a number no other entry ever has.
+    /// Longer than the trail after an undo: only as many as the trail has
+    /// now mean anything ([`MetaStore::solved_state`]).
+    trail_stamps: RefCell<Vec<u64>>,
+    stamps_given: Cell<u64>,
+    /// How many of `meta_epoch`'s counts were only an undo to an earlier
+    /// length of the trail ([`MetaStore::undone_to_trail`]).
+    trail_undos: Cell<u64>,
     /// Metavariables standing for a lifted `match` whose helper isn't made
     /// yet (docs/proposals/syntax-conveniences.md §4.10): unification never
     /// solves them, so each is equal only to itself. The elaborator solves
@@ -180,6 +188,9 @@ impl Default for MetaStore {
         MetaStore {
             metas: Default::default(),
             meta_trail: Default::default(),
+            trail_stamps: Default::default(),
+            stamps_given: Cell::new(0),
+            trail_undos: Cell::new(0),
             frozen_metas: Default::default(),
             subject_log: Default::default(),
             field_log: Default::default(),
@@ -389,7 +400,33 @@ impl MetaStore {
         if old.is_some() {
             self.closed_solutions.borrow_mut().clear();
         }
-        self.meta_trail.borrow_mut().push((m, old));
+        self.note_on_trail(m, old);
+    }
+
+    fn note_on_trail(&self, m: usize, old: Option<Value>) {
+        let mut trail = self.meta_trail.borrow_mut();
+        let mut stamps = self.trail_stamps.borrow_mut();
+        self.stamps_given.set(self.stamps_given.get() + 1);
+        stamps.truncate(trail.len());
+        stamps.push(self.stamps_given.get());
+        trail.push((m, old));
+    }
+
+    /// Records that the solutions made since some length of the trail have
+    /// been taken back, and nothing else ([`MetaStore::metas_taken_back`]).
+    pub(crate) fn undone_to_trail(&self) {
+        self.metas_taken_back();
+        self.trail_undos.set(self.trail_undos.get() + 1);
+    }
+
+    /// What is solved now: two equal answers, whatever was solved and taken
+    /// back between them, mean the same solutions, and the same bodies in
+    /// use.
+    pub(crate) fn solved_state(&self) -> (u64, u64) {
+        let len = self.meta_trail.borrow().len();
+        let last = len.checked_sub(1).map(|i| self.trail_stamps.borrow()[i]);
+        let other = self.meta_epoch.get() - self.trail_undos.get();
+        (other, last.unwrap_or(0))
     }
 
     /// `m`'s solution as zonking read it back, if it was found to mention
@@ -413,7 +450,7 @@ impl MetaStore {
     pub fn take_back(&self, ms: &[usize]) {
         for &m in ms {
             let old = self.metas.borrow_mut()[m].solution.take();
-            self.meta_trail.borrow_mut().push((m, old));
+            self.note_on_trail(m, old);
         }
         self.metas_taken_back();
     }
@@ -491,6 +528,10 @@ impl MetaStore {
             // (`Queue::restore`, which `Attempt::restore` calls next).
             mirrors: _,
             meta_epoch: _,
+            // Told by the trail's length.
+            trail_stamps: _,
+            stamps_given: _,
+            trail_undos: _,
             label_subscripts: _,
         } = self;
         let mut metas = metas.borrow_mut();
@@ -559,6 +600,9 @@ impl MetaStore {
             print_labels,
             // Bumped: no kept unfolding is trusted after.
             meta_epoch: _,
+            trail_stamps: _,
+            stamps_given: _,
+            trail_undos: _,
             label_subscripts: _,
         } = self;
         self.metas_taken_back();

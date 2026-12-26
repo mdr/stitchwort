@@ -662,7 +662,8 @@ fn unify_thunk(cx: &mut Ctx, thunk: &Value, call: &Value) -> Result<bool> {
     // fuel `Succ m.left`) unfolds where the lemma's call, stuck on its
     // unknowns, doesn't: then the arguments say what the unknowns are.
     Ok(crate::undo::unify(cx, &body, call)?
-        || crate::undo::unify_by_unknown_arguments(cx, &body, call)?)
+        || crate::undo::unify_by_unknown_arguments(cx, &body, call)?
+            == crate::unify::ByUnknown::Same)
 }
 
 /// The name of the variable `v` is, also eta-expanded (`x => holds x`).

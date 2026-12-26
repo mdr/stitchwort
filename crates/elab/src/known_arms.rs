@@ -64,7 +64,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
 use crate::check::Ctx;
-use crate::state::{Decl, HolesRetry};
+use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
 /// reading back what it was asked usually takes.
@@ -660,7 +660,7 @@ fn around(cx: &Ctx) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 struct Modes {
     counts: [usize; 14],
-    switches: [bool; 17],
+    switches: [bool; 18],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -690,6 +690,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         holds_put_off,
         checked_again,
         in_place_trial,
+        lambda_waits,
         proof_depth,
         bare_rows_pure,
         late_literals,
@@ -829,6 +830,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             variable_propagation.get(),
             settle_propositions.get(),
             holds_put_off.get(),
+            matches!(lambda_waits.get(), LambdaWaits::Allowed | LambdaWaits::Used),
             checked_again.get(),
             bare_rows_pure.get(),
             settling.get(),

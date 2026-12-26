@@ -54,6 +54,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 use crate::Ctx;
 use crate::check::{Mark, Result};
 use crate::state::AttemptMark;
+use crate::unify::ByUnknown;
 
 /// The inference state at some point, to return to with [`Snapshot::restore`]:
 /// the [`Attempt`](crate::state::Attempt)'s mark, and what is still outside
@@ -270,15 +271,14 @@ pub(crate) fn unify_abstracting(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bo
 
 /// [`crate::unify::unify_by_unknown_arguments`], undoing what it solved if it fails.
 #[track_caller]
-pub(crate) fn unify_by_unknown_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
+pub(crate) fn unify_by_unknown_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<ByUnknown> {
     let at = std::panic::Location::caller();
-    Ok(transaction(cx, |cx| {
-        Ok(
-            crate::unify::unify_by_unknown_arguments(&cx.u_typed(), cx.level(), a, b, at)?
-                .then_some(()),
-        )
-    })?
-    .is_some())
+    let mut found = ByUnknown::Unasked;
+    transaction(cx, |cx| {
+        found = crate::unify::unify_by_unknown_arguments(&cx.u_typed(), cx.level(), a, b, at)?;
+        Ok((found == ByUnknown::Same).then_some(()))
+    })?;
+    Ok(found)
 }
 
 #[cfg(test)]

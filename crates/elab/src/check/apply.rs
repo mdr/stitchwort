@@ -833,6 +833,13 @@ fn lambda_tried<'a>(
     match checked {
         Ok(value) => at.applied(cx, value),
         Err(e) if crate::undo::fatal(&e) => Err(e),
+        // Inside a lambda tried in place itself, that one is checked again
+        // with more known: held here too, each is checked twice at every
+        // level (`waiting_for_the_outermost`).
+        Err(e) if cx.e.decl.holds_put_off.get() && LambdaWaits::put_off(cx) => {
+            cx.e.decl.holes_retry_skipped.set(true);
+            Err(e)
+        }
         Err(e) => {
             snapshot.restore(cx);
             let failed = crate::retries::enabled().then(|| e.clone());

@@ -252,6 +252,15 @@ pub(crate) fn note_kept(outcome: Outcome) {
 }
 
 impl Written {
+    /// Whether a scrutinee was found in the goal, not only in a hypothesis:
+    /// the generalised goal, in a context of `base` variables, mentions a
+    /// scrutinee's.
+    pub(super) fn in_goal(&self, base: usize) -> bool {
+        free_levels(&self.goal, base + self.found.len())
+            .iter()
+            .any(|&l| l >= base)
+    }
+
     /// Counts this, which the caller kept, as a use of the partial unfold or
     /// of the late search, so that the `match` is made again without that
     /// should it fail.

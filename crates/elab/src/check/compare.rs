@@ -386,8 +386,50 @@ pub(super) fn fallback_inferred(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    if cx.e.decl.lambda_waits.get() == LambdaWaits::Unasked {
+        return waiting_for_the_outermost(cx, expr, expected, named);
+    }
     let (term, found) = infer_expecting(cx, expr, expected, named, false)?;
     inferred_against(cx, expr, (term, found), expected, named)
+}
+
+/// [`fallback_inferred`] of an application in no other: a lambda in it that
+/// fails where it is, inside another that is tried so, fails that one, which
+/// is checked again after its own application's expected type. Held at every
+/// level instead, `n` nested lambdas are checked 2^n times: a handler's proof
+/// by one law for each of its seven steps took 1,579 million steps (SW-8584).
+///
+/// An outer lambda whose trial succeeded by holding an inner one can have
+/// told its application something, so if this fails after a lambda was put
+/// off, the application is elaborated once more, holding at every level.
+/// That second outcome stands. One more try however many are nested.
+#[inline(never)]
+fn waiting_for_the_outermost(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Term> {
+    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
+    cx.e.decl.lambda_waits.set(LambdaWaits::Allowed);
+    let first = fallback_inferred(cx, expr, expected, named);
+    let used = cx.e.decl.lambda_waits.replace(LambdaWaits::Unasked) == LambdaWaits::Used;
+    let failed = match first {
+        Err(e) if used && !crate::undo::fatal(&e) => e,
+        first => return first,
+    };
+    snapshot.restore(cx);
+    let _noted = crate::progress::retrying(cx.e, &failed);
+    let fired = crate::retries::fire(
+        crate::retries::Site::LambdasHeld,
+        Some(expr.span()),
+        &failed,
+    );
+    cx.e.decl.lambda_waits.set(LambdaWaits::Never);
+    let again = fallback_inferred(cx, expr, expected, named);
+    cx.e.decl.lambda_waits.set(LambdaWaits::Unasked);
+    fired.outcome(&again);
+    again
 }
 
 /// [`fallback_inferred`] once `expr` is inferred as `term` of type `found`:
@@ -1036,7 +1078,7 @@ pub(super) fn compare_as_is(
         return Ok(term);
     }
     if let Some(named) = named
-        && crate::undo::unify_by_unknown_arguments(cx, found, named)?
+        && crate::undo::unify_by_unknown_arguments(cx, found, named)? == ByUnknown::Same
     {
         return Ok(term);
     }
@@ -2131,11 +2173,18 @@ pub(super) fn propagation_plan<'a>(
     // where a `match` inside it can't refine what mentions `?p`, and `?p`
     // is left unsolved (SW-6253).
     let plain = crate::undo::unify(cx, &written, expected)?;
-    let by_named = !plain
-        && (as_named(cx, &written, expected, named)?
-            || crate::undo::unify_by_unknown_arguments(cx, &written, named)?);
+    let as_written = !plain && as_named(cx, &written, expected, named)?;
+    let by_unknown = if plain || as_written {
+        ByUnknown::Unasked
+    } else {
+        crate::undo::unify_by_unknown_arguments(cx, &written, named)?
+    };
+    let by_named = as_written || by_unknown == ByUnknown::Same;
     let plain = plain || by_named;
+    // Calls that differ by their arguments and once unfolded differ from what
+    // `named` unfolds to, which is `expected`.
     let by_arguments = !plain
+        && by_unknown != ByUnknown::Different
         && (by_holes || cx.e.decl.no_argument_propagation.get() == 0)
         && crate::undo::unify_solving_arguments(cx, &written, expected)?;
     let matched = plain || by_arguments;
