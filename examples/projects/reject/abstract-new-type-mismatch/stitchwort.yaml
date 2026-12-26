@@ -1,0 +1,2 @@
+# expect-error: E-TYPE-MISMATCH
+# Abstract `new` types: the notes name their functions, not what they hide.
