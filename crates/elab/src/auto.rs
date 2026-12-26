@@ -2234,19 +2234,47 @@ const FACT_LEMMAS: &[(&str, usize)] = &[("Std.Nat.nonzeroOfSuccLe", 2), ("Std.Na
 /// `d ≠ 0` from a fact `Succ k ≤ d` (`0 < d`, `1 ≤ d`, `2 ≤ d`, …) or from
 /// `Nat.toInt d ≠ 0`'s `d ≠ 0`, or, in a module that loads `arithmetic`'s library,
 /// an arithmetic goal `arithmetic` proves from them within a small budget
-/// (`cut_short` is set where it gave up at that).
+/// (`cut_short` is set where it gave up at that), with what a membership says
+/// about sizes ([`crate::size_measure`]) if it can't without.
 fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option<Term>> {
     if let Some(proof) = attempt(cx, |cx| nonzero_from_positive(cx, goal))? {
         return Ok(Some(proof));
     }
-    if let Some(proof) = size_from_member(cx, goal)? {
+    let members = list_members(cx)?;
+    if let Some(proof) = size_from_member(cx, goal, &members)? {
         return Ok(Some(proof));
     }
-    if cx.e.arithmetic_for_auto() {
-        return crate::omega::prove_for_auto(cx, goal, cx.span, cut_short);
+    if !cx.e.arithmetic_for_auto() {
+        return Ok(None);
     }
-    Ok(None)
+    if let Some(proof) = crate::omega::prove_for_auto(cx, goal, cx.span, Vec::new(), cut_short)? {
+        return Ok(Some(proof));
+    }
+    if members.is_empty() {
+        return Ok(None);
+    }
+    // Within limits of its own, so that this try never makes a goal that
+    // isn't proved one that ran out of resources, which stops what asked.
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let tried = crate::omega::within_try(cx, crate::omega::try_limits(SIZES_TRY), |cx| {
+        let mut sizes = Vec::new();
+        for (t, proof, ty) in &members {
+            sizes.extend(crate::size_measure::facts(cx, *t, proof, ty)?);
+        }
+        if sizes.is_empty() {
+            return Ok(None);
+        }
+        crate::omega::prove_for_auto(cx, goal, cx.span, sizes, cut_short)
+    });
+    tried.unwrap_or_else(|| {
+        snapshot.restore(cx);
+        Ok(None)
+    })
 }
+
+/// The steps that a goal's second try may take, with the sizes of the members
+/// of lists among the facts.
+const SIZES_TRY: u64 = 500_000;
 
 /// A proof of `goal` from a lemma in [`FACT_LEMMAS`] and the hypotheses in
 /// scope.
@@ -3131,36 +3159,17 @@ fn premises_filled(
 /// record in scope, such as an `attach`ed element's `isIn`. It's what a
 /// recursive call on an element of a list in a node needs under `decreasing
 /// T.size x`. The proof is `T.%C%i%sizeMem` (generated for each field `i` of
-/// `C` that's a `List T`), its arguments found by unification.
-fn size_from_member(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
-    // A membership is a glued call of `List.Mem` (a hypothesis written `h:
-    // List.Mem y xs` or `y ∈ xs`) or of `List.Any`, what that unfolds to
-    // (the type of a field like `attach`'s `isIn`, stored computed). Either
-    // way its first argument is the element type.
-    let mut mems = Vec::new();
-    for name in ["Std.List.Mem", "Std.List.Any"] {
-        if let Some((Global::Def(id), _)) = cx.e.named(name) {
-            mems.push(*id);
-        }
-    }
-    if mems.is_empty() {
-        return Ok(None);
-    }
-    for (proof, ty) in membership_facts(cx, &mems)? {
-        let Value::Call(_, spine, _) = &ty else {
-            continue;
-        };
-        if stitchwort_core::value::is_call_field(spine) {
-            continue;
-        }
-        let args = stitchwort_core::value::call_args(spine);
-        let Some((elem, _)) = args.first() else {
-            continue;
-        };
-        let Value::Data(t, _) = force(&cx.g(), elem.clone())? else {
-            continue;
-        };
-        for (_, _, lemma) in size_lemmas(cx.e, t) {
+/// `C` that's a `List T`), its arguments found by unification. Where a
+/// pattern has taken more of the measure apart, or the list is inside
+/// something else, the list's own lemma is a fact for `arithmetic` instead
+/// ([`crate::size_measure`]).
+fn size_from_member(
+    cx: &mut Ctx,
+    goal: &Value,
+    members: &[(DataId, Term, Value)],
+) -> Result<Option<Term>> {
+    for (t, proof, ty) in members {
+        for (_, _, lemma) in size_lemmas(cx.e, *t) {
             let found = attempt(cx, |cx| {
                 let g = cx.g();
                 let mut term = Term::Def(lemma);
@@ -3175,10 +3184,10 @@ fn size_from_member(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
                         force(&g, cod.apply(&g, cx.fresh_var(&dom))?)?,
                         Value::Pi(..)
                     ) {
-                        if !cx.unify(&dom, &ty)? {
+                        if !cx.unify(&dom, ty)? {
                             return Ok(None);
                         }
-                        let conclusion = cod.apply(&g, cx.eval(&proof)?)?;
+                        let conclusion = cod.apply(&g, cx.eval(proof)?)?;
                         if !cx.unify(&conclusion, goal)? {
                             return Ok(None);
                         }
@@ -3204,6 +3213,42 @@ fn size_from_member(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         }
     }
     Ok(None)
+}
+
+/// The proofs in scope that a value is in a list, with their types and the
+/// type of the list's elements, where that is one the program declares.
+fn list_members(cx: &mut Ctx) -> Result<Vec<(DataId, Term, Value)>> {
+    // A membership is a glued call of `List.Mem` (a hypothesis written `h:
+    // List.Mem y xs` or `y ∈ xs`) or of `List.Any`, what that unfolds to
+    // (the type of a field like `attach`'s `isIn`, stored computed). Either
+    // way its first argument is the element type.
+    let mut mems = Vec::new();
+    for name in ["Std.List.Mem", "Std.List.Any"] {
+        if let Some((Global::Def(id), _)) = cx.e.named(name) {
+            mems.push(*id);
+        }
+    }
+    if mems.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut members = Vec::new();
+    for (proof, ty) in membership_facts(cx, &mems)? {
+        let Value::Call(_, spine, _) = &ty else {
+            continue;
+        };
+        if stitchwort_core::value::is_call_field(spine) {
+            continue;
+        }
+        let args = stitchwort_core::value::call_args(spine);
+        let Some((elem, _)) = args.first() else {
+            continue;
+        };
+        let Value::Data(t, _) = force(&cx.g(), elem.clone())? else {
+            continue;
+        };
+        members.push((t, proof, ty));
+    }
+    Ok(members)
 }
 
 /// The memberships in scope, as proofs with their types: hypotheses `List.Mem
