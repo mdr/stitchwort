@@ -1,5 +1,5 @@
 {
-  "next": 8671,
+  "next": 8673,
   "tickets": [
     {
       "id": 47,
@@ -88551,7 +88551,7 @@
     {
       "id": 8603,
       "title": "In the library: the routes proved once for any rule (everyRequest), and Http.Route.onKeeps that knows what the path read (onKeepsRead); chapter 15 from the start in that form",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88559,7 +88559,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 8. Both are in the trial's app.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 8. Both are in the trial's app.\n\nDone on lane/SW-8603 (6db0e6d046), read by the orchestrator; for batch 78. Http.Routes.everyHandler: a rule for every request from one proof for all refusals and one line for each route (Route.handles, handlesRead, fixedHandles); onKeepsRead tells the handler's proof what the path read. A second rule about the workshop costs 5 lines, not a copy of 17, and chapter 15 has it. Model result: Opus, worked, 45 min (est. 80), with SW-8636 and SW-8639.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89130,7 +89130,7 @@
     {
       "id": 8636,
       "title": "Move Nat.toTextNot and Http.Hole.natIsSegment from EndpointLaws.sw to beside Nat.toText and Hole.natReadShow",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89138,7 +89138,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "General lemmas proved in SW-8628.",
+      "body": "General lemmas proved in SW-8628.\n\nDone on lane/SW-8603 (6df343cf6d), for batch 78.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89185,7 +89185,7 @@
     {
       "id": 8639,
       "title": "The law that a printed response is read back by Http.readResponse",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89193,7 +89193,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Tested in SW-8625, not proved.",
+      "body": "Tested in SW-8625, not proved.\n\nDone on lane/SW-8603 (ba851d1ee0), for batch 78: Http.Response.readBack, for every response, method and limits that Http.Response.ReadsBack holds of; received says what arrives.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89469,7 +89469,7 @@
     {
       "id": 8655,
       "title": "Http.Problem.isOutage: one library function for 'try again later' (NotSent, NoAnswer, a 5xx or 429), which each service writes in nine lines now",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89677,7 +89677,7 @@
     {
       "id": 8668,
       "title": "Sql.transaction in a worker, which has no caller to refuse: it needs Throw ApiError today",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89718,6 +89718,38 @@
       ],
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 10. Small things there too: import Std (arithmetic) doesn't say it is a keyword; Failed in two enumerations is ambiguous when only one is imported by name; List has no distinct; no Http.Status.paymentRequired.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8671,
+      "title": "check --std panics on a library file with unresolved names: 'an item outlived its placeholder (invariant 1)', crates/elab/src/queue.rs:393",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8639's lane, five times of five on Http/ResponseLaws.sw while some of its names were unresolved. Reproducer: scratchpad keep-8603/sw8639-panic.sw in place of that file (lane/SW-8603), then check --std. Not made smaller. A panic hides the real E-UNKNOWN-NAME.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8672,
+      "title": "shownOnlyReads in the guide's signing-in.sw takes 30M steps, and its read-back stops at 2,000,001",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
