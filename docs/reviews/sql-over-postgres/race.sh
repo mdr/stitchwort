@@ -11,7 +11,8 @@
 # is kept, and the last line says where. The exit status is 0 when every round's
 # answers and rows are those of some order of its transactions on the
 # model, none is a failure, and PostgreSQL did refuse transactions in both
-# ways a race can end: a run without those has tested nothing.
+# ways a race can end, and saved each kind of operation: a run without
+# those has tested nothing.
 set -u
 stitchwort=$1
 seed=${2:-1}

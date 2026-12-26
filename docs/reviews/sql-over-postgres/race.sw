@@ -137,6 +137,21 @@ def Op.body (op: Op): {Sql House, Fail} Text := match op with
     let first := written (Places.table.set [Sql.to .code (Some code)] .id (Sql.is id))
     "${first}, then ${written (Places.table.insert place)}"
 
+def Op.kind (op: Op): Text := match op with
+  | AddPlace _ => "add a place"
+  | ChangePlace _ => "change a place"
+  | RemovePlace _ => "remove a place"
+  | SetCode _ _ => "set a code"
+  | SetHall _ _ => "set a hall"
+  | SetHallAndSeat _ _ _ => "set a hall and a seat"
+  | AddNote _ _ _ => "add a note"
+  | SetLabel _ _ => "set a label"
+  | SetShelf _ _ => "set a shelf"
+  | CountUp _ => "count up"
+  | TakeEmptyHall _ => "take an empty hall"
+  | NextHall _ _ => "move to the next hall"
+  | CodeThenPlace _ _ _ => "set a code, then add a place"
+
 --| Whether the operation is right only as one transaction.
 def Op.needsOne (op: Op): Bool := match op with
   | CountUp _ | TakeEmptyHall _ | NextHall _ _ | CodeThenPlace _ _ _ => True
@@ -404,6 +419,41 @@ def found (connection: Postgres.Connection) (round: Nat):
       | _ => None))
   (house, answers, d)
 
+--| What became of the operations of one kind, by their answers.
+type Fate = {
+  kind: Text,
+  made: Nat := 0,
+  saved: Nat := 0, -- its write, or both of its two
+  taken: Nat := 0, -- one of them
+  other: Nat := 0 -- busy, failed, or wrote nothing for what it read
+}
+
+def Fate.count (fate: Fate) (answer: Text): Fate :=
+  let made := fate.made + 1
+  if answer.contains "taken" then { fate | made, taken = fate.taken + 1 }
+  else if answer.contains "saved" then { fate | made, saved = fate.saved + 1 }
+  else { fate | made, other = fate.other + 1 }
+
+--| A line for each kind of operation, one that the seed never made too.
+def fates: List Fate :=
+  let place: Place := { id = 0, hall = 0, seat = 0, code = None }
+  [
+    AddPlace place,
+    ChangePlace place,
+    RemovePlace 0,
+    SetCode 0 None,
+    SetHall 0 0,
+    SetHallAndSeat 0 0 0,
+    AddNote 0 0 0,
+    SetLabel 0 0,
+    SetShelf 0 0,
+    CountUp 0,
+    TakeEmptyHall place,
+    NextHall 0 0,
+    CodeThenPlace 0 0 place
+  ].map
+    (op => { kind = op.kind })
+
 --| What the rounds came to. The first five that are wrong are printed.
 type Tally = {
   saved: Nat := 0,
@@ -411,7 +461,8 @@ type Tally = {
   busy: Nat := 0,
   failed: Nat := 0,
   unexplained: Nat := 0,
-  shown: Nat := 0
+  shown: Nat := 0,
+  fates: List Fate := fates
 }
 
 def judge (port seed rounds: Nat): {Net, Clock, Entropy, Fail, IO} ExitStatus :=
@@ -439,12 +490,20 @@ def judge (port seed rounds: Nat): {Net, Clock, Entropy, Fail, IO} ExitStatus :=
         busy = tally.busy + count "busy",
         failed = tally.failed + failed,
         unexplained = tally.unexplained + (if fits then 0 else 1),
-        shown = tally.shown + (if failed == 0 ∧ fits then 0 else 1)
+        shown = tally.shown + (if failed == 0 ∧ fits then 0 else 1),
+        fates = (round.sessions.zip answers |> .flatMap ((steps, lines) => steps.zip lines)).foldLeft tally.fates
+          (fates (step, answer) => fates.map (fate => if fate.kind == step.op.kind then fate.count answer else fate))
       }
     ))
   IO.print
     "seed ${seed}: ${rounds} rounds; ${tally.saved} writes saved, ${tally.taken} taken, ${tally.busy} busy, ${tally.failed} failed; ${tally.unexplained} rounds no order gives"
-  if tally.failed + tally.unexplained == 0 then ExitStatus.success else ExitStatus.failure
+  let cell := (number: Nat) => number.toText.padLeft 7 ' '
+  IO.print "${"operation".padRight 30 ' '}   made  saved  taken  other"
+  tally.fates.forEach (fate =>
+    IO.print "${fate.kind.padRight 30 ' '}${cell fate.made}${cell fate.saved}${cell fate.taken}${cell fate.other}")
+  let starved := tally.fates.filter (.saved == 0)
+  if !starved.isEmpty then IO.print "never saved, so this run doesn't test it: ${(starved.map .kind).joinWith "; "}"
+  if tally.failed + tally.unexplained == 0 ∧ starved.isEmpty then ExitStatus.success else ExitStatus.failure
 
 def main (): {IO} ExitStatus :=
   let ended := Net.real (() =>

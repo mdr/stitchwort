@@ -116,8 +116,13 @@ theorem Sql.Write.thenAddSaved ∀ (write: Sql.Write db) (add: Sql.Add db) (stat
     (key: Nat) (allowed: (write.thenAdd add).Allows state (Ok (key, after))):
     ∃ (middle: db) => write.apply state = Ok middle ∧ add.Allows middle (Ok (key, after)) :=
   let fresh: (write.thenAdd add).fresh state key = True := allowed.left
-  let saved: (write.apply state).flatMap (add.apply key) = Ok after := allowed.right
-  match did: write.apply state with | Ok middle => Witness middle (Both byComputing (Both fresh saved))
+  let saved: (write.thenAdd add).apply key state = Ok after := allowed.right
+  match one: write.refused with
+    | None =>
+      match other: add.refused with
+        | None =>
+          match did: write.apply state with
+            | Ok middle => Witness middle (Both byComputing (Both fresh saved))
 
 --| The state after a saved add is `does` of the number and the state
 --| before: the first step of a proof about one, as

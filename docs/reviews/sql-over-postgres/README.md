@@ -97,6 +97,11 @@ while three others fill one hall after another; with rounds of one or two
 rivals it went unseen in 2,000. No run ended `busy`, so the end of the ten
 tries is not tested here.
 
+Since SW-8540 the run also counts what became of each kind of operation, and
+fails when one was never saved (`race-output.txt`: the fewest are 5 of 30 places
+added to an empty hall and 5 of 40 codes set with a place added after). The other
+programs here do a fixed list of operations, and their outputs show each.
+
 ## A column of a few words (SW-8454)
 
 `words.sh STITCHWORT DATA` writes and reads a column whose type has a

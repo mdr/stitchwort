@@ -1,2 +1,256 @@
-agree_c, seed 1: 3564 comparisons, 0 differences, 0 known differences, 167 writes refused by an answer
-agree_icu, seed 1: 3564 comparisons, 0 differences, 0 known differences, 167 writes refused by an answer
+known difference: an add, then a tag that is taken, then one that can't be held: how it ended
+    insert into "notes" ("label", "weight", "about") values ($1, $2, $3) on conflict do nothing returning "id"
+    values [Some "early", Some "0", None]
+    insert into "tags" ("note", "word") values ($1, $2) on conflict do nothing returning "note"
+    values [Some "3", Some "third"]
+    model:  saved with a number no row has, or with some numbers refused: CheckFails "notes" "not_one_over"
+    server: refused: CantHold "tags" "word"
+agree_c, seed 1: 4056 comparisons, 0 differences, 1 known differences, 96 writes refused by an answer
+kind                                                         made   sent  saved   told  refused
+add a note                                                      8      8      6      6  taken 1, check fails 1
+add a note about a tag, which it points at                      8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
+add a note and its tag                                          8      7      4      4  can't hold 1, check fails 1, taken 1, can't hold (not sent) 1
+add a note and a tag of another                                 8      8      5      5  check fails 3
+insert a tag, then add a note about it                          8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
+names, name contains                                            9      9      -      8
+names, name starts with                                         9      9      -      9
+names, name contains, ignoring case,                            9      9      -      8
+names, name starts with, ignoring case,                         9      9      -      7
+names, name is, ignoring case,                                  9      9      -      8
+names, nick contains                                            9      9      -      7
+names, nick starts with                                         6      6      -      4
+names, nick contains, ignoring case,                            6      6      -      5
+names, nick starts with, ignoring case,                         6      6      -      6
+names, nick is, ignoring case,                                  6      6      -      5
+names, id is in                                                 6      6      -      6
+names, name is in                                               6      6      -      4
+names, nick is in                                               6      6      -      5
+names, met is in                                                6      6      -      5
+names, days with one of these counts                            6      6      -      5
+names, joined to some calls                                     6      6      -      4
+names, left-joined to some calls                                6      6      -      6
+house, set places                                             107    107     98     77  taken 9
+house, insert a place                                          27     27     23     23  taken 4
+house, set booths                                              54     54     47     37  taken 7
+house, change a place                                          27     27     25     21  taken 2
+house, insert a booth                                          27     27     24     24  taken 3
+house, change a booth                                          27     27     25     18  taken 2
+house, insert a shift                                          27     27     25     25  taken 2
+house, change a shift                                          26     21     21     13  check fails (not sent) 5
+house, change a shift that must be there                       26     20     14     13  no such row 6, check fails (not sent) 6
+house, set shifts                                              26     26     25     13  check fails 1
+house, set shifts, one at least                                26     26     15     15  no such row 10, check fails 1
+where                                                           3      3      -      3
+where twice                                                     3      3      -      2
+sorted                                                          3      3      -      3
+sorted, every row                                               3      3      -      3
+ordered                                                         3      3      -      3
+join                                                            3      3      -      3
+left join                                                       3      3      -      3
+left join, by the null side                                     3      3      -      2
+loads, counted                                                  3      3      -      3
+loads, count(*), bounded                                        3      3      -      3
+exists events                                                   3      3      -      3
+not exists events                                               3      3      -      2
+not exists courier                                              3      3      -      2
+events of some parcels                                          3      3      -      3
+count                                                           3      3      -      3
+sum                                                             3      3      -      2
+sum or zero                                                     3      3      -      3
+least                                                           3      3      -      3
+greatest of a column with nulls                                 3      3      -      2
+counted, a column with nulls                                    3      3      -      2
+by owner, count                                                 3      3      -      3
+by owner, sum, bounded                                          3      3      -      2
+by tracking, least                                              3      3      -      2
+by courier, count, nulls first                                  3      3      -      3
+by delivered, least                                             3      3      -      3
+by courier, by total, limited                                   3      3      -      2
+any                                                             3      3      -      3
+two values of each                                              3      3      -      3
+joined to itself on weight                                      3      3      -      3
+one value, sorted by others                                     3      3      -      3
+several totals by owner                                         3      3      -      2
+several totals by courier                                       3      3      -      2
+several totals by courier and whether delivered, in order       3      3      -      3
+several totals of all                                           3      3      -      3
+the first of each                                               3      3      -      2
+the first of each, then narrowed                                3      3      -      2
+the first of each, joined                                       3      3      -      2
+the first of each that has an event                             3      3      -      2
+the first of each, sorted                                       3      3      -      3
+the first of each, grouped                                      3      3      -      2
+insert a parcel                                                 6      5      5      5  can't hold (not sent) 1
+insert a parcel that points at a courier                        6      5      4      4  can't hold (not sent) 1, taken 1
+insert a courier                                                6      6      6      6
+insert an event, which points at a parcel                       6      6      5      5  taken 1
+set whether delivered                                           6      6      6      4
+set a weight                                                    6      5      5      4  can't hold (not sent) 1
+set a courier                                                   6      6      5      5  missing 1
+set a tracking                                                  6      6      4      4  taken 2
+set a key                                                       6      6      4      2  taken 2
+set an owner                                                    6      6      6      6
+set two columns                                                 6      6      5      4  taken 1
+set where there is a parcel                                     6      6      5      5  no such row 1
+change a parcel                                                 6      5      4      4  can't hold (not sent) 1, taken 1
+change a parcel that must be there                              6      5      5      5  can't hold (not sent) 1
+delete parcels                                                  6      6      4      4  still used 2
+delete parcels, one at least                                    6      6      5      5  still used 1
+delete couriers                                                 6      6      3      1  still used 3
+delete couriers, one at least                                   6      6      1      1  still used 3, no such row 2
+delete events                                                   6      6      6      5
+two writes in one transaction                                   6      6      5      5  taken 1
+visits, where                                                   9      9      -      4
+visits, sorted                                                  9      9      -      6
+visits, sorted, every row                                       6      6      -      4
+visits, by day, counted                                         6      6      -      4
+visits, by the moment it ended, counted                         6      6      -      4
+visits, one begins as another ends                              6      6      -      4
+visits, joined by day                                           6      6      -      3
+visits, the due ones, counted                                   6      6      -      3
+visits, two values of each                                      6      6      -      4
+visits, by the day it began, counted                            6      6      -      3
+visits, by the day it ended, the latest beginning               6      6      -      4
+visits, by day, the earliest end past a bound                   6      6      -      3
+visits, the earliest beginning                                  6      6      -      4
+visits, the latest end                                          6      6      -      4
+visits, the latest day due                                      6      6      -      4
+visits, the first day one ended on                              6      6      -      4
+visits, sorted by the day it ended                              6      6      -      3
+visits, the days it began and ended                             6      6      -      4
+visits, the days it began, sorted by the moment                 6      6      -      4
+visits, insert                                                 18     16     14     14  taken 2, can't hold (not sent) 2
+visits, change                                                 18     12     12      9  can't hold (not sent) 6
+visits, delete                                                 18     18     18     12
+visits, set the moment it began                                18     16     13      8  taken 3, can't hold (not sent) 2
+visits, set its day                                            18     15     15     10  can't hold (not sent) 3
+visits, set the moment it ended                                15     14     14      8  can't hold (not sent) 1
+visits, set the day it is due                                  15     15     15     10
+known difference: an add, then a tag that is taken, then one that can't be held: how it ended
+    insert into "notes" ("label", "weight", "about") values ($1, $2, $3) on conflict do nothing returning "id"
+    values [Some "early", Some "0", None]
+    insert into "tags" ("note", "word") values ($1, $2) on conflict do nothing returning "note"
+    values [Some "3", Some "third"]
+    model:  saved with a number no row has, or with some numbers refused: CheckFails "notes" "not_one_over"
+    server: refused: CantHold "tags" "word"
+agree_icu, seed 1: 4056 comparisons, 0 differences, 1 known differences, 96 writes refused by an answer
+kind                                                         made   sent  saved   told  refused
+add a note                                                      8      8      6      6  taken 1, check fails 1
+add a note about a tag, which it points at                      8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
+add a note and its tag                                          8      7      4      4  can't hold 1, check fails 1, taken 1, can't hold (not sent) 1
+add a note and a tag of another                                 8      8      5      5  check fails 3
+insert a tag, then add a note about it                          8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
+names, name contains                                            9      9      -      8
+names, name starts with                                         9      9      -      9
+names, name contains, ignoring case,                            9      9      -      8
+names, name starts with, ignoring case,                         9      9      -      7
+names, name is, ignoring case,                                  9      9      -      8
+names, nick contains                                            9      9      -      7
+names, nick starts with                                         6      6      -      4
+names, nick contains, ignoring case,                            6      6      -      5
+names, nick starts with, ignoring case,                         6      6      -      6
+names, nick is, ignoring case,                                  6      6      -      5
+names, id is in                                                 6      6      -      6
+names, name is in                                               6      6      -      4
+names, nick is in                                               6      6      -      5
+names, met is in                                                6      6      -      5
+names, days with one of these counts                            6      6      -      5
+names, joined to some calls                                     6      6      -      4
+names, left-joined to some calls                                6      6      -      6
+house, set places                                             107    107     98     77  taken 9
+house, insert a place                                          27     27     23     23  taken 4
+house, set booths                                              54     54     47     37  taken 7
+house, change a place                                          27     27     25     21  taken 2
+house, insert a booth                                          27     27     24     24  taken 3
+house, change a booth                                          27     27     25     18  taken 2
+house, insert a shift                                          27     27     25     25  taken 2
+house, change a shift                                          26     21     21     13  check fails (not sent) 5
+house, change a shift that must be there                       26     20     14     13  no such row 6, check fails (not sent) 6
+house, set shifts                                              26     26     25     13  check fails 1
+house, set shifts, one at least                                26     26     15     15  no such row 10, check fails 1
+where                                                           3      3      -      3
+where twice                                                     3      3      -      2
+sorted                                                          3      3      -      3
+sorted, every row                                               3      3      -      3
+ordered                                                         3      3      -      3
+join                                                            3      3      -      3
+left join                                                       3      3      -      3
+left join, by the null side                                     3      3      -      2
+loads, counted                                                  3      3      -      3
+loads, count(*), bounded                                        3      3      -      3
+exists events                                                   3      3      -      3
+not exists events                                               3      3      -      2
+not exists courier                                              3      3      -      2
+events of some parcels                                          3      3      -      3
+count                                                           3      3      -      3
+sum                                                             3      3      -      2
+sum or zero                                                     3      3      -      3
+least                                                           3      3      -      3
+greatest of a column with nulls                                 3      3      -      2
+counted, a column with nulls                                    3      3      -      2
+by owner, count                                                 3      3      -      3
+by owner, sum, bounded                                          3      3      -      2
+by tracking, least                                              3      3      -      2
+by courier, count, nulls first                                  3      3      -      3
+by delivered, least                                             3      3      -      3
+by courier, by total, limited                                   3      3      -      2
+any                                                             3      3      -      3
+two values of each                                              3      3      -      3
+joined to itself on weight                                      3      3      -      3
+one value, sorted by others                                     3      3      -      3
+several totals by owner                                         3      3      -      2
+several totals by courier                                       3      3      -      2
+several totals by courier and whether delivered, in order       3      3      -      3
+several totals of all                                           3      3      -      3
+the first of each                                               3      3      -      2
+the first of each, then narrowed                                3      3      -      2
+the first of each, joined                                       3      3      -      2
+the first of each that has an event                             3      3      -      2
+the first of each, sorted                                       3      3      -      3
+the first of each, grouped                                      3      3      -      2
+insert a parcel                                                 6      5      5      5  can't hold (not sent) 1
+insert a parcel that points at a courier                        6      5      4      4  can't hold (not sent) 1, taken 1
+insert a courier                                                6      6      6      6
+insert an event, which points at a parcel                       6      6      5      5  taken 1
+set whether delivered                                           6      6      6      4
+set a weight                                                    6      5      5      4  can't hold (not sent) 1
+set a courier                                                   6      6      5      5  missing 1
+set a tracking                                                  6      6      4      4  taken 2
+set a key                                                       6      6      4      2  taken 2
+set an owner                                                    6      6      6      6
+set two columns                                                 6      6      5      4  taken 1
+set where there is a parcel                                     6      6      5      5  no such row 1
+change a parcel                                                 6      5      4      4  can't hold (not sent) 1, taken 1
+change a parcel that must be there                              6      5      5      5  can't hold (not sent) 1
+delete parcels                                                  6      6      4      4  still used 2
+delete parcels, one at least                                    6      6      5      5  still used 1
+delete couriers                                                 6      6      3      1  still used 3
+delete couriers, one at least                                   6      6      1      1  still used 3, no such row 2
+delete events                                                   6      6      6      5
+two writes in one transaction                                   6      6      5      5  taken 1
+visits, where                                                   9      9      -      4
+visits, sorted                                                  9      9      -      6
+visits, sorted, every row                                       6      6      -      4
+visits, by day, counted                                         6      6      -      4
+visits, by the moment it ended, counted                         6      6      -      4
+visits, one begins as another ends                              6      6      -      4
+visits, joined by day                                           6      6      -      3
+visits, the due ones, counted                                   6      6      -      3
+visits, two values of each                                      6      6      -      4
+visits, by the day it began, counted                            6      6      -      3
+visits, by the day it ended, the latest beginning               6      6      -      4
+visits, by day, the earliest end past a bound                   6      6      -      3
+visits, the earliest beginning                                  6      6      -      4
+visits, the latest end                                          6      6      -      4
+visits, the latest day due                                      6      6      -      4
+visits, the first day one ended on                              6      6      -      4
+visits, sorted by the day it ended                              6      6      -      3
+visits, the days it began and ended                             6      6      -      4
+visits, the days it began, sorted by the moment                 6      6      -      4
+visits, insert                                                 18     16     14     14  taken 2, can't hold (not sent) 2
+visits, change                                                 18     12     12      9  can't hold (not sent) 6
+visits, delete                                                 18     18     18     12
+visits, set the moment it began                                18     16     13      8  taken 3, can't hold (not sent) 2
+visits, set its day                                            18     15     15     10  can't hold (not sent) 3
+visits, set the moment it ended                                15     14     14      8  can't hold (not sent) 1
+visits, set the day it is due                                  15     15     15     10
