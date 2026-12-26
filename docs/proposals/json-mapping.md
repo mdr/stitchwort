@@ -147,7 +147,7 @@ Recommended: marks for spelling, kept few; a second type and a function for stru
 
 Each with the type, the JSON, the law (`Json.IsFaithful`, that what is written is read back), the OpenAPI document, the error, and how it sits with the others.
 
-**(a) Words as plain text.** Being built (SW-8607): `type Status = | Paid | Open` is `"Paid"`; with `@[json.name "paid"]`, `"paid"`.
+**(a) Words as plain text.** Being built (SW-8607). The word is the case's name as it is written: `type Status = | Paid | Open` is `"Paid"`; with `@[json.name "paid"]`, `"paid"`.
 
 **(b) A style for a whole type: `@[json.names "snake_case"]`.** Question 1.
 
