@@ -443,6 +443,9 @@ def Wides.table: Sql.Table (List Wide) Wide := {
 def wide: List Wide := [(1, 7), (2, 5), (3, 7)].map ((id, count) =>
   { id, parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf = count })
 
+--| How many of the rows have a row's count, beside the row.
+type WideCounted = { wide: Wide, alike: Nat }
+
 def longNames: List Case :=
   let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) Sql.Example.longTotals
   let sorted :=
@@ -450,6 +453,10 @@ def longNames: List Case :=
       |> .thenBy (Sql.descending .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll)
       |> .thenBy Sql.byKey.ascending
   let same: Sql.On Wide Wide := { left = Sql.field .id, right = Sql.field .id }
+  let sameCount: Sql.On Wide Wide := {
+    left = Sql.field .parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf,
+    right = Sql.field .parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf
+  }
   let joined := Wides.table.all.join Wides.table.all same
   let count := Sql.the .left.parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf
   let a := Sql.the Sql.Example.a
@@ -471,7 +478,15 @@ def longNames: List Case :=
             Sql.byKey.second.second.second.second.second.second.second.second.second.second.second.second.second.second.second.second.descending),
     ofRows "long names: a field of a join's side" wide
       (joined.select (Sql.Choice.of ((count: Nat) => count) |> .with count)),
-    ofGroups "long names: a field of a join's side as a key" wide (joined.groupBy count Sql.count)
+    ofGroups "long names: a field of a join's side as a key" wide (joined.groupBy count Sql.count),
+    ofOrdered "long names: a row's field with a total beside it" wide
+      (Sql.WithTotals.of (wide alike => ({ wide, alike }: WideCounted))
+        |> .each .wide Wides.table.all
+        |> .with .alike Wides.table.all sameCount Sql.count
+        |> .query
+        |> .where .wide.parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf (Sql.atLeast 5)
+        |> .ordered (Sql.descending .wide.parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf)
+        |> .thenBy (Sql.ascending .alike))
   ]
 
 -- Generated models, queries and writes
@@ -507,6 +522,12 @@ def inTurn (kinds: List (Kind op)) (turn: Turn) (count: Nat) (tells: op → Bool
       | Some { kind, draw } =>
         let again := if (turn.round + number / kinds.length) % 3 == 1 then 0 else 100
         [(kind, until tells (() => draw "${named number}, ${kind}") again)])
+
+--| A model's operations: `count` of them, or one of each kind where there are
+--| more kinds than that, so that a new kind is always made (SW-8680).
+def ofEach (kinds: List (Kind op)) (round count: Nat) (tells: op → Bool) (named: (number: Nat) → Text):
+    {State Nat} List (Text, op) :=
+  inTurn kinds { round } (Nat.max count kinds.length) tells named
 
 --| A generated case, counted under its kind.
 def ofKind (drawn: (Text, Case)): Case := { drawn.snd | kind = Some drawn.fst }
@@ -702,11 +723,42 @@ def firsts (query: Sql.Query Depot Parcel): {State Nat} Sql.Query Depot Parcel :
   | 1 => query.firstOfEach (Sql.the .courier) (someOrders ())
   | _ => query.firstOfEach (Sql.the .delivered) (someOrders ())
 
+-- Totals of other rows beside each row (SW-8678).
+
+--| A courier with what their parcels come to, in two ways, and a third of
+--| other parcels.
+type Loaded = { courier: Courier, some: Nat, lightest: Option Int, weight: Int }
+
+--| Some couriers with totals of all, of some and of others of their parcels.
+def loaded (couriers: Sql.Query Depot Courier) (some others: Sql.Query Depot Parcel): Sql.Query Depot Loaded :=
+  Sql.WithTotals.of (courier some lightest weight => { courier, some, lightest, weight })
+    |> .each .courier couriers
+    |> .with .some some Depot.carriedBy.fromTarget Sql.count
+    |> .with .lightest parcels Depot.carriedBy.fromTarget (Sql.the .grams).least
+    |> .with .weight others Depot.carriedBy.fromTarget (Sql.the .grams).sumOrZero
+    |> .query
+
+--| A parcel with totals of three tables: its events, its courier (one, or none
+--| where it has none), and the parcels that weigh what it does.
+type Followed = { parcel: Parcel, events: Nat, couriers: Nat, alike: Nat }
+
+def followed (parcels alike: Sql.Query Depot Parcel)
+    (events: Sql.Query Depot Event) (couriers: Sql.Query Depot Courier):
+    Sql.Query Depot Followed :=
+  Sql.WithTotals.of (parcel events couriers alike => { parcel, events, couriers, alike })
+    |> .each .parcel parcels
+    |> .with .events events Depot.eventOf.fromTarget Sql.count
+    |> .with .couriers couriers Depot.carriedBy.toTarget Sql.count
+    |> .with .alike alike { left = Sql.field .grams, right = Sql.field .grams } Sql.count
+    |> .query
+
 def queryKinds (depot: Depot): List (Kind Case) :=
   let narrowed := () => parcels.whereThat (parcelCondition depot 2)
   let carriers := () => couriers.whereThat (courierCondition ())
   let happened := () => events.whereThat (eventCondition ())
   let firstsOf := () => firsts (narrowed ())
+  let loads := () => loaded (carriers ()) (narrowed ()) (narrowed ())
+  let follows := () => followed (narrowed ()) (narrowed ()) (happened ()) (carriers ())
   [
     { kind = "where", draw = name => ofQuery name depot (narrowed ()) },
     { kind = "where twice", draw = name => ofQuery name depot ((narrowed ()).whereThat (parcelCondition depot 1)) },
@@ -878,6 +930,43 @@ def queryKinds (depot: Depot): List (Kind Case) :=
     {
       kind = "the first of each, grouped",
       draw = name => ofGroups name depot ((firstsOf ()).groupBy (Sql.the .delivered) load)
+    },
+    { kind = "totals beside each courier", draw = name => ofQuery name depot (loads ()) },
+    { kind = "totals beside each parcel", draw = name => ofQuery name depot (follows ()) },
+    {
+      kind = "totals beside each, bounded",
+      draw = name =>
+        let query := (loads ()).where .some (Sql.atLeast (Random.drawBelow 2))
+        ofQuery name depot
+          (if Random.drawChance 2 then query.where .lightest Sql.notNull
+           else query.whereThat (((Sql.the .weight).minus (Sql.the .some)).passes (Sql.atLeast 1)))
+    },
+    {
+      kind = "totals beside each, sorted",
+      draw = name =>
+        let sorted :=
+          if Random.drawChance 2 then (loads ()).ordered (Sql.descending .lightest)
+          else (loads ()).ordered ((Sql.the .weight).minus (Sql.the .courier.id)).ascending
+        ofOrdered name depot (if Random.drawChance 2 then sorted.thenBy (Sql.ascending .courier.id) else sorted)
+    },
+    {
+      kind = "totals beside the first of each, joined",
+      draw = name =>
+        ofFrom name depot
+          (followed (firstsOf ()) parcels (happened ()) couriers
+            |> .leftJoin (carriers ()) (Depot.carriedBy.toTarget.within .parcel))
+    },
+    {
+      kind = "totals beside each, by whether there are events",
+      draw = name => ofQuery name depot ((follows ()).whereAny events (Depot.eventOf.fromTarget.within .parcel))
+    },
+    {
+      kind = "totals beside each, totalled",
+      draw = name => ofOne name depot ((follows ()).total (Sql.the .alike).sum)
+    },
+    {
+      kind = "totals beside each, grouped",
+      draw = name => ofGroups name depot ((follows ()).groupBy (Sql.the .events) (Sql.the .alike).greatest)
     }
   ]
 
@@ -1197,6 +1286,62 @@ def amountCases: List Case :=
     past
       (ofQuery "amounts: a sum past bigint, in rows left out" amounts
         (modest.whereThat (((Sql.the .total).plus (Sql.the .paid)).passes (Sql.is 8))))
+  ]
+
+--| An amount with totals of the amounts that point at it: through a column
+--| that may be null, and through one that is never.
+type Tallied = {
+  amount: Amount,
+  count: Nat,
+  change: Option Int,
+  total: Int,
+  less: Option Int,
+  most: Option Int
+}
+
+def tallied (rows others: Sql.Query (List Amount) Amount) (on: Sql.On Amount Amount): Sql.Query (List Amount) Tallied :=
+  Sql.WithTotals.of (amount count change total less most => { amount, count, change, total, less, most })
+    |> .each .amount rows
+    |> .with .count others on Sql.count
+    |> .with .change others on (Sql.the .change).sum
+    |> .with .total others on (Sql.the .total).sumOrZero
+    |> .with .less others on (Sql.the .less).sum
+    |> .with .most others on (Sql.the .paid).greatest
+    |> .query
+
+--| Totals beside each row (SW-8678) at the edges: no rows, only nulls to add
+--| up, nulls on either side of what goes together, and sums past `bigint`.
+def talliedCases: List Case :=
+  let all := Amounts.table.all
+  let modest := all.where .id (Sql.atLeast 4)
+  let none := all.where .id (Sql.is 99)
+  let at := (left right: Sql.Field Amount) => ({ left, right }: Sql.On Amount Amount)
+  let (toLess, fromLess, alike) := (
+    at (Sql.field .id) (Sql.field .less),
+    at (Sql.field .less) (Sql.field .id),
+    at (Sql.field .small) (Sql.field .small)
+  )
+  let past := (one: Case) => ({ one | orError = Some "22003" }: Case)
+  let left := (Sql.the .amount.total).minus (Sql.the .total)
+  [
+    ofQuery "tallied: by a column that may be null" amounts (tallied all all toLess),
+    ofQuery "tallied: from a column that may be null" amounts (tallied all all fromLess),
+    ofQuery "tallied: of no rows" amounts (tallied all none alike),
+    ofQuery "tallied: beside no rows" amounts (tallied none all alike),
+    ofQuery "tallied: alike, some of them" amounts (tallied all modest alike),
+    ofOrdered "tallied: by the difference with a total" amounts
+      ((tallied all modest alike).ordered left.descending |> .thenBy (Sql.ascending .amount.id) |> .limit 4),
+    ofOrdered "tallied: by a total that may be null" amounts
+      ((tallied all all toLess).ordered (Sql.descending .most) |> .thenBy (Sql.ascending .amount.id)),
+    for one in (tallied modest modest alike).run amounts => ofAfter
+      "tallied: after ${one.amount.id}, by the difference with a total"
+      amounts
+      ((tallied modest modest alike).ordered left.ascending |> .thenBy (Sql.ascending .amount.id))
+      one,
+    past (ofQuery "tallied: a sum past bigint" amounts (tallied all all alike)),
+    past
+      (ofQuery "tallied: a sum past bigint, beside rows left out" amounts
+        ((tallied all all alike).where .amount.id (Sql.is 4)))
   ]
 
 -- Numbers the database makes (`Sql.Made`, `Sql.Add`): notes whose `id` is
@@ -2317,8 +2462,8 @@ def Run.diary (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let made := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
     (
       made,
-      inTurn (visitQueryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
-      inTurn (visitWriteKinds made) { round } count (changes made) (number => "generated write ${number}")
+      ofEach (visitQueryKinds made) round count .tells (number => "generated ${number}") |> .map ofKind,
+      ofEach (visitWriteKinds made) round count (changes made) (number => "generated write ${number}")
     ))
   let before := run.differences
   let read := run.fillDiary diary |> .holdsDiary "storing the diary" diary |> .readAll queries
@@ -2352,7 +2497,7 @@ def Run.fillGuests (run: Run) (state: Guests): {Net, Clock, IO} Run :=
 def Run.guests (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
   let (guests, queries) := Random.eval seed (() =>
     let made := genGuests ()
-    (made, inTurn (searchKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind))
+    (made, ofEach (searchKinds made) round count .tells (number => "generated ${number}") |> .map ofKind))
   let done := run.fillGuests guests |> .readAll queries
   if done.differences == run.differences then done
   else
@@ -2512,8 +2657,8 @@ def Run.round (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let made := until (depot => round != 0 ∨ depot.isFull) genDepot 1000
     (
       made,
-      inTurn (queryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
-      inTurn (writeKinds made) { round } count (changes made) (number => "generated write ${number}")
+      ofEach (queryKinds made) round count .tells (number => "generated ${number}") |> .map ofKind,
+      ofEach (writeKinds made) round count (changes made) (number => "generated write ${number}")
     ))
   let before := run.differences
   let done := run.fill depot |> .holds "storing the model" depot |> .readAll queries |> .readAll (edges depot)
@@ -2750,10 +2895,10 @@ def Run.pages (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let diary := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
     (
       depot,
-      inTurn (parcelPageKinds depot) { round } count .tells (number => "generated page ${number}") |> .map ofKind,
+      ofEach (parcelPageKinds depot) round count .tells (number => "generated page ${number}") |> .map ofKind,
       diary,
-      (inTurn (visitPageKinds diary) { round } count .tells (number => "generated page ${number}")
-            ++ inTurn (calendarKinds diary) { round } count .tells (number => "generated ${number}")).map ofKind
+      (ofEach (visitPageKinds diary) round count .tells (number => "generated page ${number}")
+            ++ ofEach (calendarKinds diary) round count .tells (number => "generated ${number}")).map ofKind
     ))
   let done := run.fill depot |> .readAll ofParcels |> .fillDiary diary |> .readAll ofVisits
   if done.differences != run.differences then IO.print "  the pages of seed ${seed}: ${depot}, ${diary}"
@@ -2793,6 +2938,7 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .plainly amountTables
       |> .writeSteps (amounts.flatMap (row => (Amounts.table.insert row).steps))
       |> .readAll amountCases
+      |> .readAll talliedCases
       |> .fill words
       |> .readAll wordCases
       |> .plainly madeTables
@@ -2838,7 +2984,7 @@ def main (): {IO} ExitStatus := Net.real (() =>
               let starved := run.fates.filter (.starved.isSome)
               if !starved.isEmpty then
                 IO.print
-                  "${starved.length} kinds of generated operation tested nothing, or not what they are for: see the arrows. COUNT is 40 at least."
+                  "${starved.length} kinds of generated operation tested nothing, or not what they are for: see the arrows. A larger COUNT makes more of each."
               if run.differences == 0 ∧ starved.isEmpty ∧ run.connection.isOpen then ExitStatus.success
               else ExitStatus.failure)
         | _ =>

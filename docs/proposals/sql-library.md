@@ -733,6 +733,34 @@ there yet.
 - A whole answer read at once (`query.answer heading rows`, step 1b) for
   the new result types: each has `read` for one row, and a runner maps it.
 
+### Totals of other tables beside each row (SW-8678)
+
+A list of invoices, sorted and filtered by the total less payments less credit
+notes, with those two in tables of their own. One join of both counts each
+payment once for every credit note. Four ways were compared:
+
+| Way | For | Against |
+|---|---|---|
+| A correlated subquery as a `Sql.Expr`, `(Sql.the .total).minus paid` | Reads best where it is used | A value's meaning is a function of the row, `column.get: row → a`. This one needs the whole database, so `Sql.Expr`, `Sql.Condition`, `Sql.Order` and `Sql.Total` would each take the state, and nearly every statement about them would change. An expression's SQL is a text without values, so the payments couldn't be narrowed |
+| A join with a grouped query | One pass over the child table | A row of the join has the group in an `Option`, so each use needs `orZero`; two children need a join of joins, which there isn't; and the row is `.left.left` and not an invoice |
+| `Sql.Joined` with a total on the right, one more level for each | One definition, no builder | `.left.left.total` and `.left.right` where the reader wants `.invoice.total` and `.paid` |
+| **Built:** `Sql.WithTotals`, a query whose rows are a record of the program's: the row, and each total in a field | Every field is then of the row, so conditions, orders, pages, choices, groups, joins and their laws serve as they are, and no statement changed. The builder is the one `Sql.Totals` has, with the same check that no field is left out or exchanged | The record has to be declared, and `.invoice` written before the row's own fields |
+
+It is sent as `select … from (select "id" as "invoice.id", …, (select
+cast(coalesce(sum("sub"."amount"), 0) as bigint) from (…) as "sub" where
+"sub"."invoice" = "invoices"."id") as "paid" from "invoices") as "invoices"`,
+the subquery in `from` being how `firstOfEach` stays a `Sql.Query` too. On the
+model a row's total is the total of the other query's rows that match it, and
+by `Sql.Query.totalBeside` that is the total of that query narrowed to the
+row's key.
+
+Left out: a record of several totals in one field (give each its own `.with`),
+rows with totals inside rows with totals, and any promise of speed: the
+subquery is worked out for each row looked at, and PostgreSQL 18.6's plan has it
+once for each place that names it (the answer, the condition and the order), so
+the child's column wants an index. Two columns whose names are alike in 63 bytes once the row's field is
+before them are refused by PostgreSQL as ambiguous when the query is sent.
+
 ### Reading the answers (after merging SW-7973)
 
 Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
