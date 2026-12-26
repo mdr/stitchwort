@@ -187,11 +187,12 @@ def Http.ResponseReader.take (limits: Http.Limits) (silent: Bool) (head: Http.Re
             Another { left = head.left, interim = head.interim + 1 }
 
 --| What the bytes so far hold of the head: not all of it (the lines read,
---| and the bytes of the line that hasn't ended), a refusal, or the head of
+--| and the bytes of the line that hasn't ended), a refusal and the lines
+--| before it, or the head of
 --| the final response and the bytes after it.
 type Http.ResponseReader.Looked =
   | Waiting (head: Http.ResponseReader.Head) (unread: Bytes)
-  | Stopped (why: Text)
+  | Stopped (head: Http.ResponseReader.Head) (why: Text)
   | Ended (response: Http.Response) (ending: Http.ResponseReader.Ending) (after: Bytes)
 
 theorem Http.ResponseReader.lineFeedLength: "\n".utf8.length = 1 := byComputing
@@ -207,13 +208,13 @@ def Http.ResponseReader.lines (limits: Http.Limits) (silent: Bool) (head: Http.R
 :=
   match found: (bytes.take head.left).find searched "\n".utf8 with
     | None =>
-      if head.left < bytes.length then Stopped "the answer's headers are over ${limits.headers} bytes"
+      if head.left < bytes.length then Stopped head "the answer's headers are over ${limits.headers} bytes"
       else Waiting head bytes
     | Some at =>
-      if ¬(bytes.take at).endsWith "\r".utf8 then Stopped "a line of the answer ends with a bare line feed"
+      if ¬(bytes.take at).endsWith "\r".utf8 then Stopped head "a line of the answer ends with a bare line feed"
       else
         match Throw.toResult (() => Http.ResponseReader.take limits silent head (bytes.take (at - 1))) with
-          | Err refusal => Stopped refusal.reason
+          | Err refusal => Stopped head refusal.reason
           | Ok (Headed response ending) => Ended response ending (bytes.drop (at + 1))
           | Ok (Another next) =>
             Http.ResponseReader.lines limits silent
@@ -338,10 +339,13 @@ type Http.ResponseReader.Stage =
 --| is held of a header line that hasn't ended is copied for each piece that
 --| arrives, and a body for every [`Http.Reader.manyPieces`] of them.) Bytes not read yet are `unread` and then `pieces`, newest
 --| first, `size` in all, and are looked at once there are `need` of them.
+--| `seen` is the status of a response that was refused, if its status line
+--| was read.
 type Http.ResponseReader = {
   limits: Http.Limits,
   silent: Bool,
   stage: Http.ResponseReader.Stage,
+  seen: Option Http.Status := None,
   unread: Bytes := Bytes.empty,
   pieces: List Bytes := [],
   count: Nat := 0,
@@ -367,6 +371,11 @@ def Http.ResponseReader.holding (reader: Http.ResponseReader) (stage: Http.Respo
 def Http.ResponseReader.over (reader: Http.ResponseReader) (read: Result Http.Response Text): Http.ResponseReader :=
   reader.holding (Finished read) Bytes.empty 0
 
+--| The reader finished, with a response of this status refused.
+def Http.ResponseReader.refusing (reader: Http.ResponseReader) (seen: Option Http.Status) (why: Text):
+    Http.ResponseReader :=
+  { reader.over (Err why) | seen }
+
 --| What the reader makes of `bytes`, all it holds, past the head.
 def Http.ResponseReader.lookBody (reader: Http.ResponseReader) (stage: Http.ResponseReader.Stage) (bytes: Bytes):
     Http.ResponseReader :=
@@ -377,19 +386,22 @@ def Http.ResponseReader.lookBody (reader: Http.ResponseReader) (stage: Http.Resp
     | ToLastChunk response chunks =>
       match chunks.read bytes with
         | (Wanting now used need, at) => reader.holding (ToLastChunk response now) (at.drop used) need
-        | (Broken why, _) => reader.over (Err why)
+        | (Broken why, _) => reader.refusing (Some response.status) why
         | (Last now used, at) =>
           -- The line that ends the trailers is no part of their limit.
-          let trailers: Http.ResponseReader.Head :=
-            { status = Some (200, False), left = now.spare + 2, whole = Some { response | body = now.body } }
+          let trailers: Http.ResponseReader.Head := {
+            status = Some (response.status.code, False),
+            left = now.spare + 2,
+            whole = Some { response | body = now.body }
+          }
           match Http.ResponseReader.lines reader.limits reader.silent trailers 0 (at.drop used) with
             | Waiting reached unread => reader.holding (AtHead reached unread.length) unread 0
-            | Stopped why => reader.over (Err why)
+            | Stopped _ why => reader.refusing (Some response.status) why
             | Ended whole _ _ => reader.over (Ok whole)
         | (Onward now used, at) => reader.holding (ToLastChunk response now) (at.drop used) 0
-    | ToClose _ =>
+    | ToClose response =>
       let most := reader.limits.body
-      if most < bytes.length then reader.over (Err "the body is over ${most} bytes")
+      if most < bytes.length then reader.refusing (Some response.status) "the body is over ${most} bytes"
       else reader.holding stage bytes (most + 1)
     | _ => reader
 
@@ -398,7 +410,9 @@ def Http.ResponseReader.look (reader: Http.ResponseReader) (bytes: Bytes): Http.
   let AtHead head searched := reader.stage else reader.lookBody reader.stage bytes
   match Http.ResponseReader.lines reader.limits reader.silent head searched bytes with
     | Waiting reached unread => reader.holding (AtHead reached unread.length) unread 0
-    | Stopped why => reader.over (Err why)
+    | Stopped reached why =>
+      -- An interim answer's status isn't the answer's.
+      reader.refusing (reached.status.flatMap ((code, _) => Http.Status.parse code)) why
     | Ended response ending after =>
       match ending with
         | NoBody => reader.over (Ok response)

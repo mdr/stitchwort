@@ -1,4 +1,4 @@
-import Http.Unanswered (NotSent, NoAnswer)
+import Http.Unanswered (BadCall, NotSent, NoAnswer, Unreadable)
 import Net.Received (Arrived, Closed, TimedOut)
 
 --| [`Http.Client.overNet`]: a program's [`Http.Client`] calls sent over the
@@ -36,12 +36,13 @@ import Net.Received (Arrived, Closed, TimedOut)
 --| that sends a byte every few seconds is cut off at the limit like one that
 --| sends nothing. A `within` longer than a day is a day.
 --|
---| **What went wrong.** `NotSent` is only for a call of which nothing can
---| have reached the other side: it couldn't be written, or no connection
---| was made. From the first byte sent it is `NoAnswer`: the time ran out,
---| the connection was lost, or what came isn't a response as
---| [`Http.readResponse`] reads one, or is over a limit (32 KiB of headers on
---| 100 lines, and the call's `mostBody`).
+--| **What went wrong.** A call that can't be written as a request
+--| ([`Http.Call.fault`]) is a `BadCall`, and connects to nobody. `NotSent` is
+--| that no connection was made, so nothing can have reached the other side.
+--| From the first byte sent it is `NoAnswer` when the time ran out or the
+--| connection was lost before a whole answer had come, and `Unreadable` when
+--| what came isn't a response as [`Http.readResponse`] reads one, or is over
+--| a limit (32 KiB of headers on 100 lines, and the call's `mostBody`).
 --|
 --| **An answer before the whole request.** A server may refuse a long body
 --| from the headers alone, with a 413 say, and read no more. When the request
@@ -50,8 +51,8 @@ import Net.Received (Arrived, Closed, TimedOut)
 --| open is found out only at the time limit, since [`Net`] sends without
 --| looking at what arrives.
 --|
---| **Not over `https` yet.** A call to an `https` origin is `NotSent`; it is
---| never sent unprotected instead. Over `http` anybody on the way can read
+--| **Not over `https` yet.** A call to an `https` origin is a `BadCall`; it
+--| is never sent unprotected instead. Over `http` anybody on the way can read
 --| the request and the answer, and change them.
 -- docs/proposals/http-client.md §2, §5, §6.
 
@@ -68,7 +69,7 @@ def Http.Call.fault (call: Http.Call): Option Text :=
   let method := call.request.method.name
   let path := call.request.path
   let segments := if call.written.isSome ∧ path.last == Some "" then path.dropRight 1 else path
-  if call.to.secure then Some "https isn't there yet: calls go to http origins only"
+  if call.to.secure then Some "its origin is https, and calls can be sent to http ones only, so far"
   else if method == "" ∨ ¬method.utf8.toList.all Http.Wire.isToken then Some "the method isn't a method's name"
   else if method == "CONNECT" then Some "CONNECT is for proxies, and isn't sent"
   else if ¬segments.all Http.Link.isSegment then Some "the path has an empty segment, `.` or `..`"
@@ -105,6 +106,12 @@ def Http.Client.why: (error: Net.Error) → Text
   | Net.Error.Other why => why
   | _ => "the connection is closed"
 
+--| What a reader that has finished says: the response, or that what came
+--| can't be read as one.
+def Http.Client.readBy (reader: Http.ResponseReader) (read: Result Http.Response Text):
+    Result Http.Response Http.Unanswered :=
+  read.mapError (why => Unreadable why reader.seen)
+
 --| Receives until the reader has finished, the other side has closed, or
 --| `Clock.elapsed` reaches `deadline`, in microseconds. `fuel` is how many
 --| pieces may come: with a byte in each, as many as the reader takes
@@ -112,11 +119,11 @@ def Http.Client.why: (error: Net.Error) → Text
 @[tailrec]
 def Http.Client.receive (socket: Socket) (within: Duration) (deadline: Nat) (reader: Http.ResponseReader):
     (fuel: Nat) → {Net, Clock} Result Http.Response Http.Unanswered
-  | 0 => Err (NoAnswer "the answer had no end")
+  | 0 => Err (Unreadable "the answer had no end" reader.seen)
   | Succ fuel =>
     let late := "no whole answer within ${within.toMillis} ms"
     match reader.finished with
-      | Some read => read.mapError NoAnswer
+      | Some read => Http.Client.readBy reader read
       | None =>
         let now := (Clock.elapsed ()).toMicros
         if deadline ≤ now then Err (NoAnswer late)
@@ -127,22 +134,24 @@ def Http.Client.receive (socket: Socket) (within: Duration) (deadline: Nat) (rea
             | Ok TimedOut => Err (NoAnswer late)
             | Err error => Err (NoAnswer (Http.Client.why error))
 
---| The answer that has arrived already, if it is whole: nothing is waited for.
+--| The answer that has arrived already, if it is whole or can't be read:
+--| nothing is waited for.
 @[tailrec]
-def Http.Client.arrived (socket: Socket) (reader: Http.ResponseReader): (fuel: Nat) → {Net} Option Http.Response
+def Http.Client.arrived (socket: Socket) (reader: Http.ResponseReader):
+    (fuel: Nat) → {Net} Option (Result Http.Response Http.Unanswered)
   | 0 => None
   | Succ fuel =>
     match reader.finished with
-      | Some read => read.toOption
+      | Some read => Some (Http.Client.readBy reader read)
       | None =>
         match Net.receive (socket, Duration.ofMicros 0) with
           | Ok (Arrived bytes) => Http.Client.arrived socket (reader.feed bytes) fuel
-          | Ok Closed => reader.closed.toOption
+          | Ok Closed => reader.closed.toOption.map Ok
           | _ => None
 
 --| Sends the call on a connection of its own, and receives the answer.
 def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Http.Unanswered := match call.fault with
-  | Some why => Err (NotSent why)
+  | Some why => Err (BadCall why)
   | None =>
     let within := Duration.ofMicros (Nat.min call.within.toMicros (Duration.ofDays 1).toMicros)
     let deadline := (Clock.elapsed ()).toMicros + within.toMicros
@@ -158,7 +167,7 @@ def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Ht
             let reader := Http.ResponseReader.start call.request.method (limits := limits)
             let fuel := Http.ResponseReader.most limits
             match Net.send (socket, [call.toBytes], Duration.ofMicros (deadline - now)) with
-              | Err error => (Http.Client.arrived socket reader fuel).toResult (NoAnswer (Http.Client.why error))
+              | Err error => (Http.Client.arrived socket reader fuel).getOr (Err (NoAnswer (Http.Client.why error)))
               | Ok _ => Http.Client.receive socket within deadline reader fuel
         Net.close socket
         answer
@@ -180,19 +189,19 @@ def Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Cl
     | return result => result
     | Http.Client.send call, resume => resume (Http.Client.exchange call)
 
---| A call that has a fault ([`Http.Call.fault`]) is `NotSent` and connects
+--| A call that has a fault ([`Http.Call.fault`]) is a `BadCall` and connects
 --| to nobody, whatever is on the network: no peer is reached.
 theorem Http.Client.faultySendsNothing ∀ (call: Http.Call) (why: Text)
     (fault: call.fault = Some why)
     (at: Instant) (faults: Net.Faults) (peers: List (List Net.Step)):
     Clock.fixed at (() => Net.scriptedTimed faults peers (() => Http.Client.overNet (() => Http.Client.send call)))
-      = (Err (NotSent why), []) :=
+      = (Err (BadCall why), []) :=
   rewrite fault
 
 --| A call to an `https` origin has one, so it is never sent unprotected.
 theorem Http.Call.secureFault ∀ (call: Http.Call)
     (secure: call.to.secure = True):
-    call.fault = Some "https isn't there yet: calls go to http origins only" :=
+    call.fault = Some "its origin is https, and calls can be sent to http ones only, so far" :=
   rewrite secure
 
 -- Tests, against scripted peers: no network.
@@ -212,8 +221,10 @@ def Http.Tests.OverNet.run (peers: List (List Net.Step)) (call: Http.Call) (faul
     (ran, (Clock.elapsed ()).toMillis))
   let said := match result with
     | Ok response => "${response.status} ${response.body.toTextLossy}"
+    | Err (BadCall why) => "can't be sent: ${why}"
     | Err (NotSent why) => "not sent: ${why}"
     | Err (NoAnswer why) => "no answer: ${why}"
+    | Err (Unreadable why status) => "${status.map (.code)} unreadable: ${why}"
   { said, millis, peers = after }
 
 def Http.Tests.OverNet.get: Http.Call :=
@@ -251,7 +262,7 @@ test "Http.Client.overNet: a typed call's headers on the wire, the program's use
     Net.scriptedTimed Net.Faults.none [[Net.Step.Says Http.Tests.OverNet.hi]] (() => Http.Client.overNet prog))
   peers.map (.heard)
     == ["POST /a HTTP/1.1\r\nhost: localhost:8080\r\nx-api-key: k3y\r\nidempotency-key: k-1\r\nuser-agent: acme-shop\r\nx-version: 3\r\naccept-encoding: identity\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"]
-    ∧ "${answer}" == "Err (POST http://localhost:8080/a: no answer: the body is over 1 bytes)"
+    ∧ "${answer}" == "Err (POST http://localhost:8080/a: 200, and the answer doesn't read: the body is over 1 bytes)"
 
 test "Http.Client.overNet: a body's length is sent, for a POST with none too, and the call's own framing headers aren't" :=
   let sent := (request: Http.Request) =>
@@ -308,7 +319,7 @@ test "Http.Client.overNet: a peer that hangs up or resets, at any point, is no a
     == ["no answer: the other side closed the connection without answering",
       "no answer: the other side closed the connection part-way through its answer",
       "no answer: the connection was lost", "no answer: the connection was lost",
-      "no answer: the answer doesn't start with HTTP/1.1 or HTTP/1.0"]
+      "None unreadable: the answer doesn't start with HTTP/1.1 or HTTP/1.0"]
 
 test "Http.Client.overNet: no connection is not sent, and costs two seconds at most, or the call's limit if that is less" :=
   let ran := (error: Net.Error) (within: Duration) =>
@@ -369,12 +380,26 @@ test "Http.Client.overNet: an answer that came before the whole request was sent
       lost
     ]
 
-test "Http.Client.overNet: a body over the call's limit is no answer, and one at it is read" :=
+test "Http.Client.overNet: an answer that came and can't be read, with its status: too long, packed, or its chunks broken" :=
+  let said := (after: Text) =>
+    (Http.Tests.OverNet.run
+      [[Net.Step.Says "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 503 Down\r\n${after}".utf8]]
+      { Http.Tests.OverNet.get | mostBody = 2 }).said
+  [
+    said "content-length: 3\r\n\r\nno!",
+    said "content-encoding: gzip\r\ncontent-length: 2\r\n\r\nno",
+    said "transfer-encoding: chunked\r\n\r\n3\r\nno!\r\n0\r\n\r\n",
+    said "transfer-encoding: chunked\r\n\r\n2\r\nno\r\n0\r\na : b\r\n\r\n",
+    said "a : b\r\n\r\n"
+  ].all
+    (.startsWith "Some 503 unreadable: ")
+
+test "Http.Client.overNet: a body over the call's limit can't be read, and one at it is read" :=
   let said := (mostBody: Nat) (steps: List Net.Step) =>
     (Http.Tests.OverNet.run [steps] { Http.Tests.OverNet.get | mostBody }).said
   let open := [Net.Step.Says "HTTP/1.1 200 OK\r\n\r\nhi!".utf8]
   [said 2 [Net.Step.Says Http.Tests.OverNet.hi], said 1 [Net.Step.Says Http.Tests.OverNet.hi], said 2 open]
-    == ["200 hi", "no answer: the body is over 1 bytes", "no answer: the body is over 2 bytes"]
+    == ["200 hi", "Some 200 unreadable: the body is over 1 bytes", "Some 200 unreadable: the body is over 2 bytes"]
 
 test "Http.Client.overNet: an https origin, and a call made by hand that is no request, connect to nobody" :=
   let get := Http.Tests.OverNet.get
@@ -393,14 +418,14 @@ test "Http.Client.overNet: an https origin, and a call made by hand that is no r
     let ran := Http.Tests.OverNet.run [[Net.Step.Says Http.Tests.OverNet.hi]] call
     (ran.said, ran.peers.length))
     == [
-      ("not sent: https isn't there yet: calls go to http origins only", 0),
-      ("not sent: the path has an empty segment, `.` or `..`", 0),
-      ("not sent: the path has an empty segment, `.` or `..`", 0),
-      ("not sent: the path has an empty segment, `.` or `..`", 0),
-      ("not sent: the path has a control character", 0),
-      ("not sent: the method isn't a method's name", 0),
-      ("not sent: the method isn't a method's name", 0),
-      ("not sent: CONNECT is for proxies, and isn't sent", 0)
+      ("can't be sent: its origin is https, and calls can be sent to http ones only, so far", 0),
+      ("can't be sent: the path has an empty segment, `.` or `..`", 0),
+      ("can't be sent: the path has an empty segment, `.` or `..`", 0),
+      ("can't be sent: the path has an empty segment, `.` or `..`", 0),
+      ("can't be sent: the path has a control character", 0),
+      ("can't be sent: the method isn't a method's name", 0),
+      ("can't be sent: the method isn't a method's name", 0),
+      ("can't be sent: CONNECT is for proxies, and isn't sent", 0)
     ]
 
 --| The first line of each request that `prog` sends, its peers saying these.

@@ -1,5 +1,5 @@
 import Http.Method (Get, Post)
-import Http.Problem (Unaddressed, NotSent, NoAnswer, Refused, Misread)
+import Http.Problem (BadCall, NotSent, NoAnswer, Refused, Misread)
 import Http.Unfinished (Broken, TooMany)
 
 --| `Http.Client`: calling another service, or somebody else's API, over
@@ -112,9 +112,14 @@ def Http.Origin.of (address: Text) [auto reads: (Http.Origin.parse address).isSo
   Http.Origin.found (Http.Origin.parse address) reads
 
 --| The origin that the environment variable `name` holds. Fails, naming the
---| variable and not what it held, when it isn't set or isn't one.
+--| variable and not what it held, when it isn't set, isn't one, or is an
+--| `https` one: no call can be sent there yet ([`Http.Client.overNet`]),
+--| and a program should say so as it starts and not at its first call.
 def Http.Origin.fromEnv (name: Text): {Env, Fail} Http.Origin :=
-  ((Env.get name).flatMap Http.Origin.parse).orFail "${name}: expected an address such as https://api.example.com/v2"
+  let origin :=
+    ((Env.get name).flatMap Http.Origin.parse).orFail "${name}: expected an address such as http://127.0.0.1:8080/v2"
+  if origin.secure then Fail.fail "${name}: an https address, and calls can be sent to http ones only, so far"
+  origin
 
 --| The origin as it is written, with its port only where that isn't the
 --| usual one: [`Http.Origin.parse`] reads it back.
@@ -171,8 +176,8 @@ def Http.Call.usualBody: Nat := 1048576
 --| another serves nobody meanwhile.
 --|
 --| `mostBody` is how many bytes the answer's body may have, 1 MiB
---| ([`Http.Call.usualBody`]) unless it is given. An answer with more is a `NoAnswer`, whatever its status, and
---| the rest of it isn't received.
+--| ([`Http.Call.usualBody`]) unless it is given. An answer with more is
+--| `Unreadable`, whatever its status, and the rest of it isn't received.
 --|
 --| The request's path is the one after the origin's own
 --| ([`Http.Call.onWire`] joins them), so the other side's routes, in
@@ -239,12 +244,25 @@ def Http.Call.line (call: Http.Call): Text :=
 --| query.
 instance Http.Call.instShow: Show Http.Call := Show.fromText Http.Call.line
 
---| Why a call got no response: it never reached the other side, or it did
---| (in whole or in part) and no answer came that could be used, because the
---| time ran out, the connection was lost or what came wasn't HTTP. After
---| `NotSent` nothing has happened over there; after `NoAnswer` it may have.
---| `why` is for a log.
-type Http.Unanswered = | NotSent (why: Text) | NoAnswer (why: Text)
+--| Why a call got no response. `why` is for a log, and holds no token, no
+--| header's value and nothing that was received.
+--|
+--| - `BadCall`: this call can't be sent, whatever the network does. It was
+--|   not: nothing has happened over there.
+--| - `NotSent`: the network didn't reach the other side in the time there
+--|   was. Nothing has happened over there.
+--| - `NoAnswer`: it was sent, in whole or in part, and no whole answer
+--|   came: the time ran out or the connection was lost. Something may have
+--|   happened over there.
+--| - `Unreadable`: an answer came, or something in place of one, and it
+--|   can't be read: it is too long, or it isn't HTTP as the client reads
+--|   it. `status` is what it said, if it got that far. Something may have
+--|   happened over there, as after any answer.
+type Http.Unanswered =
+  | BadCall (why: Text)
+  | NotSent (why: Text)
+  | NoAnswer (why: Text)
+  | Unreadable (why: Text) (status: Option Http.Status)
 
 --| Calling other services. One operation: everything else is a function
 --| over it.
@@ -256,71 +274,43 @@ ability Http.Client where
 --| How much of a body [`Http.Misread`] keeps, in characters.
 def Http.Misread.kept: Nat := 200
 
---| An answer whose body isn't of the type it was read as: the call
---| ([`Http.Call.line`]), the answer's status, the reader's own message
---| (`owner: expected an object, found "ada"`), and the start of the body,
---| at most [`Http.Misread.kept`] characters, since `<!DOCTYPE` there usually
---| means that something between the two answered.
+--| An answer that isn't what it was read as: the call ([`Http.Call.line`]),
+--| the answer's status (`None` if what came had none that could be read),
+--| the reader's own message (`owner: expected an object, found "ada"`), and
+--| the start of the body, at most [`Http.Misread.kept`] characters, since
+--| `<!DOCTYPE` there usually means that something between the two answered.
+--| `start` is empty for an answer that couldn't be received whole.
 --|
 --| `why` quotes the body, and `start` is some of it, so either may hold what
 --| the other side meant to keep between the two, a new token among it. So
---| it prints without either's values ([`Http.Misread.describe`]); all of
---| it is [`Http.Misread.inFull`].
-type Http.Misread = { asked: Text, status: Http.Status, why: Text, start: Text }
+--| it prints with `shown`, the same message with `***` for what was in the
+--| body ([`Json.Error.shown`]); all of it is [`Http.Misread.inFull`].
+type Http.Misread = {
+  asked: Text,
+  status: Option Http.Status,
+  why: Text,
+  start: Text := "",
+  shown: Text := "***"
+}
 
---| The characters with each run between double quotes written `***`. A
---| quote after a backslash doesn't end a run, and a run that isn't ended
---| goes to the end.
-@[tailrec]
-def Http.Misread.maskOnto (done: List Char) (quoted: Bool): (chars: List Char) → List Char
-  | [] => done.reverse
-  | ['\\', _, ..rest] => Http.Misread.maskOnto (if quoted then done else ['\\', ..done]) quoted rest
-  | ['"', ..rest] =>
-    if quoted then Http.Misread.maskOnto ['"', ..done] False rest
-    else Http.Misread.maskOnto ['*', '*', '*', '"', ..done] True rest
-  | [char, ..rest] => Http.Misread.maskOnto (if quoted then done else [char, ..done]) quoted rest
-
---| The words with each that is a number written `***`, but for the place in
---| `line 3, column 14`.
-def Http.Misread.maskNumbers (words: List Text): List Text :=
-  let isNumber := (word: Text) =>
-    match word.toList with
-      | ['-', digit, .._] => digit.isAsciiDigit
-      | [digit, .._] => digit.isAsciiDigit
-      | [] => False
-  (words.foldLeft ([], "") ((done, before) word =>
-    let shown := if isNumber word ∧ before != "line" ∧ before != "column" then "***" else word
-    ([shown, ..done], word))).fst.reverse
-
---| A reader's message with every value of the body's in it written `***`:
---| what comes after `found`, but for `null` and `the end`; every text in
---| quotes; and every number, the reader's own among them. The path to the
---| value stays, and in a type with a `Map` that has the body's keys in it.
-def Http.Misread.masked (why: Text): Text :=
-  let hide := (said: Text) =>
-    let words := Text.fromList (Http.Misread.maskOnto [] False said.toList) |> .split ' '
-    Http.Misread.maskNumbers words.toList |> .joinWith " "
-  match why.splitOnce ", found " with
-    | None => hide why
-    | Some (before, value) =>
-      let shown :=
-        if value == "null" ∨ value == "the end" then value
-        else if value.startsWith "\"" then "\"***\""
-        else "***"
-      "${hide before}, found ${shown}"
+--| What the answer's status says, for a message: `200`, or that there was
+--| none.
+def Http.Misread.answered (misread: Http.Misread): Text := match misread.status with
+  | Some status => "${status}"
+  | None => "something came"
 
 --| What went wrong, for a log or a person: the call, the status and the
---| reader's message, with every value it tells of written `***`
---| ([`Http.Misread.masked`]):
+--| reader's message, with every value of the body's written `***` and the
+--| names of your own type as they are:
 --| `GET https://api.example.com/repos/wort: 200, and the answer doesn't read: owner: expected an object, found "***"`.
 def Http.Misread.describe (misread: Http.Misread): Text :=
-  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${Http.Misread.masked misread.why}"
+  "${misread.asked}: ${misread.answered}, and the answer doesn't read: ${misread.shown}"
 
 --| All of it, on one line, with the reader's message and the start of the
 --| body as they were: for trying out an API, and not for a log, since a
 --| body may hold a token.
 def Http.Misread.inFull (misread: Http.Misread): Text :=
-  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${misread.why}; it starts ${Json.encodeText misread.start}"
+  "${misread.asked}: ${misread.answered}, and the answer doesn't read: ${misread.why}; it starts ${Json.encodeText misread.start}"
 
 --| As [`Http.Misread.describe`] writes it.
 instance Http.Misread.instShow: Show Http.Misread := Show.fromText Http.Misread.describe
@@ -328,23 +318,28 @@ instance Http.Misread.instShow: Show Http.Misread := Show.fromText Http.Misread.
 --| What went wrong with a typed call. In each, `asked` is the call as
 --| [`Http.Call.line`] writes it.
 --|
---| - `Unaddressed`: what a hole holds can't be written in an address (an
---|   empty text, `.` or `..`), so nothing was sent. Usually our own
---|   caller's mistake, where the next is an outage.
---| - `NotSent`: nothing was sent, or nothing arrived. Nothing has happened
---|   on the other side.
---| - `NoAnswer`: it was sent, and no answer came that could be used. The
---|   other side may have acted on it.
+--| - `BadCall`: a call that can't be sent, whoever is there: a hole of the
+--|   path holds an empty text, `.` or `..`, a header's value or the token
+--|   has a line end in it, or the origin is an `https` one, for now. A
+--|   mistake on this side, in the program, its settings or what its own
+--|   caller gave it. It wasn't sent, and asking again gives the same.
+--| - `NotSent`: the network didn't reach the other side: it is down, or the
+--|   way to it is. Nothing has happened there.
+--| - `NoAnswer`: it was sent, and no whole answer came. The other side may
+--|   have acted on it.
 --| - `Refused`: an answer that isn't a 2xx, whole, so that its body can be
 --|   read as the other side's own type for it ([`Http.Problem.refusedAs`]).
 --|   A redirect is one of these: none is followed.
---| - `Misread`: a 2xx whose body isn't the type promised, or a refusal
---|   whose body isn't the type it was read as.
+--| - `Misread`: an answer came, and isn't what this side said it would be: a
+--|   2xx whose body isn't the type promised, a refusal whose body isn't the
+--|   type it was read as, one with more bytes than `mostBody`, or one that
+--|   isn't HTTP. The other side may have acted on the call: what the
+--|   `status` says of that is still so.
 --|
 --| It prints as [`Http.Problem.describe`], which holds no token that was
 --| sent in a header or a query, and no value from the answer's body.
 type Http.Problem =
-  | Unaddressed (asked: Text)
+  | BadCall (why: Text) (asked: Text)
   | NotSent (why: Text) (asked: Text)
   | NoAnswer (why: Text) (asked: Text)
   | Refused (response: Http.Response) (asked: Text)
@@ -355,7 +350,7 @@ type Http.Problem =
 --| It has no header, no query's value and no value from the answer's body
 --| ([`Http.Misread.describe`]).
 def Http.Problem.describe: (problem: Http.Problem) → Text
-  | Unaddressed asked => "${asked}: not sent: that is no address"
+  | BadCall why asked => "${asked}: can't be sent: ${why}"
   | NotSent why asked => "${asked}: not sent: ${why}"
   | NoAnswer why asked => "${asked}: no answer: ${why}"
   | Refused response asked => "${asked}: refused, ${response.status}"
@@ -416,7 +411,7 @@ def Http.Client.header (name value: Text): Result Http.Header Text := match Http
   | Some why => Err why
   | None =>
     (Http.Header.parse name value).toResult
-      "the header ${name.toAsciiLower} can't be sent: its value has a control character, such as a line end"
+      "the value of the header ${name.toAsciiLower} has a control character, such as a line end"
 
 --| The request with these headers, each a name and a value, in place of any
 --| it had with those names: `request.withHeaders [("if-none-match", tag)]`.
@@ -440,7 +435,7 @@ def Http.Request.withHeaders (request: Http.Request): (headers: List (Text, Text
 --| client writes itself, such as `host` or `content-length`, doesn't
 --| compile, and neither does one for a secret, which is
 --| [`Http.Client.signedIn`]'s. A value that can't be sent, with a line end
---| in it, makes the call `NotSent`.
+--| in it, makes the call a `BadCall`.
 def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
     [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []] (prog: () → {Http.Client | e} a):
     {Http.Client | e} a :=
@@ -452,7 +447,7 @@ def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
         let missing := headers.filter (header => (call.request.headers.get header.fst).isNone)
         match call.request.withHeaders missing with
           | Ok request => resume (Http.Client.send { call | request })
-          | Err why => resume (Err (Http.Unanswered.NotSent why))
+          | Err why => resume (Err (Http.Unanswered.BadCall why))
 
 -- Typed calls
 
@@ -465,14 +460,18 @@ def Http.Origin.slashed (to: Http.Origin) (path: Http.Path a) (request: Http.Req
 --| The body of an answer as an `a`, or the `Misread` that says why not.
 def Http.Client.reads (asked: Text) (response: Http.Response) (a: Type) [auto codec: Json.Codec a]:
     Result a Http.Problem :=
-  (response.json a).mapError (why =>
+  let misread := (why shown: Text) =>
     Misread {
       asked,
-      status = response.status,
+      status = Some response.status,
       why,
       -- No character takes more than four bytes.
-      start = (response.body.take (4 * Http.Misread.kept)).toTextLossy.take Http.Misread.kept
-    })
+      start = (response.body.take (4 * Http.Misread.kept)).toTextLossy.take Http.Misread.kept,
+      shown
+    }
+  match response.body.toText with
+    | None => Err (misread "the body isn't UTF-8" "the body isn't UTF-8")
+    | Some text => (Json.decodeText [a := a] text).mapError (error => misread error.message error.shown)
 
 --| A refusal read as the other side's own type for it, whatever its status
 --| is: for an API whose every refusal has one shape,
@@ -502,8 +501,13 @@ def Http.Problem.refusedWith (problem: Http.Problem) (status: Http.Status) (a: T
 def Http.Client.sent (call: Http.Call): {Http.Client} Result Http.Response Http.Problem :=
   match Http.Client.send call with
     | Ok response => if response.status.code < 300 then Ok response else Err (Refused response call.line)
+    | Err (Http.Unanswered.BadCall why) => Err (BadCall why call.line)
     | Err (Http.Unanswered.NotSent why) => Err (NotSent why call.line)
     | Err (Http.Unanswered.NoAnswer why) => Err (NoAnswer why call.line)
+    | Err (Http.Unanswered.Unreadable why status) => Err (Misread { asked = call.line, status, why, shown = why })
+
+--| Why a path whose holes hold these is no address.
+def Http.Client.noAddress: Text := "a hole of its path is empty, `.` or `..`"
 
 --| The request for `method` at the path, sent, and the answer whole if it
 --| is a 2xx: for one with no body, such as a 204, or whose headers matter.
@@ -517,8 +521,9 @@ def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Pa
     | Some request =>
       match request.withHeaders headers with
         | Ok request => Http.Client.sent { to, request, within, mostBody, target = to.slashed path request }
-        | Err why => Err (NotSent why ({ to, request }: Http.Call).line)
-    | None => Err (Unaddressed ({ to, request = Http.Request.printed method path holes }: Http.Call).line)
+        | Err why => Err (BadCall why ({ to, request }: Http.Call).line)
+    | None =>
+      Err (BadCall Http.Client.noAddress ({ to, request = Http.Request.printed method path holes }: Http.Call).line)
 
 --| A typed call: the request for `method` at the path, given what its holes
 --| hold (its `.body` hole included), and the answer's body read as a `b`.
@@ -529,12 +534,12 @@ def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Pa
 --| - `(within := Duration.ofSeconds 30)`: how long all of it may take, 5
 --|   seconds unless it is given.
 --| - `(mostBody := 8 * 1048576)`: how many bytes the answer's body may have,
---|   1 MiB unless it is given. A longer one is a `NoAnswer`.
+--|   1 MiB unless it is given. A longer one is a `Misread`.
 --| - `(headers := [("idempotency-key", key)])`: headers of this call, each in
 --|   place of one that it had. The names are checked when compiled, as
 --|   [`Http.Client.withHeaders`] says, which is for the headers that every
 --|   call to an API has. With a value that can't be sent, one with a line
---|   end in it, the call is `NotSent`.
+--|   end in it, the call is a `BadCall`.
 def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
     [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
     (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
@@ -589,15 +594,15 @@ def Http.Request.withKey (request: Http.Request) (header: Text) (key: Std.Secret
   else None
 
 --| Sends the call with the token on it, as [`Http.Client.signedIn`] says, or
---| says that it can't: a token that no header can carry is `NotSent`, never
---| a call without it.
+--| says that it can't: a token that no header can carry is a `BadCall`,
+--| never a call without it.
 def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret) (header: Text := "authorization"):
     {Http.Client} Result Http.Response Http.Unanswered :=
   let signed :=
     if header.toAsciiLower == "authorization" then call.request.withBearer token else call.request.withKey header token
   match signed with
     | Some request => Http.Client.send { call | request }
-    | None => Err (Http.Unanswered.NotSent "the token can't be sent: it is empty, or has a character no token has")
+    | None => Err (Http.Unanswered.BadCall "its token is empty, or has a character no token has, such as a line end")
 
 --| Runs `prog` with the token on every call it makes to `to`, so that none
 --| of them can forget it: `Client.signedIn tracker token (() => …)`. The
@@ -773,7 +778,7 @@ def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b
   match Http.Client.sent call with
     | Err problem => Err problem
     | Ok response =>
-      let misread := (why: Text) => Misread { asked = call.line, status = response.status, why, start = "" }
+      let misread := (why: Text) => Misread { asked = call.line, status = Some response.status, why }
       match (Http.Client.reads call.line response (List b), response.nextLink) with
         | (Err problem, _) => Err problem
         | (_, Err why) => Err (misread why)
@@ -804,8 +809,8 @@ def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (h
       | Ok request =>
         let start := { first | request, target = to.slashed path request }
         Http.Client.pages most (next => Http.Client.linkedPage (next.getOr start) b) (.fst) (.snd)
-      | Err why => Err (Broken [] (NotSent why first.line))
-  else Err (Broken [] (Unaddressed first.line))
+      | Err why => Err (Broken [] (BadCall why first.line))
+  else Err (Broken [] (BadCall Http.Client.noAddress first.line))
 
 -- Pretend networks, for tests
 
@@ -869,8 +874,9 @@ test "Http.Origin: what isn't one" :=
 test "Http.Origin.fromEnv: names the variable and not what it held" :=
   let read := (held: Text) =>
     Fail.toResult (() => Env.fixed [("API", held)] (() => Http.Origin.fromEnv "API")) |> .map (.text)
-  read "https://a/v2" == Ok "https://a/v2"
-    ∧ read "https://ada:pw@a" == Err "API: expected an address such as https://api.example.com/v2"
+  read "http://a/v2" == Ok "http://a/v2"
+    ∧ read "http://ada:pw@a" == Err "API: expected an address such as http://127.0.0.1:8080/v2"
+    ∧ read "https://a/v2" == Err "API: an https address, and calls can be sent to http ones only, so far"
 
 test "Http.Origin.follow: only what is under the origin" :=
   ["https://api.example.com/v2/items?page=2", "/v2/items", "https://api.example.com:443/v2",
@@ -939,6 +945,9 @@ test "Http.Client.call: each way it can go, in words that hold no query's value 
     answered (_ => Http.Response.ofText Http.Status.notFound "text/plain" "s3cret"),
     failing (Http.Unanswered.NotSent "connection refused"),
     failing (Http.Unanswered.NoAnswer "nothing in 5 s"),
+    failing (Http.Unanswered.BadCall "no"),
+    failing (Http.Unanswered.Unreadable "the body is over 9 bytes" (Some Http.Status.ok)),
+    failing (Http.Unanswered.Unreadable "it isn't HTTP" None),
     "${Http.Client.answeredBy (_ => Http.noContent) (() => Http.Tests.Client.get "..")}"
   ]
     == ["Ok 7",
@@ -946,35 +955,50 @@ test "Http.Client.call: each way it can go, in words that hold no query's value 
       "Err (GET https://api.example.com/v2/items/a%20b?key=***: refused, 404)",
       "Err (GET https://api.example.com/v2/items/a%20b?key=***: not sent: connection refused)",
       "Err (GET https://api.example.com/v2/items/a%20b?key=***: no answer: nothing in 5 s)",
-      "Err (GET https://api.example.com/v2/items/..?key=***: not sent: that is no address)"]
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: can't be sent: no)",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: 200, and the answer doesn't read: the body is over 9 bytes)",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: something came, and the answer doesn't read: it isn't HTTP)",
+      "Err (GET https://api.example.com/v2/items/..?key=***: can't be sent: a hole of its path is empty, `.` or `..`)"]
 
 test "Http.Misread: keeps the reader's message and a bounded start of the body" :=
   let page := "<html>" ++ Text.join (List.replicate 500 "é") ' '
   match Http.Client.answeredBy (_ => Http.okText "text/html" page) (() => Http.Tests.Client.get "a") with
     | Err (Misread misread) =>
       misread.why == "line 1, column 1: expected a value, found '<'"
+        ∧ misread.describe.endsWith "line 1, column 1: expected a value, found ***"
         ∧ misread.start == page.take 200
         ∧ misread.inFull.contains "it starts \"<html>é"
         ∧ ¬misread.describe.contains "html"
     | _ => False
 
-test "Http.Misread.describe: a quote inside a quoted text, and one that doesn't end, are masked whole" :=
-  ["found \"a\\\"s3cret\", then", "found \"s3cret", "no case \"a\": expected \"b\""].map (why =>
-    Text.fromList (Http.Misread.maskOnto [] False why.toList))
-    == ["found \"***\", then", "found \"***", "no case \"***\": expected \"***\""]
+@[json]
+type Http.Tests.Client.Held = {
+  @[json.name "weight_gram"] grams: SafeNat,
+  rates: Map Text SafeNat := Map.empty
+}
 
-test "Http.Misread.masked: no value of the body's, quoted or not, and what the reader wanted stays" :=
-  ["stars: expected text, found 1250", "found: expected a whole number, found -12.5e3",
-        "items[2].on: expected text, found true", "expected an object, found [1250,\"s3cret\"]",
-        "expected an object, found {\"a\":1, found 2", "owner: expected an object, found null",
-        "line 3, column 14: expected ',' or ']', found 's'", "line 1, column 1: expected a value, found the end",
-        "address2: 9007199254740993 is over 9007199254740991", "temperature: -5 is outside",
-        "the key \"07\" isn't a whole number"].map Http.Misread.masked
-    == ["stars: expected text, found ***", "found: expected a whole number, found ***",
-      "items[2].on: expected text, found ***", "expected an object, found ***", "expected an object, found ***",
-      "owner: expected an object, found null", "line 3, column 14: expected ',' or ']', found ***",
-      "line 1, column 1: expected a value, found the end", "address2: *** is over ***", "temperature: *** is outside",
-      "the key \"***\" isn't a whole number"]
+--| What a log is told of this body, read as an `a`.
+def Http.Tests.Client.misreads (a: Type) [auto codec: Json.Codec a] (body: Text): Text :=
+  match Http.Client.reads "GET x" (Http.okText "application/json" body) a with
+    | Ok _ => "read"
+    | Err problem => (problem.describe.stripPrefix "GET x: 200, and the answer doesn't read: ").getOr problem.describe
+
+test "Http.Misread.describe: the names of our type are shown, and nothing of the body" :=
+  [
+    Http.Tests.Client.misreads Http.Tests.Client.Held "{\"weight\":7}",
+    Http.Tests.Client.misreads Http.Tests.Client.Held "{\"weight_gram\":\"s3cret, found null\"}",
+    Http.Tests.Client.misreads Http.Tests.Client.Held "{\"weight_gram\":7,\"rates\":{\"s3cret\":\"x\"}}",
+    Http.Tests.Client.misreads Http.Tests.Client.Held "{\"weight_gram\":9007199254740992}",
+    Http.Tests.Client.misreads Http.Tests.Client.Held "{\"s3cret\":1,\"s3cret\":2}",
+    Http.Tests.Client.misreads Http.Tests.Client.Held "null",
+    Http.Tests.Client.misreads Instant "\"s3cret\"",
+    Http.Tests.Client.misreads (Map Nat Text) "{\"s3cret\":\"x\"}"
+  ]
+    == ["missing field \"weight_gram\"", "weight_gram: expected a whole number, found \"***\"",
+      "rates.***: expected a whole number, found \"***\"",
+      "weight_gram: expected a whole number from 0 to 9007199254740991, found ***",
+      "line 1, column 13: the key \"***\" a second time", "expected an object, found null",
+      "expected a moment such as \"2026-12-24T14:08:01Z\", found \"***\"", "refused by the type's own check"]
 
 test "Http.Client.call: a number where a text was wanted isn't in the words for a log" :=
   let read := () => Http.Client.call Get Http.Tests.Client.api (Http.Path.from "pin").path () Text
@@ -1083,12 +1107,12 @@ test "Http.Client.signedIn: a token no header can carry is a failure, and nothin
       Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of token) (() => Http.Tests.Client.get "a"))
     calls.isEmpty
       ∧ (match answer with
-        | Err (NotSent why _) => token == "" ∨ ¬why.contains token
+        | Err (BadCall why _) => token == "" ∨ ¬why.contains token
         | _ => False))
 
 test "Http.Client.signedIn: a renewed token that can't be sent is a failure, and the next call renews again" :=
   let twice := () =>
-    ("${Http.Tests.Client.get "a"}".contains "not sent", "${Http.Tests.Client.get "b"}".contains "not sent")
+    ("${Http.Tests.Client.get "a"}".contains "can't be sent", "${Http.Tests.Client.get "b"}".contains "can't be sent")
   let (calls, answers) := Http.Tests.Client.signed "new" (() => Some (Std.Secret.of "new\n")) twice
   (calls.map (.snd), answers) == ([Some "old", Some "old"], (True, True))
 
@@ -1124,8 +1148,8 @@ test "Http.Client.call: a header's value with a line end is a failure without it
         (headers := [("if-none-match", tag)]))
     calls.isEmpty
       ∧ (match answer with
-        | Err (NotSent why _) =>
-          why == "the header if-none-match can't be sent: its value has a control character, such as a line end"
+        | Err (BadCall why _) =>
+          why == "the value of the header if-none-match has a control character, such as a line end"
         | _ => False))
 
 test "Http.Client.headerFaults: what the client writes itself, a secret's header, and what is no name" :=
@@ -1160,7 +1184,7 @@ test "Http.Client.withHeaders: a value that can't be sent is a failure, and noth
   (calls.length, "${answer}")
     == (
       0,
-      "Err (GET https://api.example.com/v2/items/a?key=***: not sent: the header x-version can't be sent: its value has a control character, such as a line end)"
+      "Err (GET https://api.example.com/v2/items/a?key=***: can't be sent: the value of the header x-version has a control character, such as a line end)"
     )
 
 test "Http.Client.signedIn: a key in a header of its own, printed as ***, renewed, and sent to no other origin" :=
@@ -1182,7 +1206,7 @@ test "Http.Client.signedIn: a key no header can carry is a failure, and nothing 
   let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
     Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "k3y\n") (header := "x-api-key") (() =>
       Http.Tests.Client.get "a"))
-  calls.isEmpty ∧ "${answer}".contains "not sent" ∧ ¬"${answer}".contains "k3y"
+  calls.isEmpty ∧ "${answer}".contains "can't be sent" ∧ ¬"${answer}".contains "k3y"
 
 --| An API of three pages, linked, whose second page's next is `third`.
 def Http.Tests.Client.linked (third: Text) (request: Http.Request): Http.Response :=
