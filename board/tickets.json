@@ -1,5 +1,5 @@
 {
-  "next": 8711,
+  "next": 8714,
   "tickets": [
     {
       "id": 47,
@@ -88875,7 +88875,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90426,7 +90426,7 @@
     {
       "id": 8706,
       "title": "match (match Some (1: Nat) with | Some m => [2] | None => []) with | x => 0 is refused with E-MATCH-MOTIVE; with [a] for [2] it checks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90434,7 +90434,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8702's lane; a separate cause.",
+      "body": "From SW-8702's lane; a separate cause.\n\nDone (fe2315de22), read by the orchestrator, in batch 82: a match admitted early is compared with its goal at the end when the goal holds an unknown that a waiting default solves, as was so for rows.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90442,7 +90442,7 @@
     {
       "id": 8707,
       "title": "Recursion through an Option field gets the old advice, and the guide's chapter 7 says the same holds for Option, with no size lemma for it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90450,7 +90450,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8695's lane. A size lemma for Option in std, then the same message as for a list.",
+      "body": "From SW-8695's lane. A size lemma for Option in std, then the same message as for a list.\n\nDone (42b569b54e), in batch 82: a direct match on the option works by structure, with no measure, so the message says that, in the program's own names; nothing added to std. Model result: Opus, worked, 17 min with SW-8706 (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90499,6 +90499,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8711,
+      "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8707's lane. Matching on next separately checks.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8712,
+      "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8707's lane. Array needs a size lemma, as List has.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8713,
+      "title": "Trial 12: a service that keeps a table in step with somebody else's API (sign-in by a form, pages, rate limits, bad items) and offers its own API, defined once for server and client",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
