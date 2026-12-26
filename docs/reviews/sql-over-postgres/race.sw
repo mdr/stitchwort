@@ -84,6 +84,8 @@ def schema: Sql.Schema :=
 type Op =
   | AddPlace (place: Place)
   | ChangePlace (place: Place)
+  | PutPlace (place: Place) -- `insertOrChange`, into a table with unique columns
+  | PutCounter (id held: Nat) -- and into one with none, a single statement
   | RemovePlace (id: Nat)
   | SetCode (id: Nat) (code: Option Nat)
   | SetHall (id hall: Nat)
@@ -113,6 +115,8 @@ def look (times: Nat): {Sql House, Fail} () :=
 def Op.body (op: Op): {Sql House, Fail} Text := match op with
   | AddPlace place => written (Places.table.insert place)
   | ChangePlace place => written (Places.table.change place)
+  | PutPlace place => written (Places.table.insertOrChange place)
+  | PutCounter id held => written (Counters.table.insertOrChange { id, held })
   | RemovePlace id => written (Places.table.delete .id (Sql.is id))
   | SetCode id code => written (Places.table.set [Sql.to .code code] .id (Sql.is id))
   | SetHall id hall => written (Places.table.set [Sql.to .hall hall] .id (Sql.is id))
@@ -140,6 +144,8 @@ def Op.body (op: Op): {Sql House, Fail} Text := match op with
 def Op.kind (op: Op): Text := match op with
   | AddPlace _ => "add a place"
   | ChangePlace _ => "change a place"
+  | PutPlace _ => "put in a place"
+  | PutCounter _ _ => "put in a counter"
   | RemovePlace _ => "remove a place"
   | SetCode _ _ => "set a code"
   | SetHall _ _ => "set a hall"
@@ -186,7 +192,7 @@ def genPlace (own: Nat): {State Nat} Place := {
 
 def genPlaceOp (own: Nat): {State Nat} Op :=
   let place := genPlace own
-  match Random.drawBelow 11 with
+  match Random.drawBelow 13 with
     | 0 | 1 => AddPlace place
     | 2 => ChangePlace place
     | 3 => RemovePlace place.id
@@ -194,6 +200,7 @@ def genPlaceOp (own: Nat): {State Nat} Op :=
     | 6 | 7 => SetHall (own + Random.drawBelow 2) place.hall
     | 8 => SetHallAndSeat (own + Random.drawBelow 2) place.hall place.seat
     | 9 => TakeEmptyHall place
+    | 10 | 11 => PutPlace place
     | _ => CodeThenPlace (own + Random.drawBelow 2) (own + Random.drawBelow 3) place
 
 def genNoteOp (own: Nat): {State Nat} Op := match Random.drawBelow 4 with
@@ -205,7 +212,7 @@ def genNoteOp (own: Nat): {State Nat} Op := match Random.drawBelow 4 with
 --| at the start.
 def genBlind (own session: Nat) (ofPlaces: Bool): {State Nat} Op :=
   if ofPlaces then
-    AddPlace {
+    (if Random.drawChance 3 then PutPlace else AddPlace) {
       id = own + 2 + session,
       hall = own + 2 + Random.drawBelow 2,
       seat = 0,
@@ -224,6 +231,7 @@ def genSet (own session: Nat) (ofPlaces: Bool): {State Nat} Op :=
 
 def genAny (own: Nat) (ofPlaces: Bool): {State Nat} Op :=
   if Random.drawChance 6 then CountUp own
+  else if Random.drawChance 6 then PutCounter (own + Random.drawBelow 3) (Random.drawBelow 9)
   else if ofPlaces then genPlaceOp own
   else genNoteOp own
 
@@ -440,6 +448,8 @@ def fates: List Fate :=
   [
     AddPlace place,
     ChangePlace place,
+    PutPlace place,
+    PutCounter 0 0,
     RemovePlace 0,
     SetCode 0 None,
     SetHall 0 0,

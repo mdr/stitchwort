@@ -19,7 +19,7 @@ namespace Sql
 --| [`Sql.Write.thenSaved`] says what each did.
 --|
 --| It is true after every write of the library's that is saved, whatever was
---| true before: `add`, `insert`, `set`, `change`, `delete` and the `Existing`
+--| true before: `add`, `insert`, `insertOrChange`, `set`, `change`, `delete` and the `Existing`
 --| ones judge the rows they would leave and refuse with `Taken` when two
 --| share a key. So it holds whatever number the database makes for a row: on
 --| the model any that no row has ([`Sql.Way`]), and PostgreSQL refuses an add

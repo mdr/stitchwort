@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `(Sql.Table.insertOrChange Orders.table { id = 1, cake = "lemon" }).refused == None` is false, so `byDecision` can't be called
+    ╭─[ reject/sql-insert-or-change-numbered.sw:14:101 ]
+    │
+ 14 │ theorem saved: ((Orders.table.insertOrChange { id = 1, cake = "lemon" }).refused == None) = True := byDecision
+    │                                                                                                     ─────┬────  
+    │                                                                                                          ╰────── this needs a proof that can't exist
+    │ 
+    │ Note: this statement is false:
+    │       `(Sql.Table.insertOrChange Orders.table { id = 1, cake = "lemon" }).refused == None` is false:
+    │         left:  False
+    │         right: True
+────╯
