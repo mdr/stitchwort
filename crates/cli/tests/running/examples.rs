@@ -133,6 +133,38 @@ fn a_filter_part_that_matches_nothing_is_an_error() {
     );
 }
 
+/// An unknown part beside a known one doesn't stop the known one's example
+/// from running, and still fails the test, at its end; unknown parts alone
+/// stop it at once (SW-8641).
+#[test]
+fn a_known_name_beside_an_unknown_one_runs_first() {
+    let names = vec!["parse-basics.sw".to_string()];
+    let sweep = |filter: &'static str| {
+        let ran = std::cell::Cell::new(false);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _unknown = common::unknown_names(filter, &names, "example file name");
+            ran.set(true);
+        }));
+        (ran.get(), outcome.map_err(|payload| panic_text(&*payload)))
+    };
+    assert_eq!(sweep("parse"), (true, Ok(())));
+    let (ran, outcome) = sweep("parse,prase");
+    assert!(ran);
+    let message = outcome.unwrap_err();
+    assert!(message.contains("no example: `prase`"), "{message}");
+    let (ran, outcome) = sweep("prase");
+    assert!(!ran);
+    let message = outcome.unwrap_err();
+    assert!(
+        message.contains("EXAMPLES=prase matches no example"),
+        "{message}"
+    );
+    let (ran, outcome) = sweep(" , ");
+    assert!(!ran);
+    let message = outcome.unwrap_err();
+    assert!(message.contains("names no example"), "{message}");
+}
+
 /// Whether `EXAMPLES` is filtering the examples.
 fn filtering() -> bool {
     std::env::var("EXAMPLES").is_ok_and(|filter| !filter.is_empty())
@@ -197,13 +229,17 @@ fn four_consecutive_days_choose_every_example_at_least_once() {
     );
 }
 
-fn examples(dir: &str) -> Vec<Example> {
-    // A part that matched in another folder or a project still counts: only
-    // one that matches nothing anywhere is a mistake.
+/// Each sweep's first line: fails for the parts of `EXAMPLES` that name no
+/// example. A part that matches in another folder or a project still counts:
+/// only one that matches nothing anywhere is a mistake.
+fn unknown_names() -> common::UnknownNames {
     common::check_examples_env(
         &common::all_names(),
         "example file name (or project folder name)",
-    );
+    )
+}
+
+fn examples(dir: &str) -> Vec<Example> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
         return Vec::new();
@@ -506,6 +542,7 @@ const STACK: usize = 16 * 1024 * 1024;
 
 #[test]
 fn accepted_examples_check() {
+    let _unknown = unknown_names();
     let all: Vec<Example> = examples("accept")
         .into_iter()
         .chain(examples("extract"))
@@ -700,6 +737,7 @@ fn assert_no_compiler_names(name: &str, output: &str) {
 
 #[test]
 fn goal_examples_report_their_goals() {
+    let _unknown = unknown_names();
     let all = examples("goals");
     if !filtering() {
         assert!(!all.is_empty());
@@ -726,6 +764,7 @@ fn goal_examples_report_their_goals() {
 
 #[test]
 fn goal_projects_report_their_goals() {
+    let _unknown = unknown_names();
     let all = projects("goals");
     if !filtering() {
         assert!(!all.is_empty());
@@ -752,6 +791,7 @@ fn goal_projects_report_their_goals() {
 
 #[test]
 fn rejected_examples_fail_for_the_expected_reason() {
+    let _unknown = unknown_names();
     let results = par_map_sessions_caught(
         STACK,
         &examples("reject"),
@@ -764,6 +804,7 @@ fn rejected_examples_fail_for_the_expected_reason() {
 
 #[test]
 fn soundness_examples_fail_for_the_expected_reason() {
+    let _unknown = unknown_names();
     // Every test evaluation starts is checked to start above its values'
     // variables (SW-4914).
     stitchwort_core::value::check_levels::set(true);
@@ -791,10 +832,6 @@ fn soundness_examples_fail_for_the_expected_reason() {
 
 /// The project folders under `examples/projects/<dir>/`, sorted.
 fn projects(dir: &str) -> Vec<(String, PathBuf)> {
-    common::check_examples_env(
-        &common::all_names(),
-        "example file name (or project folder name)",
-    );
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/projects");
     let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
         return Vec::new();
@@ -867,6 +904,7 @@ fn project_failures_in(name: &str, path: &Path, session: &mut Session) -> Vec<St
 
 #[test]
 fn accepted_projects_check() {
+    let _unknown = unknown_names();
     let all = projects("accept");
     if !filtering() {
         assert!(!all.is_empty());
@@ -997,6 +1035,7 @@ fn the_review_services_and_programs_still_check() {
 
 #[test]
 fn rejected_projects_fail_for_the_expected_reason() {
+    let _unknown = unknown_names();
     let all = projects("reject");
     if !filtering() {
         assert!(!all.is_empty());

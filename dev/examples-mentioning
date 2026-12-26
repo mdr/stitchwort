@@ -64,10 +64,12 @@ def current_example_names():
 
 
 def main():
-    text = " ".join(sys.argv[1:])
-    if not text:
+    arguments = sys.argv[1:]
+    text = " ".join(arguments)
+    # Every snapshot has a space in it, so a blank text would run them all.
+    if not text.strip() or arguments in (["-h"], ["--help"]):
         print(
-            "usage: task test:examples:mentioning -- 'TEXT' "
+            "usage: task test:examples:mentioning -- 'part of a message' "
             "(UPDATE=1 to re-record)",
             file=sys.stderr,
         )

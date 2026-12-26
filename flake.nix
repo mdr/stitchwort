@@ -108,6 +108,14 @@
               (lib.fileset.fileFilter (file: file.hasExt "snap") ./crates)
               (lib.fileset.fileFilter (file: file.hasExt "sw") ./crates) # the standard library, read from the source tree by the tests
               ./crates/elab/src/std/core/order.txt # the core's file list
+              # Whatever else the tests embed or read. `task test:flake-sources`
+              # says which embedded file this list lacks.
+              ./crates/cli/tests
+              ./crates/driver/tests
+              ./docs/repros/sw-2236
+              ./docs/reviews/handler-runtime-audit
+              ./docs/reviews/repros
+              ./docs/syntax.md
               ./web/index.html # the playground's examples are checked
               ./web/guide # so are the guide's (crates/web)
               ./crates/rt/src/files.js # the file operations under Node, which the runtime embeds
@@ -524,6 +532,7 @@
             packages = hooks.enabledPackages ++ [
               (toolchainFor pkgs)
               pkgs.cargo-insta # snapshot tests for example programs
+              pkgs.cargo-audit # task audit:deps
               pkgs.cargo-watch
               pkgs.cargo-llvm-cov # test coverage
               pkgs.cargo-mutants # mutation testing: do the tests notice when code changes?

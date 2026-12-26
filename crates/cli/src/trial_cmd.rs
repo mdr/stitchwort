@@ -653,20 +653,19 @@ pub(super) fn hash(args: &HashArgs) -> ExitCode {
             }
         }
     };
-    let wanted = |d: &DeclHash| {
-        args.names.is_empty()
-            || args.names.iter().any(|n| {
-                d.name == *n
-                    || d.name
-                        .strip_prefix(n.as_str())
-                        .is_some_and(|rest| rest.starts_with('.'))
-            })
+    // A name asks for what is declared under it too, and may be a namespace,
+    // which has no declaration of its own.
+    let asks_for = |name: &str, d: &DeclHash| {
+        d.name
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
     };
+    let wanted = |d: &DeclHash| args.names.is_empty() || args.names.iter().any(|n| asks_for(n, d));
     let shown: Vec<&DeclHash> = all.iter().filter(|d| wanted(d)).collect();
     let missing: Vec<&String> = args
         .names
         .iter()
-        .filter(|n| !all.iter().any(|d| d.name == **n))
+        .filter(|n| !all.iter().any(|d| asks_for(n, d)))
         .collect();
     if args.json {
         let mut out = json!({
@@ -701,7 +700,7 @@ pub(super) fn hash(args: &HashArgs) -> ExitCode {
             );
         }
         for n in &missing {
-            eprintln!("error: no declaration `{n}`");
+            eprintln!("error: no declaration or namespace `{n}`");
         }
     }
     ExitCode::from(if missing.is_empty() { CLEAN } else { PROBLEMS })

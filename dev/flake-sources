@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Fails if the flake's sources lack a file that the Rust code embeds.
+
+`nix build` and `nix flake check` compile a copy of the repository holding
+only the files that `src` in flake.nix lists. A crate or test that names a
+file by `include_str!` or `include_bytes!` and isn't given it compiles in
+every checkout and fails there. This asks Nix for the folder it would build
+from (about 3 s; nothing is compiled) and looks in it for each embedded file.
+It reads the working tree, so `git add` a new file first, as for any flake.
+
+`--sources DIR` looks in DIR instead of asking Nix.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MACRO = re.compile(r"\binclude(?:_str|_bytes)?!\s*\(")
+STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+# The parts of a `concat!`: a string, the crate's folder, a macro's variable.
+PART = re.compile(
+    r'\s*(?:"(?P<text>[^"\\]*)"|(?P<crate>env!\(\s*"CARGO_MANIFEST_DIR"\s*\))|\$(?P<var>\w+))\s*(?:,|$)'
+)
+# What a build script embeds by code it writes, as patterns from the root.
+GENERATED = {"crates/cli/build.rs": ["docs/codes/*.md"]}
+
+
+def argument(text, start):
+    """The macro's argument: `text` from `start` to the closing bracket."""
+    depth, at = 1, start
+    while at < len(text):
+        if text[at] == '"':
+            at = STRING.match(text, at).end()
+            continue
+        depth += {"(": 1, ")": -1}.get(text[at], 0)
+        if depth == 0:
+            return text[start:at].strip()
+        at += 1
+    return text[start:]
+
+
+def pattern(argument, file, crate):
+    """The file an argument names, as a glob: `*` for a macro's variable.
+    None for a file that the build makes, and ValueError if it isn't clear."""
+    literal = re.fullmatch(r'"([^"\\]*)"\s*,?', argument)
+    if literal:
+        return file.parent / literal[1]
+    joined = re.fullmatch(r"concat!\s*\((.*)\)\s*,?", argument, re.DOTALL)
+    if not joined:
+        raise ValueError(argument)
+    if re.match(r'\s*env!\(\s*"OUT_DIR"', joined[1]):
+        return None
+    name, at = "", 0
+    while at < len(joined[1].rstrip()):
+        part = PART.match(joined[1], at)
+        if not part:
+            raise ValueError(argument)
+        if part["crate"]:
+            name += str(crate)
+        else:
+            name += "*" if part["var"] else part["text"]
+        at = part.end()
+    return file.parent / name
+
+
+def embedded():
+    """Each embedded file with the line that embeds it, both from the root,
+    and the lines whose file can't be told."""
+    files, unclear = [], []
+    for crate in sorted(path.parent for path in ROOT.glob("crates/*/Cargo.toml")):
+        for file in sorted(crate.rglob("*.rs")):
+            here = str(file.relative_to(ROOT))
+            for wanted in GENERATED.get(here, []):
+                files += [(f, here) for f in sorted(ROOT.glob(wanted))]
+            if here in GENERATED:
+                continue
+            text = file.read_text(encoding="utf-8")
+            for call in MACRO.finditer(text):
+                line = text.count("\n", 0, call.start()) + 1
+                before = text[text.rfind("\n", 0, call.start()) + 1 : call.start()]
+                if "//" in before:
+                    continue
+                where = f"{here}:{line}"
+                try:
+                    named = pattern(argument(text, call.end()), file, crate)
+                except ValueError as error:
+                    unclear.append((where, str(error)))
+                    continue
+                if named is None:
+                    continue
+                named = named.parent.resolve() / named.name
+                found = sorted(named.parent.glob(named.name))
+                if not found:
+                    unclear.append((where, f"no file {named}"))
+                files += [(f, where) for f in found]
+    return [(f.relative_to(ROOT), where) for f, where in files], unclear
+
+
+def flake_sources():
+    """The folder that `nix build` compiles from, in the Nix store."""
+    return Path(
+        subprocess.run(
+            ["nix", "eval", "--raw", ".#stitchwort-bin.src"],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Fails if the flake's sources lack a file that the Rust code embeds."
+    )
+    parser.add_argument("--sources", type=Path, help="look here instead of asking Nix")
+    options = parser.parse_args()
+
+    files, unclear = embedded()
+    sources = options.sources or flake_sources()
+    missing = {}
+    for file, where in files:
+        if not (sources / file).is_file():
+            missing.setdefault(file, []).append(where)
+
+    for file, places in sorted(missing.items()):
+        print(f"flake.nix: the sources lack {file}, which {places[0]} embeds")
+    for where, what in unclear:
+        print(f"{where}: can't tell which file this embeds: {what}")
+    if missing:
+        print("Add each to `src` in flake.nix, or `nix build` or `nix flake check` fails on it.")
+    if unclear:
+        print("Teach dev/flake-sources to read the form (GENERATED, or PART).")
+    if missing or unclear:
+        return 1
+    if not files:
+        print("no embedded file found: dev/flake-sources itself is broken")
+        return 1
+    print(f"the flake's sources have all {len({f for f, _ in files})} embedded files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

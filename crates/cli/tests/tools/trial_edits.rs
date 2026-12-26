@@ -121,6 +121,19 @@ fn trial_edits_reports_by_promise_and_applies_only_when_asked() {
     assert_eq!(decl["hash"].as_str().unwrap().len(), 64);
     assert_eq!(decl["typeHash"].as_str().unwrap().len(), 64);
 
+    // A namespace names what is in it, though it's no declaration itself
+    // (SW-8633); a name that nothing goes by is still missing.
+    let output = stitchwort(&dir, &["hash", "Laws", FRESH]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains(" Laws.addZ\n"));
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    let output = stitchwort(&dir, &["hash", "Laws", "Law", FRESH]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "error: no declaration or namespace `Law`\n"
+    );
+
     // A definition's body is not allowed to change under either promise.
     let body = AFTER.replace("Nat := 100", "Nat := 101");
     let edits = serde_json::json!([{ "file": "src/laws.sw", "text": body }]);
