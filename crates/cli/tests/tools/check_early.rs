@@ -322,7 +322,9 @@ fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
 ///
 /// - One worker finds `Second`'s errors against the statements of `First`,
 ///   whose proofs the other works on for longer than a check is silent.
-///   They fail, and the report says of `wrongType` only that it waits.
+///   They fail, and the report says of `waits`, whose statement is stuck on
+///   one of them, only that it waits. `wrongType`'s error holds whatever they
+///   become, so the report has it.
 /// - Of the uses of one ambiguous name in `Third`, the report has the first.
 /// - Where `First` has a syntax error, the report has none of `Second`'s.
 #[test]
@@ -342,7 +344,8 @@ fn an_error_said_early_is_in_the_report() {
                  theorem uses: value = 1 := byComputing\n\n\
                  theorem usesToo: value = 2 := byComputing\n";
     let wrong = "theorem wrong: 3 = 4 :=\n  let e := even 2\n  byComputing\n\n\
-                 theorem wrongType: 3 = 4 := even 2\n";
+                 theorem wrongType: 3 = 4 := even 2\n\n\
+                 theorem waits (f: (2 = 2) → Nat): f (even 2) = 3 := byComputing\n";
     let early = "note: found an error at ";
     let check = |test: &str, more_first: &str, more_second: &str| {
         let first = format!("namespace First\n\nimport Std (Eq, Nat)\n\n{count}{more_first}");
@@ -369,8 +372,13 @@ fn an_error_said_early_is_in_the_report() {
     };
 
     let (said, stderr) = check("late", failing, "");
-    for left_out in ["`even` depends on `odd`", "and 1 more use in this file"] {
-        assert!(stderr.contains(left_out), "{left_out}: {stderr}");
+    for in_report in [
+        "`even` depends on `odd`",
+        "so `waits` can't be checked until it's fixed",
+        "expected `3 = 4`, but this has type `2 = 2`",
+        "and 1 more use in this file",
+    ] {
+        assert!(stderr.contains(in_report), "{in_report}: {stderr}");
     }
     for at in said {
         assert!(stderr.contains(&format!("─[ {at} ]")), "{at}: {stderr}");

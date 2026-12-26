@@ -7065,7 +7065,11 @@ fn search(
     if duplicates.is_none() {
         let mut sources = SourceMap::new();
         let stack = stitchwort_core::Limits::for_stack(STACK).stack;
-        if let Err(d) = stitchwort_driver::search::check_query(query, stack, &mut sources) {
+        let mut read = stitchwort_driver::search::check_query(query, stack, &mut sources);
+        if read.is_ok() && file.is_none() && found.is_none() {
+            read = stitchwort_driver::search::check_library_names(query, stack, &mut sources);
+        }
+        if let Err(d) = read {
             if let Some(log) = log {
                 let entry = stitchwort_cli::search_log::error_entry(query, &d, started);
                 stitchwort_cli::search_log::append(log, &entry);

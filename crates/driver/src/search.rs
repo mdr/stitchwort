@@ -381,6 +381,58 @@ pub fn check_query(text: &str, stack: usize, sources: &mut SourceMap) -> Result<
     }
 }
 
+/// Refuses a query that misspells a name of the library
+/// ([`LibraryIndex::misspelt`]), for a search of the library alone: a
+/// project or a file may declare what the library doesn't. As
+/// [`check_query`], which has accepted it, before the library is checked. A
+/// name inside a form that [`parts`] doesn't take apart waits.
+pub fn check_library_names(
+    text: &str,
+    stack: usize,
+    sources: &mut SourceMap,
+) -> Result<(), Diagnostic> {
+    let Ok(query) = parse(text) else {
+        return Ok(());
+    };
+    let mut exprs = Vec::new();
+    for name in &query.mentions {
+        exprs.push(parse_expression_within(
+            sources.add("<search>", name),
+            name,
+            stack,
+        )?);
+    }
+    if let Some(pattern) = &query.pattern {
+        exprs.push(parse_result_type_within(
+            sources.add("<pattern>", pattern),
+            pattern,
+            stack,
+        )?);
+    }
+    let mut left: Vec<&Expr> = exprs.iter().rev().collect();
+    let mut names = Vec::new();
+    while let Some(e) = left.pop() {
+        if let Expr::Var(name) = e
+            && name.text.contains('.')
+        {
+            names.push(name);
+        }
+        left.extend(parts(e).into_iter().rev());
+    }
+    if names.is_empty() {
+        return Ok(());
+    }
+    let Ok(index) = LibraryIndex::standard(stack) else {
+        return Ok(());
+    };
+    for name in names {
+        if let Some(error) = index.misspelt(&name.text, name.span) {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
 /// A dot call `x.field` in a pattern, `x` a `_` or a plain name.
 struct DotOnUnknown<'e> {
     receiver: &'e Expr,

@@ -25,7 +25,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
 use stitchwort_core::{DefId, Icit, Sort, Term, Value};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{BinOp, Expr};
+use stitchwort_syntax::ast::{BinOp, Expr, MatchKind};
 
 use crate::check::{Result, builtin_ctor, builtin_data, builtin_def, check, check_type};
 use crate::silent::Place;
@@ -850,14 +850,19 @@ pub(crate) fn in_decreasing(cx: &Ctx) -> bool {
 
 /// In a declaration's own type, a `match` or an `if` (which of them, by
 /// name) with an arm that states an equation: where nothing says whether the
-/// arms are `Bool`s or propositions, the first one checked does.
+/// arms are `Bool`s or propositions, the first one checked does. Or a `let`
+/// with an equation in what follows it, which nothing says that of either.
 pub(crate) fn branching_statement(cx: &Ctx, written: &Expr) -> Option<&'static str> {
     if cx.e.unit.module.phase != crate::module::Phase::Signature {
         return None;
     }
     let (name, mut arms): (_, Vec<&Expr>) = match written {
-        Expr::Match { alts, .. } => (
-            "match",
+        Expr::Let { body, .. } => ("let", vec![after_lets(body)]),
+        Expr::Match { kind, alts, .. } => (
+            match kind {
+                MatchKind::Let => "let",
+                _ => "match",
+            },
             alts.iter().filter_map(|a| a.body.as_ref()).collect(),
         ),
         Expr::If {
@@ -881,6 +886,14 @@ pub(crate) fn branching_statement(cx: &Ctx, written: &Expr) -> Option<&'static s
     None
 }
 
+/// What follows the `let`s that `body` starts with.
+fn after_lets(mut body: &Expr) -> &Expr {
+    while let Expr::Let { body: inner, .. } | Expr::Bracketed(inner, _) = body {
+        body = inner;
+    }
+    body
+}
+
 /// `error`, for a failed proof of `a = b`, with a note if one side is `True`
 /// and the statement being proved has a `match` that was read as a `Bool`
 /// ([`crate::state::Decl::bool_statement`]).
@@ -900,6 +913,16 @@ pub(crate) fn with_bool_statement_note(
     };
     if !is_true(a) && !is_true(b) {
         return error;
+    }
+    if name == "let" {
+        return error
+            .with_note(
+                "what follows the `let` in this theorem's statement was read as a `Bool`, as \
+                 `p ∧ q` is where `p` and `q` can be decided, so each `=` in it is the test `==`, \
+                 and the statement says that the test gives `True`. To state the equations \
+                 themselves, say that the statement is a proposition: `(let … := …; …: Prop)`",
+            )
+            .with_bool_statement(at);
     }
     let whole = if name == "if" {
         "(if … then … else …: Prop)"

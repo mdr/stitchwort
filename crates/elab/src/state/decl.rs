@@ -88,11 +88,11 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
-    /// Set when the declaration's own type has a `match` or an `if` that
+    /// Set when the declaration's own type has a `match`, an `if` or a `let` that
     /// was read as a `Bool`, and so as the proposition that it is `True`,
-    /// though an arm of it states an equation (`logic::branching_statement`):
+    /// though an equation is stated in it (`logic::branching_statement`):
     /// a failed proof of it says how to state the equations. Which of the
-    /// two it is, and where.
+    /// three it is, and where.
     pub(crate) bool_statement: Cell<Option<(&'static str, Span)>>,
     /// For a `let` of a `match` used where a `Bool` test is expected, the
     /// annotation a message suggested at each span, once one was worked out
