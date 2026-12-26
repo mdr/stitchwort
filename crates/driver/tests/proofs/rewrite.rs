@@ -298,7 +298,7 @@ fn nested_laws_are_checked_in_steps_for_each() {
 }
 
 /// A wrong rule is refused for what is wrong with it: in 215 million steps,
-/// where it took 311 million (SW-8584).
+/// where it took 324 million (SW-8584).
 #[test]
 fn a_wrong_rule_about_a_handler_is_refused_in_time() {
     let example = include_str!("../../../../examples/reject/handler-rule-false.sw");
