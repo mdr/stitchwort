@@ -647,3 +647,93 @@ def itemReadKept (a: Array Nat): Nat :=
 test "itemReadKept charged 1" := itemReadKept.time (mk size) / size == 1
 
 def runItemReadKept (n: Nat): Bool := itemReadKept (mk n) == 2 * n
+
+-- A named function given its first argument, as a fold's step: it is handed
+-- the array that the step before it returned, changed or not.
+def putUnder (limit: Nat) (a: Array Nat) (i: Nat): Array Nat := if i < limit then a.set i 1 else a
+
+def stepOnly (a: Array Nat): Nat := ([0, 1, 2].foldLeft a (putUnder 2)).size
+
+test "stepOnly charged 0" := stepOnly.time (mk size) / size == 0
+
+def runStepOnly (n: Nat): Bool := stepOnly (mk n) == n
+
+def stepKept (a: Array Nat): Nat := ([0, 1, 2].foldLeft a (putUnder 2)).size + a.size
+
+test "stepKept charged 3" := stepKept.time (mk size) / size == 3
+
+def runStepKept (n: Nat): Bool := stepKept (mk n) == 2 * n
+
+def itemPushedKept (a: Array Nat): Nat :=
+  let rows := [a].toArray
+  let first := rows.getOr 0 (Array.replicate 1 0)
+  let more := rows.push (Array.replicate 1 0)
+  ((more.getOr 0 (Array.replicate 1 0)).set 0 1).size + first.size
+
+test "itemPushedKept charged 1" := itemPushedKept.time (mk size) / size == 1
+
+def runItemPushedKept (n: Nat): Bool := itemPushedKept (mk n) == 2 * n
+
+-- Charged more than the machine copies (`KNOWN_GAPS` in copy_model.rs has the
+-- machine's count). Above is sound, a time bound proved is still true; a
+-- charge below the machine's count never is. `stepInline` and `stepKept` are
+-- charged a copy for every step of the fold; `stepCopied` is how to write
+-- them so that one copy is charged however many steps there are.
+
+def itemOnly (a: Array Nat): Nat := (([a].toArray.getOr 0 (Array.replicate 1 0)).set 0 1).size
+
+test "itemOnly charged 1" := itemOnly.time (mk size) / size == 1
+
+def runItemOnly (n: Nat): Bool := itemOnly (mk n) == n
+
+def itemTwiceOnly (a: Array Nat): Nat := ((Array.replicate 2 a).getOr 0 (Array.replicate 1 0) |> (x => x.set 0 1)).size
+
+test "itemTwiceOnly charged 1" := itemTwiceOnly.time (mk size) / size == 1
+
+def runItemTwiceOnly (n: Nat): Bool := itemTwiceOnly (mk n) == n
+
+def appliedTwoOnly (a: Array Nat): Nat := (((x y: Array Nat) => setAt x.size y) a a).size
+
+test "appliedTwoOnly charged 1" := appliedTwoOnly.time (mk size) / size == 1
+
+def runAppliedTwoOnly (n: Nat): Bool := appliedTwoOnly (mk n) == n
+
+def pipeReadOnly (a: Array Nat): Nat := (a |> (m => setAt a.size m)).size
+
+test "pipeReadOnly charged 1" := pipeReadOnly.time (mk size) / size == 1
+
+def runPipeReadOnly (n: Nat): Bool := pipeReadOnly (mk n) == n
+
+def stepInline (a: Array Nat): Nat := ([0, 1, 2].foldLeft a (b i => b.set i 1)).size + a.size
+
+test "stepInline charged 3" := stepInline.time (mk size) / size == 3
+
+def runStepInline (n: Nat): Bool := stepInline (mk n) == 2 * n
+
+def stepCopied (a: Array Nat): Nat := match a.copy with | b => ([0, 1, 2].foldLeft b (putUnder 2)).size + a.size
+
+test "stepCopied charged 2" := stepCopied.time (mk size) / size == 2
+
+def runStepCopied (n: Nat): Bool := stepCopied (mk n) == 2 * n
+
+def pushCell (g: Game): Game := { g | cells = g.cells.push 1 }
+
+interface Twice (t: Type) = { twice: t → t }
+
+instance Twice.game: Twice Game := { twice = g => pushCell (pushCell g) }
+
+interface Again (t: Type) = { again: t → t }
+
+instance Again.game: Again Game := { again = pushCell >> pushCell }
+
+def twiceKept (a: Array Nat): Nat := (Twice.twice ({ cells = a, turn = 1 }: Game)).turn + a.size
+
+test "twiceKept charged 2" := twiceKept.time (mk size) / size == 2
+
+def runTwiceKept (n: Nat): Bool := twiceKept (mk n) == n + 1
+
+def composedKept (a: Array Nat): Nat := (Again.again ({ cells = a, turn = 1 }: Game)).turn + a.size
+
+test "composedKept charged 2" := composedKept.time (mk size) / size == 2
+
+def runComposedKept (n: Nat): Bool := composedKept (mk n) == n + 1

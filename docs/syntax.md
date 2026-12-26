@@ -2212,7 +2212,14 @@ the runtimes charge (D3873):
   (`examples/accept/time-array-last-use.sw`). A named function passed on
   (`xs.foldLeft counts bump`) counts as its lambda `x => bump x`: where the
   function it is passed to isn't known to hand the array over, each call
-  is charged the copy. The whole-array operations (`map`, `foldLeft`,
+  is charged the copy. `f.time` is meant never to be below what the machine
+  does, and may be above it: where the check can't tell that an array is
+  unshared, it charges a copy. The commonest case is a fold over an array
+  that is used again, `xs.foldLeft a step` with `a` read afterwards: every
+  step is charged a copy, though only the first makes one. Folding over
+  `a.copy` instead is charged the one copy
+  (`crates/cli/tests/running/copy_model/copy_model.sw` has the known cases,
+  each with the machine's count beside it). The whole-array operations (`map`, `foldLeft`,
   `tabulate`, …) are derived from their definitions as usual. A trusted
   time is checked by the cost audit, not proved, and only the standard
   library may declare one, for a definition the runtimes replace

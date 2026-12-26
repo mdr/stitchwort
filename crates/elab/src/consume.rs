@@ -41,7 +41,9 @@
 //! higher-order function's body (no annotation), with what it relies on:
 //! the caller's argument for one of its parameters being a last use, or
 //! the callback's own result being unshared (`foldLeft` hands `f` what `f`
-//! returned last time). A function whose argument is handed over from
+//! returned last time). A named definition passed as the callback, perhaps
+//! given its first arguments, is judged as the lambda it stands for. A
+//! function whose argument is handed over from
 //! anything else, or that stores or captures its function parameter, hands
 //! nothing over, and the callback's changes are charged copies.
 //!
@@ -61,6 +63,11 @@
 //! may hold anything the callee handed it, and a shared part anything, so
 //! with either every argument counts as held (SW-7142 review, B1).
 //!
+//! **Items.** An array is judged apart from its items ([`Step::Items`]): a
+//! new array is unshared whatever was put in it, so changing it is in place,
+//! but an array read out of it is shared with any other use of what was put
+//! in. Which item a read gives isn't known, so it relies on them all.
+//!
 //! **Not known.** An answer the analysis gives up on is the dear one, and
 //! which that is depends on who asks, so there is no one answer for "don't
 //! know". A callee's change that has no verdict at a call is a copy, charged
@@ -70,8 +77,9 @@
 //! short keeps nothing and gives the error.
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
-//! position has no source span (generated code); a lambda applied in
-//! place; a `case` inside a leaf; a change of a field of a value of an
+//! position has no source span (generated code); a lambda applied where it
+//! is written to more than one argument (to one, it is judged as the `let`
+//! it runs as); a `case` inside a leaf; a change of a field of a value of an
 //! indexed type, or of part of a value reached through a callee's result
 //! (owned, so a result holding it is unshared, but no path names it to
 //! charge a caller the copy); a part of an argument placed more than
@@ -264,6 +272,31 @@ struct Placed {
     exact: bool,
 }
 
+/// A call whose result is being judged ([`An::results`]).
+struct CallResult {
+    /// Its node.
+    call: usize,
+    /// The parameters its result may hold, or part of.
+    held: Vec<usize>,
+    /// Those that an array in its result may hold in its items.
+    items_held: Vec<usize>,
+}
+
+/// The parameters, of `n`, that a result's sources `from` name: those in an
+/// array's items if `items`, else the others. A shared part may hold any
+/// argument, and so may a callback's result: the callee may hand the callback
+/// any of them.
+fn named_by(from: &[(Vec<Step>, Source)], n: usize, items: bool) -> Vec<usize> {
+    (from.iter())
+        .filter(|(at, _)| at.contains(&Step::Items) == items)
+        .map(|(_, source)| match *source {
+            Source::Param(i) | Source::Part(i, _) | Source::Within(i) => Some(i),
+            Source::Result(_) | Source::Shared => None,
+        })
+        .collect::<Option<Vec<usize>>>()
+        .unwrap_or_else(|| (0..n).collect())
+}
+
 /// The deepest position a part of a result is placed at exactly.
 const MAX_PLACE: usize = 3;
 
@@ -412,6 +445,18 @@ fn follow(placed: Vec<Placed>, path: &[Step], named: bool) -> Judged {
         }
     }
     Ok(out)
+}
+
+/// Some part of a value whose roots are `placed`, it isn't known which:
+/// whatever the value relies on, as a part.
+fn parts(placed: Vec<Placed>) -> Judged {
+    placed
+        .into_iter()
+        .map(|p| match p.root {
+            Root::Param(i, _) | Root::Part(i) => Ok(whole(Root::Part(i))),
+            Root::Result(_) | Root::Shared => Err((Reason::NotOwned, None)),
+        })
+        .collect()
 }
 
 /// `root` as the whole value.
@@ -610,7 +655,8 @@ impl Elaborator {
         }
         let table = self.caches.consume.borrow();
         let mut out = Vec::new();
-        let mut copied: HashMap<(Span, DefId), Vec<(usize, Vec<Step>)>> = HashMap::default();
+        type Copies = Vec<(usize, Vec<Step>)>;
+        let mut copied: HashMap<(Span, DefId), Copies> = HashMap::default();
         for (key, verdicts) in &table.sites {
             if self.consuming_native(key.1).is_some() {
                 if verdicts.iter().all(|v| v.reason.in_place()) {
@@ -620,7 +666,7 @@ impl Elaborator {
                 // The counter sees a call of a name as the call behind it.
                 for v in verdicts.iter().filter(|v| !v.reason.in_place()) {
                     let (callee, param) = self.behind_names(key.1, v.param);
-                    let copies: &mut Vec<_> = copied.entry((key.0, callee)).or_default();
+                    let copies = copied.entry((key.0, callee)).or_default();
                     copies.push((param, v.path.clone()));
                 }
             }
@@ -766,8 +812,21 @@ impl Elaborator {
         true
     }
 
-    /// Whether the type variable `id` takes first, an array native's items'
-    /// type, is given a type in `args` that holds no array.
+    /// Whether `id` builds a new array: `Array.replicate`, or a change.
+    fn fresh_native(&self, id: DefId) -> bool {
+        let r = self.kernel.env.registry();
+        [
+            Builtin::ArraySet,
+            Builtin::ArrayPush,
+            Builtin::ArrayPop,
+            Builtin::ArrayReplicate,
+        ]
+        .iter()
+        .any(|b| r.is_def(*b, id))
+    }
+
+    /// Whether the type of an array native's items, the type it takes first,
+    /// is given in `args` and holds no array.
     fn items_hold_nothing(&self, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
         (args.first()).is_some_and(|(ty, _)| self.holds_nothing(ty, &[]))
     }
@@ -789,23 +848,6 @@ impl Elaborator {
         matches!(ty, Term::Data(d, of)
             if self.kernel.env.registry().is_data(Builtin::Array, *d)
                 && of.first().is_some_and(|item| self.holds_nothing(item, args)))
-    }
-
-    /// What the result of the definition `id`, passed as a callback, holds
-    /// that may be shared, if it is otherwise unshared each time it is
-    /// called: a new array's items at most (`foldLeft Array.empty Array.push`,
-    /// the same as the lambda `a x => a.push x`).
-    fn returns_fresh(&self, id: DefId) -> Option<Vec<Placed>> {
-        if self.kernel.env.builtins().has_native(id) {
-            return Some(Vec::new());
-        }
-        match &self.summary_so_far(id).result {
-            Res::Fresh => Some(Vec::new()),
-            Res::From(from) => (from.iter())
-                .map(|(at, _)| at.contains(&Step::Items).then(|| shared_at(at)))
-                .collect(),
-            Res::Unknown => None,
-        }
     }
 
     pub(crate) fn array_param(&self, id: DefId) -> Option<usize> {
@@ -1457,7 +1499,7 @@ struct An<'a> {
     /// call given more arguments than its callee takes (`cb.f c`) isn't
     /// judged through the summary at all. A new [`Source`] must be checked
     /// against this.
-    results: std::cell::RefCell<Vec<(usize, Vec<usize>)>>,
+    results: std::cell::RefCell<Vec<CallResult>>,
     /// The value of each `let` whose judgement failed, whole or in part, by
     /// its key: judged again while a call's result is being judged
     /// ([`Self::rejudged`]).
@@ -3055,14 +3097,11 @@ impl An<'_> {
                 Source::Result(k2) => {
                     let (a, _) = args.get(*k2).ok_or(unknown)?;
                     match peel(a) {
-                        Term::Lam(..) => {
-                            self.lambda_result(a, s, *k2, args, cut, &[], env, lf, busy)?
-                        }
                         Term::Var(ix) => match env.len().checked_sub(ix + 1).map(|l| &env[l].own) {
                             Some(Own::Function(q)) => vec![whole(Root::Result(*q))],
                             _ => return Err(unknown),
                         },
-                        _ => (self.fresh_callback(a, s.callback_arity(*k2))).ok_or(unknown)?,
+                        _ => self.lambda_result(a, s, *k2, args, cut, &[], env, lf, busy)?,
                     }
                 }
             };
@@ -3120,9 +3159,8 @@ impl An<'_> {
     /// What the callback `arg`, passed as function parameter `k` of the
     /// callee (summary `s`, arguments `args`), returns (its field `path`)
     /// relies on to be unshared: for a lambda, what its result relies on,
-    /// its parameters relying on what the callee hands them; nothing for a
-    /// named definition whose result is fresh; what a function parameter
-    /// returns.
+    /// its parameters relying on what the callee hands them, and so for a
+    /// named definition; what a function parameter returns.
     #[allow(clippy::too_many_arguments)]
     fn callback_result(
         &self,
@@ -3135,37 +3173,86 @@ impl An<'_> {
         env: &[Slot],
         lf: &Leaf,
     ) -> Judged {
-        let arity = s.callback_arity(k);
         match peel(arg) {
-            Term::Lam(..) => self.lambda_result(arg, s, k, args, cut, path, env, lf, &[]),
             Term::Var(ix) if path.is_empty() => {
                 match env.len().checked_sub(ix + 1).map(|l| &env[l].own) {
                     Some(Own::Function(q)) => Ok(vec![whole(Root::Result(*q))]),
                     _ => Err((Reason::UnknownCallback, None)),
                 }
             }
-            _ => (self.fresh_callback(arg, arity))
-                .ok_or((Reason::UnknownCallback, None))
-                .and_then(|items| follow(items, path, false)),
+            _ => self.lambda_result(arg, s, k, args, cut, path, env, lf, &[]),
         }
     }
 
-    /// Whether `arg` is a named definition, given only its type and proof
-    /// arguments (`Array.push @Nat`), that each call with `arity` more
-    /// arguments saturates and that returns something fresh but for an
-    /// array's items (`Elaborator::returns_fresh`): what of it may be shared.
-    /// One left partly applied would return a closure, which may hold what
-    /// it was given.
-    fn fresh_callback(&self, arg: &Term, arity: usize) -> Option<Vec<Placed>> {
-        let (head, given) = crate::time::spine(arg);
-        let Term::Def(g) = head else { return None };
-        let erased = self.e.erased_params(*g, given.len());
-        (erased.iter().all(|e| *e) && self.kernel().def(*g).arity() == given.len() + arity)
-            .then(|| self.e.returns_fresh(*g))
-            .flatten()
+    /// [`Self::lambda_round`] for a named definition passed as the callback,
+    /// perhaps given its first arguments: what `x => g … x` returns, from
+    /// `g`'s summary. Not an argument given, which the function value holds
+    /// from one call to the next. One that a call would leave partly applied
+    /// returns a closure, which may hold what it was given.
+    #[allow(clippy::too_many_arguments)]
+    fn named_round(
+        &self,
+        t: &Term,
+        s: &Summary,
+        k: usize,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+        cut: usize,
+        path: &[Step],
+        env: &[Slot],
+        lf: &Leaf,
+        busy: &[&Busy],
+    ) -> Judged {
+        let unknown = (Reason::UnknownCallback, None);
+        let (head, given) = crate::time::spine(peel(t));
+        let Term::Def(g) = head else {
+            return Err(unknown);
+        };
+        if self.kernel().def(*g).arity() != given.len() + s.callback_arity(k) {
+            return Err(unknown);
+        }
+        if self.e.kernel.env.builtins().has_native(*g)
+            || self.e.fresh_native(*g) && self.e.items_hold_nothing(&given)
+        {
+            return Ok(Vec::new());
+        }
+        if !self.e.analysable(*g) {
+            return Err(unknown);
+        }
+        let callback = self.e.summary_so_far(*g);
+        let from = match &callback.result {
+            Res::Fresh => return Ok(Vec::new()),
+            Res::From(from) => from,
+            Res::Unknown => return Err(unknown),
+        };
+        // What a call hands `g`'s parameter `i`, followed along `path`.
+        let handed = |i: usize, path: &[Step]| {
+            let j = i.checked_sub(given.len()).ok_or(unknown)?;
+            follow(
+                self.passed_to(s, k, j, args, cut, env, lf, busy)?,
+                path,
+                true,
+            )
+        };
+        let mut out = Vec::new();
+        for (at, source) in from {
+            let (rest, below) = match meet(at, path) {
+                Meet::Into(rest) => (rest, &[][..]),
+                Meet::Holds(below) => (&[][..], below),
+                Meet::Apart => continue,
+            };
+            let judged = match *source {
+                Source::Param(i) => handed(i, rest),
+                Source::Part(i, ref p) => handed(i, &[p, rest].concat()),
+                Source::Within(i) => handed(i, &[]).and_then(parts),
+                Source::Result(_) | Source::Shared => Err(unknown),
+            };
+            out.extend(place(below, below_items(below, judged)?));
+        }
+        Ok(out)
     }
 
-    /// What the result (its field `path`) of the lambda `t`, passed as
+    /// What the result (its field `path`) of the lambda, or named definition
+    /// ([`Self::named_round`]), `t`, passed as
     /// function parameter `k` of the callee (summary `s`, arguments `args`,
     /// called at `cut`), relies on to be unshared: its body's result, its
     /// `let`s followed, with each parameter relying on what the callee
@@ -3243,7 +3330,7 @@ impl An<'_> {
         // callback's arity: the callee hands those nothing (`hands` has no
         // entry), so they fail, and a result relying on one is a copy.
         let Some((n, body)) = lambdas(t) else {
-            return Err((Reason::UnknownCallback, None));
+            return self.named_round(t, s, k, args, cut, path, env, lf, busy);
         };
         let node = ptr(lambda_node(t));
         let Some(&lam) = lf.lams.get(&node) else {
@@ -3326,7 +3413,7 @@ impl An<'_> {
                 };
                 self.last_use(env[level].key, env[level].lam, ptr(t), path, cut, lf)?;
                 let mut out = follow(roots, path, true)?;
-                out.extend(items_held(env[level].key, ptr(t), path, lf)?);
+                out.extend(self.items_held(env[level].key, ptr(t), path, lf)?);
                 Ok(out)
             }
             Term::Proj(d, j, x) if !registry.is_data(Builtin::Array, *d) && record(g, *d) => {
@@ -3449,23 +3536,19 @@ impl An<'_> {
                         if !self.e.analysable(*id) {
                             return Err((Reason::NotOwned, None));
                         }
+                        // A native's new array, of items that hold no array.
+                        if self.e.fresh_native(*id) && self.e.items_hold_nothing(&args) {
+                            return Ok(Vec::new());
+                        }
                         let summary = self.e.summary_so_far(*id);
                         match &summary.result {
                             Res::Fresh => Ok(Vec::new()),
                             Res::From(from) => {
-                                // A shared part may hold any argument, and
-                                // so may a callback's result: the callee
-                                // may hand the callback any of them.
-                                let held = (from.iter())
-                                    .map(|(_, source)| match *source {
-                                        Source::Param(i)
-                                        | Source::Part(i, _)
-                                        | Source::Within(i) => Some(i),
-                                        Source::Result(_) | Source::Shared => None,
-                                    })
-                                    .collect::<Option<Vec<usize>>>()
-                                    .unwrap_or_else(|| (0..args.len()).collect());
-                                self.results.borrow_mut().push((ptr(t), held));
+                                self.results.borrow_mut().push(CallResult {
+                                    call: ptr(t),
+                                    held: named_by(from, args.len(), false),
+                                    items_held: named_by(from, args.len(), true),
+                                });
                                 let out =
                                     self.judge_sources(from, &summary, &args, path, cut, env, lf);
                                 self.results.borrow_mut().pop();
@@ -3532,14 +3615,7 @@ impl An<'_> {
                 // relies on, as a part.
                 Source::Within(i) => {
                     let a = args.get(i).ok_or((Reason::NotOwned, None))?;
-                    self.judge(a.0, &[], cut, env, lf).and_then(|placed| {
-                        (placed.into_iter())
-                            .map(|p| match p.root {
-                                Root::Param(i, _) | Root::Part(i) => Ok(whole(Root::Part(i))),
-                                Root::Result(_) | Root::Shared => Err((Reason::NotOwned, None)),
-                            })
-                            .collect()
-                    })
+                    self.judge(a.0, &[], cut, env, lf).and_then(parts)
                 }
                 Source::Result(k) => {
                     let a = args.get(k).ok_or((Reason::NotOwned, None))?;
@@ -3689,7 +3765,17 @@ impl An<'_> {
         let Some((node, _, k)) = o.call else {
             return false;
         };
-        (self.results.borrow().iter()).any(|(n, held)| *n == node && !held.contains(&k))
+        (self.results.borrow().iter()).any(|r| r.call == node && !r.held.contains(&k))
+    }
+
+    /// Whether `o` is a use as in [`Self::gone_with_call`] for a parameter
+    /// whose items the callee's result holds: they stay shared, though the
+    /// array they were in is let go of.
+    fn items_with_call(&self, o: &Occ) -> bool {
+        let Some((node, _, k)) = o.call else {
+            return false;
+        };
+        (self.results.borrow().iter()).any(|r| r.call == node && r.items_held.contains(&k))
     }
 
     /// What the variable at `level` relies on to be unshared, in this leaf.
@@ -3721,7 +3807,7 @@ impl An<'_> {
                 let roots = self.owned_at(at_level, Some(&step), cut, env, lf)?;
                 self.last_use(*src, *src_lam, *at, &[step], cut, lf)?;
                 let mut out = follow(roots, &[step], true)?;
-                out.extend(items_held(*src, *at, &[step], lf)?);
+                out.extend(self.items_held(*src, *at, &[step], lf)?);
                 Ok(out)
             }
             Own::Field(scrutinee, c, j, d) => {
@@ -3856,6 +3942,36 @@ impl An<'_> {
         Ok(())
     }
 
+    /// The items of the variable `key` (of its part at `path`) that a use other
+    /// than the one at `at` may still hold, though it holds nothing of the array
+    /// they are in: an item read out before (`g.getOr 0 row`), or the array that
+    /// a change left behind (`g.push row`), or a call's result. A failure where
+    /// `path` goes into them.
+    fn items_held(&self, key: Key, at: usize, path: &[Step], lf: &Leaf) -> Judged {
+        let here = lf.occs.iter().find(|o| o.ptr == at).map(|o| &o.arms);
+        let mut out = Vec::new();
+        for o in lf.occs.iter().filter(|o| {
+            o.key == key
+                && o.ptr != at
+                && (matches!(o.kind, Kind::Borrow(true) | Kind::Change(true))
+                    || self.items_with_call(o))
+                && !disjoint(&o.fields, path)
+                && !here.is_some_and(|here| other_arm(here, &o.arms))
+        }) {
+            if path.contains(&Step::Items) {
+                return Err((Reason::UsedLater, o.span));
+            }
+            // An unnamed step is somewhere in the value: its items, for any use
+            // but a change of the value itself.
+            let below = (o.fields.iter().skip(path.len()))
+                .take_while(|j| **j != UNNAMED)
+                .map(|j| Step::Field(*j));
+            let below: Vec<Step> = below.chain([Step::Items]).collect();
+            out.extend(place(&below, vec![shared_at(&[])]));
+        }
+        Ok(out)
+    }
+
     /// Whether the record (or other literal) bound to `holder`, built with a field the change
     /// at arms `here` is of, is dropped before the change: the runtime drops
     /// a variable a branch doesn't use as the branch starts, so a record
@@ -3988,34 +4104,6 @@ impl An<'_> {
             })
             .collect()
     }
-}
-
-/// The items of the variable `key` (of its part at `path`) that a use other
-/// than the one at `at` may still hold, though it holds nothing of the array
-/// they are in: an item read out before (`g.getOr 0 row`), or the array that
-/// a change left behind (`g.push row`). A failure where `path` goes into them.
-fn items_held(key: Key, at: usize, path: &[Step], lf: &Leaf) -> Judged {
-    let here = lf.occs.iter().find(|o| o.ptr == at).map(|o| &o.arms);
-    let mut out = Vec::new();
-    for o in lf.occs.iter().filter(|o| {
-        o.key == key
-            && o.ptr != at
-            && matches!(o.kind, Kind::Borrow(true) | Kind::Change(true))
-            && !disjoint(&o.fields, path)
-            && !here.is_some_and(|here| other_arm(here, &o.arms))
-    }) {
-        if path.contains(&Step::Items) {
-            return Err((Reason::UsedLater, o.span));
-        }
-        // An unnamed step is somewhere in the value: its items, for any use
-        // but a change of the value itself.
-        let below = (o.fields.iter().skip(path.len()))
-            .take_while(|j| **j != UNNAMED)
-            .map(|j| Step::Field(*j));
-        let below: Vec<Step> = below.chain([Step::Items]).collect();
-        out.extend(place(&below, vec![shared_at(&[])]));
-    }
-    Ok(out)
 }
 
 /// Whether a use in the `case` arms `there` can't happen together with one

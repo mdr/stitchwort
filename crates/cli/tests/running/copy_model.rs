@@ -29,6 +29,46 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
         "one array held by three arguments of a call, all changed: each is charged a copy, the \
          machine makes two",
     ),
+    // The same: the first step copies, and the rest change that copy.
+    (
+        "stepKept",
+        1,
+        "a fold's step has one verdict for all its calls: each is charged a copy, however many \
+         there are, and the machine makes one",
+    ),
+    ("stepInline", 1, "as `stepKept`, for a lambda"),
+    (
+        "stepCopied",
+        0,
+        "`Array.copy` is charged its two walks, and the machine doesn't count it as a copy",
+    ),
+    (
+        "itemOnly",
+        0,
+        "an array put in a new one and read out: both the item and what was put in are taken as \
+         held",
+    ),
+    (
+        "itemTwiceOnly",
+        0,
+        "the other item is let go of with the array they were in",
+    ),
+    (
+        "appliedTwoOnly",
+        0,
+        "the parameters of a lambda applied to several arguments aren't owned",
+    ),
+    (
+        "pipeReadOnly",
+        0,
+        "the array is read in the lambda, before the change, under its other name",
+    ),
+    (
+        "twiceKept",
+        1,
+        "a method's two changes are each charged the copy that only the first makes",
+    ),
+    ("composedKept", 1, "as `twiceKept`, for `>>`"),
 ];
 
 fn work_dir(name: &str) -> PathBuf {
