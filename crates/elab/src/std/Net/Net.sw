@@ -234,8 +234,7 @@ def Net.connectOnHost (ask: (Net.Address, Duration)): {IO | e} Result Socket Net
   Net.accepted (IO.host ("net.connect", argument))
 
 --| What a `connect` under [`Net.listenOnly`] is told, in `Net.Error.Other`.
-def Net.listenOnlyRefusal: Text :=
-  "this network only listens (`Net.listenOnly`, which `Http.serve` runs on): the code that connects must run under `Net.real`, outside the server's own handlers"
+def Net.listenOnlyRefusal: Text := "this network only listens (`Net.listenOnly`): code that connects runs on `Net.real`"
 
 --| Runs `prog` on the machine's network, with `connect` for its connects:
 --| [`Net.listenOnly`]'s handler, and [`Net.real`]'s but for that.
@@ -324,11 +323,13 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| machine's but `connect`, which answers `Err (Other why)` with
 --| [`Net.listenOnlyRefusal`] and asks nothing of the machine. So a program
 --| whose only network is this one can't call out, and `stitchwort audit`
---| says so: its list has no `net.connect`. [`Http.serve`] runs on it. The
---| nearest handler takes an operation, so a `Net.connect` performed
---| directly inside `prog` is refused even with a `Net.real` further out;
---| code that calls out performs an ability of its own, whose handler,
---| round this one and under `Net.real`, does the connecting.
+--| says so: its list has no `net.connect`. [`Http.serve`] runs on it.
+--|
+--| It answers the `Net` that `prog`'s own type names. What `prog` performs
+--| for its caller, in `e`, passes by to the handlers further out, and that
+--| may be `Net` too: a route's handler that connects does so on the
+--| [`Net.real`] that `main` has put round the server, and a `main` without
+--| one doesn't compile. So a service calls out only if its `main` says so.
 def Net.listenOnly (prog: () → {Net, IO | e} a): {IO | e} a :=
   Net.onHost (_ => Err (Net.Error.Other Net.listenOnlyRefusal)) prog
 
@@ -1326,6 +1327,17 @@ test "Net.listenOnly: a connect is refused in words, and nothing is asked of the
   let tried := IO.simulate [] (() =>
     Net.listenOnly (() => Net.whyNot (Net.connect ({ host = "127.0.0.1", port = 5432 }, Duration.ofSeconds 1))))
   tried.snd == Some (Net.Error.Other Net.listenOnlyRefusal)
+
+--| [`Net.listenOnly`] round a caller's program, as a server has it round
+--| its routes.
+def Net.serving (route: () → {IO | e} a): {IO | e} a := Net.listenOnly (() =>
+  let _ := Net.accept (Listener.fromNumber 0)
+  route ())
+
+test "Net.listenOnly: a connect of the caller's own, inside it, is made on the network further out" :=
+  let tried := IO.simulate [] (() =>
+    Net.expecting [[Net.Exchange.text "PING\n" "PONG\n"]] (() => Net.serving (Net.askDatabase "PING\n")))
+  tried.snd == (Ok (Some "PONG"), [])
 
 test "Net.errorOf: connect's codes" :=
   let answer := (code: Text) => Net.errorOf (Host.Wire.Items [Host.Wire.Words code, Host.Wire.Words "why"])
