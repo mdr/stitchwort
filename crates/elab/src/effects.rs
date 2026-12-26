@@ -50,7 +50,7 @@ use stitchwort_syntax::ast::{
 use stitchwort_syntax::{Diagnostic, Kind, RefusedAbility, Span};
 
 use crate::Global;
-use crate::bound_names::{self, Known, Stands};
+use crate::bound_names::{self, Known, ReadType, Stands};
 use crate::check::{
     Arg, Ctx, Result, builtin_data, builtin_def, check, check_if, check_type, infer, infer_head,
     insert,
@@ -4220,7 +4220,7 @@ fn walk_from(
             // The definitions are elaborated on their own; what's run is the
             // rest of the block (asked again once the names are in scope).
             Expr::LocalDefs { defs, body, .. } => {
-                bound_names::push_definitions(defs);
+                bound_names::push_definitions(cx, defs)?;
                 body
             }
             Expr::If {
@@ -4234,7 +4234,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof, None);
+                    bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4255,7 +4255,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof, None);
+                    bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4310,14 +4310,15 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     Expr::Lam(names, body, _) => {
                         names.len() == 1 && {
                             let _names = bound_names::Mark::new();
-                            let ty = bound_names::type_of(cx, value)?;
-                            bound_names::push(&names[0].text, Known::Unknown, ty);
+                            let ty = bound_names::read_type(cx, value)?;
+                            bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
                             may_perform(cx, body)?
                         }
                     }
                     Expr::TypedLam(name, Mode::Explicit, ty, body, _) => {
                         let _names = bound_names::Mark::new();
-                        bound_names::push(&name.text, Known::Written((**ty).clone()), None);
+                        let written = Known::Written((**ty).clone());
+                        bound_names::push(cx, &name.text, written, ReadType::default())?;
                         may_perform(cx, body)?
                     }
                     f => call_performs(cx, f, 1, live)?,
@@ -4342,10 +4343,10 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
             }
             let mut types = Vec::with_capacity(scrutinees.len());
             for s in scrutinees {
-                types.push(bound_names::type_of(cx, &s.expr)?);
+                types.push(bound_names::read_type(cx, &s.expr)?);
             }
             let _names = bound_names::Mark::new();
-            bound_names::push_equations(scrutinees);
+            bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let Some(body) = &alt.body else {
                     continue;
@@ -4442,11 +4443,14 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     if let Expr::Var(name) = head
         && let Stands::Bound(bound) = bound_names::stands_for(&name.text)
     {
+        let (at, unknown) = (bound.at, matches!(bound.known, Known::Unknown));
         let performs = bound_performs(cx, bound, explicit)?;
         // As a name alone that performs nothing, it reads as one bound to
         // data does once it is in the context.
         if explicit > 0 || performs {
             bound_names::note_read(cx, &name.text);
+        } else if unknown {
+            bound_names::note_alone(cx, at);
         }
         return Ok(performs);
     }
@@ -4565,14 +4569,14 @@ fn lambda_performs(
     let mut bindings = Vec::with_capacity(params.len());
     for (i, (_, written)) in params.iter().enumerate() {
         bindings.push(match (written, args.get(i)) {
-            (Some(ty), _) => (Known::Written((*ty).clone()), None),
-            (None, Some(arg)) if in_order => (Known::Unknown, bound_names::type_of(cx, arg)?),
-            (None, _) => (Known::Unknown, None),
+            (Some(ty), _) => (Known::Written((*ty).clone()), ReadType::default()),
+            (None, Some(arg)) if in_order => (Known::Unknown, bound_names::read_type(cx, arg)?),
+            (None, _) => (Known::Unknown, ReadType::default()),
         });
     }
     let _names = bound_names::Mark::new();
     for ((name, _), (known, ty)) in params.iter().zip(bindings) {
-        bound_names::push(&name.text, known, ty);
+        bound_names::push(cx, &name.text, known, ty)?;
     }
     // Arguments left over go to what the body returns.
     Ok(Some(
@@ -4590,7 +4594,7 @@ pub(crate) fn lambda_body_performs(cx: &Ctx, lambda: &Expr) -> Result<bool> {
     let _names = bound_names::Mark::new();
     for (name, written) in params {
         let known = written.map_or(Known::Unknown, |ty| Known::Written(ty.clone()));
-        bound_names::push(&name.text, known, None);
+        bound_names::push(cx, &name.text, known, ReadType::default())?;
     }
     Ok(may_perform(cx, body)? && !unsure(cx, body)?)
 }
@@ -4947,7 +4951,7 @@ fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Resul
         Known::Value(_) | Known::Result if explicit == 0 => return Ok(false),
         // Applied to these arguments.
         Known::Value(value) => {
-            return bound_names::verdict(bound.at, explicit, || {
+            return bound_names::verdict(cx, bound.at, explicit, || {
                 Ok(match lambda_performs(cx, &value, &[], explicit, false)? {
                     Some(performs) => performs,
                     None if matches!(value, Expr::App(..)) => {
@@ -6311,7 +6315,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             ends(body)
         }
         Expr::LocalDefs { defs, body, .. } => {
-            bound_names::push_definitions(defs);
+            bound_names::push_definitions(cx, defs)?;
             ends(body)
         }
         Expr::If {
@@ -6321,14 +6325,14 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             ..
         } => {
             if let Some(proof) = binder {
-                bound_names::push(&proof.text, Known::Proof, None);
+                bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
             }
             Ok(ends(then)? || ends(otherwise)?)
         }
         Expr::Match {
             scrutinees, alts, ..
         } => {
-            bound_names::push_equations(scrutinees);
+            bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let _names = bound_names::Mark::new();
                 bound_names::push_patterns(cx, &alt.patterns, &[])?;

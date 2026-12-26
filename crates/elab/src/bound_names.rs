@@ -15,6 +15,24 @@
 //! `let` or a pipe, or a type written. Such a type is for its heads only: a
 //! parameter it doesn't tell is a variable at a level the context hasn't
 //! reached (a *stand-in*), which may be anything ([`stands_in`]).
+//!
+//! **What a type was read through.** The memo ([`crate::performs_memo`])
+//! reuses an answer once a name the walk went past is in the context, unless
+//! the answer read it. An answer can depend on a name it doesn't read:
+//!
+//! ```text
+//! let start := reader 1        -- `reader` has a second parameter, with a default
+//! let fed := start.feed bytes
+//! fed.closed.map f
+//! ```
+//!
+//! The type of `start` can't be read off, so neither can that of `fed`, nor
+//! what the last line calls; with `start` in the context both can. So each
+//! name keeps its *roots*: the names whose type was not known in full when its
+//! own was read through them, itself included if its own isn't. A read of
+//! the name is a read of them ([`note_read`]). A name whose type is known in
+//! full has in the context the type it was given here, so one read through it
+//! alone has no roots, and a long block of such `let`s is still walked once.
 
 use std::cell::RefCell;
 
@@ -46,22 +64,146 @@ pub(crate) enum Known {
     Unknown,
 }
 
-/// What judging a bound value has answered so far, as `(explicit arguments,
-/// performs)`. Without it a chain of `let`s each using the last twice is
-/// judged in time doubling with its length.
-type Verdicts = Vec<(usize, bool)>;
+/// What judging a bound value has answered so far. Without it a chain of
+/// `let`s each using the last twice is judged in time doubling with its
+/// length.
+type Verdicts = Vec<Verdict>;
+
+struct Verdict {
+    /// Given this many explicit arguments.
+    explicit: usize,
+    performs: bool,
+    /// The names that judging it read, for the memo.
+    read: Names,
+}
 
 struct Binding {
     name: String,
     known: Known,
     /// Its type, where it can be read off ([`type_of`]).
     ty: Option<Value>,
+    /// What that was read through (the module doc).
+    roots: Names,
     verdicts: Verdicts,
+}
+
+/// A few names, by their hashes.
+#[derive(Clone, Default)]
+struct Names {
+    hashes: Vec<u64>,
+    /// Whether it may be any name: there were more than [`MOST_NAMES`], or
+    /// the memo answered ([`note_hit`]).
+    any: bool,
+}
+
+/// Every read of a name with roots notes each of them.
+const MOST_NAMES: usize = 32;
+
+impl Names {
+    fn add(&mut self, hash: u64) {
+        if self.any || self.hashes.contains(&hash) {
+            return;
+        }
+        if self.hashes.len() == MOST_NAMES {
+            return self.widen();
+        }
+        self.hashes.push(hash);
+    }
+
+    /// Makes it any name.
+    fn widen(&mut self) {
+        self.any = true;
+        self.hashes.clear();
+    }
+
+    fn add_all(&mut self, other: &Names) {
+        if other.any {
+            self.widen();
+        }
+        for hash in &other.hashes {
+            self.add(*hash);
+        }
+    }
+
+    /// Notes for the memo that these are read.
+    fn note(&self, cx: &Ctx) {
+        if self.any {
+            crate::performs_memo::read_all(cx);
+        }
+        for hash in &self.hashes {
+            crate::performs_memo::read_bound(cx, *hash);
+        }
+    }
+}
+
+/// What was read of the names in the list while something was worked out.
+#[derive(Default)]
+struct Reading {
+    /// Every name read.
+    names: Names,
+    /// The roots of those.
+    roots: Names,
+    /// Whether a number literal was given the type it defaults to.
+    numeral: bool,
+}
+
+/// A type read off by [`read_type`].
+#[derive(Clone, Default)]
+pub(crate) struct ReadType {
+    ty: Option<Value>,
+    roots: Names,
+    /// Whether a name of this type may have another in the context for all
+    /// that the type says: the literal's it was read from isn't settled yet.
+    numeral: bool,
+}
+
+impl ReadType {
+    /// The type of a part of what this is the type of, read off this.
+    fn part(&self, ty: Option<Value>) -> ReadType {
+        ReadType { ty, ..self.clone() }
+    }
 }
 
 thread_local! {
     /// The names gone past in the walk in progress, innermost last.
     static NAMES: RefCell<Vec<Binding>> = const { RefCell::new(Vec::new()) };
+    /// The [`reading`]s in progress, innermost last.
+    static READING: RefCell<Vec<Reading>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `f`, and what it read of the names in the list.
+fn reading<T>(f: impl FnOnce() -> Result<T>) -> Result<(T, Reading)> {
+    READING.with_borrow_mut(|all| all.push(Reading::default()));
+    let found = f();
+    let read = READING.with_borrow_mut(|all| {
+        let read = all.pop().unwrap_or_default();
+        if let Some(around) = all.last_mut() {
+            around.names.add_all(&read.names);
+            around.roots.add_all(&read.roots);
+            around.numeral |= read.numeral;
+        }
+        read
+    });
+    Ok((found?, read))
+}
+
+/// Notes an answer found in the memo, which doesn't say what names it read.
+pub(crate) fn note_hit() {
+    READING.with_borrow_mut(|all| {
+        if let Some(read) = all.last_mut() {
+            read.names.widen();
+            read.roots.widen();
+        }
+    });
+}
+
+/// Notes that a number literal was given the type it defaults to.
+pub(crate) fn note_numeral() {
+    READING.with_borrow_mut(|all| {
+        if let Some(read) = all.last_mut() {
+            read.numeral = true;
+        }
+    });
 }
 
 /// Forgets, when dropped, the names gone past since it was made, so that a
@@ -80,42 +222,85 @@ impl Drop for Mark {
     }
 }
 
-pub(crate) fn push(name: &str, known: Known, ty: Option<Value>) {
+/// Goes past a binding of `name`, of the type `read` if that was read off.
+pub(crate) fn push(cx: &Ctx, name: &str, known: Known, read: ReadType) -> Result<()> {
+    let ReadType {
+        ty,
+        mut roots,
+        numeral,
+    } = read;
+    let settled = match (&known, &ty) {
+        // Another name's roots are its own.
+        (Known::Proof | Known::Name(_), _) => true,
+        (Known::Written(written), _) => match crate::dot::written_type_value(cx, written)? {
+            Some(ty) => known_in_full(cx, ty)?,
+            None => false,
+        },
+        (_, Some(ty)) => !numeral && known_in_full(cx, ty.clone())?,
+        (_, None) => false,
+    };
+    if !settled {
+        roots.add(crate::check::name_hash(name));
+    }
     NAMES.with_borrow_mut(|names| {
         names.push(Binding {
             name: name.to_string(),
             known,
             ty,
+            roots,
             verdicts: Vec::new(),
         })
     });
+    Ok(())
+}
+
+/// Whether `ty`, a type read off, is a data type with all its arguments, none
+/// of which has a stand-in or an unknown in it.
+fn known_in_full(cx: &Ctx, ty: Value) -> Result<bool> {
+    let mut left = vec![ty];
+    while let Some(value) = left.pop() {
+        match force(&cx.g(), value)? {
+            Value::Data(d, args) => {
+                let data = cx.g().data(d);
+                if args.len() != data.params().len() + data.indices().len() {
+                    return Ok(false);
+                }
+                left.extend(args.iter().cloned());
+            }
+            Value::Ctor(_, _, fields) => left.extend(fields.iter().cloned()),
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) => {}
+            Value::Neutral(Head::Var(level, ..), spine)
+                if level < cx.level() && spine.is_empty() => {}
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
 }
 
 /// Goes past `let name: written := value`.
 pub(crate) fn push_let(cx: &Ctx, name: &str, written: Option<&Expr>, value: &Expr) -> Result<()> {
-    let (known, ty) = match written {
-        Some(written) => (Known::Written(written.clone()), None),
+    let (known, read) = match written {
+        Some(written) => (Known::Written(written.clone()), ReadType::default()),
         None => match known_of(value) {
-            known @ Known::Name(_) => (known, None),
-            known => (known, type_of(cx, value)?),
+            known @ Known::Name(_) => (known, ReadType::default()),
+            known => (known, read_type(cx, value)?),
         },
     };
-    push(name, known, ty);
-    Ok(())
+    push(cx, name, known, read)
 }
 
 /// Goes past an arm's `patterns`, which match values of `types`.
-pub(crate) fn push_patterns(cx: &Ctx, patterns: &[Pattern], types: &[Option<Value>]) -> Result<()> {
+pub(crate) fn push_patterns(cx: &Ctx, patterns: &[Pattern], types: &[ReadType]) -> Result<()> {
     for (i, pattern) in patterns.iter().enumerate() {
-        push_pattern(cx, pattern, types.get(i).cloned().flatten())?;
+        push_pattern(cx, pattern, types.get(i).cloned().unwrap_or_default())?;
     }
     Ok(())
 }
 
-/// Goes past the variables of `pattern`, which matches a value of type `ty`
-/// if that is known: each has the type of the field it matches.
-fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
-    let ty = match ty {
+/// Goes past the variables of `pattern`, which matches a value of the type
+/// `read` if that is known: each has the type of the field it matches.
+fn push_pattern(cx: &Ctx, pattern: &Pattern, read: ReadType) -> Result<()> {
+    let ty = match read.ty.clone() {
         Some(ty) => Some(force(&cx.g(), ty)?),
         None => None,
     };
@@ -130,23 +315,23 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
     let fields = |d: DataId, c: usize| effects::ctor_slots(cx, d, c, params(d).as_deref());
     // Depth: the pattern's own nesting, which the parser limits.
     match pattern {
-        Pattern::Var(name) => push(&name.text, Known::Unknown, ty),
-        Pattern::TextRest(name) => push(&name.text, Known::Unknown, None),
-        Pattern::Prefix { rest, .. } => push_pattern(cx, rest, ty)?,
-        Pattern::Named(_, p, _) => push_pattern(cx, p, None)?,
+        Pattern::Var(name) => push(cx, &name.text, Known::Unknown, read.part(ty))?,
+        Pattern::TextRest(name) => push(cx, &name.text, Known::Unknown, read.part(None))?,
+        Pattern::Prefix { rest, .. } => push_pattern(cx, rest, read.part(ty))?,
+        Pattern::Named(_, p, _) => push_pattern(cx, p, read.part(None))?,
         // Each alternative binds the same names, where a type may differ.
         Pattern::Or(alternatives, _) => {
             for p in alternatives {
-                push_pattern(cx, p, None)?;
+                push_pattern(cx, p, read.part(None))?;
             }
         }
         Pattern::Tuple(a, b, _) => {
-            push_pattern(cx, a, param(Builtin::Pair, 0))?;
-            push_pattern(cx, b, param(Builtin::Pair, 1))?;
+            push_pattern(cx, a, read.part(param(Builtin::Pair, 0)))?;
+            push_pattern(cx, b, read.part(param(Builtin::Pair, 1)))?;
         }
         Pattern::Cons(first, rest, _) => {
-            push_pattern(cx, first, param(Builtin::List, 0))?;
-            push_pattern(cx, rest, ty.clone())?;
+            push_pattern(cx, first, read.part(param(Builtin::List, 0)))?;
+            push_pattern(cx, rest, read.part(ty.clone()))?;
         }
         Pattern::Ctor(name, args, _) => {
             let slots = match cx.e.named(&name.text) {
@@ -155,7 +340,7 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
             };
             let mut explicit = slots.into_iter().filter(|s| s.explicit);
             for arg in args {
-                push_pattern(cx, arg, explicit.next().map(|s| s.ty))?;
+                push_pattern(cx, arg, read.part(explicit.next().map(|s| s.ty)))?;
             }
         }
         Pattern::Record { fields: given, .. } => {
@@ -163,7 +348,7 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
                 Some(Value::Data(d, _)) if cx.g().data(*d).ctors().len() == 1 => fields(*d, 0)?,
                 _ => Vec::new(),
             };
-            push_fields(cx, given, &slots)?;
+            push_fields(cx, given, &slots, &read)?;
         }
         Pattern::CtorFields {
             ctor,
@@ -174,7 +359,7 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
                 Some((Global::Ctor(d, c), _)) => fields(*d, *c)?,
                 _ => Vec::new(),
             };
-            push_fields(cx, given, &slots)?;
+            push_fields(cx, given, &slots, &read)?;
         }
         Pattern::Wildcard(_)
         | Pattern::Absurd(_)
@@ -187,23 +372,29 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
     Ok(())
 }
 
-fn push_fields(cx: &Ctx, given: &[(Name, Pattern)], slots: &[ParamSlot]) -> Result<()> {
+fn push_fields(
+    cx: &Ctx,
+    given: &[(Name, Pattern)],
+    slots: &[ParamSlot],
+    read: &ReadType,
+) -> Result<()> {
     for (name, pattern) in given {
         let slot = slots.iter().find(|s| *s.name == *name.text);
-        push_pattern(cx, pattern, slot.map(|s| s.ty.clone()))?;
+        push_pattern(cx, pattern, read.part(slot.map(|s| s.ty.clone())))?;
     }
     Ok(())
 }
 
 /// Goes past the equations a `match` names, `h` in `match h: x with`.
-pub(crate) fn push_equations(scrutinees: &[Scrutinee]) {
+pub(crate) fn push_equations(cx: &Ctx, scrutinees: &[Scrutinee]) -> Result<()> {
     for name in scrutinees.iter().filter_map(|s| s.name.as_ref()) {
-        push(&name.text, Known::Proof, None);
+        push(cx, &name.text, Known::Proof, ReadType::default())?;
     }
+    Ok(())
 }
 
 /// Goes past a block's local definitions.
-pub(crate) fn push_definitions(defs: &[LocalDef]) {
+pub(crate) fn push_definitions(cx: &Ctx, defs: &[LocalDef]) -> Result<()> {
     for def in defs {
         let (name, ty, theorem, _) = crate::local::signature(def);
         // A call may leave out a parameter with a default, so its arguments
@@ -217,8 +408,9 @@ pub(crate) fn push_definitions(defs: &[LocalDef]) {
         } else {
             Known::Written(ty.clone())
         };
-        push(&name.text, known, None);
+        push(cx, &name.text, known, ReadType::default())?;
     }
+    Ok(())
 }
 
 /// Whether `ty`, a type read off, is a stand-in for one that isn't known
@@ -230,10 +422,20 @@ pub(crate) fn stands_in(cx: &Ctx, ty: &Value) -> Result<bool> {
     ))
 }
 
+/// The type of `expr`'s value ([`type_of`]), with what it was read through.
+pub(crate) fn read_type(cx: &Ctx, expr: &Expr) -> Result<ReadType> {
+    let (ty, read) = reading(|| type_of(cx, expr))?;
+    Ok(ReadType {
+        ty,
+        roots: read.roots,
+        numeral: read.numeral,
+    })
+}
+
 /// The type of `expr`'s value, what it returns if it performs, where that
 /// can be read off without elaborating it: a variable's, a call's by the
 /// type of its function, a pair's, or that of a receiver of dot notation.
-pub(crate) fn type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+fn type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
     // Depth: brackets and pairs, whose nesting the parser limits, and the
     // head of a call.
     let mut explicit = 0;
@@ -329,8 +531,51 @@ pub(crate) struct Bound {
 
 /// Notes, for the memo, a read of a bound name that matters: it is asked
 /// about again once it is in the context, where the answer may be another.
+/// So are the names it stands for, and the roots of what it is bound to (the
+/// module doc).
 pub(crate) fn note_read(cx: &Ctx, name: &str) {
-    crate::performs_memo::read(cx, name, true);
+    let mut read = Reading::default();
+    NAMES.with_borrow(|names| {
+        let mut wanted = name;
+        let mut below = names.len();
+        while let Some(at) = names[..below].iter().rposition(|b| b.name == wanted) {
+            read.names.add(crate::check::name_hash(wanted));
+            read.roots.add_all(&names[at].roots);
+            let Known::Name(target) = &names[at].known else {
+                break;
+            };
+            wanted = target;
+            below = at;
+        }
+    });
+    read.names.add_all(&read.roots);
+    note_names(cx, &read.names, &read.roots);
+}
+
+/// Notes a use of the name bound at `at` alone, which performs nothing as far
+/// as its type is known: once a root of it is in the context, its type may
+/// turn out a computation's. When the name itself is, its type is looked at
+/// ([`crate::effects::inert_binding_type`]).
+pub(crate) fn note_alone(cx: &Ctx, at: usize) {
+    let roots = NAMES.with_borrow(|names| {
+        let binding = &names[at];
+        let mut roots = binding.roots.clone();
+        let own = crate::check::name_hash(&binding.name);
+        roots.hashes.retain(|hash| *hash != own);
+        roots
+    });
+    note_names(cx, &roots, &roots);
+}
+
+/// Notes that `names`, of which `roots` are roots, are read.
+fn note_names(cx: &Ctx, names: &Names, roots: &Names) {
+    names.note(cx);
+    READING.with_borrow_mut(|all| {
+        if let Some(read) = all.last_mut() {
+            read.names.add_all(names);
+            read.roots.add_all(roots);
+        }
+    });
 }
 
 /// What `name` stands for. A caller whose answer depends on what a name is
@@ -378,27 +623,35 @@ pub(crate) fn outside<'a>(cx: &Ctx, name: &'a str) -> Option<std::borrow::Cow<'a
 }
 
 /// `judge`, which judges the value bound at `at` given `explicit` arguments,
-/// with only the names it could see in the list. Remembered.
+/// with only the names it could see in the list. Remembered, with what it
+/// read, which each use of it reads again.
 ///
 /// A value's free names mean what they do where it is judged, except those
 /// bound since.
 pub(crate) fn verdict(
+    cx: &Ctx,
     at: usize,
     explicit: usize,
     judge: impl FnOnce() -> Result<bool>,
 ) -> Result<bool> {
     let known = NAMES.with_borrow(|names| {
         (names[at].verdicts.iter())
-            .find(|(given, _)| *given == explicit)
-            .map(|(_, performs)| *performs)
+            .find(|v| v.explicit == explicit)
+            .map(|v| (v.performs, v.read.clone()))
     });
-    if let Some(performs) = known {
+    if let Some((performs, read)) = known {
+        note_names(cx, &read, &read);
         return Ok(performs);
     }
     let since = NAMES.with_borrow_mut(|names| names.split_off(at));
-    let performs = judge();
+    let judged = reading(judge);
     NAMES.with_borrow_mut(|names| names.extend(since));
-    let performs = performs?;
-    NAMES.with_borrow_mut(|names| names[at].verdicts.push((explicit, performs)));
+    let (performs, read) = judged?;
+    let verdict = Verdict {
+        explicit,
+        performs,
+        read: read.names,
+    };
+    NAMES.with_borrow_mut(|names| names[at].verdicts.push(verdict));
     Ok(performs)
 }

@@ -3338,8 +3338,14 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             return Ok(data(crate::check::builtin_data(cx, Builtin::Text)?));
         }
         Expr::Char(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::Char)?)),
-        Expr::Num(..) => return Ok(data(crate::check::nat(cx)?)),
-        Expr::Float(..) => return Ok(crate::numbers::decimal_receiver(cx).ok().and_then(data)),
+        Expr::Num(..) => {
+            bound_names::note_numeral();
+            return Ok(data(crate::check::nat(cx)?));
+        }
+        Expr::Float(..) => {
+            bound_names::note_numeral();
+            return Ok(crate::numbers::decimal_receiver(cx).ok().and_then(data));
+        }
         // A list literal is a `List` (its element type doesn't matter for
         // finding the namespace), as `infer` makes it.
         Expr::List(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
@@ -3460,6 +3466,15 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             _ => return Ok(None),
         }
     }))
+}
+
+/// The type that [`annotation_type`] reads off `ty`, evaluated.
+pub(crate) fn written_type_value(cx: &Ctx, ty: &Expr) -> Result<Option<Value>> {
+    Ok(match annotation_type(cx, ty)? {
+        Some(Ty::Value(ty)) => Some(ty),
+        Some(Ty::Term(term, env)) => Some(eval(&cx.g(), &env, &term)?),
+        None => None,
+    })
 }
 
 /// The type written in the annotation `(e: T)`, when its head is a global

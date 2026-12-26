@@ -42,7 +42,9 @@
 //! become a function or a computation type
 //! ([`crate::effects::inert_binding_type`]). Then `x` as a head is a
 //! variable whose type reaches no computation type and has no parameters,
-//! which decides every question as the nothing found did. A binding whose
+//! which decides every question as the nothing found did. A read of a name
+//! bound inside `e` whose type was worked out through `x` is a read of `x`
+//! too ([`crate::bound_names`], "What a type was read through"). A binding whose
 //! type is still an unsolved metavariable (`let n := 3`, until the numeral
 //! defaults) is let through the same way on a condition, kept in `pending`:
 //! each reuse checks that every such type is still unsolved or has been
@@ -238,6 +240,7 @@ impl Memo {
             self.clock += 1;
             reads.last_hit = self.clock;
         }
+        crate::bound_names::note_hit();
     }
 
     fn finished(&self, walk: u32) -> Option<&Reads> {
@@ -659,6 +662,12 @@ pub(crate) fn read(cx: &Ctx, name: &str, found: bool) {
     if memo.current.is_some() && (found || !memo.head) {
         memo.sensitive(crate::check::name_hash(name));
     }
+}
+
+/// Notes a read of the name with hash `name`, bound inside the expression
+/// walked ([`crate::bound_names::note_read`]).
+pub(crate) fn read_bound(cx: &Ctx, name: u64) {
+    cx.e.decl.performs_memo.borrow_mut().sensitive(name);
 }
 
 /// Notes that `name`, as a call's head, is a global.
