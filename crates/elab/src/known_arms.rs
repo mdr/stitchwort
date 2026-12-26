@@ -642,8 +642,7 @@ struct Modes {
     counts: [usize; 14],
     switches: [bool; 18],
     holes_retry: HolesRetry,
-    /// With how many expressions it takes to perform.
-    check: (crate::further::Check, usize),
+    check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
     /// any other is met by no check inside it.
     not_coerced: Vec<usize>,
@@ -826,7 +825,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             cx.kept_matches,
         ],
         holes_retry: holes_retry.get(),
-        check: (further.check(), further.performing()),
+        check: further.check(),
         not_coerced: not_coerced.borrow().clone(),
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),

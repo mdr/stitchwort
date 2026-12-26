@@ -69,13 +69,6 @@ def answer (prog: () → {Ask | e} a): {e} a :=
     | return x => x
     | ask(), k => k 3
 
-def konst (x: a) (y: b): a := x
-
-def asked (prog: () → {Ask} Nat): Nat :=
-  handle prog() with
-    | return x => 0
-    | ask(), k => k 3 + 1
-
 ";
 
 /// What `NAME` is in turn: an operation, a definition that performs, one
@@ -288,26 +281,6 @@ const COMPUTED: &[&str] = &[
     "def TEST (c: Bool) (f g: Nat → Nat): {Ask} Nat := ask() + ((if c then f else g) 1)",
 ];
 
-/// Calls that can't be judged before they are elaborated, where a value of
-/// any type would do: each calls `ask` twice, and says so.
-const ANY_TYPE: &[&str] = &[
-    "def TEST (r: Rec): {Ask} Nat :=
-  let _ := (NAME => NAME()) (pick None r.run)
-  ask()",
-    "def TEST (r: Rec): {Ask} Nat := konst (ask()) ((NAME => NAME()) (pick None r.run))",
-    "def TEST (r: Rec): {Ask} Nat :=
-  konst (ask()) (konst 1 ((NAME => NAME()) (pick None r.run)))",
-    "def TEST (r: Rec): {Ask} Nat :=
-  let _ := pick None r.run ()
-  ask()",
-    "def TEST (r: Rec): {Ask} Nat :=
-  let _ := (if r.size == 1 then r.run else r.run) ()
-  ask()",
-    "def TEST (r: Rec): {Ask} Nat :=
-  match ask(), (if r.size == 1 then r.run else r.run) () with
-    | _, _ => 1",
-];
-
 /// The codes of the errors in `text` after [`HEADER`].
 fn errors(text: &str) -> Vec<&'static str> {
     match Session::new().load("test.sw", &format!("{HEADER}{text}\n")) {
@@ -365,23 +338,4 @@ fn a_bound_receiver_has_a_method_that_performs() {
 #[test]
 fn a_computed_function_is_run_in_an_operand() {
     assert_accepted(COMPUTED, "zork");
-}
-
-#[test]
-fn a_call_is_run_where_a_value_of_any_type_would_do() {
-    let programs: Vec<String> = (ANY_TYPE.iter())
-        .map(|p| format!("{p}\n\ntheorem TESTAsks: asked (() => TEST gone) = 2 := byComputing"))
-        .collect();
-    let programs: Vec<&str> = programs.iter().map(String::as_str).collect();
-    for name in NAMES {
-        assert_accepted(&programs, name);
-    }
-}
-
-#[test]
-fn a_call_that_cant_run_where_it_stands_stays_a_value() {
-    let program = "def TEST (r: Rec): {Tell} () :=
-  let _ := (if r.size == 1 then r.run else r.run) ()
-  tell 1";
-    assert_accepted(&[program], "zork");
 }

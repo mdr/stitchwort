@@ -1,10 +1,8 @@
 # A bound name is judged by its own type
 
-**Status:** built, 26 December 2026 (SW-8531, SW-8527), with the four
-recommendations of §7. [§8](#8-as-built) says what was built and where it
-differs. Sections 1 to 5 describe the state before: they were read against
-`lane/SW-8527` at `ddce21d6b5`, and line numbers are of that commit, in
-`crates/elab/src/effects.rs` unless a file is named.
+**Status:** design note, 26 December 2026 (SW-8531; SW-8527 waits for it).
+Nothing is built. Read against `lane/SW-8527` at `ddce21d6b5`; line numbers
+are of that commit, in `crates/elab/src/effects.rs` unless a file is named.
 
 How claims are marked:
 
@@ -368,16 +366,16 @@ let _ := (ask => ask()) (pick None r.run)
 konst 1 ((ask => ask()) (pick None r.run))
 ```
 
-Under the name `ask` these ran before; under a fresh name they were accepted
-and silently did nothing, and so was `let _ := (if c then f else g) ()`, with
-no bound name at all. So a check that passes having left such a call unrun is
-made again with that call a *yes*, and what that gives stands. If it fails,
-the first result does: the row may not allow the ability. This looks at the
-arguments of calls whose parameter's type isn't known yet, and at scrutinees
-that no pattern takes apart and no equation names, and only in code that is
-itself a computation. A constructor's arguments and the parts of a list, a
-tuple or a record literal aren't looked at: a computation there is passed on
-unrun, as before.
+Under the name `ask` these ran before, by the accident of the name. Under a
+fresh name they were accepted and did nothing, as the same call of a computed
+function does (`docs/syntax.md`, SW-8056). They now do nothing under every
+name, so a program that relied on the name no longer asks. Whether such calls
+should run is a question of its own.
+
+*Open:* that is what the first check does. The second, made when something
+else in the declaration can't be checked as plain code, still runs such a
+call: `let _ := (if c then f else g) ()` is left unrun alone, and is run if
+the next line is `1 + (if c then f else g) ()`.
 
 **A name used twice.** A name that several globals share, which only the
 types decide between, can't be judged either when it is given arguments.

@@ -3831,36 +3831,6 @@ fn unjudged(cx: &Ctx) -> bool {
     !decl.bare_rows_pure.get() && !decl.unjudged_pure.get() && decl.further.unjudged()
 }
 
-/// Notes `expr`, elaborated as a plain value of type `ty` where any type
-/// would have done, if it is a computation that should have run: one that
-/// performs, by a call that can't be judged ([`unjudged`]), in code that can
-/// run it. The declaration is then checked again with it run
-/// (`further.rs`).
-pub(crate) fn note_unrun(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
-    let further = &cx.e.decl.further;
-    if cx.fn_depth.is_none() || !further.notes_unrun() {
-        return Ok(());
-    }
-    let Some((row, _)) = comp_parts(cx, &force(&cx.g(), ty.clone())?)? else {
-        return Ok(());
-    };
-    if row_may_be_empty(cx, &row)? {
-        return Ok(());
-    }
-    // Without the memo, which would answer for a call without meeting it.
-    let before = cx.e.decl.unjudged_pure.replace(false);
-    let (performs, unjudged) = further.meets_unjudged(|| {
-        crate::performs_memo::without(cx, || -> Result<bool> {
-            Ok(may_perform(cx, expr)? && !unsure(cx, expr)?)
-        })
-    });
-    cx.e.decl.unjudged_pure.set(before);
-    if unjudged && !performs? {
-        further.left_unrun(expr.span());
-    }
-    Ok(())
-}
-
 /// Whether `expr`, which [`may_perform`], does so only by calls that can't
 /// be judged ([`unjudged`]): it has to be tried as plain code first.
 pub(crate) fn unsure(cx: &Ctx, expr: &Expr) -> Result<bool> {
@@ -3940,9 +3910,6 @@ fn walk_from(
         cx.g().machine.budget.nesting(crate::check::PASS)?;
         #[cfg(feature = "test-bypass")]
         crate::work_counts::walked();
-        if cx.e.decl.further.performs(expr.span()) {
-            return Ok(true);
-        }
         let literal = performs_by_expected(expr);
         if let Some(known) = memo.known(cx, expr, expected.is_some(), literal) {
             if crate::performs_memo::shadow() {

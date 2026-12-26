@@ -1097,19 +1097,6 @@ fn lifted(
             stitchwort_core::value::force(&g, ty.clone())?,
             Value::Sort(stitchwort_core::Sort::Prop)
         );
-        // A pattern that takes it apart, or an equation about it, reads the
-        // value.
-        let column = columns.len();
-        if s.name.is_none()
-            && alts.iter().all(|alt| {
-                matches!(
-                    alt.patterns.get(column),
-                    Some(ast::Pattern::Wildcard(_) | ast::Pattern::Var(_))
-                )
-            })
-        {
-            crate::effects::note_unrun(cx, &s.expr, &ty)?;
-        }
         let mut stated = None;
         let (term, ty) = if decided {
             snapshot.restore(cx);
