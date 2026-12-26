@@ -1178,8 +1178,9 @@ pub(crate) fn tactic_or_wait(
     let before = crate::undo::Snapshot::take(cx);
     match run(cx, expr, expected) {
         Err(e) if !crate::undo::fatal(&e) => {
-            before.restore(cx);
+            let said = before.restore_saying(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
+                said.again(cx);
                 return Err(e);
             };
             let check = WaitingTactic {
@@ -1214,10 +1215,13 @@ impl Check for WaitingTactic {
         match (self.run)(cx, &self.expr, &expected) {
             Ok(term) => Ok(Resumed::Done(term)),
             Err(e) if !crate::undo::fatal(&e) => {
-                before.restore(cx);
+                let said = before.restore_saying(cx);
                 match search_pending_in(cx, &expected)? {
                     Some(m) => Ok(Resumed::Waiting(on(m))),
-                    None => Err(e),
+                    None => {
+                        said.again(cx);
+                        Err(e)
+                    }
                 }
             }
             Err(e) => Err(e),

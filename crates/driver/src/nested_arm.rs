@@ -75,13 +75,27 @@ pub(crate) fn add(
     (at, new): Insertion,
     added: usize,
 ) -> Option<Vec<Insertion>> {
+    match Outer::parse(text, from, to, &[]) {
+        Some(before) if before.inner.is_some() => add_checked(text, (from, to), (at, new), added),
+        _ => Some(vec![(at, new)]),
+    }
+}
+
+/// Where the first arm of the `match` at `from..to` in `text` starts.
+pub(crate) fn first_arm(text: &str, from: usize, to: usize) -> Option<usize> {
+    let first = *Outer::parse(text, from, to, &[])?.arms.first()?;
+    Some(from + first)
+}
+
+/// [`add`], and `None` where the `match` with the arms can't be read back.
+pub(crate) fn add_checked(
+    text: &str,
+    (from, to): (usize, usize),
+    (at, new): Insertion,
+    added: usize,
+) -> Option<Vec<Insertion>> {
     let plain = vec![(at, new.clone())];
-    let Some(before) = Outer::parse(text, from, to, &[]) else {
-        return Some(plain);
-    };
-    let Some(inner) = before.inner else {
-        return Some(plain);
-    };
+    let before = Outer::parse(text, from, to, &[])?;
     let has_them = |insertions: &[Insertion]| {
         Outer::parse(text, from, to.max(at), insertions)
             .is_some_and(|after| after.arms.len() == before.arms.len() + added)
@@ -89,7 +103,7 @@ pub(crate) fn add(
     if has_them(&plain) {
         return Some(plain);
     }
-    let mut insertions = brackets(text, from + inner, to)?;
+    let mut insertions = brackets(text, from + before.inner?, to)?;
     insertions.push((at, new));
     has_them(&insertions).then_some(insertions)
 }

@@ -11,3 +11,4 @@ expression: output
    │ 
    │ Note: add an arm with a variable or `_` in that position
 ───╯
+try: add `| (x, y) => ?`

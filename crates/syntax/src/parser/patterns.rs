@@ -117,7 +117,11 @@ impl<'t> Parser<'t> {
                 self.expect_after_pattern(Tok::RParen, "`)`")?;
                 self.node(start, NodeKind::PatternParen);
             }
-            _ => return Err(self.unexpected_name(expected).into()),
+            _ => {
+                return Err((self.untyped_constructor())
+                    .unwrap_or_else(|| self.unexpected_name(expected))
+                    .into());
+            }
         }
         Ok(())
     }

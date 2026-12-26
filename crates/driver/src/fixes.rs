@@ -86,10 +86,12 @@ impl Fix {
                 .map(|l| format!("`{}`", l.trim()))
                 .collect();
             if (1..=3).contains(&arms.len()) {
-                // Other edits than the one adding arms are brackets.
-                let brackets = match self.edits.len() {
-                    1 => "",
-                    _ => ", and put the inner `match` in brackets",
+                // Other edits than the one adding arms are brackets, or the
+                // line breaks of a `match` that was on one line.
+                let brackets = if self.edits.iter().any(|e| e.new_text.trim() == "(") {
+                    ", and put the inner `match` in brackets"
+                } else {
+                    ""
                 };
                 return format!("try: add {}{brackets}", arms.join(", "));
             }
@@ -227,8 +229,10 @@ pub fn fixes_for(
         }];
     }
     if !missing_arms.is_empty()
-        && let Some(edits) = add_arms(text, at, missing_arms)
-            .and_then(|edit| arms_added(text, at, edit, missing_arms.len()))
+        && let Some(edits) = add_arms_on_one_line(text, at, missing_arms).or_else(|| {
+            add_arms(text, at, missing_arms)
+                .and_then(|edit| arms_added(text, at, edit, missing_arms.len()))
+        })
     {
         let mut fixes = vec![Fix {
             title: if missing_arms.len() == 1 {
@@ -241,8 +245,12 @@ pub fn fixes_for(
             applicability: Applicability::Certain,
             edits,
         }];
-        if let Some(edits) =
-            add_or_arm(text, at, missing_arms).and_then(|edit| arms_added(text, at, edit, 1))
+        let joined = shares_a_body(missing_arms).then(|| missing_arms.join(" | "));
+        if let Some(edits) = joined
+            .and_then(|fill| add_arms_on_one_line(text, at, &[fill]))
+            .or_else(|| {
+                add_or_arm(text, at, missing_arms).and_then(|edit| arms_added(text, at, edit, 1))
+            })
         {
             fixes.push(Fix {
                 title: "Add the missing arms as one or-pattern".to_string(),
@@ -3388,6 +3396,104 @@ pub fn add_or_arm(text: &str, range: Range, fills: &[String]) -> Option<Edit> {
     })
 }
 
+/// The edits that add an arm for each of `fills` to the `match` at `at`, if
+/// it and its arms are on one line: laid out as the formatter lays out a
+/// `match` of several arms where the declaration was laid out by it, else
+/// on the same line. `None` for any other `match`, and where the arms would
+/// not be this `match`'s.
+fn add_arms_on_one_line(text: &str, at: Range, fills: &[String]) -> Option<Vec<Edit>> {
+    if at[0] != at[2] {
+        return None;
+    }
+    let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+    let first = crate::nested_arm::first_arm(text, from, to)?;
+    // The equations of a definition, whose arm is all there is on the line.
+    if first == from {
+        return None;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let reserved = names_in_declaration(&lines, at[0] as usize);
+    let arms: String = (fills.iter())
+        .map(|fill| format!(" | {} => ?", bind(fill, &mut reserved.clone())))
+        .collect();
+    let insertions = crate::nested_arm::add_checked(text, (from, to), (to, arms), fills.len())?;
+    Some(laid_out(text, at[0] as usize, &insertions).unwrap_or_else(|| insert(text, insertions)))
+}
+
+/// The edits that make `insertions` in the declaration that holds line
+/// `line` and leave it as the formatter prints it. `None` if it wasn't so
+/// before: a fix doesn't lay out what is around it.
+fn laid_out(
+    text: &str,
+    line: usize,
+    insertions: &[crate::nested_arm::Insertion],
+) -> Option<Vec<Edit>> {
+    let lines: Vec<&str> = text.lines().collect();
+    let (first, last) = declaration_lines(&lines, line);
+    let starts = line_starts(text);
+    let from = *starts.get(first)?;
+    let to = starts.get(last).copied().unwrap_or(text.len());
+    let before = text.get(from..to)?;
+    let formatted = |text: &str| stitchwort_fmt::format(text).ok();
+    if formatted(before)?.trim_end() != before.trim_end() {
+        return None;
+    }
+    let mut after = String::new();
+    let mut done = from;
+    for (at, new) in insertions {
+        after.push_str(text.get(done..*at)?);
+        after.push_str(new);
+        done = *at;
+    }
+    after.push_str(text.get(done..to)?);
+    let printed = formatted(&after)?;
+
+    let file = SourceMap::new().next_id();
+    let tokens = |text: &str| stitchwort_syntax::lex_recovering(file, text).tokens;
+    let (old, new, printed_tokens) = (tokens(before), tokens(&after), tokens(&printed));
+    // The formatter only moved the tokens, so what it did is between them.
+    if new.len() != printed_tokens.len()
+        || (new.iter().zip(&printed_tokens)).any(|(a, b)| a.tok != b.tok)
+    {
+        return None;
+    }
+    // Where each token of `before` ends up among those of `printed`.
+    let place = |start: usize| -> Option<usize> {
+        let added: usize = (insertions.iter())
+            .filter(|(at, _)| *at <= from + start)
+            .map(|(_, new)| new.len())
+            .sum();
+        new.binary_search_by_key(&(start + added), |t| t.span.start as usize)
+            .ok()
+    };
+    let mut edits = Vec::new();
+    for (i, token) in old.iter().enumerate() {
+        let end = token.span.end as usize;
+        let here = place(token.span.start as usize)?;
+        let start = printed_tokens[here].span.end as usize;
+        let (gap, wanted) = match old.get(i + 1) {
+            Some(next) => {
+                let there = place(next.span.start as usize)?;
+                (
+                    end..next.span.start as usize,
+                    printed.get(start..printed_tokens[there].span.start as usize)?,
+                )
+            }
+            None => {
+                let last = printed_tokens.last()?.span.end as usize;
+                (end..end, printed.get(start..last)?)
+            }
+        };
+        if before.get(gap.clone())? != wanted {
+            edits.push(Edit {
+                range: span(text, from + gap.start, from + gap.end),
+                new_text: wanted.to_string(),
+            });
+        }
+    }
+    Some(edits)
+}
+
 /// The insertion after the last arm of the `match` or equations at `range`,
 /// of the text `render` makes from the arms' column and the names the
 /// declaration uses.
@@ -3471,9 +3577,9 @@ pub fn line_at(starts: &[usize], at: usize) -> usize {
         .saturating_sub(1)
 }
 
-/// Every identifier in the declaration that holds line `line`: from the
-/// last line at column 0 up to it, to the next one after it.
-pub fn names_in_declaration(lines: &[&str], line: usize) -> Vec<String> {
+/// The lines of the declaration that holds line `line`: from the last line
+/// at column 0 up to it, to the next one after it, which isn't in it.
+fn declaration_lines(lines: &[&str], line: usize) -> (usize, usize) {
     let starts_declaration =
         |l: &str| l.chars().next().is_some_and(|c| !c.is_whitespace()) && !l.starts_with("--");
     let from = (0..=line)
@@ -3483,6 +3589,13 @@ pub fn names_in_declaration(lines: &[&str], line: usize) -> Vec<String> {
     let to = (line + 1..lines.len())
         .find(|&i| starts_declaration(lines[i]))
         .unwrap_or(lines.len());
+    (from, to)
+}
+
+/// Every identifier in the declaration that holds line `line`
+/// ([`declaration_lines`]).
+pub fn names_in_declaration(lines: &[&str], line: usize) -> Vec<String> {
+    let (from, to) = declaration_lines(lines, line);
     let mut names = Vec::new();
     for l in &lines[from..to] {
         let code = l.split("--").next().unwrap_or(l);
@@ -3735,6 +3848,87 @@ mod tests {
         assert_eq!(
             applied(text, &["None"]),
             "def f (o: Option Nat): Nat :=\n  match o with\n  | Some n => n\n  | None => ?\n"
+        );
+    }
+
+    /// The text with the arms `fills` added to the `match` written `at` in
+    /// it, and the line that offers them.
+    fn added_on_one_line(text: &str, at: &str, fills: &[&str]) -> (String, String) {
+        let from = text.find(at).unwrap();
+        let fills: Vec<String> = fills.iter().map(|s| s.to_string()).collect();
+        let at = span(text, from, from + at.len());
+        let fixes = fixes_for(text, "E-NONEXHAUSTIVE", at, &fills, None, None);
+        let mut out = text.to_string();
+        for edit in fixes[0].edits.iter().rev() {
+            let (a, b) = (
+                offset_at(text, edit.range[0], edit.range[1]),
+                offset_at(text, edit.range[2], edit.range[3]),
+            );
+            out.replace_range(a..b, &edit.new_text);
+        }
+        (out, fixes[0].try_line())
+    }
+
+    #[test]
+    fn a_match_on_one_line_gets_its_arms_as_the_formatter_prints_them() {
+        let one = "match o with | Some n => n";
+        for (text, wanted) in [
+            (
+                "def f (o: Option Nat): Nat := match o with | Some n => n\n",
+                "def f (o: Option Nat): Nat := match o with\n  | Some n => n\n  | None => ?\n",
+            ),
+            (
+                "def f (o: Option Nat): Nat :=\n  let m := 2\n  match o with | Some n => n\n\ndef g: Nat := 1\n",
+                "def f (o: Option Nat): Nat :=\n  let m := 2\n  match o with\n    | Some n => n\n    | None => ?\n\ndef g: Nat := 1\n",
+            ),
+            (
+                "def f (o: Option Nat): Nat := 1 + (match o with | Some n => n)\n",
+                "def f (o: Option Nat): Nat :=\n  1\n    + (match o with\n      | Some n => n\n      | None => ?)\n",
+            ),
+            (
+                "def f (o: Option Nat): List Nat := [1].map (x => match o with | Some n => n)\n",
+                "def f (o: Option Nat): List Nat := [1].map (x =>\n  match o with\n    | Some n => n\n    | None => ?)\n",
+            ),
+        ] {
+            let (out, offered) = added_on_one_line(text, one, &["None"]);
+            assert_eq!(out, wanted);
+            assert_eq!(stitchwort_fmt::format(&out).unwrap(), out);
+            assert_eq!(offered, "try: add `| None => ?`");
+        }
+    }
+
+    #[test]
+    fn a_match_on_one_line_of_a_text_not_formatted_keeps_its_line() {
+        let text = "def f (o: Option Nat): Nat :=  match o with | Some n => n -- why\n";
+        assert_eq!(
+            added_on_one_line(text, "match o with | Some n => n", &["None"]).0,
+            "def f (o: Option Nat): Nat :=  match o with | Some n => n | None => ? -- why\n"
+        );
+        // The arm that starts the line is another `match`'s.
+        let text = "def f (o p: Option Nat): Nat := match p with\n  | None => 0\n  | Some _ => match o with | Some n => n\n";
+        let (out, offered) = added_on_one_line(text, "match o with | Some n => n", &["None"]);
+        assert_eq!(
+            out,
+            text.replace("| Some n => n", "| Some n => n | None => ?")
+        );
+        assert_eq!(offered, "try: add `| None => ?`");
+    }
+
+    #[test]
+    fn a_match_on_one_line_that_ends_with_another_puts_that_in_brackets() {
+        let inner = "match o with | None => 1 | Some k => k";
+        let text = format!("def f (o: Option Nat): Nat := match o with | Some n => {inner}\n");
+        let at = format!("match o with | Some n => {inner}");
+        let (out, offered) = added_on_one_line(&text, &at, &["None"]);
+        assert_eq!(
+            out,
+            format!(
+                "def f (o: Option Nat): Nat := match o with | Some n => ({inner}) | None => ?\n"
+            )
+        );
+        assert_eq!(
+            offered,
+            "try: add `| None => ?`, and put the inner `match` in brackets"
         );
     }
 

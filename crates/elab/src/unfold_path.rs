@@ -150,7 +150,7 @@ pub(crate) fn late_retried<'e, T>(
     };
     crate::undo::recovered(cx);
     let (snapshot, written) = *start;
-    snapshot.restore(cx);
+    let said = snapshot.restore_saying(cx);
     cx.written_goal = written;
     retrying();
     let _noted = (failed.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
@@ -164,6 +164,7 @@ pub(crate) fn late_retried<'e, T>(
             if !crate::undo::fatal(&second)
                 && !matches!(first.kind, stitchwort_syntax::Kind::Resource(_)) =>
         {
+            said.again(cx);
             Err(first)
         }
         (again, _) => again,

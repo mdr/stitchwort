@@ -570,12 +570,14 @@ pub(crate) fn check_match_named(
     let folded = undone_if_failed(cx, Fate::Undone, |cx| check_match(cx, expr, named));
     match folded {
         Err(e) if !crate::undo::fatal(&e) => {
-            snapshot.restore(cx);
+            let said = snapshot.restore_saying(cx);
             cx.written_goal = written;
             let _noted = crate::progress::retrying(cx.e, &e);
             let fired =
                 crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
             let result = check_match(cx, expr, expected);
+            // Not found either time: said of the goal as written.
+            said.in_place(cx);
             fired.outcome(&result);
             result
         }

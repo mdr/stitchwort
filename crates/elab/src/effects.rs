@@ -6871,7 +6871,6 @@ pub(crate) fn pure_in_bare_rows(cx: &mut Ctx, body: &Expr) -> Result<Option<(Ter
         return Ok(None);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    let warned = cx.e.attempt.lambda_warnings.borrow().len();
     let put_aside = cx.e.attempt.row_constraints.borrow().len();
     let Some((term, ty)) = plain_value_in_any_row(cx, body, None)? else {
         return Ok(None);
@@ -6880,7 +6879,6 @@ pub(crate) fn pure_in_bare_rows(cx: &mut Ctx, body: &Expr) -> Result<Option<(Ter
         || crate::interfaces::has_unsolved(cx, &ty)?
     {
         snapshot.restore(cx);
-        cx.e.forget_not_found_since(warned);
         return Ok(None);
     }
     Ok(Some((term, ty)))

@@ -295,7 +295,7 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Conditi
         Err(not_bool) => not_bool,
     };
     let drafted = snapshot.drafted_since(cx);
-    snapshot.restore(cx);
+    let said = snapshot.restore_saying(cx);
     let before = crate::undo::Snapshot::take(cx);
     match decided(cx, cond, what, &not_bool)? {
         Some(found) => Ok(found),
@@ -303,7 +303,10 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Conditi
             before.restore(cx);
             check(cx, cond, &bool_ty).map(Condition::Bool)
         }
-        None => Err(not_bool),
+        None => {
+            said.again(cx);
+            Err(not_bool)
+        }
     }
 }
 
@@ -821,10 +824,13 @@ pub(crate) fn infer(cx: &mut Ctx, logic: Logic) -> Result<(Term, Value)> {
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(not_bool) => not_bool,
     };
-    snapshot.restore(cx);
+    let said = snapshot.restore_saying(cx);
     match crate::undo::attempt(cx, |cx| as_prop(cx, logic))? {
         Some(term) => Ok((term, Value::Sort(Sort::Prop))),
-        None => Err(not_bool),
+        None => {
+            said.again(cx);
+            Err(not_bool)
+        }
     }
 }
 
