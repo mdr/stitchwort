@@ -454,6 +454,100 @@ impl Attempt {
         });
     }
 
+    /// `f` with no metavariables, nor anything noted of them: for values
+    /// kept from an attempt that is over, in which one is unknown, and not
+    /// what has its number now. What `f` elaborates is an attempt of its own,
+    /// and undoing it (`undo.rs`) cuts every table below at the number of
+    /// metavariables there are: so what is here is set aside whole and put
+    /// back after, the queued checks and the terms they were filled with
+    /// included, which the open goals are still to be printed with.
+    ///
+    /// What only messages read is there for `f` too, so that a value prints
+    /// as it did when it was kept.
+    pub(crate) fn without_unknowns<T>(&self, f: impl FnOnce() -> T) -> T {
+        let aside = Attempt::default();
+        (aside.store.print_labels.borrow_mut()).clone_from(&self.store.print_labels.borrow());
+        (aside.local_metas.borrow_mut()).clone_from(&self.local_metas.borrow());
+        aside.store.mirrors.show_as(&self.store.mirrors);
+        self.exchange(&aside);
+        let out = f();
+        self.exchange(&aside);
+        out
+    }
+
+    /// Exchanges what is kept of the metavariables with `other`'s: what
+    /// [`Attempt::reset`] empties, but for the spans.
+    fn exchange(&self, other: &Attempt) {
+        let Attempt {
+            store,
+            obligations,
+            row_metas,
+            row_constraints,
+            queue,
+            awaiting_helpers,
+            kept_motives,
+            defaulted,
+            defaulted_records,
+            drafts,
+            local_metas,
+            meta_names,
+            operator_dictionaries,
+            local_dictionaries,
+            local_defaults,
+            proof_holes,
+            written_holes,
+            parameter_metas,
+            lossy,
+            row_births,
+            instance_steps,
+            // Only spans, names, warnings and errors.
+            bounded_binders: _,
+            fired_rules: _,
+            local_keys: _,
+            lambda_warnings: _,
+            branch_errors: _,
+            // Triggers (see the fields).
+            rigid_divergence: _,
+            lambda_rows: _,
+            // Set only inside a call, by a guard.
+            postponed: _,
+            awaited_helpers: _,
+            solving_arguments: _,
+            calls_as_written: _,
+            abstracting: _,
+            held_if_step: _,
+            reading_arguments: _,
+            read_an_argument: _,
+            argument_checks: _,
+            nested_runs: _,
+            call_memo: _,
+            pending: _,
+            set_aside: _,
+            waiting: _,
+        } = self;
+        store.exchange(&other.store);
+        obligations.swap(&other.obligations);
+        row_metas.swap(&other.row_metas);
+        row_constraints.swap(&other.row_constraints);
+        queue.exchange(&other.queue);
+        awaiting_helpers.swap(&other.awaiting_helpers);
+        kept_motives.swap(&other.kept_motives);
+        defaulted.swap(&other.defaulted);
+        defaulted_records.swap(&other.defaulted_records);
+        drafts.swap(&other.drafts);
+        local_metas.swap(&other.local_metas);
+        meta_names.swap(&other.meta_names);
+        operator_dictionaries.swap(&other.operator_dictionaries);
+        local_dictionaries.swap(&other.local_dictionaries);
+        local_defaults.swap(&other.local_defaults);
+        proof_holes.swap(&other.proof_holes);
+        written_holes.swap(&other.written_holes);
+        parameter_metas.swap(&other.parameter_metas);
+        lossy.swap(&other.lossy);
+        row_births.swap(&other.row_births);
+        instance_steps.swap(&other.instance_steps);
+    }
+
     /// Empties what a declaration leaves, before the next one
     /// (`Elaborator::clear_metas`, with the metavariables).
     pub(crate) fn reset(&self) {

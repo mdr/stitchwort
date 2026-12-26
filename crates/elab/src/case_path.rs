@@ -300,7 +300,7 @@ impl Elaborator {
             return;
         }
         // The unknowns are another attempt's by now, or gone.
-        self.attempt.store.without_metas(|| {
+        self.attempt.without_unknowns(|| {
             for error in errors {
                 let at: Vec<Span> = error.labels.iter().map(|l| l.span).collect();
                 let error = &mut **error;

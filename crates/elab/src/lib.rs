@@ -2312,9 +2312,9 @@ impl Elaborator {
         self.flush_goals();
         let defs_before = self.kernel.env.def_count();
         self.forget_globals_since(mark);
-        self.attempt.store.clear_metas();
-        // Their unknowns are gone, and the numbers will be reused.
-        self.attempt.kept_motives.borrow_mut().clear();
+        // With all that is kept of the metavariables: their numbers will be
+        // reused, and a check still queued would wait on another's.
+        self.clear_metas();
         let ids = self.ids();
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
