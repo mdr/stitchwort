@@ -1,5 +1,5 @@
 {
-  "next": 8714,
+  "next": 8716,
   "tickets": [
     {
       "id": 47,
@@ -89073,7 +89073,7 @@
     {
       "id": 8631,
       "title": "Warnings of a first match attempt (W-MATCH-NOT-FOUND) can survive beside the second's error",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89081,7 +89081,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.",
+      "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.\n\nDone (19f58fc2f7), read by the orchestrator, in batch 82: undoing an attempt drops its W-MATCH-NOT-FOUND, once, in undo.rs; a caller that reports the undone attempt's error says them again. SW-6994's example no longer expects such a warning: its match is there for the fact its arms use.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89089,7 +89089,7 @@
     {
       "id": 8632,
       "title": "No 'try: add' for a missing case in a match written on one line, where fmt itself puts a one-arm match",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89097,7 +89097,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8600's lane.",
+      "body": "From SW-8600's lane.\n\nDone (d58ad230d7), in batch 82: the missing case is offered as fmt would print it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90136,7 +90136,7 @@
     {
       "id": 8688,
       "title": "After a value too large to write out at one call, the check stops and the file's other errors go unreported",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90144,7 +90144,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.",
+      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.\n\nNot a fault for the most part: errors of other declarations are reported on batch 80. Only the other arms of the same match aren't, which stays: going on would spend steps in programs accepted today. What misleads is 'check stopped early' and exit status 3: a ticket of its own.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90378,7 +90378,7 @@
     {
       "id": 8703,
       "title": "json.text and its like on a field whose new type has a codec by hand: the note suggests a mark on the type, which would clash with its instance",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90386,7 +90386,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8693's lane: it should say to change the instance.",
+      "body": "From SW-8693's lane: it should say to change the instance.\n\nDone (3f93852e80), in batch 82.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90410,7 +90410,7 @@
     {
       "id": 8705,
       "title": ".Rejected in a pattern says only 'expected a pattern', in an expression 'expected a name right after .': both could say to write Type.Rejected",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90418,7 +90418,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.",
+      "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.\n\nDone (79de7df822), in batch 82: .Rejected without its type says to write Type.Rejected. Model result: Opus, worked, 38 min for five tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90506,7 +90506,7 @@
     {
       "id": 8711,
       "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90522,7 +90522,7 @@
     {
       "id": 8712,
       "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90547,6 +90547,38 @@
       ],
       "epic": "microservice",
       "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8714,
+      "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8688: stopped_early in crates/cli/src/main.rs, pinned by check_early.rs.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8715,
+      "title": "tools/fmt has the old parse messages for a constructor without its type (.Rejected): Parser.sw, FollowsForms.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8705. Both formatters refuse it as before; only the wording differs.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
