@@ -18,7 +18,8 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --| Each write and add of `prog` keeps `rule`, from any state that keeps it,
 --| whatever the other services it calls answer, or fail to:
 --| [`Sql.StepsWithClock`] for a handler that uses [`Http.Client`]. The calls may
---| be answered differently each time, and anybody may write between them.
+--| be answered differently each time, and others may write between them, if what
+--| they write keeps the rule.
 --|
 --|     import Std (Clock, Fail, Http, List, Nat, Result, Sql, Text, Throw)
 --|     import Std.Http (Client, Hole, Origin, Path)
@@ -139,8 +140,8 @@ theorem Sql.StepsCalling.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, S
     Sql.StepsCalling rule (() => prog ()) :=
   answers made => rewrite Sql.Stepping.answeredNone answers made prog then steps
 
---| Whatever the other services answer, or fail to, and whatever other requests
---| do between the pieces, the rule is kept.
+--| Whatever the other services answer, or fail to, the rule is kept, beside
+--| other requests that keep it.
 theorem Sql.StepsCalling.keeps ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
     [answers: Http.Client.Answers] [service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a]
     (steps: Sql.StepsCalling rule service) (before: rule start):
@@ -191,8 +192,8 @@ theorem Sql.WorkerSteps.call ∀ [rule: db → Prop]
     Sql.WorkerSteps rule (() => next (call ())) :=
   Sql.WorkerSteps.callFrom rule call next (Effect.Always.tree (x => Unit) (call ()) (Effect.alwaysUnit (call ()))) after
 
---| Whatever the other services answer, or fail to, and whatever anybody else
---| does between the pieces, a worker keeps the rule.
+--| Whatever the other services answer, or fail to, a worker keeps the rule,
+--| beside others that keep it.
 theorem Sql.WorkerSteps.keeps ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
     [answers: Http.Client.Answers] [work: () → {Http.Client, Clock, Sql db, Fail} a]
     (steps: Sql.WorkerSteps rule work) (before: rule start):
