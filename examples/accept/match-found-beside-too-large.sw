@@ -1,8 +1,7 @@
--- expect-error: E-TYPE-MISMATCH
--- A copy of the expression hidden in something too large to compute in
--- full: the `match` doesn't find it, and the arm that needed it fails. The
--- warning beside the error says why.
--- (examples/accept/match-not-found-too-large.sw)
+-- `isBig token` is only inside `kept token`, beside a digest too large to
+-- compute in full: the `match` opens `kept token` and no more, so `digest`
+-- stays a call and each arm is the hypothesis as it is written. The warning
+-- says that a copy further in would be missed. (SW-8550)
 import Std (Bool, List, Nat)
 
 def mixing: (rounds: Nat) → (n: Nat) → Nat

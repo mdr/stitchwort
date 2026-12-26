@@ -28,7 +28,7 @@ const STACK: usize = 64 * 1024 * 1024;
 
 /// Loads the whole library, through a check cache the tests of this binary
 /// share (the first fills it; writes are atomic).
-fn load_library(session: &mut Session) {
+pub(crate) fn load_library(session: &mut Session) {
     session
         .use_check_cache(&std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache"));
     session

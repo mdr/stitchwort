@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `c < d`
+    ╭─[ reject/arithmetic-goal-sides-splits.sw:38:3 ]
+    │
+ 38 │   arithmetic
+    │   ─────┬────  
+    │        ╰────── this side of the goal doesn't follow by itself from the facts
+    │ 
+    │ Note 1: facts: `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), … and 2 more facts joined to the goal and 41 facts about other values, which share none with the goal directly or through another fact (left out for length: `--full-goals` lists them)
+    │ 
+    │ Note 2: atoms: `c`, `d`, `a`, `b`, `f`, `e`, `h`, `g`, `j`, `i`
+    │ 
+    │ Note 3: nothing is claimed about the whole goal, a disjunction: neither side follows by itself, and `arithmetic` takes a side that is itself made of several comparisons by cases only within 8 splits. Settle some first (`match` on a comparison)
+────╯

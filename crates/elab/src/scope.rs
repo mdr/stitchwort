@@ -2782,25 +2782,14 @@ impl Elaborator {
         } else {
             self.written(key)
         };
-        let mut d = Diagnostic::unknown_name(format!("no function `{member}` in `{shown}`"))
-            .with_label(name.span, format!("`{shown}` has no `{member}`"));
-        let prefix = format!("{key}.");
-        let mut near: Vec<(usize, &str)> = self
-            .scope
-            .keys()
-            .filter_map(|k| k.strip_prefix(&prefix))
-            .filter(|m| !m.contains('.') && !m.starts_with('%'))
-            .map(|m| (edit_distance(m, member), m))
-            .filter(|&(distance, _)| near_miss(distance, member))
-            .collect();
-        near.sort_unstable();
-        near.dedup();
+        let mut d = no_function(name.span, &shown, member);
+        let near = near_members(self.scope.keys().map(String::as_str), key, member);
         let meant = meaning_suggestions(key, member, |full| self.scope.get(full).is_some());
         let mut suggestions: Vec<String> = self.conversion_suggestions(key, member);
         if !meant.is_empty() {
             suggestions.extend(meant.iter().map(|m| format!("`{shown}.{m}`")));
         } else {
-            suggestions.extend(near.iter().take(3).map(|(_, m)| format!("`{m}`")));
+            suggestions.extend(near.iter().map(|m| format!("`{m}`")));
         }
         if !suggestions.is_empty() {
             d = d.with_note(format!("did you mean {}?", or_list(&suggestions)));
@@ -5445,6 +5434,31 @@ pub fn meaning_suggestions(key: &str, member: &str, exists: impl Fn(&str) -> boo
         }
     }
     found
+}
+
+/// `E-UNKNOWN-NAME` for `shown.member`, written at `at`, where the type or
+/// namespace `shown` has no `member`.
+pub(crate) fn no_function(at: Span, shown: &str, member: &str) -> Diagnostic {
+    Diagnostic::unknown_name(format!("no function `{member}` in `{shown}`"))
+        .with_label(at, format!("`{shown}` has no `{member}`"))
+}
+
+/// The names in namespace `key`, of the full names `keys`, that `member` is
+/// likely a misspelling of: the nearest first, three at most.
+pub(crate) fn near_members<'k>(
+    keys: impl Iterator<Item = &'k str>,
+    key: &str,
+    member: &str,
+) -> Vec<&'k str> {
+    let mut near: Vec<(usize, &str)> = keys
+        .filter_map(|k| k.strip_prefix(key)?.strip_prefix('.'))
+        .filter(|m| !m.contains('.') && !m.starts_with('%'))
+        .map(|m| (edit_distance(m, member), m))
+        .filter(|&(distance, _)| near_miss(distance, member))
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    near.into_iter().take(3).map(|(_, m)| m).collect()
 }
 
 pub fn or_list(items: &[String]) -> String {

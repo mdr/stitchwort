@@ -1016,6 +1016,7 @@ fn a_query_that_cant_be_read_is_refused_before_the_library_is_checked() {
         ("(?xs.filter ?p)", "E-CANNOT-INFER"),
         ("List.filter (_ +", "E-PARSE"),
         ("List _, Nat → Nat", "E-SEARCH-QUERY"),
+        ("List.filterr ?p ?xs = _", "E-UNKNOWN-NAME"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(["search", query, "--json", "--cache-dir", "cache"])

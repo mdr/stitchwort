@@ -34,7 +34,7 @@ use std::collections::{BTreeSet, BinaryHeap};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::{DataId, DefId, Term};
 use stitchwort_syntax::ast::{Decl, Expr, Module};
 use stitchwort_syntax::{
@@ -723,6 +723,52 @@ impl LibraryIndex {
             .collect();
         found.sort_unstable();
         found.into_iter().map(|(_, path)| path).collect()
+    }
+
+    /// The error for `written` at `at`, `T.f` or `Std.T.f`, where the library
+    /// alone gives names a meaning, if it is a misspelling: with the names it
+    /// is near, as [`Elaborator::no_member`] gives it once the library is
+    /// loaded. `None` unless no file can declare the name, so also:
+    ///
+    /// - where `T` is a constructor too: `Less.flipped` is a dot call on it;
+    /// - where the name is part of a longer one, or in a namespace of the
+    ///   library's own;
+    /// - where a file has a syntax error, and may be missing names;
+    /// - where nothing is near, or a word of another language is meant: what
+    ///   to say then depends on what is loaded.
+    pub fn misspelt(&self, written: &str, at: Span) -> Option<Diagnostic> {
+        let path = written.strip_prefix("Std.").unwrap_or(written);
+        let (namespace, member) = path.split_once('.')?;
+        if self.owner(&format!("Std.{path}")).is_some()
+            || member.contains('.')
+            || self.files.iter().any(|f| !f.parse_errors.is_empty())
+        {
+            return None;
+        }
+        let ends = format!(".{path}");
+        let inside = format!(".{path}.");
+        let declared = |key: &str| key.ends_with(&ends) || key.contains(&inside);
+        let constructor = (self.files.iter().flat_map(|f| &f.names))
+            .any(|n| n.follower && last_part(&n.key) == namespace);
+        if constructor || self.owner.keys().any(|key| declared(key)) {
+            return None;
+        }
+        let key = format!("Std.{namespace}");
+        let otherwise_meant = member.starts_with("of")
+            || !scope::meaning_suggestions(&key, member, |full| self.owner(full).is_some())
+                .is_empty();
+        if otherwise_meant {
+            return None;
+        }
+        let candidates: HashSet<&str> = self.candidates().collect();
+        let certain = (self.owner.keys().map(String::as_str)).filter(|k| !candidates.contains(k));
+        let near: Vec<String> = (scope::near_members(certain, &key, member).iter())
+            .map(|m| format!("`{m}`"))
+            .collect();
+        (!near.is_empty()).then(|| {
+            scope::no_function(at, namespace, member)
+                .with_note(format!("did you mean {}?", scope::or_list(&near)))
+        })
     }
 
     /// The name at the head of the type of `key`'s first explicit argument,

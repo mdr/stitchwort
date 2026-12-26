@@ -746,6 +746,7 @@ pub(super) fn failed(
     waiting: &[String],
     failure: &Failure,
     goal: Option<&Sides>,
+    alone: Alone,
     span: Span,
 ) -> Diagnostic {
     let atom_name = |i: usize| atom_name(cx, quoter, i);
@@ -808,6 +809,9 @@ pub(super) fn failed(
     let label = match failure {
         _ if ruled_out => {
             "the search stopped before using what the arms above rule out".to_string()
+        }
+        Failure::Integer(_) | Failure::Rational(_) if alone == Alone::Readable => {
+            "this side of the goal doesn't follow by itself from the facts".to_string()
         }
         Failure::Integer(_) => {
             format!("an integer model of the arithmetic abstraction satisfies {what}")
@@ -873,8 +877,23 @@ pub(super) fn failed(
             left_out.len(),
             show_fact(cx, quoter, &left_out[0])
         )),
+        Failure::Integer(_) | Failure::Rational(_) if alone == Alone::Readable => {
+            d.with_note(format!(
+                "nothing is claimed about the whole goal, a disjunction: neither side follows by \
+                 itself, and `arithmetic` takes a side that is itself made of several comparisons \
+                 by cases only within {} splits. Settle some first (`match` on a comparison)",
+                search::LIMITS.splits
+            ))
+        }
         Failure::Integer(values) if !values.is_empty() => d.with_note(format!(
-            "an integer model of the arithmetic abstraction (it may not be a real counterexample): {}",
+            "an integer model of the arithmetic abstraction (it may not be a real counterexample{}): {}",
+            match alone {
+                Alone::No => "",
+                Alone::Unread | Alone::Readable => {
+                    "; it is of this side of the goal, and `arithmetic` doesn't read the other, \
+                     which may hold"
+                }
+            },
             model(values)
         )),
         Failure::Integer(_) => d.with_note(format!("an integer model of the arithmetic abstraction: {what} hold with no atoms at all")),
