@@ -145,13 +145,16 @@ def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text,
 
 -- One call
 
+--| The most bytes an answer's body may have where a call doesn't say: 1 MiB.
+def Http.Call.usualBody: Nat := 1048576
+
 --| A call: a request to an origin, and how long all of it may take, from
 --| finding the other side to the last byte of its answer. There is always a
 --| limit, 5 seconds unless it is given, since a service that waits for
 --| another serves nobody meanwhile.
 --|
---| `mostBody` is how many bytes the answer's body may have, 1 MiB unless it
---| is given. An answer with more is a `NoAnswer`, whatever its status, and
+--| `mostBody` is how many bytes the answer's body may have, 1 MiB
+--| ([`Http.Call.usualBody`]) unless it is given. An answer with more is a `NoAnswer`, whatever its status, and
 --| the rest of it isn't received.
 --|
 --| The request's path is the one after the origin's own
@@ -161,17 +164,27 @@ type Http.Call = {
   to: Http.Origin,
   request: Http.Request,
   within: Duration := Duration.ofSeconds 5,
-  mostBody: Nat := 1048576
+  mostBody: Nat := Http.Call.usualBody
 }
 
+--| What a request says of the program that sends it where the program
+--| doesn't say it itself: the library's name, with no version and nothing
+--| of the program or the machine. Many public APIs refuse a request with no
+--| `user-agent`, and some ask for the program's name and an address to
+--| write to: `Client.withHeaders tracker [("user-agent", "acme-shop (ops@acme.example)")] (() => …)`.
+-- RFC 9110 §10.1.5: a user agent SHOULD send one, with no needlessly fine detail in it.
+def Http.Client.userAgent: Http.Header := Http.Header.of "user-agent" "stitchwort"
+
 --| The request as it goes over the network: the path with the origin's in
---| front, and one `host` header, from the origin, whatever the request had.
+--| front, one `host` header, from the origin, whatever the request had, and
+--| a `user-agent` if it had none ([`Http.Client.userAgent`]).
 def Http.Call.onWire (call: Http.Call): Http.Request :=
   let port := if call.to.port == Http.Origin.usualPort call.to.secure then "" else ":${call.to.port}"
   let others := call.request.headers.entries.filter (.name != "host")
+  let agent := if others.any (.name == "user-agent") then [] else [Http.Client.userAgent]
   { call.request |
     path = call.to.under ++ call.request.path,
-    headers = { entries = (Http.Header.parse "host" "${call.to.host}${port}").toList ++ others }
+    headers = { entries = (Http.Header.parse "host" "${call.to.host}${port}").toList ++ agent ++ others }
   }
 
 --| The call in one line, for a log: `GET https://api.example.com/v2/repos/wort?fields=***`.
@@ -326,6 +339,77 @@ def Http.Problem.code: (problem: Http.Problem) → Option Text
   | Refused response _ => response.refusalCode
   | _ => None
 
+-- Headers
+
+--| Why a call's header can't have this name, or `None`: it is no header's
+--| name, or the client writes that header itself, since it says where the
+--| request goes, where it ends or how the answer comes. In any case, and
+--| with `_` for `-`, which some servers read as the same.
+def Http.Client.nameFault (name: Text): Option Text :=
+  let plain := name.toAsciiLower.replace "_" "-"
+  if ¬Http.Header.fine name.toAsciiLower "" then Some "${Json.encodeText name} is no header's name"
+  else if Http.Header.framing plain
+    ∨ plain ∈ ["host", "accept-encoding", "expect", "keep-alive", "te", "trailer", "upgrade"] then
+    Some "the client writes ${plain} itself"
+  else None
+
+--| [`Http.Client.nameFault`], and that a header for a secret isn't written
+--| out as text, where a log would show it.
+def Http.Client.textFault (name: Text): Option Text := match Http.Client.nameFault name with
+  | Some why => Some why
+  | None =>
+    if Http.Header.signsIn name then Some "${name.toAsciiLower} holds a secret: Client.signedIn sends it, as a Secret"
+    else None
+
+--| Why a call can't have headers of these names, or `[]`. The names of
+--| headers written at a call are checked when it is compiled, and the
+--| values, which may be known only then, when it runs
+--| ([`Http.Request.withHeaders`]).
+def Http.Client.headerFaults (names: List Text): List Text := names.filterMap Http.Client.textFault
+
+--| The header of a call, or why it can't be sent, without its value.
+def Http.Client.header (name value: Text): Result Http.Header Text := match Http.Client.textFault name with
+  | Some why => Err why
+  | None =>
+    (Http.Header.parse name value).toResult
+      "the header ${name.toAsciiLower} can't be sent: its value has a control character, such as a line end"
+
+--| The request with these headers, each a name and a value, in place of any
+--| it had with those names: `request.withHeaders [("if-none-match", tag)]`.
+--| `Err` says why one can't be sent: a value with a line end in it, or a
+--| name that a program can't set ([`Http.Client.headerFaults`]). The words
+--| have no value in them. A typed call does this with its `headers`.
+def Http.Request.withHeaders (request: Http.Request): (headers: List (Text, Text)) → Result Http.Request Text
+  | [] => Ok request
+  | [first, ..rest] => (Result.traverse [first, ..rest] ((name, value) => Http.Client.header name value)).map (added =>
+    let kept := request.headers.entries.filter (old => ¬added.any (.name == old.name))
+    { request | headers = { entries = kept ++ added } })
+
+--| Runs `prog` with these headers on every call it makes to `to`, for what
+--| an API wants of each: a version, the type of the answer, who is calling.
+--|
+--|     Client.withHeaders tracker [("accept", "application/vnd.tracker+json"), ("x-api-version", "3")] (() => …)
+--|
+--| A header that a call has already stays as the call has it, so one call can
+--| differ (`headers`, of [`Http.Client.call`]) and of two of these the inner one
+--| counts. A call to any other origin is passed on as it is. A header the
+--| client writes itself, such as `host` or `content-length`, doesn't
+--| compile, and neither does one for a secret, which is
+--| [`Http.Client.signedIn`]'s. A value that can't be sent, with a line end
+--| in it, makes the call `NotSent`.
+def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []] (prog: () → {Http.Client | e} a):
+    {Http.Client | e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume =>
+      if call.to != to then resume (Http.Client.send call)
+      else
+        let missing := headers.filter (header => (call.request.headers.get header.fst).isNone)
+        match call.request.withHeaders missing with
+          | Ok request => resume (Http.Client.send { call | request })
+          | Err why => resume (Err (Http.Unanswered.NotSent why))
+
 -- Typed calls
 
 --| The body of an answer as an `a`, or the `Misread` that says why not.
@@ -373,23 +457,40 @@ def Http.Client.sent (call: Http.Call): {Http.Client} Result Http.Response Http.
 
 --| The request for `method` at the path, sent, and the answer whole if it
 --| is a 2xx: for one with no body, such as a 204, or whose headers matter.
---| [`Http.Client.call`] reads the body too.
-def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Path a)
-    (holes: a) (within: Duration := Duration.ofSeconds 5):
+--| [`Http.Client.call`] reads the body too, and says what `within`,
+--| `mostBody` and `headers` are.
+def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a)
+    (within: Duration := Duration.ofSeconds 5) (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result Http.Response Http.Problem :=
   match Http.Request.to method path holes with
-    | Some request => Http.Client.sent { to, request, within }
+    | Some request =>
+      match request.withHeaders headers with
+        | Ok request => Http.Client.sent { to, request, within, mostBody }
+        | Err why => Err (NotSent why ({ to, request }: Http.Call).line)
     | None => Err (Unaddressed ({ to, request = Http.Request.printed method path holes }: Http.Call).line)
 
 --| A typed call: the request for `method` at the path, given what its holes
 --| hold (its `.body` hole included), and the answer's body read as a `b`.
 --| `Client.call Get tracker Tracker.repo "wort" Repo` is an `Ok` of a
 --| `Repo`, or the [`Http.Problem`] that a `match` takes apart. It is sent
---| once, and takes at most `within`, 5 seconds unless it is given.
+--| once. After the type come, where they are wanted:
+--|
+--| - `(within := Duration.ofSeconds 30)`: how long all of it may take, 5
+--|   seconds unless it is given.
+--| - `(mostBody := 8 * 1048576)`: how many bytes the answer's body may have,
+--|   1 MiB unless it is given. A longer one is a `NoAnswer`.
+--| - `(headers := [("idempotency-key", key)])`: headers of this call, each in
+--|   place of one that it had. The names are checked when compiled, as
+--|   [`Http.Client.withHeaders`] says, which is for the headers that every
+--|   call to an API has. With a value that can't be sent, one with a line
+--|   end in it, the call is `NotSent`.
 def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
-    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5):
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result b Http.Problem :=
-  match Http.Client.callWhole method to path holes (within := within) with
+  match Http.Client.callWhole method to path holes (within := within) (mostBody := mostBody) (headers := headers) with
     | Ok response =>
       let asked: Http.Call := { to, request = Http.Request.printed method path holes }
       Http.Client.reads asked.line response b
@@ -398,9 +499,11 @@ def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a)
 --| [`Http.Client.call`] for a caller with nothing to decide: a problem is a
 --| `Fail` with [`Http.Problem.describe`]'s words.
 def Http.Client.callOrFail (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
-    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5):
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client, Fail} b :=
-  match Http.Client.call method to path holes b (within := within) with
+  match Http.Client.call method to path holes b (within := within) (mostBody := mostBody) (headers := headers) with
     | Ok answer => answer
     | Err problem => problem.fail
 
@@ -423,10 +526,26 @@ def Http.Request.withBearer (request: Http.Request) (token: Std.Secret): Option 
       { request | headers = { entries = [header, ..request.headers.entries.filter (.name != "authorization")] } })
   else None
 
---| Sends the call with the token on it, or says that it can't: a token that
---| no header can carry is `NotSent`, never a call without it.
-def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret): {Http.Client} Result Http.Response Http.Unanswered :=
-  match call.request.withBearer token with
+--| The request with this key in a header of its own, `x-api-key: KEY`, in
+--| place of any header it had of that name. `None` if a header can't carry
+--| the key ([`Http.Header.carries`]) or have the name. The request prints
+--| with the key as `***`, whatever the header is called. For a call,
+--| [`Http.Client.signedIn`] does this.
+def Http.Request.withKey (request: Http.Request) (header: Text) (key: Std.Secret): Option Http.Request :=
+  if Http.Header.carries key.reveal then
+    (Http.Header.parse header key.reveal).map (parsed =>
+      let others := request.headers.entries.filter (.name != parsed.name)
+      { request | headers = { entries = [{ parsed | secret = True }, ..others] } })
+  else None
+
+--| Sends the call with the token on it, as [`Http.Client.signedIn`] says, or
+--| says that it can't: a token that no header can carry is `NotSent`, never
+--| a call without it.
+def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret) (header: Text := "authorization"):
+    {Http.Client} Result Http.Response Http.Unanswered :=
+  let signed :=
+    if header.toAsciiLower == "authorization" then call.request.withBearer token else call.request.withKey header token
+  match signed with
     | Some request => Http.Client.send { call | request }
     | None => Err (Http.Unanswered.NotSent "the token can't be sent: it is empty, or has a character no token has")
 
@@ -435,6 +554,11 @@ def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret): {Http.Client} 
 --| token goes to that origin only, its path in front included; a call to
 --| any other is passed on as it is. Two APIs are two of these, one inside
 --| the other.
+--|
+--| The token is sent as `authorization: Bearer TOKEN`. For an API that takes
+--| a key in a header of its own, name the header, and the key is sent there
+--| just as it is: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
+--| Either prints as `***`.
 --|
 --| When the other side answers 401, `renew` is asked for a new token, and
 --| the call is sent once more with it. That token is then used for the calls
@@ -446,7 +570,8 @@ def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret): {Http.Client} 
 --| Nothing here refuses to send a token over `http`, which anybody on the
 --| way can read: give it an `https` origin.
 def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret)
-    (renew: () → {Http.Client | e} Option Std.Secret := () => None) (prog: () → {Http.Client | e} a):
+    (renew: () → {Http.Client | e} Option Std.Secret := () => None) (header: Text := "authorization")
+    [auto named: Http.Client.nameFault header = None] (prog: () → {Http.Client | e} a):
     {Http.Client | e} a :=
   let go: Std.Secret → {Http.Client | e} a :=
     handle prog() with
@@ -454,14 +579,16 @@ def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret)
       | Http.Client.send call, resume => held =>
         if call.to != to then resume (Http.Client.send call) held
         else
-          let first := Http.Client.sendSigned call held
+          let first := Http.Client.sendSigned call held (header := header)
           let expired := match first with
             | Ok response => response.status == Http.Status.unauthorized
             | Err _ => False
           match if expired then renew() else None with
             -- A new token that can't be sent isn't kept, so the next call asks again.
             | Some fresh =>
-              resume (Http.Client.sendSigned call fresh) (if Http.Header.carries fresh.reveal then fresh else held)
+              resume
+                (Http.Client.sendSigned call fresh (header := header))
+                (if Http.Header.carries fresh.reveal then fresh else held)
             | None => resume first held
   go token
 
@@ -614,16 +741,19 @@ def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b
 --|
 --| A header that doesn't read, or a next page that isn't under the origin
 --| ([`Http.Origin.follow`]), ends it with a `Misread`: no other machine is
---| ever asked. `within` is for each page.
+--| ever asked. `within`, `mostBody` and `headers` are for each page
+--| ([`Http.Client.call`]).
 def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
-    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5):
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result (List b) (Http.Unfinished b) :=
-  let first: Http.Call := { to, request = Http.Request.printed Get path holes, within }
+  let first: Http.Call := { to, request = Http.Request.printed Get path holes, within, mostBody }
   if first.request.path.all Http.Link.isSegment then
-    Http.Client.pages most
-      (next => Http.Client.linkedPage { first | request = next.getOr first.request } b)
-      (.fst)
-      (.snd)
+    match first.request.withHeaders headers with
+      | Ok request =>
+        Http.Client.pages most (next => Http.Client.linkedPage { first | request = next.getOr request } b) (.fst) (.snd)
+      | Err why => Err (Broken [] (NotSent why first.line))
   else Err (Broken [] (Unaddressed first.line))
 
 -- Pretend networks, for tests
@@ -715,7 +845,7 @@ test "Http.Call.onWire: the origin's path in front, and its host whatever the re
   let request := (Http.Test.get "/items/a?key=1").withHeader "host" "other" |> .withHeader "accept" "*/*"
   let to := Http.Origin.of "http://localhost:8080/v2"
   ({ to, request }: Http.Call).onWire.toBytes.toText
-    == Some "GET /v2/items/a?key=1 HTTP/1.1\r\nhost: localhost:8080\r\naccept: */*\r\n\r\n"
+    == Some "GET /v2/items/a?key=1 HTTP/1.1\r\nhost: localhost:8080\r\nuser-agent: stitchwort\r\naccept: */*\r\n\r\n"
 
 test "Http.Client.call: each way it can go, in words that hold no query's value and nothing of a body" :=
   let answered := (respond: Http.Request → Http.Response) =>
@@ -886,6 +1016,122 @@ test "Http.Request.withBearer: in place of the header there was, and printed as 
     (signed.headers.getAll "authorization", "${signed.headers}"))
     == Some (["Bearer abc"], "{ entries = [authorization: ***, x-a: 1] }")
 
+--| The headers of each call made, as they are, secrets too.
+def Http.Tests.Client.carried (prog: () → {Http.Client} a): List (List (Text, Text)) :=
+  let (calls, _) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") prog
+  calls.map (.request.headers.entries.map (header => (header.name, header.value)))
+
+def Http.Tests.Client.note: Http.Path Text := Http.Path.from "notes" |> .body Text
+
+test "Http.Client.call: its headers, in any case, in place of what the path gives" :=
+  let key := "k-1"
+  Http.Tests.Client.carried (() =>
+    let _ :=
+      Http.Client.call Post Http.Tests.Client.api Http.Tests.Client.note "a" Text
+        (headers := [("Idempotency-Key", key), ("content-type", "application/merge-patch+json")])
+    ())
+    == [[("idempotency-key", "k-1"), ("content-type", "application/merge-patch+json")]]
+
+test "Http.Client.call: a header's value with a line end is a failure without it in the words, and nothing is sent" :=
+  ["a\r\nx-role: admin", "a\n", "\u{0}"].all (tag =>
+    let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "\"b\"") (() =>
+      Http.Client.call Get Http.Tests.Client.api
+        (Http.Path.from "notes").path
+        ()
+        Text
+        (headers := [("if-none-match", tag)]))
+    calls.isEmpty
+      ∧ (match answer with
+        | Err (NotSent why _) =>
+          why == "the header if-none-match can't be sent: its value has a control character, such as a line end"
+        | _ => False))
+
+test "Http.Client.headerFaults: what the client writes itself, a secret's header, and what is no name" :=
+  Http.Client.headerFaults ["accept", "X-Api-Version", "content-type", "user-agent", "if-none-match"] == []
+    ∧ ["Host", "content-length", "Transfer-Encoding", "transfer_encoding", "connection", "accept-encoding",
+      "Authorization", "cookie", "x-api-key", "", "a b", "a:", "a\r\nb"].all
+      (name => (Http.Client.headerFaults [name]).length == 1)
+
+--| A call to this origin with these headers of its own.
+def Http.Tests.Client.sending (to: Http.Origin) (headers: List (Text, Text)): {Http.Client} () :=
+  let _ := (Http.Test.get "/").withHeaders headers |> .map (request => Http.Client.send { to, request })
+  ()
+
+test "Http.Client.withHeaders: on every call to its origin, but for what the call or an inner one says, and to no other" :=
+  Http.Tests.Client.carried (() =>
+    Http.Client.withHeaders Http.Tests.Client.api [("accept", "a/b"), ("x-version", "1")] (() =>
+      Http.Tests.Client.sending Http.Tests.Client.api []
+      Http.Tests.Client.sending Http.Tests.Client.api [("x-version", "2")]
+      Http.Tests.Client.sending (Http.Origin.of "https://other.example") []
+      Http.Client.withHeaders Http.Tests.Client.api [("X-Version", "3")] (() =>
+        Http.Tests.Client.sending Http.Tests.Client.api [])))
+    == [
+      [("accept", "a/b"), ("x-version", "1")],
+      [("x-version", "2"), ("accept", "a/b")],
+      [],
+      [("x-version", "3"), ("accept", "a/b")]
+    ]
+
+test "Http.Client.withHeaders: a value that can't be sent is a failure, and nothing is sent" :=
+  let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+    Http.Client.withHeaders Http.Tests.Client.api [("x-version", "s3cret\n")] (() => Http.Tests.Client.get "a"))
+  (calls.length, "${answer}")
+    == (
+      0,
+      "Err (GET https://api.example.com/v2/items/a?key=***: not sent: the header x-version can't be sent: its value has a control character, such as a line end)"
+    )
+
+test "Http.Client.signedIn: a key in a header of its own, printed as ***, renewed, and sent to no other origin" :=
+  let respond := (request: Http.Request) =>
+    if request.headers.get "x-acme" == Some "new" then Http.okText "application/json" "7"
+    else Http.Response.empty Http.Status.unauthorized
+  let (calls, answer) := Http.Tests.Client.watched respond (() =>
+    Http.Client.signedIn Http.Tests.Client.api
+      (Std.Secret.of "old")
+      (renew := () => Some (Std.Secret.of "new"))
+      (header := "X-Acme")
+      (() =>
+        let _ := Http.Client.callWhole Get (Http.Origin.of "https://other.example") (Http.Path.from "open").path ()
+        Http.Tests.Client.get "a"))
+  (calls.map (.request.headers.get "x-acme"), answer.toOption) == ([None, Some "old", Some "new"], Some 7)
+    ∧ calls.all (call => ¬"${call}".contains "old" ∧ ¬"${call}".contains "new")
+
+test "Http.Client.signedIn: a key no header can carry is a failure, and nothing is sent" :=
+  let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+    Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "k3y\n") (header := "x-api-key") (() =>
+      Http.Tests.Client.get "a"))
+  calls.isEmpty ∧ "${answer}".contains "not sent" ∧ ¬"${answer}".contains "k3y"
+
+--| An API of three pages, linked, whose second page's next is `third`.
+def Http.Tests.Client.linked (third: Text) (request: Http.Request): Http.Response :=
+  let linked := (response: Http.Response) (value: Text) =>
+    { response | headers = { entries = response.headers.entries ++ (Http.Header.parse "link" value).toList } }
+  match (request.path, request.query) with
+    | (["items"], []) => linked (Http.ok ["a", "b"]) "<https://api.example.com/v2/items?page=2>; rel=\"next\""
+    | (["items"], [("page", "2")]) => linked (Http.ok ["c"]) "</v2/items>; rel=\"first\", <${third}>; rel=\"next\""
+    | (["items"], [("page", "3")]) => Http.ok ["d"]
+    | _ => Http.Response.empty Http.Status.notFound
+
+test "Http.Client: the limit on an answer's body is always there, and is the one given, on every page" :=
+  let limits := (prog: () → {Http.Client} ()) =>
+    (Http.Tests.Client.watched (Http.Tests.Client.linked "/v2/items?page=3") prog).fst.map (call =>
+      (call.mostBody, call.request.headers.get "x-a"))
+  let items := (Http.Path.from "items").path
+  limits (() =>
+    let _ := Http.Client.call Get Http.Tests.Client.api items () (List Text)
+    let _ := Http.Client.call Get Http.Tests.Client.api items () (List Text) (mostBody := 9)
+    let _ :=
+      Http.Client.linkedPages
+        (most := 5)
+        Http.Tests.Client.api
+        items
+        ()
+        Text
+        (mostBody := 8)
+        (headers := [("x-a", "1")])
+    ())
+    == [(1048576, None), (9, None), (8, Some "1"), (8, Some "1"), (8, Some "1")]
+
 test "Http.Client.pages: stops at the last page, at the limit, and at a page that fails, keeping what was read" :=
   let ask := (cursor: Option Nat) =>
     let page := cursor.getOr 1
@@ -931,16 +1177,6 @@ test "Http.Response.nextLink: one of the relations in any case, no anchor, and n
     next ["nonsense"]
   ]
     == [Ok None, Ok (Some "b"), Ok None, Ok None, Ok (Some "a"), Err (), Err ()]
-
---| An API of three pages, linked, whose second page's next is `third`.
-def Http.Tests.Client.linked (third: Text) (request: Http.Request): Http.Response :=
-  let linked := (response: Http.Response) (value: Text) =>
-    { response | headers = { entries = response.headers.entries ++ (Http.Header.parse "link" value).toList } }
-  match (request.path, request.query) with
-    | (["items"], []) => linked (Http.ok ["a", "b"]) "<https://api.example.com/v2/items?page=2>; rel=\"next\""
-    | (["items"], [("page", "2")]) => linked (Http.ok ["c"]) "</v2/items>; rel=\"first\", <${third}>; rel=\"next\""
-    | (["items"], [("page", "3")]) => Http.ok ["d"]
-    | _ => Http.Response.empty Http.Status.notFound
 
 test "Http.Client.linkedPages: every page in order, and never one outside the origin" :=
   let read := (third: Text) =>

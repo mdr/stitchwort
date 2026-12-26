@@ -207,11 +207,27 @@ test "Http.Client.overNet: the request's bytes, where it connects to, and the co
     ∧ ran.peers.map (peer => (peer.heard, peer.open, peer.connectedTo))
       == [
         (
-          "GET /v2/items/a?key=1 HTTP/1.1\r\nhost: localhost:8080\r\naccept-encoding: identity\r\nconnection: close\r\n\r\n",
+          "GET /v2/items/a?key=1 HTTP/1.1\r\nhost: localhost:8080\r\nuser-agent: stitchwort\r\naccept-encoding: identity\r\nconnection: close\r\n\r\n",
           False,
           Some { host = "localhost", port = 8080 }
         )
       ]
+
+test "Http.Client.overNet: a typed call's headers on the wire, the program's user-agent for ours, and its limit on the body" :=
+  let api := Http.Origin.of "http://localhost:8080"
+  let prog := () =>
+    Http.Client.signedIn api (Std.Secret.of "k3y") (header := "x-api-key") (() =>
+      Http.Client.withHeaders api [("user-agent", "acme-shop"), ("x-version", "3")] (() =>
+        Http.Client.callWhole Http.Method.Post api
+          (Http.Path.from "a").path
+          ()
+          (mostBody := 1)
+          (headers := [("idempotency-key", "k-1")])))
+  let (answer, peers) := Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.scriptedTimed Net.Faults.none [[Net.Step.Says Http.Tests.OverNet.hi]] (() => Http.Client.overNet prog))
+  peers.map (.heard)
+    == ["POST /a HTTP/1.1\r\nhost: localhost:8080\r\nx-api-key: k3y\r\nidempotency-key: k-1\r\nuser-agent: acme-shop\r\nx-version: 3\r\naccept-encoding: identity\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"]
+    ∧ "${answer}" == "Err (POST http://localhost:8080/a: no answer: the body is over 1 bytes)"
 
 test "Http.Client.overNet: a body's length is sent, for a POST with none too, and the call's own framing headers aren't" :=
   let sent := (request: Http.Request) =>
