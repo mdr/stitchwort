@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-FACTS] Error: `byFacts` left a part of the goal open
+   ╭─[ reject/facts-premise-shape-call.sw:4:101 ]
+   │
+ 4 │ theorem call ∀ (f: Nat → Nat) (fine: Prop) (k: Nat) (rule: ∀ (x: Nat) => f k = f x → fine): fine := byFacts
+   │                                                                                                     ───┬───  
+   │                                                                                                        ╰───── not proved from the facts in scope
+   │ 
+   │ Note 1: left open: `fine`
+   │         nearest, by the head of their conclusions:
+   │           rule: (x: Nat) → f k = f x → fine
+   │             its premise `f k = f _` wasn't proved
+   │ 
+   │ Note 2: `byFacts then ?` shows each part left open as a goal; `byFacts [lemma]` adds a lemma to apply
+───╯
