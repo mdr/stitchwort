@@ -1404,7 +1404,45 @@ def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiEr
 
 `request.notSignedIn` is the refusal, a 401. A 401 must say in a header, `www-authenticate`, how to sign in, and this one does. It is an ordinary `ApiError`: for words of your own, `{ request.notSignedIn | message = "…" }`.
 
-**Which routes are open.** Each route says so itself:
+**A user name and a password.** An older client, or a browser with no page to sign in on, sends both with every request, by HTTP Basic. `request.basic` reads them, as two `Secret`s, and `Http.notSignedInBasic` is the refusal, at which a browser asks its user for them. This service has one user, whose password comes from its environment:
+
+<!-- snippet: basic-sign-in.sw#staff -->
+```stitchwort
+def respond (password: Secret) (request: Request): {Throw ApiError, Fail} Response :=
+  let staff := (answer: () → {Throw ApiError, Fail} Response) =>
+    if request.basic.any (.is (Secret.of "staff") password) then answer ()
+    else Throw.throw (Http.notSignedInBasic (realm := "reports"))
+  let routes := [
+    Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+    Route.fixed Get (Path.from "reports") (() => staff (() => Http.ok "12 bikes mended"))
+  ]
+  let description := Route.fixed Get (Path.from "openapi.json") (() =>
+    Http.ok (Http.OpenApi.document "Reports" "1" routes |> Http.OpenApi.securedBy "staff" Basic ["GET /reports"]))
+  Http.Routes.respond [..routes, description] request
+
+def main(): {IO, Fail, Partial} () :=
+  let password := (Env.real (() => Secret.fromEnv "STAFF_PASSWORD")).orFail "STAFF_PASSWORD isn't set"
+  Http.serveWith (respond password)
+```
+
+`.is` compares both parts with `Crypto.sameBytes`, so how long a wrong guess takes doesn't say how much of it was right. For many users, look `login.user.reveal` up in a table and compare the slow hash of `login.password.reveal` instead. `Client.signedInBasic` is the calling side, and `Http.Request.basicReadsWithBasic` proves that `request.basic` reads whatever it signs:
+
+<!-- snippet: basic-sign-in.sw#tests -->
+```stitchwort
+test "the reports are for who has the password" :=
+  let at := Origin.of "https://reports.example.com"
+  let reports := (password: Text) =>
+    Client.answeredBy (Http.answer (respond (Secret.of "tandem"))) (() =>
+      Client.signedInBasic at (Secret.of "staff") (password := Secret.of password) (() =>
+        Client.callFixed Get at (Path.from "reports") Text))
+  reports "tandem" == Ok "12 bikes mended"
+    ∧ match reports "trike" with
+      | Err (Refused response _) =>
+        response.headers.get "www-authenticate" == Some "Basic realm=\"reports\", charset=\"UTF-8\""
+      | _ => False
+```
+
+**Which routes are open.** Each route of the shop's says so itself:
 
 <!-- snippet: signing-in.sw#routes -->
 ```stitchwort
@@ -1499,7 +1537,7 @@ To withdraw a token, give its row the hash of a new one. For several tokens each
   Http.Routes.respond [..routes, description] request
 ```
 
-`Http.OpenApi.securedBy` takes a name for the way of signing in, the way itself (`Bearer`, or `ApiKey "x-api-key"` for a key in a header of its own), and the operations that need it. The document then has the scheme, and each of these operations refers to it and lists a 401:
+`Http.OpenApi.securedBy` takes a name for the way of signing in, the way itself (`Bearer`, `Basic`, or `ApiKey "x-api-key"` for a key in a header of its own), and the operations that need it. The document then has the scheme, and each of these operations refers to it and lists a 401:
 
 ```json
 "securitySchemes": { "token": { "type": "http", "scheme": "bearer" } }
