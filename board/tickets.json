@@ -1,5 +1,5 @@
 {
-  "next": 8607,
+  "next": 8611,
   "tickets": [
     {
       "id": 47,
@@ -88241,7 +88241,7 @@
     {
       "id": 8593,
       "title": "Paper: the state of the art in typed HTTP clients in functional languages (Unison, Scala, Haskell, Lean and near them), and what suits Stitchwort",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88249,7 +88249,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Matt, 26 Dec 2026: start to pivot towards the HTTP client; a Fable paper lane reviewing the state of the art in functional languages and libraries for a type-safe HTTP client. Proofs of correctness where possible, but mostly type safety and the ease of mapping what will very likely be JSON responses back into types.",
+      "body": "Matt, 26 Dec 2026: start to pivot towards the HTTP client; a Fable paper lane reviewing the state of the art in functional languages and libraries for a type-safe HTTP client. Proofs of correctness where possible, but mostly type safety and the ease of mapping what will very likely be JSON responses back into types.\n\nDone: docs/proposals/typed-http-client.md with three programs that check on batch 72 (rerun by the orchestrator: 5 tests pass). Keep the December design; change it for APIs that aren't ours. Questions: D4241 (plain words in JSON), D4242 (two marks), and D4228, D4229 brought up to date. Orchestrator's calls: an outside API before calls between our own services; the generator from an OpenAPI document waits until one real API has been called by hand. Two claims corrected in review (a token that isn't a legal header value was sent without; Unison's abilities limit a handler too). Thin on OCaml, PureScript, Roc, Koka, Idris. Model result: Fable, worked, 13 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88458,6 +88458,70 @@
       ],
       "epic": "microservice",
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, step 4. Not checked whether the library can: look first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8607,
+      "title": "@[json] for outside JSON: a type of plain words as text (D4241), a catch-all for unknown tags and a number quoted or not (D4242)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4. Not before Matt's answers. The round-trip law must say what a catch-all needs: the unknown tag isn't one of the known.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8608,
+      "title": "The HTTP client's first lane, no network: Http.Client, a refusal that keeps its body, signedIn, pages, answeredBy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8609,
+      "title": "Tool: a client's types and calls written as source from an OpenAPI document",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md, question 3. After one real API has been called by hand; to be asked then.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8610,
+      "title": "@[json]: names for a whole type (every key snake_case) said once, and a date as a number of seconds",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
