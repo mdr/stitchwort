@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Client.overNet`
+   ╭─[ reject/unknown-name-import-hint-namespace.sw:4:66 ]
+   │
+ 4 │ def main(): {IO} () := Std.Net.real (() => Std.Clock.real (() => Client.overNet (() => IO.print "asked")))
+   │                                                                  ───────┬──────  
+   │                                                                         ╰──────── not in scope
+   │ 
+   │ Note: the library has `Std.Http.Client.overNet`: write it in full, or `import Std.Http (Client)`
+───╯
+try: add `import Std.Http (Client)`
+[E-UNKNOWN-NAME] Error: unknown name `Path.from`
+   ╭─[ reject/unknown-name-import-hint-namespace.sw:6:31 ]
+   │
+ 6 │ def up: Std.Http.FixedPath := Path.from "up"
+   │                               ────┬────  
+   │                                   ╰────── not in scope
+   │ 
+   │ Note: the library has `Std.Http.Path.from`: write it in full, or `import Std.Http (Path)`
+───╯
+try: add `import Std.Http (Path)`

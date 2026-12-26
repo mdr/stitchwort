@@ -1,0 +1,4 @@
+# expect-error: E-ABILITY
+# Shop.Log declares the ability `Diary`, and Shop.Desk writes it in a row
+# without the import. `Entry`, a type of Shop.Log's, isn't offered for a row.
+sources: [src]

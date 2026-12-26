@@ -3675,7 +3675,11 @@ impl Elaborator {
                     self.resolve_short(first, false),
                     Resolved::Found { level: Level::Default, key, .. } if key == format!("Std.{first}")
                 );
-                d = if prelude
+                d = if self.deeper_library_name(&name.text).is_some() {
+                    // `Path.from` is `Std.Http.Path`'s, not `Std.Path`'s,
+                    // which has no `from`: said below.
+                    d
+                } else if prelude
                     && (self.scope.get(&full).is_some() || self.scope.is_namespace(&full))
                 {
                     d.with_note(format!(
@@ -3819,6 +3823,17 @@ impl Elaborator {
             d = d.with_note(note);
             if let Some((ns, first)) = import {
                 d = d.with_import(ns, first);
+            }
+        }
+        // A library name below its first level, `Client.overNet`, which is
+        // `Std.Http.Client`'s.
+        if d.import_data().is_none()
+            && d.notes.is_empty()
+            && let Some((note, import)) = self.deeper_library_name(&name.text)
+        {
+            d = d.with_note(note);
+            if let Some((namespace, first)) = import {
+                d = d.with_import(namespace, first);
             }
         }
         // A name of the project's own comes before the library's: only it
@@ -4037,6 +4052,38 @@ impl Elaborator {
                 )
             })
         })
+    }
+
+    /// Whether the first part of `name` means nothing in this file, so that
+    /// an import could bring it.
+    pub(crate) fn means_nothing(&self, name: &str) -> bool {
+        let first = name.split('.').next().unwrap_or(name);
+        matches!(
+            qualifier(&CheckingLevels(self, true), first),
+            Qualifier::Missing
+        )
+    }
+
+    /// For the ability `name` of a row, which means nothing here: the
+    /// project namespaces that declare it, as [`Self::declared_in_project_note`]
+    /// says it of any name.
+    pub(crate) fn project_ability(&self, name: &str) -> Option<(String, Option<(String, String)>)> {
+        let mut found = self.session.project.declaring(name);
+        found.retain(|(ns, _)| self.session.project.declares_ability(ns, name) && self.brings(ns));
+        let first = name.split('.').next().unwrap_or(name);
+        let (ns, _) = found.first()?;
+        if found.len() == 1 {
+            let note = format!("`{ns}` declares `{name}`: add `import {ns} ({first})`");
+            return Some((note, Some((ns.clone(), first.to_string()))));
+        }
+        let shown: Vec<String> = (found.iter().take(3))
+            .map(|(ns, _)| format!("`{ns}`"))
+            .collect();
+        let note = format!(
+            "`{name}` is declared in {}: import the one you mean, as in `import {ns} ({first})`",
+            or_list(&shown).replacen(" or ", " and ", 1)
+        );
+        Some((note, None))
     }
 
     /// Whether `import ns (…)` in this file would import from project

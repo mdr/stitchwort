@@ -1087,7 +1087,8 @@ enum Command {
     Audit {
         /// Files, or namespaces (each with every namespace under it) or full
         /// theorem names of the project (all of its theorems if none are
-        /// named); `Std` or `Std.List` for the
+        /// named), or a program's `main` in full (`Shop.Desk.main`), for
+        /// what it trusts; `Std` or `Std.List` for the
         /// standard library's. After one file, names of theorems in it
         targets: Vec<String>,
         /// Print JSON (one object: `ok`, `allowed_axioms`, `theorems`,
@@ -1112,8 +1113,9 @@ enum Command {
         /// Print a line for every theorem, not only those with findings
         #[arg(long)]
         verbose: bool,
-        /// Explain what the program's `main` trusts beyond the kernel, in
-        /// place of the two or three lines that name it: each operation it
+        /// Explain what the program's `main` trusts beyond the kernel (the
+        /// file's, or in a project the one in or under the namespace
+        /// named), in place of the two or three lines that name it: each operation it
         /// can perform outside itself (`IO`'s, and the host's behind
         /// `IO.host`) with what the operation does, and each definition
         /// the runtime runs as code of its own
@@ -7325,23 +7327,131 @@ struct AuditArgs {
     coverage: bool,
 }
 
-/// What the loaded program's `main` trusts beyond the kernel
-/// (`stitchwort_driver::trust`), if it has a `main` that can be run: a
-/// `main` with errors is the audit's other findings' to report. The file's
-/// namespace (`namespace`, if it has a `namespace` line) has been left, as
-/// `audit` leaves it, so its `main` is looked for under that name. `Err` is
-/// the full name looked for, when no definition has it, so that the audit
-/// can say why it lists nothing.
-fn trust_of_file(
-    session: &mut Session,
-    namespace: Option<&str>,
-) -> Result<Option<stitchwort_driver::trust::Trust>, String> {
-    let full = namespace.map_or("main".to_string(), |n| format!("{n}.main"));
-    match session.main_by_full_name(&full) {
-        Ok(main) => Ok(session.trust(&main).ok()),
-        Err(d) if d.code == "E-NO-MAIN" => Err(full),
-        Err(_) => Ok(None),
+/// What a program trusts beyond the kernel, as `audit` lists it.
+struct ProgramTrust {
+    /// Its `main`'s full name (`main` in a file with no `namespace` line).
+    main: String,
+    /// The file as given, or in a project the one `main` is in.
+    file: String,
+    /// Whether it is a project's, where `main` alone doesn't say which
+    /// program is meant: the report then always names it.
+    in_project: bool,
+    trust: stitchwort_driver::trust::Trust,
+}
+
+/// What `audit` can say of the trust of a program.
+enum TrustFound {
+    Listed(ProgramTrust),
+    /// There is a `main`, but it can't be run: why, in words.
+    NotRun(String),
+    /// No definition has the name.
+    NoMain,
+}
+
+/// What the program whose `main` has the full name `main` trusts beyond the
+/// kernel (`stitchwort_driver::trust`). The loaded namespace has been left,
+/// as `audit` leaves it, so names are looked for in full.
+fn trust_of(session: &mut Session, main: &str) -> TrustFound {
+    let found = session.main_by_full_name(main).and_then(|found| {
+        let trust = session.trust(&found)?;
+        Ok((found.span, trust))
+    });
+    match found {
+        Ok((span, trust)) => TrustFound::Listed(ProgramTrust {
+            main: main.to_string(),
+            file: session.sources.get(span.file).name.clone(),
+            in_project: true,
+            trust,
+        }),
+        Err(d) if d.code == "E-NO-MAIN" => {
+            if (session.elab.failed_decls().iter()).any(|f| f.full_name() == main) {
+                TrustFound::NotRun(format!("`{main}` has an error"))
+            } else {
+                TrustFound::NoMain
+            }
+        }
+        Err(d) => TrustFound::NotRun(d.message.clone()),
     }
+}
+
+/// The note, on the error stream, for a `main` whose trust can't be listed.
+fn note_not_listed(main: &str, why: &str) {
+    eprintln!("note: what `{main}` trusts isn't listed: {why}");
+}
+
+/// What the programs of a project trust, for `audit` of the namespaces
+/// `roots` (`None` for the whole project), of those in `namespaces`. A
+/// root's program is its own `main`, or else the one `main` under it; of
+/// several, none is chosen, and a note says how to ask for one. Whatever
+/// isn't listed is said on the error stream, since a report without the
+/// list would read as if there were nothing to tell. Also gives the full
+/// names of the `main`s left out for being several.
+fn trust_in_project(
+    session: &mut Session,
+    roots: Option<&[String]>,
+    namespaces: &[String],
+) -> (Vec<ProgramTrust>, Vec<String>) {
+    let mains: Vec<String> = {
+        let g = &session.elab.ev();
+        let defined: BTreeSet<&str> = g.env.defs().iter().map(|d| &**d.name()).collect();
+        let failed: BTreeSet<String> = (session.elab.failed_decls().iter())
+            .map(|f| f.full_name())
+            .collect();
+        (namespaces.iter())
+            .map(|n| format!("{n}.main"))
+            .filter(|m| defined.contains(m.as_str()) || failed.contains(m))
+            .collect()
+    };
+    let mut listed: Vec<ProgramTrust> = Vec::new();
+    let mut several: Vec<String> = Vec::new();
+    let mut without: Vec<String> = Vec::new();
+    let searched: Vec<Option<&String>> = match roots {
+        Some(roots) => roots.iter().map(Some).collect(),
+        None => vec![None],
+    };
+    for root in searched {
+        let own = root.map(|r| format!("{r}.main"));
+        let found: Vec<&String> = match mains.iter().find(|m| Some(*m) == own.as_ref()) {
+            Some(own) => vec![own],
+            None => (mains.iter())
+                .filter(|m| root.is_none_or(|r| is_under(m, r)))
+                .collect(),
+        };
+        let place = root.map_or("the project".to_string(), |r| format!("`{r}`"));
+        match found[..] {
+            [] => without.push(place),
+            [main] if listed.iter().any(|p| p.main == *main) => {}
+            [main] => match trust_of(session, main) {
+                TrustFound::Listed(program) => listed.push(program),
+                TrustFound::NotRun(why) => note_not_listed(main, &why),
+                TrustFound::NoMain => without.push(place),
+            },
+            [first, ..] => {
+                let shown: Vec<String> = found.iter().take(3).map(|m| format!("`{m}`")).collect();
+                let more = match found.len() - shown.len() {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                };
+                eprintln!(
+                    "note: what a program trusts isn't listed, since {place} has {} programs \
+                     ({}{more}): name one, as in `stitchwort audit {first}`",
+                    found.len(),
+                    shown.join(", "),
+                );
+                several.extend(found.into_iter().cloned());
+            }
+        }
+    }
+    if !without.is_empty() {
+        eprintln!(
+            "note: there is no `main` in {}, so there is no program to list the trust of: only \
+             theorems are audited",
+            without.join(", ")
+        );
+    }
+    several.sort();
+    several.dedup();
+    (listed, several)
 }
 
 /// Whether `target` names the standard library or a namespace of it.
@@ -7443,19 +7553,24 @@ fn audit(
                 Err(code) => return code,
             }
             if names.is_empty() {
-                match trust_of_file(&mut session, namespace.as_deref()) {
-                    Ok(Some(trust)) => trusts.push((file.to_string(), trust)),
-                    Ok(None) => {}
+                let main = namespace.map_or("main".to_string(), |n| format!("{n}.main"));
+                match trust_of(&mut session, &main) {
+                    TrustFound::Listed(program) => trusts.push(ProgramTrust {
+                        file: file.to_string(),
+                        in_project: false,
+                        ..program
+                    }),
+                    TrustFound::NotRun(why) => note_not_listed(&main, &why),
                     // On the error stream: the report on the output is the
                     // theorems', and a library's is complete without this.
-                    Err(looked_for) => eprintln!(
-                        "note: {file} has no `{looked_for}`, so there is no program to list the trust of: only its theorems are audited"
+                    TrustFound::NoMain => eprintln!(
+                        "note: {file} has no `{main}`, so there is no program to list the trust of: only its theorems are audited"
                     ),
                 }
             }
             drop(session);
         }
-        return print_audit(&audits, &trusts, &options.allowed, errors, args);
+        return print_audit(&audits, &trusts, &[], &options.allowed, errors, args);
     }
     let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
     // The library's own tests count towards its coverage.
@@ -7467,6 +7582,10 @@ fn audit(
     // Which theorems: those under the `roots`, and those `named`.
     let mut roots: Vec<String> = Vec::new();
     let mut named: Vec<String> = Vec::new();
+    // The `main`s named in full, whose trust is asked for, and the
+    // project's namespaces.
+    let mut programs: Vec<String> = Vec::new();
+    let mut project_namespaces: Vec<String> = Vec::new();
     let mut loaded = true;
     if std_only {
         // The standard library is loaded with every session.
@@ -7516,7 +7635,11 @@ fn audit(
                 roots.push(target.clone());
             } else if let Some(namespace) = namespace_of(&analysis, target) {
                 namespaces.push(namespace.to_string());
-                named.push(target.clone());
+                if *target == format!("{namespace}.main") {
+                    programs.push(target.clone());
+                } else {
+                    named.push(target.clone());
+                }
             } else {
                 let known: BTreeSet<String> = (analysis.namespaces.iter())
                     .map(|n| n.name.clone())
@@ -7526,6 +7649,9 @@ fn audit(
                 return ExitCode::FAILURE;
             }
         }
+        project_namespaces = (analysis.namespaces.iter())
+            .map(|n| n.name.clone())
+            .collect();
         let load = if targets.is_empty() {
             Target::Everything
         } else {
@@ -7565,13 +7691,47 @@ fn audit(
         discard(session);
         return code;
     }
-    let audits = match audit_loaded(&mut session, &roots, &named, false, &options) {
-        Ok(audits) => audits,
-        Err(code) => return code,
+    // Only programs named: no theorem was asked about.
+    let audits = if roots.is_empty() && named.is_empty() && !programs.is_empty() {
+        Vec::new()
+    } else {
+        match audit_loaded(&mut session, &roots, &named, false, &options) {
+            Ok(audits) => audits,
+            Err(code) => return code,
+        }
     };
+    let mut trusts = Vec::new();
+    for main in &programs {
+        match trust_of(&mut session, main) {
+            TrustFound::Listed(program) => trusts.push(program),
+            TrustFound::NotRun(why) => {
+                eprintln!("error: what `{main}` trusts can't be listed: {why}");
+                return ExitCode::FAILURE;
+            }
+            TrustFound::NoMain => {
+                eprintln!("error: there's no `{main}`");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let mut unlisted = Vec::new();
+    let own_roots: Vec<String> = (roots.iter())
+        .filter(|r| !is_std_target(r))
+        .cloned()
+        .collect();
+    if !std_only && (targets.is_empty() || !own_roots.is_empty()) {
+        let asked = (!targets.is_empty()).then_some(own_roots.as_slice());
+        let (listed, several) = trust_in_project(&mut session, asked, &project_namespaces);
+        for program in listed {
+            if !trusts.iter().any(|t: &ProgramTrust| t.main == program.main) {
+                trusts.push(program);
+            }
+        }
+        unlisted = several;
+    }
     let errors = session.errors().has.len().max(usize::from(!loaded));
     discard(session);
-    print_audit(&audits, &[], &options.allowed, errors, args)
+    print_audit(&audits, &trusts, &unlisted, &options.allowed, errors, args)
 }
 
 /// For `audit FILE [NAME...]` where the file (or every file) is a source
@@ -7716,9 +7876,12 @@ fn audit_loaded(
 }
 
 /// Prints `audit`'s findings, as text or JSON, and gives its exit status.
+/// `unlisted` are the `main`s whose trust isn't listed because there are
+/// several.
 fn print_audit(
     audits: &[stitchwort_driver::audit::TheoremAudit],
-    trusts: &[(String, stitchwort_driver::trust::Trust)],
+    trusts: &[ProgramTrust],
+    unlisted: &[String],
     allowed: &BTreeSet<String>,
     errors: usize,
     args: &AuditArgs,
@@ -7754,7 +7917,9 @@ fn print_audit(
             "allowed_axioms": allowed,
             "searched": !args.no_search,
             "theorems": audits,
-            "trust": trusts.iter().map(|(file, trust)| serde_json::json!({
+            "unlisted_programs": unlisted,
+            "trust": trusts.iter().map(|ProgramTrust { main, file, trust, .. }| serde_json::json!({
+                "program": main,
                 "file": file,
                 "partial": trust.partial,
                 "operations": trust.operations,
@@ -7813,8 +7978,16 @@ fn print_audit(
             }
         }
     }
-    for (file, trust) in trusts {
-        if trusts.len() > 1 {
+    for ProgramTrust {
+        main,
+        file,
+        in_project,
+        trust,
+    } in trusts
+    {
+        if *in_project {
+            println!("{main}:");
+        } else if trusts.len() > 1 {
             println!("{file}:");
         }
         print!(

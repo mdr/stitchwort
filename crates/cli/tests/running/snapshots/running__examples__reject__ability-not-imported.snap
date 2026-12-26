@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: `Client` isn't an ability
+   ╭─[ reject/ability-not-imported.sw:4:13 ]
+   │
+ 4 │ def ask (): {Client} () := ()
+   │             ─────┬─────  
+   │                  ╰─────── rows list abilities, declared with `ability`
+   │ 
+   │ Note: the library has `Std.Http.Client`: write it in full, or `import Std.Http (Client)`
+───╯
+try: add `import Std.Http (Client)`
+[E-ABILITY] Error: `Clock` isn't an ability
+   ╭─[ reject/ability-not-imported.sw:6:15 ]
+   │
+ 6 │ def stamp (): {Clock} () := ()
+   │               ─────┬────  
+   │                    ╰────── rows list abilities, declared with `ability`
+   │ 
+   │ Note: `Clock` is `Std.Clock`, which isn't in the prelude; add `import Std (Clock)`, or write `Std.Clock`
+───╯
+try: add `import Std (Clock)`
