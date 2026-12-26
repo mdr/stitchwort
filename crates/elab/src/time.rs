@@ -194,6 +194,7 @@ use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::consume::Step;
+use crate::state::TimeSkip;
 use crate::{Elaborator, Global, kernel};
 
 /// The suffix of a derived time function's name.
@@ -333,9 +334,16 @@ impl Elaborator {
                 continue;
             }
             if let Err(why) = self.time_of(id, failing, &mut Vec::new()) {
-                (self.caches.time_skips.borrow_mut()).insert((id, failing), why);
+                self.note_time_skip(id, failing, why);
             }
         }
+    }
+
+    /// Keeps why `id`'s time function couldn't be made, and whether that is
+    /// only that the declaration being checked has run out.
+    fn note_time_skip(&self, id: DefId, failing: bool, why: Why) {
+        let ran_out = self.kernel.machine.budget.exhausted().is_some();
+        (self.caches.time_skips.borrow_mut()).insert((id, failing), TimeSkip { why, ran_out });
     }
 
     /// Makes `f.time` for the definition `owner` names (as source would,
@@ -431,7 +439,7 @@ impl Elaborator {
             }
             any = true;
             if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
-                (self.caches.time_skips.borrow_mut()).insert((id, false), why);
+                self.note_time_skip(id, false, why);
             }
         }
         any
@@ -527,7 +535,7 @@ impl Elaborator {
             }
             return Err(
                 match missing.iter().find_map(|id| skips.get(&(*id, false))) {
-                    Some(why) => format!("`{name}`'s time isn't made: {why}"),
+                    Some(skip) => format!("`{name}`'s time isn't made: {}", skip.why),
                     None => {
                         self.caches.cost_wanted.borrow_mut().extend(missing);
                         format!("`{name}`'s time isn't made yet")
@@ -3814,6 +3822,7 @@ pub(crate) fn no_time(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
     crate::reads::note_row(stitchwort_core::globals::HashKey::Def(owner));
     let why = (e.caches.time_skips.borrow())
         .get(&(owner, failing))?
+        .why
         .clone();
     Some(no_time_error(e, owner, failing, name.span, &why))
 }
