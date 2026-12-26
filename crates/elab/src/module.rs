@@ -288,6 +288,10 @@ pub(crate) struct ModuleState {
     /// aren't elaborated (they run under the library test target), with
     /// their files; noted as references once the module is checked.
     pub test_names: Vec<(usize, ast::Name)>,
+    /// For navigation: the import items that name the module's own
+    /// declarations, each with the key it names; noted as references once
+    /// the module is checked ([`Elaborator::note_own_imports`]).
+    pub own_imports: Vec<(Span, String)>,
     /// For proof records' keys (`cache::proof_record`): a running hash of
     /// the namespace's imports and of everything checked so far, in check
     /// order, but the proofs of theorems that may have records
@@ -840,6 +844,7 @@ impl Elaborator {
             }
             self.note_name(&name);
         }
+        self.note_own_imports();
         self.unit.module.file = None;
         // Tests run by file, then in source order, whatever order they were
         // checked in.
