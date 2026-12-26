@@ -772,6 +772,71 @@ theorem Sql.Steps.transaction ∀ [failing: Bool] [rule: db → Prop]
                   | False => .impossible)
               | Fail.stop _, _ => .impossible)
 
+--| [`Throw.never`] in a program that uses the database, with its row written
+--| out: a function that never refuses has this row, and it is fitted to the row
+--| of [`Sql.Steps`] as a whole.
+def Sql.Stepping.unrefusing (prog: () → {Sql db, Fail, Throw Empty} a) (): {Sql db, Fail} a := Throw.never prog
+
+--| For the proof of [`Sql.Steps.never`]: induction on the program, which can't
+--| have thrown.
+theorem Sql.Steps.neverFrom ∀ [r: Type] (failing: Bool) (rule: db → Prop) (prog: () → {Sql db, Fail, Throw Empty} a)
+    (tree: Effect.AlwaysTree (x => Unit) (prog ()))
+    (first: Sql.Stepping.Steps failing rule prog):
+    Sql.Stepping.Steps [r := r] failing rule (() => Sql.Stepping.unrefusing prog ()) :=
+  match reify prog with
+    | return x => byComputing
+    | Fail.stop _, _ => .impossible
+    | Throw.raise none, _ => Empty.impossible none
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.Stepping.asksOf failing first
+            (first now way kept =>
+              Sql.Steps.neverFrom failing rule (() => k (Known now way)) (later (Known now way)) (first now way kept))
+            (why was => Sql.Steps.neverFrom failing rule (() => k (Broken why)) (later (Broken why)) was)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.Stepping.asksOf failing first
+            (first now kept =>
+              let was := first now kept
+              match write.apply now with
+                | Ok _ =>
+                  (was.left, Sql.Steps.neverFrom failing rule (() => k (Ok (Ok ()))) (later (Ok (Ok ()))) was.right)
+                | Err clash => Sql.Steps.neverFrom failing rule (() => k (Ok (Err clash))) (later (Ok (Err clash))) was)
+            (why was => Sql.Steps.neverFrom failing rule (() => k (Err why)) (later (Err why)) was)
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.Stepping.asksOf failing first
+            (first now way kept =>
+              let was := first now way kept
+              match add.onModel way now with
+                | Ok (key, _) =>
+                  (was.left, Sql.Steps.neverFrom failing rule (() => k (Ok (Ok key))) (later (Ok (Ok key))) was.right)
+                | Err clash => Sql.Steps.neverFrom failing rule (() => k (Ok (Err clash))) (later (Ok (Err clash))) was)
+            (why was => Sql.Steps.neverFrom failing rule (() => k (Err why)) (later (Err why)) was)
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => first
+            | Begin _ =>
+              Sql.Stepping.asksOf failing first
+                (first => Sql.Steps.neverFrom failing rule (() => k (Ok ())) (later (Ok ())) first)
+                (why was => Sql.Steps.neverFrom failing rule (() => k (Err why)) (later (Err why)) was)
+            | _ => Sql.Steps.neverFrom failing rule (() => k (Ok ())) (later (Ok ())) first
+
+--| A function that never refuses, `{Sql db, Fail}`, and is a
+--| `Throw.never (() => …)`: it keeps the rule step by step if what it runs does.
+--| So a transaction in a worker is proved as any other is:
+--| `Sql.Steps.never (Sql.Steps.transaction (now way kept => …))`. `r` is
+--| whatever the program round it refuses with.
+theorem Sql.Steps.never ∀ [r: Type] [failing: Bool] [rule: db → Prop] [prog: () → {Sql db, Fail, Throw Empty} a]
+    (steps: Sql.Stepping.Steps failing rule prog):
+    Sql.Stepping.Steps [r := r] failing rule (() => Sql.Stepping.unrefusing prog ()) :=
+  Sql.Steps.neverFrom failing rule prog (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ()))) steps
+
 --| For the proof of [`Sql.StepsWithClock.transaction`], from after the transaction's
 --| beginning: induction on the body, after which only the edge is left.
 theorem Sql.StepsWithClock.closing ∀ (failing: Bool) (rule: db → Prop)

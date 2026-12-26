@@ -929,18 +929,10 @@ The parcel service's "we don't deliver there" becomes an answer of the shop's ow
 
 <!-- snippet: shop.sw#failed -->
 ```stitchwort
---| Whether asking the parcel service again later may help: it can't be reached, or says that it is in trouble.
-def isOutage (problem: Problem): Bool := match problem with
-  | NotSent _ _ => True
-  | NoAnswer _ _ => True
-  | Refused response _ => 500 ≤ response.status.code ∨ response.status == Status.tooManyRequests
-  | Misread misread => misread.status.any (status => 500 ≤ status.code)
-  | BadCall _ _ => False
-
 --| The shop's answer to a problem that it has no better answer for. An outage is a 503. The rest is a mistake, ours or
 --| theirs, that asking again won't mend: a 500. The caller is told neither reason, and the log is told both.
 def failed (problem: Problem): {Throw ApiError, Fail} a :=
-  if isOutage problem then
+  if problem.isOutage then
     let error: ApiError := {
       status = Status.serviceUnavailable,
       code = "no_price",
@@ -952,7 +944,9 @@ def failed (problem: Problem): {Throw ApiError, Fail} a :=
   problem.fail
 ```
 
-A 503 tells the shop's caller to try again later, so it is only for an outage. If the shop has asked for something that isn't there, or reads the wrong type, trying again won't help: `problem.fail` makes that a 500. Neither answer says why. The server prints the reason of both.
+`problem.isOutage` is whether asking again later may go better: the other side can't be reached or is silent, or it answered 408, 429 or a 5xx (but for 501 and 505, which mean that it can't do this at all). A 503 tells the shop's caller to try again later, so it is only for an outage. If the shop has asked for something that isn't there, or reads the wrong type, trying again won't help: `problem.fail` makes that a 500. Neither answer says why. The server prints the reason of both.
+
+`problem.retryAfter (Clock.now ())` is how long the other side asked to be left alone, if it did: its `retry-after` header, which is a number of seconds or a date. The number is theirs, so put a limit to it before you wait that long: `Ord.min wait (Duration.ofHours 1)`. And after an outage you don't know that nothing was done. Send a call that changes something again only if doing it twice does no harm, as with an `idempotency-key`.
 
 <!-- snippet: shop.sw#main -->
 ```stitchwort

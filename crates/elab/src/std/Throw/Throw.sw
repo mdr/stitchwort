@@ -110,6 +110,20 @@ def Throw.catch (handler: err → {Throw err | e} a) (prog: () → {Throw err | 
     | return x => x
     | Throw.raise error, k => handler error
 
+--| Runs a computation that has no error to throw: its `Throw` is of
+--| `Empty`, which has no values. It takes the `Throw` out of the row where a
+--| function has one for its callers' sake and this caller refuses nothing.
+--| `Sql.transaction` is one, whose body may refuse. In a program that has
+--| nobody to refuse, a worker say:
+--|
+--|     def claim (id: Nat): {Sql Shop, Fail} Option Job := Throw.never (() => Sql.transaction (() => …))
+--|
+--| Nothing is caught or lost, for a `prog` that does throw doesn't compile.
+def Throw.never (prog: () → {Throw Empty | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Throw.raise none, k => Empty.absurd none
+
 --| Runs `prog` with its error changed by `f`: a layer giving the errors of
 --| the layer under it its own type, `Throw.mapError QuoteError.toApi (() =>
 --| price postcode grams)`.
@@ -149,6 +163,11 @@ theorem Throw.toResultOrThrow ∀ (r: Result a err): Throw.toResult (() => Resul
 theorem Throw.toResultNeed ∀ (error: err) (o: Option a):
     Throw.toResult (() => Throw.need o error) = Option.toResult o error :=
   match o with | None | Some _ => byComputing
+
+--| What can't throw comes to a value, and that is what `never` gives.
+theorem Throw.neverIs ∀ (t: () → {Throw Empty} a): Throw.toResult t = Ok (Throw.never t) := match reify t with
+  | return x => byComputing
+  | Throw.raise none, _ => Empty.impossible none
 
 theorem Throw.toResultEnsure ∀ (error: err) (ok: Bool):
     Throw.toResult (() => Throw.ensure ok error) = (if ok then Ok () else Err error) :=
@@ -256,6 +275,9 @@ test "Throw: catch answers one error and passes the rest on" :=
           | other => Throw.throw other)
         (() => Throw.Tests.price ask.fst ask.snd)))
     == [Ok 0, Err (Throw.Tests.Refusal.TooHeavy 40000)]
+test "Throw: never, and what else the computation does goes through" :=
+  Fail.toResult (() => Throw.never (() => 3)) == Ok 3
+    ∧ Fail.toResult (() => Throw.never (() => (Fail.fail "no": Nat))) == Err "no"
 test "Throw: mapError" :=
   Throw.toResult (() => Throw.mapError Throw.Tests.Refusal.toAnswer (() => Throw.Tests.price "ZZ" 10))
     == Err { status = 422, why = "no delivery to ZZ" }

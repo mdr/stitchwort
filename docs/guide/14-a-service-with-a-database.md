@@ -492,6 +492,8 @@ The body of a transaction can ask the database, refuse and fail, and nothing els
 
 `(busy := Http.busy)` is what the caller gets when other requests were in the way at every try: a 503 that says to ask again ([When it is in use](#when-it-is-in-use) says more).
 
+A program with nobody to refuse, a worker say, leaves `busy` out and the refusal's type open: `def claim (id: Nat): {Sql Shop, Fail, Throw r} Option Job := Sql.transaction (() => …)`. A handler can call that too. At the top of the worker `Fail.toResult (() => Throw.never (() => work ()))` is the answer or why it failed: `Throw.never` takes away a `Throw` that nothing throws.
+
 The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat`, as in `Bill`, is the type that stays below that. A database's `bigint` can hold more.
 
 <!-- snippet: workshop.sw#routes -->
