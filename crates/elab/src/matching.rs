@@ -2377,17 +2377,26 @@ impl crate::queue::Check for WaitingMatch {
             return Ok(crate::queue::Resumed::Waiting(crate::queue::on(m)));
         }
         let mark = cx.mark();
-        let result = generalised_now(
+        // As [`check_match_retried`]: the late search is for a `match` that
+        // waited too, such as the one a loop's law is given for each turn.
+        let mut read = Some(Box::new(read));
+        let result = crate::unfold_path::late_retried(
             cx,
-            self.columns.clone(),
-            exprs.clone(),
-            &self.alts,
-            &self.absurd,
-            self.span,
-            self.kind,
-            &goal,
-            base,
-            Box::new(read),
+            |cx| {
+                generalised_now(
+                    cx,
+                    self.columns.clone(),
+                    exprs.clone(),
+                    &self.alts,
+                    &self.absurd,
+                    self.span,
+                    self.kind,
+                    &goal,
+                    base,
+                    read.take().unwrap_or_default(),
+                )
+            },
+            || as_written::report_late_retried(self.span),
         );
         let result = result.map_err(|e| near::explained_waiting(cx, self, &exprs, &goal, mark, e));
         cx.reset(mark);
@@ -2831,16 +2840,15 @@ fn generalised_read(
         unfolded_goal!();
     };
     // A scrutinee too long to compute was looked for as it is written, in a
-    // goal and types that are computed, which can't show it so.
-    if written.is_none()
-        && skip.is_none()
-        && cut
-        && copied.is_empty()
-        && !any_occurs(&occurrences, &goal_term)
-    {
-        written = as_written::past_calls(cx, &exprs, goal, base)?;
+    // goal and types that are computed, which can't show it so. A hypothesis
+    // read as written can, as what a turn of a loop of adds is given does:
+    // refined without the goal, it says nothing of what the arms are to prove.
+    if written.is_none() && skip.is_none() && cut && !any_occurs(&occurrences, &goal_term) {
+        written = as_written::past_calls(cx, &exprs, goal, base)?
+            .filter(|w| copied.is_empty() || w.in_goal(base));
         // Or the goal is computed already, as an earlier `match` left it.
         if written.is_none()
+            && copied.is_empty()
             && let Some(normal) = normal_for_longer(cx, &exprs, &type_terms, &goal_term)?
         {
             let found = [Some(&normal)];
