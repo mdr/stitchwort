@@ -90217,7 +90217,7 @@
     {
       "id": 8694,
       "title": "The HTTP client: a form body, waiting for a rate limit by a rule you give it, and a page whose one bad item doesn't lose the rest",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90225,7 +90225,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).\n\nDone on lane/SW-8694 (aca7a0ae03..b674b0841e), read by the orchestrator; in batch 81. Http.Form with .form as a path's hole, for calls and routes (Http.Form.readWrite proved: what is written reads back); Http.Client.waiting with rules (RateLimit.retryAfter, resetAt, after, or), its own total of 2 minutes, no wait under a second, a POST never repeated after anything but a 4xx; Json.Tried and Json.sift for a page's bad items. Trial 11's program: 745 lines to 692. Names provisional (the orchestrator's). Not done: growing waits; retryAfter doesn't cover a 503; an allWithin outside cuts a wait short and answers NotSent. Model result: Opus, worked, 38 min in all (est. 80); one change after review, the brief's fault (waits counted towards within).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
