@@ -338,6 +338,8 @@ test "Json.parse: numbers are kept as written" :=
       Ok (Json.nat 9007199254740993)
     ]
 
+test "Json.parse: a number written with a point reads back as it was" :=
+  Json.Tests.decimals.map (number => Json.parse number.toText) == Json.Tests.decimals.map Ok
 test "Json.parse: what isn't a number" :=
   ["01", "+1", ".5", "1.", "1e", "1e+", "-", "NaN", "Infinity", "0x10", "1 2"].map Json.Reader.problem
     == ["line 1, column 1: a number with a leading zero", "line 1, column 1: expected a value, found '+'",

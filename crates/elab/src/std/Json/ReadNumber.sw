@@ -219,12 +219,42 @@ theorem Json.Reader.signedExponentInt ∀ (exponent: Int) (rest: List Char) (sto
 def Json.Number.exponentChars (exponent: Int): List Char :=
   if exponent == 0 then [] else ['e', ..exponent.toText.toList]
 
---| A number's text is its digits' text, then its exponent's part.
-theorem Json.Number.toTextChars ∀ (number: Json.Number):
+--| The text of a number written without a point is its digits' text, then
+--| its exponent's part.
+theorem Json.Number.toTextChars ∀ (number: Json.Number)
+    (plain: number.hasPoint = False):
     number.toText.toList = number.digits.toText.toList ++ Json.Number.exponentChars number.exponent :=
   match number with
     | { digits, exponent = OfNat 0 } => (List.appendNil digits.toText.toList).flipped
-    | { digits, exponent = OfNat (Succ k) } | { digits, exponent = NegSucc k } => byComputing
+    | { digits, exponent = OfNat (Succ k) } => byComputing
+    | { digits, exponent = NegSucc k } => rewrite plain
+
+--| The text of a number written with a point: a minus if it is negative,
+--| then its size with the point in it.
+theorem Json.Number.toTextPointed ∀ (number: Json.Number)
+    (point: number.hasPoint = True):
+    let size := Json.Number.pointedOnto [] number.digits.natAbs number.exponent.natAbs
+    number.toText.toList = (if number.digits.isNeg then ['-', ..size] else size) :=
+  rewrite point
+
+--| What follows a size with a point in it may be written with it or after it.
+theorem Json.Number.pointedAppend ∀ (places size: Nat) (before rest: List Char):
+    Json.Number.pointedOnto before size places ++ rest = Json.Number.pointedOnto (before ++ rest) size places :=
+  match places with
+    | Succ places => Json.Number.pointedAppend places (size / 10) [Nat.digitChar (size % 10), ..before] rest
+    | 0 => List.appendAssoc (Nat.toText size).toList ['.', ..before] rest
+
+--| A size with a point in it starts with a digit, so a fact of every text
+--| that does is a fact of it.
+theorem Json.Number.pointedStarts ∀ (motive: List Char → Prop)
+    (digit: ∀ (d: Nat) (small: d ≤ 9) (after: List Char) => motive [Nat.digitChar d, ..after])
+    (places size: Nat) (rest: List Char):
+    motive (Json.Number.pointedOnto rest size places) :=
+  match places with
+    | Succ places => Json.Number.pointedStarts motive digit places (size / 10) [Nat.digitChar (size % 10), ..rest]
+    | 0 => Nat.toTextAs size (chars _ => motive (chars ++ ['.', ..rest])) (ds all canonical some =>
+      match ds, all with
+        | [d, ..more], Both small others => digit d arithmetic (more.map Nat.digitChar ++ ['.', ..rest]))
 
 --| No digit follows a number's digits: its exponent's part starts with
 --| `e`, or is empty before what closes the value.
@@ -274,25 +304,105 @@ theorem Json.Reader.numberCanonical ∀ (ds: List Nat)
               Int.addZero exponent
         | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
 
---| A number is read back from its text: the reader takes what
---| [`Json.Number.toText`] wrote, up to what closes the value, as the same
---| digits and exponent, however many digits either has.
+--| Decimals, at least one and no more than a short run, are read onto the
+--| whole part and counted.
+theorem Json.Reader.fractionDigits ∀ (whole: Nat) (chars: List Char) (ds: List Nat)
+    (all: Nat.Digits ds)
+    (some: 1 ≤ ds.length)
+    (short: ds.length ≤ 18)
+    (rest: List Char) (stops: Json.Reader.noDigit rest):
+    Json.Reader.fraction whole chars ['.', ..ds.map Nat.digitChar ++ rest]
+      = Ok (List.foldLeft ds whole (acc digit => acc * 10 + digit), ds.length, rest) :=
+  match ds with
+    | [d, ..more] =>
+      let long: (18 < Succ (more.length + 0)) = False := arithmetic
+      rewrite Json.Reader.digitsShort [d, ..more] all whole 0 rest stops arithmetic, long, Nat.addZero more.length
+
+--| One digit more in front of the decimals is one digit less of the size.
+theorem Json.Number.lastDigit ∀ (size: Nat) (ds: List Nat):
+    List.foldLeft [size % 10, ..ds] (size / 10) (acc digit => acc * 10 + digit)
+      = List.foldLeft ds size (acc digit => acc * 10 + digit) :=
+  let whole: size / 10 * 10 + size % 10 = size := arithmetic
+  Eq.cong (from => List.foldLeft ds from (acc digit => acc * 10 + digit)) whole
+
+--| The digits with the point in them are read as the size and the count of
+--| decimals, after a minus or without one. `ds` are the decimals written
+--| so far.
 --|
---| The text is the digits' text and the exponent's part
---| ([`Json.Number.toTextChars`]). The digits are read by
---| [`Json.Reader.numberCanonical`], or for a negative number, after the
---| minus, by [`Json.Reader.wholePartNat`]. Both ask of what follows that it
---| starts with no digit, has no fraction and reads as the exponent: the
---| three `exponentChars` lemmas.
-theorem Json.Reader.numberWritten ∀ (number: Json.Number) (rest: List Char) (ends: Json.Reader.ends rest):
-    Json.Reader.number (number.toText.toList ++ rest) = Ok (JNumber number, rest) :=
+--| By induction on the digits still to be split off `size`: each one goes
+--| from its end to the front of `ds`, which changes neither the number
+--| they make together nor the count of decimals.
+theorem Json.Reader.numberPointed ∀ (negative: Bool) (places size: Nat) (ds: List Nat)
+    (all: Nat.Digits ds)
+    (some: 1 ≤ ds.length + places)
+    (short: ds.length + places ≤ 18)
+    (rest: List Char) (ends: Json.Reader.ends rest):
+    let chars := Json.Number.pointedOnto (ds.map Nat.digitChar ++ rest) size places
+    let value := (List.foldLeft ds size (acc digit => acc * 10 + digit)).toInt
+    Json.Reader.number (if negative then ['-', ..chars] else chars)
+      = Ok (
+        JNumber { digits = if negative then value.neg else value, exponent = 0 - (ds.length + places).toInt },
+        rest
+      ) :=
+  match places with
+    | Succ places =>
+      let small: size % 10 ≤ 9 := arithmetic
+      let count: Succ ds.length + places = ds.length + Succ places := arithmetic
+      rewrite <- Json.Number.lastDigit size ds, <- count then
+        Json.Reader.numberPointed negative places
+          (size / 10)
+          [size % 10, ..ds]
+          (Both small all)
+          arithmetic
+          arithmetic
+          rest
+          ends
+    | 0 =>
+      let after := ['.', ..ds.map Nat.digitChar ++ rest]
+      let read := (whole: Nat) (chars: List Char) =>
+        Json.Reader.fractionDigits whole chars ds all arithmetic arithmetic rest (Json.Reader.endsNoDigit rest ends)
+      match negative with
+        | True =>
+          rewrite Json.Reader.wholePartNat size after byComputing,
+              read size ((Nat.toText size).toList ++ after),
+              Json.Reader.exponentEnds rest ends
+        | False =>
+          Nat.toTextAs size
+            (chars whole =>
+              Json.Reader.number (chars ++ after)
+                = Ok (
+                  JNumber {
+                    digits = (List.foldLeft ds whole (acc digit => acc * 10 + digit)).toInt,
+                    exponent = 0 - (ds.length + 0).toInt
+                  },
+                  rest
+                ))
+            (ws all canonical some =>
+              match ws, all with
+                | [d, ..more], Both small others =>
+                  match d with
+                    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 =>
+                      rewrite Json.Reader.wholePartCanonical
+                            [d, ..more]
+                            (Both small others)
+                            canonical
+                            after
+                            byComputing,
+                          read (Nat.fromDigits [d, ..more]) ([d, ..more].map Nat.digitChar ++ after),
+                          Json.Reader.exponentEnds rest ends
+                    | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases)
+
+--| A number's digits and the exponent's part after them are read as the
+--| number: what is written of one without a point.
+theorem Json.Reader.numberPlain ∀ (number: Json.Number) (rest: List Char) (ends: Json.Reader.ends rest):
+    Json.Reader.number ((number.digits.toText.toList ++ Json.Number.exponentChars number.exponent) ++ rest)
+      = Ok (JNumber number, rest) :=
   match number with
     | { digits, exponent } =>
       let after := Json.Number.exponentChars exponent ++ rest
       let stops := Json.Reader.exponentCharsNoDigit exponent rest ends
       let reads := Json.Reader.exponentCharsRead exponent rest ends
-      rewrite Json.Number.toTextChars { digits, exponent },
-          List.appendAssoc digits.toText.toList (Json.Number.exponentChars exponent) rest then
+      rewrite List.appendAssoc digits.toText.toList (Json.Number.exponentChars exponent) rest then
         match digits with
           | OfNat n =>
             Nat.toTextAs n
@@ -308,6 +418,44 @@ theorem Json.Reader.numberWritten ∀ (number: Json.Number) (rest: List Char) (e
                 reads,
                 Int.addZero exponent
 
+--| A number's size with a point in it, after its minus if it has one, is
+--| read as the number: what is written of one with a point.
+theorem Json.Reader.numberSigned ∀ (number: Json.Number)
+    (point: number.hasPoint = True)
+    (rest: List Char) (ends: Json.Reader.ends rest):
+    let size := Json.Number.pointedOnto [] number.digits.natAbs number.exponent.natAbs
+    Json.Reader.number ((if number.digits.isNeg then ['-', ..size] else size) ++ rest) = Ok (JNumber number, rest) :=
+  match number with
+    | { digits, exponent = NegSucc before } =>
+      let few: 0 + (before + 1) ≤ 18 := arithmetic
+      match digits with
+        | OfNat n =>
+          rewrite Json.Number.pointedAppend (before + 1) n [] rest then
+            Json.Reader.numberPointed False (before + 1) n [] byComputing arithmetic few rest ends
+        | NegSucc n =>
+          rewrite Json.Number.pointedAppend (before + 1) (Succ n) [] rest then
+            Json.Reader.numberPointed True (before + 1) (Succ n) [] byComputing arithmetic few rest ends
+
+--| A number is read back from its text: the reader takes what
+--| [`Json.Number.toText`] wrote, up to what closes the value, as the same
+--| digits and exponent, however many digits either has.
+--|
+--| A number written with a point is [`Json.Reader.numberSigned`]'s, and one
+--| without [`Json.Reader.numberPlain`]'s: its text is the digits' text and
+--| the exponent's part ([`Json.Number.toTextChars`]). The digits are read by
+--| [`Json.Reader.numberCanonical`], or for a negative number, after the
+--| minus, by [`Json.Reader.wholePartNat`]. Both ask of what follows that it
+--| starts with no digit, has no fraction and reads as the exponent: the
+--| three `exponentChars` lemmas.
+theorem Json.Reader.numberWritten ∀ (number: Json.Number) (rest: List Char) (ends: Json.Reader.ends rest):
+    Json.Reader.number (number.toText.toList ++ rest) = Ok (JNumber number, rest) :=
+  let read := (chars: List Char) => Json.Reader.number (chars ++ rest) = Ok (JNumber number, rest)
+  match Bool.trueOrFalse number.hasPoint with
+    | Inl point =>
+      Eq.subst read (Json.Number.toTextPointed number point).flipped (Json.Reader.numberSigned number point rest ends)
+    | Inr plain =>
+      Eq.subst read (Json.Number.toTextChars number plain).flipped (Json.Reader.numberPlain number rest ends)
+
 --| A value that starts with a digit is read as a number.
 theorem Json.Reader.valueDigit ∀ (d: Nat)
     (small: d ≤ 9)
@@ -317,26 +465,48 @@ theorem Json.Reader.valueDigit ∀ (d: Nat)
     | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
     | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
 
+--| A number's text starts with a minus or a digit, so a fact of every text
+--| that does is a fact of it, whatever follows.
+theorem Json.Number.toTextStarts ∀ (number: Json.Number) (motive: List Char → Prop)
+    (minus: ∀ (after: List Char) => motive ['-', ..after])
+    (digit: ∀ (d: Nat) (small: d ≤ 9) (after: List Char) => motive [Nat.digitChar d, ..after]) (tail: List Char):
+    motive (number.toText.toList ++ tail) :=
+  let holds := (chars: List Char) => motive (chars ++ tail)
+  match Bool.trueOrFalse number.hasPoint with
+    | Inl point =>
+      Eq.subst holds
+        (Json.Number.toTextPointed number point).flipped
+        (match number.digits.isNeg with
+          | True => minus _
+          | False =>
+            Json.Number.pointedStarts holds
+              (d small after => digit d small (after ++ tail))
+              number.exponent.natAbs
+              number.digits.natAbs
+              [])
+    | Inr plain =>
+      Eq.subst holds
+        (Json.Number.toTextChars number plain).flipped
+        (match number.digits with
+          | NegSucc n => minus _
+          | OfNat n =>
+            Nat.toTextAs n
+              (chars _ => motive ((chars ++ Json.Number.exponentChars number.exponent) ++ tail))
+              (ds all canonical some =>
+                match ds, all with
+                  | [d, ..more], Both small others =>
+                    digit d arithmetic ((more.map Nat.digitChar ++ Json.Number.exponentChars number.exponent) ++ tail)))
+
 --| A number's text is read as a number: it starts with a minus or a
 --| digit, not with what starts another kind of value.
 theorem Json.Reader.valueOfNumber ∀ (number: Json.Number) (fuel depth: Nat) (tail: List Char):
     Json.Reader.value (Succ fuel) depth (number.toText.toList ++ tail)
       = Json.Reader.number (number.toText.toList ++ tail) :=
-  match number with
-    | { digits, exponent } =>
-      let after := Json.Number.exponentChars exponent ++ tail
-      rewrite Json.Number.toTextChars { digits, exponent },
-          List.appendAssoc digits.toText.toList (Json.Number.exponentChars exponent) tail then
-        match digits with
-          | NegSucc n => byComputing
-          | OfNat n =>
-            Nat.toTextAs n
-              (chars value =>
-                Json.Reader.value (Succ fuel) depth (chars ++ after) = Json.Reader.number (chars ++ after))
-              (ds all canonical some =>
-                match ds, all with
-                  | [d, ..more], Both small others =>
-                    Json.Reader.valueDigit d arithmetic fuel depth (more.map Nat.digitChar ++ after))
+  Json.Number.toTextStarts number
+    (chars => Json.Reader.value (Succ fuel) depth chars = Json.Reader.number chars)
+    (after => byComputing)
+    (d small after => Json.Reader.valueDigit d small fuel depth after)
+    tail
 
 --| A number is read back from its text as a value
 --| ([`Json.Reader.numberWritten`]).
