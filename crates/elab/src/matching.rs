@@ -1826,14 +1826,13 @@ fn guard_arms(
             cx.restore_values(saved_values);
             match result {
                 Ok(term) => cases[usize::from(holds)] = Some(term),
-                Err(e) if crate::undo::fatal(&e) || g.machine.budget.exhausted().is_some() => {
+                Err(e) if crate::undo::stops_arms(&e) || g.machine.budget.exhausted().is_some() => {
                     return Err(e);
                 }
                 Err(e) => failed.push(e),
             }
         }
-        let mut failed = failed.into_iter();
-        if let Some(first) = failed.next() {
+        if let Some((first, failed)) = crate::undo::first_failed(failed) {
             cx.e.attempt.branch_errors.borrow_mut().extend(failed);
             return Err(first);
         }
@@ -1937,14 +1936,13 @@ fn refined_in_place(
             cx.restore_values(saved_values);
             match result {
                 Ok(term) => cases[ctor] = Some(term),
-                Err(e) if crate::undo::fatal(&e) || g.machine.budget.exhausted().is_some() => {
+                Err(e) if crate::undo::stops_arms(&e) || g.machine.budget.exhausted().is_some() => {
                     return Err(e);
                 }
                 Err(e) => failed.push(e),
             }
         }
-        let mut failed = failed.into_iter();
-        if let Some(first) = failed.next() {
+        if let Some((first, failed)) = crate::undo::first_failed(failed) {
             cx.e.attempt.branch_errors.borrow_mut().extend(failed);
             return Err(first);
         }

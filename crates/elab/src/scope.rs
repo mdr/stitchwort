@@ -3499,7 +3499,25 @@ impl Elaborator {
     fn unknown_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
         // Often built by a lookup that is only a guess and thrown away: its
         // scans for suggestions count only if the error is reported.
-        reads::for_diagnostic(|| self.unknown_in_call_worded(name, call))
+        let d = reads::for_diagnostic(|| self.unknown_in_call_worded(name, call));
+        match self.means_nothing_anywhere(name, &d) {
+            true => d.with_certain(),
+            false => d,
+        }
+    }
+
+    /// Whether `d`, the error for `name`, ends the tries: the program wrote
+    /// `name` where nothing binds it, nothing in scope has it, and it isn't
+    /// the name of a constructor, which the expected type may bring. No
+    /// other way of checking the declaration gives it a meaning then, and
+    /// trying them took a minute for a proof of 25 lines (SW-8667).
+    fn means_nothing_anywhere(&self, name: &ast::Name, d: &Diagnostic) -> bool {
+        d.kind == stitchwort_syntax::Kind::UnknownName
+            && d.unknown_name_data() == Some(name.text.as_str())
+            && self.unit.module.unbound.contains(&name.span)
+            && matches!(self.resolve(&name.text), Resolved::Missing)
+            && !crate::RESERVED.contains(&name.text.as_str())
+            && !self.scope.followers.contains_key(name.text.as_str())
     }
 
     fn unknown_in_call_worded(&self, name: &ast::Name, call: CallSite) -> Diagnostic {

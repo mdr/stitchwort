@@ -155,7 +155,7 @@ impl crate::Elaborator {
 /// didn't work. Core's ill-typed error is one: it says nothing about the
 /// way tried, so taking it as "no" could pick another way on a false
 /// premise. So is a certain error ([`Diagnostic::is_certain`]), which no
-/// other way avoids. So is a bug in `arithmetic` or `algebra`
+/// other way avoids, such as a name that means nothing here. So is a bug in `arithmetic` or `algebra`
 /// ([`Kind::WrongProof`]): `auto`, `cases` and `rewrite` must report it, not take it as "not
 /// proved" and hide it from users and the elaboration fuzzer (SW-1936).
 /// So is an item's clash that the literal around it acts on (`row_joins`).
@@ -165,6 +165,23 @@ pub(crate) fn fatal(e: &Diagnostic) -> bool {
         Kind::Resource(_) | Kind::ItemsJoin | Kind::WrongProof
     ) || e.is_ill_typed()
         || e.is_certain()
+}
+
+/// Whether `e`, the error of one arm, stops the check of the others: as
+/// [`fatal`], but not a certain error, which says nothing about them.
+pub(crate) fn stops_arms(e: &Diagnostic) -> bool {
+    fatal(e) && !e.is_certain()
+}
+
+/// The first of the errors of the arms that `failed`, to fail with, and the
+/// others: a certain one, if there is one, so that the `match` isn't tried
+/// another way. (They are reported in source order whatever this one is.)
+pub(crate) fn first_failed(mut failed: Vec<Diagnostic>) -> Option<(Diagnostic, Vec<Diagnostic>)> {
+    if failed.is_empty() {
+        return None;
+    }
+    let first = failed.iter().position(Diagnostic::is_certain).unwrap_or(0);
+    Some((failed.remove(first), failed))
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go

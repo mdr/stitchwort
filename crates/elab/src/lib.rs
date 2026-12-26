@@ -8432,7 +8432,7 @@ impl FailedArms {
 /// branches, which don't depend on it, so one run reports every bad branch.
 /// Running out of resources stops everything instead.
 fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> Result<()> {
-    if crate::undo::fatal(&error) || cx.g().machine.budget.exhausted().is_some() {
+    if crate::undo::stops_arms(&error) || cx.g().machine.budget.exhausted().is_some() {
         cx.e.decl.failed_arms.borrow_mut().last = None;
         return Err(error);
     }
@@ -8453,12 +8453,11 @@ fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> R
     Ok(())
 }
 
-/// Fails with the first failed branch's error, leaving the others (those not
-/// already reported at the same place) for the definition to report after it
-/// (`Elaborator::branch_errors`).
+/// Fails with one failed branch's error ([`crate::undo::first_failed`]),
+/// leaving the others (those not already reported at the same place) for the
+/// definition to report after it (`Elaborator::branch_errors`).
 fn report_failed_branches(cx: &Ctx, failed: Vec<Diagnostic>) -> Result<()> {
-    let mut failed = failed.into_iter();
-    let Some(first) = failed.next() else {
+    let Some((first, failed)) = crate::undo::first_failed(failed) else {
         return Ok(());
     };
     cx.e.attempt.branch_errors.borrow_mut().extend(failed);

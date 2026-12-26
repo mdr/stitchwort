@@ -264,7 +264,8 @@ pub struct Detail {
     /// stop on rather than take as "this way didn't work".
     pub ill_typed: bool,
     /// Set on an error that no other order of elaborating the call, and no
-    /// retry, can avoid (a proof written `_` that nothing later can fix):
+    /// retry, can avoid (a proof written `_` that nothing later can fix, a
+    /// name written where nothing binds it that nothing in scope has):
     /// the elaborator reports it as it is, without trying again.
     pub certain: bool,
     /// Set on a type mismatch that prints an unknown nothing has worked out,
