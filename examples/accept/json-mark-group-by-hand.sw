@@ -64,7 +64,7 @@ def Block.from: Data → Result Block Refusal
       (Std.Described.inField "size" (c1.fromData d1)).flatMap (size =>
         if some: 0 < size.value then
           (Std.Described.inField "body" (Steps.from d3)).flatMap (body => Ok { title, size, some, body })
-        else Std.Described.refuse "`Block` needs 0 < size.value"))
+        else Std.Described.refuseRule "`Block` needs 0 < size.value"))
   | _ => Std.Described.notA "Block"
 
 def Step.from: Data → Result Step Refusal

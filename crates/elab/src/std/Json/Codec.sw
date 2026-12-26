@@ -19,7 +19,7 @@ import Described.Shape (
   SAny
 )
 import Described.Step (InField, AtItem)
-import Json.Step (AtKey, AtIndex)
+import Json.Step (AtKey, AtIndex, AtEntry)
 import Json.Error (Mismatch)
 import Json.Whole (Whole, Fraction, TooBig)
 
@@ -230,10 +230,23 @@ def Json.ofFields (scope: Described.Scope):
 
 -- Reading data
 
+--| The reason that `json` isn't the `expected` that was needed. A log shows
+--| of `json` only whether it was `null` or a text.
+@[noReceiver]
+def Json.notThat (expected: Text) (json: Json): Described.Reason :=
+  let instead := match json with
+    | JNull => "null"
+    | JText _ => "\"***\""
+    | _ => "***"
+  Described.Reason.quoting json.brief (instead := instead) (found => "expected ${expected}, found ${found}")
+
 --| The refusal of `json` where `expected` was needed, at the value itself.
 @[noReceiver]
-def Json.mismatch (expected: Text) (json: Json): Result a Json.Error :=
-  Err (Mismatch [] "expected ${expected}, found ${json.brief}")
+def Json.mismatch (expected: Text) (json: Json): Result a Json.Error := Err (Mismatch [] (Json.notThat expected json))
+
+--| The refusal of an object that has no entry `name`, which the type needs.
+def Json.missing (name: Text): Result a Json.Error :=
+  Err (Mismatch [] (Described.Reason.own "missing field ${Json.quote name}"))
 
 --| What the text of an `Instant` is, for a message.
 def Json.momentForm: Text := "a moment such as \"2026-12-24T14:08:01Z\""
@@ -364,7 +377,7 @@ def Json.inOrder (found: List (Text, Described.Data)):
       | Some value, _, _ => Ok value
       | None, Some default, _ => Ok default
       | None, None, SOption _ => Ok Json.noneData
-      | None, None, _ => Err (Mismatch [] "missing field ${Json.quote field.name}")
+      | None, None, _ => Json.missing field.name
     match value, Json.inOrder found rest with
       | Ok value, Ok values => Ok [value, ..values]
       | Err error, _ => Err error
@@ -399,7 +412,7 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SRecord name fields, JObject entries => Json.toObject scope (SRecord name fields) entries
   | SUnion name tag alts, JObject entries => Json.toObject scope (SUnion name tag alts) entries
   | SAny, json => Ok (Json.toAny json)
-  | SRef name, _ => Err (Mismatch [] "a reference to ${name}, which nothing encloses")
+  | SRef name, _ => Err (Mismatch [] (Described.Reason.own "a reference to ${name}, which nothing encloses"))
   | shape, json => Json.mismatch (Json.expects shape) json
 
 --| The data of a record or union from an object's entries.
@@ -412,21 +425,23 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
         |> .map (Described.fieldsData 0)
     | SUnion _ tag alts =>
       match entries.lookup tag with
-        | None => Err (Mismatch [] "missing field ${Json.quote tag}")
+        | None => Json.missing tag
         | Some (JText case) =>
           match Json.altFor tag case alts with
             | None =>
+              let known := alts.map (alt => Json.quote alt.tag) |> .joinWith " or "
               Err
                 (Mismatch
                   [AtKey tag]
-                  "no case ${Json.quote case}: expected ${alts.map (alt => Json.quote alt.tag) |> .joinWith " or "}")
+                  (Described.Reason.quoting (Json.quote case) (instead := "\"***\"") (case =>
+                    "no case ${case}: expected ${known}")))
             | Some (index, alt) =>
               if alt.keepsTag tag then Ok (DCase index [DText case])
               else
                 (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
                   |> .map (Described.fieldsData index)
         | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
-    | _ => Err (Mismatch [] "a reference to a shape that is no record or union")
+    | _ => Err (Mismatch [] (Described.Reason.own "a reference to a shape that is no record or union"))
 
 @[noReceiver]
 def Json.toItems (scope: Described.Scope) (item: Described.Shape) (index: Nat):
@@ -443,7 +458,7 @@ def Json.toEntries (scope: Described.Scope) (item: Described.Shape):
   | [] => Ok []
   | [(key, json), ..rest] =>
     match Json.toData scope item json with
-      | Err error => Err (error.under (AtKey key))
+      | Err error => Err (error.under (AtEntry key))
       | Ok value => (Json.toEntries scope item rest).map (values => [DCase 0 [DText key, value], ..values])
 
 --| The data of each entry that is one of `fields`, by key; other entries
@@ -477,6 +492,7 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
 def Json.Step.of: (step: Described.Step) → Json.Step
   | InField name => AtKey name
   | AtItem index => AtIndex index
+  | Described.Step.AtEntry key => AtEntry key
 
 --| The value as JSON, by its type's codec.
 def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
@@ -500,12 +516,16 @@ def Json.decodeText [auto codec: Json.Codec a] (text: Text): Result a Json.Error
 --| A codec for `a` from one for `b`: a value is written as `to` of it, and
 --| read by reading a `b` and giving it to `from`, which may refuse. `from
 --| (to x)` should be `Ok x`. "A timestamp is its text in JSON" is
---| `Json.Codec.via Timestamp.toText Timestamp.parse`.
+--| `Json.Codec.via Timestamp.toText Timestamp.parse`. The words of a
+--| refusal by `from` may quote the value, so [`Json.Error.message`] has
+--| them and [`Json.Error.shown`] doesn't.
 def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Text): Json.Codec a := {
   described = {
     shape = inner.described.shape,
     toData = value => inner.described.toData (to value),
-    fromData = data => (inner.described.fromData data).flatMap (value => (from value).mapError Described.Refusal.of)
+    fromData = data =>
+      (inner.described.fromData data).flatMap (value =>
+        (from value).mapError (why => Described.Refusal.of (Described.Reason.hidden why)))
   }
 }
 
@@ -513,7 +533,7 @@ def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result 
 
 --| Why a text that is none of the words is refused.
 def Json.notWord (words: List Text) (text: Text): Described.Refusal :=
-  Described.Refusal.of "expected ${Spelling.listed words}, found ${(JText text).brief}"
+  Described.Refusal.of (Json.notThat (Spelling.listed words) (JText text))
 
 --| The value whose word the data is, where `words` has each word with its
 --| value. `@[json]` on a type whose constructors have no fields reads by it.
@@ -672,10 +692,8 @@ instance SafeInt.instJsonCodec: Json.Codec SafeInt := { described = Described.sa
 --| no value in it: `expected a day such as "2026-12-24", found "tomorrow"`.
 --| `read (write x)` should be `Some x`; then `x` is read back from its JSON
 --| ([`Json.decodeEncodeFormatted`]).
-def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text → Option a): Json.Codec a := {
-  described = Described.formatted format write (text =>
-    (read text).toResult "expected ${expected}, found ${(JText text).brief}")
-}
+def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text → Option a): Json.Codec a :=
+  { described = Described.formatted format write (text => (read text).toResult (Json.notThat expected (JText text))) }
 
 --| An `Instant` is its text in JSON, `"2026-12-24T14:08:01Z"`, which is RFC
 --| 3339's: it says what it is, where a number wouldn't say seconds or

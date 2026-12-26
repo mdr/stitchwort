@@ -11,8 +11,6 @@
 import Std (Described, Json, List, Option, Result, SafeNat, Text)
 import Std.Described.Data (DCase)
 import Std.Described.Shape (SRecord)
-import Std.Json.Error (Mismatch)
-import Std.Json.Step (AtIndex, AtKey)
 import Std.Json.Whole (Whole)
 
 -- A quote service: `{"postcode":"IV27 4AA","grams":1000}` in, `{"pence":1500}` out
@@ -145,8 +143,9 @@ test "an API error holds free-form details" :=
 test "a list of bookings, and the path to a wrong one" :=
   (Json.decodeText "[{\"postcode\":\"EH1 1AA\",\"grams\":1200},{\"postcode\":7,\"grams\":1}]": Result
     (List Booking)
-    Json.Error)
-    == Err (Mismatch [AtIndex 1, AtKey "postcode"] "expected text, found 7")
+    Json.Error).mapError
+    (.message)
+    == Err "[1].postcode: expected text, found 7"
 
 -- The same conversion written by hand, for comparison with `Booking.json`
 -- above (the stop rule of deriving-from-shape.md §5.9: the instance must not
