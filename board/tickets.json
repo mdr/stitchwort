@@ -1,5 +1,5 @@
 {
-  "next": 8518,
+  "next": 8532,
   "tickets": [
     {
       "id": 47,
@@ -86065,7 +86065,7 @@
     {
       "id": 8468,
       "title": "A proof with match ran: on a handler that calls Crypto.sha256Hex ends in E-RESOURCE (over 2,000,000 parts): Crypto's functions should stay folded there",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86073,10 +86073,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8452: every handler that signs a caller in has one.\n\nOrchestrator's call, 25 Dec: where a large call may hide a copy of the matched expression, match and rewrite go on with W-MATCH-UNCONFIRMED (option A), as D2479 settled for goals too large to compute. HMAC and PBKDF2 of an unknown token are not cured.",
+      "body": "From SW-8452: every handler that signs a caller in has one.\n\nOrchestrator's call, 25 Dec: where a large call may hide a copy of the matched expression, match and rewrite go on with W-MATCH-UNCONFIRMED (option A), as D2479 settled for goals too large to compute. HMAC and PBKDF2 of an unknown token are not cured.\n\nModel result: Opus on Overmind, worked. For batch 69; merge only after Overmind's run of every example on batch-68. std, AoC and rogue checks are owed there. A wrong proof about such a handler may take 25 s to its error (2 s to E-RESOURCE before).\n\nOvermind: every example passes on its merge with batch-68 (546 s), no snapshot differs. Overmind assembles and checks batch-69 overnight.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "70c08dff41"
+      ]
     },
     {
       "id": 8469,
@@ -86641,9 +86643,9 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Matt, 25 Dec 2026: D4237 yes. From one fixed commit after batches 67 and 68, no lanes beside it. test:all with a 4 h stop, then test:all:heavy with a 4 h stop. File every failure; morning report says which are real. Last full run: 11 Dec (Overmind, without the heavy set).",
+      "body": "Matt, 25 Dec 2026: D4237 yes. From one fixed commit after batches 67 and 68, no lanes beside it. test:all with a 4 h stop, then test:all:heavy with a 4 h stop. File every failure; morning report says which are real. Last full run: 11 Dec (Overmind, without the heavy set).\n\nHeavy set, 04:58: rewinding_changes_nothing_for_the_examples hit its 2 h limit on Speedwell (two heavy tests at a time, and other test work beside it); no difference was reported before that.\n\nOvermind, 07:25: batch-70 at bc37d4957a holds lane/SW-8501 and SW-8519, 8471, 8512, 8487, 8524, 8526 over batch-69; no unexplained failure; every example on a1ac41ccd9, some std tests still running.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
         "264b55ffe2"
       ]
@@ -86723,9 +86725,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From reading SW-8453, not tried. An error is expected, not a wrong answer; other generated column names too.",
+      "body": "From reading SW-8453, not tried. An error is expected, not a wrong answer; other generated column names too.\n\nOrchestrator's call, 26 Dec: keep both refusals. In one table PostgreSQL refuses the two columns itself, so only the moment changes. In written SQL the check covers a statement's words, so two long names from different tables are refused too, though PostgreSQL could tell them apart; the message says which name to shorten. To mention to Matt; easily undone.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86851,7 +86853,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8468 (Overmind, 25 Dec): accepted on its branch, 613 s beside other builds; E-RESOURCE before. By the lane's guess the time is each match's first attempt to compute the goal, before the new reading runs. The repro comes with SW-8468's report. Speed work waits for Matt; whether the first attempt can be skipped for a goal known to be too large is a question of design more than of speed.",
+      "body": "From SW-8468 (Overmind, 25 Dec): accepted on its branch, 613 s beside other builds; E-RESOURCE before. By the lane's guess the time is each match's first attempt to compute the goal, before the new reading runs. The repro comes with SW-8468's report. Speed work waits for Matt; whether the first attempt can be skipped for a goal known to be too large is a question of design more than of speed.\n\nRepro: docs/guide/examples/signing-in.sw with Crypto.hex (Crypto.hmacSha256 \"k\".utf8 token.utf8) in ownerBy and ownerFound: 613 s, over 2,000M steps, about half in the first match's attempt to compute the whole goal. Ideas: the new reading first, or a cap on that attempt. PBKDF2 (4096 rounds): no finished run.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -86902,6 +86904,229 @@
       "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8518,
+      "title": "A call with a literal count written in a hypothesis (mixing 64 token) is computed at once when the goal is read as written, and the match still ends in E-RESOURCE; naming the call avoids it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8468.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8519,
+      "title": "The error on reject/statement-match-read-as-bool shows a J (…) the compiler built, which its source doesn't write",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Full run of 25-26 Dec (SW-8501): examples::only_source_written_j_is_shown_as_j fails. The snapshot was recorded with it, so the batch checks didn't see it. A J from cases or a rewrite is to be shown by what it transports (SW-1940). Run that test in batch checks that record rejected examples: it only reads the snapshots.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8520,
+      "title": "Loading a small Int program costs 23M steps, not 10M: move the digit-text lemmas out of Nat/Digits.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Found by the full run of SW-8501 (import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Int 22,097,511 steps against 8,447,753). The lemmas added to Nat/Digits.sw on 23 and 24 Dec (SW-7852 and the JSON read-back work) use list and text lemmas, so every program that uses Nat.digitCount loads List/Sum, SortLemmas, Text and 12 other files. Measured in a scratch copy: with them in Nat/DigitsText.sw the program's declarations take 9.8M steps, not 23.2M. On lane/SW-8501.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8521,
+      "title": "Stale expectations found by the full run: ten tests and a recorded benchmark baseline",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8501; none is a fault in the program. On lane/SW-8501: lint_fix::a_library_file_needs_std (a reworded message), kernel_dump::step_phases_add_up (names are shown as twice since SW-8323), check_early::a_signal_that_stops (its slow program now stops at the recursion limit at once), oracle::oracle_files_mode_and_limit and oracle_builds_lists (Eq.flipped no longer needs its helper; the fixture uses .flipped), natives::the_real_prelude (two W-DOC-LINKs the driver keeps for later), run_js::examples_print_the_same (sql-service.sw needs the network: marked (run: network)), check_cache::the_index_is_the_same_from_the_cache_for_aoc (a progress note), doc_examples (two examples in Json/Spelling.sw both defined Role), AoC 2024 day 17's 'a two-digit number' (a better message since). Left: bench baseline::counts_have_not_regressed, to record again on a quiet machine (std's own check +91.7% steps as the library grew; most programs take up to 57% fewer).\n\nThe evaluators' comparison overflowed its 128 MiB stack on arm64 in two examples: decreasing-lex-triple.sw and fin-pattern-numbers.sw (test \"a million\"). It is the reference evaluator, before its depth limit of 35,000. Both pass on 128 MiB with STITCHWORT_DIFFERENTIAL_DEPTH=17500, half the limit, the deep comparisons skipped; so the 256 MiB on lane/SW-8501 should hold the whole limit. Not run with 256 MiB.\n\nHeavy set: search_bench::proof_uses_find_their_lemma_among_the_first_ten (37 min) fails on its pin: 158 proof uses got no search pattern (132 partial, 10 bare conclusion, 16 out of budget), 130 pinned. Look at which namespaces, as its message says, then pin again or fix.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8522,
+      "title": "test:all and test:all:heavy pass the 16 GB memory limit on Speedwell and stop part-way",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Full run of 25-26 Dec (SW-8501, commit 3496afb0cd). test:all was stopped by dev/memguard after 2,503 of 5,315 tests at 17.23 GB: search_at_bench::stage_two_closes_std_goals_with_their_lemma alone held 8.98 GB, hash_stability::examples 3.99 GB, hash_stability::projects 2.78 GB. test:all:heavy was stopped after 12 of 64 at 16.18 GB, with three example sweeps and search_at_bench::stage_two_on_any_std_statement at once. Neither is a leak shown yet. Wanted: both finish as they are set up. Ways: a nextest group that runs the two search_at_bench tests alone; two heavy tests at once instead of four; and see why one search over std holds 9 GB (it was not so at the last full run on this Mac, 1 Dec: check). A stop should also leave a list of the tests not run, as a filter to go on with: scratch scripts did that this time.\n\nAlone, search_at_bench::stage_two_closes_std_goals_with_their_lemma still passes 16 GB (16.35 GB after 102 s, 26 Dec 02:48): in the all tier it takes every std theorem proved by one lemma, in one process, and std has grown. So a group of its own isn't enough: sample it, split it into parts each with a session of its own, or find what the session keeps between goals. test:all's other 5,314 tests ran in two parts: 24 failed.\n\nHeavy set, 06:29 on 26 Dec: stopped again, 17.72 GB, two tests at a time. conv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut held 14.38 GB after 30 s with STITCHWORT_TEST_THREADS=5; examples_wide::emptying_the_caches_changes_nothing_for_the_examples 3.32 GB (cut off after 52 min, no difference so far).\n\nconv_shortcut::every_rejected_example_gets_the_same_verdict_without_the_shortcut needs more than 16 GB by itself: 17.92 GB after 38 s, with STITCHWORT_TEST_THREADS=1. So it grows with one example, or keeps what each leaves. search_at_bench::stage_two_on_any_std_statement: 16.02 GB alone after 441 s.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8523,
+      "title": "Read from the check cache, the editor's index has one entry more: a type on an imported name (Desk's import Kind.Size (width))",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8524,
+      "title": "While a definition's body doesn't parse, its users' own type errors aren't shown: they are listed as waiting for it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Full run of 25-26 Dec (SW-8501): lsp features::a_body_being_typed_leaves_its_users_checked. With 'def double (n: Nat): Nat := (n + n' unfinished, 'def quad (n: Nat): Bool := double (double n)' had its E-TYPE-MISMATCH (expected Bool, this has type Nat), which the signature alone shows; now quad is listed under 'can't be checked until an error is fixed'. The command line does the same. By the compilers kept from each batch: right at batch 40 (24 Dec 11:27), wrong at batch 62 (25 Dec 04:03). Not SW-8079, which notes only stuck proofs. The mismatch's message is unchanged, so likely a hint or a further search made for the error prints or reads the value and so notes the failed definition (Shown::note_failed_mentioned, crates/core/src/pretty.rs) though the message shown doesn't mention it: find it, and note only what the shown message shows. The test exists; add a rejected example too, since the batch checks run those.\n\nFixed on lane/SW-8524 (7de09e7d1b, Overmind); compiler diff read by the orchestrator and accepted. Only messages and the marks of what waits change, not what is accepted. A file with an open goal whose user has a type error of its own exits with a failure again, as before 24 Dec.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8525,
+      "title": "Five reads of a definition's body in the elaborator see through a theorem: use computing_body",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Full run of 25-26 Dec (SW-8501): body_reads_tests::bare_body_reads_are_pinned. New since 23 Dec, each for a message or a report: counterexample/mod.rs, library.rs (audit), matching/near.rs, record_difference.rs, shown.rs. All five now go through Def::computing_body, which hides a theorem's proof (docs/core.md, rule 6). On lane/SW-8501.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8526,
+      "title": "Every syntax expression is 8 bytes bigger (120, not 112) since a flag on rewrite, and the lowerer nests less deep than its margin",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Full run of 25-26 Dec (SW-8501), on arm64. lower::tests::exprs::an_expression_is_112_bytes: 120, from 'bracketed: bool' on Expr::Rewrite (76d940d215, SW-8310). Put it in space that is there: it matters only without 'then', so an enum of the three endings (open, bracketed, then with its span) in place of 'then: Option<Span>' is the same size. lower::exprs::tests::deep_nesting_lowers_within_the_parsers_stack: '-(1 + ' at 924 deep is TooDeep in the lowerer, where the 15% margin over the parser's depth asks for it. Perhaps the same cause, not confirmed: measure after the first fix (task stack:peak, stack:wasm for the browser).\n\nOvermind, lane/SW-8526 cc36381e61: Expr is 112 bytes again (RewriteEnd), and the lowerer's frames for calls, sections and operators are smaller (one more allocation per call). Worst share of the stack at the deepest nesting plus 15%, x86 release: 107.6% before, 79.0-80.5% after. Read and accepted by the orchestrator; into batch-70. Still to do: the measurement on arm64, the formatter's golden and repo tests, all example kinds.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8527,
+      "title": "A library theorem's hash depends on what else is loaded: Sql.Mixture.turnSound differs between a lazy and an eager session",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the full run of 26 Dec (SW-8501), all tier heavy: std_library::lazy_loading_changes_nothing_for_the_accepted_examples (22 min). Std.Sql.Mixture.turnSound differs in accept/sql-enforced.sw (lazy b98bf72b…, eager 58efe010…), Std.Sql.Attempts.Mixture.turnSound in sql-keeps-failures.sw and sql-only-reads.sw (3408c15a…, 8d33df61…). On commit 3496afb0cd. The theorems are from 24 Dec (SW-8142).\n\nWhat it means, as far as known: both are checked proofs, so nothing false is accepted; but a hash should depend on the source alone, since the check cache and the hash snapshots rely on it.\n\nQuick comparison without a build: STITCHWORT_DUMP_KERNEL=NAME with _FULL=1 and _RAW=1, under 'check --no-cache examples/accept/sql-enforced.sw' (lazy) and 'dev js-tailrec' (eager). turnSound's own type and value are the same both ways; it calls turnSound.%match1, the match split out, which is the next to compare.\n\nFound where they differ (by the dumps, batch 68's compiler): the type of turnSound.%match1, the split-out match on the turn. Lazy: its result type is the goal as written, Sql.Mixture.Sound (mixture.turn serve turn) rule ends. Eager: the same goal unfolded, And (rule (mixture.turn serve turn).now) (And …). The two are equal by unfolding Sound. The second split match is named differently as well (%match2's dump is 1,881 bytes lazy, 1,728 eager; the difference not read). So the question for the fix is why the match's result type is read back as written in one session and unfolded in the other: something the session holds from before (a kept value, a budget, the order of attempts) decides it. Not found by reading yet. Small check: STITCHWORT_DUMP_KERNEL='Std.Sql.Mixture.turnSound.%match1', about 40 s for both sessions.\n\nCorrection: %match2's dumps are the same (the sizes differed by the check's own last line). Only %match1's result type differs.\n\nPerhaps the same cause, with an effect one can see: std_library::lazy_loading_changes_nothing_for_the_rejected_examples (16 min) fails on reject/refl-false-on-huge-let-chain.sw. Lazy session: E-REFL, 'computing the left side gives 1048576'. Eager session: E-RESOURCE, 'a value was too large to write out (over 2,000,000 parts)', the value a call of g. So with the whole library loaded a value is written out in full where a lazy session keeps the call, as with the goal of turnSound.%match1. Not tried whether one change cures both.\n\nLikely cause, from reading, not tried: value::quote_as_written_or (crates/core/src/value.rs, SW-7455, 22 Dec) lets two read-backs take turns, as written and folded, each with budget::FIRST_READ_STEPS and then four times as many, and keeps the first that is done. Its doc says the result depends on the value 'and on what is already unfolded in it': so with other calls unfolded before, or other steps charged, the other one can win, and the term, and with it the hash, differs. To check first: count the turns for turnSound.%match1's result type in both sessions. If so, the choice needs a measure that is the value's own (its size, say), or the hash must not see which one was used.\n\nThe last note's guess is unlikely for turnSound: quote_as_written_or is reached only after a first read-back was cut short (within_read_work, millions of steps; check/messages.rs quote_or_written, quote_folded) and this goal is small. It may still be what happens in reject/refl-false-on-huge-let-chain.sw, so the two could be separate faults. Cause of the turnSound difference: open.\n\nGiven to Overmind as its next lane, 26 Dec 06:00.\n\nCause of the turnSound difference (Overmind): may_perform_at (crates/elab/src/effects.rs) walks into a match's arms without noting the names their patterns bind, so the arm-bound next is taken for Parse's operation next where Parse is loaded; the match is then checked the computation way, against the unfolded goal. Renaming next in the arm gives the folded form with Parse loaded. Being fixed on lane/SW-8527, for batch 71: bound names hide globals in that walk. The refl-false-on-huge-let-chain.sw case is another fault, with its own ticket.\n\nThe approved fix (bound names hide globals) would refuse programs accepted today, so it isn't built. Waits for SW-8531, which cures both.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8528,
+      "title": "The parser's stack frames differ between two builds of the same source (672 or 816 bytes a level for f ()",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Seen in SW-8526's lane on x86, release. It can make deep_nesting_lowers_within_the_parsers_stack pass or fail by luck when there is little room; with SW-8526 there is about 20% room. Cause not found (perhaps how the compiler splits the crate into units).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8529,
+      "title": "After a cancelled check of the AoC project, the next check in the same session makes its definitions in another order than a fresh one (Int.neg.time)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8530,
+      "title": "reject/refl-false-on-huge-let-chain.sw runs out of resources instead of giving its error when certain library files are loaded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Split from SW-8527. std_library::lazy_loading_changes_nothing_for_the_rejected_examples (all tier): E-REFL ('computing the left side gives 1048576') in a lazy session, E-RESOURCE ('a value was too large to write out') in an eager one. Overmind's experiment: it comes with any one of Bag/Bag, Bag/Size, Bag/Time, FieldOf/FieldOf or Net/Net loaded, also with the BiMap or Http folders; not with Parse. What they share isn't known. One idea, not tried: value::quote_as_written_or, whose two ways take turns by steps spent.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8531,
+      "title": "A function taken from a match, let or lambda and called there is refused (E-ABILITY) unless its name is also an operation's",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
       "commits": []
     }
   ]
