@@ -1,5 +1,5 @@
 {
-  "next": 8688,
+  "next": 8689,
   "tickets": [
     {
       "id": 47,
@@ -88553,7 +88553,7 @@
     {
       "id": 8603,
       "title": "In the library: the routes proved once for any rule (everyRequest), and Http.Route.onKeeps that knows what the path read (onKeepsRead); chapter 15 from the start in that form",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88564,7 +88564,10 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 8. Both are in the trial's app.\n\nDone on lane/SW-8603 (6db0e6d046), read by the orchestrator; for batch 78. Http.Routes.everyHandler: a rule for every request from one proof for all refusals and one line for each route (Route.handles, handlesRead, fixedHandles); onKeepsRead tells the handler's proof what the path read. A second rule about the workshop costs 5 lines, not a copy of 17, and chapter 15 has it. Model result: Opus, worked, 45 min (est. 80), with SW-8636 and SW-8639.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a069a1643d",
+        "6db0e6d046"
+      ]
     },
     {
       "id": 8604,
@@ -89139,7 +89142,7 @@
     {
       "id": 8636,
       "title": "Move Nat.toTextNot and Http.Hole.natIsSegment from EndpointLaws.sw to beside Nat.toText and Hole.natReadShow",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89150,7 +89153,9 @@
       "body": "General lemmas proved in SW-8628.\n\nDone on lane/SW-8603 (6df343cf6d), for batch 78.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6df343cf6d"
+      ]
     },
     {
       "id": 8637,
@@ -89194,7 +89199,7 @@
     {
       "id": 8639,
       "title": "The law that a printed response is read back by Http.readResponse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89205,7 +89210,10 @@
       "body": "Tested in SW-8625, not proved.\n\nDone on lane/SW-8603 (ba851d1ee0), for batch 78: Http.Response.readBack, for every response, method and limits that Http.Response.ReadsBack holds of; received says what arrives.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a069a1643d",
+        "ba851d1ee0"
+      ]
     },
     {
       "id": 8640,
@@ -89336,7 +89344,7 @@
     {
       "id": 8647,
       "title": "A field attribute that a hand-written instance ignores says nothing: json.as or json.digits on a field whose type has its own Json.Codec",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89347,12 +89355,14 @@
       "body": "Reasoned by SW-8624's lane, not tested: try it first. Perhaps L-MARK-UNUSED should fire.\n\nDone (cd0017240d), for batch 78: L-MARK-UNUSED for json.as and json.either too.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "cd0017240d"
+      ]
     },
     {
       "id": 8648,
       "title": "The self-hosted formatter and a named argument in an attribute, @[json.as Json.seconds]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89363,7 +89373,9 @@
       "body": "SW-8624's lane read that tools/fmt refuses it, not run. Pin that it is refused, not printed differently. Taking it into a slice is Matt's (D3688).\n\nDone (465150e84a), for batch 78: pinned that tools/fmt refuses them.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "465150e84a"
+      ]
     },
     {
       "id": 8649,
@@ -89491,7 +89503,7 @@
     {
       "id": 8655,
       "title": "Http.Problem.isOutage: one library function for 'try again later' (NotSent, NoAnswer, a 5xx or 429), which each service writes in nine lines now",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89502,12 +89514,15 @@
       "body": "Proposed by SW-8649's lane: issue-tracker.sw, shop.sw and shop-orders.sw each have it. It decides what counts as an outage for everybody; see first what the next trial writes.\n\nDone on lane/SW-8668 (433f582d02), in batch 78: problem.isOutage (NotSent, NoAnswer, 408, 429, 5xx but 501 and 505), problem.retryAfter now (seconds or a date), Http.Date.read, and 202, 402, 410.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2474fa3455",
+        "433f582d02"
+      ]
     },
     {
       "id": 8656,
       "title": "E-MAIN-TYPE names a handler only for Files: use the lookup that a call in main has (main_abilities.rs); and the Files note is lost when main is run by its full name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89518,7 +89533,10 @@
       "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").\n\nDone (bc211fb443), for batch 78: E-MAIN-TYPE and E-RUN-TYPE name the handlers and their order. The same commit mends files.rs's the_advice_to_wrap_main_is_for_the_library_s_files, broken in main by SW-8651.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7597ee4b74",
+        "bc211fb443"
+      ]
     },
     {
       "id": 8657,
@@ -89543,7 +89561,7 @@
     {
       "id": 8658,
       "title": "Two interfaces from one library file that isn't loaded yet compare as equal in module.rs (Global::Pending), so an instance can be silently dropped",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89554,7 +89572,10 @@
       "body": "Met by SW-8627's lane, which compares the last part of the names as well, for its own case only. Find the other places that compare a Pending interface, with a program that shows each fault, or a comment on Global::Pending if there are none.\n\nDone (890be8f7d7), for batch 78, at the root: Global::Pending holds the name's place in the index, so two names of one unloaded file differ. import Std.Json (Key as MapKey) with an instance by hand was refused with E-INSTANCE-OVERLAP. SW-8627's workaround is gone. Cache format 64.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4a6ae7d22c",
+        "890be8f7d7"
+      ]
     },
     {
       "id": 8659,
@@ -89575,7 +89596,7 @@
     {
       "id": 8660,
       "title": "Secret.same, a comparison that takes the same time whatever is right, and request.bearer giving a Secret as request.basic does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89586,7 +89607,11 @@
       "body": "Secret's doc tells each program to write Crypto.sameBytes a.reveal.utf8 b.reveal.utf8; bearer gives a plain Text, which a log or an error can print. From SW-8657's lane.\n\nDone on lane/SW-8660 (17e8bb67ed), read by the orchestrator; for batch 78. Secret.same with Secret.sameIff (a.same b = True iff a = b); request.bearer is an Option Secret; the bearer law is unchanged. Model result: Opus, worked, 72 min (est. 70), with SW-8656, SW-8658, SW-8647, SW-8648.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7597ee4b74",
+        "4a6ae7d22c",
+        "17e8bb67ed"
+      ]
     },
     {
       "id": 8661,
@@ -89703,7 +89728,7 @@
     {
       "id": 8668,
       "title": "Sql.transaction in a worker, which has no caller to refuse: it needs Throw ApiError today",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89714,7 +89739,11 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 4 (faults/03).\n\nDone on lane/SW-8668 (0a63f4f16d), read by the orchestrator; in batch 78. A function that refuses nothing leaves the type open (Throw r), so Sql.transaction stays the one function; new: Throw.never with Throw.neverIs, and Sql.Steps.never. No existing statement changed. Limit: Sql.Steps.bind doesn't fit a function composed of {Sql, Fail} ones. Model result: Opus, worked, 25 min (est. 60), with SW-8655.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2474fa3455",
+        "433f582d02",
+        "0a63f4f16d"
+      ]
     },
     {
       "id": 8669,
@@ -89783,7 +89812,7 @@
     {
       "id": 8673,
       "title": "import Std.Sql.Query (..) and Std.Sql.Ordered (..), then def Narrows.foo: accepted since SW-8658, where E-STD-NAMESPACE refused it, since that check looks only at names with one meaning",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89791,7 +89820,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.",
+      "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.\n\nDone (67dca2a8c6), in batch 79: an ambiguous library namespace is closed too (E-STD-NAMESPACE). One shared by a library type and the project's own is still the project's.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89799,7 +89828,7 @@
     {
       "id": 8674,
       "title": "E-ABILITY for Sql.transaction in a function without Throw should name Throw r and Throw.never; or the compiler takes the undetermined refusal as Empty",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89807,7 +89836,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.",
+      "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.\n\nDone (fb7d491f52), in batch 79: names Throw r or Throw.never where nothing settles what is thrown.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89831,7 +89860,7 @@
     {
       "id": 8676,
       "title": ".withHeader with a value worked out at run time ends in E-RESOURCE (a value was too large to write out), with no word of Http.Test.withHeader, which works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89839,7 +89868,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8665: a webhook's signature in a test.",
+      "body": "From SW-8665: a webhook's signature in a test.\n\nDone on lane/SW-8676 (257cd921e3), read by the orchestrator; in batch 79. The error is at the call and says what to write instead; the code stays E-RESOURCE. New library-only attribute @[auto.help \"TEXT\"]: a note where an automatic argument of a call can't be settled. The orchestrator bumps the cache format for its table. Model result: Opus, worked, needed one fix (cache format), 27 min for the five (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89879,7 +89908,7 @@
     {
       "id": 8679,
       "title": "Taking a Nat column from an optional one: the error names Sql.Addend Nat (Option Int) and not .orZero",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89887,7 +89916,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Done (83a0d5a3d1), in batch 79: the note names .orZero.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89911,7 +89940,7 @@
     {
       "id": 8681,
       "title": "Elaborator test queue::tests::a_field_on_a_waiting_literal_keeps_the_literal fails: this needs the prelude's Effect.Comp",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89919,7 +89948,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Failed before SW-8671 too (a binary of 26 Dec 18:58). Our verifiers don't run the queue's tests: find the commit that broke it, and whether the test or the compiler is wrong.",
+      "body": "Failed before SW-8671 too (a binary of 26 Dec 18:58). Our verifiers don't run the queue's tests: find the commit that broke it, and whether the test or the compiler is wrong.\n\nDone (582bb24b13), in batch 79: the compiler was wrong, not the test: waits_for_value asked for Comp before it was loaded.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90016,6 +90045,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8688,
+      "title": "After a value too large to write out at one call, the check stops and the file's other errors go unreported",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
