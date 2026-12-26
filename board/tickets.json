@@ -1,5 +1,5 @@
 {
-  "next": 8665,
+  "next": 8671,
   "tickets": [
     {
       "id": 47,
@@ -89538,7 +89538,7 @@
     {
       "id": 8661,
       "title": "Tenth newcomer trial: one service that calls two outside APIs, keeps its own data in a database and is called itself",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89546,7 +89546,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "",
+      "body": "Done: docs/reviews/SW-8661-trial-10-client-and-database.md. A working service (17 scenarios on the executables, 10 tests, 13 theorems) in 32 min (est. 60). Model result: Opus, worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89595,6 +89595,102 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8537's lane. With it: a test that a ? in such a rule shows its goal (checked by hand only; needs an example in examples/goals), and how much longer a body that fails takes to say so (up to four more attempts; none of 14 rejected examples was noticeably slower).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8665,
+      "title": "A guide chapter that puts client and database together: save, mark, call with the saved key, settle, a worker, a webhook with its signature",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 1, 2 and 9. The trial's program is in the scratchpad's trial-10/src. Says too what one request at a time means once a handler makes a call, and an API that calls back before it answers.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8666,
+      "title": "A law for a program that calls another service between two transactions: whatever the API answers, each write keeps the rule",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 3 (faults/06). First see what examples/accept/sql-keeps.sw does with 'a call to another service in the gap'. Like Sql.StepsWithClock, under Client.answeredBy.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8667,
+      "title": "Two errors that blame the wrong thing: a record type that isn't imported (E-NOT-A-RECORD with a type from further down), and 'Taking already has after', a name nobody declared",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8668,
+      "title": "Sql.transaction in a worker, which has no caller to refuse: it needs Throw ApiError today",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 4 (faults/03).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8669,
+      "title": "@[sql.names \"snake_case\"], as json.names has it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8670,
+      "title": "The split-transaction hint advises one transaction when there is a call between the two: say 'or check again in the second'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 10. Small things there too: import Std (arithmetic) doesn't say it is a keyword; Failed in two enumerations is ambiguous when only one is imported by name; List has no distinct; no Http.Status.paymentRequired.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
