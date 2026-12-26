@@ -1,5 +1,5 @@
 {
-  "next": 8649,
+  "next": 8653,
   "tickets": [
     {
       "id": 47,
@@ -89184,6 +89184,70 @@
       ],
       "epic": "microservice",
       "body": "SW-8624's lane read that tools/fmt refuses it, not run. Pin that it is refused, not printed differently. Taking it into a slice is Matt's (D3688).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8649,
+      "title": "What the first newcomer's trial of the HTTP client found in the library: our own mistakes told as the other side's outage, and names never noticed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, items 1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 17. A call that can't be made (a bad header value or token, https) is NotSent, and an answer over the limit is NoAnswer; a misspelt optional field is never noticed; a missing field's name is hidden; linkedPages takes only a bare list; Http.Test.serve refuses a service that reads the clock; a header on a refusal; a path with no holes; the bad address message recommends https; no limit for all pages together; the guide.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8650,
+      "title": "stitchwort audit says nothing about main in a project, and doesn't say that it doesn't",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 4. crates/cli/src/main.rs calls trust_of_file only in the branch for files.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8651,
+      "title": "Messages for a newcomer to the HTTP client: Client not imported gives no hint, and a call with no handler doesn't name Client.overNet",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, items 6 and 9. The import hint asks whether the name is directly under Std (is_std_root); Client is Std.Http.Client. main can't have Http.Client, so 'add it to the function's type' misleads there; handlers in the wrong order don't say which goes outside.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8652,
+      "title": "Net.connect written in a route's handler does reach the network, though the guide and Http.serve's doc say it doesn't",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 17 (faults/connect-in-route.sw). First find out which was meant: SW-8649's lane mends the words only.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
