@@ -1,5 +1,5 @@
 {
-  "next": 8564,
+  "next": 8566,
   "tickets": [
     {
       "id": 47,
@@ -87520,7 +87520,7 @@
     {
       "id": 8554,
       "title": "A repeated query parameter is dropped in silence (?state=sent&state=draft): read all, or refuse",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87536,7 +87536,7 @@
     {
       "id": 8555,
       "title": "An exact decimal type: Decimal 3 for a numeric(12,3) column and for JSON, with rounding that is named",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87544,7 +87544,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.",
+      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.\n\nDesign note docs/proposals/exact-decimals.md (lane/SW-8555 8a7446e2ca), in batch-71: Decimal 3 to compute with, Numeric 12 3 (at most 12 digits) for columns and JSON, rounding named at each call, stages 1 to 3. Waits for Matt: D4238 (the two types), D4239 (a JSON number up to 15 digits). The bare literal is asked when stage 3 is near. Model result: Fable, worked, 9 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87568,7 +87568,7 @@
     {
       "id": 8557,
       "title": "A response that isn't JSON (Http.okText with a content type), and a CSV row writer",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87584,7 +87584,7 @@
     {
       "id": 8558,
       "title": "A log line for each request: in the library, or ten lines in chapter 12",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87673,6 +87673,38 @@
       ],
       "epic": "microservice",
       "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8564,
+      "title": "Json.Number.toText writes a number with an exponent as 1250e-3: write 1.25 (Json.Number.plain makes it)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/exact-decimals.md, section 3; seen by the eighth trial's client. Very large or small exponents keep a short form.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8565,
+      "title": "E-AUTO-FALSE prints the raw condition, (12.505 * (Nat.pow 10 2).toRat).isInteger is false: a library function's condition could carry words of its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8555; also Date.of 2026 2 30.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
