@@ -1,5 +1,5 @@
 {
-  "next": 8563,
+  "next": 8564,
   "tickets": [
     {
       "id": 47,
@@ -87168,7 +87168,7 @@
     {
       "id": 8532,
       "title": "The cache tests' fresh index is itself a replay between workers: assert_index_unchanged should make it with --jobs 1",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87176,7 +87176,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8523 (Overmind). crates/cli/tests/server/check_cache.rs: with several jobs a --no-cache check replays entries between its workers, so a difference between checking and replaying can't be seen. --jobs 1 for the fresh run makes the test slower; perhaps only for the small example projects.",
+      "body": "From SW-8523 (Overmind). crates/cli/tests/server/check_cache.rs: with several jobs a --no-cache check replays entries between its workers, so a difference between checking and replaying can't be seen. --jobs 1 for the fresh run makes the test slower; perhaps only for the small example projects.\n\nDone on lane/SW-8540 (93e7bed21d), in batch-71: every fresh run has --jobs 1 (2.9 s against 3.1 s on a small project; the whole-AoC run, in the all tier, will take longer). Model result: Opus, worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87296,7 +87296,7 @@
     {
       "id": 8540,
       "title": "The PostgreSQL comparison should fail when a kind of write or query it generates is never sent or never saved: adds were compared with nothing from 24 to 26 Dec and it stayed green",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87304,7 +87304,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8440. docs/reviews/postgres-conformance/agreement.sw: count, for each kind of generated operation, how many were sent, saved, and refused by each reason, print it, and fail when a kind has none sent or none saved. Look for other kinds in the same state.",
+      "body": "From SW-8440. docs/reviews/postgres-conformance/agreement.sw: count, for each kind of generated operation, how many were sent, saved, and refused by each reason, print it, and fail when a kind has none sent or none saved. Look for other kinds in the same state.\n\nDone on lane/SW-8540 (8669eed028), in batch-71. 119 kinds of query, write and add are counted (made, sent, saved, told something, refused by reason), and the run fails on a kind that was never sent, saved or told anything. 17, 18 and 25 kinds were starved on seeds 1 to 3 before; none is now. It brought out two differences, both about which refusal is reported: insert then add mended in the model (thenAdd refuses early, as then does), the other has its own ticket. race.sw counts too. Model result: Opus, worked, 32 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87312,7 +87312,7 @@
     {
       "id": 8541,
       "title": "The hint for a map key with no Json.Key suggests Json.Key.of, which loses the shape: suggest Json.Key.via",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87320,7 +87320,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8508. crates/elab/src/marks.rs, KeyForm make; changes the json-mark-map-key snapshot.",
+      "body": "From SW-8508. crates/elab/src/marks.rs, KeyForm make; changes the json-mark-map-key snapshot.\n\nDone on lane/SW-8540 (2833c1d70b), in batch-71. Model result: Opus, worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87657,6 +87657,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8544: rewrite Effect.passes (…) cases in place.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8563,
+      "title": "An add, then a taken insert, then one whose value can't be held: the library says CantHold once it knows the number, the model says Taken",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
