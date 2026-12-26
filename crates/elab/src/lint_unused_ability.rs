@@ -13,7 +13,8 @@
 //! there may perform any of the row's abilities. `Partial` is a mode, not an
 //! ability, and is never named. A row that ends in a variable, `main`, an
 //! instance and an interface's method are left alone (docs/syntax.md,
-//! "Lints").
+//! "Lints"), and so is a function whose whole body runs a computation it was
+//! given ([`only_runs_a_parameter`]): what it is for is the wider row.
 
 use stitchwort_core::Value;
 use stitchwort_core::value::force;
@@ -22,7 +23,7 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Expr;
 
 use crate::check::Ctx;
-use crate::lint::{Site, UNUSED_ABILITY};
+use crate::lint::{Site, UNUSED_ABILITY, strip_brackets};
 use crate::{Elaborator, Global};
 
 impl Elaborator {
@@ -63,6 +64,9 @@ impl Elaborator {
         // What went into a lambda's row inside it, with the same abilities,
         // runs only where the lambda is called (depth 1 and deeper).
         let performed = self.lint_performed(&own, 0);
+        if !performed.is_empty() && only_runs_a_parameter(ty, bodies) {
+            return Vec::new();
+        }
         let mut found = Vec::new();
         for ability in &row.abilities {
             let Some(index) = self.ability_index(ability) else {
@@ -114,6 +118,42 @@ fn result_row_of(ty: &Expr) -> Option<&stitchwort_syntax::ast::Row> {
             _ => return None,
         }
     }
+}
+
+/// Whether each of `bodies`, of a definition with signature `ty`, is one of
+/// its parameters, alone or called on no more than others of them and `()`:
+/// `c ()`, `step state n`. So a law's two sides are given one row
+/// (`Effect.passesInto`).
+fn only_runs_a_parameter(ty: &Expr, bodies: &[&Expr]) -> bool {
+    let mut params = Vec::new();
+    let mut ty = ty;
+    loop {
+        match ty {
+            Expr::Pi { name, cod, .. } => {
+                params.push(name.text.as_str());
+                ty = cod;
+            }
+            Expr::Arrow(_, cod) | Expr::Bracketed(cod, _) => ty = cod,
+            _ => break,
+        }
+    }
+    bodies.iter().all(|body| {
+        let mut own = params.clone();
+        let mut at = strip_brackets(body);
+        while let Expr::Lam(names, inner, _) = at {
+            own.extend(names.iter().map(|n| n.text.as_str()));
+            at = strip_brackets(inner);
+        }
+        while let Expr::App(f, arg) = at {
+            match strip_brackets(arg) {
+                Expr::Unit(_) => {}
+                Expr::Var(name) if own.contains(&name.text.as_str()) => {}
+                _ => return false,
+            }
+            at = strip_brackets(f);
+        }
+        matches!(at, Expr::Var(name) if params.contains(&name.text.as_str()))
+    })
 }
 
 /// The name an ability is written with, for messages: `State Nat` is `State`.

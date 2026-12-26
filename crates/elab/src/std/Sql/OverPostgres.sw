@@ -379,7 +379,8 @@ type Sql.Door (tell: Type) = {
   told: List Text,
   tell: tell,
   statementWithin: Duration, -- zero sets no limit
-  declared: List (Text, Text) := [] -- the rules of the program's tables, each a table and a name
+  declared: List (Text, Text) := [], -- the rules of the program's tables, each a table and a name
+  spelled: List (Text, Text, List Text) := [] -- the words of their columns' types: a table, a column, its words
 }
 
 --| What a new connection is asked about how it is set.
@@ -471,7 +472,10 @@ def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgr
               let _ := asked.close
               Err why
             | None =>
-              match Sql.verify asked door.schema (accepted := door.accepted) (declared := door.declared) with
+              match Sql.verify asked door.schema
+                (accepted := door.accepted)
+                (declared := door.declared)
+                (spelled := door.spelled) with
                 | (Err why, after) =>
                   let _ := after.close
                   Err "the database can't be compared with the schema: ${why}"
@@ -736,7 +740,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let declared := tables.flatMap (table => table.checks.map (check => (table.name, check)))
-  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin, declared }
+  let spelled := tables.flatMap (table => table.spelled.map ((column, words) => (table.name, column, words)))
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin, declared, spelled }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then ()

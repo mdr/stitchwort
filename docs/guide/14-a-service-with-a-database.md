@@ -276,11 +276,99 @@ It goes where the others do: `.where .name (longerThan 5)`. Put a value in a `Ho
 
 Text needs `byCodePoint` because databases differ in how they sort it. This order puts capitals before small letters. It also compares, in a `.whereThat`: `(Sql.byCodePoint .owner).atLeast "m"`.
 
-After an order, `.limit 10` keeps the first ten rows. End the order with the key, or two bicycles of one name may come either way round.
+After an order, `.limit 10` keeps the first ten rows. End the order with the key, or two bicycles of one name may come either way round. For the ten after those, see [A page at a time](#a-page-at-a-time).
 
 **Rows with no match.** `.whereNone others link` keeps the rows that no row of `others` goes with: it is `where not exists`. `.whereAny others link` keeps the rows that some row of `others` goes with, each once: `where exists`. `others` is a query too, so it can have a `.where` of its own.
 
 Which rows go together is the link's to say. `Shop.chargeOf.fromTarget` goes from a job to its charges, and `Shop.chargeOf.toTarget` from a charge to its job.
+
+## A page at a time
+
+A list that grows needs pages, and usually filters that a request may leave out. This is `GET /jobs?owner=ada&since=2026-12-01`, in [examples/workshop-pages.sw](examples/workshop-pages.sw), where a job also has the moment it was `booked` in:
+
+<!-- snippet: workshop-pages.sw#query -->
+```stitchwort
+--| What a request may ask for. Each part may be left out.
+type Ask = { owner: Option Text, since: Option Date, after: Option Text }
+
+def Paths.jobs: Path Ask :=
+  Path.of (owner since after => { owner, since, after })
+    |> .at "jobs"
+    |> .query .owner (Hole.text "owner")
+    |> .query .since (Hole.date "since")
+    |> .query .after (Hole.text "after")
+    |> .path
+
+--| The jobs asked for, the newest first.
+def Ask.jobs (ask: Ask): Sql.Ordered Shop Job Job :=
+  Jobs.table.all
+    |> .whereGiven .owner Sql.is ask.owner
+    |> .whereGiven .booked Sql.atLeast (ask.since.map (day => Instant.at day 0 0 0))
+    |> .ordered (Sql.descending .booked)
+    |> .thenBy (Sql.descending .id)
+```
+
+`.whereGiven .owner Sql.is ask.owner` is `.where .owner (Sql.is owner)` when the request names an owner, and nothing when it doesn't. For a condition that isn't one field's there is `.whereThatGiven`, which takes a function that makes the condition.
+
+A page starts after the last row of the page before it. That row's place is a *cursor*, a text, and it goes in the link to the next page:
+
+<!-- snippet: workshop-pages.sw#handler -->
+```stitchwort
+@[json]
+type Page = { bikes: List Text, next: Option Text }
+
+def pageSize: Nat := 20
+
+def listed (ask: Ask): {Sql Shop, Fail, Throw ApiError} Response :=
+  let jobs := ask.jobs
+  let Some rest := jobs.afterGiven ask.after
+    else Http.refuse Status.badRequest "bad_after" "after: not a place in this list"
+  let found := (rest.limit (pageSize + 1)).fetch
+  let page := found.take pageSize
+  let next := match page.last with
+    | Some last if found.length > pageSize => Some (Paths.jobs.link { ask | after = Some (jobs.cursor last) })
+    | _ => None
+  Http.ok ({ bikes = page.map .bike, next }: Page)
+```
+
+- `jobs.cursor last` is the place of a row in this order.
+- `jobs.after cursor` is the rows that come after it, in the same order. It answers `None` for a text that isn't one of this order's cursors, which is the caller's mistake, so a 400. `.afterGiven` takes the `Option` as the request has it: with no cursor, every row.
+- One row more than the page is asked for. If it comes, there is a next page.
+
+The order is written once, in `Ask.jobs`, and both the cursor and the condition are made from it. It may have several columns, some up and some down, and columns that may be null. The SQL here is `where ("booked", "id") < ($1, $2)`, and an index on `(booked, id)` takes the database straight to the place, however far down the list it is. For columns that go different ways, or may be null, the condition is longer, and an index on the first column helps less.
+
+End the order with the key. A page that ends between two rows level in the order would lose the second.
+
+<!-- snippet: workshop-pages.sw#tests -->
+```stitchwort
+--| Fifty jobs, two booked in at each moment.
+def shop: Shop := {
+  jobs = (1 ..= 50).map (id =>
+    { id, bike = "bike ${id}", owner = "ada", booked = Instant.at (Date.of 2026 12 1) (id / 2 % 24) 0 0 })
+}
+
+def everything: Ask := { owner = None, since = None, after = None }
+
+test "the pages one after another are the whole list" :=
+  let pages := everything.jobs.pages shop pageSize 50
+  pages.map .length == [20, 20, 10] ∧ pages.concat == everything.jobs.run shop
+
+--| Why the workshop refuses a request, if it does.
+def refused (ask: Ask): {Fail} Option Text :=
+  match (Sql.onModel shop Kept (() => Throw.toResult (() => listed ask))).snd with
+    | Ok _ => None
+    | Err refusal => Some refusal.code
+
+test "a cursor of another order, or one written by hand, is refused" :=
+  let other := Jobs.table.all.orderBy .id |> .cursor { id = 7, bike = "", owner = "", booked = Instant.ofMicros 0 }
+  refused { everything | after = Some other } == Some "bad_after"
+    ∧ refused { everything | after = Some "7" } == Some "bad_after"
+    ∧ refused everything == None
+```
+
+`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Table.pagesAreAll`, for a list whose order ends in the table's key. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) says it in one line of a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
+
+A cursor isn't secret: its holder can read the values in it, and can write another. It only says where to start, so it lets nobody see a row that the filters leave out. Keep the filters in the link, as `{ ask | after = … }` does.
 
 ## Writes, and why one is refused
 
@@ -566,6 +654,8 @@ src/Workshop/Service.sw            namespace Workshop.Service, everything else, 
                                    import Workshop.Schema (Schema)
 ```
 
+Give no namespace the name of a table. In a project with a `namespace Jobs`, `Jobs.table` means something in that namespace, and declaring it anywhere else is an error (`E-FOREIGN-NAMESPACE`). `Workshop.Jobs` is no trouble.
+
 A program is then run by its full name, from the project's folder:
 
 ```sh
@@ -671,6 +761,10 @@ def waiting: Sql.Ordered Shop Job Job :=
 --| How many jobs were taken on each day. A day is UTC's.
 def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
   Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
+
+--| How many jobs were taken on in each month, a month being its first day.
+def takenPerMonth: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
+  Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.monthOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 ```
 
 `Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL.
@@ -678,6 +772,8 @@ def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Opti
 In an order a null comes last going up and first going down. So the newest by `Sql.descending .taken` is a job with no date, if there is one. Leave those out first, with `.where .taken Sql.notNull`.
 
 `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone. For a day somewhere else, ask from its first moment up to the next day's: `.where .taken (Sql.atLeast (Some midnight)) |> .where .taken (Sql.lessThan (Some nextMidnight))`.
+
+`Sql.monthOf` and `Sql.yearOf` are the month and the year, of a moment or of a column of days. Each is a `Date`, the first day of the month or the year, so 24 December 2026 is in the month `2026-12-01`. Its `.month` and `.year` are the numbers. A month with no jobs has no row.
 
 A unique column is there for its clash:
 
@@ -807,7 +903,7 @@ The program runs the rule itself, before it writes. For a `set` it first reads t
 
 If the check is in the migration already, you needn't write the line yourself. Where a check compares columns with each other, or with a number or a text, the schema file has the line as a comment, with the constraint's name: `bookings: |> .withCheck "ends_after_start" (row => row.starts < row.ends)`. Copy it to the table. For a check that lists words it suggests a `Spelling` ([A column of a few words](#a-column-of-a-few-words)), and for any other check nothing.
 
-Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares. But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
+Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares (but for one that lists the words of a column's type). But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
 
@@ -1032,6 +1128,8 @@ test "jobs taken on each day, a second before midnight being the day before" :=
   takenPerDay.run shop
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
+test "jobs taken on each month" := takenPerMonth.run shop == [{ key = Some (Date.of 2026 12 1), total = 3 }]
+
 test "mechanics with nothing to do, and those who have had an owner's job" :=
   let reopened := (Jobs.table.set [Sql.to .done False] .id (Sql.is 2)).leaves shop
   free.run reopened |> .map .name == ["sam"]
@@ -1076,7 +1174,7 @@ def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
 
 Why the transaction? Take it off, and the program still compiles. But say that only the trike is waiting, and two mechanics ask at the same moment, of two copies of the service. Both requests read that it is waiting, both write, and both are answered with the trike. The job belongs to whoever wrote last, and the other mechanic doesn't know. With the transaction, one gets the job and the other a 404.
 
-An ordinary test doesn't show this, since on the model one request is answered at a time. But `stitchwort check` warns, `L-SPLIT-TRANSACTION`: "`takenNext` changes the database because of what it read there, and somebody else may change it in between". It looks through helper functions too. It doesn't see every such write, and `stitchwort explain L-SPLIT-TRANSACTION` lists what it misses.
+An ordinary test doesn't show this, since on the model one request is answered at a time. But `stitchwort check` warns, `L-SPLIT-TRANSACTION`: "`takenNext` changes the database because of what it read there, and somebody else may change it in between". It looks through helper functions too. For a handler that only another namespace runs, the warning is where it is run with no transaction round it. It doesn't see every such write, and `stitchwort explain L-SPLIT-TRANSACTION` lists what it misses.
 
 Some such writes are right, because a constraint refuses the bad ones, say. Then `@[allow "split-transaction"] -- why` above the handler silences it.
 
@@ -1350,8 +1448,7 @@ def served (requests: List Request): (Shop, List Response) :=
   Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
 
 def carrying (token: Text) (request: Request): {Fail} Request :=
-  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
-  { request | headers = request.headers.with header }
+  Http.Test.withHeader request "authorization" "Bearer ${token}"
 
 test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
   let ask := Http.Test.get "/jobs/1"

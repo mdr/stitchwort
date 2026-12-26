@@ -42,8 +42,9 @@
 //! nearly every arm leaves: it is counted, and given again. So are:
 //! - the steps it took ([`steps`]): what a `rewrite`'s second try, or a
 //!   tactic's further one, may take grows with what was done before it;
-//! - the steps its `cases` took to split what a program tests whole, and to go
-//!   past calls sealed here, of each of which an attempt at a body has only so many ([`WHOLE_STEPS`]);
+//! - the steps its `cases` took to split what a program tests whole, to go past
+//!   calls sealed here, and to split cases too large to write out, of each of
+//!   which an attempt at a body has only so many ([`WHOLE_STEPS`]);
 //! - the second tries of the `rewrite`s in it, which it shares with those
 //!   around it (`rewrite::Places`);
 //! - the notes of its tactics that had more to try, which decide whether the
@@ -111,16 +112,25 @@ pub(crate) struct KnownArms {
     /// attempt inside it gives them back when it is undone, or a tactic that
     /// tries one `cases` after another would never run out of them.
     whole: Cell<u64>,
-    /// The same of the tries that go past calls sealed here, which have as
-    /// many for themselves; while one is made, those of the others
+    /// The same of the tries of each [`Pool`], which have as many for
+    /// themselves; while one is made, those of the others
     /// ([`KnownArms::change_pools`]).
-    resting: Cell<u64>,
+    resting: [Cell<u64>; 2],
+}
+
+/// The tries of `cases` that have [`WHOLE_STEPS`] of their own.
+#[derive(Clone, Copy)]
+pub(crate) enum Pool {
+    /// Those that go past calls sealed here.
+    PastSeals,
+    /// Those that split a case too large to write out in full.
+    Large,
 }
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one
 /// attempt at a body: two that run out. The declaration's own limits don't
-/// count them. The tries that go past calls sealed here have as many again.
+/// count them. The tries of each [`Pool`] have as many again.
 pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
 
 /// The evaluation steps taken so far, without those of [`uncounted`].
@@ -174,11 +184,11 @@ struct FailedArm {
     /// How many second tries the `rewrite`s in it had left, and used.
     second_tries: usize,
     second_tries_used: usize,
-    /// The steps it took ([`steps`]), and those of [`WHOLE_STEPS`], of both
-    /// kinds.
+    /// The steps it took ([`steps`]), and those of [`WHOLE_STEPS`], of every
+    /// kind.
     steps: u64,
     whole: u64,
-    resting: u64,
+    resting: [u64; 2],
     question: Question,
     around: Around,
     waiting: Vec<WaitingAuto>,
@@ -212,14 +222,19 @@ impl KnownArms {
     pub(crate) fn clear(&self) {
         self.failed.borrow_mut().clear();
         self.whole.set(0);
-        self.resting.set(0);
+        self.resting.iter().for_each(|resting| resting.set(0));
     }
 
-    /// Before and after the tries of a `cases` that go past calls sealed
-    /// here: what they take is not taken from the other tries, which may be
-    /// what proves a later goal.
-    pub(crate) fn change_pools(&self) {
-        self.whole.swap(&self.resting);
+    /// Before and after the tries of a `cases` that are `pool`'s: what they
+    /// take is not taken from the other tries, which may be what proves a
+    /// later goal.
+    pub(crate) fn change_pools(&self, pool: Pool) {
+        self.whole.swap(&self.resting[pool as usize]);
+    }
+
+    /// What was taken of each [`Pool`].
+    fn resting(&self) -> [u64; 2] {
+        self.resting.each_ref().map(Cell::get)
     }
 
     /// What is left of [`WHOLE_STEPS`].
@@ -283,7 +298,7 @@ pub(crate) struct Began {
     trail: usize,
     steps: u64,
     whole: u64,
-    resting: u64,
+    resting: [u64; 2],
     kept: u64,
     builds: usize,
     /// Whether a check, a row or a helper from outside the arm waited, and
@@ -303,7 +318,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         trail: mark.trail(),
         steps: steps(cx.e),
         whole: cx.e.decl.known_arms.whole.get(),
-        resting: cx.e.decl.known_arms.resting.get(),
+        resting: cx.e.decl.known_arms.resting(),
         kept: crate::unfold_path::kept(),
         builds: cx.e.decl.builds.borrow().made.len(),
         waits: something_waits(cx),
@@ -359,7 +374,9 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     arms.take_whole(arm.whole);
-    (arms.resting).set(arms.resting.get().saturating_add(arm.resting));
+    for (resting, took) in arms.resting.iter().zip(arm.resting) {
+        resting.set(resting.get().saturating_add(took));
+    }
     crate::metrics::collect("arm: known to fail");
     crate::retries::note_arm("known to fail", at.1);
     Some(arm.error.clone())
@@ -419,7 +436,10 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
             .saturating_sub(cx.e.decl.rewrite_places.borrow().second_tries_left()),
         steps,
         whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
-        resting: (cx.e.decl.known_arms.resting.get()).saturating_sub(began.resting),
+        resting: {
+            let now = cx.e.decl.known_arms.resting();
+            [0, 1].map(|pool| now[pool].saturating_sub(began.resting[pool]))
+        },
         question,
         around,
         waiting,
@@ -859,11 +879,24 @@ mod tests {
     fn tries_past_sealed_calls_leave_the_whole_tries_their_steps() {
         let arms = KnownArms::default();
         arms.take_whole(5);
-        arms.change_pools();
+        arms.change_pools(Pool::PastSeals);
         assert_eq!(arms.whole_left(), WHOLE_STEPS);
         arms.take_whole(u64::MAX);
         assert_eq!(arms.whole_left(), 0);
-        arms.change_pools();
+        arms.change_pools(Pool::PastSeals);
         assert_eq!(arms.whole_left(), WHOLE_STEPS - 5);
+    }
+
+    /// SW-8535: nor do those that split a case too large to write out, from
+    /// either of the others.
+    #[test]
+    fn tries_of_large_cases_leave_the_others_their_steps() {
+        let arms = KnownArms::default();
+        arms.change_pools(Pool::Large);
+        arms.take_whole(u64::MAX);
+        arms.change_pools(Pool::Large);
+        assert_eq!(arms.whole_left(), WHOLE_STEPS);
+        arms.change_pools(Pool::PastSeals);
+        assert_eq!(arms.whole_left(), WHOLE_STEPS);
     }
 }

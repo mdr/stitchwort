@@ -284,8 +284,8 @@ test "Sql: a text settles a tie by code point" :=
 --|   Sql.descendingFirst shown other .changed .sinceEpoch (_ => byComputing) (before other inTable sameTeam)
 --|
 --| says `other.changed.sinceEpoch ≤ shown.changed.sinceEpoch`.
-theorem Sql.descendingFirst ∀ [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)] (first other: row)
-    (of: FieldOf row a) (number: a → Int)
+theorem Sql.descendingFirst ∀ [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)]
+    (first other: row) (of: FieldOf row a) (number: a → Int)
     (ranks: ∀ (value: a) => ranked.rank value = (0, [number value]))
     (before: Sql.Order.Before _ [Sql.descending of, ..rest] first other):
     number (of.get other) ≤ number (of.get first) :=
@@ -298,8 +298,8 @@ theorem Sql.descendingFirst ∀ [auto ranked: Sql.Ranked a] [rest: List (Sql.Ord
 
 --| What an order going up says of the row it puts first: no other row's
 --| value is less. See [`Sql.descendingFirst`].
-theorem Sql.ascendingFirst ∀ [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)] (first other: row)
-    (of: FieldOf row a) (number: a → Int)
+theorem Sql.ascendingFirst ∀ [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)]
+    (first other: row) (of: FieldOf row a) (number: a → Int)
     (ranks: ∀ (value: a) => ranked.rank value = (0, [number value]))
     (before: Sql.Order.Before _ [Sql.ascending of, ..rest] first other):
     number (of.get first) ≤ number (of.get other) :=

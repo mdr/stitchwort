@@ -332,6 +332,29 @@ theorem Date.civilOf ∀ (year: Int) (month day: Nat) (real: Date.isDay year mon
 theorem Date.civilIsDay ∀ (date: Date): Date.isDay date.year date.month date.day :=
   (Date.March.ofCivilCivil (Date.March.ofDays date.days) (Date.March.toDaysOfDays date.days).right).right
 
+--| The first of a date's month has its year and month, and is the 1st.
+theorem Date.civilFirstOfMonth ∀ (date: Date): date.firstOfMonth.civil = (date.year, date.month, 1) :=
+  let day :=
+    Bool.andIntro byComputing (Nat.leTrans _ _ _ (Bool.andLeft date.civilIsDay) (Bool.andRight date.civilIsDay))
+  Date.civilOf date.year date.month 1 day
+
+--| The first of a date's year has its year, and is 1 January.
+theorem Date.civilFirstOfYear ∀ (date: Date): date.firstOfYear.civil = (date.year, 1, 1) :=
+  Date.civilOf date.year 1 1 byComputing
+
+--| Two dates have one first of the month exactly when they are of one month
+--| of one year.
+theorem Date.sameFirstOfMonth ∀ (date other: Date):
+    date.firstOfMonth = other.firstOfMonth ↔ date.year = other.year ∧ date.month = other.month :=
+  {
+    forward = same =>
+      let civil: (date.year, date.month, 1) = (other.year, other.month, 1) :=
+        Eq.trans date.civilFirstOfMonth.flipped (Eq.trans (Eq.cong (.civil) same) other.civilFirstOfMonth)
+      Both (Eq.cong (.fst) civil) (Eq.cong (.snd.fst) civil),
+    backward = (year, month) =>
+      Eq.cong2 (year month => ({ days = (Date.March.ofCivil year month 1).toDays }: Date)) year month
+  }
+
 --| Adding the days until another date gives that date.
 theorem Date.addDaysUntil ∀ (date later: Date): date.addDays (date.daysUntil later) = later :=
   Eq.cong (days => ({ days }: Date)) (Int.addSubCancel date.days later.days)

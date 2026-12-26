@@ -1,0 +1,14 @@
+import Std (Http, Json, List, Nat, Option, Text)
+import Std.Http (Hole, Path, Route)
+import Std.Http.Method (Get, Post)
+
+@[json]
+type New = { name: Text, reference: Option Text }
+
+def respond (request: Http.Request): {Std.Fail, Std.Throw Http.ApiError} Http.Response := Http.Routes.respond
+  [Route.on Post (Path.from "things" |> .body New) (new => Http.ok (new.reference.getOr "no reference"))]
+  request
+
+test "a misspelt field is refused" :=
+  let answer := Http.outcome respond (Http.Test.postText "/things" "{\"name\":\"a\",\"refrence\":\"PO 7\"}")
+  answer.response.status.code == 400

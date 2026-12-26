@@ -138,6 +138,10 @@ def waiting: Sql.Ordered Shop Job Job :=
 --| How many jobs were taken on each day. A day is UTC's.
 def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
   Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
+
+--| How many jobs were taken on in each month, a month being its first day.
+def takenPerMonth: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
+  Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.monthOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 -- end waiting
 
 def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .mechanic (Some mechanic)
@@ -273,6 +277,8 @@ test "a job nobody has taken on is waiting, and in no line of the join" :=
 test "jobs taken on each day, a second before midnight being the day before" :=
   takenPerDay.run shop
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
+
+test "jobs taken on each month" := takenPerMonth.run shop == [{ key = Some (Date.of 2026 12 1), total = 3 }]
 
 test "mechanics with nothing to do, and those who have had an owner's job" :=
   let reopened := (Jobs.table.set [Sql.to .done False] .id (Sql.is 2)).leaves shop

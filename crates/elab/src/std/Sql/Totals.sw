@@ -1,4 +1,4 @@
-import Sql.Piece (Raw, Hole)
+import Sql.Piece (Raw)
 import Sql.Value (Whole)
 import Sql.Wrong (NoColumn, Extra)
 
@@ -268,7 +268,7 @@ def Sql.Total.only (total: Sql.Total row a) (table: Text) (naming: Text → Text
 --| The total over all the rows: one answer, always, also when there are
 --| no rows. A record of several ([`Sql.Totals`]) is one statement too.
 def Sql.From.total (from: Sql.From db row) (total: Sql.Total row a): Sql.One db a := {
-  pieces = Sql.selectPieces ((total.columns from.naming).map .said) from.source,
+  pieces = Sql.selectPieces ((total.columns from.naming).map .said) from.tail,
   value = total.of ∘ from.rows,
   read = total.only from.name from.naming
 }
@@ -338,7 +338,7 @@ def Sql.From.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.F
     name = from.name,
     keys = [key.keyColumn from.naming],
     totals = total.columns from.naming,
-    source = from.source,
+    source = from.tail,
     bounds = [],
     rows = state =>
       (Sql.Members.of key.column.get (from.rows state)).map (group =>
@@ -464,7 +464,7 @@ def Sql.From.groupByAll [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [aut
     name = from.name,
     keys = all.columns from.naming,
     totals = total.columns from.naming,
-    source = from.source,
+    source = from.tail,
     bounds = [],
     rows = state =>
       (Sql.Members.of all.shape.again (from.rows state)).map (group =>
@@ -598,15 +598,21 @@ def Sql.Groups.fields (groups: Sql.Groups db k t): List (Text, Sql.KeyColumn) :=
     (groups.keys ++ groups.totals.map (total => { text = total.said, answered = total.said, name = total.said }))
 
 --| The groups as a query of their own, whose columns are called what the
---| fields of [`Sql.Group`] are, and the conditions on them. In it `"total"`
---| is the group's total, and no column of the rows that were grouped can be
---| named, which one called `total` would be otherwise.
-def Sql.Groups.nested (groups: Sql.Groups db k t): List Sql.Piece :=
+--| fields of [`Sql.Group`] are. In it `"total"` is the group's total, and no
+--| column of the rows that were grouped can be named, which one called
+--| `total` would be otherwise.
+def Sql.Groups.inner (groups: Sql.Groups db k t): List Sql.Piece :=
   let columns := groups.fields.map ((name, column) => "${column.text} as ${Sql.name name}")
-  let all := [Raw "(", ..Sql.selectPieces columns groups.tail] ++ [Raw ") as \"groups\""]
-  match groups.bounds with
-    | [] => all
-    | several => all ++ [Raw " where (", ..Sql.Piece.join several ") and ("] ++ [Raw ")"]
+  [Raw "(", ..Sql.selectPieces columns groups.tail] ++ [Raw ") as \"groups\""]
+
+--| The conditions on the groups, as one condition on [`Sql.Groups.inner`],
+--| or none.
+def Sql.Groups.bounded (groups: Sql.Groups db k t): List (List Sql.Piece) := match groups.bounds with
+  | [] => []
+  | several => [[Raw "(", ..Sql.Piece.join several ") and ("] ++ [Raw ")"]]
+
+--| The groups as a query of their own, and the conditions on them.
+def Sql.Groups.nested (groups: Sql.Groups db k t): List Sql.Piece := groups.inner ++ Sql.wherePieces groups.bounded
 
 --| The cells of a group under the names its `read` knows, where they have
 --| the names [`Sql.Groups.nested`] gave them.
@@ -649,14 +655,16 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
   {
     name = groups.name,
     columns = groups.fields.map (field => Sql.name field.fst),
-    source = groups.nested,
+    source = groups.inner,
     rows = groups.rows,
     by = [order.said groups.naming],
     rank = group => [order.rank group],
     count = None,
     shown = group => group,
     read = cells => groups.read (Sql.Groups.renamed groups.fields cells),
-    naming = groups.naming
+    naming = groups.naming,
+    conditions = groups.bounded,
+    onwards = [order.onward]
   }
 
 test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=

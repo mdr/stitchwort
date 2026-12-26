@@ -88,6 +88,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| and `whereNone` along a link, chosen columns (`Sql.Choice`), and
 --| order with a limit (`Sql.Ordered`, from `orderBy`). `Sql/Totals.sw`:
 --| counts, sums, least and greatest, overall and for each group.
+--| `Sql/Paging.sw`: the rows after a place in an order, a page at a time.
 --| `Sql/Schema.sw`: a table compared with the database's schema.
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
@@ -96,7 +97,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| case) and `Sql.isIn`, with their laws.
 --| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
---| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
+--| `Sql/MadeLaws.sw`, `Sql/ExistingLaws.sw`, `Sql/PagingLaws.sw` (the
+--| pages are the list) and `Sql/PagingKeys.sw` (an order that ends in the
+--| table's key leaves no two rows level): the theorems. What a
 --| comparison keeps is said by a law named for it and the column's type:
 --| `Sql.lessThanHoldsInstant`, and `Sql.notLessThanHoldsInstant` of its
 --| opposite.
@@ -1432,6 +1435,25 @@ def Sql.Query.whereIs [auto stored: Sql.Stored a] [auto eq: DecEq a] (query: Sql
     Sql.Query db row :=
   query.where of (Sql.is x)
 
+--| The rows whose field passes a test of a value, where there is a value:
+--| `.whereGiven .day Sql.atLeast from`, `from` being an `Option Date`. With
+--| `None` it is the query as it was, so a filter that a request may leave
+--| out needs no `match`. (To ask for the rows with a null, that is
+--| `.where .due Sql.isNull`.)
+def Sql.Query.whereGiven (query: Sql.Query db row) (of: FieldOf row a) (check: b → Sql.Test a) (value: Option b):
+    Sql.Query db row :=
+  match value with
+    | None => query
+    | Some value => query.where of (check value)
+
+--| The rows a condition made from a value is true of, where there is a
+--| value: [`Sql.Query.whereGiven`] for a condition on more than one field.
+def Sql.Query.whereThatGiven (query: Sql.Query db row) (condition: b → Sql.Condition row) (value: Option b):
+    Sql.Query db row :=
+  match value with
+    | None => query
+    | Some value => query.whereThat (condition value)
+
 --| The answers a database may give: the query's rows in any order.
 def Sql.Query.Allows (query: Sql.Query db row) (state: db) (answer: List row): Prop :=
   List.Perm answer (query.rows state)
@@ -2099,6 +2121,17 @@ def Sql.Example.table: Sql.Table (List Sql.Example.Pair) Sql.Example.Pair := {
   put = state new => new,
   stored = state new => byComputing
 }
+
+test "Sql: a filter with no value is no filter" :=
+  let all := Sql.Example.table.all
+  let from := (least: Option Nat) => all.whereGiven Sql.Example.a Sql.atLeast least
+  let either := (value: Option Nat) =>
+    all.whereThatGiven (n => ((Sql.is n).on Sql.Example.a).or ((Sql.is (Some n)).on Sql.Example.b)) value
+  (from None).statement == all.statement
+    ∧ (from (Some 2)).statement == (all.where Sql.Example.a (Sql.atLeast 2)).statement
+    ∧ (from (Some 2)).run [{ a = 1, b = None }, { a = 2, b = None }] |> .map .a == [2]
+    ∧ (either None).statement == all.statement
+    ∧ (either (Some 1)).run [{ a = 1, b = None }, { a = 2, b = Some 1 }, { a = 3, b = None }] |> .map .a == [1, 2]
 
 test "Sql: a name is quoted, and a quote in it doubled" :=
   Sql.name "owner" == "\"owner\"" ∧ Sql.name "a\"; drop table x; --" == "\"a\"\"; drop table x; --\""

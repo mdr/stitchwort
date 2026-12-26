@@ -1,0 +1,25 @@
+#!/bin/sh
+# 40 drafts sent and paid through two copies of the service at once
+cd /private/tmp/claude-550/s/318779087158/scratchpad/trial-8
+rm -rf logs/load; mkdir -p logs/load
+for i in $(seq 1 40); do
+  id=$(./c POST /invoices '{"customer":2}' | cut -d' ' -f1)
+  ./c PUT "/invoices/$id/lines" '[{"description":"x","quantity":1,"price":100,"vat":"zero"}]' > /dev/null
+  echo $id
+done > logs/load/ids
+pids=""
+for i in $(cat logs/load/ids); do
+  PORT=55991 ./c POST /invoices/$i/send > logs/load/send-$i-a & pids="$pids $!"
+  PORT=55992 ./c POST /invoices/$i/send > logs/load/send-$i-b & pids="$pids $!"
+done
+wait $pids; pids=""
+for i in $(cat logs/load/ids); do
+  # 60 + 60 of 100 under two references, and the first of them sent to both copies
+  PORT=55991 ./c POST /invoices/$i/payments "{\"reference\":\"p$i\",\"amount\":60,\"day\":\"2026-12-26\"}" > logs/load/pay-$i-a & pids="$pids $!"
+  PORT=55992 ./c POST /invoices/$i/payments "{\"reference\":\"p$i\",\"amount\":60,\"day\":\"2026-12-26\"}" > logs/load/pay-$i-b & pids="$pids $!"
+  PORT=55992 ./c POST /invoices/$i/payments "{\"reference\":\"q$i\",\"amount\":60,\"day\":\"2026-12-26\"}" > logs/load/pay-$i-c & pids="$pids $!"
+done
+wait $pids
+echo sends; cat logs/load/send-* | grep -o '\[...\]' | sort | uniq -c
+echo payments; cat logs/load/pay-* | grep -o '\[...\]' | sort | uniq -c
+echo unlike; for i in $(cat logs/load/ids); do cmp -s logs/load/pay-$i-a logs/load/pay-$i-b || echo $i $(cat logs/load/pay-$i-a) / $(cat logs/load/pay-$i-b); done
