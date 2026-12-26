@@ -1,5 +1,5 @@
 {
-  "next": 8567,
+  "next": 8571,
   "tickets": [
     {
       "id": 47,
@@ -86941,7 +86941,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8468.",
+      "body": "From SW-8468.\n\nDone with SW-8535 (62a5a6c4dd): a match whose check runs out of steps is made once more with such calls left as written.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -87224,7 +87224,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).",
+      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).\n\nDone on lane/SW-8535 (62a5a6c4dd), read and accepted; being merged with SW-8517's restructured frames by the lane itself, for batch 72. rule => cases then Sql.Steps.transaction cases proves that a handler behind signedIn only reads (12 lines by hand before). cases made its decision on the goal with the hash computed in full; a last try now splits such a case computed except for the calls that can't hold what is split. No library hash moved. Model result: Opus, worked, 67 min for two tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87520,7 +87520,7 @@
     {
       "id": 8554,
       "title": "A repeated query parameter is dropped in silence (?state=sent&state=draft): read all, or refuse",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87528,7 +87528,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 4. Unknown fields are D4236 / SW-8455. Hole.many for a parameter given several times.",
+      "body": "docs/reviews/eighth-database-trial.md finding 4. Unknown fields are D4236 / SW-8455. Hole.many for a parameter given several times.\n\nDone on lane/SW-8557 (981d11bf36), in batch-72: .queryAll gives a List. With .query the first value still counts and later ones are ignored, and a test holds that; D4236 may change it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87568,7 +87568,7 @@
     {
       "id": 8557,
       "title": "A response that isn't JSON (Http.okText with a content type), and a CSV row writer",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87576,7 +87576,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 7.",
+      "body": "docs/reviews/eighth-database-trial.md finding 7.\n\nDone on lane/SW-8557 (8d0411e517), in batch-72: Http.Response.ofText and Http.okText, Route.answers for the OpenAPI document, and Std.Csv with Csv.text, Csv.read, Csv.notFormula and the proved round trip Csv.readText. Model result: Opus, worked, 25 min for four tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87584,7 +87584,7 @@
     {
       "id": 8558,
       "title": "A log line for each request: in the library, or ten lines in chapter 12",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87592,7 +87592,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 8; Service.logged in the app.",
+      "body": "docs/reviews/eighth-database-trial.md finding 8; Service.logged in the app.\n\nDone on lane/SW-8557 (8f4a3b165f), in batch-72: Http.Outcome.line makes one log line; the program prints it. The query, headers, bodies and a refusal's message are left out.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87680,7 +87680,7 @@
     {
       "id": 8564,
       "title": "Json.Number.toText writes a number with an exponent as 1250e-3: write 1.25 (Json.Number.plain makes it)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87688,7 +87688,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/exact-decimals.md, section 3; seen by the eighth trial's client. Very large or small exponents keep a short form.",
+      "body": "docs/proposals/exact-decimals.md, section 3; seen by the eighth trial's client. Very large or small exponents keep a short form.\n\nDone on lane/SW-8557 (ad12b7762f), in batch-72: numbers with up to 18 decimals are written with a point, 1.250 for 1250e-3, so the round trip law holds unchanged. 1e-19 and 12e2 keep their exponent.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87721,6 +87721,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8567,
+      "title": "cases drops the error when its rewrite past a sealed call fails: a trace line with it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8535: the trace says only 'went past', then 'not closed'; it cost the lane 10 minutes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8568,
+      "title": "A value whose only variables are the hash's own arguments can't be split beside that hash; and a too-large goal with an or hypothesis may end the declaration in the first try (read, not tried)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8535.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8569,
+      "title": "An answer of bytes (a PDF, an image) still means building the response record by hand",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8557: Http.okText takes only text.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8570,
+      "title": "(A = B) ∧ (C = D) under a let in a theorem's statement: the second half is taken as a Bool",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
