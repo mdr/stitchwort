@@ -1,5 +1,5 @@
 {
-  "next": 8575,
+  "next": 8576,
   "tickets": [
     {
       "id": 47,
@@ -86933,7 +86933,7 @@
     {
       "id": 8518,
       "title": "A call with a literal count written in a hypothesis (mixing 64 token) is computed at once when the goal is read as written, and the match still ends in E-RESOURCE; naming the call avoids it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87216,7 +87216,7 @@
     {
       "id": 8535,
       "title": "Sql.OnlyReads fails on a handler behind signedIn: E-CASES-BUDGET, and after splitting on the bearer E-RESOURCE while unfolding the schema's owners",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87224,7 +87224,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).\n\nDone on lane/SW-8535 (62a5a6c4dd), read and accepted; being merged with SW-8517's restructured frames by the lane itself, for batch 72. rule => cases then Sql.Steps.transaction cases proves that a handler behind signedIn only reads (12 lines by hand before). cases made its decision on the goal with the hash computed in full; a last try now splits such a case computed except for the calls that can't hold what is split. No library hash moved. Model result: Opus, worked, 67 min for two tickets (est. 60).",
+      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).\n\nDone on lane/SW-8535 (62a5a6c4dd), read and accepted; being merged with SW-8517's restructured frames by the lane itself, for batch 72. rule => cases then Sql.Steps.transaction cases proves that a handler behind signedIn only reads (12 lines by hand before). cases made its decision on the goal with the hash computed in full; a last try now splits such a case computed except for the calls that can't hold what is split. No library hash moved. Model result: Opus, worked, 67 min for two tickets (est. 60).\n\nJoined with SW-8517's frames by the lane (f6987f0e7f), in batch-72; 30 min more. Browser-stack margin 15 KiB, 25 before.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87632,7 +87632,7 @@
     {
       "id": 8561,
       "title": "Small finds of the eighth trial: Http.Test.putText, withHeader with a text made at run time, a transaction that throws nothing, a namespace named like a table, askedKeeps in chapter 15, Text.join and joinWith",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87792,7 +87792,7 @@
     {
       "id": 8571,
       "title": "The PostgreSQL comparison counts generated pages and calendar questions by kind, as it does the others",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87808,7 +87808,7 @@
     {
       "id": 8572,
       "title": "A lemma that an order ending in the table's own key leaves no two rows level, for pagesAreAll",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87849,6 +87849,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8553; both had easy ways round. Reproduce first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8575,
+      "title": "The browser-stack test's margin moved by 10 KiB through inlining in code the lane didn't touch: hold check::infer's helpers out of line, and let an environment variable set the test's guard so that the margin can be measured",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8535: nesting::..keep_16_kib_under_webkits_guard has 15 KiB to spare on batch-72 with SW-8535, 25 without. Each nested cases takes 32 bytes less, so the loss is elsewhere, probably in reading the statement's 40-deep or: check::infer was inlined differently (not proven). The comment in nesting.rs still says 151. Goes with SW-8538.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
