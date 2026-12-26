@@ -58,7 +58,11 @@
 //! is words still, `SOpenWords`. In a type written as objects that field has
 //! the tag's key for its name, which the format's functions know the
 //! constructor by (`Std.Described.Alt`), and the generated ones are as for
-//! any field.
+//! any field. A type of words without parameters is a map's key too: its
+//! words give it a second instance, `T.%json%key : Std.Json.Key T`
+//! ([`Gen::key_instance`]), unless the module has one for it already. That
+//! one is written out by [`read`] and is an item of the module like any
+//! instance.
 //!
 //! Types that hold each other are generated for together: a field that holds
 //! another of them calls that one's `to` and `from`, and a shape has the
@@ -168,6 +172,10 @@ pub struct KeyForm {
     /// key type, from how it is taken out and how it is put back, keeping
     /// what the other's instance says of the texts.
     pub via: &'static str,
+    /// The library's function that makes the instance of a type written as
+    /// words from the type's own instance of the mark's interface
+    /// ([`Mark::key_name`]).
+    pub of_words: &'static str,
 }
 
 /// How a type's names are written, for a whole type.
@@ -297,6 +305,7 @@ pub const MARKS: &[Mark] = &[Mark {
         interface: "Std.Json.Key",
         make: "Json.Key.of",
         via: "Json.Key.via",
+        of_words: "Std.Json.Key.ofWords",
     },
     made: Made::Described,
     left_out: &[
@@ -375,6 +384,7 @@ pub fn declare(module: &Module) {
                 interface: "",
                 make: "",
                 via: "",
+                of_words: "",
             },
             made: Made::Folded,
             left_out: &[],
@@ -487,9 +497,17 @@ impl Mark {
         format!("{ty}.%inst{}", capitalised(self.name))
     }
 
+    /// The name of the instance that makes the type called `ty`, written as
+    /// words, a map's key.
+    pub fn key_name(&self, ty: &str) -> String {
+        format!("{}key", self.prefix(ty))
+    }
+
     /// The mark that gave the instance called `instance`, if one did.
     pub fn of_instance(instance: &str) -> Option<&'static Mark> {
-        all().find(|m| instance.ends_with(&m.instance_name("")))
+        all().find(|m| {
+            instance.ends_with(&m.instance_name("")) || instance.ends_with(&m.key_name(""))
+        })
     }
 
     /// The mark that generated the declaration called `name`, and the full
@@ -888,12 +906,23 @@ pub struct Reading {
     pub errors: Vec<(usize, Diagnostic)>,
 }
 
-/// The placeholder for a marked type's instance.
+/// The placeholder for a marked type's instance, or its instance as a key.
 pub struct Placeholder {
     /// The marked type's declaration, by its place among the file's.
     pub ty: usize,
     pub signature: Decl,
+    /// None for the instance the mark is for. The instance that makes a type
+    /// of words a map's key needs nothing of the checked type, so it has its
+    /// definition here.
+    pub equations: Vec<Decl>,
     pub marked: Rc<Marked>,
+}
+
+impl Placeholder {
+    /// Whether it is the instance that makes a type of words a map's key.
+    pub fn is_key(&self) -> bool {
+        !self.equations.is_empty()
+    }
 }
 
 /// Looks up the attributes on the types of `module` in the table of marks.
@@ -926,12 +955,24 @@ pub fn read(module: &Module) -> Reading {
                     fields: Vec::new(),
                     fills: Vec::new(),
                 }];
-                match Gen::new(&alone, 0).map(|mut g| g.instance_signature()) {
-                    Ok(signature) => reading.placeholders.push(Placeholder {
-                        ty: *i,
-                        signature,
-                        marked: Rc::new(marked),
-                    }),
+                match Gen::new(&alone, 0).map(|mut g| (g.instance_signature(), g.key_instance())) {
+                    Ok((signature, key)) => {
+                        let marked = Rc::new(marked);
+                        reading.placeholders.push(Placeholder {
+                            ty: *i,
+                            signature,
+                            equations: Vec::new(),
+                            marked: marked.clone(),
+                        });
+                        if let Some((signature, equation)) = key {
+                            reading.placeholders.push(Placeholder {
+                                ty: *i,
+                                signature,
+                                equations: vec![equation],
+                                marked,
+                            });
+                        }
+                    }
                     Err(error) => {
                         reading.refused.push(Name {
                             text: name.text.clone(),
@@ -1746,6 +1787,22 @@ impl<'a> Gen<'a> {
         signature.clone()
     }
 
+    /// The instance that makes the type a map's key, if it is written as
+    /// words: its signature and its equation. Not for a type with
+    /// parameters, which have nothing to do with its words.
+    fn key_instance(&mut self) -> Option<(Decl, Decl)> {
+        if self.mark.key.of_words.is_empty() || !self.params.is_empty() || !self.words() {
+            return None;
+        }
+        let ty = self.call(self.mark.key.interface, vec![self.this()]);
+        let name = self.signature(Part::Instance, &self.mark.key_name(&self.name.text), ty);
+        let codec = self.var(&self.mark.instance_name(&self.name.text));
+        let rhs = self.call(self.mark.key.of_words, vec![codec]);
+        self.equation(&name, Vec::new(), rhs);
+        let (_, signature, mut equations) = self.definitions.pop().expect("just made");
+        Some((signature, equations.pop()?))
+    }
+
     /// The instance of a mark that folds over a record's fields: `begin`
     /// takes the function from the fields to the record, `field` each
     /// field in turn, as a section, and `finish` what they make.
@@ -1810,6 +1867,17 @@ impl<'a> Gen<'a> {
             arm: None,
             span: self.span,
         })
+    }
+
+    /// Whether the type is written as words: no constructor has a field, but
+    /// for the one that holds unknown words. A type that names the key for
+    /// its tag asks for the object.
+    fn words(&self) -> bool {
+        !self.record
+            && !self.ctors.is_empty()
+            && (self.ctors.iter())
+                .all(|c| c.fields.is_empty() || attr(&c.attrs, self.mark.other).is_some())
+            && attr(self.attrs, self.mark.tag).is_none()
     }
 
     /// What the type's form is made of, with its fields' own definitions
@@ -1900,12 +1968,7 @@ impl<'a> Gen<'a> {
             }
             kinds.push(ctor_kinds);
         }
-        // A type that names the key asks for the object.
-        let words = union
-            && !ctors.is_empty()
-            && (ctors.iter().enumerate())
-                .all(|(c, ctor)| ctor.fields.is_empty() || other == Some(c))
-            && attr(self.attrs, self.mark.tag).is_none();
+        let words = self.words();
         let mut tags: Vec<String> = tags.into_iter().map(|(tag, _)| tag).collect();
         if let Some(c) = other {
             // Written nowhere.

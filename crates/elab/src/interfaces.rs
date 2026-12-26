@@ -2227,9 +2227,7 @@ fn none(
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
-        let marked = crate::marks::Mark::of_instance(&name)
-            .and_then(|mark| Some((mark, name.strip_suffix(&mark.instance_name(""))?)));
-        if let Some((mark, ty)) = marked {
+        if let Some((mark, ty)) = crate::marks::Mark::generated_for(&name) {
             // Every such instance is listed, and a mark's is for one type.
             if head.is_none_or(|h| **g.data(h).name() != *ty) {
                 continue;

@@ -816,9 +816,40 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
   shape = SInt Quoted
 }
 
+--| The word that data is, and `""` for data that isn't text.
+def Described.Data.word: (data: Described.Data) → Text
+  | DText word => word
+  | _ => ""
+
+--| The key of a type that is a word in JSON: each value is written as the
+--| word that its codec gives, and read as the codec reads it. `@[json]` on a
+--| type whose constructors have no fields makes the type a map's key by this,
+--| so `Map Currency SafeNat` is an object such as `{"Gbp":1}`, its words
+--| styled by `@[json.names "…"]` and given one by one by `@[json.name "…"]`.
+--| An `instance` of [`Json.Key`] beside the type takes its place.
+--|
+--| Every key is read back if every value is ([`Json.faithfulKeyWords`]), and
+--| any other key is refused with the words there are: `the key "Usd" isn't
+--| "Gbp" or "Eur"`.
+--|
+--| A type with a constructor for unknown words (`@[json.other]`) has any
+--| text for a key. Don't build that constructor with a known word in it: a
+--| map that holds both has the same key twice in its JSON, and is refused
+--| when read.
+--|
+--| Only for a codec that writes text: with any other, every key is `""`.
+def Json.Key.ofWords (codec: Json.Codec a): Json.Key a := {
+  toText = value => (codec.described.toData value).word,
+  fromText = text =>
+    (codec.described.fromData (DText text)).mapError (_ =>
+      "the key \"${text.showingDirection}\" isn't ${Json.expects codec.described.shape}"),
+  shape = codec.described.shape
+}
+
 --| A map is a JSON object, its entries in key order, where its keys can be
---| written as text ([`Json.Key`]: text, numbers as their digits, and a type
---| with a [`Spelling`] by [`Spelling.jsonKey`]). A map
+--| written as text ([`Json.Key`]: text, numbers as their digits, a type
+--| marked `@[json]` that is a word, and one with a [`Spelling`] by
+--| [`Spelling.jsonKey`]). A map
 --| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
   { described = Described.map codec.described key.shape key.toText key.fromText [ord := o] }
