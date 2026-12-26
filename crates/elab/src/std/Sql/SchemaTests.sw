@@ -168,6 +168,32 @@ test "Sql.Table.faults: a column called otherwise than its field is one, though 
       == ["the column slips.bike_name is written by hand and doesn't say which field it is for, so a statement could call it by another name: give the shape the row's field, `.with (.bike_name)`, with the field named as the column is"]
     ∧ ((schema "bike_name").compared [byHand.described]).stops.length == 1
 
+--| For this library's tests: two columns alike in their first 63 bytes.
+@[sql]
+type Sql.Schema.Tests.Alike = {
+  id: Nat,
+  parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearOfTwentyOne: Nat,
+  parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearOfTwentyTwo: Nat
+}
+
+test "Sql.Table.misnamed: two columns that PostgreSQL would take for one are a fault, and one long name isn't" :=
+  let long := "parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearOfTwenty"
+  let table: Sql.Table (List Sql.Schema.Tests.Alike) Sql.Schema.Tests.Alike := {
+    name = "years",
+    shape = Sql.Columns.shape,
+    whole = Sql.Columns.whole,
+    key = Sql.unique .id,
+    rows = rows => rows,
+    put = state new => new,
+    stored = state new => byComputing
+  }
+  table.misnamed
+    == [
+      "the columns years.${long}One and years.${long}Two are one to PostgreSQL, which cuts a name at 63 bytes: give one of them a shorter name"
+    ]
+    ∧ Sql.cutAlike ["${long}One", "id", "${long}One"] == None
+    ∧ Sql.cutAlike ["id", long, "${long}One"] == Some ("${long}One", long)
+
 @[sql]
 type Sql.Schema.Tests.Place = { id: Nat, hall: Nat, row: Option Nat, seat: Nat }
 

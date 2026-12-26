@@ -211,14 +211,24 @@ type Sql.Expr (row: Type) (a: Type) = {
 --| The value's SQL in a statement on one table.
 def Sql.Expr.text (expr: Sql.Expr row a): Text := expr.said Sql.name
 
+--| Whether an answer has to give the value's column its name: it would have
+--| none, or another than the field's.
+def Sql.Expr.renamed (expr: Sql.Expr row a) (naming: Text → Text): Bool :=
+  let text := expr.said naming
+  expr.worked || (text != Sql.name expr.column.name && text == naming expr.column.name)
+
 --| The value as an answer's column: its SQL, and `as` its column's name
---| where the answer would have none or another, since a cell is read by
---| its name. A join answers `"l"."due"` as `due`, and the field of its row
---| is `left.due`.
+--| ([`Sql.answerName`]) where the answer would have none or another, since a
+--| cell is read by its name ([`Sql.Expr.inAnswer`]). A join answers
+--| `"l"."due"` as `due`, and the field of its row is `left.due`.
 def Sql.Expr.answered (expr: Sql.Expr row a) (naming: Text → Text): Text :=
   let text := expr.said naming
-  let name := Sql.name expr.column.name
-  if expr.worked || (text != name && text == naming expr.column.name) then "${text} as ${name}" else text
+  if expr.renamed naming then "${text} as ${Sql.name (Sql.answerName expr.column.name)}" else text
+
+--| The value's column as an answer has it, to read its cell: called what
+--| [`Sql.Expr.answered`] calls it.
+def Sql.Expr.inAnswer (expr: Sql.Expr row a): Sql.Column row a :=
+  { expr.column | name = Sql.answerName expr.column.name }
 
 --| The field's column: `Sql.the (.grams)`. A join's row has the fields
 --| `left` and `right`, so of a join `Sql.the (.left.due)` is what
@@ -336,7 +346,7 @@ def Sql.dayOf [auto dated: Sql.Dated a b] (of: FieldOf row a): Sql.Expr row b :=
 --| field as it is: `(Sql.dayOf (.placed)).passes (Sql.is day)`. A field's
 --| own is [`Sql.Test.on`].
 def Sql.Expr.passes (expr: Sql.Expr row a) (check: Sql.Test a): Sql.Condition row :=
-  { pieces = check.pieces expr.text, truth = check.truth ∘ expr.column.get }
+  { said = naming => check.pieces (expr.said naming), truth = check.truth ∘ expr.column.get }
 
 --| A whole row read by a shape: every value, and no cell over.
 def Sql.Shape.whole (shape: Sql.Shape row f) (table: Text) (cells: List Sql.Cell): Result f Sql.Unread :=
@@ -365,7 +375,7 @@ def Sql.Choice.of (make: out): Sql.Choice row out := { columns = _ => [], shape 
 --| The choice with its next value.
 def Sql.Choice.with [auto stored: Sql.Stored a] (choice: Sql.Choice row (a → out)) (expr: Sql.Expr row a):
     Sql.Choice row out :=
-  { columns = naming => choice.columns naming ++ [expr.answered naming], shape = choice.shape.withColumn expr.column }
+  { columns = naming => choice.columns naming ++ [expr.answered naming], shape = choice.shape.withColumn expr.inAnswer }
 
 --| A finished `select` with no order: what is sent, the rows it means on
 --| the model, in the model's order, which the database doesn't promise,
@@ -554,22 +564,24 @@ def Sql.ByCodePoint.sendable (text: Text): (Text, Bool) :=
 --| The comparison's SQL, `operator` being SQL's, and `above` whether it
 --| asks for the texts past `x`. No column's text is an `x` with a U+0000,
 --| so there `>=` and `>` ask the same, and so do `<=` and `<`.
-def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above: Bool) (x: a): List Sql.Piece :=
+def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above: Bool) (x: a) (naming: Text → Text):
+    List Sql.Piece :=
+  let subject := by.said naming
   match by.worded.words x with
-    | None => [Raw "${by.text} ${operator} ", Hole Null]
+    | None => [Raw "${subject} ${operator} ", Hole Null]
     | Some text =>
       match Sql.ByCodePoint.sendable text with
-        | (whole, False) => [Raw "${by.text} ${operator} ", Hole (Words whole)]
+        | (whole, False) => [Raw "${subject} ${operator} ", Hole (Words whole)]
         | (start, True) =>
-          if above then [Raw "not (${by.text} <= ", Hole (Words start), Raw ")"]
-          else [Raw "${by.text} <= ", Hole (Words start)]
+          if above then [Raw "not (${subject} <= ", Hole (Words start), Raw ")"]
+          else [Raw "${subject} <= ", Hole (Words start)]
 
 --| The text is `x` or after it by code point. Unknown when either is
 --| null.
 def Sql.ByCodePoint.atLeast (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared ">=" (above := True) x,
+    said = by.compared ">=" (above := True) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank x ≤ ranked.rank (by.expr.column.get r))
@@ -580,7 +592,7 @@ def Sql.ByCodePoint.atLeast (by: Sql.ByCodePoint row a) (x: a): Sql.Condition ro
 def Sql.ByCodePoint.atMost (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared "<=" (above := False) x,
+    said = by.compared "<=" (above := False) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank (by.expr.column.get r) ≤ ranked.rank x)
@@ -591,7 +603,7 @@ def Sql.ByCodePoint.atMost (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row
 def Sql.ByCodePoint.lessThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared "<" (above := False) x,
+    said = by.compared "<" (above := False) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank (by.expr.column.get r) < ranked.rank x)
@@ -602,7 +614,7 @@ def Sql.ByCodePoint.lessThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition r
 def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared ">" (above := True) x,
+    said = by.compared ">" (above := True) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank x < ranked.rank (by.expr.column.get r))

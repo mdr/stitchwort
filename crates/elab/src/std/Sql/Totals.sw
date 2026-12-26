@@ -290,13 +290,14 @@ def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → Lis
   | [first, ..rest] => Sql.Members.add get first (Sql.Members.of get rest)
 
 --| A value to group by, its type forgotten: its SQL, the same as an
---| answer's column ([`Sql.Expr.answered`]), and that column's name.
+--| answer's column ([`Sql.Expr.answered`]), and the name it is read by
+--| ([`Sql.Expr.inAnswer`]).
 type Sql.KeyColumn = { text: Text, answered: Text, name: Text }
 
 --| The value as one to group by, given how the statement writes a field's
 --| column.
 def Sql.Expr.keyColumn (expr: Sql.Expr row a) (naming: Text → Text): Sql.KeyColumn :=
-  { text = expr.said naming, answered = expr.answered naming, name = expr.column.name }
+  { text = expr.said naming, answered = expr.answered naming, name = expr.inAnswer.name }
 
 --| A total for each value of a key: `group by`. `bounds` holds the
 --| conditions on the groups ([`Sql.Groups.having`]), `name` is for messages,
@@ -334,7 +335,7 @@ def Sql.From.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.F
       (Sql.Members.of key.column.get (from.rows state)).map (group =>
         { key = group.key, total = total.of group.members }),
     read = cells =>
-      match key.column.read from.name cells with
+      match key.inAnswer.read from.name cells with
         | Err unread => Err unread
         | Ok (value, rest) => (total.only from.name from.naming rest).map (amount => { key = value, total = amount })
   }
@@ -359,10 +360,10 @@ type Sql.GroupKeys (row: Type) (k: Type) = {
 def Sql.GroupKeys.last [auto stored: Sql.Stored k] (key: Sql.Expr row k): Sql.GroupKeys row k := {
   columns = naming => [key.keyColumn naming],
   shape = {
-    fields = [key.column.field],
-    read = table cells => key.column.read table cells,
+    fields = [key.inAnswer.field],
+    read = table cells => key.inAnswer.read table cells,
     again = key.column.get,
-    law = table r rest => key.column.readWritten table r rest
+    law = table r rest => key.inAnswer.readWritten table r rest
   }
 }
 
@@ -373,9 +374,9 @@ def Sql.GroupKeys.after [auto stored: Sql.Stored a] (rest: Sql.GroupKeys row k) 
   {
     columns = naming => [key.keyColumn naming, ..rest.columns naming],
     shape = {
-      fields = [key.column.field, ..rest.shape.fields],
+      fields = [key.inAnswer.field, ..rest.shape.fields],
       read = table cells =>
-        match key.column.read table cells with
+        match key.inAnswer.read table cells with
           | Err unread => Err unread
           | Ok (first, others) =>
             match rest.shape.read table others with
@@ -383,7 +384,7 @@ def Sql.GroupKeys.after [auto stored: Sql.Stored a] (rest: Sql.GroupKeys row k) 
               | Ok (more, left) => Ok ((first, more), left),
       again = r => (key.column.get r, rest.shape.again r),
       law = table r others =>
-        rewrite key.column.readWritten table r (rest.shape.fields.map (.cell r) ++ others),
+        rewrite key.inAnswer.readWritten table r (rest.shape.fields.map (.cell r) ++ others),
             rest.shape.law table r others
     }
   }
@@ -483,7 +484,10 @@ def Sql.Query.groupByAll [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [au
 --| What is sent is a `where` over the groups as a query of their own
 --| ([`Sql.Groups.nested`]), which means what `having` does.
 def Sql.Groups.havingThat (groups: Sql.Groups db k t) (condition: Sql.Condition (Sql.Group k t)): Sql.Groups db k t :=
-  { groups | bounds = groups.bounds ++ [condition.pieces], rows = state => (groups.rows state).filter condition.holds }
+  { groups |
+    bounds = groups.bounds ++ [condition.said groups.naming],
+    rows = state => (groups.rows state).filter condition.holds
+  }
 
 --| Only the groups with a number, a moment or a day that passes the test,
 --| the tests being those a column takes ([`Sql.Test`]):
@@ -498,7 +502,7 @@ def Sql.Groups.having [auto extremal: Sql.Extremal a b] (groups: Sql.Groups db k
     (of: FieldOf (Sql.Group k t) a) (check: Sql.Test b):
     Sql.Groups db k t :=
   groups.havingThat {
-    pieces = check.pieces (Sql.the of).text,
+    said = naming => check.pieces ((Sql.the of).said naming),
     truth = group => (extremal.present (of.get group)).flatMap check.truth
   }
 
@@ -553,14 +557,36 @@ def Sql.Groups.keyNames (name: Text) (later: Nat): List Text := match later with
   | 0 => [name]
   | Succ n => ["${name}.fst", ..Sql.Groups.keyNames "${name}.snd" n]
 
---| An answer's columns as the groups in order call them, each with the SQL
---| it is and the name a group's `read` knows it by: by the fields of
---| [`Sql.Group`], `key` or `key.fst` and `total` or `total.contacts`, in the
---| order of [`Sql.Groups.listed`].
+--| The fields of [`Sql.Group`] that an answer's columns are, `key` or
+--| `key.fst` and `total` or `total.contacts`, in the order of
+--| [`Sql.Groups.listed`].
+def Sql.Groups.paths (groups: Sql.Groups db k t): List Text :=
+  Sql.Groups.keyNames "key" (groups.keys.length - 1) ++ groups.totals.map (total => "total" ++ total.path)
+
+--| What the columns for these fields are called: each as its field, or by
+--| its place, `column 3`, where PostgreSQL would cut the field's name
+--| ([`Sql.keepsName`]) and two long ones could become one. `place` is the
+--| first one's, counted from 1. No field is called `column 3`.
+def Sql.Groups.called: (paths: List Text) → (place: Nat) → List Text
+  | [], _ => []
+  | [path, ..paths], place =>
+    [if Sql.keepsName path then path else "column ${place}", ..Sql.Groups.called paths (place + 1)]
+
+--| How the groups in order write the column of a field of [`Sql.Group`],
+--| given the field's name ([`Sql.Groups.called`]).
+def Sql.Groups.naming (groups: Sql.Groups db k t) (path: Text): Text :=
+  if Sql.keepsName path then Sql.name path
+  else
+    match (groups.paths.zip (Sql.Groups.called groups.paths 1)).find (.fst == path) with
+      | Some (_, name) => Sql.name name
+      | None => Sql.name path
+
+--| An answer's columns as the groups in order call them
+--| ([`Sql.Groups.called`]), each with the SQL it is and the name a group's
+--| `read` knows it by.
 def Sql.Groups.fields (groups: Sql.Groups db k t): List (Text, Sql.KeyColumn) :=
-  (Sql.Groups.keyNames "key" (groups.keys.length - 1)).zip groups.keys
-    ++ groups.totals.map (total =>
-      ("total" ++ total.path, { text = total.said, answered = total.said, name = total.said }))
+  (Sql.Groups.called groups.paths 1).zip
+    (groups.keys ++ groups.totals.map (total => { text = total.said, answered = total.said, name = total.said }))
 
 --| The groups as a query of their own, whose columns are called what the
 --| fields of [`Sql.Group`] are, and the conditions on them. In it `"total"`
@@ -616,11 +642,12 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
     columns = groups.fields.map (field => Sql.name field.fst),
     source = groups.nested,
     rows = groups.rows,
-    by = [order.text],
+    by = [order.said groups.naming],
     rank = group => [order.rank group],
     count = None,
     shown = group => group,
-    read = cells => groups.read (Sql.Groups.renamed groups.fields cells)
+    read = cells => groups.read (Sql.Groups.renamed groups.fields cells),
+    naming = groups.naming
   }
 
 test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=
@@ -842,6 +869,64 @@ test "Sql: several totals of each group in one record, each to bound and to orde
         text = "select \"key\", \"total.pairs\", \"total.valued\", \"total.most\" from (select \"b\" as \"key\", count(*) as \"total.pairs\", count(\"b\") as \"total.valued\", max(\"a\") as \"total.most\" from \"pairs\" group by \"b\") as \"groups\" where (\"total.pairs\" >= $1) order by \"total.valued\" desc",
         values = [Whole 2]
       }
+
+--| For this library's tests: two totals whose fields are alike in the 63
+--| bytes that PostgreSQL keeps of `total.` and their names.
+type Sql.Example.LongTotals = {
+  parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll: Nat,
+  parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued: Nat
+}
+
+--| For this library's tests: the two as one total.
+def Sql.Example.longTotals: Sql.Total Sql.Example.Pair Sql.Example.LongTotals :=
+  Sql.Totals.of (all valued =>
+    {
+      parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll = all,
+      parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued = valued
+    })
+    |> .with .parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll Sql.count
+    |> .with .parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued (Sql.the Sql.Example.b).counted
+    |> .total
+
+test "Sql: totals whose names PostgreSQL would cut are called by their place, wherever they are named" :=
+  let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) Sql.Example.longTotals
+  let bounded := groups.having .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll (Sql.atLeast 2)
+  let sorted :=
+    bounded.ordered (Sql.descending .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued)
+      |> .thenBy (Sql.ascending .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll)
+  let one :=
+    sorted.select
+      (Sql.Choice.of ((valued: Nat) => valued)
+        |> .with (Sql.the .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued))
+  let from :=
+    "from (select \"b\" as \"key\", count(*) as \"column 2\", count(\"b\") as \"column 3\" from \"pairs\" group by \"b\") as \"groups\" where (\"column 2\" >= $1) order by \"column 3\" desc, \"column 2\""
+  let cell := (name n: Text) => ({ name, number = 20, text = Some n }: Sql.Cell)
+  let short := "total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYea..."
+  sorted.statement == { text = "select \"key\", \"column 2\", \"column 3\" ${from}", values = [Whole 2] }
+    ∧ one.statement.text == "select \"column 3\" as \"${short}\" ${from}"
+    ∧ one.read [cell short "7"] == Ok 7
+    ∧ sorted.read [cell "key" "5", cell "column 2" "3", cell "column 3" "1"]
+      == Ok {
+        key = Some 5,
+        total = {
+          parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll = 3,
+          parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued = 1
+        }
+      }
+    ∧ one.run Sql.Example.crossed == [2, 0]
+
+test "Sql: of many keys, the ones whose names PostgreSQL would cut are called by their place" :=
+  let names := Sql.Groups.keyNames "key" 16
+  names.length == 17
+    ∧ (Sql.Groups.called names 1).drop 13
+      == ["key${".snd".repeat 13}.fst", "key${".snd".repeat 14}.fst", "column 16", "column 17"]
+
+test "Sql: a name PostgreSQL would cut is shortened in an answer, at a character's edge" :=
+  let long := (count: Nat) => "a".repeat count
+  Sql.answerName (long 63) == long 63
+    ∧ Sql.answerName (long 64) == long 60 ++ "..."
+    ∧ Sql.answerName (long 59 ++ "éé") == long 59 ++ "éé"
+    ∧ Sql.answerName (long 59 ++ "ééé") == long 59 ++ "..."
 
 test "Sql: several totals are read in order, and one that doesn't fit is named by its SQL" :=
   let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) Sql.Example.summary
