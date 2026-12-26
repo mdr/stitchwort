@@ -641,6 +641,157 @@ The first list is every operation the program can perform outside itself. It pri
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 
+## Calling an HTTP API
+
+`Http.Client` calls another service, or somebody else's API: its other side needn't be written in Stitchwort. **It doesn't reach a real network yet.** You can write the calls and test them today; the handler that sends them, and `https`, are still to come, so a `main` can't perform `Http.Client`.
+
+A call is made from three things: where the API is (an `Origin`, checked when compiled), a path with holes, which is the same `Path` that routes are made from, and the type the answer is read as:
+
+<!-- snippet: issue-tracker.sw#repo -->
+```stitchwort
+def tracker: Origin := Origin.of "https://api.tracker.example/v2"
+
+@[json]
+type Owner = { login: Text }
+
+@[json]
+type Repo = {
+  @[json.name "full_name"] fullName: Text,
+  owner: Owner,
+  description: Option Text,
+  @[json.name "stargazers_count"] stars: SafeNat
+}
+
+def Tracker.repo: Path (Text, Option Text) :=
+  Path.from "repos" |> .hole (Hole.text "name") |> .query (Hole.text "fields")
+
+def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker Tracker.repo (name, Some "brief") Repo
+```
+
+`repo "wort"` is `GET https://api.tracker.example/v2/repos/wort?fields=brief`. Every call has a time limit, five seconds unless you say otherwise: `(within := Duration.ofSeconds 30)` after the type. It is sent once. What comes back is an `Ok` of a `Repo`, or a `Problem`, whose cases a `match` must cover:
+
+- `Unaddressed`: the holes hold something no address can, such as an empty text. Nothing was sent.
+- `NotSent`: the other side was never reached, so nothing happened there.
+- `NoAnswer`: it was sent and no answer came. The other side may have acted on it.
+- `Refused`: an answer that isn't a 2xx, with all of the response.
+- `Misread`: an answer that isn't what you said it would be, with where and why.
+
+A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and whatever the answer's body held, so a token doesn't end up in it.
+
+An API has its own shape for a refusal, and `refusedWith` reads it as a type of yours (`refusedAs` does, whatever the status; `problem.code` is for services that refuse as this chapter's do):
+
+<!-- snippet: issue-tracker.sw#open -->
+```stitchwort
+@[json]
+type Draft = { title: Text, labels: List Text }
+
+@[json]
+type Issue = { number: SafeNat, title: Text }
+
+@[json]
+type Invalid = { message: Text, errors: List Text }
+
+type Opened = | Created (issue: Issue) | Rejected (why: Invalid)
+
+def Tracker.open: Path (Text, Draft) := Path.from "repos" |> .hole (Hole.text "name") |> .at "issues" |> .body Draft
+
+def openIssue (name: Text) (draft: Draft): {Client} Result Opened Problem :=
+  match Client.call Post tracker Tracker.open (name, draft) Issue with
+    | Ok issue => Ok (Created issue)
+    | Err problem => (problem.refusedWith Status.unprocessable Invalid).map Rejected
+```
+
+For a list that comes in pages, `Client.pages` follows a cursor from each page to the next, for at most as many pages as you allow. What it gives when it can't get to the end holds the items it did read. `Client.linkedPages` does it for an API that puts the next address in a `link` header.
+
+<!-- snippet: issue-tracker.sw#pages -->
+```stitchwort
+@[json]
+type IssuePage = {
+  items: List Issue,
+  @[json.name "next_cursor"] next: Option Text
+}
+
+def Tracker.issues: Path (Text, Option Text) :=
+  Path.from "repos" |> .hole (Hole.text "name") |> .at "issues" |> .query (Hole.text "cursor")
+
+def issues (name: Text): {Client} Result (List Issue) (Unfinished Issue) :=
+  Client.pages (most := 10) (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage) (.items) (.next)
+```
+
+A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more.
+
+### Testing the calls
+
+`Client.answeredBy` answers the calls in memory from any function from a request to a response. If the other side is a service of yours, that is its own routes. If it isn't, write a few on the paths the calls use:
+
+<!-- snippet: issue-tracker.sw#fake -->
+```stitchwort
+--| The tracker as the tests have it: a few routes, on the paths the calls use.
+def Tracker.fake: Http.Routes e := [
+  Route.on Get Tracker.repo (asked =>
+    Http.ok ({ fullName = asked.fst, owner = { login = "ada" }, description = None, stars = 3 }: Repo)),
+  Route.on Post Tracker.open (asked =>
+    if asked.snd.title == "" then
+      Http.respond Status.unprocessable ({ message = "Validation Failed", errors = ["title"] }: Invalid)
+    else Http.created ({ number = 7, title = asked.snd.title }: Issue)),
+  Route.on Get Tracker.issues (asked =>
+    match asked.snd with
+      | None => Http.ok ({ items = [{ number = 1, title = "a" }], next = Some "p2" }: IssuePage)
+      | Some _ => Http.ok ({ items = [{ number = 2, title = "b" }], next = None }: IssuePage))
+]
+```
+
+or give back an answer as the API's documentation shows it. `Client.failing` is the other side being down:
+
+<!-- snippet: issue-tracker.sw#tests -->
+```stitchwort
+--| Answers 401 unless the request carries the token `new`.
+def Tracker.guarded (request: Request): Response :=
+  if request.bearer == Some "new" then Tracker.fake.answer request else Http.Response.empty Status.unauthorized
+
+test "a repo, as our type" :=
+  (Client.answeredBy Tracker.fake.answer (() => repo "wort")).map (.owner.login) |> .toOption == Some "ada"
+
+test "201 and 422 are two types" :=
+  let opened := (title: Text) =>
+    match Client.answeredBy Tracker.fake.answer (() => openIssue "wort" { title, labels = [] }) with
+      | Ok (Created issue) => "created ${issue.number.toNat}"
+      | Ok (Rejected why) => "rejected: ${why.message}"
+      | Err problem => problem.describe
+  opened "It rains" == "created 7" ∧ opened "" == "rejected: Validation Failed"
+
+test "every page, in order" :=
+  (Client.answeredBy Tracker.fake.answer (() => issues "wort")).map (.map (.title)) |> .toOption == Some ["a", "b"]
+
+test "an old token is renewed and the call made again" :=
+  let signed := () =>
+    Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
+  (Client.answeredBy Tracker.guarded signed).map (.stars.toNat) |> .toOption == Some 3
+
+test "a wrong answer says where" :=
+  let wrong := (_: Request) =>
+    Http.okText "application/json" "{\"full_name\":\"wort\",\"owner\":\"ada\",\"stargazers_count\":3}"
+  match Client.answeredBy wrong (() => repo "wort") with
+    | Err (Misread misread) => misread.why == "owner: expected an object, found \"ada\""
+    | _ => False
+
+test "an answer as the tracker's own documentation shows it" :=
+  let shown :=
+    "{\"message\": \"Validation Failed\", \"errors\": [\"title\"], \"documentation_url\": \"https://docs.tracker.example\"}"
+  let recorded := (_: Request) => Response.ofText Status.unprocessable "application/json" shown
+  match Client.answeredBy recorded (() => openIssue "wort" { title = "", labels = [] }) with
+    | Ok (Rejected why) => why.errors == ["title"]
+    | _ => False
+
+test "the tracker is down, and what a log is told of it" :=
+  match Client.failing (Unanswered.NotSent "connection refused") (() => repo "wort") with
+    | Err problem =>
+      problem.describe == "GET https://api.tracker.example/v2/repos/wort?fields=***: not sent: connection refused"
+    | Ok _ => False
+```
+
+A call can't be made inside a database transaction: it would hold the transaction open for as long as the other side takes, and couldn't be taken back. The compiler refuses it (`E-ABILITY`), and says to make the call before or after. The example is [examples/issue-tracker.sw](examples/issue-tracker.sw).
+
 ## A service that calls another
 
 A service that asks another machine for something makes the connection itself, with `Net.connect` (chapter 8), and says so in `main`. This one answers how many of an item are in stock by asking a warehouse service, which takes a line and answers with one. The asking is an ability of the program's own, `Stock`, with a handler that performs it over the network:
@@ -798,7 +949,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 
 ## What it can't do yet
 
-- There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
+- The HTTP client has no network yet: [its calls](#calling-an-http-api) can be written and tested, and not sent. Until then a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No log unless you ask: the server prints a line when it starts and one for each 500. [A line for each request](#a-line-for-each-request) is a function of yours, as above.
