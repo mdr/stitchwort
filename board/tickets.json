@@ -1,5 +1,5 @@
 {
-  "next": 8699,
+  "next": 8701,
   "tickets": [
     {
       "id": 47,
@@ -89281,7 +89281,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).\n\nDone on lane/SW-8643 (63d1a1ef53), read by the orchestrator; in batch 80. Net.sendWatching (host net.sendWatching): a send that, where it would wait for room, also stops when there is something to receive, and says how much went. The client stops on a status of 300 or over (RFC 9112 9.5, curl's line) and sends on after a success (RFC 9110 7.5). A 413 with the connection left open: 20.08 s to 0.13 s. A 200 before the end from a server that never reads the rest still waits for the limit. Linux: docs/reviews/SW-8643-linux.sh, for Overmind. Model result: Opus, worked, 29 min with SW-8687 (est. 90).",
+      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).\n\nDone on lane/SW-8643 (63d1a1ef53), read by the orchestrator; in batch 80. Net.sendWatching (host net.sendWatching): a send that, where it would wait for room, also stops when there is something to receive, and says how much went. The client stops on a status of 300 or over (RFC 9112 9.5, curl's line) and sends on after a success (RFC 9110 7.5). A 413 with the connection left open: 20.08 s to 0.13 s. A 200 before the end from a server that never reads the rest still waits for the limit. Linux: docs/reviews/SW-8643-linux.sh, for Overmind. Model result: Opus, worked, 29 min with SW-8687 (est. 90).\n\nLinux, Overmind at 63d1a1ef53: the three host tests and the built executable pass; the test on the machine failed once with a cold cache and passed three times after (SW-8700).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90221,6 +90221,38 @@
       ],
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8699,
+      "title": "The compiler panics on a small valid-looking program: a variable at level 1 read back with 1 in scope, while wording a mismatch",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8700,
+      "title": "The fuzzer stops at a panic: count it as a find for its case and go on; and early-answer test on the machine checks its program after its clock has started",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
