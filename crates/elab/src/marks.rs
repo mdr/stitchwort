@@ -124,13 +124,13 @@ pub enum Made {
 #[derive(Debug)]
 pub struct KeyForm {
     pub interface: &'static str,
-    /// Its field that writes a key.
-    pub to: &'static str,
-    /// Its field that reads one back, which may refuse.
-    pub from: &'static str,
-    /// The function that makes an instance from the two, as a program
-    /// writes it.
+    /// The function that makes an instance from how a key is written and how
+    /// it is read back, as a program writes it.
     pub make: &'static str,
+    /// The function that makes the instance of a type that wraps another
+    /// key type, from how it is taken out and how it is put back, keeping
+    /// what the other's instance says of the texts.
+    pub via: &'static str,
 }
 
 /// The marks the compiler knows without a declaration.
@@ -148,9 +148,8 @@ pub const MARKS: &[Mark] = &[Mark {
     ],
     key: KeyForm {
         interface: "Std.Json.Key",
-        to: "toText",
-        from: "fromText",
         make: "Json.Key.of",
+        via: "Json.Key.via",
     },
     made: Made::Described,
     left_out: &[
@@ -218,9 +217,8 @@ pub fn declare(module: &Module) {
             codecs: &[],
             key: KeyForm {
                 interface: "",
-                to: "",
-                from: "",
                 make: "",
+                via: "",
             },
             made: Made::Folded,
             left_out: &[],

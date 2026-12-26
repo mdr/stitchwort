@@ -104,14 +104,16 @@ fn namespace_entries(cache: &Path) -> usize {
 }
 
 /// `check --index -` of `project` (and `namespaces` of it, if any) gives
-/// the same output without a cache, writing one, and reading it.
+/// the same output without a cache, writing one, and reading it. The run
+/// without a cache has one job: several pass their results on as entries,
+/// so it would read entries too, and hide a difference that reading makes.
 fn assert_index_unchanged(project: &Path, cache: &Path, namespaces: &[&str]) -> Output {
     let root = project.to_str().unwrap();
     let cache_dir = cache.to_str().unwrap();
     let mut args = vec!["check", "--index", "-", "--project", root];
     args.extend(namespaces);
     let mut fresh_args = args.clone();
-    fresh_args.push("--no-cache");
+    fresh_args.extend(["--no-cache", "--jobs", "1"]);
     let mut cached_args = args.clone();
     cached_args.extend(["--cache-dir", cache_dir]);
     let fresh = stitchwort(&fresh_args, &[]);
