@@ -71,7 +71,7 @@ test "quantities to three decimals are read exactly, and others refused" :=
     ∧ ["0.0001", "-1", "\"1\"", "1e400", "1e-400"].all (text => (quantityRead text).isErr)
 
 test "a quantity is written as a number" :=
-  [1250, 2000, 1].map (thousandths => Json.encodeText ({ thousandths }: Quantity)) == ["1250e-3", "2", "1e-3"]
+  [1250, 2000, 1].map (thousandths => Json.encodeText ({ thousandths }: Quantity)) == ["1.250", "2", "0.001"]
 
 test "a half cent goes up, line by line" :=
   netOf { thousandths = 1250 } 9999 == 12499 ∧ netOf { thousandths = 500 } 1 == 1 ∧ vatOf Standard 12499 == 2500
