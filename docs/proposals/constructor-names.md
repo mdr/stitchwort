@@ -1,7 +1,8 @@
 # Proposal: constructors found by the type they build or match
 
-**Status:** draft 1, 15 November 2026 (SW-510). Decision for Matt: D3615
-(at the end). Related: [namespaces.md](namespaces.md) §4.4 and §4.9, which
+**Status:** decided, 15 November 2026 (SW-510): D3615, option (d), not (a)
+(at the end). Patterns alone are asked about again in the last section
+(SW-8696). Related: [namespaces.md](namespaces.md) §4.4 and §4.9, which
 left this open ("can be added later", §8); SW-2716 (a constructor named like
 its type, in type positions); [toy-formatter.md](toy-formatter.md) §6 item
 3; `tools/toyfmt/NOTES.md` stage B friction 3 and 4; `games/rogue/NOTES.md`
@@ -285,3 +286,53 @@ and glance know what it is." Built as SW-3397: clearer E-AMBIGUOUS, a warning
 where a file's constructor hides an imported one, goals printed qualified;
 plus the habit of organising code so a file rarely imports two clashing
 types. The `.C` shorthand may be revisited later (SW-3398).
+
+## Asked again for patterns only (SW-8696, 26 December 2026)
+
+A program that opens an issue in GitHub and one in Jira has a result type for
+each, `Opened = | Created … | Rejected …` and `Raised = | Made … | Rejected …`
+(docs/reviews/SW-8692-trial-11-real-apis.md, finding 11). The habit D3615
+relies on, a file that rarely imports both types, doesn't help here: joining
+the two services is what the file is for. Nothing else has changed since
+D3615, so it stands until Matt says otherwise.
+
+What such a file writes today (it checks):
+
+```
+def said (opened: Opened) (raised: Raised): Text := match opened, raised with
+  | Opened.Rejected why, _ => "GitHub said no: ${why}"
+  | _, Raised.Rejected faults => "Jira said no: ${faults.joinWith ", "}"
+  | _, _ => "both are in"
+```
+
+What it could write if a pattern on a value of a known type chose that type's
+constructor, among those already in scope (option (a′), in patterns only):
+
+```
+def said (opened: Opened) (raised: Raised): Text := match opened, raised with
+  | Rejected why, _ => "GitHub said no: ${why}"
+  | _, Rejected faults => "Jira said no: ${faults.joinWith ", "}"
+  | _, _ => "both are in"
+```
+
+- **For keeping D3615.** The second form is what Matt declined: one name with
+  two meanings, here two lines apart, and only the column tells them apart.
+  The first costs one word per clashing pattern and reads without the
+  signature. A rule for patterns only would also give one arm two spellings,
+  `| Rejected why => Opened.Rejected why.trim`: the expression would still
+  need its type.
+- **For the change.** The type is written above the arms, and types from
+  separate services can't be renamed to suit one file that joins them. No
+  program that checks today would change its meaning: only an ambiguous name
+  would be decided differently.
+- **Cost.** Patterns are small: the type of the column is already at hand
+  where the error is made. Expressions are stages 2 and 3 above, and need the
+  waiting rule where the type isn't known yet.
+
+Done meanwhile, within D3615: the error in a pattern names the one spelling
+the type calls for, and every proposal is the shortest that checks
+(`Opened.Rejected`, where it used to say `GitHub.Opened.Rejected`).
+
+**Question for Matt: keep D3615 for patterns too, or let the matched type
+choose there? [rec: keep it. The clash costs one word, and the error now says
+which.]**

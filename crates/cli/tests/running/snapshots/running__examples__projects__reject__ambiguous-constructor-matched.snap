@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AMBIGUOUS] Error: `Rejected` could mean `Issue.Rejected` or `Jira.Raised.Rejected`; this one matches a value of type `Issue`
+   ╭─[ ambiguous-constructor-matched/src/renamed.sw:8:5 ]
+   │
+ 8 │   | Rejected _ => True
+   │     ────┬───  
+   │         ╰───── write `Issue.Rejected`
+   │ 
+   │ Note: a constructor name means one thing in a file, also where the type is known: in a file that imports both types, write it with its type
+───╯
+[E-AMBIGUOUS] Error: `Rejected` could mean `GitHub.Opened.Rejected` or `Jira.Raised.Rejected`; this one matches a value of type `Opened`
+    ╭─[ ambiguous-constructor-matched/src/report.sw:10:5 ]
+    │
+ 10 │   | Rejected why => why
+    │     ────┬───  
+    │         ╰───── write `Opened.Rejected`
+    │ 
+    │ Note: a constructor name means one thing in a file, also where the type is known: in a file that imports both types, write it with its type
+────╯
+[E-AMBIGUOUS] Error: `Rejected` could mean `GitHub.Opened.Rejected` or `Jira.Raised.Rejected`; this one matches a value of type `Raised`
+    ╭─[ ambiguous-constructor-matched/src/report.sw:13:9 ]
+    │
+ 13 │   | Ok (Rejected faults) => faults.joinWith ", "
+    │         ────┬───  
+    │             ╰───── write `Raised.Rejected`
+    │ 
+    │ Note 1: a constructor name means one thing in a file, also where the type is known: in a file that imports both types, write it with its type
+    │ 
+    │ Note 2: and 1 more use in this file
+────╯
+[E-AMBIGUOUS] Error: `Rejected` could mean `GitHub.Opened.Rejected` or `Jira.Raised.Rejected`
+    ╭─[ ambiguous-constructor-matched/src/report.sw:21:24 ]
+    │
+ 21 │ def refusal: Opened := Rejected "no"
+    │                        ────┬───  
+    │                            ╰───── write `Opened.Rejected` or `Raised.Rejected`
+    │ 
+    │ Note 1: a constructor name means one thing in a file, also where the type is known: in a file that imports both types, write it with its type
+    │ 
+    │ Note 2: and 1 more use in this file
+────╯

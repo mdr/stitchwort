@@ -3402,6 +3402,55 @@ impl Elaborator {
 
     /// `E-AMBIGUOUS`, where an ambiguous name is used.
     pub(crate) fn ambiguous(&self, name: &ast::Name, keys: &[String], level: Level) -> Diagnostic {
+        self.ambiguous_matching(name, keys, level, None)
+    }
+
+    /// [`Self::ambiguous`] for the constructor pattern `ctor` on a value of
+    /// the data type `matched`, if `ctor` is ambiguous between constructors
+    /// and one of them is `matched`'s: the error proposes that one.
+    pub(crate) fn ambiguous_in_pattern(
+        &self,
+        ctor: &str,
+        span: Span,
+        matched: DataId,
+    ) -> Option<Diagnostic> {
+        let Resolved::Ambiguous(keys, level) = self.resolve(ctor) else {
+            return None;
+        };
+        if !self.all_constructors(&keys) {
+            return None;
+        }
+        let key = keys
+            .iter()
+            .find(|k| matches!(self.scope.get(k), Some((Global::Ctor(d, _), _)) if d == matched))?;
+        let name = ast::Name {
+            text: ctor.to_string(),
+            span,
+        };
+        Some(self.ambiguous_matching(&name, &keys, level, Some(key)))
+    }
+
+    /// The shortest spelling of `key` that means it here, by its own path or
+    /// by the name this file imports its type under.
+    fn proposed_spelling(&self, key: &str) -> String {
+        let imported = self.written(key);
+        let own = self.shortest_written(key);
+        if imported.len() < own.len() {
+            imported
+        } else {
+            own
+        }
+    }
+
+    /// [`Self::ambiguous`]. `matched` is the constructor, one of `keys`, of
+    /// the type the name's pattern matches, when that is known.
+    fn ambiguous_matching(
+        &self,
+        name: &ast::Name,
+        keys: &[String],
+        level: Level,
+        matched: Option<&str>,
+    ) -> Diagnostic {
         let shown: Vec<String> = keys
             .iter()
             .map(|k| format!("`{}`", self.written(k)))
@@ -3416,7 +3465,19 @@ impl Elaborator {
                     name.text.split('.').next().unwrap_or(&name.text),
                     name.text
                 ),
-                None => format!("`{}` could mean {}", name.text, or_list(&shown)),
+                None => {
+                    let meanings = format!("`{}` could mean {}", name.text, or_list(&shown));
+                    // The type is in the message, not only in the label: of
+                    // the errors with one message a file reports the first,
+                    // and a use on another type needs another spelling.
+                    match matched.and_then(parent) {
+                        Some(ty) => format!(
+                            "{meanings}; this one matches a value of type `{}`",
+                            self.proposed_spelling(ty)
+                        ),
+                        None => meanings,
+                    }
+                }
             },
         );
         d = match same_named {
@@ -3439,15 +3500,20 @@ impl Elaborator {
                 let own = keys
                     .iter()
                     .any(|k| self.declared_in_file(k, name.span.file));
-                d.with_label(name.span, format!("write {}", or_list(&shown)))
+                let proposed: Vec<String> = match matched {
+                    Some(ctor) => vec![format!("`{}`", self.proposed_spelling(ctor))],
+                    None => (keys.iter())
+                        .map(|k| format!("`{}`", self.proposed_spelling(k)))
+                        .collect(),
+                };
+                d.with_label(name.span, format!("write {}", or_list(&proposed)))
                     .with_note(if own {
                         "a constructor name means one thing in a file: qualify it with its type, \
                          or rename one of them. Types that share constructor names are best kept \
                          in separate files, so that only code that uses both has to import both"
                     } else {
-                        "a constructor name means one thing in a file: qualify it with its type. \
-                         Only code that really uses both types should import both; keep types \
-                         that share constructor names in separate files"
+                        "a constructor name means one thing in a file, also where the type is \
+                         known: in a file that imports both types, write it with its type"
                     })
             }
             // Only the meanings that are declared: the type needn't have
