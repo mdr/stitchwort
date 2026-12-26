@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.other` can't be used on `Other`: its field `code` isn't a `Text`
+   ╭─[ reject/json-mark-other-not-text.sw:6:51 ]
+   │
+ 6 │ type Status = | Paid | @[json.other] Other (code: SafeNat)
+   │                          ─────┬────               ───┬───  
+   │                               ╰──────────────────────────── here
+   │                                                      │     
+   │                                                      ╰───── not `Text`
+   │ 
+   │ Note: the field holds the word or tag that was read, whatever it is, so its type is `Text`: `Other (code: Text)`
+───╯
+[E-MARK-FIELD] Error: `json.other` can't be used on `Other`: its field `sources` isn't a `Text`
+   ╭─[ reject/json-mark-other-not-text.sw:9:68 ]
+   │
+ 9 │ type Source = | Card (last4: Text) | @[json.other] Other (sources: List Source)
+   │                                        ─────┬────                  ─────┬─────  
+   │                                             ╰─────────────────────────────────── here
+   │                                                                         │       
+   │                                                                         ╰─────── not `Text`
+   │ 
+   │ Note: the field holds the word or tag that was read, whatever it is, so its type is `Text`: `Other (sources: Text)`
+───╯

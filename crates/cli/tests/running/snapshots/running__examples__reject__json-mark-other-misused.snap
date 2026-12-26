@@ -1,0 +1,45 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK] Error: `json.other` can't be used on `Other`: it has no field
+   ╭─[ reject/json-mark-other-misused.sw:6:24 ]
+   │
+ 6 │ type Bare = | Paid | @[json.other] Other
+   │                        ─────┬────  
+   │                             ╰────── here
+   │ 
+   │ Note: its one field, a `Text`, holds the word or tag that was read: `@[json.other] Other (word: Text)`
+───╯
+[E-MARK] Error: `json.other` can't be used on `Other`: it has 2 fields
+   ╭─[ reject/json-mark-other-misused.sw:9:24 ]
+   │
+ 9 │ type Wide = | Paid | @[json.other] Other (word: Text) (count: SafeNat)
+   │                        ─────┬────  
+   │                             ╰────── here
+   │ 
+   │ Note: its one field, a `Text`, holds the word or tag that was read: `@[json.other] Other (word: Text)`
+───╯
+[E-MARK] Error: `json.other` can't be used on `Rest`: `Other` of `Twice` has it already
+    ╭─[ reject/json-mark-other-misused.sw:15:7 ]
+    │
+ 14 │   | @[json.other] Other (word: Text)
+    │                   ──┬──  
+    │                     ╰──── the first
+ 15 │   | @[json.other] Rest (word: Text)
+    │       ─────┬────  
+    │            ╰────── here
+    │ 
+    │ Note: one constructor holds every word or tag that no other has
+────╯
+[E-MARK] Error: `json.other` can't be used on `Other`: `json.name` is on it too
+    ╭─[ reject/json-mark-other-misused.sw:18:25 ]
+    │
+ 18 │ type Named = | Paid | @[json.other, json.name "rest"] Other (word: Text)
+    │                         ─────┬────  ────────┬───────  
+    │                              ╰──────────────────────── here
+    │                                             │         
+    │                                             ╰───────── names nothing
+    │ 
+    │ Note: it is written as the text it holds, so there is nothing to name
+────╯
