@@ -701,6 +701,111 @@ fn difference(
     })
 }
 
+/// A computation that two terms hold at the same place, moved to other rows
+/// of abilities in different ways ([`moves_apart_in`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovesApart {
+    /// The computation, printed.
+    pub call: String,
+    /// The rows it is moved to in the first term, in turn, printed; and in
+    /// the second.
+    pub left: Vec<String>,
+    pub right: Vec<String>,
+    /// The abilities it has where it is written, and after its moves: the
+    /// types of their operations.
+    pub from: Vec<DataId>,
+    pub to: Vec<DataId>,
+}
+
+/// The first place where `a` and `b` differ, if that is in how the compiler
+/// moved one computation between rows of abilities, which isn't printed:
+/// `c ()` in `{A, C}` and then `{A, B, C}`, against `{A, B, C}` at once.
+/// `None` if they differ in something else there.
+pub fn moves_apart_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    a: &Term,
+    b: &Term,
+) -> Option<MovesApart> {
+    with_operation(g, || {
+        let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut Path::new(names)) else {
+            return None;
+        };
+        let printer = Printer::new(g, Some(scope));
+        let last = CallPair {
+            left: found.left,
+            right: found.right,
+            names: found.names,
+            outermost: found.outermost,
+        };
+        let calls = found.calls.into_iter().chain([last]);
+        let pair = { calls }.find(|pair| {
+            printer.computation_moved(&pair.left).is_some()
+                || printer.computation_moved(&pair.right).is_some()
+        })?;
+        let mut names = pair.names;
+        let (left, left_ops) = printer.moves(&pair.left);
+        let (right, right_ops) = printer.moves(&pair.right);
+        // The same computation inside the moves, or they aren't the whole
+        // difference here.
+        if !matches!(
+            first_mismatch(g, left, right, true, &mut Path::new(&names)),
+            Ok(None)
+        ) {
+            return None;
+        }
+        let longer = if left_ops.is_empty() {
+            &right_ops
+        } else {
+            &left_ops
+        };
+        let ((from, _), (_, to)) = (longer.first()?, longer.last()?);
+        let (from, to) = (row_abilities(g, from), row_abilities(g, to));
+        let mut rows = |ops: &[(&Term, &Term)]| -> Option<Vec<String>> {
+            ops.iter()
+                .map(|(_, to)| printer.row(&mut names, to))
+                .collect()
+        };
+        let (left_rows, right_rows) = (rows(&left_ops)?, rows(&right_ops)?);
+        if left_rows == right_rows {
+            return None;
+        }
+        Some(MovesApart {
+            call: term_within(
+                g,
+                Some(scope),
+                &names,
+                left,
+                DIFFERENCE_LIMIT,
+                Prec::Arrow,
+                None,
+            ),
+            left: left_rows,
+            right: right_rows,
+            from,
+            to,
+        })
+    })
+}
+
+/// The types of the operations of the abilities in the row whose operation
+/// type is `ops` ([`Printer::row`]).
+fn row_abilities(g: &Ev, ops: &Term) -> Vec<DataId> {
+    let mut abilities = Vec::new();
+    let mut ops = ops.strip_loc();
+    while let Term::Data(d, args) = ops
+        && is(g, Builtin::Plus, *d)
+        && let [ability, rest] = &args[..]
+    {
+        if let Term::Data(d, _) = ability.strip_loc() {
+            abilities.push(*d);
+        }
+        ops = rest.strip_loc();
+    }
+    abilities
+}
+
 /// Whether `a` and `b` differ, but only in the arguments the compiler fills
 /// in: implicit and `auto` arguments.
 pub fn differ_only_in_hidden(g: &Ev, a: &Term, b: &Term) -> bool {
@@ -4661,6 +4766,35 @@ impl<'g> Printer<'g> {
         } else {
             None
         }
+    }
+
+    /// `term` as a computation moved between rows by `translate`: the
+    /// computation, and the operation types of the rows it is moved from and
+    /// to.
+    fn computation_moved<'t>(&self, term: &'t Term) -> Option<(&'t Term, (&'t Term, &'t Term))> {
+        let (head, args) = full_spine(bare(term));
+        let Term::Def(id) = head else { return None };
+        if !self.g.env.registry().is_def(Builtin::Translate, *id) {
+            return None;
+        }
+        // `[op1] [res1] [op2] [res2] [a] m comp`
+        match args[..] {
+            [(from, _), _, (to, _), _, _, _, (comp, _)] => Some((comp, (from, to))),
+            _ => None,
+        }
+    }
+
+    /// The computation inside every move round `term`, and those moves, the
+    /// first made first.
+    fn moves<'t>(&self, term: &'t Term) -> (&'t Term, Vec<(&'t Term, &'t Term)>) {
+        let mut term = bare(term);
+        let mut moves = Vec::new();
+        while let Some((inner, rows)) = self.computation_moved(term) {
+            moves.push(rows);
+            term = bare(inner);
+        }
+        moves.reverse();
+        (term, moves)
     }
 
     /// A handler unfolded to the fold it compiles to (`foldComp done call
