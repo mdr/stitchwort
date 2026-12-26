@@ -207,3 +207,20 @@ theorem Effect.passes ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op
     (each: ∀ (step: Effect.Step op1 res1 op2 res2 a) => Effect.HandsOn run from sigId step):
     run (() => translate from computation) () = computation :=
   Eq.trans (Effect.passesInto run each) (Effect.translateId computation)
+
+--| [`Effect.passes`] where more follows: a handler hands on all that a first
+--| part does, if it handles none of it, and then runs the rest. `cases` proves
+--| `each`, as there, and here too the equation is best a theorem of its own,
+--| with its rows written out.
+theorem Effect.passesFirst ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    [from: SigMap op1 res1 op2 res2]
+    [computation: Comp op1 res1 b]
+    [next: b → Comp op2 res2 a]
+    (run: (() → Comp op2 res2 a) → () → Comp op1 res1 a)
+    (each: ∀ (step: Effect.Step op1 res1 op2 res2 a) => Effect.HandsOn run from sigId step):
+    run (() => bind (translate from computation) next) () = bind computation (x => run (() => next x) ()) :=
+  match computation with
+    | Done x => byComputing
+    | Call o rest =>
+      rewrite each (Asks o (y => bind (translate from (rest y)) next)) then
+        Eq.cong (Call o) (Quot.funext _ _ _ _ (y => Effect.passesFirst [computation := rest y] run each))

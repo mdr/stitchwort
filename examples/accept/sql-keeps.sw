@@ -103,7 +103,8 @@ def billed (id: Nat): {Sql Shop, Parts, Fail, Throw Text} Text := match (jobById
 --| One call, any price: whatever the other service answers `billed`, the
 --| rule is kept. It is a theorem about the stand-in, so it would say too
 --| little of a handler that asks twice, which could be given two prices, or
---| of a call that fails. The first read is answered `way` and the second
+--| of a call that fails. For calls over HTTP there is `Sql.StepsCalling`, which
+--| covers both. The first read is answered `way` and the second
 --| `way.asked`, since a database may give the rows of each in an order of its
 --| own.
 theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
