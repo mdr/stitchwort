@@ -156,6 +156,21 @@ def Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Cl
     | return result => result
     | Http.Client.send call, resume => resume (Http.Client.exchange call)
 
+--| A call that has a fault ([`Http.Call.fault`]) is `NotSent` and connects
+--| to nobody, whatever is on the network: no peer is reached.
+theorem Http.Client.faultySendsNothing ∀ (call: Http.Call) (why: Text)
+    (fault: call.fault = Some why)
+    (at: Instant) (faults: Net.Faults) (peers: List (List Net.Step)):
+    Clock.fixed at (() => Net.scriptedTimed faults peers (() => Http.Client.overNet (() => Http.Client.send call)))
+      = (Err (NotSent why), []) :=
+  rewrite fault
+
+--| A call to an `https` origin has one, so it is never sent unprotected.
+theorem Http.Call.secureFault ∀ (call: Http.Call)
+    (secure: call.to.secure = True):
+    call.fault = Some "https isn't there yet: calls go to http origins only" :=
+  rewrite secure
+
 -- Tests, against scripted peers: no network.
 
 --| What a call came to on a scripted network, in a line; how long it took on
