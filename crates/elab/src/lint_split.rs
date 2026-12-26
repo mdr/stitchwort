@@ -23,8 +23,12 @@
 //! writes is one write.
 //!
 //! A helper whose every use in its namespace is inside a whole is left alone
-//! too. One used from another namespace only isn't known to be: the marked
-//! whole can be written in the helper as well.
+//! too. One that nothing in its namespace runs, and that other namespaces can
+//! import, is theirs to run in a whole ([`Verdict::Callers`]): it is kept in a
+//! table (`split_handed`), and the hint comes in the namespace that runs it
+//! outside a whole, naming it. So for a helper that only such a definition
+//! runs. A definition that answers the ability itself, as `main` does, has no
+//! caller that could make its write whole, nor has one in a file on its own.
 //!
 //! A function that answers the reads and writes itself, and can do nothing
 //! outside itself (its result performs no ability, such as `IO`, that it could
@@ -114,6 +118,9 @@ struct Does {
     runs: BTreeMap<u32, (Rests, bool)>,
     /// A write that rests on a read, the two not one step.
     split: Option<(Site, Site)>,
+    /// A call of a definition of another namespace that left it to its
+    /// callers to make its write one step with its read, outside a whole.
+    handed: Option<Site>,
 }
 
 impl Does {
@@ -130,6 +137,7 @@ impl Does {
             entry.1 &= whole;
         }
         self.split = self.split.or(other.split);
+        self.handed = self.handed.or(other.handed);
     }
 
     /// It is done only if, or after, something that rests on `on`.
@@ -150,6 +158,7 @@ impl Does {
 
     /// It is done as one step.
     fn as_whole(&mut self) {
+        self.handed = None;
         if self.reads.is_some() {
             self.writes = None;
             self.writes_on = Rests::default();
@@ -215,6 +224,8 @@ struct Kind {
 
 struct Walk<'e> {
     e: &'e Elaborator,
+    /// What is shared, by the name the marks give it.
+    what: String,
     /// The marked definitions, for what is looked for.
     marks: HashMap<DefId, &'static str>,
     /// The operations of the abilities the marked definitions perform, those
@@ -238,22 +249,56 @@ struct Walk<'e> {
     /// Whether the walk is of what a model runs, for what that captured: a
     /// read in it finds nothing out.
     played: bool,
-    /// Each definition's uses: the user, and whether inside a whole.
+    /// Whether the walk is of what is given to a model to run.
+    modelled: bool,
+    /// Each definition's uses, but for a model's: the user, and whether
+    /// inside a whole.
     uses: HashMap<DefId, Vec<(DefId, bool)>>,
+}
+
+/// Who can make a definition's write one step with the read it rests on.
+enum Verdict {
+    /// Its namespace always runs it inside a whole. Another that runs these,
+    /// itself or what runs it, has to as well.
+    Whole(Vec<DefId>),
+    /// Those who run these definitions from another namespace, and nobody in
+    /// this one.
+    Callers(Vec<DefId>),
+    /// Nobody but the definition.
+    Itself,
 }
 
 impl Elaborator {
     /// The `L-SPLIT-TRANSACTION` hints of a module's files, once everything
-    /// in them has been checked. A definition with an error has no body, so
-    /// an `@[allow]` that allows nothing is reported only if `all_checked`.
+    /// in them has been checked, and the definitions left to their callers
+    /// noted for the namespaces that import this one. A definition with an
+    /// error has no body, so an `@[allow]` that allows nothing is reported
+    /// only if `all_checked`.
     pub(crate) fn split_transactions(
-        &self,
+        &mut self,
         files: &[SourceUnit],
         all_checked: bool,
     ) -> Vec<Diagnostic> {
-        if !self.lints_on() {
+        // A namespace's own table row is written with the hints off too: it
+        // is what a later namespace's hints read.
+        let importable = self.unit.module.namespace.is_some();
+        if !self.lints_on() && !importable {
             return Vec::new();
         }
+        let (found, handed) = self.split_transactions_in(files, all_checked, importable);
+        for (id, row) in handed {
+            (self.tables.split_handed).insert(&self.session.owners, id, row);
+        }
+        if self.lints_on() { found } else { Vec::new() }
+    }
+
+    /// [`Self::split_transactions`], and the rows for `split_handed`.
+    fn split_transactions_in(
+        &self,
+        files: &[SourceUnit],
+        all_checked: bool,
+        importable: bool,
+    ) -> (Vec<Diagnostic>, BTreeMap<DefId, (String, String)>) {
         let mut whats: Vec<&String> = (self.tables.shared_marks.iter())
             .map(|(_, (_, what))| what)
             .collect();
@@ -276,22 +321,55 @@ impl Elaborator {
             }
         }
         let mut found = Vec::new();
+        let mut handed: BTreeMap<DefId, (String, String)> = BTreeMap::new();
         let mut fired: HashSet<DefId> = HashSet::default();
+        let allows: HashSet<DefId> = (declared.iter())
+            .filter(|(_, _, attrs)| allowed(attrs).is_some())
+            .map(|(id, ..)| *id)
+            .collect();
         for what in whats {
             let mut walk = Walk::new(self, what);
             for (id, ..) in &declared {
                 walk.summary(*id);
             }
             for (id, at, attrs) in &declared {
-                let Some((read, write)) = walk.summaries.get(id).and_then(|s| s.does.split) else {
+                let Some(does) = walk.summaries.get(id).map(|s| s.does.clone()) else {
                     continue;
                 };
-                if walk.marks.contains_key(id) || walk.always_whole(*id, &mut Vec::new()) {
+                if (does.split.is_none() && does.handed.is_none()) || walk.marks.contains_key(id) {
                     continue;
                 }
-                fired.insert(*id);
-                if allowed(attrs).is_none() {
-                    found.push(self.split_hint(&walk, what, (*id, *at), read, write));
+                let verdict = walk.verdict(*id, importable);
+                if !matches!(verdict, Verdict::Whole(_)) {
+                    fired.insert(*id);
+                }
+                if allowed(attrs).is_some() {
+                    continue;
+                }
+                match (verdict, does.split, does.handed) {
+                    (Verdict::Whole(_), ..) if !importable => {}
+                    (Verdict::Whole(runs) | Verdict::Callers(runs), split, by) => {
+                        let culprit = match (split, by) {
+                            (None, Some(site)) => self.split_culprit(site.callee),
+                            _ => self.ev().def(*id).path().to_string(),
+                        };
+                        for run in runs {
+                            if allows.contains(&run) {
+                                fired.insert(run);
+                            } else {
+                                handed
+                                    .entry(run)
+                                    .or_insert_with(|| (what.clone(), culprit.clone()));
+                            }
+                        }
+                    }
+                    (_, Some((read, write)), _) => {
+                        found.push(self.split_hint(&walk, what, (*id, *at), read, write));
+                    }
+                    (_, None, Some(site)) => {
+                        found.push(self.handed_hint(&walk, what, (*id, *at), site));
+                    }
+                    (_, None, None) => {}
                 }
             }
         }
@@ -303,7 +381,54 @@ impl Elaborator {
                 found.push(allow_unused(name, at));
             }
         }
-        found
+        (found, handed)
+    }
+
+    /// The definition that reads and then writes, of those `id` left to its
+    /// callers runs: itself, or one it calls.
+    fn split_culprit(&self, id: DefId) -> String {
+        (self.tables.split_handed.get(&id)).map_or_else(
+            || self.ev().def(id).path().to_string(),
+            |(_, culprit)| culprit.clone(),
+        )
+    }
+
+    /// The hint for `id`, which runs what another namespace left to its
+    /// callers, at `site`.
+    fn handed_hint(
+        &self,
+        walk: &Walk,
+        what: &str,
+        (id, at): (DefId, Span),
+        site: Site,
+    ) -> Diagnostic {
+        let g = self.ev();
+        let culprit = self.split_culprit(site.callee);
+        let mut d = Diagnostic::warning(
+            SPLIT_TRANSACTION,
+            format!(
+                "`{}` runs `{culprit}`, which changes {what} because of what it read there, and \
+                 somebody else may change it in between",
+                g.def(id).name()
+            ),
+        );
+        let place = site.span.filter(|s| s.file == at.file).unwrap_or(at);
+        let label = if **g.def(site.callee).path() == *culprit {
+            "run here".to_string()
+        } else {
+            format!("`{}` runs it", g.def(site.callee).name())
+        };
+        d = d.with_label(place, label);
+        if let Some(whole) = walk.whole_name() {
+            d = d.with_note(format!(
+                "run it in a `{whole} (() => …)`, here or where it is written: then nobody comes \
+                 between its read and its write"
+            ));
+        }
+        d.with_note(format!(
+            "if the write is right whatever others did meanwhile, say why at `{culprit}`: \
+             `@[allow \"split-transaction\"] -- why`"
+        ))
     }
 
     fn split_hint(
@@ -335,12 +460,7 @@ impl Elaborator {
         if let Some(span) = own(read).filter(|s| Some(*s) != own(write)) {
             d = d.with_label(span, "read here");
         }
-        let mut wholes: Vec<&str> = (walk.marks.iter())
-            .filter(|(_, mark)| **mark == SHARED_WHOLE)
-            .map(|(id, _)| &**g.def(*id).name())
-            .collect();
-        wholes.sort();
-        if let Some(whole) = wholes.first() {
+        if let Some(whole) = walk.whole_name() {
             d = d.with_note(format!(
                 "put the read and the write in one `{whole} (() => …)`: then nobody comes between \
                  them. If a caller has one already, one here too does no harm"
@@ -426,6 +546,7 @@ impl<'e> Walk<'e> {
         resumed.extend(registry.data(Builtin::Io));
         Walk {
             e,
+            what: what.to_string(),
             marks,
             shared,
             resumed,
@@ -441,27 +562,52 @@ impl<'e> Walk<'e> {
             inlined: Vec::new(),
             whole: false,
             played: false,
+            modelled: false,
             uses: HashMap::default(),
         }
     }
 
-    /// Whether every use of `id` is inside a whole, or in a definition that
-    /// itself is only used so; not when there is no use.
-    fn always_whole(&self, id: DefId, asked: &mut Vec<DefId>) -> bool {
-        // Depth: each level adds a definition to `asked`, and one in it is
-        // not asked about again.
-        asked.push(id);
-        let mut any = false;
-        for (user, whole) in self.uses.get(&id).into_iter().flatten() {
-            if *user == id {
-                continue;
+    /// The function that makes a computation one step, by the name to say.
+    fn whole_name(&self) -> Option<&str> {
+        (self.marks.iter())
+            .filter(|(_, mark)| **mark == SHARED_WHOLE)
+            .map(|(id, _)| &**self.e.ev().def(*id).name())
+            .min()
+    }
+
+    /// Who can make the write of `id` one step: found from the uses of it that
+    /// are not inside a whole, and of what those are in.
+    fn verdict(&mut self, id: DefId, importable: bool) -> Verdict {
+        let mut runs = vec![id];
+        let mut left = false;
+        let mut whole = false;
+        let mut next = 0;
+        while let Some(&at) = runs.get(next) {
+            next += 1;
+            // Its caller can't put the ability in a whole: it is answered here.
+            if !self.kind(at).shares {
+                return Verdict::Itself;
             }
-            any = true;
-            if !whole && (asked.contains(user) || !self.always_whole(*user, asked)) {
-                return false;
+            let uses = self.uses.get(&at).cloned().unwrap_or_default();
+            let others = uses.into_iter().filter(|(user, _)| *user != at);
+            let mut used = false;
+            for (user, inside) in others {
+                used = true;
+                whole |= inside;
+                if !inside && !runs.contains(&user) {
+                    runs.push(user);
+                }
             }
+            left |= !used;
         }
-        any
+        // Definitions that only run each other are run by nobody here either.
+        if whole && !left {
+            Verdict::Whole(runs)
+        } else if importable {
+            Verdict::Callers(runs)
+        } else {
+            Verdict::Itself
+        }
     }
 
     fn kind(&mut self, id: DefId) -> Kind {
@@ -572,6 +718,7 @@ impl<'e> Walk<'e> {
         }
         let whole = std::mem::replace(&mut self.whole, false);
         let played = std::mem::replace(&mut self.played, false);
+        let modelled = std::mem::replace(&mut self.modelled, false);
         let inlined = std::mem::take(&mut self.inlined);
         self.open.push(id);
         self.summaries.insert(id, Summary::default());
@@ -600,6 +747,7 @@ impl<'e> Walk<'e> {
         self.inlined = inlined;
         self.whole = whole;
         self.played = played;
+        self.modelled = modelled;
         self.summaries[&id].clone()
     }
 
@@ -820,7 +968,7 @@ impl<'e> Walk<'e> {
         let helper = g.def(id).name().contains('%');
         let kind = self.kind(id);
         let summary = (!helper && mark.is_none() && kind.shares).then(|| self.summary(id));
-        if let Some(user) = self.open.last() {
+        if let Some(user) = self.open.last().filter(|_| !self.modelled) {
             let of = (*user, self.whole);
             self.uses.entry(id).or_default().push(of);
         }
@@ -830,6 +978,8 @@ impl<'e> Walk<'e> {
         let nothing = Rests::default();
         let args_on = if on_model { &nothing } else { on };
         let mut seen_args = Vec::with_capacity(args.len());
+        let modelled = self.modelled;
+        self.modelled |= on_model;
         for (i, (arg, icit)) in args.iter().enumerate() {
             if *icit != Icit::Explicit && !helper {
                 seen_args.push(Seen::default());
@@ -854,6 +1004,7 @@ impl<'e> Walk<'e> {
             }
             seen_args.push(seen);
         }
+        self.modelled = modelled;
         seen_args.extend(extra);
         let site = Site {
             callee: id,
@@ -939,8 +1090,11 @@ impl<'e> Walk<'e> {
         }
         if kind.answers {
             let split = all.does.split;
+            // On a model there is nobody else.
+            let handed = all.does.handed.filter(|_| !on_model);
             all.does = Does {
                 split,
+                handed,
                 ..Does::default()
             };
         }
@@ -987,6 +1141,13 @@ impl<'e> Walk<'e> {
         self.call(head, &args, Some(answer), env, on, place, depth)
     }
 
+    /// Whether `id` is another namespace's definition that reads and then
+    /// writes what is looked for, or runs one that does, and leaves it to its
+    /// callers to make that one step.
+    fn left_to_callers(&self, id: DefId) -> bool {
+        (self.e.tables.split_handed.get(&id)).is_some_and(|(what, _)| *what == self.what)
+    }
+
     /// The definition `summary` is of, called at `site` with `args`.
     fn applied(&self, summary: &Seen, args: &[Seen], on: &Rests, site: Site) -> Seen {
         let here = |rests: &Rests| {
@@ -1008,6 +1169,8 @@ impl<'e> Walk<'e> {
             writes: its.writes.map(|_| site),
             stops: its.stops,
             split: its.split.filter(|_| part),
+            handed: (its.handed.filter(|_| part))
+                .or_else(|| self.left_to_callers(site.callee).then_some(site)),
             ..Does::default()
         };
         // What its own writes rest on is its own to report; here, only what
@@ -1055,6 +1218,7 @@ fn same(a: &Seen, b: &Seen) -> bool {
             s.does.stops,
             rests(&s.does.stops_on),
             s.does.split.is_some(),
+            s.does.handed.is_some(),
             (s.does.runs.iter())
                 .map(|(p, (r, w))| (*p, rests(r), *w))
                 .collect::<Vec<_>>(),

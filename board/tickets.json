@@ -1,5 +1,5 @@
 {
-  "next": 8532,
+  "next": 8575,
   "tickets": [
     {
       "id": 47,
@@ -82741,9 +82741,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.\n\nModel result: Opus, worked, 36 min (est. 90). Built provisionally on D4226's recommendation (open). In batch 66. Compared with PostgreSQL: 2 x 2,954 generated writes, no difference; docs/reviews/SW-8279/.",
+      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.\n\nModel result: Opus, worked, 36 min (est. 90). Built provisionally on D4226's recommendation (open). In batch 66. Compared with PostgreSQL: 2 x 2,954 generated writes, no difference; docs/reviews/SW-8279/.\n\nCorrection (26 Dec): of the nearly 6,000 generated writes said to agree with PostgreSQL, the generated adds (table.add) were never sent: all were refused on the model first. Inserts, updates and deletes were compared. Adds are compared since SW-8440.",
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
         "b4770e0e7a",
         "4fc3b9ebbe",
@@ -85547,7 +85547,7 @@
     {
       "id": 8440,
       "title": "A row rule that reads the number the database makes is refused early when it fails for both the least and the greatest number: judge it only once the number is known",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85555,9 +85555,9 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.",
+      "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.\n\nDone on lane/SW-8440 (b68da32859), in batch-71: .withCheck name rule (readsNumber := True) is judged once the database has made the number. Orchestrator's provisional call (database): the word is kept; judging every rule after the insert would use up numbers for ordinary bad rows and turn 422s into 500s. Found and mended there: the PostgreSQL comparison of generated adds had sent none since 24 Dec (SW-8009): Notes.table didn't declare its made column, so each was refused as NotMade first. Compared now: 0 differences on seeds 1 and 2. Model result: Opus, worked, 17 min for three tickets (est. 50).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -85694,7 +85694,7 @@
     {
       "id": 8448,
       "title": "search with a dot call in the pattern, (?xs.filter ?p), gives E-CANNOT-INFER, and only after 2 minutes of checking the library: check the query first",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85702,9 +85702,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8429.",
+      "body": "From SW-8429.\n\nDone on lane/SW-8448 (92bf194213), merged into batch-71. Model result: Opus, worked, 24 min for the three tickets (est. 50). A dot call on an unknown is refused before the library is checked, with the functions it might mean.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -85888,7 +85888,7 @@
     {
       "id": 8458,
       "title": "The counterexample search doesn't take an element from a partly known list (x ∈ a :: f xs) or from a membership inside another hypothesis (x ∈ xs ∧ p x)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85896,9 +85896,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8424.",
+      "body": "From SW-8424.\n\nDone on lane/SW-8545 (7ec30d3ad0), in batch-71: parameters are taken from a partly known list, from parts of an and, and from an or whose cases give the same ones. Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86050,7 +86050,7 @@
     {
       "id": 8467,
       "title": "A law through Entropy: Entropy.given (a handler that answers from any source) and Sql.keepsWithEntropy, as KeepsWithClock.sw has the clock",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86058,9 +86058,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.",
+      "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.\n\nDone on lane/SW-8467 (d2f839a6e4), in batch-71. Entropy.given, Sql.outcomeFrom and outcomeAtFrom (with the clock), and the laws that take a proof of a handler that draws nothing into a service that draws. Guide chapters 14 and 15: the sign-in service proved whole. Statements read by the orchestrator. Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86141,7 +86141,7 @@
     {
       "id": 8472,
       "title": "Trial 7's Rule.sw no longer checks: its proof matches on Sql.Made.refusal, which has a case more since SW-8279",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86149,9 +86149,9 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.",
+      "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.\n\nDone on lane/SW-8440 (972f6fc328), in batch-71: contactsKeep replaces four proofs, 7 lines for 42; the app checks. Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86540,7 +86540,7 @@
     {
       "id": 8495,
       "title": "guide::the_guide_examples_check_and_pass_their_tests runs every example with --no-cache and isn't narrowed by STITCHWORT_GUIDE_CHAPTER",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86548,9 +86548,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Three lanes lost about 10 min each on 25 Dec (SW-8473, SW-8441, SW-8445). See first whether SW-8484 mended it.",
+      "body": "Three lanes lost about 10 min each on 25 Dec (SW-8473, SW-8441, SW-8445). See first whether SW-8484 mended it.\n\nDone on lane/SW-8448 (b71f4b0ddd), in batch-71. SW-8484 had mended the --no-cache part; STITCHWORT_GUIDE_CHAPTER now narrows the test: 04- takes 1.4 s. Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86767,7 +86767,7 @@
     {
       "id": 8508,
       "title": "Json.Key.via: a key type that wraps another key keeps its shape (now described as any text)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86775,15 +86775,15 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8498.",
+      "body": "From SW-8498.\n\nDone on lane/SW-8440 (5a7135fda1), in batch-71: Json.Key.via, with the law Json.faithfulKeyVia. Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
       "id": 8509,
       "title": "test --std reports the library as broken for a lint warning (L-RECEIVER-FIRST) that check --std passes in silence",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86791,9 +86791,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8463.",
+      "body": "From SW-8463.\n\nDone on lane/SW-8448 (aaffe2c6a8), in batch-71. The library's own level for receiver-first (error) is gone; the lint is still shown and pinned (warning_pins: run it with the batch). Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86853,7 +86853,7 @@
     {
       "id": 8513,
       "title": "byFacts doesn't close a premise Some k = Some _ by taking the unknown to be k",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86861,9 +86861,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8488.",
+      "body": "From SW-8488.\n\nDone on lane/SW-8537 (75245f83b8), in batch-71: in the further search an unknown that a premise's shape fixes (Some k = Some x, tuples, n + 1) has that value; never one inside a call. No library hash moved. It uses the same limit of 200 tries. Model result: Opus, worked, 20 min for two tickets (est. 60).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86917,7 +86917,7 @@
     {
       "id": 8517,
       "title": "arm64: 40 nested cases no longer fit 176 KiB of stack since batch 68 (SW-8396 or SW-8488), also with SW-8492's smaller frames",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86925,15 +86925,15 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.",
+      "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.\n\nDone on lane/SW-8517 (201be04e39), in batch-71. The frame was cases::node (256 bytes a level in batch 67, 480 in batch 70, mostly SW-8487's loop past sealed calls); a level now takes 1,680 bytes, not 3,360, and the 40-level test passes with 25 KiB to spare. All library hashes, step counts and messages compared: the same. Model result: Opus, worked, 40 min (est. 45).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
       "id": 8518,
       "title": "A call with a literal count written in a hypothesis (mixing 64 token) is computed at once when the goal is read as written, and the match still ends in E-RESOURCE; naming the call avoids it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86941,9 +86941,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8468.",
+      "body": "From SW-8468.\n\nDone with SW-8535 (62a5a6c4dd): a match whose check runs out of steps is made once more with such calls left as written.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -87019,14 +87019,14 @@
     {
       "id": 8523,
       "title": "Read from the check cache, the editor's index has one entry more: a type on an imported name (Desk's import Kind.Size (width))",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.",
+      "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.\n\nFixed on lane/SW-8523 (7310089216, Overmind), for batch 71: an import of a name the module declares itself waits until the module is checked, then is noted. The index of --no-cache with several jobs had the entry already, since workers replay each other's entries; the fault showed with --jobs 1. The three long sweeps are running on it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87120,15 +87120,15 @@
     {
       "id": 8529,
       "title": "After a cancelled check of the AoC project, the next check in the same session makes its definitions in another order than a fresh one (Int.neg.time)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "impact:medium"
+        "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.",
+      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.\n\nFixed on lane/SW-8529 (39bf18199b, Overmind), in batch-71. After a cancelled check the next in the same session could refuse a correct program with E-NO-TIME: why f.time couldn't be made was kept for the core's functions, and that reason could be that the check was cancelled. A rewind now empties them. Waits for the two AoC rewind tests, queued on Overmind.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87161,6 +87161,694 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8532,
+      "title": "The cache tests' fresh index is itself a replay between workers: assert_index_unchanged should make it with --jobs 1",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8523 (Overmind). crates/cli/tests/server/check_cache.rs: with several jobs a --no-cache check replays entries between its workers, so a difference between checking and replaying can't be seen. --jobs 1 for the fresh run makes the test slower; perhaps only for the small example projects.\n\nDone on lane/SW-8540 (93e7bed21d), in batch-71: every fresh run has --jobs 1 (2.9 s against 3.1 s on a small project; the whole-AoC run, in the all tier, will take longer). Model result: Opus, worked.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8533,
+      "title": "search refuses an unknown library name in a pattern (List.filterr) only after it has checked the library: say it before where no project or file is given",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8448. Needs care with generated names, which the library's index may not have.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8534,
+      "title": "docs/guide/examples/notes.sw is quoted by no chapter: use it or remove it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8495.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8535,
+      "title": "Sql.OnlyReads fails on a handler behind signedIn: E-CASES-BUDGET, and after splitting on the bearer E-RESOURCE while unfolding the schema's owners",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).\n\nDone on lane/SW-8535 (62a5a6c4dd), read and accepted; being merged with SW-8517's restructured frames by the lane itself, for batch 72. rule => cases then Sql.Steps.transaction cases proves that a handler behind signedIn only reads (12 lines by hand before). cases made its decision on the goal with the hash computed in full; a last try now splits such a case computed except for the calls that can't hold what is split. No library hash moved. Model result: Opus, worked, 67 min for two tickets (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8536,
+      "title": "A computation moved between ability rows in two steps isn't equal by computing to the one moved in one step: so the laws about outcome come in one form for each pair of abilities",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8467: three general forms of outcomeFrom/outcomeAtFrom were tried and none applies through Http.Routes.everyRespond. A third ability (an HTTP client) multiplies the pairs. A design question (kernel or elaborator); a note in docs/proposals first.\n\nDesign note docs/proposals/laws-across-abilities.md (lane/SW-8536 fa518c2903, in batch-71). A move between rows waits on an unknown computation, so two moves stay two; joining them in the kernel would cost several lanes and still leave 12 laws for three abilities. Orchestrator's call: no kernel rule, no more pair laws; the library gets Effect.passes (its own ticket). For Matt when a third ability comes, not before: does the guide teach a service's own run and one small law, or does the library grow names for each combination? (rec: the service's own run). Model result: Fable, worked, 17 min (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8537,
+      "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.\n\nNarrowed (26 Dec): Sql.outcomeFrom doesn't need the let; it is being removed from signing-in.sw and chapter 15. The error comes with a hand-written Sql.outcome (() => Entropy.given source (() => answer ())): the row of answer () is settled empty because a call in a bare row is tried as plain code first (pure_first in check/infer.rs). Try again once SW-8531 is merged.\n\nFirst part done on lane/SW-8537 (e14d41ac38), in batch-71: the let is gone from the example and chapter 15. Left: the hand-written form's error; programs and output in the scratchpad's keep-8537 (given-by-hand.sw, state-by-hand.sw). Try once SW-8531 is merged; if not mended, the error should say that the row of answer isn't known and show the let.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8538,
+      "title": "elaborate_namespace_untimed has a 15.5 KB stack frame under everything a file elaborates; check_type_defaulting, as_prop and silent::under take 2.8 KB for each nested or in a statement",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8517: these now set how deep a program may nest. Method: move bulky parts out of line, as SW-8517 did.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8539,
+      "title": "task stack:peak on a cold cache names the library's parsing as the deepest point; and the nesting tests' limits can't be varied without an edit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8540,
+      "title": "The PostgreSQL comparison should fail when a kind of write or query it generates is never sent or never saved: adds were compared with nothing from 24 to 26 Dec and it stayed green",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8440. docs/reviews/postgres-conformance/agreement.sw: count, for each kind of generated operation, how many were sent, saved, and refused by each reason, print it, and fail when a kind has none sent or none saved. Look for other kinds in the same state.\n\nDone on lane/SW-8540 (8669eed028), in batch-71. 119 kinds of query, write and add are counted (made, sent, saved, told something, refused by reason), and the run fails on a kind that was never sent, saved or told anything. 17, 18 and 25 kinds were starved on seeds 1 to 3 before; none is now. It brought out two differences, both about which refusal is reported: insert then add mended in the model (thenAdd refuses early, as then does), the other has its own ticket. race.sw counts too. Model result: Opus, worked, 32 min for three tickets (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8541,
+      "title": "The hint for a map key with no Json.Key suggests Json.Key.of, which loses the shape: suggest Json.Key.via",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8508. crates/elab/src/marks.rs, KeyForm make; changes the json-mark-map-key snapshot.\n\nDone on lane/SW-8540 (2833c1d70b), in batch-71. Model result: Opus, worked.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8542,
+      "title": "time_skips may keep a passing reason (out of steps) from one declaration and give it to a later one in the same check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8529 (Overmind), read, not tried. crates/elab/src/time.rs lines 332 and 428: whether a cancelled or resource error should be kept at all. Reproduce first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8543,
+      "title": "The rewind tests say whether each side was accepted and its first error, not only the first line that differs; and the examples sweep always takes time-bound-costs, time-bykey-lambda and method-cost",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8529 (Overmind): the refusal hid behind a number for a night, and the sweep had not found it in 2,757 of 3,512 examples.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8544,
+      "title": "Effect.passes into the library: a handler that hands every other operation on changes nothing; KeepsWithEntropy's three inductions proved with it, and chapter 15 says a handler's theorem may name the service's own run",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/laws-across-abilities.md, section 6, points 1 and 3; the probe is passes.sw.txt beside it. About 60 lines fewer. The instance line should read well (a named form or implicit arguments).\n\nDone on lane/SW-8544 (59017981cb), in batch-71: Effect.passes and passesInto, used as Effect.passes run cases; the three inductions are a line each. No lines saved over the two files (347 to 356, with full docs), against the 60 the note foresaw; what is saved is the induction for each new ability. KeepsWithClock doesn't go the same way (SW-8546). Model result: Opus, worked, 12 min (est. 30).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8545,
+      "title": "A refused equation says 'computing both sides gives c () and c ()': show the moves between ability rows when the two sides print alike",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.\n\nDone on lane/SW-8545 (01914ceceb), in batch-71: the note says through which abilities each side was moved, and for a database handler names the law that carries it. Left: name Effect.passes too, now that it is in. Model result: Opus, worked, 20 min for two tickets (est. 50).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8546,
+      "title": "Sql.outcomeAt could handle the clock inside Sql.outcome, as outcomeFrom does the source, so laws about one handler chain by rewriting",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8547,
+      "title": "Sql.outcomeAtFrom in everyRespond's property doesn't find the routes when the service never reads the clock; with a clock-reading route it does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8537. Such a service should use outcomeFrom; the error could say so.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8548,
+      "title": "byFacts on a goal ∃ x => … takes its witness only from a fact, not from a shape that fixes it (Some k = Some x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8513.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8549,
+      "title": "Eighth trial, an invoice service at full size: money, states, gapless numbers, paging, reports, three rules proved",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md. Done 26 Dec: ten steps on PostgreSQL, three rules proved for every request and mixture; findings are the tickets after this one.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8550,
+      "title": "A handler's proof in chapter 15's style stops working at full size: match saved: write.apply … no longer finds the write, and the check runs on until stopped",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8551,
+      "title": "Laws for each kind of step a handler takes (find, total, save, add, test, refuse, list, transaction) in the library, and chapter 15 on them, or a tactic that walks the handler",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md findings 1 and 2; app/src/Billing/Steps.sw has eight, none about invoices. 337 of 727 proof lines only satisfied the checker, 144 of them walking through handlers. Decide after the cause of the ticket before this one is known.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8552,
+      "title": "Proofs of handlers are slow: paidKeeps takes 2.5 min, and errors are printed that later turn out not to hold",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/eighth-database-trial.md finding 2. app/src/Billing/Proofs.sw. An error of a first attempt is printed in full, then 'is accepted: the error shown above no longer holds': say it once the declaration has failed, or say plainly that it is provisional.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8553,
+      "title": "Paging: the rows after the last one seen, for a query in any order, with the cursor made from the order and a row (.thenBy, .after)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 3; 40 lines by hand in app/src/Billing/Listing.sw, and nothing checks that the order and the cursor agree. Also an optional filter (.whereSome).\n\nDone on lane/SW-8553 (a374bc3b85), in batch-72: Sql.Ordered.after, afterGiven and cursor, whereGiven and whereThatGiven, and the law Sql.Ordered.pagesAreAll (pages one after another are the whole list, where no two rows are level). About 30,000 statements compared with PostgreSQL, no difference. My provisional calls: the cursor is plain readable text; an order's column type now needs Sql.Stored as well as Sql.Ranked. Model result: Opus, worked, 45 min for two tickets (est. 90).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8554,
+      "title": "A repeated query parameter is dropped in silence (?state=sent&state=draft): read all, or refuse",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 4. Unknown fields are D4236 / SW-8455. Hole.many for a parameter given several times.\n\nDone on lane/SW-8557 (981d11bf36), in batch-72: .queryAll gives a List. With .query the first value still counts and later ones are ignored, and a test holds that; D4236 may change it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8555,
+      "title": "An exact decimal type: Decimal 3 for a numeric(12,3) column and for JSON, with rounding that is named",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.\n\nDesign note docs/proposals/exact-decimals.md (lane/SW-8555 8a7446e2ca), in batch-71: Decimal 3 to compute with, Numeric 12 3 (at most 12 digits) for columns and JSON, rounding named at each call, stages 1 to 3. Waits for Matt: D4238 (the two types), D4239 (a JSON number up to 15 digits). The bare literal is asked when stage 3 is near. Model result: Fable, worked, 9 min (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8556,
+      "title": "Grouping by a function of a column: the month or year of a date",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 6. .groupBy (Sql.monthOf .day).\n\nDone on lane/SW-8553 (54d0af7c6c), in batch-72: Sql.monthOf and Sql.yearOf give the first day of the month or year, for grouping, ordering, filters and paging; a moment's is UTC's.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8557,
+      "title": "A response that isn't JSON (Http.okText with a content type), and a CSV row writer",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 7.\n\nDone on lane/SW-8557 (8d0411e517), in batch-72: Http.Response.ofText and Http.okText, Route.answers for the OpenAPI document, and Std.Csv with Csv.text, Csv.read, Csv.notFormula and the proved round trip Csv.readText. Model result: Opus, worked, 25 min for four tickets (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8558,
+      "title": "A log line for each request: in the library, or ten lines in chapter 12",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 8; Service.logged in the app.\n\nDone on lane/SW-8557 (8f4a3b165f), in batch-72: Http.Outcome.line makes one log line; the program prints it. The query, headers, bodies and a refusal's message are left out.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8559,
+      "title": "L-SPLIT-TRANSACTION fires on handlers whose transaction is in the function that finds the caller, the guide's own pattern",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/eighth-database-trial.md finding 9: @[allow] on five handlers of app/src/Billing.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8560,
+      "title": "The start-up note reports checks that list a Spelling's words as unknown to the program, though tablesFit has compared them",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 10.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8561,
+      "title": "Small finds of the eighth trial: Http.Test.putText, withHeader with a text made at run time, a transaction that throws nothing, a namespace named like a table, askedKeeps in chapter 15, Text.join and joinWith",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/eighth-database-trial.md finding 11 and the documentation section.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8562,
+      "title": "cases on a goal whose ability row isn't known yet runs out its 20,000,000 steps splitting records: say early that the row is unknown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8544: rewrite Effect.passes (…) cases in place.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8563,
+      "title": "An add, then a taken insert, then one whose value can't be held: the library says CantHold once it knows the number, the model says Taken",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8564,
+      "title": "Json.Number.toText writes a number with an exponent as 1250e-3: write 1.25 (Json.Number.plain makes it)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/exact-decimals.md, section 3; seen by the eighth trial's client. Very large or small exponents keep a short form.\n\nDone on lane/SW-8557 (ad12b7762f), in batch-72: numbers with up to 18 decimals are written with a point, 1.250 for 1250e-3, so the round trip law holds unchanged. 1e-19 and 12e2 keep their exponent.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8565,
+      "title": "E-AUTO-FALSE prints the raw condition, (12.505 * (Nat.pow 10 2).toRat).isInteger is false: a library function's condition could carry words of its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8555; also Date.of 2026 2 30.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8566,
+      "title": "A function whose only purpose is to widen a row gets a hint that the ability is declared but never performed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8567,
+      "title": "cases drops the error when its rewrite past a sealed call fails: a trace line with it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8535: the trace says only 'went past', then 'not closed'; it cost the lane 10 minutes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8568,
+      "title": "A value whose only variables are the hash's own arguments can't be split beside that hash; and a too-large goal with an or hypothesis may end the declaration in the first try (read, not tried)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8535.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8569,
+      "title": "An answer of bytes (a PDF, an image) still means building the response record by hand",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8557: Http.okText takes only text.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8570,
+      "title": "(A = B) ∧ (C = D) under a let in a theorem's statement: the second half is taken as a Bool",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8571,
+      "title": "The PostgreSQL comparison counts generated pages and calendar questions by kind, as it does the others",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-8553's lane and SW-8540's met in the merge into batch 72: genParcelPage, genVisitPage and genCalendar draw from a match on a number, so a kind that never tells anything isn't seen. Make them kinds (inTurn, allKinds), and run the merged program against PostgreSQL: it checks, but hasn't been run since the merge.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8572,
+      "title": "A lemma that an order ending in the table's own key leaves no two rows level, for pagesAreAll",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8553: using Sql.Ordered.pagesAreAll on a real list takes about 25 lines of glue; this would take most of it away.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8573,
+      "title": "Base64: a round-trip law and the URL-safe form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-8553. RFC 4648 section 5.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8574,
+      "title": "rewrite with Date.civil facts runs out of resources, and cases on a goal with firstOfMonth runs out of its budget",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8553; both had easy ways round. Reproduce first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []

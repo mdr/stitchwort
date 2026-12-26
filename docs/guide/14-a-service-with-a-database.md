@@ -366,7 +366,7 @@ test "a cursor of another order, or one written by hand, is refused" :=
     ∧ refused everything == None
 ```
 
-`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Ordered.pagesAreAll`, for an order that no two rows are level in. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) uses it for a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
+`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Table.pagesAreAll`, for a list whose order ends in the table's key. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) says it in one line of a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
 
 A cursor isn't secret: its holder can read the values in it, and can write another. It only says where to start, so it lets nobody see a row that the filters leave out. Keep the filters in the link, as `{ ask | after = … }` does.
 
@@ -654,6 +654,8 @@ src/Workshop/Service.sw            namespace Workshop.Service, everything else, 
                                    import Workshop.Schema (Schema)
 ```
 
+Give no namespace the name of a table. In a project with a `namespace Jobs`, `Jobs.table` means something in that namespace, and declaring it anywhere else is an error (`E-FOREIGN-NAMESPACE`). `Workshop.Jobs` is no trouble.
+
 A program is then run by its full name, from the project's folder:
 
 ```sh
@@ -901,7 +903,7 @@ The program runs the rule itself, before it writes. For a `set` it first reads t
 
 If the check is in the migration already, you needn't write the line yourself. Where a check compares columns with each other, or with a number or a text, the schema file has the line as a comment, with the constraint's name: `bookings: |> .withCheck "ends_after_start" (row => row.starts < row.ends)`. Copy it to the table. For a check that lists words it suggests a `Spelling` ([A column of a few words](#a-column-of-a-few-words)), and for any other check nothing.
 
-Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares. But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
+Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares (but for one that lists the words of a column's type). But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
 
@@ -1172,7 +1174,7 @@ def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
 
 Why the transaction? Take it off, and the program still compiles. But say that only the trike is waiting, and two mechanics ask at the same moment, of two copies of the service. Both requests read that it is waiting, both write, and both are answered with the trike. The job belongs to whoever wrote last, and the other mechanic doesn't know. With the transaction, one gets the job and the other a 404.
 
-An ordinary test doesn't show this, since on the model one request is answered at a time. But `stitchwort check` warns, `L-SPLIT-TRANSACTION`: "`takenNext` changes the database because of what it read there, and somebody else may change it in between". It looks through helper functions too. It doesn't see every such write, and `stitchwort explain L-SPLIT-TRANSACTION` lists what it misses.
+An ordinary test doesn't show this, since on the model one request is answered at a time. But `stitchwort check` warns, `L-SPLIT-TRANSACTION`: "`takenNext` changes the database because of what it read there, and somebody else may change it in between". It looks through helper functions too. For a handler that only another namespace runs, the warning is where it is run with no transaction round it. It doesn't see every such write, and `stitchwort explain L-SPLIT-TRANSACTION` lists what it misses.
 
 Some such writes are right, because a constraint refuses the bad ones, say. Then `@[allow "split-transaction"] -- why` above the handler silences it.
 
@@ -1446,8 +1448,7 @@ def served (requests: List Request): (Shop, List Response) :=
   Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
 
 def carrying (token: Text) (request: Request): {Fail} Request :=
-  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
-  { request | headers = request.headers.with header }
+  Http.Test.withHeader request "authorization" "Bearer ${token}"
 
 test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
   let ask := Http.Test.get "/jobs/1"

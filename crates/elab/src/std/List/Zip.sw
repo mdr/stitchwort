@@ -700,6 +700,11 @@ theorem List.consTailEq ∀ (x y: a) (xs ys: List a) (same: [x, ..xs] = [y, ..ys
 theorem List.consEqOfEq ∀ (x y: a) (xs ys: List a) (head: x = y) (tail: xs = ys): [x, ..xs] = [y, ..ys] :=
   rewrite head, tail
 
+--| Two lists that are equal have equal last elements, and are equal before them.
+theorem List.snocInjective ∀ (xs ys: List a) (x y: a) (same: xs ++ [x] = ys ++ [y]): xs = ys ∧ x = y :=
+  let turned: [x, ..xs.reverse] = [y, ..ys.reverse] := rewrite <- List.reverseSnoc xs x, <- List.reverseSnoc ys y, same
+  (List.reverseInjective xs ys (List.consTailEq _ _ _ _ turned), List.consInjectiveHead turned)
+
 --| Two joined lists that are equal, with equal first parts in length, have equal first parts and equal second parts.
 theorem List.appendCancel ∀ (a c b d: List x) (joined: a ++ b = c ++ d) (lengths: a.length = c.length): a = c ∧ b = d :=
   match a, c with
@@ -997,6 +1002,19 @@ theorem List.stripPrefixByRelated ∀ (same: a → a → Bool) (r: a → a → P
           match List.stripPrefixByRelated same r sound more ps h with
             | Witness taken (Both split related) =>
               Witness [x, ..taken] (Both (rewrite split) (Both (sound p x holds) related))
+
+--| Mapping a function that gives different things to different ones, as `inj`
+--| says, gives equal lists only if they were equal.
+theorem List.mapInjective ∀ (f: a → b)
+    (inj: ∀ (x y: a) => f x = f y → x = y) (xs ys: List a)
+    (same: xs.map f = ys.map f):
+    xs = ys :=
+  match xs, ys with
+    | [], [] => byComputing
+    | [x, ..xs], [y, ..ys] =>
+      List.consEqOfEq x y xs ys
+        (inj x y (List.consInjectiveHead same))
+        (List.mapInjective f inj xs ys (List.consTailEq _ _ _ _ same))
 
 --| Mapping `Some` over two lists gives equal lists only if they were equal.
 theorem List.mapSomeInjective ∀ (u v: List c) (same: u.map Some = v.map Some): u = v := match u, v with

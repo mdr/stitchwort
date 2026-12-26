@@ -655,7 +655,7 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
   {
     name = groups.name,
     columns = groups.fields.map (field => Sql.name field.fst),
-    source = groups.inner,
+    tailWith = more => groups.inner ++ Sql.wherePieces (groups.bounded ++ more),
     rows = groups.rows,
     by = [order.said groups.naming],
     rank = group => [order.rank group],
@@ -663,7 +663,6 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
     shown = group => group,
     read = cells => groups.read (Sql.Groups.renamed groups.fields cells),
     naming = groups.naming,
-    conditions = groups.bounded,
     onwards = [order.onward]
   }
 

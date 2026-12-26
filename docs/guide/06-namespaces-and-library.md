@@ -422,6 +422,8 @@ test "concat" := Text.concat ["tea", "", "pot"] == "teapot"
 
 When a program runs, reading a text by position is cheap: `get`, `getOr`, `slice`, `take`, `drop`, `uncons` and `length` each take one step whatever the text's length, and a slice shares the text's characters rather than copying them. So a lexer can walk a source with `source.get pos` and cut each token out with `source.slice start pos`. Building a text piece by piece with `++` copies what came before each time; collect the pieces and join them once with `Text.concat` (or `joinWith`).
 
+`join` puts a character between the texts, and `joinWith` a text: `Text.join ["a", "b"] ','` and `["a", "b"].joinWith ", "`.
+
 Beside `trim`, a text has `trimStart` and `trimEnd`; `reverse`, `map` and `filter` work on its characters; and `replace text pattern replacement` changes each non-overlapping occurrence of `pattern`, left to right (an empty pattern changes nothing).
 
 Note that `Text.toNat` and `Text.toInt` don't trim spaces, while `Text.toNatOrFail` and `Text.toIntOrFail` do ([chapter 8](08-abilities.md)).

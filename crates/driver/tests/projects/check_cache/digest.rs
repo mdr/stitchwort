@@ -353,6 +353,21 @@ fn a_helper_below_that_stops_reading_checks_what_writes_after_it_again() {
     assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
 }
 
+/// Whether `more` is left to its callers is kept beside it, for `B`'s hint
+/// (SW-8559).
+#[test]
+fn a_split_write_allowed_below_checks_what_runs_it_again() {
+    let split = format!("{SHELF}\ndef more (): {{Shelf}} () := stored (count () + 1)\n");
+    let allowed = split.replace("def more", "@[allow \"split-transaction\"]\ndef more");
+    let runs = "namespace B\n\nimport A (Shelf, more)\n\ndef twice (): {Shelf} () := more ()\n";
+    let s = after_edit(
+        "digest-split-allowed",
+        &[("src/A.sw", &split), ("src/B.sw", runs)],
+        &[("src/A.sw", &allowed)],
+    );
+    assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
+}
+
 #[test]
 fn an_edited_rule_set_below_checks_what_uses_it_again() {
     let base =
@@ -1132,8 +1147,8 @@ fn the_digest_of_a_fixed_project_is_pinned() {
     );
 }
 
-const PINNED_A: &str = "e9877d63285752a87636faf2cfd233c964a795a9988d9f7b6373b3f58fc9d7ff";
-const PINNED_B: &str = "fd9e5c3b696cc746e12c7243dc790bbf210f642d797a1c0e856ad9e8139af373";
+const PINNED_A: &str = "9a79410fe4cdcffa4becf09022b3b2a9290e61fe66af412d7a3c56470c5b9f07";
+const PINNED_B: &str = "0b46f78fc8edf78f03d1202e56901943c2c94584fa5822b69b166a1e7098735a";
 
 /// Rule 4 end to end: `W-MODULE-NAME` in `B` labels `A.a`'s position, so
 /// `B`'s entry holds a position in `A`'s file and records its text. A

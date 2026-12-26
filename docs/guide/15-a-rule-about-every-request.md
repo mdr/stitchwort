@@ -189,7 +189,44 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: New
 
 `found` is what makes the new job's owner one the shop has, which `ownerFound` says.
 
-Its `shown` only reads, and takes no `match`. The proof is one line, that nothing in it writes:
+**With several handlers behind the sign-in**, prove its part once, for any rule and any handler. What is left to say of each is what it does itself, for an owner the shop has:
+
+<!-- snippet: signing-in.sw#signed-in-keeps -->
+```stitchwort
+--| A handler behind `signedIn` keeps a rule if what it does in the transaction,
+--| for an owner the shop has, keeps it.
+theorem signedInKeeps ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (request: Request)
+    (handler: Owner → {Sql Shop, Fail, Throw ApiError} Response) (before: rule shop)
+    (inside: ∀ (closed: Sql.Closed) => ∀ (owner ∈ shop.owners) => Sql.Within rule
+      (left _ => rule left)
+      closed
+      shop
+      shop
+      way.asked
+      (() => handler owner)):
+    Sql.keeps rule shop way (Sql.outcome (() => signedIn request handler)) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match bearer: request.bearer with
+      | None => before
+      | Some token =>
+        match found: (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner => inside closed owner (ownerFound shop way token owner found)
+
+--| `bookedKeeps` again, with only what `booked` itself does left to say.
+theorem bookedInside ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: NewJob) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (booked new))) :=
+  signedInKeeps shop way request (booked new) before (closed owner there =>
+    match ran: (bookJob new.bike owner.id).onModel way.asked shop with
+      | Err _ => before
+      | Ok (id, after) =>
+        bookHomed shop after new owner id before there (Sql.Add.onModelSaved _ way.asked shop after id ran))
+```
+
+`Sql.Within` is said of what is left of a transaction, here all that `booked` does. It is proved as a handler is, with `way.asked`, since the owner was read before it. `inside` is given the owner that was found and that the shop has it, and no arm is left for a request with no token.
+
+The service's `shown` only reads, and takes no `match`. The proof is one line, that nothing in it writes:
 
 <!-- snippet: signing-in.sw#shown-reads -->
 ```stitchwort

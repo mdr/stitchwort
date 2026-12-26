@@ -324,4 +324,4 @@ Main.test "a parameterised record" 21100baa7d6dbb754651c6045a4ee0cad261abdfbbd62
 Main.test "library names" 32748e0c849d5bb5fcecea93001860e825b1bfa818e66d82f7380c168c6d7ec0
 Main.test "library names, shown" 19da0dc3dd29624aec3829d0ff891d8d76e52cbf4049a92db74c8609f4356892
 Main.test "a record with a proof" 90648a985c9e7b0c7c16c59011dce0edf8f36fd3a355f7560dacdbdd4d4ee0ff
-Main.test "json" c9e72def78b8c5c23543728ef397b4b16de4e4d26cc01148d7453177ef597a7e
+Main.test "json" 40b9b2ed37f64a2a20cc527780ee2f1d958ea081dfa9eff01c3aa8d0271f7a0f

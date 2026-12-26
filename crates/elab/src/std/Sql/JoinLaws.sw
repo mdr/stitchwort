@@ -776,7 +776,7 @@ theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto storedKey: Sql.S
 theorem Sql.Groups.orderedSource ∀ (groups: Sql.Groups db k t)
     (order: Sql.Order (Sql.Group k t)) (choice: Sql.Choice (Sql.Group k t) out):
     (groups.ordered order).tail = groups.nested ∧ ((groups.ordered order).select choice).tail = groups.nested :=
-  Both byComputing byComputing
+  rewrite List.appendNil groups.bounded then Both byComputing byComputing
 
 --| With several keys a group's row is read back: each key's cell, then the
 --| total's.
