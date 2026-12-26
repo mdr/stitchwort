@@ -193,6 +193,9 @@ struct FailedArm {
     around: Around,
     waiting: Vec<WaitingAuto>,
     further: crate::further::ArmNotes,
+    /// Whether a lambda had been put off ([`LambdaWaits::Used`]), which the
+    /// application around it is to be told again.
+    put_off: bool,
     error: Diagnostic,
 }
 
@@ -371,6 +374,9 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
         crate::unfold_path::note_kept();
     }
     cx.e.decl.further.repeat(&arm.further);
+    if arm.put_off {
+        LambdaWaits::put_off(cx);
+    }
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     arms.take_whole(arm.whole);
@@ -444,6 +450,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         around,
         waiting,
         further,
+        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
         error: error.clone(),
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();

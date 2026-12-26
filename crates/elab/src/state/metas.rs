@@ -122,6 +122,9 @@ pub struct MetaStore {
     /// How many of `meta_epoch`'s counts were only an undo to an earlier
     /// length of the trail ([`MetaStore::undone_to_trail`]).
     trail_undos: Cell<u64>,
+    /// How many fallbacks have been given ([`MetaStore::set_meta_fallback`]):
+    /// they aren't on the trail.
+    pub(crate) fallbacks_given: Cell<u64>,
     /// Metavariables standing for a lifted `match` whose helper isn't made
     /// yet (docs/proposals/syntax-conveniences.md §4.10): unification never
     /// solves them, so each is equal only to itself. The elaborator solves
@@ -191,6 +194,7 @@ impl Default for MetaStore {
             trail_stamps: Default::default(),
             stamps_given: Cell::new(0),
             trail_undos: Cell::new(0),
+            fallbacks_given: Cell::new(0),
             frozen_metas: Default::default(),
             subject_log: Default::default(),
             field_log: Default::default(),
@@ -280,6 +284,7 @@ impl MetaStore {
 
     /// Records `solution` as `m`'s [`Meta::fallback`].
     pub fn set_meta_fallback(&self, m: usize, solution: Value) {
+        self.fallbacks_given.set(self.fallbacks_given.get() + 1);
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
         let old = metas[m].fallback.replace(solution);
@@ -532,6 +537,8 @@ impl MetaStore {
             trail_stamps: _,
             stamps_given: _,
             trail_undos: _,
+            // Only grows.
+            fallbacks_given: _,
             label_subscripts: _,
         } = self;
         let mut metas = metas.borrow_mut();
@@ -603,6 +610,7 @@ impl MetaStore {
             trail_stamps: _,
             stamps_given: _,
             trail_undos: _,
+            fallbacks_given: _,
             label_subscripts: _,
         } = self;
         self.metas_taken_back();
