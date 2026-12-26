@@ -844,7 +844,7 @@ The meaning given to an SQL text is named under each theorem that mentions it: i
 Three more things stand between the theorems and the real service:
 
 - **PostgreSQL does what the model says.** That is tested, by running generated statements on both and comparing, and not proved. That transactions behave as if they ran one at a time is PostgreSQL's own promise ([Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html)). That each request's own fall in the order it did them is our reasoning, for a single server and not for reads sent to a replica.
-- **Nobody else writes the tables.** Another program, a migration or an `update` typed by hand has to keep the rule as well. A row put in with a number written by hand can also make a later booking `Taken`, which never happens on the model.
+- **Nobody else writes the tables.** Another program, an older copy of this one ([below](#one-version-of-the-program)), a migration or an `update` typed by hand has to keep the rule as well. A row put in with a number written by hand can also make a later booking `Taken`, which never happens on the model.
 - **The library's own functions are used.** In a `Sql.Write` or a `Sql.Reading` put together by hand as a record, or a handler of your own for `Sql`, nothing checks that the SQL does what the model does.
 
 Rows in no order are not among them. PostgreSQL may give the same rows in two orders, even twice in one transaction, and a theorem about every `way` is about all of those. A handler that leans on an order can't be proved, and needs an `orderBy` that ends with the key.
@@ -852,3 +852,14 @@ Rows in no order are not among them. PostgreSQL may give the same rows in two or
 **After a `Fail`.** On the model the database never fails, so these theorems say nothing of a handler that catches a `Fail` outside a transaction and then uses the database again. If you must write one, state its theorem with `Sql.keepsThroughFailures` ([sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw)).
 
 **SQL text.** A handler that fetches a text with no `meaning` can't be proved to keep a rule. What is left to prove is then `Sql.NeedsMeaning "select …"`, which has no proof.
+
+## One version of the program
+
+A theorem is about the program it is in. While two versions run side by side, as [chapter 14](14-a-service-with-a-database.md#when-it-is-in-use) allows, each has its own theorems, and neither says anything of the two together.
+
+Here is how that goes wrong. A service of invoices proves that the payments of an invoice never pass its total. A new version adds credit notes, in a table `credits`, and proves that payments and credits *together* never pass it. An old copy still runs. An invoice of 10,000 gets a credit of 9,000 from the new version, and then a payment of 10,000 from the old one, which counts the payments, finds none, and knows of no credits. Both programs are proved, and the invoice has been settled nearly twice.
+
+The database is no help: a new table is no reason for the old copy to stop. At its start a line names the tables and columns that it doesn't know. So when a release has a new rule, or changes one, ask whether the old version keeps it too. If it doesn't, there are two ways:
+
+- **Stop every old copy** before the migration runs, and start the new version after it. To make sure that none comes back, let the migration do something that an old copy refuses to start beside: a new column that must be given and has no default, on a table that it writes.
+- **Do it in two releases.** The first knows the new table and keeps the new rule, but has no route that writes to it. Once every copy is of that release, start the second, which has the route. Beside each other, the first and the second both keep the rule.

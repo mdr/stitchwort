@@ -280,6 +280,52 @@ test "Sql.Schema.faults: each listed table's faults, and each table that isn't l
       == ["the schema has no table places",
         "the schema's table accounts is not in the program's list of tables: add its `.described`"]
 
+test "Sql.Described.withLeftOver: a column that older versions still use is no fault if a new row may leave it out and they can go on" :=
+  let column := (name: Text) => ({ name, kind = TextKind, nullable = False }: Sql.Schema.Column)
+  let faults := (left: List Sql.Schema.Column) (unique: List (List Text)) (described: Sql.Described) =>
+    let schema: Sql.Schema :=
+      { tables = [{ name = "clients", columns = [column "legal", ..left], key = ["legal"], unique, references = [] }] }
+    (schema.faults [described]).map (fault => (fault.splitList ':').head.getOr fault)
+  let table: Sql.Described := {
+    name = "clients",
+    faults = schema =>
+      [
+        for shape in schema.tables, column in shape.columns, if column.name != "legal" => "unread ${column.name}",
+        for shape in schema.tables, names in shape.unique => "unique ${names.joinWith ","}"
+      ]
+  }
+  let read := table.withLeftOver "name" Text
+  let name := column "name"
+  let begins :=
+    (left: List Sql.Schema.Column) (unique: List (List Text)) (described: Sql.Described) (said: List Text) =>
+      let found := faults left unique described
+      found.length == said.length && (found.zip said).all ((fault, start) => fault.startsWith start)
+  faults [{ name | filled = True }] [] table == ["unread name"]
+    ∧ faults [{ name | filled = True }] [] read == []
+    ∧ faults [{ name | nullable = True }] [["name"]] (table.withLeftOver "name" (Option Text)) == []
+    ∧ begins [name] [] read ["clients.name is left over, must be given, and has no default"]
+    ∧ begins [{ name | nullable = True }] [] read ["clients.name is left over, and may be null in the schema"]
+    ∧ begins
+      [{ name | filled = True }]
+      []
+      (table.withLeftOver "name" (Option Text))
+      ["clients.name is left over, and is never null in the schema"]
+    ∧ begins
+      [{ name | filled = True }]
+      []
+      (table.withLeftOver "name" Nat)
+      ["clients.name is left over, and is text in the schema and bigint in the versions"]
+    ∧ begins [{ name | filled = True }] [["name"]] read ["clients.name is left over, and (name) is unique"]
+    ∧ begins
+      [{ name | filled = True }]
+      []
+      (read.withLeftOver "nmae" Text)
+      ["clients.nmae is said to be left over, and the schema has no such column"]
+    ∧ begins [] [] read ["clients.name is said to be left over, and the schema has no such column"]
+    -- Two of one table.
+    ∧ faults [{ name | filled = True }, { column "city" | nullable = True }] [] (read.withLeftOver "city" (Option Text))
+      == []
+
 type Sql.Tests.Rank = | Owner | Reader
 
 def Sql.Tests.Rank.spelling: Spelling Sql.Tests.Rank :=

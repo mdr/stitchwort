@@ -72,6 +72,21 @@ def membersWith (role: Option Role): {Sql Crew, Fail} List Member :=
   (wanted |> .orderBy .id).fetch
 -- end query
 
+-- begin some
+--| Whether somebody with this role has a key to the workshop.
+def Role.hasKey: Role → Bool
+  | Owner => True
+  | Mechanic => True
+  | Visitor => False
+
+def keyHolders: Sql.Ordered Crew Member Member :=
+  Members.table.all |> .where .role (Sql.isIn (Role.spelling.values.filter .hasKey)) |> .orderBy .id
+-- end some
+
+test "a visitor has no key" :=
+  let held := { crew | members = [..crew.members, { id = 3, name = "cy", role = Visitor }] }
+  (Sql.onModel held Kept (() => keyHolders.fetch)).snd.map .name == ["ada", "bob"]
+
 def names (request: Http.Request): {Throw Http.ApiError, Fail, Sql Crew} Http.Response :=
   Http.Routes.respond [Route.on Get Paths.members (role => Http.ok ((membersWith role).map .name))] request
 

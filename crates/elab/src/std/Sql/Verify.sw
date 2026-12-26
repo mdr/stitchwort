@@ -74,6 +74,7 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --| | a new column that may be null, has a default, or is numbered by the database | goes on: it names its columns in every statement |
 --| | a new index that is not unique; a changed default | goes on, and neither is noted |
 --| | a new check | goes on, with a note: a write that breaks it fails |
+--| | a check that lists words takes one more | goes on, with a note: a row with a word that its type lacks can't be read (a 500) |
 --| | a check taken away | goes on |
 --| | a new column that must be given and has no default | stops: every insert would be refused |
 --| | a new column that may be null, has no default and refers to a new table | goes on: it leaves the column null |
@@ -84,12 +85,16 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --| | a generated column, a column of a domain | goes on, with a note where it can refuse a row |
 --| | another type for a column of the schema | stops, unless it is the type the library writes for the kind (`integer` made `bigint`) |
 --| | a column that may now be null, or may no longer be | stops |
---| | a column or a table dropped or renamed | stops |
+--| | a column or a table dropped or renamed | stops, unless the program said that the column is left over ([`Sql.Described.withLeftOver`]) |
 --| | a trigger, a rule, row security | stops: it can change or hide any row |
 --|
 --| What a migration did to the *rows* can't be seen from here. One that
 --| only changes what a column's values mean (pounds made pence) is
 --| let through, and an old copy beside it would read them wrongly.
+--| Nor can a *rule* of the newer program's: what is proved of a program is
+--| about one version, and an old copy goes on writing without the rule. Where
+--| there is a table or a column that it doesn't know, a note says so
+--| ([`Sql.Verify.Seen.beside`]).
 --| A program connected before a migration ran is looked at again only
 --| when it next connects.
 --|
@@ -320,6 +325,9 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
   let leftOut: List Text :=
     [for (table, column, _) in seen.catalogue.generated, if table == name && !(known column) => column]
   let unheld := seen.catalogue.loose name
+  -- A row that leaves the column out has a null there.
+  let leftNull := (column: Text) =>
+    column ∈ wanted.leftOver && mine.any (.take 4 == [Some name, Some column, Some "false", Some "false"])
   let extra: List (Text, Bool) := mine.flatMap (match
     | [_, Some column, Some notNull, Some filled, .._] =>
       [if !(known column) => (column, notNull == "true" && filled != "true")]
@@ -394,9 +402,9 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
         for unique in wanted.unique, if !(live.unique.any
           (Sql.Verify.same
               unique)) => "${name}: the schema says ${shown unique} is unique, and the database doesn't keep it so: a second row the model refuses would be saved${Sql.Verify.drift}",
-        for unique in live.unique, if !(wanted.unique.any (Sql.Verify.same unique)) => Sql.Verify.unsaidUnique name
-            unique
-            (generated := unique.filter (column => column ∈ leftOut)),
+        for unique in live.unique, if !(wanted.unique.any (Sql.Verify.same unique))
+          && !(unique.any leftNull) => Sql.Verify.unsaidUnique name unique
+          (generated := unique.filter (column => column ∈ leftOut)),
         ..half,
         for reference in wanted.references, if kept reference == 0
           && (holding reference
@@ -405,7 +413,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
           Sql.Verify.arrow other == Sql.Verify.arrow reference)) => Sql.Verify.unsaidReference name reference
           (generated := reference.column ∈ leftOut),
         for (column,
-          needed) in extra, if needed => "${name}.${column} is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused\n  give the column a default, or let it be null"
+          needed) in extra, if needed => "${name}.${column} is ${if column ∈ wanted.leftOver then "left over" else "in the database and not in the schema"}, must be given, and has no default: every insert the library sends would be refused\n  give the column a default, or let it be null"
       ]
       ++ unsaid.filter (line => !(line.startsWith "${name}." && line.contains " is "))
       ++ seen.rules.flatMap (match
@@ -422,8 +430,11 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
         | _ => []),
     notes = [
       if !keyed.isEmpty && Sql.Verify.same live.key wanted.key => Sql.Migrate.generatedKey name live.key keyed,
-      for (column,
-        needed) in extra, if !needed => "${name}.${column} is in the database and not in the schema: the library never reads or writes it",
+      for (column, needed) in extra, if !needed => if column ∈ wanted.leftOver then
+        "${name}.${column} is left over to older versions of this program, and this one never reads or writes it"
+      else "${name}.${column} is in the database and not in the schema: the library never reads or writes it",
+      for column in wanted.leftOver, if (Sql.Verify.typeOf seen name
+          column).isNone => "${name}.${column} is left over, and is gone from the database: older versions of this program that use it no longer start; take its `.withLeftOver` out in the next version",
       for check in live.checks, if check ∉ wanted.checks => "${name}: the database's ${check} is not in the schema (${Sql.Verify.ofCheck (seen.declares name check)})",
       for check in wanted.checks, if check ∉ live.checks => "${name}: the schema's ${check} is ${if unheld.any (one => one.hold == NoRow && one.rule == check) then "not enforced by the database: it refuses nothing" else "not in the database"}",
       for one in unheld, if one.hold == NoRow
@@ -742,11 +753,38 @@ def Sql.Verify.Seen.unmet (seen: Sql.Verify.Seen) (schema: Sql.Schema): List Tex
           && seen.given.any (.take 4 == [Some table.name, Some reference.column, Some "false", Some "false"]) =>
     Sql.Verify.unsaidReference table.name reference ]
 
+--| What a program should be told that goes on beside later migrations, though
+--| none of its statements is refused for it: that a table or a column it
+--| doesn't know may take part in a rule it doesn't keep, since what is proved
+--| of a program is about that one version; and each word that a check of the
+--| database's now takes and a column's type here lacks, since a row with it
+--| can't be read.
+def Sql.Verify.Seen.beside (seen: Sql.Verify.Seen) (schema: Sql.Schema): List Text :=
+  let tables := seen.catalogue.relations.flatMap (match
+    | [Some name, Some kind, .._] => [if kind ∈ ["r", "p"] && !(schema.tables.any (.name == name)) => name]
+    | _ => [])
+  let columns :=
+    [ for wanted in schema.tables,
+          row in seen.given,
+          if row.head == Some (Some wanted.name) =>
+      ..(match row.drop 1 with
+        | [Some column, .._] =>
+          [if column ∉ wanted.leftOver && !(wanted.columns.any (.name == column)) => "${wanted.name}.${column}"]
+        | _ => []) ]
+  let unknown := tables ++ columns
+  [
+    if !unknown.isEmpty => "this program doesn't know ${unknown.joinWith ", "}, and nor does anything proved of it: where a newer version keeps a rule about them, a write of this copy can break it, and nothing refuses that. If there is such a rule, stop this copy",
+    for (table, column, words) in seen.spelled, check in (seen.catalogue.table
+        table).fst.checks, listed in (Sql.Schema.wordsOf column
+        check).toList, word in listed, if word ∉ words => "${table}.${column} may now be ${Show.quoteText word}, which this program has no word for: a request that reads such a row, a list with it too, fails (a 500)"
+  ]
+
 --| The second half of [`Sql.verify`]: the schema's migrations against
 --| the database's record, read here when there is one. When the only
 --| stops left, but for those `accepted`, are migrations later than the
---| program's, they are notes. `unmet` are stops that are notes then too.
-def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sql.Schema) (accepted: List Text)
+--| program's, they are notes. `unmet` are stops that are notes then too,
+--| and `beside` what is noted only then.
+def Sql.Verify.record (report: Sql.Verify.Report) (unmet beside: List Text) (schema: Sql.Schema) (accepted: List Text)
     (kept: Bool) (connection: Postgres.Connection):
     {Net, Clock} (Result Sql.Verify.Report Text, Postgres.Connection) :=
   let written := schema.migrations
@@ -771,6 +809,7 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
                 stops = others,
                 notes = later.map (one =>
                   "the database is ahead of this program: ${one.file} has been run on it, and this program goes on beside what it changed")
+                  ++ beside
                   ++ unmet.map (line => "${Sql.Verify.named line}, and this program leaves the column null")
                   ++ report.notes
               },
@@ -825,7 +864,15 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (accepted:
         spelled
       }
       if seen.unmade schema then (Ok { stops = [Sql.Verify.unmade], notes = (seen.against schema).notes }, last)
-      else Sql.Verify.record (seen.against schema) (seen.unmet schema) schema accepted seen.recordKept last
+      else
+        Sql.Verify.record
+          (seen.against schema)
+          (seen.unmet schema)
+          (seen.beside schema)
+          schema
+          accepted
+          seen.recordKept
+          last
     | (Ok _, after) => (Err "the catalogue's queries were not each given an answer", after)
 
 --| A scripted server's answer to one statement: rows of text columns.
@@ -958,6 +1005,68 @@ test "Sql.verify: a database ahead by migrations that reach no statement of the 
     -- The program's own file ran with another text.
     ∧ (Sql.Verify.Tests.aheadBy [["1", "0001_pets.sql", "zz"], toys] [] []).fst.startsWith
       "stop: ${refused}\nstop: 0001_pets.sql was run on the database with another text"
+
+--| What a program is told whose pets have a `name` left over to older
+--| versions of it, on a database with these columns, unique constraints and
+--| checks, each check a text.
+def Sql.Verify.Tests.leaving (columns given: List (List Text)) (unique checks: List Text): Sql.Verify.Seen :=
+  let constraint := (kind own shown: Text) =>
+    ["pets", "pets_${own}", kind, own, "", "", " ", " ", "false", shown].map Some
+  {
+    catalogue = {
+      relations = [["pets", "r"].map Some],
+      columns = columns.map (.map Some),
+      constraints = [
+        constraint "p" "id" "PRIMARY KEY (id)",
+        for name in unique => constraint "u" name "UNIQUE (${name})",
+        for check in checks => constraint "c" "" check
+      ],
+      indexes = [],
+      triggers = []
+    },
+    rules = [],
+    secured = [],
+    given = given.map (.map Some),
+    recordKept = True
+  }
+
+test "Sql.Verify: a column left over must have a default or may be null, and may be dropped beside the program" :=
+  let id := ["pets", "id", "20", "bigint", "true"]
+  let name := (notNull: Text) => ["pets", "name", "25", "text", notNull]
+  let given := (notNull filled: Text) =>
+    [["pets", "id", "true", "false", "false", ""], ["pets", "name", notNull, filled, "false", ""]]
+  let report := (seen: Sql.Verify.Seen) =>
+    let report := seen.against (Sql.Verify.Tests.pets.leaving "pets" "name")
+    (report.stops.map Sql.Verify.named, report.notes)
+  let (stops, notes) := report (Sql.Verify.Tests.leaving [id] ((given "true" "true").take 1) [] [])
+  let left := "pets.name is left over to older versions of this program, and this one never reads or writes it"
+  report (Sql.Verify.Tests.leaving [id, name "true"] (given "true" "true") [] []) == ([], [left])
+    ∧ report (Sql.Verify.Tests.leaving [id, name "false"] (given "false" "false") ["name"] []) == ([], [left])
+    ∧ (report (Sql.Verify.Tests.leaving [id, name "true"] (given "true" "true") ["name"] [])).fst.length == 1
+    ∧ (report (Sql.Verify.Tests.leaving [id, name "true"] (given "true" "false") [] [])).fst
+      == ["pets.name is left over, must be given, and has no default: every insert the library sends would be refused"]
+    ∧ stops == []
+    ∧ notes.map (.startsWith "pets.name is left over, and is gone from the database") == [True]
+
+test "Sql.Verify.Seen.beside: what an old copy doesn't know may be in a rule, and a word it lacks can't be read" :=
+  let columns := [["pets", "id", "20", "bigint", "true"], ["pets", "name", "25", "text", "false"]]
+  let given := [["pets", "id", "true", "false", "false", ""], ["pets", "name", "false", "false", "false", ""]]
+  let seen := (given: List (List Text)) =>
+    { Sql.Verify.Tests.leaving columns given [] ["CHECK ((name = ANY (ARRAY['tom'::text, 'kit'::text])))"] |
+      spelled = [("pets", "name", ["tom"])]
+    }
+  let known := seen given
+  let more := seen (given ++ [["pets", "debt", "true", "true", "false", ""]])
+  let toys := { more |
+    catalogue = { more.catalogue | relations = [["pets", "r"], ["toys", "r"], ["seen", "v"]].map (.map Some) }
+  }
+  let said := toys.beside Sql.Verify.Tests.pets
+  let word :=
+    "pets.name may now be \"kit\", which this program has no word for: a request that reads such a row, a list with it too, fails (a 500)"
+  known.beside Sql.Verify.Tests.pets == [word]
+    ∧ { known | spelled = [("pets", "name", ["tom", "kit"])] }.beside Sql.Verify.Tests.pets == []
+    ∧ said.length == 2
+    ∧ said.head.any (.startsWith "this program doesn't know toys, pets.debt, and nor does anything proved of it: ")
 
 test "Sql.Verify.Seen.unmet: a reference from a new column that is left null, and not one with a default or to a known table" :=
   let left := (filled target: Text) =>

@@ -703,7 +703,9 @@ def Sql.Live.beginning
 --| [Jobs.table.described, Charges.table.described])`: each is compared
 --| with `schema` before the first connection is made
 --| ([`Sql.Schema.compared`]). A difference is a stop, which `accepted`
---| can pass. A table of the schema that isn't given is a note. The list
+--| can pass. A column that only older versions of the program use is no
+--| difference where the list says so ([`Sql.Described.withLeftOver`]).
+--| A table of the schema that isn't given is a note. The list
 --| must be written, so that nobody leaves it out unawares: a program with
 --| no table values gives `(tables := [])`, which compares nothing and is
 --| a note when the schema has tables.
@@ -741,7 +743,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     {Net, Clock, Entropy, Fail | e} a :=
   let declared := tables.flatMap (table => table.checks.map (check => (table.name, check)))
   let spelled := tables.flatMap (table => table.spelled.map ((column, words) => (table.name, column, words)))
-  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin, declared, spelled }
+  let first: Sql.Door () :=
+    { settings, schema = schema.asUsedBy tables, accepted, told = [], tell = (), statementWithin, declared, spelled }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then ()
