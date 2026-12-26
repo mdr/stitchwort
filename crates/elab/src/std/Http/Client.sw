@@ -557,6 +557,8 @@ def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Pa
 --|   [`Http.Client.withHeaders`] says, which is for the headers that every
 --|   call to an API has. With a value that can't be sent, one with a line
 --|   end in it, the call is a `BadCall`.
+--|
+--| For a path with no holes, [`Http.Client.callFixed`].
 def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
     [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
     (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
@@ -567,6 +569,16 @@ def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a)
       let asked: Http.Call := { to, request = Http.Request.printed method path holes }
       Http.Client.reads asked.line response b
     | Err problem => Err problem
+
+--| [`Http.Client.call`] for a path with no holes, as [`Http.Route.fixed`] and
+--| [`Http.Endpoint.fixed`] are for a service:
+--| `Client.callFixed Get tracker (Path.from "health") Health`.
+def Http.Client.callFixed (method: Http.Method) (to: Http.Origin) (path: Http.FixedPath) (b: Type)
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
+    {Http.Client} Result b Http.Problem :=
+  Http.Client.call method to path.path () b (within := within) (mostBody := mostBody) (headers := headers)
 
 --| [`Http.Client.call`] for a caller with nothing to decide: a problem is a
 --| `Fail` with [`Http.Problem.describe`]'s words.
@@ -1039,6 +1051,11 @@ test "Http.Client.call: the time limit is always there, and is the one given" :=
       [codec := Json.digits]
       (within := Duration.ofSeconds 30)
   limits (() => Http.Tests.Client.get "a") ++ limits slow == [5000, 30000]
+
+test "Http.Client.callFixed: a path with no holes" :=
+  let ask := () => Http.Client.callFixed Get Http.Tests.Client.api (Http.Path.from "health" |> .at "db") Text
+  let (calls, answer) := Http.Tests.Client.watched (_ => Http.ok "up") ask
+  (calls.map (call => "${call}"), answer.toOption) == (["GET https://api.example.com/v2/health/db"], Some "up")
 
 test "Http.Client.allWithin: each call gets what is left of the time, and with none left isn't sent" :=
   let (given, said) := Emit.toList (() =>
