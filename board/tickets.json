@@ -90488,7 +90488,7 @@
     {
       "id": 8708,
       "title": "Small findings of SW-8697's lane: node.content.attach refused with E-DECREASING without saying to name the list in a pattern; messages that suggest names nobody can write ([%div.e := …]); the project note's Name could be the file's; json.as with a generic codec",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90584,7 +90584,7 @@
     {
       "id": 8714,
       "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90776,7 +90776,7 @@
     {
       "id": 8726,
       "title": "node.kids.attach without a pattern is refused under decreasing Node.size node; and E-DECREASING shows Succ (1 + (helper 2 of Node.size) kids) as what the user's decreasing says",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90808,7 +90808,7 @@
     {
       "id": 8728,
       "title": "import Std.Effect (Effects) makes a bare Empty mean Effect.Effects.Empty, refused as internal to the library, with no word of Std.Empty",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
