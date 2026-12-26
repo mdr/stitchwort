@@ -55,6 +55,9 @@ def Sql.Expr.workedWith [auto left: Sql.Addend a c] [auto right: Sql.Addend b c]
 --| This value and the other added up, in each row:
 --| `(Sql.the .net).plus (Sql.the .vat)`. See [`Sql.Expr.minus`], which says
 --| where it can be used, and what becomes of nulls and of large numbers.
+@[
+  auto.help "either both columns may be null (an `Option`) or neither: `.orZero` on the one that may be, `(Sql.the .discount).orZero`, counts a null as 0"
+]
 def Sql.Expr.plus [auto left: Sql.Addend a c] [auto right: Sql.Addend b c]
     (expr: Sql.Expr row a) (other: Sql.Expr row b):
     Sql.Expr row c :=
@@ -97,6 +100,9 @@ def Sql.Expr.plus [auto left: Sql.Addend a c] [auto right: Sql.Addend b c]
 --| add it in the program.
 --|
 --| An ordinary index on a column doesn't serve these.
+@[
+  auto.help "either both columns may be null (an `Option`) or neither: `.orZero` on the one that may be, `(Sql.the .discount).orZero`, counts a null as 0"
+]
 def Sql.Expr.minus [auto left: Sql.Addend a c] [auto right: Sql.Addend b c]
     (expr: Sql.Expr row a) (other: Sql.Expr row b):
     Sql.Expr row c :=

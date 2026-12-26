@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Sql.Addend.option` gives `Sql.Addend (Option Nat) (Option Int)`, but `Sql.Addend (Option Nat) Int` is needed
+   ╭─[ reject/sql-minus-one-nullable.sw:9:32 ]
+   │
+ 9 │ def left: Expr Invoice Int := (Sql.the .total).minus (Sql.the .discount)
+   │                                ────────────────────┬───────────────────  
+   │                                                    ╰───────────────────── this needs `Sql.Addend (Option Nat) Int`
+   │ 
+   │ Note 1: `Sql.Addend`'s parameters after the first are determined by the instance found for the first
+   │ 
+   │ Note 2: either both columns may be null (an `Option`) or neither: `.orZero` on the one that may be, `(Sql.the .discount).orZero`, counts a null as 0
+───╯

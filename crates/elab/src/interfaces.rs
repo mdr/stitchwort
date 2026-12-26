@@ -1532,7 +1532,7 @@ fn unify_determined(
             } else {
                 (cx.show(&gives), cx.show(goal))
             };
-            return Err(cx
+            let error = cx
                 .error(
                     "E-TYPE-MISMATCH",
                     format!("`{source}` gives `{shown_gives}`, but `{shown_goal}` is needed"),
@@ -1542,7 +1542,8 @@ fn unify_determined(
                     "`{}`'s parameters after the first are determined by the instance found \
                      for the first",
                     cx.g().data(interface).name()
-                )));
+                ));
+            return Err(cx.auto_help(error));
         }
     }
     Ok(())

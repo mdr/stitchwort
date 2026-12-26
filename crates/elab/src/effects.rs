@@ -1245,6 +1245,25 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         noted.changes += 1;
     }
     let name = ability_name(cx, label);
+    let order = &cx.e.tables.abilities[label.ability].order;
+    let thrown_unsettled = !order.outside_library
+        && order.path == "Std.Throw"
+        && matches!(label.args.first(), Some(thrown)
+            if matches!(force(&cx.g(), thrown.clone()), Ok(Value::Neutral(Head::Meta(_), _))));
+    // Nothing says what is thrown: most likely nothing is, which "add `Throw
+    // …`" has no answer for.
+    let advice = if thrown_unsettled {
+        format!(
+            "nothing here says what `{name}` throws. Leave it to the caller, with `{name} r` in \
+             the function's type (`-> {{{name} r}} …`); or, where nothing is thrown, take it \
+             away: `{name}.never (() => …)` around this"
+        )
+    } else {
+        format!(
+            "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
+            label_written(cx, label)
+        )
+    };
     let mut error = cx
         .error(
             "E-ABILITY",
@@ -1252,13 +1271,9 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
             format!("`{name}` isn't in the abilities of the enclosing function or handler"),
         )
         .with_kind(Kind::Ability)
-        .with_note(format!(
-            "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
-            label_written(cx, label)
-        ));
+        .with_note(advice);
     // The library's `Files`: `main` can't have it in its row, so the likely
     // fix there is the handler for the real disk.
-    let order = &cx.e.tables.abilities[label.ability].order;
     if !order.outside_library && order.path == "Std.Files" {
         error = error.with_note(
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
@@ -8013,7 +8028,10 @@ fn waits_for_value(cx: &Ctx, queued: usize, is: impl Fn(&Value) -> Result<bool>)
     if crate::queue::literal_waits_for(cx, queued, &is)? {
         return Ok(true);
     }
-    let comp = data(cx, Builtin::Comp)?;
+    // A library file loaded before `Comp` has no computations.
+    let Ok(comp) = data(cx, Builtin::Comp) else {
+        return Ok(false);
+    };
     for ob in cx.e.attempt.obligations.borrow().iter() {
         if let Some((interface, about)) = crate::interfaces::interface_goal(cx.e, &ob.goal)?
             && is(&about)?

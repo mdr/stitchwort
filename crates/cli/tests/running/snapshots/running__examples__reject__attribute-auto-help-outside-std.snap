@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: only the standard library can use `auto.help`
+   ╭─[ reject/attribute-auto-help-outside-std.sw:7:3 ]
+   │
+ 7 │ @[auto.help "write another number"]
+   │   ────────────────┬───────────────  
+   │                   ╰───────────────── here
+───╯

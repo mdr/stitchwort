@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RESOURCE] Error: can't decide `Http.Header.fine "pay-signature" (Crypto.hex (Crypto.hmacSha256 key.utf8 body.utf8))` here: computing it gives a value too large to write out
+    ╭─[ reject/http-header-made-at-run-time.sw:12:4 ]
+    │
+ 12 │   (Http.Test.postText "/payment-events" body).withHeader "pay-signature" signature
+    │    ───────────────────────────────────────┬───────────────────────────────────────  
+    │                                           ╰───────────────────────────────────────── this is decided as the program is compiled, and it involves values that aren't known here
+    │ 
+    │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+    │ 
+    │ Note 2: it happened while checking `signed`
+    │ 
+    │ Note 3: the value being written out was a call of `List.all`, computed far enough to be very large
+    │ 
+    │ Note 4: establish it first, with `if h: … then … else …`
+    │ 
+    │ Note 5: for a value made while the program runs: in a test, `Http.Test.withHeader request name value`, which fails if the two can't be a header; elsewhere `request.withHeaders [(name, value)]`, which gives a `Result`
+────╯

@@ -154,6 +154,24 @@ fn library_namespaces_are_closed_however_they_are_reached() {
     }
 }
 
+/// So does a name that two of the library's namespaces share, whichever of
+/// them is meant (SW-8673).
+#[test]
+fn an_ambiguous_library_namespace_is_closed_too() {
+    let imports = "import Std.Sql.Query (..)\nimport Std.Sql.Ordered (..)\n\n";
+    assert_eq!(
+        codes(&format!("{imports}def Narrows.foo : Nat := 0\n")),
+        ["E-STD-NAMESPACE"]
+    );
+    // A name of the program's own is meant before either.
+    assert!(
+        codes(&format!(
+            "{imports}type Narrows = | Narrow\n\ndef Narrows.foo : Nat := 0\n"
+        ))
+        .is_empty()
+    );
+}
+
 /// A type named `Std` would put what the compiler derives for it
 /// (`Std.==`) in the library's namespace: refused as a declaration written
 /// there is, at the type, and not as a failure of the derivation (SW-7748).

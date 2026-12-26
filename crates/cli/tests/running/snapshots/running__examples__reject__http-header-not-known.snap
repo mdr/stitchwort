@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `Http.Header.fine "x-tag" tag` here
+   ╭─[ reject/http-header-not-known.sw:8:38 ]
+   │
+ 8 │ def tagged (tag: Text): Response := (Http.okText "text/plain" "hello").withHeader "x-tag" tag
+   │                                      ────────────────────────────┬───────────────────────────  
+   │                                                                  ╰───────────────────────────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+   │ 
+   │ Note 2: computing it gives `tag.chars.all (char => 32 <= char.code && (char.code.equal 127).not || char.code.equal 9)`
+   │ 
+   │ Note 3: for a value made while the program runs: `Http.Header.parse name value` gives the header, or `None` if the two can't be one, and `{ response | headers = response.headers.with header }` adds it
+───╯

@@ -108,6 +108,13 @@ pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 /// of a program that make or perform one ([`crate::library::ByWord`]).
 pub(crate) const BY_WORD: &str = "audit.byWord";
 
+/// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
+/// that says an automatic argument of a call of the definition can't be
+/// settled, a proof that stays undecided or an instance that doesn't fit the
+/// others ([`Elaborator::auto_help`]). Not for one that is false or that there
+/// is no instance for, which the error says itself.
+pub(crate) const AUTO_HELP: &str = "auto.help";
+
 /// One attribute the compiler knows.
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
@@ -355,6 +362,15 @@ pub(crate) const REGISTRY: &[Spec] = &[
               make one",
     },
     Spec {
+        name: AUTO_HELP,
+        targets: &[Target::Definition],
+        argument: "TEXT",
+        doc: "in the standard library only: what to write instead, for the error that an \
+              automatic argument of a call of the definition can't be settled, a proof that \
+              isn't decided as the program is compiled or an instance that doesn't fit the \
+              other arguments",
+    },
+    Spec {
         name: "js.optional",
         targets: &[Target::Field],
         argument: "",
@@ -390,6 +406,8 @@ pub(crate) struct DefinitionAttributes {
     /// `@[shared.read "…"]`, `@[shared.write "…"]` or `@[shared.whole "…"]`:
     /// which, and the string.
     pub(crate) shared: Option<(&'static str, String)>,
+    /// `@[auto.help "…"]`: the string.
+    pub(crate) auto_help: Option<String>,
 }
 
 /// Where a group of attributes is written, for checking and for messages.
@@ -853,7 +871,10 @@ impl Elaborator {
         };
         let checked = check(attrs, place)?;
         if let Some((a, _)) = checked.get(BY_WORD) {
-            self.by_word_allowed(a)?;
+            self.library_only(a)?;
+        }
+        if let Some((a, _)) = checked.get(AUTO_HELP) {
+            self.library_only(a)?;
         }
         Ok(DefinitionAttributes {
             no_receiver: checked.get(NO_RECEIVER).is_some(),
@@ -872,17 +893,19 @@ impl Elaborator {
             shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE]
                 .into_iter()
                 .find_map(|tag| checked.get(tag).map(|(_, arg)| (tag, arg.to_string()))),
+            auto_help: checked.get(AUTO_HELP).map(|(_, arg)| arg.to_string()),
         })
     }
 
-    /// `E-ATTRIBUTE` for `@[audit.byWord]` written outside the library.
-    fn by_word_allowed(&self, a: &Attribute) -> Result<()> {
+    /// `E-ATTRIBUTE` for an attribute that only the library may use, written
+    /// outside it.
+    fn library_only(&self, a: &Attribute) -> Result<()> {
         if self.unit.loading_prelude {
             return Ok(());
         }
         Err(Diagnostic::error(
             "E-ATTRIBUTE",
-            format!("only the standard library can use `{BY_WORD}`"),
+            format!("only the standard library can use `{}`", a.name.text),
         )
         .with_label(a.span, "here"))
     }
@@ -944,7 +967,7 @@ impl Elaborator {
                 Place::Target(Target::DataType)
             };
             check(attrs, place)?;
-            self.by_word_allowed(a)?;
+            self.library_only(a)?;
             let mut rest = decl.clone();
             if let Decl::Data { attrs, .. } = &mut rest {
                 attrs.retain(|a| !is_word(a));
