@@ -454,7 +454,12 @@ fn copies_warned(session: &Session, source: &str, start: usize, end: usize) -> V
         .filter(|w| w.code == "W-ARRAY-COPY")
         .filter_map(|w| {
             let at = w.labels.first()?.span.start as usize;
-            let before = (start..end).contains(&at).then(|| &source[start..at])?;
+            if !(start..end).contains(&at) {
+                return None;
+            }
+            // With the rest of its line: it may stand at the `def` itself.
+            let line = source[at..].find('\n').map_or(end, |n| at + n);
+            let before = &source[start..line];
             let line = before.lines().rfind(|l| {
                 ["def ", "instance ", "type "]
                     .iter()
@@ -481,12 +486,13 @@ fn uncharged_warnings(session: &Session, warned: &[String]) -> usize {
     names.dedup();
     for name in names {
         let own = format!("Copies.{name}.time");
-        let lifted = format!("Copies.{name}.%match");
+        // The `match`es lifted out of it, and out of its time, too.
+        let parts = format!("Copies.{name}.");
         let mut found = false;
         let mut charges = 0;
         for def in env.defs() {
             let full = def.name().to_string();
-            if full != own && !(full.starts_with(&lifted) && full.ends_with(".time")) {
+            if !(full.starts_with(&parts) && full.contains(".time")) {
                 continue;
             }
             found |= full == own;
@@ -495,8 +501,10 @@ fn uncharged_warnings(session: &Session, warned: &[String]) -> usize {
             };
             charges += (body.subterms())
                 .filter(|(t, _)| match t {
-                    Term::Proj(data, 0, _) => env.registry().is_data(Builtin::Array, *data),
                     Term::Def(id) => {
+                        if env.registry().is_def(Builtin::ListLength, *id) {
+                            return true;
+                        }
                         let called = env.def(*id).name().to_string();
                         // Or what copying an array inside an argument costs.
                         changes.iter().any(|c| called.ends_with(c)) || called.contains(".%copy")

@@ -1939,6 +1939,7 @@ impl Maker {
         let names: Vec<String> = (0..long).map(|_| self.def_name()).collect();
         // Whether most of the functions only hand their arguments on.
         let hands_on = self.rng.chance(60);
+        let only_first = self.rng.chance(40);
         let after = self.rng.clone();
         let known = self.sigs.len();
         for i in 0..length {
@@ -1960,7 +1961,9 @@ impl Maker {
             });
             let depth = if i == 0 || !hands_on { 2 } else { 1 };
             let mut scope = Self::scope_of(&params);
-            let base = self.make(&ret, &mut scope.clone(), depth);
+            // In some, no function reads what they hand on beside the first.
+            let read = if only_first { 1 } else { params.len() };
+            let base = self.make(&ret, &mut Self::scope_of(&params[..read]), depth);
             self.sigs[known].calls = 2;
             let step = if hands_on || self.rng.chance(60) {
                 self.hand_on(known, &params, &ret, &mut scope, hands_on)
