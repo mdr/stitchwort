@@ -1098,7 +1098,33 @@ To group by two columns, as in jobs per mechanic per day, give `groupByAll` both
 - Of two columns that may be null it is an `Option Int`, null where either is. To count a null as nothing, write `(Sql.the .discount).orZero`; you have to when the other column can't be null.
 - A sum too large for the database's `bigint` is an error from the database, never another number. A difference of two `Nat` columns always fits.
 
-In [examples/accept/sql-left-to-pay.sw](../../examples/accept/sql-left-to-pay.sw) the payments are in a table of their own: a left join adds them up for each invoice, and `Sql.byKey.second.minus Sql.byTotal` puts the groups in order. That serves for one such table. With payments and credit notes in two, joining both would count each payment once for every credit note, so keep a column for what one of them comes to.
+**What other tables come to, beside each row.** Often what is paid is no column but rows of a table of its own, and what was credited is in another. Joining an invoice with both would count each payment once for every credit note. `Sql.WithTotals` gives each row the totals of the rows that go with it, in a record of yours:
+
+<!-- snippet: ../../../examples/accept/sql-accounts.sw@Account,accounts,left,owedBy -->
+```stitchwort
+type Account = { invoice: Invoice, paid: Int, credited: Int }
+
+def accounts: Sql.WithTotals Books Invoice Account Account :=
+  Sql.WithTotals.of (invoice paid credited => { invoice, paid, credited })
+    |> .each .invoice Invoices.table.all
+    |> .with .paid Payments.table.all Books.paymentOf.fromTarget (Sql.the .amount).sumOrZero
+    |> .with .credited Credits.table.all Books.creditOf.fromTarget (Sql.the .amount).sumOrZero
+
+def left: Sql.Expr Account Int := (Sql.the .invoice.total).minus (Sql.the .paid) |> .minus (Sql.the .credited)
+
+def owedBy (customer: Text): Sql.Ordered Books Account Account :=
+  accounts.query.where .invoice.customer (Sql.is customer)
+    |> .whereThat (left.passes (Sql.moreThan 0))
+    |> .ordered left.descending
+    |> .thenBy (Sql.ascending .invoice.id)
+```
+
+`Sql.WithTotals.of` takes the function that makes the record. `.each` says which rows it is for. Each `.with` then fills one field: from which rows, how they go with the invoice (the link, from its target's side), and which total of them. `accounts.query` is a query like any other. Its rows are the invoices, each of them once, and it is narrowed, sorted and [paged](#a-page-at-a-time) by any field of the record, by `.invoice.customer` as by `left`. It is sent as one statement.
+
+- An invoice with no payments has 0 paid, by `sumOrZero` or `Sql.count`. `.sum`, `.least` and `.greatest` are `None` there.
+- What `.with` takes is a query, so it may be narrowed: this year's payments in one field, and all of them in another.
+- The database adds up the payments for each invoice it looks at, and may do it again for each place that names the sum, so give `payments` an index on `invoice`.
+- `accounts.rowsKept` says that no invoice is lost or comes twice, and `accounts.found` what each record is made of. In [examples/accept/sql-accounts.sw](../../examples/accept/sql-accounts.sw) they prove that everything `owedBy` lists is one of the customer's invoices, with something left to pay.
 
 A report often wants several totals of each group, and a row of it: how many jobs each owner has brought, how many of them were taken on, and the newest. The totals go into a record, each beside its field, and one statement answers them all. `firstOfEach` gives a row of each group, the first in the orders listed:
 

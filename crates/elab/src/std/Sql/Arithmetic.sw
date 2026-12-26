@@ -69,9 +69,12 @@ def Sql.Expr.plus [auto left: Sql.Addend a c] [auto right: Sql.Addend b c]
 --| take a total of (`.sum`), and to ask for. Two columns are compared by
 --| their difference: `.whereThat (((Sql.the .total).minus (Sql.the
 --| .paid)).passes (Sql.moreThan 0))` keeps the rows where less is paid than
---| the total ([`Sql.Expr.minusMoreThanHolds`]). Of a join, name the sides:
+--| the total ([`Sql.minusMoreThanHolds`]). Of a join, name the sides:
 --| `(Sql.the .left.total).minus (Sql.the .right.paid)`. Of groups,
 --| `Sql.byKey.second.minus Sql.byTotal`.
+--|
+--| Where what is paid is no column but the sum of another table's rows,
+--| [`Sql.WithTotals.of`] puts that sum beside each row, as a field.
 --|
 --| **Below nothing.** The result is an `Int`, also of two `Nat` columns:
 --| 3 less 5 is -2, here and in the database, and not the 0 that `3 - 5` is
@@ -128,6 +131,19 @@ theorem Sql.minusMoreThanHolds ∀ (of other: FieldOf row Nat) (r: row):
 --| column's number is the second's or more.
 theorem Sql.minusAtLeastHolds ∀ (of other: FieldOf row Nat) (r: row):
     (((Sql.the of).minus (Sql.the other)).passes (Sql.atLeast 0)).holds r = (other.get r ≤ of.get r) :=
+  cases
+
+--| A row passes "more than `x`" exactly when the number worked out from it is
+--| more: for a sum or a difference of any columns, such as a total less two
+--| others.
+theorem Sql.passesMoreThan ∀ (expr: Sql.Expr row Int) (x: Int) (r: row):
+    (expr.passes (Sql.moreThan x)).holds r = (x < expr.column.get r) :=
+  cases
+
+--| A row passes "at least `x`" exactly when the number worked out from it is
+--| `x` or more.
+theorem Sql.passesAtLeast ∀ (expr: Sql.Expr row Int) (x: Int) (r: row):
+    (expr.passes (Sql.atLeast x)).holds r = (x ≤ expr.column.get r) :=
   cases
 
 --| The difference of two natural numbers that a column can hold is one that
