@@ -1,5 +1,5 @@
 {
-  "next": 8702,
+  "next": 8703,
   "tickets": [
     {
       "id": 47,
@@ -89057,7 +89057,7 @@
     {
       "id": 8630,
       "title": "let x := Some (E), used later as an Option Nat, is refused",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90233,7 +90233,7 @@
     {
       "id": 8695,
       "title": "E-TERMINATION on content.map (.plain): its advice leads to a second E-TERMINATION, and neither names attach or decreasing by size",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90265,7 +90265,7 @@
     {
       "id": 8697,
       "title": "stitchwort search 'Text → Text' was still running after two minutes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90281,7 +90281,7 @@
     {
       "id": 8698,
       "title": "Small findings of the eleventh trial: sw check src/A.sw beside src/B.sw doesn't say the path means a loose file; n + 1 in a tuple pattern lacks its note; json.as takes no generic codec with an argument",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90297,7 +90297,7 @@
     {
       "id": 8699,
       "title": "The compiler panics on a small valid-looking program: a variable at level 1 read back with 1 in scope, while wording a mismatch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90305,7 +90305,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.",
+      "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.\n\nDone on lane/SW-8699 (e368e94852), read by the orchestrator; in batch 81. Only a message's wording: an unsolved instance is printed as its type, which was read back in another context than its own. No unknown was solved out of scope, the kernel is untouched, and the program is accepted (the comparison would have succeeded). A second place with the same fault mended (annotate the value). Model result: Opus, worked, 26 min with SW-8700 (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90313,7 +90313,7 @@
     {
       "id": 8700,
       "title": "The fuzzer stops at a panic: count it as a find for its case and go on; and early-answer test on the machine checks its program after its clock has started",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90321,7 +90321,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.",
+      "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.\n\nDone (c34214e6ee), in batch 81: fuzz:copies counts a panic as a find and goes on; the network and prompt tests check their program before their clock starts. fuzz:kernel, fuzz:syntax and fuzz:fmt still stop at a panic, with the case printed.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90338,6 +90338,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by Overmind on main c52c463ee0, 26 Dec; new since batch 73. effects.rs:4062, reached from performing_special. Program: scratchpad keep-8701/a.sw (a let start := …; let fed := start.feed …; fed.closed.map (.body)), with STITCHWORT_SHADOW_MEMO=1. A type on let fed removes it. Suspected, not shown: SW-8531 made a call of a bound name whose type can't be told 'may perform', while the memo (performs_memo.rs: unsolved_binding_type, pending_binding_holds) still reuses answers on the older rule. No program known to go wrong; the risk is a computation taken as plain by a remembered answer. SW-8531's pass on Http doesn't clear it: its std had no such test. The rest of Http and Sql are unchecked on main.\n\nGiven to Overmind at 21:26 on 26 Dec, as a build lane after its wide check (est. 75 min); confirmed on the Mac on batch 79 (effects.rs:4123 there).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8702,
+      "title": "Fuzzer case 1911 of seed 0x9e3779b9 (fuzz:copies): a match over Some (Map.fromList [(1, a18)]) is refused with E-UNSOLVED though it looks valid",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8699's lane, not looked into.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
