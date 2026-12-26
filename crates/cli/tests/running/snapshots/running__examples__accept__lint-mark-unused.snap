@@ -35,10 +35,22 @@ expression: warnings
     │ 
     │ Note: remove it: each number in `Whole` has a form already, from the mark or the type of the field that holds it
 ────╯
-[L-MARK-UNUSED] Hint: `json.as` does nothing on `sent`
-    ╭─[ accept/lint-mark-unused.sw:54:5 ]
+[L-MARK-UNUSED] Hint: `json.digits` does nothing on `Tins`
+    ╭─[ accept/lint-mark-unused.sw:31:9 ]
     │
- 54 │   @[json.as Json.seconds] sent: List (Labelled Instant),
+ 31 │ @[json, json.digits]
+    │         ─────┬─────  
+    │              ╰─────── changes nothing
+ 32 │ type Tins = new List Tin
+    │                 ────┬───  
+    │                     ╰───── its numbers are in `Tin`, whose own fields say how they are written
+    │ 
+    │ Note: remove it: each number in `Tin` has a form already, from the mark or the type of the field that holds it
+────╯
+[L-MARK-UNUSED] Hint: `json.as` does nothing on `sent`
+    ╭─[ accept/lint-mark-unused.sw:61:5 ]
+    │
+ 61 │   @[json.as Json.seconds] sent: List (Labelled Instant),
     │     ──────────┬─────────        ───────────┬──────────  
     │               ╰───────────────────────────────────────── changes nothing
     │                                            │            
@@ -47,9 +59,9 @@ expression: warnings
     │ Note: a `Json.Codec` written by hand for a type with a parameter `a` is given one for `a` if it asks for it, with `[auto codec: Json.Codec a]` before its type: ask for it there and use it, or remove `json.as`
 ────╯
 [L-MARK-UNUSED] Hint: `json.either` does nothing on `grams`
-    ╭─[ accept/lint-mark-unused.sw:55:5 ]
+    ╭─[ accept/lint-mark-unused.sw:62:5 ]
     │
- 55 │   @[json.either] grams: Labelled SafeNat
+ 62 │   @[json.either] grams: Labelled SafeNat
     │     ─────┬─────         ────────┬───────  
     │          ╰──────────────────────────────── changes nothing
     │                                 │         

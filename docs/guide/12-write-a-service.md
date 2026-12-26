@@ -882,7 +882,7 @@ test "a wrong answer says where" :=
     | _ => False
 ```
 
-Such a fake can't find a name you have misspelt. It writes its answers from your types, so a wrong name in `Repo` is wrong on both sides and the test passes. If the field is an `Option` the program doesn't notice either: it reads a missing key as `None`, for ever. So test each type once on an answer that isn't made from it, copied from the API's manual or from a real call. `Json.unread` lists the keys in it that your type has no field for:
+Such a fake can't find a name you have misspelt. It writes its answers from your types, so a wrong name in `Repo` is wrong on both sides and the test passes. If the field is an `Option` the program doesn't notice either: it reads a missing key as `None`, for ever. So test each type once on an answer that isn't made from it, copied from the API's manual or from a real call. `Json.unread` lists the keys in it that your type has no field for (and where a `Json.Codec` by hand reads free-form `Json`, it says that it can't tell, `owner (read by hand)`):
 
 <!-- snippet: issue-tracker.sw#manual -->
 ```stitchwort
