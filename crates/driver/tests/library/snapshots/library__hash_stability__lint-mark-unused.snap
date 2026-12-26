@@ -297,5 +297,5 @@ Main.Shelf.%json%to 987062ef8383c720d250553253a1cbe1e731cc0b0da9568ab7e1d33f2cb4
 Main.Shelf.%json%shape 8283ada0f5345f1a43aac5bdc15de7c92838fff76a9a6d31493ec8fb40aa92e6
 Main.Shelf.%json%from 4685f54bd8d509a0182b0fcaaeaad4fe3cbb6ac3f5980a5625b8f3b8846ee931
 Main.Shelf.%instJson 235f9aabedd01236e43e8b77f764d1f1e3481c9597c296f68fe63926efe8f3e0
-Main.test "the mark on `inside` changes nothing" b5a4c5f2a53e092ee516bcf3f423dea6a70396330c358c1787c6ac780cec8d6a
-Main.test "the marks on a shelf's fields do" 75e8fb4f296d143387aadfc11fd3c5bd5a0f5c63959a22199fce0d813dd1c65b
+Main.test "the mark on `inside` changes nothing" 0a01485401a3e7c178a9526ef62a6c94223323bf596e3ca2bac2679f3d93bf82
+Main.test "the marks on a shelf's fields do" 8c48c98bb3ce9d38683747f80d46b0bd15bb8d0dbb6136bacda9f37d0b1535bf

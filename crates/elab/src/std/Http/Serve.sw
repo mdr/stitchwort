@@ -232,6 +232,10 @@ def Http.Serve.requestLine (request: Http.Request): Text :=
 --| this:
 --|
 --| ```
+--| import Std (Clock)
+--|
+--| -- … the program's own `routes`
+--|
 --| def logged (request: Http.Request): {Clock, IO} Http.Response :=
 --|   let start := Clock.elapsed ()
 --|   let outcome := Http.outcome routes.respond request

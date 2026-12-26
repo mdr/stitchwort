@@ -221,5 +221,5 @@ Main.Member.%json%to b3bb740ce8c7bd7f3e0a360783c20c4384e61634696ff9a4704c82a8548
 Main.Member.%json%shape 1488d9c5515830b7b13cfce8cab08af80e8ea67223476e5e9c35b04d2e160c07
 Main.Member.%json%from 6a49bf41e967decd09a5721a5f14a22538b194ac918cc759f891b0219478872a
 Main.Member.%instJson 22822472c7eba7cf47a55c60810865abba97b16655fa739b6046c5f2364198f1
-Main.shop 0471787c79761f98de4577423eba14deeb0debaa8b532b5b4d0ea0ea69f9d601
-Main.test "a default with a label of an earlier field's name is what a reader fills in" 40ec60703c21b9f92923974527aa7dbb20544d227d969cb42e4b1163129ae305
+Main.shop 27f7c167b39f6d74178b66321b2243f13ccbe80f87d31e6fe6fd7fef02c32e3e
+Main.test "a default with a label of an earlier field's name is what a reader fills in" 362209f58c0d61a550b12575ea9c69077873294bb03d5695843fa5320eab1937
