@@ -575,12 +575,7 @@ impl Lemmas {
                 )),
                 ProofMark::Unknown,
             );
-            proof = Term::J(
-                Rc::new(motive),
-                Rc::new(proof),
-                Rc::new(holes[i].proof.clone()),
-                ProofMark::Unknown,
-            );
+            proof = Term::transport(motive, proof, holes[i].proof.clone(), ProofMark::Unknown);
         }
         Ok(Some(proof))
     }

@@ -1070,12 +1070,7 @@ fn rewrite_repeatedly_once(
         };
         let mut term = fact;
         for step in steps {
-            term = Term::J(
-                Rc::new(step.motive),
-                Rc::new(term),
-                Rc::new(step.proof),
-                ProofMark::Unknown,
-            );
+            term = Term::transport(step.motive, term, step.proof, ProofMark::Unknown);
         }
         note_unused(cx, written, &rules, &trail);
         let closer = body
@@ -1112,12 +1107,7 @@ fn rewrite_repeatedly_once(
     record_expansion(cx, expr, &rules, &trail, closer);
     let mut term = base;
     for step in steps.into_iter().rev() {
-        term = Term::J(
-            Rc::new(step.motive),
-            Rc::new(term),
-            Rc::new(step.proof),
-            ProofMark::Unknown,
-        );
+        term = Term::transport(step.motive, term, step.proof, ProofMark::Unknown);
     }
     Ok((term, expected.clone()))
 }

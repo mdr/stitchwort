@@ -131,6 +131,13 @@ enum Of {
         beside: Vec<Value>,
     },
     Goal(Value),
+    /// What the sides of a failed `byComputing` compute to. A note that
+    /// comes to say what the error's label does already, `labelled`, is left
+    /// out.
+    Computed {
+        sides: Vec<Value>,
+        labelled: String,
+    },
 }
 
 impl CasePath {
@@ -187,6 +194,27 @@ impl CasePath {
         }
     }
 
+    /// What `sides` compute to, `shown` ([`computed_sides`]), said in the
+    /// same way: with a decision's test as `a == b` once it is reported.
+    /// `labelled` is how the error's label has the same sides.
+    pub(crate) fn computed(
+        cx: &Ctx,
+        sides: Vec<Value>,
+        labelled: String,
+        shown: String,
+    ) -> CasePath {
+        CasePath {
+            steps: vec![shown],
+            waits_at: Vec::new(),
+            case: Some(Rc::new(Case {
+                context: cx.kept(),
+                span: cx.span,
+                of: Of::Computed { sides, labelled },
+                defs: cx.g().env.def_count(),
+            })),
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
@@ -214,8 +242,16 @@ impl CasePath {
     }
 }
 
-/// The messages and notes with the path to a case that the declaration being
-/// checked has made (`state::Decl::case_lines`), reported or not.
+/// What the sides of an equation compute to, as a note says it: `` `a` `` or
+/// `` `a` and `b` ``.
+pub(crate) fn computed_sides<S: std::fmt::Display>(shown: impl Iterator<Item = S>) -> String {
+    let quoted: Vec<String> = shown.map(|s| format!("`{s}`")).collect();
+    quoted.join(" and ")
+}
+
+/// The messages and notes with the path to a case, or what a side computes
+/// to, that the declaration being checked has made
+/// (`state::Decl::case_lines`), reported or not.
 #[derive(Default)]
 pub(crate) struct CaseLines(Vec<Line>);
 
@@ -268,7 +304,8 @@ impl Elaborator {
             for error in errors {
                 let at: Vec<Span> = error.labels.iter().map(|l| l.span).collect();
                 let error = &mut **error;
-                for text in std::iter::once(&mut error.message).chain(&mut error.notes) {
+                // Shows the calls in `text`; whether it still says anything.
+                let show = |text: &mut String| {
                     // The latest first: an earlier attempt at the same `cases`
                     // may have had other values for what prints alike.
                     let line = lines.iter().rev().find(|l| {
@@ -277,16 +314,22 @@ impl Elaborator {
                                 (at.iter()).any(|&at| within(at, c.span) || within(c.span, at))
                             })
                     });
-                    if let Some(said) = line.and_then(|l| self.with_calls(l)) {
-                        *text = said;
+                    match line.and_then(|l| self.with_calls(l)) {
+                        Some(Some(said)) => *text = said,
+                        Some(None) => return false,
+                        None => {}
                     }
-                }
+                    true
+                };
+                show(&mut error.message);
+                error.notes.retain_mut(show);
             }
         });
     }
 
-    /// `line` with the calls; `None` if the case no longer reads as it did.
-    fn with_calls(&self, line: &Line) -> Option<String> {
+    /// `line` with the calls, `Some(None)` if it then says nothing new;
+    /// `None` if the case no longer reads as it did.
+    fn with_calls(&self, line: &Line) -> Option<Option<String>> {
         let case = line.path.case.as_ref()?;
         let cx = case.context.open(self, case.span);
         let budget = &self.kernel.machine.budget;
@@ -301,6 +344,9 @@ impl Elaborator {
                     false => cx.show(goal),
                 }]
             }),
+            Of::Computed { sides, .. } => budget.aside(crate::assume::side_limits(), || {
+                vec![computed_sides(sides.iter().map(|v| cx.show_unfolded(v)))]
+            }),
         };
         if read(false) != line.path.steps {
             return None;
@@ -309,7 +355,10 @@ impl Elaborator {
         let now = read(true);
         self.present.reported.set(false);
         let now = now.join(", ");
-        Some(format!("{}{now}{}", line.before, line.after))
+        if matches!(&case.of, Of::Computed { labelled, .. } if *labelled == now) {
+            return Some(None);
+        }
+        Some(Some(format!("{}{now}{}", line.before, line.after)))
     }
 }
 
