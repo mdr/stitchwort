@@ -26,7 +26,9 @@ use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, BinOp, Decl, Expr};
 use stitchwort_syntax::{Diagnostic, Kind, Severity, Span};
 
-use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
+use crate::attributes::{
+    FieldProblem, mark_field_error, mark_gives_words, mark_no_number, mark_proof_error,
+};
 use crate::check::Ctx;
 use crate::lint::MARK_UNUSED;
 use crate::module::{Status, failed_name};
@@ -1101,8 +1103,13 @@ impl AskedField {
         };
         // Its mark has an error, which is reported at the mark: this field
         // fails for it without another.
-        if missing == interface
-            && let Value::Data(held, _) = &wanted
+        let is_key = matches!(
+            cx.e.scope.get(mark.key.interface),
+            Some((Global::Data(key), _)) if key == missing
+        );
+        if let Value::Data(held, _) = &wanted
+            && (missing == interface
+                || is_key && interfaces::words_note(cx.e, missing, *held, false).is_some())
             && let Some((_, name)) = refused.iter().find(|(d, _)| d == held)
         {
             return Ok(Some(failed_name(name)));
@@ -1111,12 +1118,29 @@ impl AskedField {
         let number = |cx: &Ctx, held: DataId| {
             (cx.e.mark_numbers(mark).into_iter()).find_map(|(name, d)| (d == held).then_some(name))
         };
-        let is_key = matches!(
-            cx.e.scope.get(mark.key.interface),
-            Some((Global::Data(key), _)) if key == missing
-        );
+        // The first constructor of a type of words that a mark would do for:
+        // one with a `Spelling` has its words from that.
+        let unmarked = match &wanted {
+            Value::Data(held, _)
+                if (is_key || missing == interface)
+                    && interfaces::words_note(cx.e, missing, *held, false).is_some()
+                    && !cx.e.has_spelling(*held)
+                    && !cx.e.has_written_instance(*held, interface)
+                    && interfaces::findable(
+                        cx,
+                        &Value::Data(interface, vec![wanted.clone()].into()),
+                    )?
+                    .is_some() =>
+            {
+                let ctor = cx.e.kernel.data(*held).ctors()[0].name.to_string();
+                Some(ctor.rsplit('.').next().unwrap_or(&ctor).to_string())
+            }
+            _ => None,
+        };
         let words = match &wanted {
-            Value::Data(held, _) => interfaces::words_note(cx.e, missing, *held),
+            Value::Data(held, _) => {
+                interfaces::words_note(cx.e, missing, *held, unmarked.is_some())
+            }
             _ => None,
         };
         let problem = match &wanted {
@@ -1137,6 +1161,8 @@ impl AskedField {
                     FieldProblem::Library
                 } else if cx.e.has_written_instance(*held, interface) {
                     FieldProblem::Waits
+                } else if let Some(first) = &unmarked {
+                    FieldProblem::UnmarkedWords(first.clone())
                 } else if args.is_empty() {
                     FieldProblem::Unmarked
                 } else {
@@ -1158,6 +1184,10 @@ impl AskedField {
             self.span,
             problem,
         );
+        let error = match &unmarked {
+            Some(first) if is_key => error.with_note(mark_gives_words(mark, &shown, first)),
+            _ => error,
+        };
         Ok(Some(match words {
             Some(note) => error.with_note(note),
             None => error,

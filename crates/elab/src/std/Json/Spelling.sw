@@ -7,7 +7,7 @@ import Described.Shape (SWords)
 --| The description of a type whose values are written as their words. What
 --| is refused is told the words there are.
 def Spelling.described (spelling: Spelling a): Described a := {
-  shape = SWords spelling.words,
+  shape = SWords None spelling.words,
   toData = x => DText (spelling.word x),
   fromData = match
     | DText text => (spelling.read text).toResult (Json.notWord spelling.words text)
@@ -65,7 +65,7 @@ def Spelling.jsonKey (spelling: Spelling a): Json.Key a := {
   toText = spelling.word,
   fromText = text =>
     (spelling.read text).toResult "the key \"${text.showingDirection}\" isn't ${Spelling.listed spelling.words}",
-  shape = SWords spelling.words
+  shape = SWords None spelling.words
 }
 
 --| Every value is read back from its word as a key.

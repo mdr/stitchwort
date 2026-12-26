@@ -2026,10 +2026,22 @@ pub(crate) fn failed_signature_notes(e: &Elaborator, interface: DataId) -> Vec<S
         .collect()
 }
 
+impl Elaborator {
+    /// Whether the type's words are written, as its `spelling`.
+    pub(crate) fn has_spelling(&self, ty: DataId) -> bool {
+        (self.scope.get(&format!("{}.spelling", self.data_key(ty)))).is_some()
+    }
+}
+
 /// For a type of the program's whose constructors have no fields, and an
 /// interface that a mark says such a type can have from its words: what to
-/// write for it ([`crate::marks::words`]).
-pub(crate) fn words_note(e: &Elaborator, interface: DataId, held: DataId) -> Option<String> {
+/// write for it ([`crate::marks::words`]). `marked` is as it is there.
+pub(crate) fn words_note(
+    e: &Elaborator,
+    interface: DataId,
+    held: DataId,
+    marked: bool,
+) -> Option<String> {
     let data = e.kernel.data(held);
     let key = e.data_key(held);
     if key.starts_with("Std.")
@@ -2046,8 +2058,8 @@ pub(crate) fn words_note(e: &Elaborator, interface: DataId, held: DataId) -> Opt
     let ctors: Vec<&str> = (data.ctors().iter())
         .map(|ctor| ctor.name.rsplit('.').next().unwrap_or(&ctor.name))
         .collect();
-    let spelled = e.scope.get(&format!("{key}.spelling")).is_some();
-    crate::marks::words(data.name(), &ctors, interface, function, spelled)
+    let spelled = e.has_spelling(held);
+    crate::marks::words(data.name(), &ctors, interface, function, spelled, marked)
 }
 
 /// `E-INSTANCE-NONE` for `goal`, that of `ob`, with what might help.
@@ -2184,7 +2196,32 @@ fn none(
                     .get(mark.interface)
                     .is_some_and(|(global, _)| global == Global::Data(interface))
             });
-            if let Some(mark) = mark.filter(|_| user && ho != "Std") {
+            // A type of words, which a mark on it would give, and none are
+            // written yet: as a value, or as a map's key.
+            let gives = crate::marks::all().find(|m| {
+                let is = |name: &str| {
+                    (e.scope.get(name)).is_some_and(|(g, _)| g == Global::Data(interface))
+                };
+                let has = |name: &str| {
+                    (e.scope.get(name)).is_some_and(
+                        |(g, _)| matches!(g, Global::Data(d) if e.has_written_instance(h, d)),
+                    )
+                };
+                is(m.interface) || is(m.key.interface) && !has(m.interface)
+            });
+            let gives = gives.filter(|m| {
+                user && m.made == crate::marks::Made::Described
+                    && !e.has_spelling(h)
+                    && words_note(e, interface, h, false).is_some()
+            });
+            if let Some(mark) = gives {
+                let ctor = g.data(h).ctors()[0].name.to_string();
+                let first = ctor.rsplit('.').next().unwrap_or(&ctor);
+                d = d.with_note(format!(
+                    "only marked types convert: {}",
+                    crate::attributes::mark_gives_words(mark, g.data(h).name(), first)
+                ));
+            } else if let Some(mark) = mark.filter(|_| user && ho != "Std") {
                 let why = match mark.made {
                     crate::marks::Made::Described => "only marked types convert: ",
                     crate::marks::Made::Folded => "",
@@ -2203,7 +2240,7 @@ fn none(
                 d.detail_mut().declare_note = Some(note.clone());
                 d = d.with_note(note);
             }
-            if user && let Some(note) = words_note(e, interface, h) {
+            if user && let Some(note) = words_note(e, interface, h, gives.is_some()) {
                 d = d.with_note(note);
             }
         }
@@ -2227,9 +2264,7 @@ fn none(
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
-        let marked = crate::marks::Mark::of_instance(&name)
-            .and_then(|mark| Some((mark, name.strip_suffix(&mark.instance_name(""))?)));
-        if let Some((mark, ty)) = marked {
+        if let Some((mark, ty)) = crate::marks::Mark::generated_for(&name) {
             // Every such instance is listed, and a mark's is for one type.
             if head.is_none_or(|h| **g.data(h).name() != *ty) {
                 continue;

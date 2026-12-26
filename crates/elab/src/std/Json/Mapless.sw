@@ -18,7 +18,7 @@ def Json.mapless (inside: List Text): (shape: Described.Shape) → Bool
   | SRecord name fields => Json.fieldsMapless [name, ..inside] fields
   | SUnion name _ alts => Json.altsMapless [name, ..inside] alts
   | SRef name => Json.amongNames name inside
-  | SOpenWords _ => True
+  | SOpenWords _ _ => True
   | SCount _ _ => True
   | _ => True
 
