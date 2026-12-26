@@ -392,13 +392,11 @@ def Bakery.PaidBy (id: Nat) (payment: Text) (bakery: Bakery): Prop :=
 
 --| `settle` keeps the rule, whichever order the news is about and whatever it says.
 def KeptBySettle (rule: Bakery → Prop): Prop :=
-  ∀ (bakery after: Bakery) (order: Nat) (standing: Standing) (payment: Option Text) => rule bakery
-    → (settle order standing payment).apply bakery = Ok after
-    → rule after
+  ∀ (order: Nat) (standing: Standing) (payment: Option Text) => (settle order standing payment).Keeps rule
 
 --| No news changes a paid order: `settle` leaves it alone.
 theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy id paid) :=
-  bakery after order standing payment before done =>
+  order standing payment bakery after before done =>
     match before with
       | (o, there, isIt, isPaid, by) =>
         rewrite (settle order standing payment).savedIs bakery after done then
@@ -417,30 +415,19 @@ theorem answeredSteps ∀ [rule: Bakery → Prop]
     (settles: KeptBySettle rule)
     (order: Nat) (answer: Result Payment Problem):
     Sql.WorkerSteps rule (() => answered order answer) :=
-  match answer with
-    | Ok payment =>
-      match payment.reference.toNat with
-        | None => _ _ => byComputing
-        | Some about =>
-          match payment.status with
-            | Succeeded => _ _ now kept =>
-              match saved: (settle about Paid (Some payment.id)).apply now with
-                | Ok after => (settles now after about Paid (Some payment.id) kept saved, byComputing)
-                | Err _ => _ => byComputing
-            | Failed => _ _ now kept =>
-              match saved: (settle about Declined (Some payment.id)).apply now with
-                | Ok after => (settles now after about Declined (Some payment.id) kept saved, byComputing)
-                | Err _ => _ => byComputing
-            | Processing => _ _ => byComputing
-            | Other _ => _ _ => byComputing
-    | Err (Refused response _) =>
-      match response.status == Status.of 402 with
-        | True => _ _ now kept =>
-          match saved: (settle order Declined None).apply now with
-            | Ok after => (settles now after order Declined None kept saved, byComputing)
-            | Err _ => _ => byComputing
-        | False => _ _ => byComputing
-    | Err _ => _ _ => byComputing
+  answers made =>
+    match answer with
+      | Ok payment =>
+        let about := payment.reference.toNat
+        let status := payment.status
+        cases about, status then (now kept =>
+          (settles _ _ _).step kept (saved := byComputing) (refused := _ => .impossible))
+      | Err (Refused response _) =>
+        match response.status == Status.of 402 with
+          | True => now kept =>
+            (settles order Declined None).step kept (saved := byComputing) (refused := _ => .impossible)
+          | False => byComputing
+      | Err _ => byComputing
 
 theorem collectSteps ∀ [rule: Bakery → Prop]
     (settles: KeptBySettle rule)
@@ -455,9 +442,7 @@ theorem collectSteps ∀ [rule: Bakery → Prop]
           | False => time =>
             match time.since row.placed > patience with
               | True => now kept =>
-                match saved: (settle order Unsure None).apply now with
-                  | Ok after => (settles now after order Unsure None kept saved, byComputing)
-                  | Err _ => _ => byComputing
+                (settles order Unsure None).step kept (saved := byComputing) (refused := _ => .impossible)
               | False =>
                 Sql.WorkerSteps.call
                   [call := () => ask api row]
@@ -486,74 +471,29 @@ def adding (new: NewOrder) (now: Instant): Sql.Add Bakery := Orders.table.add (i
   { id, cake = new.cake, card = new.card, pence = price, placed = now, standing = Waiting, payment = None })
 
 --| A new order keeps the rule, whichever number the database gives it.
-def KeptByAdding (rule: Bakery → Prop): Prop :=
-  ∀ (bakery after: Bakery) (new: NewOrder) (now: Instant) (id: Nat) => rule bakery
-    → (adding new now).Allows bakery (Ok (id, after))
-    → rule after
+def KeptByAdding (rule: Bakery → Prop): Prop := ∀ (new: NewOrder) (now: Instant) => (adding new now).Keeps rule
 
 theorem addingKeepsPaid ∀ (id: Nat) (paid: Text): KeptByAdding (Bakery.PaidBy id paid) :=
-  bakery after new now made before done =>
+  new now bakery after made before done =>
     match before with
       | (o, there, isIt, isPaid, by) =>
         rewrite (adding new now).savedIs bakery made after done then (o, Inr there, isIt, isPaid, by)
 
---| What `told` does once it has looked at the signature.
-def heard (request: Request) (): {Sql Bakery, Fail, Throw ApiError} Response :=
-  hear (request.json Event).payment
-  Http.noContent
-
-theorem heardKeeps ∀ [rule: Bakery → Prop]
-    (settles: KeptBySettle rule)
-    (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
-    Sql.keeps rule bakery way (Sql.outcomeAt now (() => heard request ())) :=
-  match request.body.toText with
-    | None => before
-    | Some text =>
-      match Json.decodeText [a := Event] text with
-        | Err _ => before
-        | Ok event =>
-          match event.payment.reference.toNat with
-            | None => before
-            | Some about =>
-              match event.payment.status with
-                | Succeeded =>
-                  match saved: (settle about Paid (Some event.payment.id)).apply bakery with
-                    | Ok after => settles bakery after about Paid (Some event.payment.id) before saved
-                    | Err _ => before
-                | Failed =>
-                  match saved: (settle about Declined (Some event.payment.id)).apply bakery with
-                    | Ok after => settles bakery after about Declined (Some event.payment.id) before saved
-                    | Err _ => before
-                | Processing => before
-                | Other _ => before
-
---| Refuses, or goes on, as `told` begins. With it the proof needn't look into how a signature is made.
-def guarded (refused: Bool) (error: ApiError) (rest: () → {Sql Bakery, Fail, Throw ApiError} Response) ():
-    {Sql Bakery, Fail, Throw ApiError} Response :=
-  if refused then Throw.throw error
-  rest ()
-
-theorem guardedKeeps ∀ [rule: Bakery → Prop] (refused: Bool) (error: ApiError)
-    (rest: () → {Sql Bakery, Fail, Throw ApiError} Response) (bakery: Bakery) (way: Sql.Way) (now: Instant)
-    (before: rule bakery) (goesOn: Sql.keeps rule bakery way (Sql.outcomeAt now (() => rest ()))):
-    Sql.keeps rule bakery way (Sql.outcomeAt now (() => guarded refused error rest ())) :=
-  match refused with
-    | True => before
-    | False => goesOn
+--| Taking an order keeps the rule.
+theorem placedSteps ∀ [rule: Bakery → Prop]
+    (adds: KeptByAdding rule) (new: NewOrder):
+    Sql.StepsWithClock rule (() => placed new) :=
+  time now way kept => (adds new time).step kept (saved := _ => byComputing) (refused := _ => .impossible)
 
 --| The webhook keeps the rule, whoever signed the message and whatever it says.
-theorem toldKeeps ∀ [rule: Bakery → Prop]
+theorem toldSteps ∀ [rule: Bakery → Prop]
     (settles: KeptBySettle rule)
-    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
-    Sql.keeps rule bakery way (Sql.outcomeAt now (() => told key request)) :=
-  guardedKeeps
-    (!(signedBy key request)) _
-    (heard request)
-    bakery
-    way
-    now
-    before
-    (heardKeeps settles request bakery way now before)
+    (key: Secret) (request: Request):
+    Sql.Steps rule (() => told key request) :=
+  Sql.Steps.ifElse
+    (whenTrue := .impossible)
+    (whenFalse := cases then (now kept =>
+      (settles _ _ _).step kept (saved := byComputing) (refused := _ => .impossible)))
 
 --| Whatever is asked, the service keeps a rule that its two writes keep.
 theorem everyRequest ∀ [rule: Bakery → Prop]
@@ -565,15 +505,9 @@ theorem everyRequest ∀ [rule: Bakery → Prop]
     (answer => Sql.keeps rule bakery way (Sql.outcomeAt now (() => answer ())))
     (error => before)
     (
-      Route.handles (new =>
-        match ran: (adding new now).onModel way bakery with
-          | Ok (id, after) => adds bakery after new now id before (Sql.Add.onModelSaved _ way bakery after id ran)
-          | Err _ => before),
-      Route.handles (id =>
-        match (orderBy id).first.means way bakery with
-          | Some _ => before
-          | None => before),
-      Route.fixedHandles (toldKeeps settles key request bakery way now before),
+      Route.handles (new => (placedSteps adds new).keeps before),
+      Route.handles (id => cases),
+      Route.fixedHandles (Sql.keepsWithClock ((toldSteps settles key request).keeps before)),
       ()
     )
 
@@ -591,7 +525,7 @@ def Bakery.Ordered (id: Nat) (cake: Text) (pence: Nat) (bakery: Bakery): Prop :=
   ∃ (o ∈ bakery.orders) => o.id = id ∧ o.cake = cake ∧ o.pence = pence
 
 theorem settleKeepsOrdered ∀ (id: Nat) (cake: Text) (pence: Nat): KeptBySettle (Bakery.Ordered id cake pence) :=
-  bakery after order standing payment before done =>
+  order standing payment bakery after before done =>
     match before with
       | (o, there, isIt, sameCake, samePence) =>
         rewrite (settle order standing payment).savedIs bakery after done then
@@ -611,7 +545,7 @@ theorem settleKeepsOrdered ∀ (id: Nat) (cake: Text) (pence: Nat): KeptBySettle
           )
 
 theorem addingKeepsOrdered ∀ (id: Nat) (cake: Text) (pence: Nat): KeptByAdding (Bakery.Ordered id cake pence) :=
-  bakery after new now made before done =>
+  new now bakery after made before done =>
     match before with
       | (o, there, same) => rewrite (adding new now).savedIs bakery made after done then (o, Inr there, same)
 -- end second-rule

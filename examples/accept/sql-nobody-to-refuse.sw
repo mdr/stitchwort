@@ -64,35 +64,21 @@ test "the one that waits is paid, and then none waits" :=
 def Shop.Priced (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => 1 ≤ job.pence
 
 --| A change of state keeps the rule.
-theorem setKeeps ∀ (shop after: Shop) (id: Nat) (state: State) (before: shop.Priced)
-    (done: (Jobs.table.set [Sql.to .state state] .id (Sql.is id)).apply shop = Ok after):
-    after.Priced :=
-  rewrite (Jobs.table.set [Sql.to .state state] .id (Sql.is id)).savedIs shop after done then
-    (job member =>
-      match List.memMapIf _ _ _ job member with
-        | (old, there, Inl (_, same)) => rewrite same then before old there
-        | (old, there, Inr (_, same)) => rewrite same then before old there)
+theorem setKeeps ∀ (id: Nat) (state: State): (Jobs.table.set [Sql.to .state state] .id (Sql.is id)).Keeps Shop.Priced :=
+  shop after before done =>
+    rewrite (Jobs.table.set [Sql.to .state state] .id (Sql.is id)).savedIs shop after done then
+      (job member =>
+        match List.memMapIf _ _ _ job member with
+          | (old, there, Inl (_, same)) => rewrite same then before old there
+          | (old, there, Inr (_, same)) => rewrite same then before old there)
 
 theorem claimSteps ∀ [r: Type]: Sql.Steps [r := r] Shop.Priced (() => claim ()) :=
-  Sql.Steps.transaction (now way before =>
-    match waiting.first.means way now with
-      | None => byComputing
-      | Some job => now before =>
-        match saved: (Jobs.table.set [Sql.to .state Asked] .id (Sql.is job.id)).apply now with
-          | Ok after => (setKeeps now after job.id Asked before saved, byComputing)
-          | Err _ => _ => byComputing)
+  Sql.Steps.transaction
+    (cases then (now before => (setKeeps _ Asked).step before (saved := byComputing) (refused := _ => .impossible)))
 
 theorem settleSteps ∀ [r: Type] (id: Nat): Sql.Steps [r := r] Shop.Priced (() => settle id) :=
-  Sql.Steps.transaction (now way before =>
-    match (Jobs.table.all |> .whereIs .id id).first.means way now with
-      | None => byComputing
-      | Some job =>
-        match job.state == Paid with
-          | True => byComputing
-          | False => now before =>
-            match saved: (Jobs.table.set [Sql.to .state Paid] .id (Sql.is id)).apply now with
-              | Ok after => (setKeeps now after id Paid before saved, byComputing)
-              | Err _ => _ => byComputing)
+  Sql.Steps.transaction
+    (cases then (now before => (setKeeps id Paid).step before (saved := byComputing) (refused := _ => .impossible)))
 
 theorem workSteps ∀ [r: Type] (ask: Job → Bool): Sql.Steps [r := r] Shop.Priced (() => work ask) :=
   Sql.Steps.bind claimSteps (match
