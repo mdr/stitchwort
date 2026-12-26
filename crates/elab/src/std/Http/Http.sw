@@ -654,9 +654,22 @@ def Http.Test.put [auto codec: Json.Codec a] (target: Text)
     Http.Request :=
   Http.Test.request Put target (Json.encodeText value).utf8
 
+--| A PUT to `target` with this text as its body, for a body that isn't what
+--| the service expects.
+def Http.Test.putText (target: Text) [auto served: Http.Target.served target = True] (body: Text): Http.Request :=
+  Http.Test.request Put target body.utf8
+
 --| A DELETE of `target`: `Http.Test.delete "/loans/1"`.
 def Http.Test.delete (target: Text) [auto served: Http.Target.served target = True]: Http.Request :=
   Http.Test.request Http.Method.Delete target Bytes.empty
+
+--| The request with one more header, whose value may be made when the test
+--| runs: `Http.Test.withHeader ask "authorization" "Bearer ${token}"`. It
+--| fails when the two can't be a header ([`Http.Header.parse`]). For a value
+--| written out there is [`Http.Request.withHeader`].
+def Http.Test.withHeader (request: Http.Request) (name value: Text): {Fail} Http.Request :=
+  let header := (Http.Header.parse name value).orFail "no request can carry this as a header: ${name}: ${value}"
+  { request | headers = request.headers.with header }
 
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
@@ -814,6 +827,14 @@ test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
     == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\"}",
       "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\"}",
       "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\"}"]
+test "Http: a body that is no JSON by PUT, and a header made when the test runs" :=
+  let ask := Http.Test.putText "/quotes/7" "{\"postcode\":"
+  let token := "abc" ++ "123"
+  let signed := Http.Test.withHeader ask "Authorization" "Bearer ${token}"
+  let broken := Fail.toResult (() => Http.Test.withHeader ask "x-user" "ada\nx-role: admin")
+  (ask.method, ask.path, ask.body.toText) == (Put, ["quotes", "7"], Some "{\"postcode\":")
+    ∧ signed.headers.get "authorization" == Some "Bearer abc123"
+    ∧ broken.isErr
 test "Http: a refusal of 500 or more is told to the log with its reason, which isn't sent; a caller's own isn't" :=
   let thrown := (error: Http.ApiError) => Http.outcome (_ => Throw.throw error) (Http.Test.get "/")
   let busy := thrown (Http.busy "tried 3 times")

@@ -109,8 +109,7 @@ def served (requests: List Request): (Shop, List Response) :=
   Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
 
 def carrying (token: Text) (request: Request): {Fail} Request :=
-  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
-  { request | headers = request.headers.with header }
+  Http.Test.withHeader request "authorization" "Bearer ${token}"
 
 test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
   let ask := Http.Test.get "/jobs/1"
@@ -205,6 +204,38 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: New
                   (ownerFound shop way token owner found)
                   (Sql.Add.onModelSaved _ way shop after id ran)
 -- end booked-keeps
+
+-- begin signed-in-keeps
+--| A handler behind `signedIn` keeps a rule if what it does in the transaction,
+--| for an owner the shop has, keeps it.
+theorem signedInKeeps ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (request: Request)
+    (handler: Owner → {Sql Shop, Fail, Throw ApiError} Response) (before: rule shop)
+    (inside: ∀ (closed: Sql.Closed) => ∀ (owner ∈ shop.owners) => Sql.Within rule
+      (left _ => rule left)
+      closed
+      shop
+      shop
+      way.asked
+      (() => handler owner)):
+    Sql.keeps rule shop way (Sql.outcome (() => signedIn request handler)) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match bearer: request.bearer with
+      | None => before
+      | Some token =>
+        match found: (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner => inside closed owner (ownerFound shop way token owner found)
+
+--| `bookedKeeps` again, with only what `booked` itself does left to say.
+theorem bookedInside ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: NewJob) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (booked new))) :=
+  signedInKeeps shop way request (booked new) before (closed owner there =>
+    match ran: (bookJob new.bike owner.id).onModel way.asked shop with
+      | Err _ => before
+      | Ok (id, after) =>
+        bookHomed shop after new owner id before there (Sql.Add.onModelSaved _ way.asked shop after id ran))
+-- end signed-in-keeps
 
 -- begin shown-reads
 --| Looking at a job only reads, whoever asks.

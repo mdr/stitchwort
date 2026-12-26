@@ -366,7 +366,7 @@ test "a cursor of another order, or one written by hand, is refused" :=
     ∧ refused everything == None
 ```
 
-`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Ordered.pagesAreAll`, for an order that no two rows are level in. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) uses it for a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
+`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Table.pagesAreAll`, for a list whose order ends in the table's key. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) says it in one line of a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
 
 A cursor isn't secret: its holder can read the values in it, and can write another. It only says where to start, so it lets nobody see a row that the filters leave out. Keep the filters in the link, as `{ ask | after = … }` does.
 
@@ -653,6 +653,8 @@ src/Workshop/Schema.sw             namespace Workshop.Schema, written by that pr
 src/Workshop/Service.sw            namespace Workshop.Service, everything else, with
                                    import Workshop.Schema (Schema)
 ```
+
+Give no namespace the name of a table. In a project with a `namespace Jobs`, `Jobs.table` means something in that namespace, and declaring it anywhere else is an error (`E-FOREIGN-NAMESPACE`). `Workshop.Jobs` is no trouble.
 
 A program is then run by its full name, from the project's folder:
 
@@ -1446,8 +1448,7 @@ def served (requests: List Request): (Shop, List Response) :=
   Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
 
 def carrying (token: Text) (request: Request): {Fail} Request :=
-  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
-  { request | headers = request.headers.with header }
+  Http.Test.withHeader request "authorization" "Bearer ${token}"
 
 test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
   let ask := Http.Test.get "/jobs/1"
