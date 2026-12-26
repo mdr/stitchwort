@@ -1,0 +1,132 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:16:3 ]
+    │
+ 16 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `job` and `first` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           first = { id = 0, done = False, after = 0, next = 0 }
+    │           jobs = [{ id = 0, done = False, after = 0, next = 0 }]
+    │           job = { id = 38, done = False, after = 37, next = 39 }
+    │         `job ∈ [first, ..moved jobs]` holds
+    │         `job = first` is false at those values:
+    │           left:  { id = 38, done = False, after = 37, next = 39 }
+    │           right: { id = 0, done = False, after = 0, next = 0 }
+    │           first difference at .id: 38 vs 0
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:21:3 ]
+    │
+ 21 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `job.id` and `a.id + 38` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = { id = 0, done = False, after = 0, next = 0 }
+    │           b = { id = 0, done = False, after = 0, next = 0 }
+    │           job = { id = 37, done = False, after = 0, next = 39 }
+    │         `job ∈ [{ a | id = a.id + 38, next = b.id + 39 }, { b | id = b.id + 37, next = a.id + 39 }]` holds
+    │         `job.id = a.id + 38` is false at those values:
+    │           left:  37
+    │           right: 38
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:23:107 ]
+    │
+ 23 │ theorem insideAnd ∀ (jobs: List Job) (job: Job) (h: job ∈ moved jobs ∧ job.done = True): job.next = 39 := byComputing
+    │                                                                                                           ─────┬─────  
+    │                                                                                                                ╰─────── `job.next` and `39` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           jobs = [{ id = 0, done = True, after = 0, next = 1 }]
+    │           job = { id = 38, done = True, after = 37, next = 40 }
+    │         `job ∈ moved jobs ∧ job.done` holds
+    │         `job.next = 39` is false at those values:
+    │           left:  40
+    │           right: 39
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:28:3 ]
+    │
+ 28 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `job.next` and `39` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           first = { id = 0, done = False, after = 0, next = 0 }
+    │           jobs = [{ id = 0, done = False, after = 0, next = 1 }]
+    │           job = { id = 38, done = False, after = 37, next = 40 }
+    │         `first.id < job.id ∧ job ∈ [first, ..moved jobs]` holds
+    │         `job.next = 39` is false at those values:
+    │           left:  40
+    │           right: 39
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:31:3 ]
+    │
+ 31 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `one` and `other` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           jobs = [{ id = 0, done = False, after = 0, next = 0 }, { id = 0, done = True, after = 0, next = 0 }]
+    │           one = { id = 38, done = False, after = 37, next = 39 }
+    │           other = { id = 38, done = True, after = 37, next = 39 }
+    │         `one ∈ moved jobs ∧ other ∈ moved jobs` holds
+    │         `one = other` is false at those values:
+    │           left:  { id = 38, done = False, after = 37, next = 39 }
+    │           right: { id = 38, done = True, after = 37, next = 39 }
+    │           first difference at .done: False vs True (different constructors: False and True)
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:44:3 ]
+    │
+ 44 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `one.size` and `other.size` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           m = 1
+    │           one = Leaf 1
+    │           other = Leaf 2
+    │         `grown n = Some one ∧ grown m = Some other` holds
+    │         `one.size = other.size` is false at those values:
+    │           left:  1
+    │           right: 2
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-a-part.sw:47:3 ]
+    │
+ 47 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `tree.size` and `n + 1` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           m = 1
+    │           tree = Leaf 2
+    │         `grown n = Some tree ∨ grown m = Some tree` holds
+    │         `tree.size = n + 1` is false at those values:
+    │           left:  2
+    │           right: 1
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

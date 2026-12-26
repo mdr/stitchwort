@@ -13,6 +13,14 @@
 -- A difference prints the statement, its values and both answers, and the
 -- exit status is 1. A difference already reported can be named in `known`:
 -- it is then printed and counted apart, and doesn't fail the run.
+--
+-- The last thing printed is what became of the generated operations, a line
+-- for each kind: how many were made, how many reached PostgreSQL, how many
+-- writes were saved, how many `told` something (a query whose answer isn't
+-- what empty tables give, a write that changed a row), and why the others
+-- were refused. The run fails when a kind never got there, since it then
+-- compared nothing (SW-8540): from 24 to 26 December 2026 every generated add
+-- was refused before it was sent, and no difference was found among them.
 -- agreement.txt is what it printed against PostgreSQL 18.7 at the defaults.
 import Std (
   Bool,
@@ -66,6 +74,8 @@ type Depot = {
   events: List Event
 }
 
+instance Depot.blank: Blank Depot := { blank = { parcels = [], couriers = [], events = [] } }
+
 def Depot.carriedBy: Sql.Link Depot Parcel Courier := Sql.link .parcels .courier (to := .couriers) (key := .id)
 
 def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link .events .parcel (to := .parcels) (key := .id)
@@ -116,6 +126,8 @@ type Case = {
   statement: Sql.Statement,
   expected: Text, -- the model's answer, for when the server gives none
   judge: Postgres.Answer → Option (Text, Text),
+  tells: Bool, -- whether the model's answer is another than of empty tables
+  kind: Option Text := None, -- of a generated case, for the count of what became of them
   orError: Option Text := None -- an error's code the server may answer instead, where the library says it may
 }
 
@@ -129,11 +141,12 @@ def readRows (read: List Sql.Cell → Result a Sql.Unread) (answer: Postgres.Ans
 
 --| A statement whose rows may come in any order.
 def Case.bag [auto eq: DecEq a] [auto show: Show a] (name: Text) (statement: Sql.Statement)
-    (read: List Sql.Cell → Result a Sql.Unread) (expected: List a):
+    (read: List Sql.Cell → Result a Sql.Unread) (expected ofNothing: List a):
     Case :=
   {
     name,
     statement,
+    tells = !(sameBag expected ofNothing),
     expected = "in any order, ${expected}",
     judge = answer =>
       match readRows read answer with
@@ -155,6 +168,7 @@ def Case.inOrder [auto eq: DecEq out] [auto show: Show out] (name: Text) (statem
   {
     name,
     statement,
+    tells = 0 < length,
     expected = "the first ${length} of these runs, each in any order: ${runs}",
     judge = answer =>
       match readRows read answer with
@@ -164,23 +178,77 @@ def Case.inOrder [auto eq: DecEq out] [auto show: Show out] (name: Text) (statem
           else Some ("the first ${length} of these runs, each in any order: ${runs}", "${found}")
   }
 
+--| Tables with no rows. What a query answers of them says nothing, and is
+--| what many a wrong statement answers too.
+interface Blank (db: Type) = { blank: db }
+
+--| A clash by its kind alone, for counting.
+def reason (clash: Sql.Clash): Text := match clash with
+  | Taken _ => "taken"
+  | Missing _ _ _ => "missing"
+  | StillUsed _ _ _ => "still used"
+  | CantHold _ _ => "can't hold"
+  | Sql.Clash.IsMade _ _ => "is made"
+  | Sql.Clash.NotMade _ => "not made"
+  | Sql.Clash.NoSuchRow _ => "no such row"
+  | Sql.Clash.CheckFails _ _ => "check fails"
+
+--| What became of the generated operations of one kind.
+type Fate = {
+  kind: Text,
+  writes: Bool, -- a write or an add, not a query
+  made: Nat := 0,
+  sent: Nat := 0, -- reached PostgreSQL: its own statements, or what the library asks before them
+  saved: Nat := 0,
+  told: Nat := 0, -- a query with an answer that empty tables don't give, a write that was saved and changed a row
+  refusals: List (Text, Nat) := []
+}
+
+def countUp (counts: List (Text, Nat)) (name: Text): List (Text, Nat) :=
+  if counts.any (.fst == name) then counts.map ((other, count) => (other, if other == name then count + 1 else count))
+  else counts ++ [(name, 1)]
+
+--| Why this kind has tested nothing, or not what it is for.
+def Fate.starved (fate: Fate): Option Text :=
+  if fate.made == 0 then Some "never made"
+  else if fate.sent == 0 then Some "never reached PostgreSQL"
+  else if fate.writes ∧ fate.saved == 0 then Some "never saved"
+  else if fate.told == 0 then Some (if fate.writes then "never changed a row" else "never gave a row")
+  else None
+
+def Fate.line (fate: Fate): Text :=
+  let cell := (number: Nat) => number.toText.padLeft 7 ' '
+  let refusals :=
+    if fate.refusals.isEmpty then "" else "  ${(fate.refusals.map ((why, count) => "${why} ${count}")).joinWith ", "}"
+  let note := match fate.starved with
+    | Some why => "  <-- ${why}"
+    | None => ""
+  "${fate.kind.padRight 58 ' '}${cell fate.made}${cell fate.sent}${if fate.writes then cell fate.saved else "      -"}${cell fate.told}${refusals}${note}"
+
+def heading: Text := "${"kind".padRight 58 ' '}   made   sent  saved   told  refused"
+
 -- The library's kinds of select, each as a case. Every use of the names
 -- `Sql.Ordered`, `Sql.Ordered`, `Sql.Rows`, `Sql.From` and `Sql.Groups` by
 -- the comparing is here.
 
-def ofQuery [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (query: Sql.Query db a): Case :=
-  Case.bag name query.statement query.read (query.run state)
+def ofQuery [auto eq: DecEq a] [auto show: Show a] [auto empty: Blank db] (name: Text)
+    (state: db) (query: Sql.Query db a):
+    Case :=
+  Case.bag name query.statement query.read (query.run state) (query.run Blank.blank)
 
-def ofRows [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (rows: Sql.Rows db a): Case :=
-  Case.bag name rows.statement rows.read (rows.run state)
+def ofRows [auto eq: DecEq a] [auto show: Show a] [auto empty: Blank db] (name: Text) (state: db) (rows: Sql.Rows db a):
+    Case :=
+  Case.bag name rows.statement rows.read (rows.run state) (rows.run Blank.blank)
 
-def ofOne [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (one: Sql.One db a): Case :=
+def ofOne [auto eq: DecEq a] [auto show: Show a] [auto empty: Blank db] (name: Text) (state: db) (one: Sql.One db a):
+    Case :=
   ofRows name state one.listed
 
-def ofFrom [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (from: Sql.From db a): Case :=
+def ofFrom [auto eq: DecEq a] [auto show: Show a] [auto empty: Blank db] (name: Text) (state: db) (from: Sql.From db a):
+    Case :=
   ofRows name state from.listed
 
-def ofGroups [auto eq: DecEq (Sql.Group k t)] [auto show: Show (Sql.Group k t)] (name: Text)
+def ofGroups [auto eq: DecEq (Sql.Group k t)] [auto show: Show (Sql.Group k t)] [auto empty: Blank db] (name: Text)
     (state: db) (groups: Sql.Groups db k t):
     Case :=
   ofRows name state groups.listed
@@ -299,6 +367,8 @@ def fixedOn (state: Depot): List Case := [
       |> .limit 1)
 ]
 
+instance rowsBlank: Blank (List a) := { blank = [] }
+
 def pairs: List Sql.Example.Pair :=
   [{ a = 1, b = None }, { a = 2, b = Some 1 }, { a = 3, b = Some 1 }, { a = 4, b = Some 9 }, { a = 5, b = None }]
 
@@ -410,6 +480,42 @@ def pick (options: List a) (otherwise: a): {State Nat} a := match options.drop (
   | [chosen, .._] => chosen
   | [] => otherwise
 
+--| What one kind of generated operation is called, and how one is drawn,
+--| given its name in full.
+type Kind (op: Type) = { kind: Text, draw: (name: Text) → {State Nat} op }
+
+--| Drawn again until it tells something, a hundred times at most.
+def until (tells: op → Bool) (draw: () → {State Nat} op): (tries: Nat) → {State Nat} op
+  | Zero => draw ()
+  | Succ tries =>
+    let one := draw ()
+    if tells one then one else until tells draw tries
+
+--| Which turn of the drawing this is: `from` operations were drawn before,
+--| and `round` models.
+type Turn = { round: Nat := 0, from: Nat := 0 }
+
+--| `count` operations, the kinds taken in turn, so that each is made
+--| whatever the seed. Drawn freely, most would be refused before they are
+--| sent, or ask for rows that aren't there: two in three times, the first of
+--| all included, one is drawn again until it tells something.
+def inTurn (kinds: List (Kind op)) (turn: Turn) (count: Nat) (tells: op → Bool) (named: (number: Nat) → Text):
+    {State Nat} List (Text, op) :=
+  (turn.from ..< turn.from + count).flatMap (number =>
+    match kinds.get (number % kinds.length) with
+      | None => []
+      | Some { kind, draw } =>
+        let again := if (turn.round + number / kinds.length) % 3 == 1 then 0 else 100
+        [(kind, until tells (() => draw "${named number}, ${kind}") again)])
+
+--| A generated case, counted under its kind.
+def ofKind (drawn: (Text, Case)): Case := { drawn.snd | kind = Some drawn.fst }
+
+--| Whether a write is saved in this state and changes it.
+def changes [auto eq: DecEq db] (state: db) (named: (Text, Sql.Write db)): Bool := match named.snd.apply state with
+  | Ok after => after != state
+  | Err _ => False
+
 --| Texts a database may treat specially: quotes, a backslash, letters
 --| beyond ASCII, the same word in two cases, the empty text, a leading
 --| space, `like`'s wildcards, a comment, a line break.
@@ -462,6 +568,16 @@ def genDepot (): {State Nat} Depot :=
       (1 ..= Random.drawBelow 7).map (id =>
         newEvent id (pick (held.map .id) 1) (pick ["delivered", "sorted", "it's \"here\""] ""))
   { parcels = held, couriers = carriers.map (id => newCourier id (pick texts "")), events = happened }
+
+--| A depot in which there is something to find by each link, and something
+--| that may be deleted.
+def Depot.isFull (depot: Depot): Bool :=
+  let carrying := depot.parcels.filterMap .courier
+  let known := depot.events.map .parcel
+  !carrying.isEmpty
+    ∧ depot.couriers.any (courier => !(courier.id ∈ carrying))
+    ∧ !known.isEmpty
+    ∧ depot.parcels.any (parcel => !(parcel.id ∈ known))
 
 def someIds: List Nat := [0, 1, 2, 3, 5, largest]
 
@@ -580,194 +696,272 @@ def firsts (query: Sql.Query Depot Parcel): {State Nat} Sql.Query Depot Parcel :
   | 1 => query.firstOfEach (Sql.the .courier) (someOrders ())
   | _ => query.firstOfEach (Sql.the .delivered) (someOrders ())
 
-def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
-  let narrowed := parcels.whereThat (parcelCondition depot 2)
-  let name := (kind: Text) => "generated ${number}, ${kind}"
-  match Random.drawBelow 30 with
-    | 20 => ofGroups (name "several totals by owner") depot (bounded (narrowed.groupBy (Sql.the .owner) load))
-    | 21 => ofGroups (name "several totals by courier") depot (bounded (narrowed.groupBy (Sql.the .courier) load))
-    | 22 =>
-      ofOrdered
-        (name "several totals by courier and whether delivered, in order")
-        depot
-        (bounded (narrowed.groupByAll (Sql.the .courier, Sql.the .delivered) load)
-          |> .ordered (loadOrder ())
-          |> .thenBy (loadOrder ()))
-    | 23 => ofOne (name "several totals of all") depot (narrowed.total load)
-    | 24 | 25 => ofQuery (name "the first of each") depot (firsts narrowed)
-    | 26 =>
-      ofQuery (name "the first of each, then narrowed") depot ((firsts narrowed).whereThat (parcelCondition depot 1))
-    | 27 =>
-      ofFrom
-        (name "the first of each, joined")
-        depot
-        ((firsts narrowed).leftJoin (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
-    | 28 =>
-      let known := (firsts narrowed).whereAny (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget
-      if Random.drawChance 2 then ofQuery (name "the first of each that has an event") depot known
-      else ofOrdered (name "the first of each, sorted") depot (finished ((firsts narrowed).ordered (parcelOrder ())))
-    | 29 => ofGroups (name "the first of each, grouped") depot ((firsts narrowed).groupBy (Sql.the .delivered) load)
-    | 0 => ofQuery (name "where") depot narrowed
-    | 1 => ofQuery (name "where twice") depot (narrowed.whereThat (parcelCondition depot 1))
-    | 2 => ofOrdered (name "sorted") depot (finished (narrowed.ordered (parcelOrder ())))
-    | 3 => ofOrdered (name "sorted, every row") depot (finished (parcels.ordered (parcelOrder ())))
-    | 4 =>
-      let ordered := if Random.drawChance 2 then narrowed.orderBy (.grams) else narrowed.orderBy (.courier)
-      let keyed := if Random.drawChance 2 then ordered.thenBy (Sql.ascending (.id)) else ordered
-      ofOrdered (name "ordered") depot (if Random.drawChance 2 then keyed.limit (Random.drawBelow 5) else keyed)
-    | 5 =>
-      ofFrom (name "join") depot (narrowed.join (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
-    | 6 =>
-      ofFrom
-        (name "left join")
-        depot
-        (narrowed.leftJoin (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
-    | 7 =>
-      let joined := narrowed.leftJoin couriers Depot.carriedBy.toTarget
-      let sorted :=
-        if Random.drawChance 2 then joined.ordered (Sql.ifAny (.id)).descending
-        else joined.ordered (Sql.ifAny (.id)).ascending
-      let keyed := if Random.drawChance 2 then sorted.thenBy (Sql.ofLeft (.id)).ascending else sorted
-      ofOrdered
-        (name "left join, by the null side")
-        depot
-        (if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed)
-    | 8 =>
-      let joined := couriers.leftJoin narrowed Depot.carriedBy.fromTarget
-      if Random.drawChance 2 then
-        ofOrdered
-          (name "loads, counted")
-          depot
-          (joined.groupBy (Sql.ofLeft (.id)) (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.ascending)
-      else
-        ofGroups
-          (name "loads, count(*), bounded")
-          depot
-          (joined.groupBy (Sql.ofLeft (.id)) Sql.count |> .having .total (Sql.atMost (Random.drawBelow 3).toInt))
-    | 9 =>
-      ofQuery
-        (name "exists events")
-        depot
-        (narrowed.whereAny (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget)
-    | 10 =>
-      ofQuery
-        (name "not exists events")
-        depot
-        (narrowed.whereNone (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget)
-    | 11 =>
-      ofQuery
-        (name "not exists courier")
-        depot
-        (narrowed.whereNone (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
-    | 12 =>
-      ofOrdered
-        (name "events of some parcels")
-        depot
-        (events.whereThat (eventCondition ())
-          |> .whereAny narrowed Depot.eventOf.toTarget
-          |> .ordered (Sql.descending (.id)))
-    | 13 =>
-      (match Random.drawBelow 6 with
-        | 0 => ofOne (name "count") depot (narrowed.total Sql.count)
-        | 1 => ofOne (name "sum") depot (narrowed.total (Sql.the (.grams)).sum)
-        | 2 => ofOne (name "sum or zero") depot (narrowed.total (Sql.the (.grams)).sumOrZero)
-        | 3 => ofOne (name "least") depot (narrowed.total (Sql.the (.grams)).least)
-        | 4 => ofOne (name "greatest of a column with nulls") depot (narrowed.total (Sql.the (.courier)).greatest)
-        | _ => ofOne (name "counted, a column with nulls") depot (narrowed.total (Sql.the (.courier)).counted))
-    | 14 =>
-      (match Random.drawBelow 3 with
-        | 0 => ofGroups (name "by owner, count") depot (narrowed.groupBy (Sql.the (.owner)) Sql.count)
-        | 1 =>
-          ofGroups
-            (name "by owner, sum, bounded")
-            depot
-            (narrowed.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum
-              |> .having .total (Sql.atLeast (pick weights 0).toInt))
-        | _ =>
-          ofGroups (name "by tracking, least") depot (narrowed.groupBy (Sql.the (.tracking)) (Sql.the (.grams)).least))
-    | 15 =>
-      (match Random.drawBelow 3 with
-        | 0 =>
-          ofOrdered
-            (name "by courier, count, nulls first")
-            depot
-            (narrowed.groupBy (Sql.the (.courier)) Sql.count |> .ordered Sql.byKey.descending)
-        | 1 =>
-          ofOrdered
-            (name "by delivered, least")
-            depot
-            (narrowed.groupBy (Sql.the (.delivered)) (Sql.the (.grams)).least |> .ordered Sql.byKey.ascending)
-        | _ =>
-          ofOrdered
-            (name "by courier, by total, limited")
-            depot
-            (narrowed.groupBy (Sql.the (.courier)) Sql.count
-              |> .ordered Sql.byTotal.descending
-              |> .thenBy Sql.byKey.ascending
-              |> .limit (Random.drawBelow 4)))
-    | 16 => ofOne (name "any") depot narrowed.any
-    | 17 =>
-      ofRows
-        (name "two values of each")
-        depot
-        (narrowed.select
-          (Sql.Choice.of ((owner: Text) (courier: Option Nat) => (owner, courier))
-            |> .with (Sql.the (.owner))
-            |> .with (Sql.the (.courier))))
-    | 18 =>
-      ofOrdered
-        (name "joined to itself on weight")
-        depot
-        (narrowed.join parcels { left = Sql.field (.grams), right = Sql.field (.grams) }
-          |> .ordered (Sql.ofLeft (.id)).ascending
-          |> .thenBy (Sql.ofRight (.id)).descending)
-    | _ =>
-      ofOrdered
-        (name "one value, sorted by others")
-        depot
-        (finished
-          (narrowed.ordered (parcelOrder ())
-            |> .select (Sql.Choice.of ((grams: Nat) => grams) |> .with (Sql.the (.grams)))))
+def queryKinds (depot: Depot): List (Kind Case) :=
+  let narrowed := () => parcels.whereThat (parcelCondition depot 2)
+  let carriers := () => couriers.whereThat (courierCondition ())
+  let happened := () => events.whereThat (eventCondition ())
+  let firstsOf := () => firsts (narrowed ())
+  [
+    { kind = "where", draw = name => ofQuery name depot (narrowed ()) },
+    { kind = "where twice", draw = name => ofQuery name depot ((narrowed ()).whereThat (parcelCondition depot 1)) },
+    { kind = "sorted", draw = name => ofOrdered name depot (finished ((narrowed ()).ordered (parcelOrder ()))) },
+    { kind = "sorted, every row", draw = name => ofOrdered name depot (finished (parcels.ordered (parcelOrder ()))) },
+    {
+      kind = "ordered",
+      draw = name =>
+        let ordered := if Random.drawChance 2 then (narrowed ()).orderBy (.grams) else (narrowed ()).orderBy (.courier)
+        let keyed := if Random.drawChance 2 then ordered.thenBy (Sql.ascending (.id)) else ordered
+        ofOrdered name depot (if Random.drawChance 2 then keyed.limit (Random.drawBelow 5) else keyed)
+    },
+    { kind = "join", draw = name => ofFrom name depot ((narrowed ()).join (carriers ()) Depot.carriedBy.toTarget) },
+    {
+      kind = "left join",
+      draw = name => ofFrom name depot ((narrowed ()).leftJoin (carriers ()) Depot.carriedBy.toTarget)
+    },
+    {
+      kind = "left join, by the null side",
+      draw = name =>
+        let joined := (narrowed ()).leftJoin couriers Depot.carriedBy.toTarget
+        let sorted :=
+          if Random.drawChance 2 then joined.ordered (Sql.ifAny (.id)).descending
+          else joined.ordered (Sql.ifAny (.id)).ascending
+        let keyed := if Random.drawChance 2 then sorted.thenBy (Sql.ofLeft (.id)).ascending else sorted
+        ofOrdered name depot (if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed)
+    },
+    {
+      kind = "loads, counted",
+      draw = name =>
+        ofOrdered name depot
+          (couriers.leftJoin (narrowed ()) Depot.carriedBy.fromTarget
+            |> .groupBy (Sql.ofLeft (.id)) (Sql.ifAny (.id)).counted
+            |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "loads, count(*), bounded",
+      draw = name =>
+        ofGroups name depot
+          (couriers.leftJoin (narrowed ()) Depot.carriedBy.fromTarget
+            |> .groupBy (Sql.ofLeft (.id)) Sql.count
+            |> .having .total (Sql.atMost (Random.drawBelow 3).toInt))
+    },
+    {
+      kind = "exists events",
+      draw = name => ofQuery name depot ((narrowed ()).whereAny (happened ()) Depot.eventOf.fromTarget)
+    },
+    {
+      kind = "not exists events",
+      draw = name => ofQuery name depot ((narrowed ()).whereNone (happened ()) Depot.eventOf.fromTarget)
+    },
+    {
+      kind = "not exists courier",
+      draw = name => ofQuery name depot ((narrowed ()).whereNone (carriers ()) Depot.carriedBy.toTarget)
+    },
+    {
+      kind = "events of some parcels",
+      draw = name =>
+        ofOrdered name depot
+          ((happened ()).whereAny (narrowed ()) Depot.eventOf.toTarget |> .ordered (Sql.descending (.id)))
+    },
+    { kind = "count", draw = name => ofOne name depot ((narrowed ()).total Sql.count) },
+    { kind = "sum", draw = name => ofOne name depot ((narrowed ()).total (Sql.the (.grams)).sum) },
+    { kind = "sum or zero", draw = name => ofOne name depot ((narrowed ()).total (Sql.the (.grams)).sumOrZero) },
+    { kind = "least", draw = name => ofOne name depot ((narrowed ()).total (Sql.the (.grams)).least) },
+    {
+      kind = "greatest of a column with nulls",
+      draw = name => ofOne name depot ((narrowed ()).total (Sql.the (.courier)).greatest)
+    },
+    {
+      kind = "counted, a column with nulls",
+      draw = name => ofOne name depot ((narrowed ()).total (Sql.the (.courier)).counted)
+    },
+    {
+      kind = "by owner, count",
+      draw = name => ofGroups name depot ((narrowed ()).groupBy (Sql.the (.owner)) Sql.count)
+    },
+    {
+      kind = "by owner, sum, bounded",
+      draw = name =>
+        ofGroups name depot
+          ((narrowed ()).groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum
+            |> .having .total (Sql.atLeast (pick weights 0).toInt))
+    },
+    {
+      kind = "by tracking, least",
+      draw = name => ofGroups name depot ((narrowed ()).groupBy (Sql.the (.tracking)) (Sql.the (.grams)).least)
+    },
+    {
+      kind = "by courier, count, nulls first",
+      draw = name =>
+        ofOrdered name depot ((narrowed ()).groupBy (Sql.the (.courier)) Sql.count |> .ordered Sql.byKey.descending)
+    },
+    {
+      kind = "by delivered, least",
+      draw = name =>
+        ofOrdered name depot
+          ((narrowed ()).groupBy (Sql.the (.delivered)) (Sql.the (.grams)).least |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "by courier, by total, limited",
+      draw = name =>
+        ofOrdered name depot
+          ((narrowed ()).groupBy (Sql.the (.courier)) Sql.count
+            |> .ordered Sql.byTotal.descending
+            |> .thenBy Sql.byKey.ascending
+            |> .limit (Random.drawBelow 4))
+    },
+    { kind = "any", draw = name => ofOne name depot (narrowed ()).any },
+    {
+      kind = "two values of each",
+      draw = name =>
+        ofRows name depot
+          ((narrowed ()).select
+            (Sql.Choice.of ((owner: Text) (courier: Option Nat) => (owner, courier))
+              |> .with (Sql.the (.owner))
+              |> .with (Sql.the (.courier))))
+    },
+    {
+      kind = "joined to itself on weight",
+      draw = name =>
+        ofOrdered name depot
+          ((narrowed ()).join parcels { left = Sql.field (.grams), right = Sql.field (.grams) }
+            |> .ordered (Sql.ofLeft (.id)).ascending
+            |> .thenBy (Sql.ofRight (.id)).descending)
+    },
+    {
+      kind = "one value, sorted by others",
+      draw = name =>
+        ofOrdered name depot
+          (finished
+            ((narrowed ()).ordered (parcelOrder ())
+              |> .select (Sql.Choice.of ((grams: Nat) => grams) |> .with (Sql.the (.grams)))))
+    },
+    {
+      kind = "several totals by owner",
+      draw = name => ofGroups name depot (bounded ((narrowed ()).groupBy (Sql.the .owner) load))
+    },
+    {
+      kind = "several totals by courier",
+      draw = name => ofGroups name depot (bounded ((narrowed ()).groupBy (Sql.the .courier) load))
+    },
+    {
+      kind = "several totals by courier and whether delivered, in order",
+      draw = name =>
+        ofOrdered name depot
+          (bounded ((narrowed ()).groupByAll (Sql.the .courier, Sql.the .delivered) load)
+            |> .ordered (loadOrder ())
+            |> .thenBy (loadOrder ()))
+    },
+    { kind = "several totals of all", draw = name => ofOne name depot ((narrowed ()).total load) },
+    { kind = "the first of each", draw = name => ofQuery name depot (firstsOf ()) },
+    {
+      kind = "the first of each, then narrowed",
+      draw = name => ofQuery name depot ((firstsOf ()).whereThat (parcelCondition depot 1))
+    },
+    {
+      kind = "the first of each, joined",
+      draw = name => ofFrom name depot ((firstsOf ()).leftJoin (carriers ()) Depot.carriedBy.toTarget)
+    },
+    {
+      kind = "the first of each that has an event",
+      draw = name => ofQuery name depot ((firstsOf ()).whereAny (happened ()) Depot.eventOf.fromTarget)
+    },
+    {
+      kind = "the first of each, sorted",
+      draw = name => ofOrdered name depot (finished ((firstsOf ()).ordered (parcelOrder ())))
+    },
+    {
+      kind = "the first of each, grouped",
+      draw = name => ofGroups name depot ((firstsOf ()).groupBy (Sql.the .delivered) load)
+    }
+  ]
 
-def genParcel (depot: Depot): {State Nat} Parcel :=
+--| A parcel that points at a courier, whether or not it is there, or at none.
+def genParcel (depot: Depot) (pointing: Bool): {State Nat} Parcel :=
   newParcel
     (pick [1, 2, 3, 8, 9, largest] 1)
     (pick (depot.parcels.map .tracking ++ ["new", "new'er", "zero\u{0}byte"]) "new")
     (pick texts "")
     (pick [largest + 1, ..weights] 0)
-    (pick [None, Some 7, Some 8, Some 99] None)
+    (if pointing then pick [Some 7, Some 8, Some 99] None else None)
     (Random.drawChance 2)
 
-def genChange (depot: Depot): {State Nat} Sql.Change Parcel := match Random.drawBelow 6 with
-  | 0 => Sql.to (.delivered) (Random.drawChance 2)
-  | 1 => Sql.to (.grams) (pick [largest + 1, ..weights] 0)
-  | 2 => Sql.to (.courier) (pick [None, Some 7, Some 8, Some 99] None)
-  | 3 => Sql.to (.tracking) (pick (depot.parcels.map .tracking ++ ["new"]) "new")
-  | 4 => Sql.to (.id) (pick [1, 2, 9, largest] 9)
-  | _ => Sql.to (.owner) (pick texts "")
+--| Each column that can be set, and a value for it.
+def parcelChanges (depot: Depot): List (Kind (Sql.Change Parcel)) := [
+  { kind = "whether delivered", draw = _ => Sql.to (.delivered) (Random.drawChance 2) },
+  { kind = "a weight", draw = _ => Sql.to (.grams) (pick [largest + 1, ..weights] 0) },
+  { kind = "a courier", draw = _ => Sql.to (.courier) (pick [None, Some 7, Some 8, Some 99] None) },
+  { kind = "a tracking", draw = _ => Sql.to (.tracking) (pick (depot.parcels.map .tracking ++ ["new"]) "new") },
+  { kind = "a key", draw = _ => Sql.to (.id) (pick [1, 2, 9, largest] 9) },
+  { kind = "an owner", draw = _ => Sql.to (.owner) (pick texts "") }
+]
 
-def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 14 with
-  | 0 => ("insert a parcel", Parcels.table.insert (genParcel depot))
-  | 1 => ("insert a parcel", Parcels.table.insert (genParcel depot))
-  | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
-  | 3 => ("insert an event", Events.table.insert (newEvent (pick [1, 2, 50] 50) (pick [1, 2, 3, 99] 1) (pick texts "")))
-  | 4 => ("set one column", Parcels.table.setThat [genChange depot] (parcelCondition depot 1))
-  | 5 => ("set two columns", Parcels.table.setThat [genChange depot, genChange depot] (parcelCondition depot 1))
-  | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
-  | 7 => ("delete parcels", Parcels.table.deleteThat (parcelCondition depot 1))
-  | 8 => ("delete couriers", Couriers.table.deleteThat (courierCondition ()))
-  | 9 => ("set where there is a parcel", Parcels.table.setExistingThat [genChange depot] (parcelCondition depot 1))
-  | 10 => ("change a parcel that must be there", Parcels.table.changeExisting (genParcel depot))
-  | 11 => ("delete parcels, one at least", Parcels.table.deleteExistingThat (parcelCondition depot 1))
-  | 12 => ("delete couriers, one at least", Couriers.table.deleteExistingThat (courierCondition ()))
-  | _ => ("delete events", Events.table.deleteThat (eventCondition ()))
+--| Any one of the kinds.
+def anyOf (kinds: List (Kind op)) (otherwise: op): {State Nat} op :=
+  match kinds.get (Random.drawBelow kinds.length) with
+    | Some one => one.draw one.kind
+    | None => otherwise
 
-def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :=
-  let (first, write) := genSimpleWrite depot
-  if Random.drawChance 4 then
-    let (second, next) := genSimpleWrite depot
-    ("generated write ${number}, ${first}, then ${second}", write.then next)
-  else ("generated write ${number}, ${first}", write)
+def simpleWriteKinds (depot: Depot): List (Kind (Sql.Write Depot)) :=
+  let change := () => anyOf (parcelChanges depot) (Sql.to (.delivered) True)
+  let some := () => parcelCondition depot 1
+  [
+    { kind = "insert a parcel", draw = _ => Parcels.table.insert (genParcel depot False) },
+    { kind = "insert a parcel that points at a courier", draw = _ => Parcels.table.insert (genParcel depot True) },
+    {
+      kind = "insert a courier",
+      draw = _ => Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts ""))
+    },
+    {
+      kind = "insert an event, which points at a parcel",
+      draw = _ => Events.table.insert (newEvent (pick [1, 2, 50] 50) (pick [1, 2, 3, 99] 1) (pick texts ""))
+    },
+    for one in parcelChanges depot => {
+      kind = "set ${one.kind}",
+      draw = name =>
+        let changed := one.draw name
+        Parcels.table.setThat [changed] (some ())
+    },
+    {
+      kind = "set two columns",
+      draw = _ =>
+        let first := change ()
+        let second := change ()
+        Parcels.table.setThat [first, second] (some ())
+    },
+    {
+      kind = "set where there is a parcel",
+      draw = _ =>
+        let one := change ()
+        Parcels.table.setExistingThat [one] (some ())
+    },
+    { kind = "change a parcel", draw = _ => Parcels.table.change (genParcel depot (Random.drawChance 2)) },
+    {
+      kind = "change a parcel that must be there",
+      draw = _ => Parcels.table.changeExisting (genParcel depot (Random.drawChance 2))
+    },
+    { kind = "delete parcels", draw = _ => Parcels.table.deleteThat (some ()) },
+    { kind = "delete parcels, one at least", draw = _ => Parcels.table.deleteExistingThat (some ()) },
+    { kind = "delete couriers", draw = _ => Couriers.table.deleteThat (courierCondition ()) },
+    { kind = "delete couriers, one at least", draw = _ => Couriers.table.deleteExistingThat (courierCondition ()) },
+    { kind = "delete events", draw = _ => Events.table.deleteThat (eventCondition ()) }
+  ]
+
+def writeKinds (depot: Depot): List (Kind (Text, Sql.Write Depot)) :=
+  let simple := simpleWriteKinds depot
+  let any := () =>
+    match simple.get (Random.drawBelow simple.length) with
+      | Some one => (one.kind, one.draw one.kind)
+      | None => ("nothing", Events.table.deleteThat (eventCondition ()))
+  [
+    for one in simple => { kind = one.kind, draw = name => (name, one.draw name) },
+    {
+      kind = "two writes in one transaction",
+      draw = name =>
+        let (first, write) := any ()
+        let (second, next) := any ()
+        ("${name}: ${first}, then ${second}", write.then next)
+    }
+  ]
 
 -- Edges: statements whose values a database can't hold, and writes that
 -- clash each way.
@@ -898,25 +1092,38 @@ def heavyCases: List Case := [
 ]
 
 -- Numbers the database makes (`Sql.Made`, `Sql.Add`): notes whose `id` is
--- an identity column, and tags, each keyed by a note's number.
+-- an identity column, and tags, each keyed by a note's number. A note may
+-- be about a tag, and then points at it.
 
 @[sql]
-type Note = { id: Nat, label: Text, weight: Nat }
+type Note = { id: Nat, label: Text, weight: Nat, about: Option Nat }
 
 @[sql]
 type Tag = { note: Nat, word: Text }
 
 type Ledger = { notes: List Note, tags: List Tag }
 
-def Notes.table: Sql.Table Ledger Note := Sql.table .notes (key := .id) |> .withUnique .label
+instance Ledger.blank: Blank Ledger := { blank = { notes = [], tags = [] } }
 
-def Tags.table: Sql.Table Ledger Tag := Sql.table .tags (key := .note)
+def Ledger.about: Sql.Link Ledger Note Tag := Sql.link .notes .about (to := .tags) (key := .note)
+
+--| No note's number is one more than a multiple of three. The rule holds for
+--| neither the least number nor the greatest, and only the program keeps it:
+--| the database makes such a number and it is used up.
+def Notes.table: Sql.Table Ledger Note :=
+  Sql.table .notes (key := .id)
+    |> .withMade .id
+    |> .withUnique .label
+    |> .refersBy Ledger.about
+    |> .withCheck "not_one_over" (.id % 3 != 1) (readsNumber := True)
+
+def Tags.table: Sql.Table Ledger Tag := Sql.table .tags (key := .note) |> .referredToBy Ledger.about
 
 def Notes.made: Sql.Made Ledger Note := Notes.table.makes (.id)
 
 def madeTables: List Text := ["drop table if exists notes, tags",
-  "create table notes (id bigint generated always as identity primary key, label text not null unique, weight bigint not null)",
-  "create table tags (note bigint primary key, word text not null)"]
+  "create table tags (note bigint primary key, word text not null)",
+  "create table notes (id bigint generated always as identity primary key, label text not null unique, weight bigint not null, about bigint references tags (note))"]
 
 --| Tags in the way of numbers the database is about to make: an add that
 --| goes on to tag its note with its own number clashes there, after the
@@ -924,19 +1131,58 @@ def madeTables: List Text := ["drop table if exists notes, tags",
 def tagsInTheWay: List Tag :=
   [{ note = 3, word = "third" }, { note = 4, word = "fourth" }, { note = 9, word = "ninth" }]
 
---| An add: a note alone, or a note and a tag that uses its number. Labels
---| repeat, so some clash; some values no column can hold.
-def genAdd (): {State Nat} (Text, Sql.Add Ledger) :=
-  let label := pick ["a", "b", "c", "d", "e", "f", "g", "h", "o'brien", "zero\u{0}byte"] "a"
-  let weight := pick [0, 5, largest, largest + 1] 0
-  let note := Notes.made.insert (id => { id, label, weight })
-  let word := pick ["red", "", "zero\u{0}byte"] "red"
-  let other := pick [1, 2] 1
-  match Random.drawBelow 4 with
-    | 0 => ("add a note", note)
-    | 1 => ("add a note", note)
-    | 2 => ("add a note and its tag", note.then (key => Tags.table.insert { note = key, word }))
-    | _ => ("add a note and a tag of another", note.then (key => Tags.table.insert { note = other, word }))
+--| An add: a note alone, or with a write before or after it in one
+--| transaction. Labels repeat, so some clash; some values no column can hold.
+def addKinds: List (Kind (Text, Sql.Add Ledger)) :=
+  let note := (about: Option Nat) =>
+    let label :=
+      if Random.drawChance 2 then "note ${Random.drawBelow 1000}"
+      else pick ["a", "b", "c", "d", "o'brien", "zero\u{0}byte"] "a"
+    let weight := pick [0, 5, largest, largest + 1] 0
+    Notes.made.insert (id => { id, label, weight, about })
+  let word := () => pick ["red", "", "zero\u{0}byte"] "red"
+  [
+    { kind = "add a note", draw = name => (name, note None) },
+    { kind = "add a note about a tag, which it points at", draw = name => (name, note (Some (pick [3, 4, 5, 9] 3))) },
+    {
+      kind = "add a note and its tag",
+      draw = name =>
+        let said := word ()
+        (name, (note None).then (key => Tags.table.insert { note = key, word = said }))
+    },
+    {
+      kind = "add a note and a tag of another",
+      draw = name =>
+        let said := word ()
+        let other := Random.drawBelow 100
+        (name, (note None).then (key => Tags.table.insert { note = other, word = said }))
+    },
+    {
+      kind = "insert a tag, then add a note about it",
+      draw = name =>
+        let tag := { note = Random.drawBelow 100, word = word () }
+        (name, (Tags.table.insert tag).thenAdd (note (Some tag.note)))
+    }
+  ]
+
+--| The first adds of all, so their numbers are 1 and 2. The difference of the
+--| second is known ([`known`]).
+def fixedAdds: List (Text, Sql.Add Ledger) := [
+  (
+    "an add whose number, 1, is against the rule",
+    Notes.made.insert (id => { id, label = "early", weight = 0, about = None })
+  ),
+  (
+    "an add, then a tag that is taken, then one that can't be held",
+    Notes.made.insert (id => { id, label = "early", weight = 0, about = None })
+      |> .then (_ => Tags.table.insert { note = 3, word = "third" })
+      |> .then (key => Tags.table.insert { note = key, word = "zero\u{0}byte" })
+  )
+]
+
+--| Whether the add is saved with a number that no rule of the tables and no
+--| tag is against. The database makes another, so this is only likely.
+def addSaves (state: Ledger) (named: (Text, Sql.Add Ledger)): Bool := (named.snd.apply 1001 state).isOk
 
 -- Text in order. A parcel for each telling text, as its owner, and two
 -- that share one.
@@ -975,6 +1221,8 @@ def wordCases: List Case :=
 type Name = { id: Nat, name: Text, nick: Option Text, met: Option Date }
 
 type Guests = { names: List Name, calls: List Name }
+
+instance Guests.blank: Blank Guests := { blank = { names = [], calls = [] } }
 
 def Names.table: Sql.Table Guests Name := Sql.table .names (key := .id)
 
@@ -1019,16 +1267,24 @@ def genPart (stored: List Text): {State Nat} Text :=
     | 4 => one.take 2 |> .foldCase
     | _ => if Random.drawChance 4 then pick unheld "" else ""
 
---| One of the tests of a text, by its name.
-def genSearch [auto worded: Sql.Worded a] (stored: List Text): {State Nat} (Text, Sql.Test a) :=
+--| The tests of a text, by their names.
+def searches [auto worded: Sql.Worded a]: List (Text, Text → Sql.Test a) := [
+  ("contains", Sql.contains),
+  ("starts with", Sql.startsWith),
+  ("contains, ignoring case,", Sql.containsIgnoringCase),
+  ("starts with, ignoring case,", Sql.startsWithIgnoringCase),
+  ("is, ignoring case,", Sql.isIgnoringCase)
+]
+
+--| The test for a part of a stored text, or for its opposite, and what to call it.
+def searchFor (stored: List Text) (what: Text) (check: Text → Sql.Test a): {State Nat} (Text, Sql.Test a) :=
   let part := genPart stored
-  let (name, check) := match Random.drawBelow 5 with
-    | 0 => ("contains", Sql.contains part)
-    | 1 => ("starts with", Sql.startsWith part)
-    | 2 => ("contains, ignoring case,", Sql.containsIgnoringCase part)
-    | 3 => ("starts with, ignoring case,", Sql.startsWithIgnoringCase part)
-    | _ => ("is, ignoring case,", Sql.isIgnoringCase part)
-  if Random.drawChance 4 then ("not: ${name} ${[part]}", check.not) else ("${name} ${[part]}", check)
+  if Random.drawChance 4 then ("not: ${what} ${[part]}", (check part).not) else ("${what} ${[part]}", check part)
+
+--| One of the tests of a text.
+def genSearch [auto worded: Sql.Worded a] (stored: List Text): {State Nat} (Text, Sql.Test a) :=
+  let (what, check) := pick searches ("contains", Sql.contains)
+  searchFor stored what check
 
 --| Up to four of the options, or none.
 def some (options: List a): {State Nat} List a :=
@@ -1036,43 +1292,68 @@ def some (options: List a): {State Nat} List a :=
 
 def perhapsNot (check: Sql.Test a): {State Nat} Sql.Test a := if Random.drawChance 3 then check.not else check
 
-def genSearchQuery (guests: Guests) (number: Nat): {State Nat} Case :=
+def searchKinds (guests: Guests): List (Kind Case) :=
   let all := Names.table.all
   let stored := guests.names.map .name ++ guests.names.filterMap .nick
-  let titled := (what: Text) => "names ${number}: ${what}"
-  match Random.drawBelow 13 with
-    | 0 | 1 | 2 =>
-      let (name, check) := genSearch stored
-      ofQuery (titled "name ${name}") guests (all.where .name check)
-    | 3 | 4 =>
-      let (name, check) := genSearch stored
-      ofQuery (titled "nick ${name}") guests (all.where .nick check)
-    | 5 =>
-      ofQuery
-        (titled "id is in")
-        guests
-        (all.where .id (perhapsNot (Sql.isIn (some [1, 2, 3, 99, largest, largest + 1]))))
-    | 6 => ofQuery (titled "name is in") guests (all.where .name (perhapsNot (Sql.isIn (some (stored ++ unheld)))))
-    | 7 =>
-      let nicks := [None, None, ..guests.names.map .nick] ++ unheld.map Some
-      ofQuery (titled "nick is in") guests (all.where .nick (perhapsNot (Sql.isIn (some nicks))))
-    | 8 =>
-      let days := [None, ..(someDays ++ unheldDays).map Some]
-      ofQuery (titled "met is in") guests (all.where .met (perhapsNot (Sql.isIn (some days))))
-    | 9 =>
-      let counts := some [1, 2, 3, 4]
-      ofGroups
-        (titled "the days with one of ${counts} names")
-        guests
-        (all.groupBy (Sql.the .met) Sql.count |> .having .total (Sql.isIn counts))
-    | _ =>
-      let (name, check) := genSearch stored
-      let ids := some [1, 2, 3, 4, 5]
-      let same: Sql.On Name Name := { left = Sql.field .id, right = Sql.field .id }
-      let right := Calls.table.all |> .where .id (Sql.isIn ids) |> .where .name check
-      if Random.drawChance 2 then
-        ofFrom (titled "joined to those of ${ids} whose name ${name}") guests (all.join right same)
-      else ofFrom (titled "left-joined to those of ${ids} whose name ${name}") guests (all.leftJoin right same)
+  -- The calls that a name is joined to.
+  let calls := () =>
+    let (what, check) := genSearch stored
+    let ids := some [1, 2, 3, 4, 5]
+    ("those of ${ids} whose name ${what}", Calls.table.all |> .where .id (Sql.isIn ids) |> .where .name check)
+  let same: Sql.On Name Name := { left = Sql.field .id, right = Sql.field .id }
+  [
+    for (what, check) in searches => {
+      kind = "names, name ${what}",
+      draw = name =>
+        let (said, passes) := searchFor stored what check
+        ofQuery "${name} ${said}" guests (all.where .name passes)
+    },
+    for (what, check) in searches => {
+      kind = "names, nick ${what}",
+      draw = name =>
+        let (said, passes) := searchFor stored what check
+        ofQuery "${name} ${said}" guests (all.where .nick passes)
+    },
+    {
+      kind = "names, id is in",
+      draw = name =>
+        ofQuery name guests (all.where .id (perhapsNot (Sql.isIn (some [1, 2, 3, 99, largest, largest + 1]))))
+    },
+    {
+      kind = "names, name is in",
+      draw = name => ofQuery name guests (all.where .name (perhapsNot (Sql.isIn (some (stored ++ unheld)))))
+    },
+    {
+      kind = "names, nick is in",
+      draw = name =>
+        let nicks := [None, None, ..guests.names.map .nick] ++ unheld.map Some
+        ofQuery name guests (all.where .nick (perhapsNot (Sql.isIn (some nicks))))
+    },
+    {
+      kind = "names, met is in",
+      draw = name =>
+        let days := [None, ..(someDays ++ unheldDays).map Some]
+        ofQuery name guests (all.where .met (perhapsNot (Sql.isIn (some days))))
+    },
+    {
+      kind = "names, days with one of these counts",
+      draw = name =>
+        let counts := some [1, 2, 3, 4]
+        ofGroups "${name}: ${counts}" guests (all.groupBy (Sql.the .met) Sql.count |> .having .total (Sql.isIn counts))
+    },
+    {
+      kind = "names, joined to some calls",
+      draw = name =>
+        let (said, right) := calls ()
+        ofFrom "${name}, ${said}" guests (all.join right same)
+    },
+    {
+      kind = "names, left-joined to some calls",
+      draw = name =>
+        let (said, right) := calls ()
+        ofFrom "${name}, ${said}" guests (all.leftJoin right same)
+    }
+  ]
 
 --| Texts of 30 characters that Unicode folds to others, all of them in order,
 --| with what they fold to beside them.
@@ -1143,6 +1424,8 @@ type Visit = {
 }
 
 type Diary = { visits: List Visit }
+
+instance Diary.blank: Blank Diary := { blank = { visits = [] } }
 
 def Visits.table: Sql.Table Diary Visit := Sql.table .visits (key := .id) |> .withUnique .began
 
@@ -1230,14 +1513,23 @@ def perhaps (draw: () → {State Nat} a): {State Nat} Option a := if Random.draw
 
 --| A diary its table allows: no two visits begin at one moment. Some
 --| end a microsecond after they began, or as they began at the last
---| moment a column holds.
+--| moment a column holds; some end as another begins, and some are due on
+--| another's day.
 def genDiary (): {State Nat} Diary :=
   let drawn := (1 ..= Random.drawBelow 10).map (id =>
     let began := genMoment ()
     let ended :=
       if Random.drawChance 3 then Some (if began == lastHeld then began else justAfter began) else perhaps genMoment
     newVisit id began (genDay ()) ended (perhaps genDay))
-  { visits = drawn.foldLeft [] (kept visit => if kept.any (.began == visit.began) then kept else kept ++ [visit]) }
+  let visits := drawn.foldLeft [] (kept visit => if kept.any (.began == visit.began) then kept else kept ++ [visit])
+  let begins := visits.map .began
+  let days := visits.map .day
+  {
+    visits = visits.map (visit =>
+      let ended := if Random.drawChance 4 then Some (pick begins visit.began) else visit.ended
+      let due := if Random.drawChance 3 then Some (pick days visit.day) else visit.due
+      { visit | ended, due })
+  }
 
 --| A moment to compare with: often one that is stored, or its neighbour a
 --| microsecond away, and at times one no column holds.
@@ -1299,85 +1591,109 @@ def visitOrder (): {State Nat} Sql.Order Visit := match Random.drawBelow 8 with
   | 6 => Sql.ascending (.due)
   | _ => Sql.descending (.due)
 
-def genVisitQuery (diary: Diary) (number: Nat): {State Nat} Case :=
-  let narrowed := visits.whereThat (visitCondition diary 2)
-  let name := (kind: Text) => "generated visits ${number}, ${kind}"
-  match Random.drawBelow 16 with
-    | 15 =>
-      ofOrdered
-        (name "the days it began, sorted by the moment")
-        diary
-        (visits.ordered (Sql.ascending (.began))
-          |> .limit (Random.drawBelow 6)
-          |> .select
-            (Sql.Choice.of ((id: Nat) (began: Date) => (id, began))
-              |> .with (Sql.the (.id))
-              |> .with (Sql.dayOf (.began))))
-    | 0 => ofQuery (name "where") diary narrowed
-    | 9 =>
-      ofOrdered
-        (name "by the day it began, counted")
-        diary
-        (narrowed.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending)
-    | 10 =>
-      ofOrdered
-        (name "by the day it ended, the latest beginning")
-        diary
-        (narrowed.groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).greatest |> .ordered Sql.byTotal.descending)
-    | 11 =>
-      ofGroups
-        (name "by day, the earliest end past a bound")
-        diary
-        (narrowed.groupBy (Sql.the (.day)) (Sql.the (.ended)).least |> .having .total (Sql.atLeast (askedMoment diary)))
-    | 12 =>
-      match Random.drawBelow 4 with
-        | 0 => ofOne (name "the earliest beginning") diary (narrowed.total (Sql.the (.began)).least)
-        | 1 => ofOne (name "the latest end") diary (narrowed.total (Sql.the (.ended)).greatest)
-        | 2 => ofOne (name "the latest day due") diary (narrowed.total (Sql.the (.due)).greatest)
-        | _ => ofOne (name "the first day one ended on") diary (narrowed.total (Sql.dayOf (.ended)).least)
-    | 13 =>
-      ofOrdered
-        (name "sorted by the day it ended")
-        diary
-        (narrowed.ordered (Sql.dayOf (.ended)).descending |> .thenBy (Sql.ascending (.began)))
-    | 14 =>
-      ofRows
-        (name "the days it began and ended")
-        diary
-        (narrowed.select
-          (Sql.Choice.of ((began: Date) (ended: Option Date) => (began, ended))
-            |> .with (Sql.dayOf (.began))
-            |> .with (Sql.dayOf (.ended))))
-    | 1 =>
-      let sorted := narrowed.ordered (visitOrder ()) |> .thenBy (visitOrder ())
-      ofOrdered (name "sorted") diary (if Random.drawChance 2 then sorted.limit (Random.drawBelow 5) else sorted)
-    | 2 => ofOrdered (name "sorted, every row") diary (visits.ordered (visitOrder ()))
-    | 3 =>
-      ofOrdered
-        (name "by day, counted")
-        diary
-        (narrowed.groupBy (Sql.the (.day)) Sql.count |> .ordered Sql.byKey.descending)
-    | 4 =>
-      ofOrdered
-        (name "by the moment it ended, counted")
-        diary
-        (narrowed.groupBy (Sql.the (.ended)) Sql.count |> .ordered Sql.byKey.ascending)
-    | 5 =>
-      ofQuery
-        (name "one begins as another ends")
-        diary
-        (visits.whereAny narrowed { left = Sql.field (.began), right = Sql.field (.ended) })
-    | 6 =>
-      ofFrom (name "joined by day") diary (narrowed.join visits { left = Sql.field (.day), right = Sql.field (.due) })
-    | 7 => ofOne (name "the due ones, counted") diary (narrowed.total (Sql.the (.due)).counted)
-    | _ =>
-      ofRows
-        (name "two values of each")
-        diary
-        (narrowed.select
-          (Sql.Choice.of ((ended: Option Instant) (day: Date) => (ended, day))
-            |> .with (Sql.the (.ended))
-            |> .with (Sql.the (.day))))
+def visitQueryKinds (diary: Diary): List (Kind Case) :=
+  let narrowed := () => visits.whereThat (visitCondition diary 2)
+  [
+    { kind = "visits, where", draw = name => ofQuery name diary (narrowed ()) },
+    {
+      kind = "visits, sorted",
+      draw = name =>
+        let sorted := (narrowed ()).ordered (visitOrder ()) |> .thenBy (visitOrder ())
+        ofOrdered name diary (if Random.drawChance 2 then sorted.limit (Random.drawBelow 5) else sorted)
+    },
+    { kind = "visits, sorted, every row", draw = name => ofOrdered name diary (visits.ordered (visitOrder ())) },
+    {
+      kind = "visits, by day, counted",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).groupBy (Sql.the (.day)) Sql.count |> .ordered Sql.byKey.descending)
+    },
+    {
+      kind = "visits, by the moment it ended, counted",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).groupBy (Sql.the (.ended)) Sql.count |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "visits, one begins as another ends",
+      draw = name =>
+        ofQuery name diary (visits.whereAny (narrowed ()) { left = Sql.field (.began), right = Sql.field (.ended) })
+    },
+    {
+      kind = "visits, joined by day",
+      draw = name => ofFrom name diary ((narrowed ()).join visits { left = Sql.field (.day), right = Sql.field (.due) })
+    },
+    {
+      kind = "visits, the due ones, counted",
+      draw = name => ofOne name diary ((narrowed ()).total (Sql.the (.due)).counted)
+    },
+    {
+      kind = "visits, two values of each",
+      draw = name =>
+        ofRows name diary
+          ((narrowed ()).select
+            (Sql.Choice.of ((ended: Option Instant) (day: Date) => (ended, day))
+              |> .with (Sql.the (.ended))
+              |> .with (Sql.the (.day))))
+    },
+    {
+      kind = "visits, by the day it began, counted",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "visits, by the day it ended, the latest beginning",
+      draw = name =>
+        ofOrdered name diary
+          ((narrowed ()).groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).greatest |> .ordered Sql.byTotal.descending)
+    },
+    {
+      kind = "visits, by day, the earliest end past a bound",
+      draw = name =>
+        ofGroups name diary
+          ((narrowed ()).groupBy (Sql.the (.day)) (Sql.the (.ended)).least
+            |> .having .total (Sql.atLeast (askedMoment diary)))
+    },
+    {
+      kind = "visits, the earliest beginning",
+      draw = name => ofOne name diary ((narrowed ()).total (Sql.the (.began)).least)
+    },
+    {
+      kind = "visits, the latest end",
+      draw = name => ofOne name diary ((narrowed ()).total (Sql.the (.ended)).greatest)
+    },
+    {
+      kind = "visits, the latest day due",
+      draw = name => ofOne name diary ((narrowed ()).total (Sql.the (.due)).greatest)
+    },
+    {
+      kind = "visits, the first day one ended on",
+      draw = name => ofOne name diary ((narrowed ()).total (Sql.dayOf (.ended)).least)
+    },
+    {
+      kind = "visits, sorted by the day it ended",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).ordered (Sql.dayOf (.ended)).descending |> .thenBy (Sql.ascending (.began)))
+    },
+    {
+      kind = "visits, the days it began and ended",
+      draw = name =>
+        ofRows name diary
+          ((narrowed ()).select
+            (Sql.Choice.of ((began: Date) (ended: Option Date) => (began, ended))
+              |> .with (Sql.dayOf (.began))
+              |> .with (Sql.dayOf (.ended))))
+    },
+    {
+      kind = "visits, the days it began, sorted by the moment",
+      draw = name =>
+        ofOrdered name diary
+          (visits.ordered (Sql.ascending (.began))
+            |> .limit (Random.drawBelow 6)
+            |> .select
+              (Sql.Choice.of ((id: Nat) (began: Date) => (id, began))
+                |> .with (Sql.the (.id))
+                |> .with (Sql.dayOf (.began))))
+    }
+  ]
 
 --| A visit to write: at times begun when another did, or with a value no
 --| column holds.
@@ -1389,19 +1705,24 @@ def genVisit (diary: Diary): {State Nat} Visit :=
     (perhaps (() => askedMoment diary))
     (perhaps (() => askedDay diary))
 
-def genVisitChange (diary: Diary): {State Nat} Sql.Change Visit := match Random.drawBelow 4 with
-  | 0 => Sql.to (.began) (askedMoment diary)
-  | 1 => Sql.to (.day) (askedDay diary)
-  | 2 => Sql.to (.ended) (perhaps (() => askedMoment diary))
-  | _ => Sql.to (.due) (perhaps (() => askedDay diary))
+def visitChanges (diary: Diary): List (Kind (Sql.Change Visit)) := [
+  { kind = "the moment it began", draw = _ => Sql.to (.began) (askedMoment diary) },
+  { kind = "its day", draw = _ => Sql.to (.day) (askedDay diary) },
+  { kind = "the moment it ended", draw = _ => Sql.to (.ended) (perhaps (() => askedMoment diary)) },
+  { kind = "the day it is due", draw = _ => Sql.to (.due) (perhaps (() => askedDay diary)) }
+]
 
-def genVisitWrite (diary: Diary) (number: Nat): {State Nat} (Text, Sql.Write Diary) :=
-  let name := (kind: Text) => "generated write of visits ${number}, ${kind}"
-  match Random.drawBelow 6 with
-    | 0 => (name "set a column", Visits.table.setThat [genVisitChange diary] (visitCondition diary 1))
-    | 1 => (name "change a visit", Visits.table.change (genVisit diary))
-    | 2 => (name "delete visits", Visits.table.deleteThat (visitCondition diary 1))
-    | _ => (name "insert a visit", Visits.table.insert (genVisit diary))
+def visitWriteKinds (diary: Diary): List (Kind (Text, Sql.Write Diary)) := [
+  { kind = "visits, insert", draw = name => (name, Visits.table.insert (genVisit diary)) },
+  { kind = "visits, change", draw = name => (name, Visits.table.change (genVisit diary)) },
+  { kind = "visits, delete", draw = name => (name, Visits.table.deleteThat (visitCondition diary 1)) },
+  for one in visitChanges diary => {
+    kind = "visits, set ${one.kind}",
+    draw = name =>
+      let changed := one.draw name
+      (name, Visits.table.setThat [changed] (visitCondition diary 1))
+  }
+]
 
 --| A visit for each telltale moment, on its day.
 def telltale: Diary := {
@@ -1483,6 +1804,7 @@ def Case.unread (name column: Text): Case :=
     name,
     statement = visits.statement,
     expected,
+    tells = True,
     judge = answer =>
       match readRows visits.read answer with
         | Err why if why.startsWith "${column}: " => None
@@ -1512,6 +1834,8 @@ type Booth = { hall: Nat, number: Nat, size: Nat, code: Option Nat }
 type Shift = { id: Nat, hall: Nat, starts: Nat, ends: Option Nat }
 
 type House = { places: List Place, booths: List Booth, shifts: List Shift }
+
+instance House.blank: Blank House := { blank = { places = [], booths = [], shifts = [] } }
 
 def Places.table: Sql.Table House Place :=
   Sql.table .places (key := .id)
@@ -1630,29 +1954,68 @@ def genBoothChange (): {State Nat} Sql.Change Booth := match Random.drawBelow 4 
   | 2 => Sql.to .size (small 3)
   | _ => Sql.to .code (perhaps (() => small 4))
 
---| A `set` of one to three changes, which may change one column twice, or
---| at times a `change` or an insert of a whole row.
-def genHouseWrite (): {State Nat} (Text, Sql.Write House) :=
-  let depth := Random.drawBelow 3
-  let many := small 3
-  match Random.drawBelow 16 with
-    | 10 => ("insert a shift", Shifts.table.insert (genShift (small 9)))
-    | 11 => ("change a shift", Shifts.table.change (genShift (small 9)))
-    | 12 => ("change a shift that must be there", Shifts.table.changeExisting (genShift (small 9)))
-    | 13 => ("set shifts, one at least", Shifts.table.setExistingThat [genShiftChange ()] (shiftCondition depth))
-    | 14 | 15 => ("set shifts", Shifts.table.setThat ((1 ..= many).map (_ => genShiftChange ())) (shiftCondition depth))
-    | 0 => ("change a place", Places.table.change (genPlace (small 9)))
-    | 1 => ("insert a place", Places.table.insert (genPlace (small 9)))
-    | 2 | 3 | 4 =>
-      ("set booths", Booths.table.setThat ((1 ..= many).map (_ => genBoothChange ())) (boothCondition depth))
-    | _ => ("set places", Places.table.setThat ((1 ..= many).map (_ => genPlaceChange ())) (placeCondition depth))
+--| One to three of them.
+def several (draw: () → {State Nat} a): {State Nat} List a := (1 ..= small 3).map (_ => draw ())
+
+--| Writes of whole rows, and `set`s of one to three changes, which may
+--| change one column twice. Those of places are most, since their table has
+--| the most constraints for a `set` to meet.
+def houseWriteKinds: List (Kind (Text, Sql.Write House)) :=
+  let depth := () => Random.drawBelow 3
+  let setPlaces: Kind (Text, Sql.Write House) := {
+    kind = "house, set places",
+    draw = name =>
+      let changes := several genPlaceChange
+      (name, Places.table.setThat changes (placeCondition (depth ())))
+  }
+  let setBooths: Kind (Text, Sql.Write House) := {
+    kind = "house, set booths",
+    draw = name =>
+      let changes := several genBoothChange
+      (name, Booths.table.setThat changes (boothCondition (depth ())))
+  }
+  [
+    setPlaces,
+    { kind = "house, insert a place", draw = name => (name, Places.table.insert (genPlace (small 9))) },
+    setBooths,
+    { kind = "house, change a place", draw = name => (name, Places.table.change (genPlace (small 9))) },
+    setPlaces,
+    { kind = "house, insert a booth", draw = name => (name, Booths.table.insert (genBooth ())) },
+    { kind = "house, change a booth", draw = name => (name, Booths.table.change (genBooth ())) },
+    setBooths,
+    setPlaces,
+    { kind = "house, insert a shift", draw = name => (name, Shifts.table.insert (genShift (small 9))) },
+    { kind = "house, change a shift", draw = name => (name, Shifts.table.change (genShift (small 9))) },
+    {
+      kind = "house, change a shift that must be there",
+      draw = name => (name, Shifts.table.changeExisting (genShift (small 9)))
+    },
+    setPlaces,
+    {
+      kind = "house, set shifts",
+      draw = name =>
+        let changes := several genShiftChange
+        (name, Shifts.table.setThat changes (shiftCondition (depth ())))
+    },
+    {
+      kind = "house, set shifts, one at least",
+      draw = name =>
+        let change := genShiftChange ()
+        (name, Shifts.table.setExistingThat [change] (shiftCondition (depth ())))
+    }
+  ]
 
 -- Running
 
 --| The cases whose difference is known, by the start of their names:
 --| printed and counted apart, and not a failure. One that agrees after all
 --| is a failure, so the list is kept true.
-def known: List Text := []
+--|
+--| When a write after an add is refused before sending, the library says so
+--| as soon as the number is known, and sends none of the writes after the
+--| insert. The model goes through them in order, and answers the clash of
+--| an earlier one (SW-8540).
+def known: List Text := ["an add, then a tag that is taken, then one that can't be held"]
 
 def isKnown (name: Text): Bool := known.any (start => name.startsWith start)
 
@@ -1661,8 +2024,30 @@ type Run = {
   compared: Nat,
   differences: Nat,
   knownSeen: Nat,
-  refused: Nat := 0 -- the writes the server's answers refused with the model's clash
+  refused: Nat := 0, -- the writes the server's answers refused with the model's clash
+  fates: List Fate := []
 }
+
+--| Counts one generated operation: `change` is what became of it.
+def Run.count (run: Run) (kind: Option Text) (writes: Bool) (change: Fate → Fate): Run := match kind with
+  | None => run
+  | Some kind =>
+    let counted := (fate: Fate) => change { fate | made = fate.made + 1 }
+    if run.fates.any (.kind == kind) then
+      { run | fates = run.fates.map (fate => if fate.kind == kind then counted fate else fate) }
+    else { run | fates = run.fates ++ [counted { kind, writes }] }
+
+--| Counts a generated write that ended so: `sent` if it wasn't refused
+--| before anything was sent, `told` if it changed the model.
+def Run.countWrite (run: Run) (kind: Option Text) (sent changed: Bool) (ended: Postgres.Ended Sql.Clash a): Run :=
+  let one := (yes: Bool) => if yes then 1 else 0
+  run.count kind True (fate =>
+    let reached := { fate | sent = fate.sent + one sent }
+    match ended with
+      | Saved _ => { reached | saved = fate.saved + 1, told = fate.told + one changed }
+      | Declined clash =>
+        { reached | refusals = countUp fate.refusals (reason clash ++ (if sent then "" else " (not sent)")) }
+      | _ => { reached | refusals = countUp fate.refusals "failed" })
 
 def send (statement: Sql.Statement): Postgres.Query := { text = statement.text, values = statement.values.map .sent }
 
@@ -1691,7 +2076,13 @@ def Run.read (run: Run) (one: Case): {Net, Clock, IO} Run :=
     | Ok found => one.judge found
     | Err (StatementRefused error) if Some error.code == one.orError => None
     | Err failure => Some (one.expected, failure.describe)
-  { run | connection = after }.settle one.name [one.statement] difference
+  let agreed := difference.isNone
+  let counted := run.count one.kind False (fate =>
+    { fate |
+      sent = fate.sent + (if answer.isOk then 1 else 0),
+      told = fate.told + (if agreed ∧ one.tells then 1 else 0)
+    })
+  { counted | connection = after }.settle one.name [one.statement] difference
 
 def Run.readAll (run: Run) (list: List Case): {Net, Clock, IO} Run := list.foldLeft run (soFar one => soFar.read one)
 
@@ -1773,8 +2164,8 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
 --| refused before sending, and compares how it ended, and the tables
 --| afterwards, with the model (`holds`); then puts the tables back
 --| (`fill`).
-def Run.writeOn (run: Run) (fill: Run → db → {Net, Clock, IO} Run) (holds: Run → Text → db → {Net, Clock, IO} Run)
-    (state: db) (name: Text) (write: Sql.Write db):
+def Run.writeOn [auto eq: DecEq db] (run: Run) (kind: Option Text) (fill: Run → db → {Net, Clock, IO} Run)
+    (holds: Run → Text → db → {Net, Clock, IO} Run) (state: db) (name: Text) (write: Sql.Write db):
     {Net, Clock, IO} Run :=
   let (ended, after) := match write.refused with
     | Some clash => (Declined clash, run.connection)
@@ -1792,8 +2183,9 @@ def Run.writeOn (run: Run) (fill: Run → db → {Net, Clock, IO} Run) (holds: R
     | NotSaved why, _ => (False, why.describe)
     | NobodyKnows why, _ => (False, "nobody knows: ${why.describe}")
   let sent := write.steps.map .statement
+  let counted := run.countWrite kind (write.refused.isNone ∧ !sent.isEmpty) (write.leaves state != state) ended
   let settled :=
-    { run | connection = after }.settle
+    { counted | connection = after }.settle
       "${name}: how it ended"
       sent
       (if agrees then None else Some (modelSays, serverSays))
@@ -1809,20 +2201,21 @@ def Run.writeOn (run: Run) (fill: Run → db → {Net, Clock, IO} Run) (holds: R
       | _ => checked
 
 def Run.writeAll (run: Run) (state: Depot) (writes: List (Text, Sql.Write Depot)): {Net, Clock, IO} Run :=
-  writes.foldLeft run (soFar (name, write) => soFar.writeOn Run.fill Run.holds state name write)
+  writes.foldLeft run (soFar (name, write) => soFar.writeOn None Run.fill Run.holds state name write)
 
 --| One generated diary, as [`Run.round`] does for a depot.
-def Run.diary (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
+def Run.diary (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
   let (diary, queries, writes) := Random.eval seed (() =>
-    let made := genDiary ()
+    let made := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
     (
       made,
-      (0 ..< count).map (number => genVisitQuery made number),
-      (0 ..< count / 3).map (number => genVisitWrite made number)
+      inTurn (visitQueryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
+      inTurn (visitWriteKinds made) { round } count (changes made) (number => "generated write ${number}")
     ))
   let before := run.differences
   let read := run.fillDiary diary |> .holdsDiary "storing the diary" diary |> .readAll queries
-  let done := writes.foldLeft read (soFar (name, write) => soFar.writeOn Run.fillDiary Run.holdsDiary diary name write)
+  let done := writes.foldLeft read (soFar (kind, name, write) =>
+    soFar.writeOn (Some kind) Run.fillDiary Run.holdsDiary diary name write)
   if done.differences == before then done
   else
     IO.print "  the diary of seed ${seed}: ${diary}"
@@ -1848,10 +2241,10 @@ def Run.fillGuests (run: Run) (state: Guests): {Net, Clock, IO} Run :=
     "${state}"
 
 --| Generated names, with `count` searches of them.
-def Run.guests (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
+def Run.guests (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
   let (guests, queries) := Random.eval seed (() =>
     let made := genGuests ()
-    (made, (0 ..< count).map (number => genSearchQuery made number)))
+    (made, inTurn (searchKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind))
   let done := run.fillGuests guests |> .readAll queries
   if done.differences == run.differences then done
   else
@@ -1861,14 +2254,14 @@ def Run.guests (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
 --| Generated houses, `count` of them, with ten writes each.
 def Run.houses (run: Run) (seed count: Nat): {Net, Clock, IO} Run := (0 ..< count).foldLeft run (soFar number =>
   let (house, writes) := Random.eval (seed * 100000 + number) (() =>
+    let made := genHouse ()
     (
-      genHouse (),
-      (1 ..= 10).map (write =>
-        let (name, one) := genHouseWrite ()
-        ("generated write ${write} of house ${number}, ${name}", one))
+      made,
+      inTurn houseWriteKinds { from = number * 10 } 10 (changes made) (write =>
+        "generated write ${write} of house ${number}")
     ))
-  let done := writes.foldLeft (soFar.fillHouse house) (within (name, write) =>
-    within.writeOn Run.fillHouse Run.holdsHouse house name write)
+  let done := writes.foldLeft (soFar.fillHouse house) (within (kind, name, write) =>
+    within.writeOn (Some kind) Run.fillHouse Run.holdsHouse house name write)
   if done.differences == soFar.differences then done
   else
     IO.print "  house ${number} of seed ${seed}: ${house}"
@@ -1922,12 +2315,13 @@ def Run.writeSteps (run: Run) (steps: List Sql.Step): {Net, Clock, IO} Run :=
       IO.print "DIFFERENCE: rows could not be stored: ${failure.describe}"
       { run | connection = after, differences = run.differences + 1 }
 
---| An add's steps inside a transaction: the insert, whose row back is the
---| new number, then what uses the number. The number, or `None` when no
---| number could be read.
-def performAdd (add: Sql.Add Ledger): {Postgres.Asking, Throw Sql.Clash} Option Nat := match add.steps with
+--| An add's steps inside a transaction: what comes before the insert, the
+--| insert, whose row back is the new number, then what uses the number. The
+--| number, or `None` when no number could be read.
+def performAdd (add: Sql.Add Ledger): {Postgres.Asking, Throw Sql.Clash} Option Nat := match add.steps.reverse with
   | [] => None
-  | [step, ..more] =>
+  | [step, ..earlier] =>
+    performSteps add.judges (add.before ++ earlier.reverse)
     let answer := Postgres.Asking.ask (send step.statement)
     match step.noRow with
       | Some clash if answer.rows.isEmpty => Throw.throw clash
@@ -1937,7 +2331,7 @@ def performAdd (add: Sql.Add Ledger): {Postgres.Asking, Throw Sql.Clash} Option 
             match add.unfit key with
               | Some clash => Throw.throw clash
               | None =>
-                performSteps (add.restJudges key) (more ++ add.rest key)
+                performSteps (add.restJudges key) (add.rest key)
                 Some key
           | _ => None
 
@@ -1950,7 +2344,8 @@ def Run.ledger (run: Run) (name: Text) (state: Ledger): {Net, Clock, IO} Run :=
 --| model has with some number no row had. A refusal doesn't say which
 --| number the database made, so the numbers tried are the small ones and
 --| the model's own, `above`. Answers the model to go on from.
-def Run.add (run: Run) (state: Ledger) (name: Text) (add: Sql.Add Ledger): {Net, Clock, IO} (Run, Ledger) :=
+def Run.add (run: Run) (state: Ledger) (kind: Option Text) (name: Text) (add: Sql.Add Ledger):
+    {Net, Clock, IO} (Run, Ledger) :=
   let (ended, after) := match add.refused with
     | Some clash => (Declined clash, run.connection)
     | None => run.connection.transaction (tries := 3) (() => performAdd add)
@@ -1975,48 +2370,66 @@ def Run.add (run: Run) (state: Ledger) (name: Text) (add: Sql.Add Ledger): {Net,
       (if refusals.any (expected => fits expected error.code) then Some state else None, error.describe)
     | NotSaved why => (None, why.describe)
     | NobodyKnows why => (None, "nobody knows: ${why.describe}")
-  let sent := add.steps.map .statement ++ (add.rest (add.above state)).map .statement
+  let sent := (add.before ++ add.steps).map .statement ++ (add.rest (add.above state)).map .statement
+  let now := next.getOr state
   let outcome :=
-    { run | connection = after }.settle
+    { (run.countWrite kind add.refused.isNone (now != state) ended) | connection = after }.settle
       "${name}: how it ended"
       sent
       (if next.isSome then None else Some (modelSays, serverSays))
-  let now := next.getOr state
   (outcome.ledger name now, now)
 
 --| A run of generated adds, each on the tables the last one left, so the
 --| numbers have the gaps that refused adds leave.
 def Run.adds (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
-  let adds := Random.eval seed (() =>
-    (0 ..< count).map (number =>
-      let (name, add) := genAdd ()
-      ("${name} ${number}", add)))
   let start: Ledger := { notes = [], tags = tagsInTheWay }
   let ready :=
-    run.plainly ["truncate notes restart identity", "truncate tags"]
+    run.plainly ["truncate notes, tags restart identity"]
       |> .writeSteps (tagsInTheWay.flatMap (tag => (Tags.table.insert tag).steps))
       |> .ledger "storing the tags" start
-  (adds.foldLeft (ready, start) ((soFar, state) (name, add) => soFar.add state name add)).fst
+  let first := fixedAdds.foldLeft (ready, start) ((soFar, state) (name, add) => soFar.add state None name add)
+  let (done, _) := (0 ..< count).foldLeft first ((soFar, state) number =>
+    let drawn := Random.eval (seed * 100000 + number) (() =>
+      inTurn addKinds { from = number } 1 (addSaves state) (turn => "add ${turn}"))
+    match drawn with
+      | [(kind, name, add), .._] => soFar.add state (Some kind) name add
+      | [] => (soFar, state))
+  done
 
---| One generated model with `count` queries and a third as many writes.
-def Run.round (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
+--| One generated model with `count` queries and as many writes.
+def Run.round (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
   let (depot, queries, writes) := Random.eval seed (() =>
-    let made := genDepot ()
-    (made, (0 ..< count).map (number => genQuery made number), (0 ..< count / 3).map (number => genWrite made number)))
+    let made := until (depot => round != 0 ∨ depot.isFull) genDepot 1000
+    (
+      made,
+      inTurn (queryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
+      inTurn (writeKinds made) { round } count (changes made) (number => "generated write ${number}")
+    ))
   let before := run.differences
-  let done :=
-    run.fill depot
-      |> .holds "storing the model" depot
-      |> .readAll queries
-      |> .readAll (edges depot)
-      |> .writeAll depot writes
-  if done.differences == before then done
+  let done := run.fill depot |> .holds "storing the model" depot |> .readAll queries |> .readAll (edges depot)
+  let written :=
+    writes.foldLeft done (soFar (kind, name, write) => soFar.writeOn (Some kind) Run.fill Run.holds depot name write)
+  if written.differences == before then written
   else
     IO.print "  the model of seed ${seed}: ${depot}"
-    done
+    written
+
+--| A line for each kind there is, before any is made, so that one that never
+--| is made is seen.
+def allKinds: List Fate :=
+  let kinds := [
+    for one in addKinds => (one.kind, True),
+    for one in searchKinds Blank.blank => (one.kind, False),
+    for one in houseWriteKinds => (one.kind, True),
+    for one in queryKinds Blank.blank => (one.kind, False),
+    for one in writeKinds Blank.blank => (one.kind, True),
+    for one in visitQueryKinds Blank.blank => (one.kind, False),
+    for one in visitWriteKinds Blank.blank => (one.kind, True)
+  ]
+  kinds.unique.map ((kind, writes) => { kind, writes })
 
 def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO} Run :=
-  let start: Run := { connection, compared = 0, differences = 0, knownSeen = 0 }
+  let start: Run := { connection, compared = 0, differences = 0, knownSeen = 0, fates = allKinds }
   let fixed :=
     start.plainly pairsTables
       |> .readAll fixedPairs
@@ -2042,12 +2455,12 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .readAll [many, ..foldingCases]
       |> .fillGuests eachSyllable
       |> .readAll syllableCases
-      |> .guests seed count
-      |> .guests (seed + 1000) count
-      |> .guests (seed + 2000) count
+      |> .guests 0 seed count
+      |> .guests 1 (seed + 1000) count
+      |> .guests 2 (seed + 2000) count
       |> .plainly houseTables
       |> .houses seed count
-  (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count |> .diary (seed + round) count)
+  (0 ..< 3).foldLeft fixed (soFar round => soFar.round round (seed + round) count |> .diary round (seed + round) count)
 
 def main (): {IO} ExitStatus := Net.real (() =>
   Entropy.system (() =>
@@ -2066,7 +2479,14 @@ def main (): {IO} ExitStatus := Net.real (() =>
               let _ := run.connection.close
               IO.print
                 "${database}, seed ${seed}: ${run.compared} comparisons, ${run.differences} differences, ${run.knownSeen} known differences, ${run.refused} writes refused by an answer"
-              if run.differences == 0 ∧ run.connection.isOpen then ExitStatus.success else ExitStatus.failure)
+              IO.print heading
+              run.fates.forEach (IO.print ∘ .line)
+              let starved := run.fates.filter (.starved.isSome)
+              if !starved.isEmpty then
+                IO.print
+                  "${starved.length} kinds of generated operation tested nothing, or not what they are for: see the arrows. COUNT is 40 at least."
+              if run.differences == 0 ∧ starved.isEmpty ∧ run.connection.isOpen then ExitStatus.success
+              else ExitStatus.failure)
         | _ =>
           IO.print "usage: stitchwort run agreement.sw -- PORT DATABASE SEED COUNT"
           ExitStatus.of 2)))

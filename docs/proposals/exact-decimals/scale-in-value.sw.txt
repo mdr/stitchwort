@@ -1,0 +1,21 @@
+namespace Probe
+
+import Std (Int, List, Nat)
+
+--| `digits` × 10^-`scale`, the scale travelling with the value.
+type Dec = { digits: Int, scale: Nat }
+
+def Dec.at (x: Dec) (scale: Nat): Int := x.digits * (Nat.pow 10 (scale - x.scale)).toInt
+
+def Dec.add (x y: Dec): Dec :=
+  let scale := Nat.max x.scale y.scale
+  { digits = x.at scale + y.at scale, scale }
+
+def Dec.le (x y: Dec): Prop := x.at (Nat.max x.scale y.scale) ≤ y.at (Nat.max x.scale y.scale)
+
+test "1.0 and 1.00 differ as values" := (({ digits = 10, scale = 1 }: Dec) == { digits = 100, scale = 2 }) == False
+
+theorem neverOverpaid ∀ (total paid payment left: Dec)
+    (sofar: Dec.le paid total) (is: Dec.add paid left = total) (within: Dec.le payment left):
+    Dec.le (Dec.add paid payment) total :=
+  arithmetic

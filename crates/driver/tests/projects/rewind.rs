@@ -347,6 +347,25 @@ fn rewinding_changes_nothing_for_the_aoc_project() {
     par_map(STACK, &parts, |part| part(&source));
 }
 
+/// SW-8529: a cancelled check that couldn't make a time function of the
+/// core's, whose definitions a rewind keeps, left "the check was cancelled"
+/// as why there is none, and the next check refused the program with
+/// `E-NO-TIME`.
+#[test]
+fn a_cancelled_check_leaves_no_reason_for_a_missing_time_function() {
+    let source = Source::File(
+        "time-by-name.sw".to_string(),
+        "import Std (Int, Nat)\n\ndef calls: Nat := Int.neg.time 1\n".to_string(),
+    );
+    with_stack(STACK, || {
+        let mut s = session(&source);
+        let result = check(&mut s, &source);
+        let fresh = outcome(&s, &result);
+        assert!(result.is_ok(), "{fresh}");
+        cancel_then_check(&source, &fresh);
+    });
+}
+
 /// `mark_and_rewind_cost` on its own, for `dev/measure-state` (SW-1172):
 /// `cargo test --release -p stitchwort-driver --test projects -- --ignored
 /// --nocapture rewind::mark_and_rewind_cost_alone`.

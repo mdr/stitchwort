@@ -923,6 +923,21 @@ test "OpenApi: a map says which keys it has, as words or digits, unless they are
       "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"boolean\"}}",
       "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"boolean\"}}"]
 
+--| A key type of a service's own that wraps a number.
+type Http.Tests.OpenApi.ToolId = { value: Nat }
+
+test "OpenApi: a map keyed by a type that wraps another key says the keys underneath" :=
+  let tool: Json.Key Http.Tests.OpenApi.ToolId := Json.Key.via (.value) (value => Ok { value })
+  let stage: Json.Key Http.Tests.Stage := Json.Key.via [inner := Http.Tests.Stage.spelling.jsonKey] (stage => stage) Ok
+  let tools: Json.Codec (Map Http.Tests.OpenApi.ToolId Bool) := Map.instJsonCodec [key := tool]
+  let stages: Json.Codec (Map Http.Tests.Stage Bool) := Map.instJsonCodec [key := stage]
+  let keys := (shape: Described.Shape) => ((Http.OpenApi.schema shape).field "propertyNames").map (.toText)
+  keys tools.described.shape == Some "{\"type\":\"string\",\"pattern\":\"^(0|[1-9][0-9]*)$\"}"
+    ∧ keys stages.described.shape == Some "{\"type\":\"string\",\"enum\":[\"booked\",\"delivered\"]}"
+    ∧ tool.toText { value = 7 } == "7"
+    ∧ (tool.fromText "7").map (.value) == Ok 7
+    ∧ (tool.fromText "07").isErr
+
 --| Two types called `Ask` with different contents, each holding itself.
 def Http.Tests.OpenApi.askByPost: Described.Shape :=
   SRecord "Ask" [{ name = "postcode", shape = SText }, { name = "next", shape = SOption (SRef "Ask") }]

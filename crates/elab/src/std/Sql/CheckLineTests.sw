@@ -48,6 +48,13 @@ test "Sql.Schema.Table.suggestion: comparisons of a column with a number, a text
   ].all
     ((check, code) => Sql.CheckText.Tests.code check == Some code)
 
+test "Sql.Schema.Table.suggestion: a check that reads the number the database makes says so" :=
+  let columns := Sql.CheckText.Tests.trips.columns.map (column => { column | made = column.name == "m" })
+  let suggested := { Sql.CheckText.Tests.trips | columns }.suggestion "c"
+  suggested "CHECK (((i > 0) AND (m <= 999)))"
+    == Some "trips: |> .withCheck \"c\" (row => row.i > 0 && row.m ≤ 999) (readsNumber := True)"
+    ∧ suggested "CHECK ((i > 0))" == Some "trips: |> .withCheck \"c\" (row => row.i > 0)"
+
 test "Sql.Schema.Table.suggestion: a comparison with a null passes, as in SQL" :=
   [
     ("CHECK ((n > 0))", "row.n.all (n => n > 0)"),

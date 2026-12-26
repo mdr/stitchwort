@@ -467,30 +467,56 @@ pub(crate) fn warn_unreachable_unless<T>(
     recheck: &Recheck,
     f: impl FnOnce(&mut Ctx) -> Result<T>,
 ) -> Result<T> {
-    // Boxed, as the checks of the arms, and the matches nested in them,
-    // stand on this frame (SW-6814).
-    let saved = Box::new(cx.e.decl.arm_reach.take());
-    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let outer = enter_reach(cx);
     let result = f(cx);
-    let result = crate::missing::merge(cx, errors, result);
-    warn_unreached(cx, saved, as_written, recheck, result.is_ok())?;
+    leave_reach(cx, outer, as_written, recheck, result)
+}
+
+/// What [`enter_reach`] put aside: the reach of the `match` around this one,
+/// and how many errors of failed branches there were. Boxed, as the checks of
+/// the arms, and the matches nested in them, stand on the frame that holds it
+/// (SW-6814).
+pub(crate) struct OuterReach {
+    saved: ArmReach,
+    errors: usize,
+}
+
+/// [`warn_unreachable_unless`] before the arms are checked.
+#[inline(never)]
+pub(crate) fn enter_reach(cx: &Ctx) -> Box<OuterReach> {
+    Box::new(OuterReach {
+        saved: cx.e.decl.arm_reach.take(),
+        errors: cx.e.attempt.branch_errors.borrow().len(),
+    })
+}
+
+/// [`warn_unreachable_unless`] once checking the arms gave `result`.
+pub(crate) fn leave_reach<T>(
+    cx: &mut Ctx,
+    outer: Box<OuterReach>,
+    as_written: bool,
+    recheck: &Recheck,
+    result: Result<T>,
+) -> Result<T> {
+    let result = crate::missing::merge(cx, outer.errors, result);
+    warn_unreached(cx, outer, as_written, recheck, result.is_ok())?;
     result
 }
 
 /// [`warn_unreachable_unless`]'s warnings, once `f` has checked the match
-/// (`checked` if it succeeded), with `saved` the reach the match's own
+/// (`checked` if it succeeded), with `outer` the reach the match's own
 /// replaced. Out of line and not generic, so that the checks of the arms,
 /// and the matches nested in them, don't stand on its frame (SW-6809).
 #[allow(clippy::boxed_local)]
 #[inline(never)]
 fn warn_unreached(
     cx: &mut Ctx,
-    saved: Box<ArmReach>,
+    outer: Box<OuterReach>,
     as_written: bool,
     recheck: &Recheck,
     checked: bool,
 ) -> Result<()> {
-    let mut here = cx.e.decl.arm_reach.replace(*saved);
+    let mut here = cx.e.decl.arm_reach.replace(outer.saved);
     if as_written {
         here.impossible.clear();
     }

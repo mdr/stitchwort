@@ -130,25 +130,36 @@ def Sql.Write.aboveAfter (write: Sql.Write db) (add: Sql.Add db) (state: db): Na
 --| A write, then an add, in one transaction: the write's steps are sent
 --| before the add's, and the new number is one no row has once the
 --| write is done. `Statuses.table.deleteThat old |> .thenAdd
---| (Parcels.table.add make)`.
-def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db := { add |
-  refused = match write.refused with
+--| (Parcels.table.add make)`. When either is refused before sending, so are
+--| both and nothing is sent, and the model answers that clash too, whatever
+--| the write would have met in the database, as with [`Sql.Write.then`].
+def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db :=
+  let refused := match write.refused with
     | Some clash => Some clash
-    | None => add.refused,
-  before = write.steps ++ add.before,
-  judges = write.judges ++ add.judges,
-  fresh = write.freshAfter add,
-  apply = key state => (write.apply state).flatMap (add.apply key),
-  does = key state => add.does key (write.does state),
-  saves = key state after saved =>
-    match did: write.apply state with
-      | Ok middle => rewrite <- write.saves state middle did then add.saves key middle after saved,
-  above = write.aboveAfter add,
-  aboveFresh = state gap =>
-    match did: write.apply state with
-      | Ok middle => add.aboveFresh middle gap
-      | Err _ => byComputing
-}
+    | None => add.refused
+  { add |
+    refused,
+    before = if refused.isSome then [] else write.steps ++ add.before,
+    judges = if refused.isSome then [] else write.judges ++ add.judges,
+    fresh = write.freshAfter add,
+    apply = key state =>
+      match refused with
+        | Some clash => Err clash
+        | None => (write.apply state).flatMap (add.apply key),
+    does = key state => add.does key (write.does state),
+    saves = key state after saved =>
+      match one: write.refused with
+        | None =>
+          match other: add.refused with
+            | None =>
+              match did: write.apply state with
+                | Ok middle => rewrite <- write.saves state middle did then add.saves key middle after saved,
+    above = write.aboveAfter add,
+    aboveFresh = state gap =>
+      match did: write.apply state with
+        | Ok middle => add.aboveFresh middle gap
+        | Err _ => byComputing
+  }
 
 --| The row as it is saved: `make`'s, with the made number in its column.
 --| `make` is given a number only so that a whole row can be written;
@@ -163,9 +174,11 @@ def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
 --| The first rule of the table's that the new row breaks both with 1 as its
 --| number and with the greatest a `bigint` holds, as the refusal. A rule that
 --| doesn't read the number answers the same for both, so this is its answer; one
---| that does (`id > 0`, `parent != id`) is judged when the number is known.
-def Sql.Made.broken (made: Sql.Made db row) (make: Nat → row): Option Sql.Clash :=
-  made.table.failing (check => !(check.holds (made.row make 1)) && !(check.holds (made.row make 9223372036854775807)))
+--| that does (`id > 0`, `parent != id`) is judged when the number is known. One
+--| that may hold between the two and at neither says that it reads the number
+--| (`readsNumber`), and is not asked here.
+def Sql.Made.broken (made: Sql.Made db row) (make: Nat → row): Option Sql.Clash := made.table.failing (check =>
+  !check.readsNumber && !(check.holds (made.row make 1)) && !(check.holds (made.row make 9223372036854775807)))
 
 --| Why an add is refused before sending: the table doesn't declare the
 --| column as made (`NotMade`), so the database would not number the row;
@@ -367,6 +380,14 @@ test "Sql: a write then an add: the write's steps go first, and the number is fr
     ∧ both.steps.length == 1
     ∧ both.run 0 [{ a = 1, b = None }, { a = 2, b = None }] == Ok (3, [{ a = 3, b = None }, { a = 2, b = None }])
     ∧ both.run 1 [{ a = 1, b = None }, { a = 2, b = None }] == Ok (4, [{ a = 4, b = None }, { a = 2, b = None }])
+
+test "Sql: a write then an add that is refused before sending: nothing is sent, and the model says that refusal too" :=
+  let both :=
+    (Sql.Example.table.insert { a = 1, b = None }).thenAdd
+      (Sql.Example.numbered.add (a => { a, b = Some 9223372036854775808 }))
+  both.refused == Some (Sql.Clash.CantHold "pairs" "b")
+    ∧ both.before.isEmpty
+    ∧ both.run 0 [{ a = 1, b = None }] == Err (Sql.Clash.CantHold "pairs" "b")
 
 test "Sql: an add whose later write can't be held says so once the number is known" :=
   let add :=

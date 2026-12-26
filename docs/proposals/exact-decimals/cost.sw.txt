@@ -1,0 +1,20 @@
+namespace Probe
+
+import Std (Int, List, Nat, Rat, Clock, Json)
+
+type Price = new Rat with literals
+
+def price: Price := 12.50
+
+def ints (n: Nat) (acc: Int): Int := match n with
+  | 0 => acc
+  | Succ k => ints k (acc + (2 * (k.toInt * 9999) + 1000) / 2000)
+
+def rats (n: Nat) (acc: Rat): Rat := match n with
+  | 0 => acc
+  | Succ k => rats k (acc + (Rat.round (k.toRat / 1000 * 99.99 * 100)).toRat / 100)
+
+def main(): {IO} () :=
+  IO.print "ints ${ints 200000 0}"
+  IO.print "rats ${rats 200000 0}"
+  IO.print "${price.value} ${(1.250: Rat)} ${Json.encodeText (JNumber { digits = 1250, exponent = -3 })}"

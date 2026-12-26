@@ -617,6 +617,9 @@ reports (`Elaborator::apply_allows`), and for `theorem-binders` by the driver
 where it finds the warning. Std's level table is `lint::STD_LEVELS`
 (`receiver-first` is an error); lints are not otherwise switched on in std
 until L5, so std's findings are the renamed codes only, as before.
+*Since SW-8509* there is no such table: a lint in a library file is a warning
+that `check --std` and `lint --std` print and `warning_pins.tsv` keeps out, and
+the file still loads.
 `theorem-binders` is the one fix `--fix` applies inside a statement (it
 keeps the statement). `W-MATCH-TOTAL`'s fix, an editor and `--index` fix of
 class "check", covers `filterMap (match some | …)` only.

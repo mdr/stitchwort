@@ -53,6 +53,30 @@ def Entropy.none (prog: () → {Entropy | e} a): {e} a :=
     | return result => result
     | Entropy.bytes _, resume => resume None
 
+--| Where random bytes come from, as a value: `source asked count` is the
+--| answer to a call for `count` bytes that comes after `asked` others, so the
+--| first call's is `source 0 count`. For [`Entropy.given`].
+def Entropy.Source: Type := (asked: Nat) → (count: Nat) → Option Bytes
+
+--| [`Entropy.given`] from the middle of a program that has made `asked` calls.
+def Entropy.givenFrom (source: Entropy.Source) (asked: Nat) (prog: () → {Entropy | e} a): {e} a :=
+  let run: Nat → {e} a :=
+    handle prog() with
+      | return result => _ => result
+      | Entropy.bytes count, resume => soFar => resume (source soFar count) (soFar + 1)
+  run asked
+
+--| Runs `prog` on the answers `source` gives, for a statement about a program
+--| that needs random bytes: said for every `source`, it is about whatever the
+--| system may give, `None` included. For a handler of a service there is
+--| [`Sql.outcomeFrom`].
+--|
+--| A `source` may give more or fewer bytes than were asked for, which
+--| [`Entropy.system`] never does. A proof that needs the right number takes it
+--| of the source: `(fair: ∀ (asked count: Nat) (bytes: Bytes) => source asked
+--| count = Some bytes → bytes.length = count)`.
+def Entropy.given (source: Entropy.Source) (prog: () → {Entropy | e} a): {e} a := Entropy.givenFrom source 0 prog
+
 test "Entropy.predictable: each call carries on, and wraps" :=
   Entropy.predictable 254 (() => (Entropy.bytes 3, Entropy.bytes 2))
     == (Some (Bytes.fromNats [254, 255, 0]), Some (Bytes.fromNats [1, 2]))
@@ -60,3 +84,8 @@ test "Entropy.predictable: each call carries on, and wraps" :=
 test "Entropy.none and IO.simulate: no bytes" :=
   Entropy.none (() => Entropy.bytes 4) == None
     ∧ (IO.simulate [] (() => Entropy.system (() => Entropy.bytes 4))).snd == None
+
+test "Entropy.given: each call has the next answer, and a refused one counts" :=
+  let source: Entropy.Source := asked count => if asked == 1 then None else Some (Bytes.fromNats [asked, count])
+  Entropy.given source (() => (Entropy.bytes 3, Entropy.bytes 2, Entropy.bytes 4))
+    == (Some (Bytes.fromNats [0, 3]), None, Some (Bytes.fromNats [2, 4]))

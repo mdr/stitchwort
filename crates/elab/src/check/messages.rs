@@ -580,7 +580,16 @@ impl<'e> Ctx<'e> {
                  `[brackets]` (an implicit or instance argument; proofs are never compared)",
             )
         } else if moved {
-            d.with_note(MOVES_NOTE)
+            // To rows with more abilities, or to the same in another order.
+            let widened = (self.moves_apart(expected, found))
+                .filter(|moves| moves.from.len() < moves.to.len());
+            match widened {
+                Some(moves) => {
+                    let sides = ["in the expected type", "in the found one"];
+                    d.with_note(moves_note(self, &moves, sides))
+                }
+                None => d.with_note(MOVES_NOTE),
+            }
         } else {
             // The printed sides may hide where they differ: the same text,
             // or parts shown as `…`.
@@ -1689,11 +1698,16 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     } else if let Some(computed) = computed {
         error = error.with_note(computed);
     }
-    if difference
-        && others.is_none()
-        && let Some(note) = cx.first_difference_note(a, b)
-    {
-        error = error.with_note(note);
+    if difference && others.is_none() {
+        // Moves aren't printed, so where they first differ would name only
+        // the compiler's own mappings between rows.
+        let note = match cx.moves_apart(a, b) {
+            Some(moves) => Some(moves_note(cx, &moves, ["on the left", "on the right"])),
+            None => cx.first_difference_note(a, b),
+        };
+        if let Some(note) = note {
+            error = error.with_note(note);
+        }
     }
     // Both sides still print the same, as written or computed.
     if alike && others.is_none() {
@@ -1770,6 +1784,49 @@ pub(super) fn difference_note(found: pretty::Difference) -> String {
         "they first differ at `{}` against `{}`{within}",
         found.left, found.right
     )
+}
+
+/// The note for two `sides` (`on the left`) that differ in how
+/// `moves.call` was moved to other abilities, which isn't printed.
+fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String {
+    let through = |rows: &[String]| match rows {
+        [] => "not at all".to_string(),
+        [row] => format!("straight to `{row}`"),
+        rows => format!("to `{}`", rows.join("`, then to `")),
+    };
+    let carried = carrying_law(cx, moves).map_or_else(String::new, |law| {
+        format!(", or prove it for the handler's own abilities and carry it over with `{law}`")
+    });
+    format!(
+        "`{}` is moved between abilities in different ways: {} {}; {} {}. A call that isn't \
+         known yet can't be compared across different moves: state this for a known \
+         call{carried}",
+        moves.call,
+        sides[0],
+        through(&moves.left),
+        sides[1],
+        through(&moves.right)
+    )
+}
+
+/// The library's law that carries what was proved of a handler over a
+/// database into a service with the abilities `moves` adds.
+fn carrying_law(cx: &Ctx, moves: &pretty::MovesApart) -> Option<&'static str> {
+    let g = cx.g();
+    let has = |abilities: &[stitchwort_core::DataId], path: &str| {
+        abilities.iter().any(|d| &**g.data(*d).path() == path)
+    };
+    let gains = |path| has(&moves.to, path) && !has(&moves.from, path);
+    if !has(&moves.from, "Std.Sql") {
+        return None;
+    }
+    match (gains("Std.Clock"), gains("Std.Entropy")) {
+        (true, true) => Some("Sql.keepsWithClockAndEntropy"),
+        (true, false) => Some("Sql.keepsWithClock"),
+        (false, true) if has(&moves.from, "Std.Clock") => Some("Sql.keepsAtWithEntropy"),
+        (false, true) => Some("Sql.keepsWithEntropy"),
+        (false, false) => None,
+    }
 }
 
 /// The note under a mismatch whose sides print the same but for the moves

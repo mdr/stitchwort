@@ -8501,7 +8501,7 @@ fn check_leaf_in(
     guarded: bool,
     texts_bound: bool,
 ) -> Result<Term> {
-    let Tree::Leaf { rhs, span, .. } = tree else {
+    let Tree::Leaf { rhs, .. } = tree else {
         unreachable!("a leaf")
     };
     // Coverage alone is checked (`deletable`): the arms' bodies aren't.
@@ -8510,10 +8510,8 @@ fn check_leaf_in(
     }
     let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
     let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
-    if let Some(error) = failed_before(cx, tree) {
-        return leave_leaf(cx, tree, open, Err(error));
-    }
-    if let Some(error) = known_to_fail(cx, tree, goal, guarded) {
+    let failed = failed_before(cx, tree).or_else(|| known_to_fail(cx, tree, goal, guarded));
+    if let Some(error) = failed {
         return leave_leaf(cx, tree, open, Err(error));
     }
     let open_type = type_open(cx, goal)?;
@@ -8538,6 +8536,30 @@ fn check_leaf_in(
             }
             None => check(cx, rhs, goal),
         },
+    };
+    leaf_checked(cx, tree, goal, guarded, open, (open_type, split), result)
+}
+
+/// [`check_leaf_in`] once its arm's right-hand side is checked: what is noted
+/// of the `result` ([`note_leaf`], [`known_arms::keep`]), and the context put
+/// back.
+#[inline(never)]
+fn leaf_checked(
+    cx: &mut Ctx,
+    tree: &Tree,
+    goal: &Value,
+    guarded: bool,
+    open: Box<OpenLeaf>,
+    (open_type, split): (bool, bool),
+    result: Result<Term>,
+) -> Result<Term> {
+    let Tree::Leaf {
+        rhs: Some(rhs),
+        span,
+        ..
+    } = tree
+    else {
+        unreachable!("a leaf with a right-hand side")
     };
     let result = note_leaf(cx, tree, goal, open_type, split, result);
     if let Err(error) = &result
@@ -9972,35 +9994,44 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
         CaseStart::Done(term) => return Ok(term),
         CaseStart::Split(split) => split,
     };
-    let g = cx.g();
-    let d = split.d;
-    let mut out = Vec::new();
-    let mut failed = Vec::new();
-    for (c, ((names, subtree), ctor)) in branches.iter().zip(g.data(d).ctors()).enumerate() {
-        let entry = enter_branch(
-            cx,
-            BranchStart {
-                x: *x,
-                d,
-                c,
-                names,
-                ctor,
-                params: &split.params,
-                split_goal: &split.goal,
-                split_start: &split.split_start,
-            },
-        )?;
+    let mut checked = Box::<CheckedBranches>::default();
+    for (c, (_, subtree)) in branches.iter().enumerate() {
+        let Some(entry) = enter_branch(cx, *x, branches, &split, c)? else {
+            break;
+        };
         let result = match subtree {
             Tree::Missing { .. } | Tree::Guard { .. } => {
                 check_branch_missing(cx, subtree, &entry.goal)
             }
             _ => check_tree(cx, subtree, &entry.goal),
         };
-        leave_branch(cx, entry, result, &mut out, &mut failed)?;
+        leave_branch(cx, entry, result, &mut checked)?;
     }
+    branches_checked(cx, *x, *span, split.d, checked)
+}
+
+/// The branches [`check_case_tree`] has checked so far, boxed, as the next
+/// one's check stands on its frame.
+#[derive(Default)]
+struct CheckedBranches {
+    out: Vec<Branch>,
+    failed: Vec<Diagnostic>,
+}
+
+/// [`check_case_tree`]'s term, once every branch is checked.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn branches_checked(
+    cx: &Ctx,
+    x: usize,
+    span: Span,
+    d: DataId,
+    checked: Box<CheckedBranches>,
+) -> Result<Term> {
+    let CheckedBranches { out, failed } = *checked;
     report_failed_branches(cx, failed)?;
     Ok(Term::Loc(
-        *span,
+        span,
         Rc::new(Term::Case(cx.level() - 1 - x, d, out.into())),
     ))
 }
@@ -10133,19 +10164,6 @@ fn branch_goal(cx: &Ctx, goal: &Value) -> Result<Value> {
     Ok(eval(&cx.g(), &cx.env, &term)?)
 }
 
-/// What [`enter_branch`] needs to open one constructor's branch of a
-/// [`Tree::Case`] split of variable `x`.
-struct BranchStart<'a, 'b> {
-    x: usize,
-    d: DataId,
-    c: usize,
-    names: &'a [Option<Name>],
-    ctor: &'b stitchwort_core::globals::Ctor,
-    params: &'a [Value],
-    split_goal: &'a Value,
-    split_start: &'a (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
-}
-
 /// A branch [`enter_branch`] opened, for [`leave_branch`] to close: what
 /// the branch's check runs under, boxed so the frame nested splits stand on
 /// holds only a pointer (SW-6809).
@@ -10162,20 +10180,25 @@ struct OpenBranch<'e> {
 /// and the context (as the kernel does). Out of line, as is
 /// [`leave_branch`], so that the check of the branch's subtree, which
 /// [`check_case_tree`] makes between them, doesn't stand on their frames
-/// (SW-6809).
+/// (SW-6809). `None` past the type's last constructor.
 #[inline(never)]
-fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<OpenBranch<'e>>> {
-    let BranchStart {
-        x,
+fn enter_branch<'e>(
+    cx: &mut Ctx<'e>,
+    x: usize,
+    branches: &[(Vec<Option<Name>>, Tree)],
+    split: &CaseSplit,
+    c: usize,
+) -> Result<Option<Box<OpenBranch<'e>>>> {
+    let CaseSplit {
         d,
-        c,
-        names,
-        ctor,
         params,
-        split_goal,
+        goal: split_goal,
         split_start,
-    } = start;
+    } = split;
     let g = cx.g();
+    let (Some((names, _)), Some(ctor)) = (branches.get(c), g.data(*d).ctors().get(c)) else {
+        return Ok(None);
+    };
     // A `_` takes the field name of the constructor this split actually
     // uses, which may differ from the one it was compiled against
     // (`fst`/`snd` before a tuple turned out to be `∧`/`∃`).
@@ -10193,7 +10216,7 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
     // was compared with other proofs of its proposition and found
     // different (rule I reads only marks; SW-7702).
     let fields = ctor.field_vars(base);
-    let value = Value::Ctor(d, c, fields.clone().into());
+    let value = Value::Ctor(*d, c, fields.clone().into());
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
@@ -10206,13 +10229,13 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
     }
     cx.e.decl.leaf_log.borrow_mut().path.push(c as u32);
     let saved_split = arm_display::enter_split(cx, split_start, x, &value, base);
-    Ok(Box::new(OpenBranch {
+    Ok(Some(Box::new(OpenBranch {
         names,
         mark,
         saved_values,
         saved_split,
         goal,
-    }))
+    })))
 }
 
 /// A branch no arm covers ([`Tree::Missing`]), or a guard chain, whose
@@ -10241,8 +10264,8 @@ fn check_branch_missing(cx: &mut Ctx, subtree: &Tree, goal: &Value) -> Result<Te
     }
 }
 
-/// Closes a branch [`enter_branch`] opened, keeping its body in `out` or
-/// its error in `failed`. The branch comes boxed, as [`enter_branch`]
+/// Closes a branch [`enter_branch`] opened, keeping its body or its error
+/// in `checked`. The branch comes boxed, as [`enter_branch`]
 /// made it, so that [`check_case_tree`]'s frame holds only the pointer.
 #[allow(clippy::boxed_local)]
 #[inline(never)]
@@ -10250,8 +10273,7 @@ fn leave_branch(
     cx: &mut Ctx,
     entry: Box<OpenBranch>,
     result: Result<Term>,
-    out: &mut Vec<Branch>,
-    failed: &mut Vec<Diagnostic>,
+    checked: &mut CheckedBranches,
 ) -> Result<()> {
     let OpenBranch {
         names,
@@ -10265,11 +10287,11 @@ fn leave_branch(
     cx.reset(mark);
     cx.restore_values(saved_values);
     match result {
-        Ok(body) => out.push(Branch {
+        Ok(body) => checked.out.push(Branch {
             names,
             body: Some(Rc::new(body)),
         }),
-        Err(e) => branch_failed(cx, e, failed)?,
+        Err(e) => branch_failed(cx, e, &mut checked.failed)?,
     }
     Ok(())
 }

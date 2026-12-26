@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
     │       instance ToolId.jsonKey: Json.Key ToolId :=
-    │         Json.Key.of (key => Json.Key.toText key.value) (text => (Json.Key.fromText text).map ToolId)
+    │         Json.Key.via (.value) (value => Ok (ToolId value))
 ────╯
 [E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `shelves` has keys of type `Shelf`, which has no `Json.Key`
     ╭─[ reject/json-mark-map-key.sw:16:12 ]
@@ -22,7 +22,7 @@ expression: output
     │ 
     │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
     │       instance Shelf.jsonKey: Json.Key Shelf :=
-    │         Json.Key.of (key => Json.Key.toText key.number) (text => (Json.Key.fromText text).map (number => { number }))
+    │         Json.Key.via (.number) (number => Ok { number })
 ────╯
 [E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `paints` has keys of type `Colour`, which has no `Json.Key`
     ╭─[ reject/json-mark-map-key.sw:17:11 ]

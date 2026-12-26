@@ -116,6 +116,25 @@ test "Sql.Table.withCheck: an add is judged before it is sent, but for a rule th
       |> .run 0 hall
       |> .isOk
 
+test "Sql.Table.withCheck: a rule that says it reads the number is judged only once the number is known" :=
+  let hall := Sql.Table.Checked.hall
+  let within := (booking: Sql.Table.Checked.Booking) => 7 ≤ booking.id && booking.id ≤ 8
+  let add := (table: Sql.Table Sql.Table.Checked.Hall Sql.Table.Checked.Booking) (room: Nat) =>
+    table.add (id => { id, room, starts = 1, ends = None })
+  let table := Sql.Table.Checked.bookings |> .withMade .id
+  let said := table.withCheck "within" within (readsNumber := True)
+  let clash := Err (CheckFails "bookings" "within")
+  -- The model's numbers in this hall start at 7.
+  (add said 1).refused == None
+    ∧ !(add said 1).steps.isEmpty
+    ∧ [0, 1].all (gap => (add said 1).run gap hall |> .isOk)
+    ∧ (add said 1).unfit 9 == Some (CheckFails "bookings" "within")
+    ∧ (add said 1).run 2 hall == clash
+    -- The table's other rules are still asked before anything is sent.
+    ∧ (add said 13).refused == Some (CheckFails "bookings" "no_thirteen")
+    -- Left unsaid, every add is refused: it holds at neither end.
+    ∧ (add (table.withCheck "within" within) 1).run 0 hall == clash
+
 --| What an author leans on: of a saved row, of every row, and of every row
 --| after a write.
 theorem Sql.Table.Checked.example ∀ (hall after: Sql.Table.Checked.Hall) (new booking: Sql.Table.Checked.Booking)
