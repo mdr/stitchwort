@@ -110,6 +110,8 @@
               ./crates/elab/src/std/core/order.txt # the core's file list
               ./web/index.html # the playground's examples are checked
               ./web/guide # so are the guide's (crates/web)
+              ./crates/rt/src/files.js # the file operations under Node, which the runtime embeds
+              ./docs/testing.md # the list of environment switches, which `stitchwort` embeds (crates/cli/src/env_switches.rs)
               ./docs/agent-guide.md # `stitchwort agent-guide` embeds it (crates/cli/src/agent_cmd.rs)
               ./docs/codes # `stitchwort explain` embeds the entries
               ./docs/guide # the language guide's examples and quoted output are checked (crates/cli/tests/tools/guide.rs)
