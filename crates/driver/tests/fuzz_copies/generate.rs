@@ -279,6 +279,11 @@ pub struct Without {
     /// No use of a parameter of a lambda after its first: each such
     /// parameter is hidden by a new, small value.
     pub later_parameters: bool,
+    /// No `set` or `push` in the value of a `let`: a call of a definition
+    /// that does it instead.
+    pub changes_in_lets: bool,
+    /// The same everywhere: how the value of such a `let` is written.
+    changes: bool,
 }
 
 impl Without {
@@ -289,6 +294,8 @@ impl Without {
         applied_lambdas: false,
         items_of_arrays: false,
         later_parameters: false,
+        changes_in_lets: false,
+        changes: false,
     };
 
     /// Without what either is without.
@@ -300,6 +307,16 @@ impl Without {
             applied_lambdas: self.applied_lambdas || other.applied_lambdas,
             items_of_arrays: self.items_of_arrays || other.items_of_arrays,
             later_parameters: self.later_parameters || other.later_parameters,
+            changes_in_lets: self.changes_in_lets || other.changes_in_lets,
+            changes: self.changes || other.changes,
+        }
+    }
+
+    /// For the value of a `let`.
+    fn in_let(self) -> Without {
+        Without {
+            changes: self.changes || self.changes_in_lets,
+            ..self
         }
     }
 }
@@ -367,9 +384,43 @@ impl Node {
     }
 
     fn write_parts(&self, without: Without, own: &str, out: &mut String) {
+        // `(x).set i v` as `putAt x i v`.
+        if without.changes
+            && self.ty == Arr
+            && let [
+                Part::Text(open),
+                Part::Sub(array),
+                Part::Text(change),
+                rest @ ..,
+            ] = self.parts.as_slice()
+            && open == "(("
+            && let Some((name, change)) = [(").set ", "putAt"), (").push ", "putLast")]
+                .iter()
+                .find_map(|(native, name)| Some((name, change.strip_prefix(native)?)))
+        {
+            let _ = write!(out, "({name} ");
+            array.write(without, own, out);
+            let _ = write!(out, " {change}");
+            for part in rest {
+                match part {
+                    Part::Text(text) => out.push_str(text),
+                    Part::Sub(node) => node.write(without, own, out),
+                }
+            }
+            return;
+        }
+        // The value of a `let` is the first expression after it.
+        let mut after_let = false;
         for part in &self.parts {
             match part {
-                Part::Text(text) => out.push_str(text),
+                Part::Text(text) => {
+                    after_let = (text.rfind("let ")).is_some_and(|at| !text[at..].contains(';'));
+                    out.push_str(text);
+                }
+                Part::Sub(node) if after_let => {
+                    after_let = false;
+                    node.write(without.in_let(), own, out);
+                }
                 Part::Sub(node) => node.write(without, own, out),
             }
         }
@@ -379,6 +430,8 @@ impl Node {
         if without.applied_lambdas
             && let Some((functions, x)) = self.applied()
         {
+            // Each is a `let` now, or its value.
+            let without = without.in_let();
             let mut value = String::new();
             x.write(without, own, &mut value);
             for f in functions {
@@ -839,6 +892,8 @@ def iter [t: Type] (n: Nat) (f: t → t) (x: t): t := match n with
 def callArr (f: Array Nat → Array Nat) (x: Array Nat): Array Nat := f x
 def readWith (f: Array Nat → Nat) (x: Array Nat): Nat := f x
 def readAfter (f: Array Nat → Array Nat) (x: Array Nat): Nat := (f x).size + x.size
+def putAt (a: Array Nat) (i v: Nat): Array Nat := a.set i v
+def putLast (a: Array Nat) (v: Nat): Array Nat := a.push v
 type Shelf = { map: Map Nat (Array Nat), tag: Nat }
 def give [t: Type] (f: Nat → t): t := f 0
 def giveTwo [t: Type] (f: Nat → t): (t, t) := (f 0, f 1)
@@ -2307,7 +2362,11 @@ impl Maker {
         self.may_fail = self.fails;
         let mut scope = Self::scope_of(&params);
         let d = self.rng.below(2);
-        let first = self.make(&Nat, &mut scope, 4);
+        let first = if self.rng.chance(15) {
+            self.changed_midway(&mut scope, 2)
+        } else {
+            self.make(&Nat, &mut scope, 4)
+        };
         let then = self.number(&mut scope, 2 + d);
         // Half read an argument last, whatever used it before.
         let last = match (&params[0].ty, self.rng.chance(50)) {

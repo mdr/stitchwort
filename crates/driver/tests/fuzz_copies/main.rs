@@ -56,8 +56,8 @@
 //! nothing else changed (every function given as a value written as a
 //! lambda, its rings and chains cut short, its instances' methods without
 //! calls, its applied lambdas written as `let`s, nothing read out of its
-//! arrays of arrays, or its lambdas' later parameters hidden by new
-//! values). If the copies are then
+//! arrays of arrays, its lambdas' later parameters hidden by new values, or
+//! each `set` and `push` in the value of a `let` made by a definition). If the copies are then
 //! charged, that was the cause. What is left over is new, whatever else is
 //! in it: it is shrunk with the known causes already taken out. One program
 //! in two is made without them from the start, so that they hide nothing.
@@ -195,6 +195,10 @@ enum Cause {
     /// A lambda changes an array that is a parameter after its first, where
     /// a variable of another type is in scope after the array it is given.
     LaterParameter,
+    /// A `let` holds an array fresh from a `set` or `push`, an arm of a
+    /// `match` that isn't the end of the body changes it in another way, and
+    /// it is used after that.
+    ChangeInLet,
     /// More than one of these at once.
     Several,
     /// None of these.
@@ -212,6 +216,7 @@ impl Cause {
             Cause::AppliedLambda => without.applied_lambdas = true,
             Cause::ItemOfArray => without.items_of_arrays = true,
             Cause::LaterParameter => without.later_parameters = true,
+            Cause::ChangeInLet => without.changes_in_lets = true,
             Cause::Several | Cause::New => {}
         }
         without
@@ -254,6 +259,15 @@ const KNOWN_GAPS: &[(Cause, &str)] = &[
         "def g1c0' (a: Array Nat) (l: List Nat): Nat :=\n  \
          (l.foldRight a (x y => y.set x 1)).size + a.size\n\
          def fc0' (a: Array Nat): Nat := g1c0' a [1, 2]\n",
+    ),
+    // Found by a reader of the code, not by a run of this.
+    (
+        Cause::ChangeInLet,
+        "def g1c0' (x: Option Nat) (a: Array Nat): Nat :=\n  \
+         let b := a.set 0 5\n  \
+         let c := match x with | Some n => (b.push n).size | None => 0\n  \
+         c + b.size\n\
+         def fc0' (a: Array Nat): Nat := g1c0' (Some 1) a\n",
     ),
 ];
 
