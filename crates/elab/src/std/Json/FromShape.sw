@@ -30,7 +30,7 @@ def Json.shapeKeysApart: (shape: Described.Shape) → Bool
   | SMap _ item => Json.shapeKeysApart item
   | SRecord _ fields => Json.namesApart fields && Json.fieldShapesKeysApart fields
   | SUnion _ tag alts => Json.altsKeysApart tag alts
-  | SOpenWords _ => True
+  | SOpenWords _ _ => True
   | SCount _ _ => True
   | SAny => False
   | _ => True
@@ -83,7 +83,7 @@ def Json.nestsWithin (depth: Nat): (shape: Described.Shape) → Bool
       | Succ depth => Json.altsNestWithin depth alts
   | SRef _ => False
   | SAny => False
-  | SOpenWords _ => True
+  | SOpenWords _ _ => True
   | SCount _ _ => True
   | _ => True
 
@@ -121,7 +121,7 @@ def Json.mapKeysApart (scope: Described.Scope): (shape: Described.Shape) → (da
     match alts.get index with
       | Some alt => Json.fieldsMapKeysApart (scope.inside (SUnion name tag alts)) alt.fields values
       | None => True
-  | SOpenWords _, _ => True
+  | SOpenWords _ _, _ => True
   | SCount _ _, _ => True
   | _, _ => True
 

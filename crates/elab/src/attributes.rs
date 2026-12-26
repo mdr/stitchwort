@@ -489,6 +489,9 @@ pub(crate) enum FieldProblem {
     Library,
     /// A type the program declares, named alone: it can be marked.
     Unmarked,
+    /// The program's, without a mark, and its constructors, of which this is
+    /// the first, have no fields: marked, it is written as words.
+    UnmarkedWords(String),
     /// A type with an instance of the module's that isn't checked yet,
     /// since it needs the marked type's.
     Waits,
@@ -614,6 +617,10 @@ pub(crate) fn mark_field_error(
              give it an instance of `{interface}` by hand",
             mark.name
         )),
+        FieldProblem::UnmarkedWords(first) => out.with_note(format!(
+            "only marked types convert: {}",
+            mark_gives_words(mark, wanted, &first)
+        )),
         FieldProblem::Waits => out.with_note(format!(
             "`{wanted}`'s instance of `{interface}` is checked after `{ty}`'s, which it uses. Mark \
              `{wanted}` with `@[{}]` too, and the two are made together, or give `{ty}` its \
@@ -625,6 +632,16 @@ pub(crate) fn mark_field_error(
              field another type"
         )),
     }
+}
+
+/// What marking `ty` does, a type whose constructors, `first` and any others,
+/// have no fields.
+pub(crate) fn mark_gives_words(mark: &crate::marks::Mark, ty: &str, first: &str) -> String {
+    format!(
+        "mark `{ty}` with `@[{}]` where it is declared, and each value is the name of its \
+         constructor, `\"{first}\"`, or the word that `@[{} \"…\"]` before the constructor gives",
+        mark.name, mark.rename
+    )
 }
 
 /// The error for the attribute `chosen` on the field `field`, whose type

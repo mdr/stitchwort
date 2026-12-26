@@ -54,7 +54,7 @@ def Json.writtenBare (scope: Described.Scope): (shape: Described.Shape) → Bool
   | SNotNull _ => False
   | SAny => False
   | SRef name => Json.isObject (scope.resolve (SRef name))
-  | SOpenWords _ => True
+  | SOpenWords _ _ => True
   | SCount _ _ => True
   | _ => True
 
@@ -85,8 +85,8 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SCount _ _, DInt _ => True
   | SText, DText _ => True
   | SFormatted _, DText _ => True
-  | SWords _, DText _ => True
-  | SOpenWords _, DText _ => True
+  | SWords _ _, DText _ => True
+  | SOpenWords _ _, DText _ => True
   | SBool, DBool _ => True
   | SList item, DList items => Json.fitsItems scope (scope.resolve item) items
   | SOption _, DCase 0 [] => True
@@ -488,8 +488,8 @@ theorem Json.toFoundBare ∀ (scope: Described.Scope) (all: List Described.Field
       Json.toFoundRef scope all name ref (scope.resolve (SRef ref)) default json inner more finds byComputing bare read
     | SText, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SFormatted _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
-    | SWords _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
-    | SOpenWords _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
+    | SWords _ _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
+    | SOpenWords _ _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SBool, JBool _, None | Some _ => rewrite finds, <- Result.okInjective read
     | _, JNull | JBool _ | JNumber _ | JText _ | JList _ | JObject _, None | Some _ => cases then (rewrite finds, read)
 
@@ -523,8 +523,8 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
   match shape, data with
     | SText, DText _ => byComputing
     | SFormatted _, DText _ => byComputing
-    | SWords _, DText _ => byComputing
-    | SOpenWords _, DText _ => byComputing
+    | SWords _ _, DText _ => byComputing
+    | SOpenWords _ _, DText _ => byComputing
     | SBool, DBool _ => byComputing
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits

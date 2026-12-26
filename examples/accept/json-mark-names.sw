@@ -71,4 +71,4 @@ theorem Reason.faithful: Json.IsFaithful Reason := { whole = byComputing, fits =
 
 test "an OpenAPI document has the names as written" :=
   (Http.OpenApi.schema (Json.shapeOf Reason)).toText
-    == "{\"type\":\"string\",\"enum\":[\"completed\",\"not_planned\",\"Re-opened\"]}"
+    == "{\"type\":\"string\",\"title\":\"Reason\",\"enum\":[\"completed\",\"not_planned\",\"Re-opened\"]}"

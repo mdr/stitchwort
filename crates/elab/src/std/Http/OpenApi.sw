@@ -141,7 +141,7 @@ def Http.OpenApi.short: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
   | SRef name => name
-  | SOpenWords _ => ""
+  | SOpenWords _ _ => ""
   | SCount _ _ => ""
   | _ => ""
 
@@ -155,7 +155,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
-  | SOpenWords _ => []
+  | SOpenWords _ _ => []
   | SCount _ _ => []
   | _ => []
 
@@ -192,7 +192,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
     Http.OpenApi.Named.of within (SUnion name tag alts),
     ..Http.OpenApi.typesOfAlts [SUnion name tag alts, ..within] alts
   ]
-  | SOpenWords _ => []
+  | SOpenWords _ _ => []
   | SCount _ _ => []
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
@@ -247,6 +247,13 @@ def Http.OpenApi.Scope.entering (scope: Http.OpenApi.Scope) (shape: Described.Sh
   inside = [(Http.OpenApi.short shape, scope.nameOf shape), ..scope.inside]
 }
 
+--| The schema of a text that `list`, `enum` or `examples`, gives words for,
+--| with the name of the type whose constructors they are, if it has one,
+--| as its `title`.
+def Http.OpenApi.words (name: Option Text) (list: Text) (words: List Text): Json :=
+  let title := name.toList.map (name => ("title", JText name))
+  JObject ([("type", JText "string")] ++ title ++ [(list, JList (words.map JText))])
+
 --| The schema of the JSON a shape is written as, where the shape is used:
 --| a record or a union is a reference to its entry under `components`
 --| ([`Http.OpenApi.entries`]), by its name in `scope`. An option is its
@@ -263,9 +270,9 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
     JObject ([("type", JText "integer")] ++ named ++ [("description", JText "A whole number of ${unit}")])
   | SText => JObject [("type", JText "string")]
   | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
-  | SWords words => JObject [("type", JText "string"), ("enum", JList (words.map JText))]
+  | SWords name words => Http.OpenApi.words name "enum" words
   -- No `enum`, which would promise that no other word comes.
-  | SOpenWords words => JObject [("type", JText "string"), ("examples", JList (words.map JText))]
+  | SOpenWords name words => Http.OpenApi.words name "examples" words
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
@@ -356,7 +363,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
   | SOption item => Http.OpenApi.entries scope item
   | SNotNull item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
-  | SOpenWords _ => []
+  | SOpenWords _ _ => []
   | SCount _ _ => []
   | _ => []
 

@@ -334,14 +334,14 @@ theorem Json.faithfulKeyVia ∀ [a b: Type] [auto inner: Json.Key b] (to: a → 
 --| Whether a shape is one word: the form of a type marked `@[json]` whose
 --| constructors have no fields.
 def Json.isWord: (shape: Described.Shape) → Bool := matches
-  | SWords _
-  | SOpenWords _
+  | SWords _ _
+  | SOpenWords _ _
 
 --| Data that fits a word's shape is text.
 theorem Json.wordIsText ∀ (scope: Described.Scope) (shape: Described.Shape) (data: Described.Data)
     (words: Json.isWord shape) (fits: Json.fits scope shape data):
     data = DText data.word :=
-  match shape, data with | SWords _ | SOpenWords _, DText _ => byComputing
+  match shape, data with | SWords _ _ | SOpenWords _ _, DText _ => byComputing
 
 --| The key that `@[json]` gives a type of words ([`Json.Key.ofWords`]) is
 --| read back if the type is. `words` is `byComputing`. With `Currency`'s

@@ -171,8 +171,8 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SCount _ _, DInt number => Json.int number
   | SText, DText text => JText text
   | SFormatted _, DText text => JText text
-  | SWords _, DText text => JText text
-  | SOpenWords _, DText text => JText text
+  | SWords _ _, DText text => JText text
+  | SOpenWords _ _, DText text => JText text
   | SBool, DBool bool => JBool bool
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
@@ -333,8 +333,8 @@ def Json.expects: (shape: Described.Shape) → Text
   | SFormatted "date-time" => Json.momentForm
   | SFormatted "date" => Json.dayForm
   | SFormatted _ => "text"
-  | SWords words => Spelling.listed words
-  | SOpenWords _ => "text"
+  | SWords _ words => Spelling.listed words
+  | SOpenWords _ _ => "text"
   | SBool => "true or false"
   | SList _ => "a list"
   | SRef _ => "an object"
@@ -393,8 +393,8 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SCount unit _, json => Json.toCount unit json
   | SText, JText text => Ok (DText text)
   | SFormatted _, JText text => Ok (DText text)
-  | SWords _, JText text => Ok (DText text)
-  | SOpenWords _, JText text => Ok (DText text)
+  | SWords _ _, JText text => Ok (DText text)
+  | SOpenWords _ _, JText text => Ok (DText text)
   | SBool, JBool bool => Ok (DBool bool)
   | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
   | SOption _, JNull => Ok Json.noneData
@@ -564,7 +564,7 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SOption item => Json.refersTo name item
   | SNotNull item => Json.refersTo name item
   | SMap _ item => Json.refersTo name item
-  | SOpenWords _ => False
+  | SOpenWords _ _ => False
   | SCount _ _ => False
   | SRecord other fields => other != name && Json.refersToInFields name fields
   | SUnion other _ alts => other != name && Json.refersToInAlts name alts
@@ -587,8 +587,8 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
 --| The outline `text` of a shape, where something is written before or
 --| after it: in brackets if it begins with a name, or is a choice of words.
 def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
-  | SWords [_, _, .._] => "(${text})"
-  | SOpenWords [_, .._] => "(${text})"
+  | SWords _ [_, _, .._] => "(${text})"
+  | SOpenWords _ [_, .._] => "(${text})"
   | SNat (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SInt (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
@@ -611,8 +611,8 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SCount unit _ => "Int(${unit})"
   | SText => "Text"
   | SFormatted format => "Text(${format})"
-  | SWords words => words.map Json.quote |> .joinWith " | "
-  | SOpenWords words => words.map Json.quote ++ ["Text"] |> .joinWith " | "
+  | SWords _ words => words.map Json.quote |> .joinWith " | "
+  | SOpenWords _ words => words.map Json.quote ++ ["Text"] |> .joinWith " | "
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   -- In a list of one where it may itself be `null`, as it is written.

@@ -411,13 +411,15 @@ fn declared_words(text: &str) -> &'static [(&'static str, &'static str)] {
 /// What to write for the type `ty`, whose constructors `ctors` have no
 /// fields, to have its instance of `interface` from its words, which the
 /// library's `function` gives: the note of an error that it has none.
-/// `spelled` says that its words are already written, as `ty.spelling`.
+/// `spelled` says that its words are already written, as `ty.spelling`, and
+/// `marked` that a mark, which has been offered first, gives it words too.
 pub fn words(
     ty: &str,
     ctors: &[&str],
     interface: &str,
     function: &str,
     spelled: bool,
+    marked: bool,
 ) -> Option<String> {
     let interface = interface.strip_prefix("Std.").unwrap_or(interface);
     let (holder, method) = function.rsplit_once('.')?;
@@ -440,9 +442,19 @@ pub fn words(
     if ctors.len() > SHOWN {
         arms.push("| …".to_string());
     }
+    let why = if marked {
+        format!(
+            "for words that a column or a query parameter has too, write a `{holder}` instead \
+             (`import Std ({holder})`)"
+        )
+    } else {
+        format!(
+            "`{ty}`'s constructors have no fields, so each value can be written as one word, by \
+             a `{holder}` (`import Std ({holder})`)"
+        )
+    };
     Some(format!(
-        "`{ty}`'s constructors have no fields, so each value can be written as one word, by a \
-         `{holder}` (`import Std ({holder})`):\n  def {ty}.spelling: {holder} {ty} := \
+        "{why}:\n  def {ty}.spelling: {holder} {ty} := \
          {holder}.of (match {})\n  {instance}",
         arms.join(" ")
     ))
@@ -2165,7 +2177,8 @@ impl<'a> Gen<'a> {
                 Some(_) => "Std.Described.Shape.SOpenWords",
                 None => "Std.Described.Shape.SWords",
             };
-            return self.call(shape, vec![self.list(words)]);
+            let name = self.call("Std.Option.Some", vec![self.str(&self.name.text)]);
+            return self.call(shape, vec![name, self.list(words)]);
         }
         let alts = (0..self.ctors.len())
             .map(|c| Expr::Record {
