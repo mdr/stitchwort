@@ -1,5 +1,5 @@
 {
-  "next": 8630,
+  "next": 8631,
   "tickets": [
     {
       "id": 47,
@@ -87187,7 +87187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.\n\n26 Dec 13:05: not ready yet. The lane's head 278df6802b refused konst 1 (if ask() == 0 then ((ask => ask()) (pick None w.inner)) else 2), accepted today under a lucky name; being mended so that such a call at the end of a branch of an argument that is run runs, under every name (orchestrator agreed: it is what docs/syntax.md says). Of the nine traced places, the three definitions of Mixture.turn hash as batch-73's, the rest are proofs, and SchemaTests:295 is pure and not yet compared. 32 hashes move: reasons wanted before merging.",
+      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.\n\n26 Dec 13:05: not ready yet. The lane's head 278df6802b refused konst 1 (if ask() == 0 then ((ask => ask()) (pick None w.inner)) else 2), accepted today under a lucky name; being mended so that such a call at the end of a branch of an argument that is run runs, under every name (orchestrator agreed: it is what docs/syntax.md says). Of the nine traced places, the three definitions of Mixture.turn hash as batch-73's, the rest are proofs, and SchemaTests:295 is pure and not yet compared. 32 hashes move: reasons wanted before merging.\n\nOvermind: candidate lane/SW-8527 011d1c31f7; its wide checks are running. 695 risk files: none refused that was accepted. 376 names move, terms compared for 375: 349 only by reference, 17 a lambda's written type (Bool for CompIn Empty Bool), 9 also a let used once. Orchestrator's call: take it with the moves. The let case (SW-8611) is in it, with tests. Hover still to be looked at.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88535,7 +88535,7 @@
     {
       "id": 8608,
       "title": "The HTTP client's first lane, no network: Http.Client, a refusal that keeps its body, signedIn, pages, answeredBy",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88543,7 +88543,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.\n\nD4229 answered (Matt's words are on the endpoint's ticket); passed on to the lane: a call to an API that isn't ours is complete by itself.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.\n\nD4229 answered (Matt's words are on the endpoint's ticket); passed on to the lane: a call to an API that isn't ours is complete by itself.\n\nDone on lane/SW-8608 (1ac73beb03, 18c0d926bb, 95c5f72ea6), in batch-74, read by the orchestrator. Names are provisional: Client.call, callOrFail, callWhole, signedIn, pages, linkedPages, answeredBy, failing; Problem, Unanswered, Misread, Unfinished; Origin, Call. The five tasks take 85 lines with their tests, 131 in the paper. Not proved: that every call under signedIn carries the token (tests only). Small fault left for the network lane: describe can show an unquoted number from a body, and a 1xx counts as success. Model result: Opus, worked, 18 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88591,7 +88591,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind on batch-73 beside SW-8531, 26 Dec 2026. First see whether SW-8531's head cures it. Not D4240, which is only about a warning.",
+      "body": "Found by Overmind on batch-73 beside SW-8531, 26 Dec 2026. First see whether SW-8531's head cures it. Not D4240, which is only about a warning.\n\nMended on lane/SW-8527 (011d1c31f7), with tests, by Overmind's report.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88751,7 +88751,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.",
+      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88807,7 +88807,7 @@
     {
       "id": 8625,
       "title": "The HTTP client over the real network (http://)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88855,7 +88855,7 @@
     {
       "id": 8628,
       "title": "Http.Endpoint: one definition of an API call for the service and its caller, and each side usable alone",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88880,6 +88880,22 @@
       ],
       "epic": "microservice",
       "body": "D4228, Matt, 26 Dec 2026: 'D4228 yes' (yes, starting with the measurement). docs/proposals/http-client.md §7.2. 45 min for figures: program size, build time, licences and engine (C or not), macOS and Linux, a container. It stops there if they are bad; Matt sees them before anything is built in. Then 1 to 2 h to build, with a review.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8630,
+      "title": "let x := Some (E), used later as an Option Nat, is refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
