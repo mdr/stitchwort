@@ -65,7 +65,7 @@ type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 
 `@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field. A `PATCH`, whose fields may each be left out, `null` or a value, has types of its own: see [A change to some of the fields](14-a-service-with-a-database.md#a-change-to-some-of-the-fields).
 
-Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
+Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small). The mark is the same on an `Int`. A number that isn't a field has no mark, so there you name the codec: `Http.ok [codec := Json.digits] n` for a `Nat`, `Json.intDigits` for an `Int`.
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
@@ -240,6 +240,21 @@ test "the next page" :=
 
 A hole left out, or read as another type than its field's, doesn't compile, and neither do two fields that change places between the function and the holes. `.body .field` reads the body into a field, and `.with .field path` puts in what another path holds.
 
+**A parameter given several times.** `.query` reads one value: of `?stage=booked&stage=lost` it takes the first. For all of them write `.queryAll`, with the same holes. Its value is a list, in the order they were sent, and the empty list when there are none ([examples/parcels-csv.sw](examples/parcels-csv.sw)):
+
+<!-- snippet: parcels-csv.sw#stages -->
+```stitchwort
+--| The stages asked for; none is all of them.
+def Paths.export: Path (List Stage) := Path.from "parcels.csv" |> .queryAll (Hole.spelled "stage" Stage.spelling)
+
+def wanted (stages: List Stage): List Parcel := if stages.isEmpty then parcels else parcels.filter (.stage ∈ stages)
+
+test "a link repeats the parameter" :=
+  Paths.export.link [Booked, Lost] == "/parcels.csv?stage=booked&stage=lost" ∧ Paths.export.link [] == "/parcels.csv"
+```
+
+One that isn't a stage is a 400, whatever the others are. In a path that holds a record it is `.queryAll .stages (Hole.spelled "stage" Stage.spelling)`, and the field is a `List Stage`.
+
 The library answers what no route does: 404 for an address no route has, 405 (with an `allow` header, and the methods in `details`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
 
 These handlers only answer and refuse, and the `e` in `Http.Routes e` is left as it is: it can't be filled in with an ability (`Http.Routes {Log}` isn't something you can write). Handlers that perform an ability of their own are written as a function instead, and served with `Http.serveWith`: see "Handlers that do more" below.
@@ -284,6 +299,37 @@ test "links to a zone" :=
 ```
 
 `routes.answer request` runs one request through the routes, in memory. It always gives a response: a refusal becomes its status and body, and a handler that fails (`Fail`) becomes a 500 that doesn't say why. Run them with `stitchwort test quotes.sw`; nothing listens and nothing is mocked.
+
+### An answer that isn't JSON
+
+`Http.okText` takes a content type and a text, and sends the text as it is. `Csv.text` makes the text for a table: a list of rows, each a list of texts, with quotes round a cell where it needs them.
+
+<!-- snippet: parcels-csv.sw#csv -->
+```stitchwort
+def Parcel.row (parcel: Parcel): List Text :=
+  ["${parcel.id}", Stage.spelling.word parcel.stage, Csv.notFormula parcel.note]
+
+def routes: Http.Routes e := [
+  Route.on Get Paths.export (stages =>
+    Http.okText "text/csv; charset=utf-8" (Csv.text [["id", "stage", "note"], ..(wanted stages).map .row]))
+    |> .answers "text/csv; charset=utf-8"
+]
+```
+
+<!-- snippet: parcels-csv.sw#csv-test -->
+```stitchwort
+test "the parcels as CSV" :=
+  let answer := routes.answer (Http.Test.get "/parcels.csv?stage=booked&stage=delivered")
+  answer.body.toText
+    == Some
+        "id,stage,note\r\n1,delivered,\"left with \"\"Jo\"\", next door\"\r\n2,booked,\"'=HYPERLINK(\"\"http://a.example\"\")\"\r\n"
+```
+
+A spreadsheet runs a cell that begins with `=`, `+`, `-` or `@` as a formula, and a formula that a stranger wrote in a note can send the rest of the sheet to them. `Csv.text` can't know what a cell is, so it leaves it alone. `Csv.notFormula` puts a `'` in front of such a cell. Use it for text that others wrote, in a file that people will open, and not for numbers: `-5` would be `'-5`. [OWASP](https://owasp.org/www-community/attacks/CSV_Injection) says that no way is safe in every spreadsheet.
+
+`Csv.read` reads a file back into rows, or says which row isn't CSV.
+
+`.answers` is for the [description](#describing-the-service-to-other-tools) of the service: it says the content type there. It is your word, and nothing compares it with what the handler sends.
 
 ## Running it
 
@@ -368,6 +414,52 @@ The answers `curl` showed are held by tests too, byte for byte: the example file
 A request's body may be 1 MiB; a longer one is a 413. A service that takes bigger ones says so: `Http.serve (port := port ()) routes (settings := { limits = { body = 10 * 1048576 } })`. With a body over 1 MiB `curl` asks before it sends (`Expect: 100-continue`), as other clients may. The server answers that itself: `100 Continue`, or the 413 at once, with none of the body sent. No handler hears of it.
 
 The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second. What it refuses before any route is looked at, it says nothing of: a body too long, a request that isn't well formed or didn't arrive in time. To have those in the log, give `unread`: `Http.serve routes (unread := refused => IO.print refused.line)` prints `413 POST /quotes: the body is over 1048576 bytes`. It gets the status, the reason and, where the request's first line could be read, the method and the path (`refused.asked`), never the query or a header.
+
+## A line for each request
+
+For a log of every request, answer them in a function of your own ([examples/request-log.sw](examples/request-log.sw)):
+
+<!-- snippet: request-log.sw#logged -->
+```stitchwort
+--| Answers by the routes, and prints a line saying what was asked, how it
+--| ended and how long it took.
+def logged (request: Http.Request): {Clock, IO} Response :=
+  let start := Clock.elapsed ()
+  let outcome := Http.outcome routes.respond request
+  IO.print "${Clock.now ()} ${outcome.line request ((Clock.elapsed ()).since start)}"
+  outcome.response
+
+def main(): {IO, Fail, Partial} () :=
+  Clock.real (() => Http.serveWith logged (unread := refused => IO.print "${Clock.now ()} ${refused.line}"))
+```
+
+`Http.outcome` answers a request as the server would, and keeps what the client isn't told: `failure`, `refusal` and `code`. `outcome.line` puts it in a line, with the status, the method, the path and the time it took. `Http.serveWith` is the server for a service that is a function; the next section has more about it.
+
+```sh
+$ stitchwort run request-log.sw
+listening on 127.0.0.1:8080
+2026-12-26T09:41:54.942532Z 200 GET /zones/2 in 0 ms
+2026-12-26T09:41:54.968890Z 404 GET /zones/9 in 0 ms: no_such_zone
+2026-12-26T09:41:55.004868Z 500 GET /zones/3 in 0 ms: the rate table has no zone 3
+2026-12-26T09:41:55.030638Z 400: the path has an empty segment
+```
+
+The last is `unread`'s, for a request that never reached the service. The first was asked as `/zones/2?token=abc`: the query, the headers and the bodies are never in the line, nor is a refusal's message, which may quote them. The path is, so if a path of yours holds a secret, such as a link to reset a password, write the line yourself: `outcome` is a record.
+
+The time comes from `Clock.elapsed`, since the time of day can be set while a request runs. A test stops the clock and collects what is printed:
+
+<!-- snippet: request-log.sw#logged-test -->
+```stitchwort
+test "a line for each request, with why one was refused or failed" :=
+  let morning := Instant.ofSeconds 1798275600
+  let (lines, _) := IO.simulate [] (() =>
+    Clock.fixed morning (() =>
+      [Http.Test.get "/zones/2?token=s3cret", Http.Test.get "/zones/9", Http.Test.get "/zones/3"].map (request =>
+        (logged request).status.code)))
+  lines
+    == ["2026-12-26T09:00:00Z 200 GET /zones/2 in 0 ms", "2026-12-26T09:00:00Z 404 GET /zones/9 in 0 ms: no_such_zone",
+      "2026-12-26T09:00:00Z 500 GET /zones/3 in 0 ms: the rate table has no zone 3"]
+```
 
 ## Handlers that do more
 
@@ -514,7 +606,7 @@ test "the service, described for other tools" :=
 
 The document is a `Json`: `document.toText` writes it, to a file from a small program of its own, or from a route if you want the service to answer with it. Nothing serves it unless you say so, and a service that never calls the function doesn't load it.
 
-It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
+It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. A route for text can say its content type, with [`.answers`](#an-answer-that-isnt-json). `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
 
 Nor does it say which operations need a token, since only a handler knows. `Http.OpenApi.securedBy` adds that, and [chapter 14](14-a-service-with-a-database.md#saying-which-routes-need-a-token) shows it with a test that it is true.
 
@@ -691,14 +783,14 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.connect,
     net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,
     stop.asked
-  49 definitions run as the runtime's own code, not as written:
+  50 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Effect.bind,
     Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.modNat, Int.mul, Int.toText,
-    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
-    Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join, Text.splitList,
-    Text.take, Text.toList, Text.toNat, Text.trim, Text.utf8
+    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.modNat, Int.mul, Int.natAbs,
+    Int.toText, Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText,
+    Text.append, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
+    Text.splitList, Text.take, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 ```
 
@@ -709,7 +801,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 - There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
-- No logging built in: the server prints a line when it starts and one for each 500, `unread` hears of the requests no handler sees, and anything more is an ability of your own, as above.
+- No log unless you ask: the server prints a line when it starts and one for each 500. [A line for each request](#a-line-for-each-request) is a function of yours, as above.
 - A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
 - No accounts and no sessions. For a caller who signs in with a token there are two functions, and [chapter 14](14-a-service-with-a-database.md#signing-in) shows the rest.
 - No TLS: put it behind a proxy that has it.

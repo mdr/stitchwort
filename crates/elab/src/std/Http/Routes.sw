@@ -21,7 +21,7 @@ import Described.Written (Digits)
 --|   test "a zone" := Http.answer routes.respond (Http.Test.get "/zones/2") == Http.ok …
 --|
 --| A path is built with pipes: [`Http.Path.from`] starts one, and `.at`,
---| `.hole`, `.query` and `.body` extend it. Its type says what its holes
+--| `.hole`, `.query`, `.queryAll` and `.body` extend it. Its type says what its holes
 --| hold, in order: `Path Nat`, `Path (ParcelId, Nat)`. The handler takes
 --| exactly that, and `Paths.zone.link 2` prints `/zones/2` from the same
 --| value, so a link can't go stale.
@@ -399,6 +399,15 @@ def Http.Path.ofHole (hole: Http.Hole a): Http.Path a := {
   print = value request => { request | path = request.path ++ [hole.show value] }
 }
 
+--| The refusal of a query parameter whose value `text` isn't one of the
+--| hole's: 400, `bad_query`.
+def Http.Hole.badQuery (hole: Http.Hole a) (text: Text): Http.ApiError := {
+  status = Http.Status.badRequest,
+  code = "bad_query",
+  message = "${hole.name}: expected ${hole.expects}, got '${text}'",
+  details = JObject []
+}
+
 --| How a hole reads the query parameter of its name, once the address
 --| has ended.
 def Http.Hole.readsQuery (hole: Http.Hole a) (request: Http.Request):
@@ -410,13 +419,7 @@ def Http.Hole.readsQuery (hole: Http.Hole a) (request: Http.Request):
       | Some text =>
         match hole.readQuery text with
           | Some value => Fits (Some value, [])
-          | None =>
-            Refused {
-              status = Http.Status.badRequest,
-              code = "bad_query",
-              message = "${hole.name}: expected ${hole.expects}, got '${text}'",
-              details = JObject []
-            }
+          | None => Refused (hole.badQuery text)
 
 --| A query parameter that doesn't read is refused with 400.
 theorem Http.Hole.readsQueryRefusesBadly ∀ (hole: Http.Hole a) (request: Http.Request)
@@ -446,6 +449,51 @@ def Http.Path.ofQuery (hole: Http.Hole a): Http.Path (Option a) := {
     match value with
       | Some given => { request | query = request.query ++ [(hole.name, hole.show given)] }
       | None => request
+}
+
+--| Every one of these texts as the hole reads a query value, or the first
+--| it doesn't.
+def Http.Hole.readEach (hole: Http.Hole a): (texts: List Text) → Result (List a) Text
+  | [] => Ok []
+  | [text, ..rest] =>
+    match hole.readQuery text with
+      | None => Err text
+      | Some value => (hole.readEach rest).map (values => [value, ..values])
+
+--| How a hole reads every query parameter of its name, in the order they
+--| were sent, once the address has ended.
+def Http.Hole.readsQueries (hole: Http.Hole a) (request: Http.Request):
+    (segments: List Text) → Http.Fit (List a, List Text)
+  | [_, .._] => NoFit
+  | [] =>
+    match hole.readEach (request.query.filter (.fst == hole.name) |> .map (.snd)) with
+      | Ok values => Fits (values, [])
+      | Err text => Refused (hole.badQuery text)
+
+--| One of several query parameters that doesn't read is refused with 400.
+theorem Http.Hole.readsQueriesRefusesBadly ∀ (hole: Http.Hole a) (request: Http.Request)
+    (segments: List Text) (error: Http.ApiError)
+    (refused: hole.readsQueries request segments = Refused error):
+    error.status = Http.Status.badRequest :=
+  match segments, refused with
+    | [_, .._], refused => cases
+    | [], refused =>
+      match hole.readEach (request.query.filter (.fst == hole.name) |> .map (.snd)), refused with
+        | Ok _, refused => cases
+        | Err text, refused => rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused)
+
+--| A path of no segments that reads every query parameter `hole.name`:
+--| `?state=sent&state=draft` is a list of two, and none is the empty list.
+--| A listing writes its kind in brackets, and its shape is a list of the
+--| hole's. Like [`Http.Path.ofQuery`] it fits only where the address has
+--| ended.
+def Http.Path.ofQueries (hole: Http.Hole a): Http.Path (List a) := {
+  shape = [],
+  queryHoles = [{ name = hole.name, kind = "[${hole.kind}]", shape = Described.Shape.SList hole.shape }],
+  bodyKind = None,
+  read = hole.readsQueries,
+  refusesBadly = Http.Hole.readsQueriesRefusesBadly hole,
+  print = values request => { request | query = request.query ++ values.map (value => (hole.name, hole.show value)) }
 }
 
 --| What a listing calls a body of this shape: the type's name for a record
@@ -572,9 +620,19 @@ def Http.FixedPath.hole (path: Http.FixedPath) (hole: Http.Hole a): Http.Path a 
 
 --| A query parameter that may be absent, the path's first hole:
 --| `Path.from "parcels" |> .query Status.hole` is a `Path (Option Status)`.
---| One that is there and doesn't read is a 400, `bad_query`.
+--| One that is there and doesn't read is a 400, `bad_query`. Of one given
+--| more than once the first counts and the rest are ignored; to have them
+--| all, [`Http.FixedPath.queryAll`].
 def Http.FixedPath.query (path: Http.FixedPath) (hole: Http.Hole a): Http.Path (Option a) :=
   Http.Path.join path.path (Http.Path.ofQuery hole) (_ value => value) (value => ((), value))
+
+--| A query parameter that may be given any number of times, the path's
+--| first hole: `Path.from "invoices" |> .queryAll (Hole.spelled "state" State.spelling)`
+--| is a `Path (List State)`, `[Sent, Draft]` for `?state=sent&state=draft` and
+--| `[]` with no `state`. One that doesn't read is a 400, `bad_query`,
+--| whatever the others are.
+def Http.FixedPath.queryAll (path: Http.FixedPath) (hole: Http.Hole a): Http.Path (List a) :=
+  Http.Path.join path.path (Http.Path.ofQueries hole) (_ value => value) (value => ((), value))
 
 --| The request's JSON body as an `a`, the path's first hole:
 --| `Path.from "quotes" |> .body Ask` is a `Path Ask`. A body that doesn't
@@ -602,6 +660,11 @@ def Http.Path.hole (path: Http.Path a) (hole: Http.Hole b): Http.Path (a, b) :=
 --| a `Path (a, Option b)`.
 def Http.Path.query (path: Http.Path a) (hole: Http.Hole b): Http.Path (a, Option b) :=
   Http.Path.join path (Http.Path.ofQuery hole) (left right => (left, right)) (pair => pair)
+
+--| The path with a query parameter that may be given any number of times
+--| ([`Http.FixedPath.queryAll`]): a `Path a` becomes a `Path (a, List b)`.
+def Http.Path.queryAll (path: Http.Path a) (hole: Http.Hole b): Http.Path (a, List b) :=
+  Http.Path.join path (Http.Path.ofQueries hole) (left right => (left, right)) (pair => pair)
 
 --| The path with the request's JSON body as a `b`, last: a `Path a`
 --| becomes a `Path (a, b)`.
@@ -684,6 +747,8 @@ type Http.Route (e: Effect.Effects) = {
   shape: List Http.Segment,
   query: List Http.QueryHole,
   body: Option Described.Shape,
+  -- The content type of its 200, for a description of the service ([`Http.Route.answers`]).
+  contentType: Option Text := None,
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
@@ -712,6 +777,15 @@ def Http.Route.fixed (method: Http.Method)
     (path: Http.FixedPath) (handler: () → {Throw Http.ApiError, Fail | e} Http.Response):
     Http.Route e :=
   Http.Route.on method path.path handler
+
+--| The route, saying to a description of the service
+--| ([`Http.OpenApi.document`]) that what it answers with 200 is text of
+--| this content type:
+--| `Route.on Get Paths.export exported |> .answers "text/csv; charset=utf-8"`.
+--| For a route whose handler ends in [`Http.okText`]. It is the program's
+--| word: the answer's own header is what the handler gives it.
+def Http.Route.answers (route: Http.Route e) (contentType: Text): Http.Route e :=
+  { route | contentType = Some contentType }
 
 --| The route's address as a listing writes it: `/parcels/{id: ParcelId}`.
 def Http.Route.address (route: Http.Route e): Text := "/" ++ (route.shape.map Http.Segment.shown |> Text.join '/')
@@ -950,6 +1024,15 @@ theorem Http.Hole.asReadShow ∀ (hole: Http.Hole a) (kind: Text) (wrap: a → b
   calc (hole.read (hole.show (unwrap value))).map wrap
     _ = (Some (unwrap value)).map wrap := Eq.cong (read => Option.map read wrap) under
     _ = Some value := Eq.cong Some undone
+
+--| Of a list of values, each of which the hole reads back from what it
+--| shows, all are read back, in order.
+theorem Http.Hole.readEachShown ∀ (hole: Http.Hole a)
+    (each: ∀ (value: a) => hole.readQuery (hole.show value) = Some value) (values: List a):
+    hole.readEach (values.map hole.show) = Ok values :=
+  match values with
+    | [] => byComputing
+    | [value, ..rest] => rewrite each value, Http.Hole.readEachShown hole each rest
 
 --| [`Http.Hole.asReadShow`] for a query parameter.
 theorem Http.Hole.asQueryReadShow ∀ (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b → a) (value: b)
@@ -1313,6 +1396,47 @@ test "Hole.spelled: a query of one of the words, and a 400 that lists them" :=
       == ["\"delivered\"", "\"all\"",
         "{\"code\":\"bad_query\",\"message\":\"stage: expected \\\"booked\\\" or \\\"delivered\\\", got 'Booked'\"}"]
     ∧ Http.Tests.stagedRoutes.describe == ["GET /parcels ?stage: booked|delivered"]
+
+def Http.Tests.Paths.stages: Http.Path (List Http.Tests.Stage, Option Nat) :=
+  Http.Path.from "parcels"
+    |> .queryAll (Http.Hole.spelled "stage" Http.Tests.Stage.spelling)
+    |> .query (Http.Hole.nat "limit")
+
+def Http.Tests.stagesRoutes: Http.Routes e := [
+  Http.Route.on Get Http.Tests.Paths.stages ((stages, limit) =>
+    Http.ok "${(stages.map Http.Tests.Stage.name).joinWith ", "}; ${limit}")
+]
+
+test "Path.queryAll: a parameter given several times, once, and not at all" :=
+  let told := (request: Http.Request) => Http.Tests.bodyText (Http.Tests.stagesRoutes.answer request)
+  [
+        Http.Test.get "/parcels?stage=delivered&limit=5&stage=booked",
+        Http.Test.get "/parcels?stage=booked",
+        Http.Test.get "/parcels",
+        Http.Test.get "/parcels?stage=booked&stage=lost"
+      ].map told
+    == ["\"delivered, booked; Some 5\"", "\"booked; None\"", "\"; None\"",
+      "{\"code\":\"bad_query\",\"message\":\"stage: expected \\\"booked\\\" or \\\"delivered\\\", got 'lost'\"}"]
+    ∧ Http.Tests.stagesRoutes.describe == ["GET /parcels ?stage: [booked|delivered] ?limit: Nat"]
+
+test "Path.queryAll: a link repeats the parameter, and reads back" :=
+  let asks: List (List Http.Tests.Stage, Option Nat) := [
+    ([Http.Tests.Stage.Delivered, Http.Tests.Stage.Booked], Some 5),
+    ([Http.Tests.Stage.Booked, Http.Tests.Stage.Booked], None),
+    ([], None)
+  ]
+  asks.map Http.Tests.Paths.stages.link
+    == ["/parcels?stage=delivered&stage=booked&limit=5", "/parcels?stage=booked&stage=booked", "/parcels"]
+    ∧ asks.all (ask => Http.Tests.Paths.stages.parse (Http.Tests.Paths.stages.link ask) == Some ask)
+
+test "Path.query: of a parameter given twice the first counts, and one the path doesn't name is ignored" :=
+  [
+    Http.Test.get "/parcels?stage=booked&stage=delivered",
+    Http.Test.get "/parcels?stage=booked&stage=lost",
+    Http.Test.get "/parcels?stage=booked&colour=red"
+  ].map
+    (request => Http.Tests.bodyText (Http.Tests.stagedRoutes.answer request))
+    == List.replicate 3 "\"booked\""
 
 test "Hole.wordFaults: a word that is no segment" :=
   Http.Hole.wordFaults (Spelling.of (flag => if flag then ".." else "off"))

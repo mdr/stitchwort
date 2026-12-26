@@ -31,8 +31,8 @@ import Http.Fit (Fits, Refused)
 --|     Paths.list.link ask == "/teams/3/contacts?limit=5" ∧ Paths.list.parse "/teams/3/contacts?limit=5" == Some ask
 --|
 --| [`Http.Path.of`] starts one on the function that makes the record, which
---| takes the fields in the order the holes come. `.at`, `.hole`, `.query`
---| and `.body` are a path's own ([`Http.Path.hole`]), with the hole's
+--| takes the fields in the order the holes come. `.at`, `.hole`, `.query`,
+--| `.queryAll` and `.body` are a path's own ([`Http.Path.hole`]), with the hole's
 --| field before the hole, `.with` puts what a path made elsewhere holds
 --| into a field, and `.path` ends it. What comes out is a [`Http.Path`] of
 --| the record like any other: a route's handler takes the record, a link is
@@ -132,6 +132,14 @@ def Http.RecordPath.query (record: Http.RecordPath row (Option a → f)) (of: Fi
     Http.RecordPath row f :=
   record.with of (Http.Path.ofQuery hole)
 
+--| A query parameter that may be given any number of times, read by `hole`
+--| into the field `of`, a `List`: `|> .queryAll .states (Hole.spelled "state" State.spelling)`.
+--| With none the list is empty; one that doesn't read is a 400,
+--| `bad_query`.
+def Http.RecordPath.queryAll (record: Http.RecordPath row (List a → f)) (of: FieldOf row (List a)) (hole: Http.Hole a):
+    Http.RecordPath row f :=
+  record.with of (Http.Path.ofQueries hole)
+
 --| The request's JSON body, read into the field `of` as that field's type,
 --| last: `|> .body .contact`. A body that doesn't read is a 400,
 --| `bad_body`.
@@ -227,6 +235,20 @@ test "RecordPath: the handler takes the record, and what doesn't read is refused
       (404, Http.Tests.refusal "no_such_route" "nothing here"),
       (400, Http.Tests.refusal "bad_query" "limit: expected a whole number, got 'few'")
     ]
+type Http.Tests.Search = { stages: List Http.Tests.Stage, limit: Option Nat }
+
+test "RecordPath: a field may hold every value of a parameter given several times" :=
+  let path: Http.Path Http.Tests.Search :=
+    Http.Path.of (stages limit => { stages, limit })
+      |> .at "parcels"
+      |> .queryAll .stages Http.Tests.stage
+      |> .query .limit (Http.Hole.nat "limit")
+      |> .path
+  let both: Http.Tests.Search := { stages = [Http.Tests.Stage.Booked, Http.Tests.Stage.Delivered], limit = Some 5 }
+  path.link both == "/parcels?status=booked&status=delivered&limit=5"
+    ∧ path.parse (path.link both) == Some both
+    ∧ path.parse "/parcels" == Some { stages = [], limit = None }
+    ∧ path.parse "/parcels?status=booked&status=lost" == None
 test "RecordPath: a field may hold what another path does, and the body" :=
   let booking: Http.Tests.Booking := { team = 3, notify = Some True, ask = { postcode = "EH1 1AA", grams = 1200 } }
   let answer := Http.Tests.recordRoutes.answer (Http.Test.to Post Http.Tests.Paths.booking booking)

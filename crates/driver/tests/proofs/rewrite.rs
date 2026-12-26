@@ -288,3 +288,13 @@ fn a_large_part_of_the_goal_is_typed_by_its_head() {
         (vec![], vec![])
     );
 }
+
+/// A goal about a list sorted as a request asks holds every order it may
+/// ask for, once for each field of `Sql.Ordered` that is read. The `match`
+/// here takes 341,000 steps; with one more field read for the statement it
+/// took 426,000, and a service's larger proof was refused (SW-8578).
+#[test]
+fn a_list_sorted_as_asked_stays_small_enough_to_match_on() {
+    let example = include_str!("../../../../examples/accept/sql-sorted-as-asked.sw");
+    assert_eq!(codes(Some(380_000), example), Vec::<&str>::new());
+}

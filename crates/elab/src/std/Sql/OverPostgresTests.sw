@@ -1,4 +1,4 @@
-import Sql.Kind (IntegerKind)
+import Sql.Kind (IntegerKind, TextKind)
 import Sql.Answer (Cells)
 import Postgres.Verdict (Conflict, Clash, Stays)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed, CheckFails)
@@ -1116,6 +1116,82 @@ test "Sql.overPostgres: a table's difference can be accepted, and is the first n
       [Sql.Tests.books.described, Sql.Tests.loans.described]
       [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ [Postgres.Tests.goodbye]]
   (notes.take 2, said, left) == (["accepted: ${Sql.Tests.dueUnread}", "accepted: ${absent "books"}"], "started", [])
+
+type Sql.Tests.Sort = | Cat | Dog
+
+def Sql.Tests.Sort.spelling: Spelling Sql.Tests.Sort :=
+  Spelling.of (match
+    | Sql.Tests.Sort.Cat => "cat"
+    | Sql.Tests.Sort.Dog => "dog")
+
+instance Sql.Tests.Sort.plain: Sql.Plain Sql.Tests.Sort := Sql.Tests.Sort.spelling.plain
+
+instance Sql.Tests.Sort.stored: Sql.Stored Sql.Tests.Sort := Sql.Tests.Sort.spelling.stored
+
+@[sql]
+type Sql.Tests.Pet = { id: Nat, name: Sql.Tests.Sort }
+
+type Sql.Tests.Home = { pets: List Sql.Tests.Pet }
+
+def Sql.Tests.pets: Sql.Table Sql.Tests.Home Sql.Tests.Pet := Sql.table .pets (key := .id)
+
+test "Sql.overPostgres: a check that lists the words of a column's type is in no note at the start, and any other is" :=
+  let sorts := "CHECK ((name = ANY (ARRAY['cat'::text, 'dog'::text])))"
+  let counted := "CHECK ((id > 0))"
+  let schema: Sql.Schema := {
+    tables = [
+      {
+        name = "pets",
+        columns = [
+          { name = "id", kind = IntegerKind, nullable = False },
+          { name = "name", kind = TextKind, nullable = False }
+        ],
+        key = ["id"],
+        unique = [],
+        references = [],
+        checks = [sorts, counted]
+      }
+    ]
+  }
+  let looked := [
+    [["pets", "r"]],
+    [["pets", "id", "20", "bigint", "true"], ["pets", "name", "25", "text", "true"]],
+    [
+      ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"],
+      ["pets", "pets_name_check", "c", "name", "", "", " ", " ", "false", sorts],
+      ["pets", "pets_id_check", "c", "id", "", "", " ", " ", "false", counted]
+    ],
+    ..(Sql.Verify.Tests.asMade "false").drop 3
+  ]
+  let script := [
+    Postgres.Tests.hello,
+    Sql.Tests.set "serializable" "UTC" "ISO, MDY",
+    Sql.Verify.Tests.write Sql.Verify.Tests.asked looked,
+    Sql.Tests.limits "5s" "f",
+    Postgres.Tests.goodbye
+  ]
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [script] (() =>
+        State.run ([]: List Text) (() =>
+          match Fail.toResult (() =>
+            Sql.overPostgres Postgres.Tests.desk schema
+              (tables := [Sql.Tests.pets.described])
+              [db := ()]
+              (notes := State.put)
+              (() => "started")) with
+            | Ok said => said
+            | Err why => "failed: ${why}"))))
+    == (
+      (
+        [
+          "no table of the program's declares these checks with `.withCheck`, so a write that breaks one fails (a 500) and saves nothing: pets ${counted}",
+          "the schema names no migrations: whether all have run was not checked"
+        ],
+        "started"
+      ),
+      []
+    )
 
 test "Sql.overPostgres: a connection that is not serializable is refused and closed" :=
   Sql.Tests.starting { tables = [] } [] [Sql.Tests.set "read committed" "UTC" "ISO, MDY", Postgres.Tests.goodbye]

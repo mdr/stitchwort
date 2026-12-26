@@ -127,6 +127,18 @@ def returnsFailing (n: Nat): {Fail} (Nat → {Fail} Nat) := x => Fail.fail "no"
 -- Not: this one fails before it returns the function, too.
 def failsFirst (n: Nat): {Fail} (Nat → {Fail} Nat) := if n == 0 then Fail.fail "zero" else x => Fail.fail "no"
 
+-- Not: a function that only runs what it is given, whose row is wider so that
+-- a law's two sides have the same one (`Effect.passesInto`).
+def withLog (c: () → {Fail} Nat) (): {Fail, Log} Nat := c ()
+
+def stepWithLog (step: Nat → Nat → {Fail} Nat) (state n: Nat): {Fail, Log} Nat := step state n
+
+-- Fires on `Log`: this one does something of its own to what it runs.
+def nextWithLog (c: () → {Fail} Nat) (): {Fail, Log} Nat := c () + 1
+
+-- Fires: what it is given performs nothing, so there is no row to widen.
+def runsPure (f: Nat → Nat) (n: Nat): {Fail} Nat := f n
+
 -- Not: `main`'s row is the runner's, so the lint leaves it alone.
 def main(): {Fail, IO} () := IO.print "unused-ability"
 

@@ -1559,6 +1559,34 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
     );
 }
 
+/// A handler that reads and then writes, in a namespace that doesn't run it,
+/// is reported where another namespace runs it with no transaction round it,
+/// by its own name, and nowhere if each that runs it has one (SW-8559).
+#[test]
+fn a_split_transaction_in_a_handler_is_its_callers_to_answer_for() {
+    let root = project("accept/lint-split-callers");
+    let mut session = Session::with_test_library();
+    let files = DiskFiles { root };
+    if let Err(errors) = session.load_project(&files, "lint-split-callers", &Target::Everything) {
+        panic!("{errors:#?}");
+    }
+    let mut found: Vec<&str> = (lints(&session).iter())
+        .filter(|d| d.code == "L-SPLIT-TRANSACTION")
+        .map(|d| d.message.split_once(", which").map_or(&*d.message, |m| m.0))
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "`Desk.wrongHelper` runs `Rooms.helper`",
+            "`Desk.wrongTwice` runs `Rooms.booked`",
+            "`Desk.wrong` runs `Rooms.booked`",
+        ],
+        "{:#?}",
+        lints(&session)
+    );
+}
+
 /// A file whose only syntax error is an `import` that didn't parse gets no
 /// import lints, as a file with a failed declaration gets none (SW-7190).
 #[test]

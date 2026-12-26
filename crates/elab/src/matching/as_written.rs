@@ -95,6 +95,7 @@ use stitchwort_core::{Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use super::{Generalise, Scrut, Skip, free_levels, is_var, same};
+use crate::check::written_first;
 use crate::check::{Ctx, Result};
 use crate::hidden_copies::{self, Sought};
 use crate::kernel;
@@ -363,9 +364,32 @@ pub(super) fn unconfirmed(
             outcome = now;
         }
     }
+    // The search as written ran out: perhaps on a call that steps at once,
+    // which it computes, so again with those as written too. After the other
+    // reading, which finds more.
+    if matches!(outcome, Outcome::Failed) && written_match {
+        let tried = written_first(|| {
+            attempt(cx, |cx| {
+                search(cx, exprs, None, goal, base, skip, Reading::Folded)
+            })
+        })?;
+        match tried {
+            Some(Ok(mut written)) => {
+                if complete(cx, exprs, &written, base)? {
+                    written.outcome = Outcome::Complete;
+                }
+                return Ok(Some(written));
+            }
+            Some(Err(now)) => outcome = now,
+            None => {}
+        }
+    }
     if matches!(outcome, Outcome::Nothing)
         && written_match
-        && let Some(mut written) = attempt(cx, |cx| unrefined(cx, exprs, goal))?
+        && let Some(mut written) = match attempt(cx, |cx| unrefined(cx, exprs, goal))? {
+            None => written_first(|| attempt(cx, |cx| unrefined(cx, exprs, goal)))?,
+            found => found,
+        }
     {
         if complete(cx, exprs, &written, base)? {
             written.outcome = Outcome::Absent;
@@ -374,6 +398,32 @@ pub(super) fn unconfirmed(
     }
     report(outcome, span);
     Ok(None)
+}
+
+/// The generalisation for a split `cases` makes in a case too large to read
+/// back unfolded: of what the goal and the hypotheses compute to but for the
+/// calls that can't hold the scrutinee ([`Reading::Computed`]), so that no
+/// copy is missed. `None` where the scrutinee isn't there, or what is there
+/// has more than `most` nodes.
+pub(super) fn computed(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    goal: &Value,
+    base: usize,
+    skip: Option<Skip>,
+    most: u64,
+) -> Result<Option<Written>> {
+    let found = attempt(cx, |cx| {
+        search(cx, exprs, None, goal, base, skip, Reading::Computed)
+    })?;
+    let Some(Ok(mut written)) = found else {
+        return Ok(None);
+    };
+    let nodes = (written.copied.iter())
+        .map(|(_, ty)| crate::search::size(ty))
+        .fold(crate::search::size(&written.goal), usize::saturating_add);
+    written.outcome = Outcome::Complete;
+    Ok((nodes as u64 <= most).then_some(written))
 }
 
 /// `f`, within [`search_budget`] and undone, as [`hidden_copies::tried`].

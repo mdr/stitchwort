@@ -314,6 +314,24 @@ def Http.ok [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond
 --| 201, with `value` as JSON.
 def Http.created [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond Http.Status.created value
 
+--| A response with this status and `text` as its body, in UTF-8, marked with
+--| this content type: `Http.Response.ofText Status.ok "text/plain; charset=utf-8" "up"`.
+--| A content type that isn't fine for a header doesn't compile
+--| ([`Http.Header.fine`]). Say `charset=utf-8` in it, or a client may guess
+--| another. In `text/html`, text from outside must have been escaped.
+def Http.Response.ofText (status: Http.Status) (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (text: Text):
+    Http.Response :=
+  { status, headers = { entries = [Http.Header.of "content-type" contentType] }, body = text.utf8 }
+
+--| 200, with `text` as it is, not as JSON:
+--| `Http.okText "text/csv; charset=utf-8" (Csv.text rows)`
+--| ([`Http.Response.ofText`]).
+def Http.okText (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (text: Text):
+    Http.Response :=
+  Http.Response.ofText Http.Status.ok contentType text
+
 --| 204, with no body.
 def Http.noContent: Http.Response := Http.Response.empty Http.Status.noContent
 
@@ -460,11 +478,14 @@ def Http.Response.failed: Http.Response := Http.ApiError.toResponse {
 --| A request's answer, and what whoever runs the service is told of it:
 --| `failure` is the reason if it was a failure nobody meant, and `refusal`
 --| is of a thrown refusal with a status of 500 or more
---| ([`Http.ApiError.logged`]). Neither is in `response`.
+--| ([`Http.ApiError.logged`]). Neither is in `response`. `code` is a thrown
+--| refusal's code, whatever its status. [`Http.Outcome.line`] is all of it
+--| in one line for a log.
 type Http.Outcome = {
   response: Http.Response,
   failure: Option Text,
-  refusal: Option Text := None
+  refusal: Option Text := None,
+  code: Option Text := None
 }
 
 --| One request to its outcome. What `respond` returns is the response; a
@@ -477,8 +498,9 @@ type Http.Outcome = {
 def Http.outcome (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request):
     {e} Http.Outcome :=
   Fail.recover (why => { response = Http.Response.failed, failure = Some why }) (() =>
-    Throw.recover (error => { response = error.toResponse, failure = None, refusal = error.logged }) (() =>
-      { response = respond request, failure = None }))
+    Throw.recover
+      (error => { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code })
+      (() => { response = respond request, failure = None }))
 
 --| One request to its answer: [`Http.outcome`]'s response. What a test
 --| calls, `Http.answer routes (Http.Test.get "/zones/2")`.
@@ -632,9 +654,22 @@ def Http.Test.put [auto codec: Json.Codec a] (target: Text)
     Http.Request :=
   Http.Test.request Put target (Json.encodeText value).utf8
 
+--| A PUT to `target` with this text as its body, for a body that isn't what
+--| the service expects.
+def Http.Test.putText (target: Text) [auto served: Http.Target.served target = True] (body: Text): Http.Request :=
+  Http.Test.request Put target body.utf8
+
 --| A DELETE of `target`: `Http.Test.delete "/loans/1"`.
 def Http.Test.delete (target: Text) [auto served: Http.Target.served target = True]: Http.Request :=
   Http.Test.request Http.Method.Delete target Bytes.empty
+
+--| The request with one more header, whose value may be made when the test
+--| runs: `Http.Test.withHeader ask "authorization" "Bearer ${token}"`. It
+--| fails when the two can't be a header ([`Http.Header.parse`]). For a value
+--| written out there is [`Http.Request.withHeader`].
+def Http.Test.withHeader (request: Http.Request) (name value: Text): {Fail} Http.Request :=
+  let header := (Http.Header.parse name value).orFail "no request can carry this as a header: ${name}: ${value}"
+  { request | headers = request.headers.with header }
 
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
@@ -654,7 +689,7 @@ theorem Http.outcomeReturned ∀ (response: Http.Response) (request: Http.Reques
 --| of 500 or more is told to the log.
 theorem Http.outcomeThrown ∀ (error: Http.ApiError) (request: Http.Request):
     Http.outcome (_ => Throw.throw error) request
-      = { response = error.toResponse, failure = None, refusal = error.logged } :=
+      = { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code } :=
   byComputing
 
 --| A failure is answered with the fixed 500, whatever its message, and the
@@ -671,7 +706,8 @@ theorem Http.outcomeCases ∀ (respond: Http.Request → {Throw Http.ApiError, F
     Http.outcome respond request
       = (match Fail.toResult (() => Throw.toResult (() => respond request)) with
         | Ok (Ok response) => { response, failure = None }
-        | Ok (Err error) => { response = error.toResponse, failure = None, refusal = error.logged }
+        | Ok (Err error) =>
+          { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code }
         | Err why => { response = Http.Response.failed, failure = Some why }) :=
   match reify (() => respond request) with
     | return response => byComputing
@@ -742,6 +778,10 @@ test "Http: ok is 200, JSON, and marked so" :=
   let response := Http.ok ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask)
   (response.status.code, response.headers.get "Content-Type", Http.Tests.bodyText response)
     == (200, Some "application/json", "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
+test "Http: text that isn't JSON is sent as it is, with its content type" :=
+  let response := Http.okText "text/csv; charset=utf-8" "name\r\nZoë\r\n"
+  (response.status.code, response.headers.getAll "content-type", Http.Tests.bodyText response)
+    == (200, ["text/csv; charset=utf-8"], "name\r\nZoë\r\n")
 test "Http: withHeader adds after the others" :=
   ((Http.noContent.withHeader "cache-control" "no-store").withHeader "x-a" "1").headers.entries.map (.name)
     == ["cache-control", "x-a"]
@@ -787,6 +827,14 @@ test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
     == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\"}",
       "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\"}",
       "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\"}"]
+test "Http: a body that is no JSON by PUT, and a header made when the test runs" :=
+  let ask := Http.Test.putText "/quotes/7" "{\"postcode\":"
+  let token := "abc" ++ "123"
+  let signed := Http.Test.withHeader ask "Authorization" "Bearer ${token}"
+  let broken := Fail.toResult (() => Http.Test.withHeader ask "x-user" "ada\nx-role: admin")
+  (ask.method, ask.path, ask.body.toText) == (Put, ["quotes", "7"], Some "{\"postcode\":")
+    ∧ signed.headers.get "authorization" == Some "Bearer abc123"
+    ∧ broken.isErr
 test "Http: a refusal of 500 or more is told to the log with its reason, which isn't sent; a caller's own isn't" :=
   let thrown := (error: Http.ApiError) => Http.outcome (_ => Throw.throw error) (Http.Test.get "/")
   let busy := thrown (Http.busy "tried 3 times")

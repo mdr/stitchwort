@@ -1453,6 +1453,21 @@ tasks:
     cmds:
       - 'STITCHWORT_JOBS="${STITCHWORT_JOBS:-2}" {{.SW}} check {{.CLI_ARGS}}'
 
+  # --------------------------------------------------- the trials' apps
+
+  check:trials:
+    desc: 'Check and test every app a trial left under docs/reviews, one at a time (task check:trials, or -- sixth library-loans for those); a line for each, with its time'
+    summary: |
+      The services that newcomers wrote in the trials are the nearest thing
+      to other people's programs: one that stops checking is what an upgrade
+      would cost its author. Every project under docs/reviews is found by
+      its stitchwort.yaml, so a new trial's app needs no listing; the folders
+      named -probes are left out. The apps share one check cache
+      (.stitchwort/trials). Needs target/release/stitchwort (task build), or
+      COMPILER=PATH, whose library STITCHWORT_STD_DIR can name.
+    cmds:
+      - COMPILER='{{.COMPILER | default .SW}}' dev/check-trials {{.CLI_ARGS}}
+
   # ------------------------------------------------------- Advent of Code
 
   aoc:check:

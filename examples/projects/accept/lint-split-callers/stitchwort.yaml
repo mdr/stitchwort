@@ -1,0 +1,4 @@
+# Handlers that read and then write, in a namespace of their own, run by
+# others: `L-SPLIT-TRANSACTION` comes where one is run with no transaction
+# round it, not at the handler (the `lints` driver test reads what is said).
+sources: [src]

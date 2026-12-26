@@ -305,7 +305,7 @@ theorem cancelSound ∀ (theatre after: Theatre) (id: Nat)
       theatre
       after
       done
-  let orders := Sql.Table.deleteKeyed .id (Sql.is id) second
+  let orders := Sql.Table.deleteKeyed second
   let isMiddle := (Tickets.table.delete .order (Sql.is id)).savedIs theatre middle first
   let isAfter := (Orders.table.delete .id (Sql.is id)).savedIs middle after second
   rewrite isAfter, isMiddle at orders then

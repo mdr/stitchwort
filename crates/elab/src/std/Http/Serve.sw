@@ -217,6 +217,44 @@ def Http.Serve.address: (reach: Net.Interface) → Text
 def Http.Serve.requestLine (request: Http.Request): Text :=
   ({ method = request.method, path = request.path }: Http.Asked).line
 
+--| A line for a log about a request that was answered: the status, the
+--| method and the path, how long it took, and of a refusal its code or of a
+--| failure its reason:
+--|
+--| ```
+--| 200 GET /zones/2 in 3 ms
+--| 422 POST /quotes in 1 ms: weight_refused
+--| 500 GET /zones/3 in 12 ms: the rate table is empty
+--| ```
+--|
+--| The server prints a line for a 500 only. For one each, a service
+--| written as a function runs its handlers in [`Http.outcome`] and prints
+--| this:
+--|
+--| ```
+--| import Std (Clock)
+--|
+--| -- … the program's own `routes`
+--|
+--| def logged (request: Http.Request): {Clock, IO} Http.Response :=
+--|   let start := Clock.elapsed ()
+--|   let outcome := Http.outcome routes.respond request
+--|   IO.print "${Clock.now ()} ${outcome.line request ((Clock.elapsed ()).since start)}"
+--|   outcome.response
+--|
+--| def main(): {IO, Fail, Partial} () := Clock.real (() => Http.serveWith logged)
+--| ```
+--|
+--| The query, the headers and the bodies, where tokens and people's data
+--| travel, are left out, and so is a refusal's message, which may quote
+--| them. The path is there, percent-encoded: a service with a secret in a
+--| path writes a line of its own. A failure's message is the program's or
+--| the library's own text, as in the server's line.
+def Http.Outcome.line (outcome: Http.Outcome) (request: Http.Request) (took: Duration): Text :=
+  let why := outcome.failure.orElse outcome.refusal |> .orElse outcome.code
+  let ending := (why.map (why => ": ${why}")).getOr ""
+  "${outcome.response.status.code} ${Http.Serve.requestLine request} in ${took.toMillis} ms${ending}".showingDirection
+
 --| Receives and drops what the caller still sends, until it hangs up or
 --| is gone, the time by `host.elapsed` reaches `deadline` (in microseconds),
 --| or `left` bytes have come.
@@ -788,6 +826,19 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
       False,
       [False, False]
     )
+test "Http.Outcome.line: the status, the request without its query, the time, and why" :=
+  let line := (respond: Http.Request → {Throw Http.ApiError, Fail} Http.Response) =>
+    let request := (Http.Test.get "/users/a%20b?token=s3cret").withHeader "authorization" "Bearer s3cret"
+    (Http.outcome respond request).line request (Duration.ofMicros 12900)
+  [
+    line (_ => Http.ok "hi"),
+    line (_ => Http.refuse Http.Status.notFound "no_such_user" "no user s3cret"),
+    line (_ => Throw.throw (Http.busy "tried 3 times")),
+    line (_ => Fail.fail "the rate\u{202e} table is empty")
+  ]
+    == ["200 GET /users/a%20b in 12 ms", "404 GET /users/a%20b in 12 ms: no_such_user",
+      "503 GET /users/a%20b in 12 ms: busy: tried 3 times",
+      "500 GET /users/a%20b in 12 ms: the rate\\u{202e} table is empty"]
 test "Http.serve: a direction mark in the name of the request in hand is written out for the host" :=
   (Http.Serve.doing "GET /users/ada\u{202e}nimda \u{200f}").asText == Some "GET /users/ada\\u{202e}nimda \\u{200f}"
     ∧ (Http.Serve.doing "GET /zones/{id: Nat}").asText == Some "GET /zones/{id: Nat}"

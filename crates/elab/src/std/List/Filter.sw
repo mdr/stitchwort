@@ -945,6 +945,22 @@ theorem List.lastSome ∀ (first: a) (rest: List a): ∃ (last: a) => List.last 
     | [] => (first, byComputing)
     | [next, ..more] => List.lastSome next more
 
+--| A list with a last element is some elements and then it.
+theorem List.endsInLast ∀ (xs: List a) (last: a) (is: xs.last = Some last): ∃ (front: List a) => xs = front ++ [last] :=
+  match xs with
+    | [x] => Witness [] (rewrite Option.someInjective is)
+    | [x, y, ..rest] =>
+      match List.endsInLast [y, ..rest] last is with
+        | Witness front same => Witness [x, ..front] (rewrite same)
+
+--| Only of an empty list have the first few, one or more, no last element.
+theorem List.takeNoLast ∀ (xs: List a) (size: Nat) (some: 0 < size) (none: (xs.take size).last = None): xs = [] :=
+  match xs, size with
+    | [], _ => byComputing
+    | [x, ..rest], Succ size =>
+      match List.lastSome x (rest.take size) with
+        | Witness last is => rewrite is at none then cases
+
 theorem List.lastSnoc ∀ (x: a) (xs: List a): List.last (List.append xs [x]) = Some x := match xs with
   | [] | [_] => byComputing
   | [y, z, ..zs] => List.lastSnoc x [z, ..zs]

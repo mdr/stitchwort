@@ -2279,14 +2279,15 @@ def Run.strangers (run: Run): {Net, Clock, IO} Run :=
       "strangers: counted in another time zone, at least ${moment}"
       telltale
       (visits.where (.began) (Sql.atLeast moment) |> .total Sql.count)
-  -- The day is UTC's also where the session's is not.
+  -- The day, the month and the year are UTC's also where the session's are not.
   let days := [
     ofOrdered "strangers: by day in another time zone" telltale
       (visits.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending),
     for day in telltaleDays => ofOne
       "strangers: began on ${day}, in another time zone"
       telltale
-      (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day)) |> .total Sql.count)
+      (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day)) |> .total Sql.count),
+    ..calendarInParis
   ]
   let elsewhere :=
     refused.fillDiary telltale
@@ -2342,15 +2343,16 @@ def Run.ledger (run: Run) (name: Text) (state: Ledger): {Net, Clock, IO} Run :=
 --| `Sql.Add.Allows` allows: saved with a number no row had and the
 --| tables the model has with that number, or refused for a cause the
 --| model has with some number no row had. A refusal doesn't say which
---| number the database made, so the numbers tried are the small ones and
---| the model's own, `above`. Answers the model to go on from.
+--| number the database made, so the numbers tried are the small ones, the
+--| tags' own, which may be in the way of any number, and the model's own,
+--| `above`. Answers the model to go on from.
 def Run.add (run: Run) (state: Ledger) (kind: Option Text) (name: Text) (add: Sql.Add Ledger):
     {Net, Clock, IO} (Run, Ledger) :=
   let (ended, after) := match add.refused with
     | Some clash => (Declined clash, run.connection)
     | None => run.connection.transaction (tries := 3) (() => performAdd add)
   let refusals :=
-    ((1 ..= 60) ++ [add.above state]).filter (add.fresh state)
+    ((1 ..= 60) ++ state.tags.map .note ++ [add.above state]).filter (add.fresh state)
       |> .filterMap (key =>
         match add.apply key state with
           | Err clash => Some clash
@@ -2414,6 +2416,220 @@ def Run.round (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     IO.print "  the model of seed ${seed}: ${depot}"
     written
 
+-- A page at a time (SW-8553): the rows after a place in an order.
+
+--| The rows after `last` in the order, as a case. An order of the library's
+--| takes every cursor that it made itself, so a refusal is a difference. It
+--| tells something when the place parts the list: some rows are after it, and
+--| some aren't.
+def ofAfter [auto eq: DecEq out] [auto show: Show out] (name: Text) (state: db)
+    (sorted: Sql.Ordered db row out) (last: row):
+    Case :=
+  match sorted.after (sorted.cursor last) with
+    | Some rest =>
+      let found := ofOrdered name state rest
+      { found | tells = found.tells ∧ (rest.rows state).length < (sorted.rows state).length }
+    | None => {
+      name,
+      statement = sorted.statement,
+      expected = "the rows after a place",
+      judge = _ => Some ("the rows after a place", "the order refused its own cursor"),
+      tells = True
+    }
+
+--| The order, with up to two more after it and as often as not the key, so
+--| that the place is one row's or that of several, and as often as not a
+--| limit.
+def pageOf (sorted: Sql.Ordered db row out) (order: () → {State Nat} Sql.Order row) (key: Sql.Order row):
+    {State Nat} Sql.Ordered db row out :=
+  let second := if Random.drawChance 2 then sorted.thenBy (order ()) else sorted
+  let third := if Random.drawChance 3 then second.thenBy (order ()) else second
+  let keyed := if Random.drawChance 2 then third.thenBy key else third
+  if Random.drawChance 2 then keyed.limit (Random.drawBelow 5) else keyed
+
+--| A parcel to go on after: one that is there, or one that isn't, with
+--| values that no column holds among them.
+def lastParcel (depot: Depot): {State Nat} Parcel :=
+  let made := genParcel depot (Random.drawChance 2)
+  if Random.drawChance 4 then { made | owner = pick unheld "" }
+  else if Random.drawChance 3 then made
+  else pick depot.parcels made
+
+--| Pages of parcels, of what joins them, of groups of them and of the first of
+--| each owner's.
+def parcelPageKinds (depot: Depot): List (Kind Case) :=
+  let narrowed := (_: ()) => (if Random.drawChance 2 then parcels else parcels.whereThat (parcelCondition depot 1))
+  let key := (_: ()) => (if Random.drawChance 2 then Sql.ascending .id else Sql.descending .id)
+  let ordered := (_: ()) => pageOf ((narrowed ()).ordered (parcelOrder ())) parcelOrder (key ())
+  [
+    {
+      kind = "page of a left join",
+      draw = name =>
+        let joined := (narrowed ()).leftJoin couriers Depot.carriedBy.toTarget
+        let carrier := if Random.drawChance 2 then None else Some (newCourier (pick courierIds 7) "")
+        let sorted :=
+          if Random.drawChance 2 then joined.ordered (Sql.ifAny .id).ascending
+          else joined.ordered (Sql.ifAny .id).descending
+        ofAfter name depot (sorted.thenBy (Sql.ofLeft .id).ascending) { left = lastParcel depot, right = carrier }
+    },
+    {
+      kind = "page of groups",
+      draw = name =>
+        let grouped := (narrowed ()).groupBy (Sql.the .courier) load
+        let groups := bounded grouped
+        match grouped.run depot with
+          | [] => ofGroups name depot groups
+          | [first, ..rest] =>
+            let sorted := groups.ordered (loadOrder ()) |> .thenBy (loadOrder ()) |> .thenBy Sql.byKey.ascending
+            ofAfter name depot sorted (pick [first, ..rest] first)
+    },
+    {
+      kind = "page of the first of each",
+      draw = name =>
+        ofAfter name depot
+          (pageOf ((firsts (narrowed ())).ordered (parcelOrder ())) parcelOrder (key ()))
+          (lastParcel depot)
+    },
+    {
+      kind = "page: whether there is more",
+      draw = name =>
+        let sorted := ordered ()
+        let last := lastParcel depot
+        match sorted.after (sorted.cursor last) with
+          | None => ofAfter name depot sorted last
+          | Some rest => ofOne name depot rest.any
+    },
+    { kind = "page of parcels", draw = name => ofAfter name depot (ordered ()) (lastParcel depot) }
+  ]
+
+--| Pages of visits, whose columns are days and moments, some of them null.
+def visitPageKinds (diary: Diary): List (Kind Case) :=
+  let paged := (name: Text) (first: () → {State Nat} Sql.Order Visit) =>
+    let narrowed := if Random.drawChance 2 then visits else visits.whereThat (visitCondition diary 1)
+    let key := if Random.drawChance 2 then Sql.ascending .id else Sql.descending .id
+    let made := genVisit diary
+    let last := if Random.drawChance 3 then made else pick diary.visits made
+    ofAfter name diary (pageOf (narrowed.ordered (first ())) visitOrder key) last
+  [
+    { kind = "page of visits", draw = name => paged name visitOrder },
+    {
+      kind = "page of visits by day",
+      draw = name =>
+        paged name (() => if Random.drawChance 2 then (Sql.dayOf .began).descending else (Sql.dayOf .ended).ascending)
+    }
+  ]
+
+-- The months and the years of days and of moments (SW-8556).
+
+--| A month or a year of each kind of column, of the telltale days and of
+--| days that no column holds.
+def calendarCases: List Case := [
+  ofOrdered "telltale: by the month of a day" telltale
+    (visits.groupBy (Sql.monthOf .day) Sql.count |> .ordered Sql.byKey.ascending),
+  ofOrdered "telltale: by the year of a day that may be null" telltale
+    (visits.groupBy (Sql.yearOf .due) Sql.count |> .ordered Sql.byKey.descending),
+  ofOrdered "telltale: by the month of a moment" telltale
+    (visits.groupBy (Sql.monthOf .began) (Sql.the .began).least |> .ordered Sql.byKey.ascending),
+  ofOrdered "telltale: by the year of a moment that may be null" telltale
+    (visits.groupBy (Sql.yearOf .ended) (Sql.the .began).greatest |> .ordered Sql.byKey.ascending),
+  ofOrdered "telltale: by the year and the month" telltale
+    (visits.groupByAll (Sql.yearOf .began, Sql.monthOf .day) Sql.count
+      |> .ordered Sql.byKey.first.ascending
+      |> .thenBy Sql.byKey.second.descending),
+  for day in telltaleDays ++ unheldDays => ofQuery
+    "telltale: in the month of ${day}"
+    telltale
+    (visits.whereThat ((Sql.monthOf .day).passes (Sql.is day.firstOfMonth))),
+  for day in telltaleDays ++ unheldDays => ofQuery
+    "telltale: began in the year of ${day}"
+    telltale
+    (visits.whereThat ((Sql.yearOf .began).passes (Sql.is day.firstOfYear)))
+]
+
+--| Those that read back only days, for a session in another time zone.
+def calendarInParis: List Case := [
+  ofOrdered "strangers: by the month of a moment" telltale
+    (visits.groupBy (Sql.monthOf .began) Sql.count |> .ordered Sql.byKey.ascending),
+  ofOrdered "strangers: by the month of a day" telltale
+    (visits.groupBy (Sql.monthOf .day) Sql.count |> .ordered Sql.byKey.ascending),
+  ofOrdered "strangers: by the year of a moment that may be null" telltale
+    (visits.groupBy (Sql.yearOf .ended) Sql.count |> .ordered Sql.byKey.ascending)
+]
+
+--| Questions about the months or the years of a generated diary.
+def calendarKinds (diary: Diary): List (Kind Case) :=
+  let narrowed := (_: ()) => visits.whereThat (visitCondition diary 1)
+  [
+    {
+      kind = "calendar by month",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).groupBy (Sql.monthOf .day) Sql.count |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "calendar by the year it was due",
+      draw = name =>
+        ofOrdered name diary ((narrowed ()).groupBy (Sql.yearOf .due) Sql.count |> .ordered Sql.byKey.descending)
+    },
+    {
+      kind = "calendar by the month it ended",
+      draw = name =>
+        ofOrdered name diary
+          ((narrowed ()).groupBy (Sql.monthOf .ended) (Sql.dayOf .began).least |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "calendar by the year it began",
+      draw = name =>
+        ofOrdered name diary
+          ((narrowed ()).groupBy (Sql.yearOf .began) (Sql.monthOf .began).greatest |> .ordered Sql.byKey.ascending)
+    },
+    {
+      kind = "calendar: the months and the years",
+      draw = name =>
+        ofRows name diary
+          ((narrowed ()).select
+            (Sql.Choice.of ((began: Date) (ended: Option Date) (day: Date) => (began, ended, day))
+              |> .with (Sql.monthOf .began)
+              |> .with (Sql.yearOf .ended)
+              |> .with (Sql.monthOf .day)))
+    },
+    {
+      kind = "calendar since a month",
+      draw = name =>
+        let asked := askedDay diary
+        ofQuery name diary ((narrowed ()).whereThat ((Sql.monthOf .began).passes (Sql.atLeast asked)))
+    },
+    {
+      kind = "calendar in a year",
+      draw = name =>
+        let asked := askedDay diary
+        ofQuery name diary ((narrowed ()).whereThat ((Sql.yearOf .due).passes (Sql.is (Some asked.firstOfYear))))
+    },
+    {
+      kind = "calendar: a page by month",
+      draw = name =>
+        let made := genVisit diary
+        let sorted := (narrowed ()).ordered (Sql.monthOf .ended).descending |> .thenBy (Sql.yearOf .day).ascending
+        ofAfter name diary (sorted.thenBy (Sql.ascending .id)) (pick diary.visits made)
+    }
+  ]
+
+--| `count` pages of a generated depot, and as many of a generated diary and
+--| questions about its months and years.
+def Run.pages (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
+  let (depot, ofParcels, diary, ofVisits) := Random.eval seed (() =>
+    let depot := until (depot => round != 0 ∨ depot.isFull) genDepot 1000
+    let diary := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
+    (
+      depot,
+      inTurn (parcelPageKinds depot) { round } count .tells (number => "generated page ${number}") |> .map ofKind,
+      diary,
+      (inTurn (visitPageKinds diary) { round } count .tells (number => "generated page ${number}")
+            ++ inTurn (calendarKinds diary) { round } count .tells (number => "generated ${number}")).map ofKind
+    ))
+  let done := run.fill depot |> .readAll ofParcels |> .fillDiary diary |> .readAll ofVisits
+  if done.differences != run.differences then IO.print "  the pages of seed ${seed}: ${depot}, ${diary}"
+  done
+
 --| A line for each kind there is, before any is made, so that one that never
 --| is made is seen.
 def allKinds: List Fate :=
@@ -2424,7 +2640,10 @@ def allKinds: List Fate :=
     for one in queryKinds Blank.blank => (one.kind, False),
     for one in writeKinds Blank.blank => (one.kind, True),
     for one in visitQueryKinds Blank.blank => (one.kind, False),
-    for one in visitWriteKinds Blank.blank => (one.kind, True)
+    for one in visitWriteKinds Blank.blank => (one.kind, True),
+    for one in parcelPageKinds Blank.blank => (one.kind, False),
+    for one in visitPageKinds Blank.blank => (one.kind, False),
+    for one in calendarKinds Blank.blank => (one.kind, False)
   ]
   kinds.unique.map ((kind, writes) => { kind, writes })
 
@@ -2450,6 +2669,7 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .strangers
       |> .fillDiary telltale
       |> .readAll telltaleCases
+      |> .readAll calendarCases
       |> .plainly nameTables
       |> .fillGuests folding
       |> .readAll [many, ..foldingCases]
@@ -2460,7 +2680,9 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .guests 2 (seed + 2000) count
       |> .plainly houseTables
       |> .houses seed count
-  (0 ..< 3).foldLeft fixed (soFar round => soFar.round round (seed + round) count |> .diary round (seed + round) count)
+  let generated := (0 ..< 3).foldLeft fixed (soFar round =>
+    soFar.round round (seed + round) count |> .diary round (seed + round) count)
+  (0 ..< 3).foldLeft generated (soFar round => soFar.pages round (seed + round) count)
 
 def main (): {IO} ExitStatus := Net.real (() =>
   Entropy.system (() =>

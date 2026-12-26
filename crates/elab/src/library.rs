@@ -142,8 +142,8 @@ pub struct ByWord {
     pub interfaces: Vec<DataId>,
     /// The definitions whose calls pair a text with a meaning. One that the
     /// compiler made with a marked type, and that builds a value of it out
-    /// of what it is given, is here too: `Sql.Order.iso.from (text, rank)`
-    /// is `{ said = text, rank }`.
+    /// of what it is given, is here too: `Sql.Choice.iso.from (columns, shape)`
+    /// is `{ columns, shape }`.
     pub functions: Vec<DefId>,
     /// The operations that answer with a value of a marked type, each as its
     /// constructor: `Sql.ask`, which answers what a database sent, or the
@@ -1705,6 +1705,19 @@ impl Elaborator {
                 .map(|&f| lib.index.files[f].path.clone())
                 .collect()
         })
+    }
+
+    /// The library files in the reach of the module checked last
+    /// (`set_library_reach`), by path: what it loads in a session of its
+    /// own, whatever this one had loaded.
+    #[doc(hidden)]
+    pub fn library_files_in_reach(&self) -> BTreeSet<String> {
+        match (&self.session.library, &self.unit.module.library_reach) {
+            (Some(lib), Some(reach)) => (reach.iter())
+                .map(|&f| lib.index.files[f].path.clone())
+                .collect(),
+            _ => BTreeSet::new(),
+        }
     }
 
     /// Notes the library files a reference needs: the file that owns the

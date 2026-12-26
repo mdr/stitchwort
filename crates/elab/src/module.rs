@@ -927,11 +927,13 @@ impl Elaborator {
             }
         }
         // Beside errors too: a theorem that fails because a transaction is
-        // missing is when this is wanted most.
+        // missing is when this is wanted most. In an interface pass, which
+        // reports nothing, for the table that importing namespaces read.
+        let whole =
+            !(diagnostics.iter()).any(|d| matches!(d.severity, Severity::Error | Severity::Goal));
+        let split = self.split_transactions(files, whole);
         if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
-            let whole = !(diagnostics.iter())
-                .any(|d| matches!(d.severity, Severity::Error | Severity::Goal));
-            diagnostics.extend(self.split_transactions(files, whole));
+            diagnostics.extend(split);
         }
         // A body that didn't parse is reported by the parser, not here; it
         // stays until the two are merged, so that a counterexample found for
