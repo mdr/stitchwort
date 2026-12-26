@@ -2317,3 +2317,89 @@ fn the_advised_nesting_checks() {
     });
     assert_eq!(found, "");
 }
+
+/// The notes of the refusal to run `source`'s `main`, found by its full name
+/// after its namespace is left, or as `run` finds it in a file.
+fn main_type_notes(source: &str, by_full_name: bool) -> Vec<String> {
+    let source = source.to_string();
+    with_stack(STACK, move || {
+        let mut session = Session::new();
+        (session.load("main.sw", &source)).unwrap_or_else(|d| panic!("{}", messages(&d)));
+        let found = if by_full_name {
+            session.elab.leave_namespace();
+            session.main_by_full_name("Desk.main")
+        } else {
+            session.main()
+        };
+        let refused = found.err().expect("`main` should be refused");
+        assert_eq!(refused.code, "E-MAIN-TYPE");
+        refused.notes.clone()
+    })
+}
+
+/// A `main` whose type has abilities it can't have is told what a call in
+/// `main` is told: the library's function that handles each, and what goes
+/// outside that. An ability with no such function is only named, and a type
+/// that is wrong otherwise gets the types that do (SW-8656).
+#[test]
+fn a_main_with_an_ability_in_its_type_is_told_what_handles_it() {
+    let notes = |header: &str| {
+        let source = format!(
+            "import Std (Clock, ExitStatus, Files, IO, Net, State)\nimport Std.Http (Client)\n\n\
+             def {header}\n"
+        );
+        main_type_notes(&source, false).join("\n")
+    };
+    let only = "`main` can have only `IO`, `Fail` and `Partial` in its type: handle";
+    assert_eq!(
+        notes("main(): {Files, IO} () := ()"),
+        format!("{only} `Files` in it, as in `Files.onDisk (() => …)`")
+    );
+    assert_eq!(
+        notes("main(): {Client, IO} ExitStatus := ExitStatus.success"),
+        format!(
+            "{only} `Http.Client` in it, as in \
+             `Net.real (() => Clock.real (() => Client.overNet (() => …)))`"
+        )
+    );
+    assert_eq!(
+        notes("main(): {Client, Files, IO} () := ()"),
+        format!(
+            "{only} `Files` and `Http.Client` in it, as in \
+             `Net.real (() => Clock.real (() => Files.onDisk (() => Client.overNet (() => …))))`"
+        )
+    );
+    assert_eq!(
+        notes("main(): {State Nat, IO} () := ()"),
+        format!("{only} `State` in it")
+    );
+    let own = "import Std (IO)\n\nability Files where\n  ping: () → {Files} ()\n\n\
+               def main(): {Files, IO} () := ()\n";
+    assert_eq!(
+        main_type_notes(own, false),
+        [format!("{only} `Files` in it")],
+        "a program's own `Files` isn't the library's"
+    );
+    for otherwise in [
+        "main (n: Nat): {Files, IO} () := ()",
+        "main(): {Files, IO} Nat := 3",
+        "main(): Nat := 3",
+    ] {
+        let notes = notes(otherwise);
+        assert!(notes.starts_with("for example"), "{otherwise}: {notes}");
+    }
+}
+
+/// The same note for a `main` found by its full name, whose namespace has
+/// been left: `main` alone means nothing there.
+#[test]
+fn a_main_found_by_its_full_name_is_told_what_handles_its_abilities() {
+    let source = "namespace Desk\n\nimport Std (Files, IO)\n\ndef main(): {Files, IO} () := ()\n";
+    let [note] = &main_type_notes(source, true)[..] else {
+        panic!("one note");
+    };
+    assert!(
+        note.ends_with("as in `Std.Files.onDisk (() => …)`"),
+        "{note}"
+    );
+}

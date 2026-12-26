@@ -491,7 +491,7 @@ fn a_main_with_files_in_its_row_is_told_to_wrap_its_body() {
         assert_eq!(ran.status.code(), Some(1), "{flags:?}: {errors}");
         assert!(
             errors.contains("[E-MAIN-TYPE]")
-                && errors.contains("wrap its body in `Files.onDisk`")
+                && errors.contains("as in `Files.onDisk (() => …)`")
                 && !errors.contains("for example"),
             "{flags:?}: {errors}"
         );
@@ -524,7 +524,7 @@ fn the_advice_to_wrap_main_is_for_the_library_s_files() {
     .expect("write the program");
     let errors = text(&run(&dir, &[], &bare, &[]).stderr);
     assert!(
-        errors.contains("[E-ABILITY]") && errors.contains("wrap the body in `Files.onDisk`"),
+        errors.contains("[E-ABILITY]") && errors.contains("as in `Files.onDisk (() => …)`"),
         "{errors}"
     );
 }

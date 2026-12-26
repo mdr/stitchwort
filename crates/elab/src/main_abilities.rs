@@ -10,10 +10,15 @@
 
 use std::collections::BTreeSet;
 
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::force;
+use stitchwort_core::{DefId, Value};
 use stitchwort_syntax::ast::{Decl, Expr, Row};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
+use crate::check::{Ctx, Result};
+use crate::effects;
 use crate::library::LibraryIndex;
 use crate::module::{Ref, decl_refs};
 use crate::proof_chain::sub_expressions;
@@ -35,6 +40,15 @@ pub struct HostHandler {
     /// The arguments it must be given before the program, as a call writes
     /// them: `settings`, or `(tables := tables)` after one with a default.
     pub arguments: Vec<String>,
+}
+
+/// What [`Elaborator::refused_in_type`] finds.
+#[derive(Default)]
+struct RefusedInType {
+    /// Each ability by its full name and as it is shown.
+    abilities: Vec<(String, String)>,
+    /// Whether `Fail` is in the type too.
+    has_fail: bool,
 }
 
 impl LibraryIndex {
@@ -157,9 +171,19 @@ pub fn nesting<'a>(
     handlers: &'a [HostHandler],
     last: &'a HostHandler,
 ) -> Option<Vec<&'a HostHandler>> {
+    nesting_all(handlers, vec![last])
+}
+
+/// [`nesting`] for several abilities at once, each with its handler in
+/// `wanted`.
+fn nesting_all<'a>(
+    handlers: &'a [HostHandler],
+    wanted: Vec<&'a HostHandler>,
+) -> Option<Vec<&'a HostHandler>> {
+    let count = wanted.len();
     // Each round adds the handlers of what those found use, so it ends once
     // every ability has one; an order is then read off by what each needs.
-    let mut chosen = vec![last];
+    let mut chosen = wanted;
     let mut next = 0;
     while let Some(handler) = chosen.get(next).copied() {
         next += 1;
@@ -180,8 +204,8 @@ pub fn nesting<'a>(
                         || placed.iter().any(|p| p.ability == *used)
                 })
         };
-        // In the order `last`'s type names them, where nothing decides it.
-        let found = chosen[1..].iter().chain(&chosen[..1]).find(ready)?;
+        // In the order the types name them, where nothing decides it.
+        let found = (chosen[count..].iter().chain(&chosen[..count])).find(ready)?;
         placed.push(*found);
     }
     Some(placed)
@@ -201,6 +225,12 @@ fn and_list(items: &[String]) -> String {
         [one] => one.clone(),
         [init @ .., last] => format!("{} and {last}", init.join(", ")),
     }
+}
+
+/// The note that the function `subject` can't have the abilities `names` in
+/// its type.
+fn only(subject: &str, names: &str) -> String {
+    format!("{subject} can have only `IO`, `Fail` and `Partial` in its type: handle {names} in it")
 }
 
 /// The right-hand sides of `body`.
@@ -328,35 +358,19 @@ impl Elaborator {
 
         let advice = refused.advice.min(error.notes.len());
         error.notes.drain(..advice);
-        let only = format!(
-            "`main` can have only `IO`, `Fail` and `Partial` in its type: handle `{}` in it",
-            refused.name
-        );
+        let only = only("`main`", &format!("`{}`", refused.name));
         let Some(round) = round else {
             return error.with_note(only);
         };
         let shown = |h: &HostHandler| format!("`{}`", self.shortest_written(&h.key));
-        let mut example = "…".to_string();
-        for h in round.iter().rev() {
-            let mut call = self.shortest_written(&h.key);
-            for argument in &h.arguments {
-                call.push_str(&format!(" {argument}"));
-            }
-            example = format!("{call} (() => {example})");
-        }
         let has_fail = matches!(&**cod, Expr::Effect(row, _) if row.abilities.iter().any(|a|
             matches!(a, Expr::Var(n) if matches!(self.resolve_any(&n.text),
                 Resolved::Found { key, .. } if key == MAIN_ABILITIES[0]))));
-        let fails = !has_fail
-            && (round.iter()).any(|h| h.uses.iter().any(|used| used == MAIN_ABILITIES[0]));
-        let fails = match fails {
-            true => "; `main`'s type then needs `Fail`",
-            false => "",
-        };
+        let example = self.nested_example(&round, (!has_fail).then_some("`main`'s"));
         let last = round[round.len() - 1];
         let outside: Vec<&HostHandler> = round[..round.len() - 1].to_vec();
         if outside.is_empty() {
-            return error.with_note(format!("{only}, as in `{example}`{fails}"));
+            return error.with_note(format!("{only}, as in {example}"));
         }
         let uses: Vec<String> = (last.uses.iter())
             .filter(|used| !MAIN_ABILITIES.contains(&used.as_str()))
@@ -385,11 +399,104 @@ impl Elaborator {
             (false, _) => (format!("{only}, with {}", shown(last)), "uses"),
         };
         error.with_note(only).with_note(format!(
-            "{} {verb} {}, so {} {} outside it{here}: `{example}`{fails}",
+            "{} {verb} {}, so {} {} outside it{here}: {example}",
             shown(last),
             and_list(&uses),
             and_list(&around),
             if around.len() == 1 { "goes" } else { "go" },
         ))
+    }
+
+    /// The program with `round` round it, as it is written, and where the
+    /// function's type hasn't `Fail`, whether it then needs it. `whose`
+    /// names the function there, or is `None` if its type has it.
+    fn nested_example(&self, round: &[&HostHandler], whose: Option<&str>) -> String {
+        let mut example = "…".to_string();
+        for h in round.iter().rev() {
+            let mut call = self.shortest_written(&h.key);
+            for argument in &h.arguments {
+                call.push_str(&format!(" {argument}"));
+            }
+            example = format!("{call} (() => {example})");
+        }
+        let fails = (round.iter()).any(|h| h.uses.iter().any(|used| used == MAIN_ABILITIES[0]));
+        match whose.filter(|_| fails) {
+            Some(whose) => format!("`{example}`; {whose} type then needs `Fail`"),
+            None => format!("`{example}`"),
+        }
+    }
+
+    /// The note for a definition that can't be run as a program is, if that
+    /// is only because of the abilities in its type: what handles each, as
+    /// for a call in `main` that performs it. `subject` is how the note
+    /// names the function.
+    pub fn main_type_note(&mut self, id: DefId, subject: &str) -> Option<String> {
+        let RefusedInType {
+            abilities,
+            has_fail,
+        } = self.refused_in_type(id).ok()??;
+        let names: Vec<String> = (abilities.iter())
+            .map(|(_, name)| format!("`{name}`"))
+            .collect();
+        let only = only(subject, &and_list(&names));
+        let handlers = (self.library_index()).map_or_else(Vec::new, |index| index.host_handlers());
+        let wanted: Option<Vec<&HostHandler>> = (abilities.iter())
+            .map(|(ability, _)| handler_of(&handlers, ability))
+            .collect();
+        Some(
+            match wanted.and_then(|wanted| nesting_all(&handlers, wanted)) {
+                Some(round) => {
+                    format!(
+                        "{only}, as in {}",
+                        self.nested_example(&round, (!has_fail).then_some("its"))
+                    )
+                }
+                None => only,
+            },
+        )
+    }
+
+    /// The abilities in the type of `id` that a program can't be run with.
+    /// `None` if there are none, or if the type is wrong otherwise: it takes
+    /// something, or gives neither `()` nor an `ExitStatus`.
+    fn refused_in_type(&mut self, id: DefId) -> Result<Option<RefusedInType>> {
+        let def = self.kernel.def(id);
+        let (span, ty) = (def.span(), def.ty_value().clone());
+        let mut cx = Ctx::new(self, span);
+        let Value::Pi(x, _, dom, cod, _) = force(&cx.g(), ty)? else {
+            return Ok(None);
+        };
+        let is_unit = |cx: &Ctx, ty: &Value| {
+            matches!(ty, Value::Data(d, _)
+                if cx.g().env.registry().data(Builtin::UnitType) == Some(*d))
+        };
+        let dom = force(&cx.g(), (*dom).clone())?;
+        if !is_unit(&cx, &dom) {
+            return Ok(None);
+        }
+        cx.bind(&x, dom);
+        let given = cx.env[cx.level() - 1].clone();
+        let result = cod.apply(&cx.g(), given)?;
+        let Some((row, result)) = effects::comp_parts(&cx, &result)? else {
+            return Ok(None);
+        };
+        let result = force(&cx.g(), result)?;
+        let status = matches!(&result, Value::Data(d, _)
+            if cx.e.data_key(*d) == "Std.ExitStatus");
+        if row.tail.is_some() || !(status || is_unit(&cx, &result)) {
+            return Ok(None);
+        }
+        let mut refused = RefusedInType::default();
+        for label in &row.labels {
+            let path = cx.e.tables.abilities[label.ability].order.path.clone();
+            if !MAIN_ABILITIES.contains(&path.as_str()) {
+                refused
+                    .abilities
+                    .push((path, effects::ability_name(&cx, label)));
+            } else if path == MAIN_ABILITIES[0] {
+                refused.has_fail = true;
+            }
+        }
+        Ok((!refused.abilities.is_empty()).then_some(refused))
     }
 }
