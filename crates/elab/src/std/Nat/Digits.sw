@@ -566,3 +566,11 @@ theorem Text.toNatToText ∀ (n: Nat): Text.toNat (Nat.toText n) = Some n := cal
   _ = Some (Nat.fromDigits (Nat.digits n).toList) :=
     Text.toNatMap (Nat.digits n).toList byComputing (Nat.digitsDigits n)
   _ = Some n := Eq.cong Some (Nat.fromDigitsDigits n)
+
+--| A number written in digits isn't a text that no number is written as.
+theorem Nat.toTextNot ∀ (n: Nat) (other: Text) (none: other.toNat = None): (n.toText == other) = False :=
+  match same: n.toText == other with
+    | False => byComputing
+    | True =>
+      let read := Eq.trans (Eq.cong Text.toNat (DecEq.sound same).flipped) (Text.toNatToText n)
+      (Option.noneNotSome n (Eq.trans none.flipped read)).impossible

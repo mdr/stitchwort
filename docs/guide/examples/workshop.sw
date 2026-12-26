@@ -344,25 +344,32 @@ theorem underFound ∀ (shop: Shop) (way: Sql.Way) (pence: Nat) (charge: Charge)
   (there, rewrite Sql.lessThanHoldsNat .pence pence charge at isUnder then isUnder)
 
 -- begin every-request
---| Whatever is asked of the service, every finished job still has its
---| charge, with other requests using the database too. Proof idea: the
---| law of whole services (`Http.Routes.everyRespond`) asks one proof for
---| each route; a route that only reads leaves the shop as it was, and the
---| two that write have the two theorems above.
-theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    Sql.keeps Shop.Charged shop way (Sql.outcome (() => respond request)) :=
-  Http.Routes.everyRespond _ request
-    (answer => Sql.keeps Shop.Charged shop way (Sql.outcome (() => answer ())))
-    before
-    (allowed => before)
+--| Whatever is asked of the service, it keeps any rule that its two writing
+--| handlers keep, with other requests using the database too. Proof idea: the
+--| law of whole services (`Http.Routes.everyHandler`) asks one proof for each
+--| route; a refusal, or a route that only reads, leaves the shop as it was.
+theorem everyRequest ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (request: Request) (before: rule shop)
+    (books: ∀ (booking: Booking) => Sql.keeps rule shop way (Sql.outcome (() => booked booking)))
+    (finishes: ∀ (id: Nat) (bill: Bill) => Sql.keeps rule shop way (Sql.outcome (() => finished id bill))):
+    Sql.keeps rule shop way (Sql.outcome (() => respond request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps rule shop way (Sql.outcome (() => answer ())))
+    (error => before)
     (
-      Http.Route.onKeeps _ _ _ _ _ (booking => bookedKeeps shop way booking before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _ ((id, bill) => finishedKeeps shop way id bill before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Route.handles books,
+      Route.handles ((id, bill) => finishes id bill),
+      Route.handles (owner => before),
+      Route.fixedHandles before,
+      Route.fixedHandles before,
       ()
     )
+
+--| Whatever is asked, every finished job still has its charge.
+theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => respond request)) :=
+  everyRequest shop way request before
+    (books := booking => bookedKeeps shop way booking before)
+    (finishes := id bill => finishedKeeps shop way id bill before)
 -- end every-request
 
 -- begin every-mixture
@@ -372,6 +379,68 @@ theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request
     (Sql.mixed (request => Sql.outcome (() => respond request)) shop turns).now.Charged :=
   Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
 -- end every-mixture
+
+-- begin second-rule
+--| Every charge is for a job that is finished.
+def Shop.Fair (shop: Shop): Prop := ∀ (c ∈ shop.charges) => ∃ (j ∈ shop.jobs) => j.id = c.job ∧ j.done = True
+-- end second-rule
+
+--| Finishing keeps it, for a job there is: marking loses no job, and undoes
+--| no `done`.
+theorem finishFair ∀ (shop after: Shop) (id pence: Nat) (job: Job) (before: shop.Fair)
+    (there: job ∈ shop.jobs ∧ job.id = id)
+    (done: (finish id pence).apply shop = Ok after):
+    after.Fair :=
+  let asked := ((Sql.is id).on .id: Sql.Condition Job)
+  let mark := (j: Job) => if asked.holds j then { j | done = True } else j
+  rewrite (finish id pence).savedIs shop after done then
+    (charge member =>
+      match member with
+        | Inl isNew =>
+          let marked: mark job = { job | done = True } := rewrite Sql.isFinds .id job there.right
+          (mark job, List.memMap _ job there.left mark, rewrite marked, <- isNew then (there.right, byComputing))
+        | Inr old =>
+          match before charge old with
+            | (j, inJobs, isIts, wasDone) => (
+              mark j,
+              List.memMap _ j inJobs mark,
+              match asked.holds j with
+                | True => (isIts, byComputing)
+                | False => (isIts, wasDone)
+            ))
+
+theorem bookFair ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Fair) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Fair :=
+  (rewrite (book bike owner).savedIs shop id after done then
+    (charge member => match before charge member with | (j, inJobs, its) => (j, Inr inJobs, its)))
+
+theorem bookedFair ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Fair):
+    Sql.keeps Shop.Fair shop way (Sql.outcome (() => booked booking)) :=
+  match ran: (book booking.bike booking.owner).onModel way shop with
+    | Ok (id, after) =>
+      bookFair shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+    | Err clash => before
+
+theorem finishedFair ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Fair):
+    Sql.keeps Shop.Fair shop way (Sql.outcome (() => finished id bill)) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match found: (jobById id).first.means way shop with
+      | None => before
+      | Some job =>
+        match saved: (finish id bill.pence.toNat).apply shop with
+          | Err _ => before
+          | Ok after => finishFair shop after id bill.pence.toNat job before (jobFound shop way id job found) saved
+
+-- begin second-rule-kept
+--| Whatever is asked, every charge is still for a finished job.
+theorem everyRequestKeepsFair ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Fair):
+    Sql.keeps Shop.Fair shop way (Sql.outcome (() => respond request)) :=
+  everyRequest shop way request before
+    (books := booking => bookedFair shop way booking before)
+    (finishes := id bill => finishedFair shop way id bill before)
+-- end second-rule-kept
 
 -- begin answers
 --| When finishing is answered with a success, the job has its charge.
