@@ -665,7 +665,7 @@ tasks:
       - node --test web/tests/colour.test.mjs
 
   test:postgres:
-    desc: "Std.Sql against a real PostgreSQL: each statement's answer compared with the model's (about a minute; SEED=1 COUNT=40)"
+    desc: "Std.Sql against a real PostgreSQL: each statement's answer compared with the model's (about a minute and a half; SEED=1 COUNT=40)"
     summary: |
       Starts a throwaway PostgreSQL (nix's, on 127.0.0.1, in a temporary
       folder), fills it from model values, sends the statements of fixed and
@@ -673,9 +673,11 @@ tasks:
       the answers back with the library's readers and compares them with
       the model's (docs/reviews/postgres-conformance/agreement.sw). It
       stops the server it started and nothing else. A difference prints the
-      statement and both answers, and the last line says the seed. SEED
-      chooses what is generated; COUNT is the queries for each of three
-      generated models. Needs target/release/stitchwort (task build). No
+      statement and both answers, and the last line says the seed. It ends
+      with what became of each kind of generated operation, and fails when
+      one never reached the server, was never saved or never gave a row.
+      SEED chooses what is generated; COUNT (40 at least) is the queries
+      for each of three generated models. Needs target/release/stitchwort (task build). No
       lane, verifier or tier runs it unasked (docs/testing.md).
     vars:
       SEED: '{{.SEED | default "1"}}'

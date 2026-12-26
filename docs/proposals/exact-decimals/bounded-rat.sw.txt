@@ -1,0 +1,22 @@
+namespace Probe
+
+import Std (Int, List, Nat, Rat)
+
+--| A `Rat` that is a whole number of cents.
+type Money = { value: Rat, cents: 100 % value.den = 0 }
+
+theorem sumStays ∀ (x y: Rat) (hx: 100 % x.den = 0) (hy: 100 % y.den = 0): 100 % (x + y).den = 0 :=
+  arithmetic
+
+def net (quantity price: Rat): Rat := (Rat.round (quantity * price * 100)).toRat / 100
+
+theorem netNear ∀ (quantity price: Rat): net quantity price ≤ quantity * price + 1 / 200 :=
+  arithmetic
+
+theorem neverOverpaid ∀ (total paid payment: Rat)
+    (sofar: paid ≤ total) (within: payment ≤ total - paid):
+    paid + payment ≤ total :=
+  arithmetic
+
+test "sums are exact" := (0.1: Rat) + 0.2 == 0.3
+test "a line" := net 1.25 99.99 == 124.99

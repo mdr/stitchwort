@@ -1303,42 +1303,63 @@ pub(crate) fn generalised_named(
 /// alternatives, with what lives across the alternatives' checks in one
 /// box, so that the splits nested `cases` make stand on this frame and not
 /// on the generalisation's (SW-6814). A split never waits ([`blocked`]).
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn generalised_split(
     cx: &mut Ctx,
-    term: Term,
-    ty: Value,
-    scrutinee_span: stitchwort_syntax::Span,
-    name: Option<ast::Name>,
+    to_split: Box<ToSplit>,
     skip: Skip,
-    alts: &[Alt],
     span: stitchwort_syntax::Span,
     goal: &Value,
 ) -> Result<Term> {
-    let mut split = match split_ready(cx, term, ty, scrutinee_span, name, skip, alts, span, goal) {
+    let mut split = match split_ready(cx, to_split, skip, span, goal) {
         SplitReady::Arms(split) => split,
         SplitReady::Done(result) => return result,
     };
-    let bound = split.bound.take().expect("bound once");
-    let not_found = std::mem::take(&mut split.p.not_found);
     let term = case_phase(&cx.g(), "the arms' goals", || {
-        in_arms(
-            cx,
-            &split.p.columns,
-            &split.p.exprs,
-            alts,
-            &[],
-            span,
-            MatchKind::Match,
-            split.base,
-            bound,
-            split.motive_later,
-            &split.p.targets.normals,
-            not_found,
-            false,
-        )
+        // As [`in_arms`], whose frame the cases would otherwise stand on too.
+        let arms = enter_split(cx, &mut split, span)?;
+        let body = check_arms(cx, &arms);
+        case_phase(&cx.g(), "the split's helper", || leave_arms(cx, arms, body))
     });
     split_leave(cx, split, span, term)
+}
+
+/// A split for [`generalised_split`] to make: the scrutinee and its type,
+/// the name of its equation, and the alternatives. Boxed, so that the cases
+/// nested splits make don't stand on it (SW-8517).
+pub(crate) struct ToSplit {
+    pub(crate) term: Term,
+    pub(crate) ty: Value,
+    pub(crate) name: Option<ast::Name>,
+    pub(crate) alts: Vec<Alt>,
+}
+
+/// [`enter_arms`] of [`generalised_split`]'s alternatives.
+#[inline(never)]
+fn enter_split<'s>(
+    cx: &mut Ctx,
+    split: &'s mut Split,
+    span: stitchwort_syntax::Span,
+) -> Result<Box<Arms<'s>>> {
+    let bound = split.bound.take().expect("bound once");
+    let not_found = std::mem::take(&mut split.p.not_found);
+    let split = &*split;
+    enter_arms(
+        cx,
+        Header {
+            columns: &split.p.columns,
+            exprs: &split.p.exprs,
+            alts: &split.alts,
+            absurd: &[],
+            span,
+            kind: MatchKind::Match,
+            base: split.base,
+        },
+        bound,
+        split.motive_later,
+        &split.p.targets.normals,
+        not_found,
+        false,
+    )
 }
 
 /// What [`split_ready`] made ready for [`generalised_split`]'s alternatives.
@@ -1353,6 +1374,7 @@ enum SplitReady {
 struct Split {
     mark: crate::check::Mark,
     base: usize,
+    alts: Vec<Alt>,
     p: Box<Prepared>,
     bound: Option<Box<Bound>>,
     motive_later: bool,
@@ -1361,23 +1383,25 @@ struct Split {
 
 /// [`generalised_split`]'s scrutinee, reading and binding, as
 /// [`generalised_scrut`] and [`generalised_now`] make them.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::boxed_local)]
 #[inline(never)]
 fn split_ready(
     cx: &mut Ctx,
-    term: Term,
-    ty: Value,
-    scrutinee_span: stitchwort_syntax::Span,
-    name: Option<ast::Name>,
+    to_split: Box<ToSplit>,
     skip: Skip,
-    alts: &[Alt],
     span: stitchwort_syntax::Span,
     goal: &Value,
 ) -> SplitReady {
+    let ToSplit {
+        term,
+        ty,
+        name,
+        alts,
+    } = *to_split;
     let base = cx.level();
     let mark = cx.mark();
     let ready = (|| -> Result<std::result::Result<Box<Split>, Term>> {
-        let exprs = one_scrutinee(cx, term, ty, scrutinee_span, name, true)?;
+        let exprs = one_scrutinee(cx, term, ty, span, name, true)?;
         let columns = vec![Column::Expr(0)];
         let read = Box::<Read>::default();
         let skip = Some(skip);
@@ -1393,7 +1417,7 @@ fn split_ready(
                     cx,
                     columns,
                     exprs,
-                    alts,
+                    &alts,
                     &[],
                     span,
                     MatchKind::Match,
@@ -1418,6 +1442,7 @@ fn split_ready(
         Ok(Ok(Box::new(Split {
             mark,
             base,
+            alts,
             p,
             bound: Some(Box::new(bound)),
             motive_later,
@@ -4135,52 +4160,109 @@ fn bind_unconfirmed(
 /// is made ([`unconfirmed_now`]), if that has at most `most` nodes. `None`,
 /// before any alternative is checked, where that can't be done. A copy of the
 /// scrutinee can't be missed, so there is nothing to warn of (SW-8535).
-#[allow(clippy::too_many_arguments)]
+///
+/// Nested splits stand on this frame too, as on [`generalised_split`]'s.
 #[inline(never)]
 pub(crate) fn generalised_large_split(
     cx: &mut Ctx,
-    term: Term,
-    ty: Value,
-    name: ast::Name,
+    to_split: Box<ToSplit>,
     skip: Skip,
-    alts: &[Alt],
     span: stitchwort_syntax::Span,
     goal: &Value,
     most: u64,
 ) -> Result<Option<Term>> {
+    let Some(mut split) = large_split_ready(cx, to_split, skip, span, goal, most)? else {
+        return Ok(None);
+    };
+    let term = case_phase(&cx.g(), "the arms' goals", || {
+        let arms = enter_large_split(cx, &mut split, span)?;
+        let body = check_arms(cx, &arms);
+        case_phase(&cx.g(), "the split's helper", || leave_arms(cx, arms, body))
+    });
+    cx.reset(split.mark);
+    term.map(Some)
+}
+
+/// What [`generalised_large_split`] keeps across its alternatives' checks.
+struct LargeSplit {
+    mark: crate::check::Mark,
+    base: usize,
+    columns: Vec<Column>,
+    exprs: Vec<Scrut>,
+    alts: Vec<Alt>,
+    bound: Option<Box<Bound>>,
+}
+
+/// [`generalised_large_split`]'s scrutinee, reading and binding: `None`, with
+/// the context put back, where they can't be made.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn large_split_ready(
+    cx: &mut Ctx,
+    to_split: Box<ToSplit>,
+    skip: Skip,
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+    most: u64,
+) -> Result<Option<Box<LargeSplit>>> {
+    let ToSplit {
+        term,
+        ty,
+        name,
+        alts,
+    } = *to_split;
     let base = cx.level();
     let mark = cx.mark();
     let ready = (|| {
-        let exprs = one_scrutinee(cx, term, ty, span, Some(name), true)?;
+        let exprs = one_scrutinee(cx, term, ty, span, name, true)?;
         let Some(written) = as_written::computed(cx, &exprs, goal, base, Some(skip), most)? else {
             return Ok(None);
         };
         let bound = bind_unconfirmed(cx, &exprs, &written, base, span)?;
         crate::undo::recovered(cx);
-        Ok(bound.map(|bound| (exprs, bound)))
+        Ok(bound.map(|bound| {
+            Box::new(LargeSplit {
+                mark,
+                base,
+                columns: vec![Column::Expr(0)],
+                exprs,
+                alts,
+                bound: Some(bound),
+            })
+        }))
     })();
-    let result = match ready {
-        Ok(Some((exprs, bound))) => in_arms(
-            cx,
-            &[Column::Expr(0)],
-            &exprs,
-            alts,
-            &[],
+    if !matches!(ready, Ok(Some(_))) {
+        cx.reset(mark);
+    }
+    ready
+}
+
+/// [`enter_arms`] of [`generalised_large_split`]'s alternatives.
+#[inline(never)]
+fn enter_large_split<'s>(
+    cx: &mut Ctx,
+    split: &'s mut LargeSplit,
+    span: stitchwort_syntax::Span,
+) -> Result<Box<Arms<'s>>> {
+    let bound = split.bound.take().expect("bound once");
+    let split = &*split;
+    enter_arms(
+        cx,
+        Header {
+            columns: &split.columns,
+            exprs: &split.exprs,
+            alts: &split.alts,
+            absurd: &[],
             span,
-            MatchKind::Match,
-            base,
-            bound,
-            false,
-            &[None],
-            Vec::new(),
-            true,
-        )
-        .map(Some),
-        Ok(None) => Ok(None),
-        Err(e) => Err(e),
-    };
-    cx.reset(mark);
-    result
+            kind: MatchKind::Match,
+            base: split.base,
+        },
+        bound,
+        false,
+        &[None],
+        Vec::new(),
+        true,
+    )
 }
 
 /// A generalised `match`'s alternatives checked against its motive, and
@@ -4271,21 +4353,30 @@ struct Arms<'a> {
 /// [`in_arms`]' alternatives, checked against the motive, with the
 /// warnings for arms never reached.
 fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
-    let Header {
-        alts, span, kind, ..
-    } = arms.header;
+    let Header { alts, kind, .. } = arms.header;
     in_alternatives(cx, kind, alts, &arms.levels, |cx| {
-        let recheck = arms
-            .compiled
-            .recheck(&arms.levels, span, cx.level(), &arms.motive);
-        let body = crate::families::warn_unreachable_unless(cx, arms.as_written, &recheck, |cx| {
-            check_tree_here(cx, &arms.compiled.tree, &arms.motive)
-        });
-        cx.scrutinees.truncate(arms.known);
-        cx.unread_scrutinees.truncate(arms.unread);
-        cx.stated.truncate(arms.stated);
-        body
+        let reach = crate::families::enter_reach(cx);
+        let body = check_tree_here(cx, &arms.compiled.tree, &arms.motive);
+        arms_checked(cx, arms, reach, body)
     })
+}
+
+/// [`check_arms`] once the arms are checked, out of line.
+#[inline(never)]
+fn arms_checked(
+    cx: &mut Ctx,
+    arms: &Arms,
+    reach: Box<crate::families::OuterReach>,
+    body: Result<Term>,
+) -> Result<Term> {
+    // The level is what it was before the arms, unless they failed, and then
+    // nothing is compiled again.
+    let recheck = (arms.compiled).recheck(&arms.levels, arms.header.span, cx.level(), &arms.motive);
+    let body = crate::families::leave_reach(cx, reach, arms.as_written, &recheck, body);
+    cx.scrutinees.truncate(arms.known);
+    cx.unread_scrutinees.truncate(arms.unread);
+    cx.stated.truncate(arms.stated);
+    body
 }
 
 /// [`in_arms`] before the alternatives: the case tree, the scrutinees

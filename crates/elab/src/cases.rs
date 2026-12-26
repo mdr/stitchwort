@@ -219,6 +219,7 @@ use crate::auto::Marks;
 use crate::case_path::CasePath;
 use crate::cases_failed::{self, Asked, Found};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
+use crate::matching::ToSplit;
 use crate::seals::{Bound, Law, Said};
 use crate::trace::case_phase;
 
@@ -698,7 +699,7 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 /// (where they wouldn't, [`crate::lift::may_lift`], `check` takes it); the
 /// explanations it adds to errors are added there too.
 #[inline(never)]
-fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<(Rc<Run>, Value)> {
+fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<Box<(Rc<Run>, Value)>> {
     let Expr::Cases { span, .. } = rhs else {
         return None;
     };
@@ -715,7 +716,7 @@ fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<(Rc<Run>, Val
     {
         return None;
     }
-    Some((run.clone(), forced))
+    Some(Box::new((run.clone(), forced)))
 }
 
 /// `rhs`, the right-hand side of an arm of the `match` being checked
@@ -723,14 +724,13 @@ fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<(Rc<Run>, Val
 /// alternative of a split this `cases` made ([`split_alternative`]):
 /// `None` otherwise.
 pub(crate) fn split_arm(cx: &mut Ctx, rhs: &Expr, goal: &Value) -> Option<Result<Term>> {
-    let (run, forced) = split_alternative(cx, rhs, goal)?;
+    let case = split_alternative(cx, rhs, goal)?;
     if let Err(e) = cx.g().machine.budget.nesting(crate::check::PASS) {
         return Some(Err(e.into()));
     }
-    let saved = arm_enter(cx, run.span, goal);
-    let result = node(cx, &run, &forced);
-    arm_leave(cx, saved);
-    Some(result.map(|term| Term::Loc(run.span, Rc::new(term))))
+    let saved = arm_enter(cx, case.0.span, goal);
+    let result = node(cx, &case.0, &case.1);
+    Some(arm_leave(cx, saved, result))
 }
 
 /// What [`split_arm`] puts back once its case is checked.
@@ -752,13 +752,15 @@ fn arm_enter(cx: &mut Ctx, span: Span, written: &Value) -> Box<ArmSaved> {
     })
 }
 
-/// [`split_arm`]'s putting back of what [`arm_enter`] set.
+/// [`split_arm`]'s putting back of what [`arm_enter`] set, and its case's
+/// proof placed at the `cases`.
 #[allow(clippy::boxed_local)]
 #[inline(never)]
-fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
+fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>, result: Result<Term>) -> Result<Term> {
     stitchwort_core::budget::pop_span();
-    cx.span = saved.span;
+    let span = std::mem::replace(&mut cx.span, saved.span);
     *cx.e.decl.written_expected.borrow_mut() = saved.written;
+    result.map(|term| Term::Loc(span, Rc::new(term)))
 }
 
 /// [`cases_goal`] for a `cases` that isn't inside another.
@@ -1479,6 +1481,53 @@ fn attempt_once(
     way: Way,
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
+    let manner = way.manner;
+    let name = way_name(way);
+    let run = new_run(cx, targets, body, span, way);
+    let saved = cx.cases.replace(run.clone());
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let g = cx.g();
+    // A `cases` in the `t` of one that splits so is within that one's steps.
+    let apart = manner.apart() && run.outer.is_none();
+    let allowed = match apart {
+        true => STEPS.min(cx.e.decl.known_arms.whole_left()),
+        false => STEPS,
+    };
+    let mut steps = allowed;
+    let result = crate::trace::cases_attempt(&g, &name, || {
+        g.machine
+            .budget
+            .limited(&mut steps, || node(cx, &run, expected))
+    });
+    if apart && !matches!(result, Ok(Some(_))) {
+        cx.e.decl.known_arms.take_whole(allowed - steps);
+    }
+    let result = match result {
+        Ok(Some(term)) => Ok(term),
+        Ok(None) => {
+            run.count_steps(cx);
+            run.over.set(true);
+            run.over_steps.set(true);
+            let large = run.wants.large.get() || run.deciding.get();
+            run.wants.large.set(large);
+            Err(Diagnostic::cases_budget("over budget"))
+        }
+        Err(e) => Err(e),
+    };
+    cx.cases = saved;
+    split_or.set(split_or.get() || run.split_or.get());
+    wants.add(&run.wants);
+    match result {
+        Err(e) if !crate::undo::fatal(&e) => {
+            attempt_failed(cx, &run, expected, errors, out_of_cases, e)
+        }
+        result => result,
+    }
+}
+
+/// What the trace calls a try made in this `way`.
+#[inline(never)]
+fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
     let Way {
         thrifty,
         or_first,
@@ -1494,15 +1543,29 @@ fn attempt_once(
         (_, _, Last::Closing) => "last, closing",
         (_, _, Last::Inside) => "last, inside computations",
     };
-    let past_seals;
-    let name = match manner.seals == Seals::Past {
-        true => {
-            past_seals = format!("past sealed calls: {name}");
-            &past_seals
-        }
-        false => name,
-    };
-    let run = Rc::new(Run {
+    match manner.seals == Seals::Past {
+        true => format!("past sealed calls: {name}").into(),
+        false => name.into(),
+    }
+}
+
+/// The [`Run`] of one try. Out of line, as is [`attempt_failed`], since a
+/// `cases` in another's `t` stands on [`attempt_once`] (SW-8517).
+#[inline(never)]
+fn new_run(
+    cx: &Ctx,
+    targets: &[ast::Name],
+    body: &Option<Box<Expr>>,
+    span: Span,
+    way: Way,
+) -> Rc<Run> {
+    let Way {
+        thrifty,
+        or_first,
+        last,
+        manner,
+    } = way;
+    Rc::new(Run {
         outer: cx.cases.clone(),
         manner,
         laws: RefCell::new(Vec::new()),
@@ -1554,46 +1617,21 @@ fn attempt_once(
         open_part: RefCell::new(None),
         left_by_term: RefCell::new(None),
         left_open: RefCell::new(None),
-    });
-    let saved = cx.cases.replace(run.clone());
-    let errors = cx.e.attempt.branch_errors.borrow().len();
-    let g = cx.g();
-    // A `cases` in the `t` of one that splits so is within that one's steps.
-    let apart = manner.apart() && run.outer.is_none();
-    let allowed = match apart {
-        true => STEPS.min(cx.e.decl.known_arms.whole_left()),
-        false => STEPS,
-    };
-    let mut steps = allowed;
-    let result = crate::trace::cases_attempt(&g, name, || {
-        g.machine
-            .budget
-            .limited(&mut steps, || node(cx, &run, expected))
-    });
-    if apart && !matches!(result, Ok(Some(_))) {
-        cx.e.decl.known_arms.take_whole(allowed - steps);
-    }
-    let result = match result {
-        Ok(Some(term)) => Ok(term),
-        Ok(None) => {
-            run.count_steps(cx);
-            run.over.set(true);
-            run.over_steps.set(true);
-            run.wants
-                .large
-                .set(run.wants.large.get() || run.deciding.get());
-            Err(Diagnostic::cases_budget("over budget"))
-        }
-        Err(e) => Err(e),
-    };
-    cx.cases = saved;
-    split_or.set(split_or.get() || run.split_or.get());
-    wants.add(&run.wants);
-    let error = match result {
-        Ok(term) => return Ok(term),
-        Err(e) if crate::undo::fatal(&e) => return Err(e),
-        Err(e) => e,
-    };
+    })
+}
+
+/// What a try that failed with `error` gives, an error too: about its budget,
+/// or with what became of the other cases. `errors` is how many errors of
+/// failed branches there were before it.
+#[inline(never)]
+fn attempt_failed(
+    cx: &Ctx,
+    run: &Run,
+    expected: &Value,
+    errors: usize,
+    out_of_cases: &Cell<bool>,
+    error: Diagnostic,
+) -> Result<Term> {
     // The other cases that failed were kept for the definition to report
     // after this one (`check_tree`): one error says it for the `cases`.
     let others = cx.e.attempt.branch_errors.borrow().len() - errors;
@@ -1602,13 +1640,13 @@ fn attempt_once(
         // A case too large to split, or cases too costly to search, would
         // be as large and as costly on the second try.
         out_of_cases.set(!run.over_size.get() && !run.over_steps.get());
-        return Err(budget_error(cx, &run));
+        return Err(budget_error(cx, run));
     }
     // The first try's, which follows the goal as it is written. While `t` is
     // elaborated with its goal not all known, what is left open says nothing.
     if let Some(outer) = &cx.cases
-        && !thrifty
-        && last == Last::No
+        && !run.thrifty
+        && run.last == Last::No
         && outer.left_open.borrow().is_none()
         && !holds_unknown(cx, expected)?
     {
@@ -1839,56 +1877,81 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
 
 /// One case: close it, or split it.
 ///
-/// In two halves, each out of line, so that the cases a split makes stand
-/// on the frame of the half that made it, not on both (SW-6782). The
-/// splits the proof names are made here too, after the first half has
-/// returned (SW-6809).
+/// The cases a split makes stand on this frame, so it holds little more than
+/// the result (SW-6782): the two halves, [`node_next`] and [`node_choice`],
+/// are out of line and return the split to make, which is made here once they
+/// have returned (SW-6809, SW-8517).
 fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
+    let entered = node_enter(cx, run, goal);
+    let result = match node_next(cx, run, goal) {
+        Ok(Closers::Closed(term) | Closers::Past(term)) => Ok(term),
+        Ok(Closers::Named(split)) => named_split(cx, run, split, goal),
+        Ok(Closers::Rest(failed_body)) => named_rest(cx, run, goal, failed_body),
+        Ok(Closers::Open(failed_body)) => match node_choice(cx, run, goal, failed_body) {
+            Ok(Choice::Closed(term)) => Ok(term),
+            Ok(Choice::Or(level)) => split_disjunction(cx, run, level, goal, None),
+            Ok(Choice::On(atom)) => split_on(cx, run, atom, goal, false),
+            Ok(Choice::Fallback(atom)) => split_on(cx, run, atom, goal, true),
+            Err(e) => Err(e),
+        },
+        Ok(Closers::Sealed(..)) => unreachable!("`node_next` goes past it"),
+        Err(e) => Err(e),
+    };
+    node_leave(cx, run, goal, entered, result)
+}
+
+/// [`node`]'s start: how many variables the case has, and what the run was
+/// doing.
+#[inline(never)]
+fn node_enter(cx: &Ctx, run: &Run, goal: &Value) -> (usize, Doing) {
     crate::trace::case_begins(&cx.g(), || {
         crate::case_path::shown(cx, &path_levels(cx), &[goal])
     });
-    let level = cx.level();
     let was = run.turn_to(cx, Doing::Reading);
     run.reached.set(true);
-    let mut closers = node_closers(cx, run, goal);
-    let mut past = None;
-    while let Ok(Closers::Sealed(call, law)) = &closers {
-        match through_seal(cx, run, goal, call, law) {
-            Ok(None) => {
-                // Found nothing to rewrite after all: on without it.
-                let id = law.id;
-                for (_, law) in run.laws.borrow_mut().iter_mut() {
-                    law.take_if(|law| law.id == id);
-                }
-                closers = node_closers(cx, run, goal);
-            }
-            Ok(Some(term)) => {
-                past = Some(Ok(term));
-                break;
-            }
-            Err(e) => {
-                past = Some(Err(e));
-                break;
-            }
-        }
-    }
-    let result = match closers {
-        Ok(Closers::Sealed(..)) => past.expect("the loop ends at a call it went past"),
-        Ok(Closers::Closed(term)) => {
-            crate::trace::case_closes();
-            Ok(term)
-        }
-        Ok(Closers::Named(split)) => named_split(cx, run, split, goal),
-        Ok(Closers::Rest(failed_body)) => named_rest(cx, run, goal, failed_body),
-        Ok(Closers::Open(failed_body)) => node_splits(cx, run, goal, failed_body),
-        Err(e) => Err(e),
-    };
+    (cx.level(), was)
+}
+
+/// [`node`]'s end, with its `result`: what a case that failed leaves noted.
+#[inline(never)]
+fn node_leave(
+    cx: &Ctx,
+    run: &Run,
+    goal: &Value,
+    (level, was): (usize, Doing),
+    result: Result<Term>,
+) -> Result<Term> {
     if result.is_err() {
         note_ran_out(cx, run, level);
         note_sealed(cx, run, goal);
     }
     run.turn_to(cx, was);
     result
+}
+
+/// [`node_closers`], going past the sealed calls it finds
+/// ([`through_seal`]): never [`Closers::Sealed`]. Out of line, so that only
+/// the cases past such a call stand on what that takes.
+#[inline(never)]
+fn node_next(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
+    loop {
+        let sealed = match node_closers(cx, run, goal)? {
+            Closers::Sealed(sealed) => sealed,
+            Closers::Closed(term) => {
+                crate::trace::case_closes();
+                return Ok(Closers::Closed(term));
+            }
+            found => return Ok(found),
+        };
+        let (call, law) = &*sealed;
+        if let Some(term) = through_seal(cx, run, goal, call, law)? {
+            return Ok(Closers::Past(term));
+        }
+        // Found nothing to rewrite after all: on without it.
+        for (_, known) in run.laws.borrow_mut().iter_mut() {
+            known.take_if(|known| known.id == law.id);
+        }
+    }
 }
 
 /// Notes the sealed calls that this case waits for, if it is the first that
@@ -2178,12 +2241,14 @@ enum Closers {
     Closed(Term),
     /// Go past this sealed call, by what its home says of it
     /// ([`through_seal`]).
-    Sealed(Value, Law),
+    Sealed(Box<(Value, Law)>),
+    /// Proved past such a call.
+    Past(Term),
     /// Make this split the proof names.
-    Named(Planned),
+    Named(Box<Planned>),
     /// [`named_rest`], with why `t` failed (`None` without one).
     Rest(Option<Diagnostic>),
-    /// [`node_splits`], with why `t` failed (`None` without one).
+    /// [`node_choice`], with why `t` failed (`None` without one).
     Open(Option<Diagnostic>),
 }
 
@@ -2223,14 +2288,14 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     // Before the splits the proof names and `t`, which are written for the
     // goal past the call.
     if let Some((call, law)) = sealed_call(cx, run, goal)? {
-        return Ok(Closers::Sealed(call, law));
+        return Ok(Closers::Sealed(Box::new((call, law))));
     }
     // The values the proof names are split before `t` is tried: until
     // they are, `t` faces the goal the proof says to split.
     if !run.targets.is_empty()
         && let Some(split) = named_target(cx, run)?
     {
-        return Ok(Closers::Named(split));
+        return Ok(Closers::Named(Box::new(split)));
     }
     let mut failed_body = None;
     if let Some(body) = &run.body {
@@ -2272,15 +2337,27 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     Ok(Closers::Open(failed_body))
 }
 
-/// [`node`]'s second half: the splits `cases` finds, and the steps for a
+/// What [`node_choice`] found to do with a case.
+enum Choice {
+    Closed(Term),
+    /// Split the hypothesis `A ∨ B` at this level.
+    Or(usize),
+    /// Split on this atom.
+    On(Box<Atom>),
+    /// Split on this atom, which the goal isn't stuck on
+    /// (docs/proposals/decide.md §6.1.3).
+    Fallback(Box<Atom>),
+}
+
+/// [`node`]'s second half: which split `cases` finds, and the steps for a
 /// case that would otherwise be open.
 #[inline(never)]
-fn node_splits(
+fn node_choice(
     cx: &mut Ctx,
     run: &Rc<Run>,
     goal: &Value,
     failed_body: Option<Diagnostic>,
-) -> Result<Term> {
+) -> Result<Choice> {
     // Where the case would split: the facts inside the hypotheses' `∧`s
     // that a closer or a split here reads, bound as facts of their own.
     // Not before, so a case closed above keeps its proof.
@@ -2292,7 +2369,7 @@ fn node_splits(
     if !run.false_equation_failed.get() && false_number_equation(cx)? {
         if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
             run.closed.borrow_mut().omega += 1;
-            return Ok(term);
+            return Ok(Choice::Closed(term));
         }
         run.false_equation_failed.set(true);
     }
@@ -2301,20 +2378,20 @@ fn node_splits(
     // close keeps its proof, and `t` settles what the goal leaves unknown.
     if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
         crate::trace::case_closes();
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     if let Some(term) = case_phase(&g, "open parts", || open_parts(cx, run, goal))? {
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     if run.or_first
         && let Some(level) = case_phase(&g, "or hypothesis", || or_hypothesis(cx, run, goal))?
     {
-        return split_disjunction(cx, run, level, goal, None);
+        return Ok(Choice::Or(level));
     }
     if run.body.is_some()
         && let Some(atom) = visible_condition(cx, run, goal)?
     {
-        return split_on(cx, run, atom, goal, false);
+        return Ok(Choice::On(Box::new(atom)));
     }
     let (atom, stuck, fallback, last_resort) = find_split(cx, run, goal)?;
     if let Some(atom) = atom {
@@ -2328,9 +2405,9 @@ fn node_splits(
         {
             crate::trace::case_closes();
             run.closed.borrow_mut().omega += 1;
-            return Ok(term);
+            return Ok(Choice::Closed(term));
         }
-        return split_on(cx, run, atom, goal, false);
+        return Ok(Choice::On(Box::new(atom)));
     }
     let found = case_phase(&g, "arithmetic", || {
         crate::omega::prove_case(cx, goal, run.span)
@@ -2338,27 +2415,27 @@ fn node_splits(
     if let Some(term) = found {
         crate::trace::case_closes();
         run.closed.borrow_mut().omega += 1;
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // Only a case that would otherwise be open reaches the steps below, so
     // a proof that `cases` gave before them keeps its term.
     let decided = decide_case(cx, run, goal)?;
     if let Decided::Yes(term) = decided {
         run.closed.borrow_mut().decision += 1;
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // Everything above saw the goal as it stands, so a `Π` goal that a
     // hypothesis, `arithmetic` or `t` proves whole keeps that proof; only a case
     // that would otherwise be open goes on to have its binders introduced.
     if let Some(term) = introduce(cx, run, goal)? {
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // An implication applied to a part of a hypothesis (SW-4472), only
     // where the case would otherwise be open or split anyway, and only to
     // close it there: so the cases `cases` closed before keep their proofs.
     if let Some(term) = apply_to_part(cx, run, goal)? {
         run.closed.borrow_mut().hypothesis += 1;
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // The last resort (SW-3752): what the goal, or a hypothesis, is stuck on
     // that `cases` doesn't otherwise split: a number compared with numbers
@@ -2366,14 +2443,14 @@ fn node_splits(
     // Only a case that would otherwise be open or a fallback gets here, so
     // a proof `cases` gave before keeps its term.
     if let Some(atom) = last_resort {
-        return split_on(cx, run, atom, goal, false);
+        return Ok(Choice::On(Box::new(atom)));
     }
     // The fallback (docs/proposals/decide.md §6.1.3): the goal isn't stuck
     // on anything splittable, so split a variable it mentions anyway, the
     // one whose split makes the fewest cases, ties to the latest bound. In
     // each case it is a constructor, which may let a closer finish.
     if let Some(atom) = fallback {
-        return split_on(cx, run, atom, goal, true);
+        return Ok(Choice::Fallback(Box::new(atom)));
     }
     // What an earlier split's own equation is still stuck on (SW-4226):
     // after `5 <= level tok` is split, the case `(5 <= level tok) = True`
@@ -2390,23 +2467,23 @@ fn node_splits(
         None
     };
     if let Some(atom) = under_split {
-        return split_on(cx, run, atom, goal, false);
+        return Ok(Choice::On(Box::new(atom)));
     }
     // Only where the case would otherwise fail (docs/proposals/cases-closing.md
     // §4.1, step 3): so every case closed before keeps its proof, and a
     // proof that splits a lot pays nothing at the cases it closes.
     if let Some(term) = decided_false(cx, run, goal)? {
         run.closed.borrow_mut().contradiction += 1;
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // Then an `∃` hypothesis opened, there for the same reason.
     if let Some(term) = open_exists(cx, run, goal)? {
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     // Then the goal's own shape: an `∨` by a side, an `↔` by its two
     // directions; there for the same reason.
     if let Some(term) = goal_sides(cx, run, goal)? {
-        return Ok(term);
+        return Ok(Choice::Closed(term));
     }
     Err(open_error(cx, run, goal, stuck, failed_body, decided)?)
 }
@@ -2679,24 +2756,26 @@ fn named_target(cx: &Ctx, run: &Run) -> Result<Option<Planned>> {
 }
 
 /// Makes the named split `planned`.
+#[allow(clippy::boxed_local)]
 #[inline(never)]
-fn named_split(cx: &mut Ctx, run: &Rc<Run>, planned: Planned, goal: &Value) -> Result<Term> {
+fn named_split(cx: &mut Ctx, run: &Rc<Run>, planned: Box<Planned>, goal: &Value) -> Result<Term> {
+    let (split, root) = (planned.split, planned.root);
     *run.splitting.borrow_mut() = Some(planned.shown);
-    match planned.split {
+    match split {
         NamedSplit::Data(level, d) => split_on(
             cx,
             run,
-            Atom {
+            Box::new(Atom {
                 value: cx.env[level].clone(),
                 d,
                 side: false,
                 numbers: None,
                 inside_read: false,
-            },
+            }),
             goal,
             false,
         ),
-        NamedSplit::Or(level) => split_disjunction(cx, run, level, goal, Some(planned.root)),
+        NamedSplit::Or(level) => split_disjunction(cx, run, level, goal, Some(root)),
     }
 }
 
@@ -2902,7 +2981,7 @@ fn named_rest(
             .iter()
             .position(|c| matches!(c.split, NamedSplit::Data(l, _) if Some(l) == stuck_on))
         {
-            return named_split(cx, run, candidates.swap_remove(at), goal);
+            return named_split(cx, run, Box::new(candidates.swap_remove(at)), goal);
         }
     }
     if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
@@ -2922,7 +3001,7 @@ fn named_rest(
         return Ok(term);
     }
     if !candidates.is_empty() {
-        return named_split(cx, run, candidates.remove(0), goal);
+        return named_split(cx, run, Box::new(candidates.remove(0)), goal);
     }
     // Only where the case would otherwise fail (docs/proposals/cases-closing.md
     // §4.1, step 3): so every case closed before keeps its proof, and a
@@ -7146,56 +7225,48 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
 /// Splits the case on `atom`: the generated `match` with one alternative
 /// per constructor, each going on with this `cases`. `fallback`: the goal
 /// isn't stuck on it (§6.1.3), which the diagnostics say.
-fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: bool) -> Result<Term> {
-    if atom.inside_read {
-        run.wants.whole.set(true);
-    }
-    run.turn_to(cx, Doing::Splitting);
-    let brief = splits_past_a_seal(cx, run, &atom, goal);
-    let (term, ty, name, alts) = case_phase(&cx.g(), "the split's match", || {
-        split_match(cx, run, atom, goal, fallback)
-    })?;
-    let large = run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)?;
+///
+/// The cases stand on this frame, so all it holds is the split made ready
+/// (SW-8517).
+fn split_on(
+    cx: &mut Ctx,
+    run: &Rc<Run>,
+    atom: Box<Atom>,
+    goal: &Value,
+    fallback: bool,
+) -> Result<Term> {
+    let (split, brief, large) = split_match(cx, run, atom, goal, fallback)?;
     if brief {
-        let g = cx.g();
-        let mut steps = BRIEFLY;
-        let split = g.machine.budget.limited(&mut steps, || {
-            if large {
-                return split_large(cx, run, term, ty, name, &alts, goal);
-            }
-            crate::matching::generalised_split(
-                cx,
-                term,
-                ty,
-                run.span,
-                Some(name),
-                stale,
-                &alts,
-                run.span,
-                goal,
-            )
-        })?;
-        return split.ok_or_else(|| {
-            run.over.set(true);
-            run.over_steps.set(true);
-            run.wants.brief.set(true);
-            Diagnostic::cases_budget("over budget")
-        });
+        return split_briefly(cx, run, split, large, goal);
     }
     if large {
-        return split_large(cx, run, term, ty, name, &alts, goal);
+        return split_large(cx, run, split, goal);
     }
-    crate::matching::generalised_split(
-        cx,
-        term,
-        ty,
-        run.span,
-        Some(name),
-        stale,
-        &alts,
-        run.span,
-        goal,
-    )
+    crate::matching::generalised_split(cx, split, stale, run.span, goal)
+}
+
+/// [`split_on`]'s split where it [passes a seal](splits_past_a_seal): in few
+/// steps.
+#[inline(never)]
+fn split_briefly(
+    cx: &mut Ctx,
+    run: &Run,
+    split: Box<ToSplit>,
+    large: bool,
+    goal: &Value,
+) -> Result<Term> {
+    let g = cx.g();
+    let mut steps = BRIEFLY;
+    let split = g.machine.budget.limited(&mut steps, || match large {
+        true => split_large(cx, run, split, goal),
+        false => crate::matching::generalised_split(cx, split, stale, run.span, goal),
+    })?;
+    split.ok_or_else(|| {
+        run.over.set(true);
+        run.over_steps.set(true);
+        run.wants.brief.set(true);
+        Diagnostic::cases_budget("over budget")
+    })
 }
 
 /// The split of a case too large to write out in full, in what its goal and
@@ -7203,27 +7274,10 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
 /// ([`crate::matching::generalised_large_split`]). Where that is too large
 /// too, the try ends as it does at such a case otherwise.
 #[inline(never)]
-fn split_large(
-    cx: &mut Ctx,
-    run: &Run,
-    term: Term,
-    ty: Value,
-    name: ast::Name,
-    alts: &[Alt],
-    goal: &Value,
-) -> Result<Term> {
-    let split = crate::matching::generalised_large_split(
-        cx,
-        term,
-        ty,
-        name,
-        stale,
-        alts,
-        run.span,
-        goal,
-        SPLIT_READ_BACK_NODES,
-    )?;
-    split.ok_or_else(|| too_large_here(cx, run))
+fn split_large(cx: &mut Ctx, run: &Run, split: Box<ToSplit>, goal: &Value) -> Result<Term> {
+    let most = SPLIT_READ_BACK_NODES;
+    crate::matching::generalised_large_split(cx, split, stale, run.span, goal, most)?
+        .ok_or_else(|| too_large_here(cx, run))
 }
 
 /// Whether splitting `atom` takes a program apart as data, for the first time
@@ -7243,18 +7297,38 @@ fn splits_past_a_seal(cx: &Ctx, run: &Run, atom: &Atom, goal: &Value) -> bool {
     (sealed.iter()).any(|&id| matches!(crate::seals::law_of(cx.e, id), Said::By(_)))
 }
 
-/// The `match` [`split_on`] checks: its scrutinee, the scrutinee's type,
-/// the name of its equation, and its alternatives. Out of line, so that
-/// the frame the cases stand on doesn't hold what building it takes
-/// (SW-6782).
+/// The `match` [`split_on`] checks, whether it is to be checked in few steps
+/// ([`splits_past_a_seal`]), and whether [`split_large`] makes it. Out of line, so that the frame the cases
+/// stand on doesn't hold what building it takes (SW-6782).
 #[inline(never)]
 fn split_match(
     cx: &mut Ctx,
     run: &Rc<Run>,
-    atom: Atom,
+    atom: Box<Atom>,
     goal: &Value,
     fallback: bool,
-) -> Result<(Term, Value, ast::Name, Vec<Alt>)> {
+) -> Result<(Box<ToSplit>, bool, bool)> {
+    if atom.inside_read {
+        run.wants.whole.set(true);
+    }
+    run.turn_to(cx, Doing::Splitting);
+    let brief = splits_past_a_seal(cx, run, &atom, goal);
+    let split = case_phase(&cx.g(), "the split's match", || {
+        match_on(cx, run, &atom, goal, fallback)
+    })?;
+    let large = run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)?;
+    Ok((split, brief, large))
+}
+
+/// [`split_match`]'s `match`: its scrutinee, the scrutinee's type, the name
+/// of its equation, and its alternatives.
+fn match_on(
+    cx: &mut Ctx,
+    run: &Run,
+    atom: &Atom,
+    goal: &Value,
+    fallback: bool,
+) -> Result<Box<ToSplit>> {
     // An abstract type is taken apart only in its home, by `cases` too.
     cx.e.check_abstract(atom.d, cx.span, crate::abstract_types::Use::Match)?;
     let g = cx.g();
@@ -7370,7 +7444,12 @@ fn split_match(
             })
             .collect(),
     };
-    Ok((term, ty, name, alts))
+    Ok(Box::new(ToSplit {
+        term,
+        ty,
+        name: Some(name),
+        alts,
+    }))
 }
 
 /// The facts inside the hypotheses that this case's closers and splits read
@@ -7736,25 +7815,22 @@ fn split_disjunction(
     goal: &Value,
     root: Option<usize>,
 ) -> Result<Term> {
-    run.turn_to(cx, Doing::Splitting);
-    let (ty, alts) = disjunction_match(cx, run, level, root)?;
-    let term = Term::Var(cx.level() - 1 - level);
-    let result = crate::matching::generalised_split(
-        cx, term, ty, run.span, None, stale, &alts, run.span, goal,
-    );
+    let split = disjunction_match(cx, run, level, root)?;
+    let result = crate::matching::generalised_split(cx, split, stale, run.span, goal);
     run.split_ors.borrow_mut().pop();
     result
 }
 
-/// [`split_disjunction`]'s `match` of the hypothesis at `level`: its type
-/// and its two alternatives, each this `cases` again.
+/// [`split_disjunction`]'s `match` of the hypothesis at `level`, with two
+/// alternatives, each this `cases` again.
 #[inline(never)]
 fn disjunction_match(
     cx: &mut Ctx,
     run: &Rc<Run>,
     level: usize,
     root: Option<usize>,
-) -> Result<(Value, Vec<Alt>)> {
+) -> Result<Box<ToSplit>> {
+    run.turn_to(cx, Doing::Splitting);
     let g = cx.g();
     let hypothesis = cx.names[level].clone();
     let shown = hypothesis_name(cx, level, &hypothesis);
@@ -7800,7 +7876,12 @@ fn disjunction_match(
         })
         .collect();
     run.split_ors.borrow_mut().push(hypothesis);
-    Ok((ty, alts))
+    Ok(Box::new(ToSplit {
+        term: Term::Var(cx.level() - 1 - level),
+        ty,
+        name: None,
+        alts,
+    }))
 }
 
 /// The most nodes of a case's goal and hypotheses, read back unfolded, that

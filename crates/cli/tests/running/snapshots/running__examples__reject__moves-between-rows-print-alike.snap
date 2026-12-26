@@ -1,0 +1,158 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+   ╭─[ reject/moves-between-rows-print-alike.sw:9:47 ]
+   │
+ 9 │ def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c ()
+   │                                               ──┬──  
+   │                                                 ╰──── nothing here performs `Clock`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[L-UNUSED-ABILITY] Hint: `Entropy` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:11:49 ]
+    │
+ 11 │ def withEntropy (c: () → {Fail} Nat) (): {Fail, Entropy} Nat := c ()
+    │                                                 ───┬───  
+    │                                                    ╰───── nothing here performs `Entropy`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Entropy` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:13:65 ]
+    │
+ 13 │ def clockThenBoth (c: () → {Fail, Clock} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+    │                                                                 ───┬───  
+    │                                                                    ╰───── nothing here performs `Entropy`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:15:62 ]
+    │
+ 15 │ def entropyThenBoth (c: () → {Fail, Entropy} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+    │                                                              ──┬──  
+    │                                                                ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:17:42 ]
+    │
+ 17 │ def both (c: () → {Fail} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+    │                                          ──┬──  
+    │                                            ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Entropy` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:17:49 ]
+    │
+ 17 │ def both (c: () → {Fail} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+    │                                                 ───┬───  
+    │                                                    ╰───── nothing here performs `Entropy`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/moves-between-rows-print-alike.sw:25:88 ]
+    │
+ 25 │ theorem twoSteps ∀ (c: () → {Fail} Nat): clockThenBoth (withClock c) () = both c () := byComputing
+    │                                                                                        ─────┬─────  
+    │                                                                                             ╰─────── `clockThenBoth (withClock c) ()` and `both c ()` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `c ()` and `c ()`
+    │ 
+    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/moves-between-rows-print-alike.sw:28:3 ]
+    │
+ 28 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `clockThenBoth (withClock c) ()` and `entropyThenBoth (withEntropy c) ()` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `c ()` and `c ()`
+    │ 
+    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right to `{Fail, Entropy}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/moves-between-rows-print-alike.sw:30:110 ]
+    │
+ 30 │ theorem insideMore ∀ (c: () → {Fail} Nat): plusOne (clockThenBoth (withClock c)) () = plusOne (both c) () := byComputing
+    │                                                                                                              ─────┬─────  
+    │                                                                                                                   ╰─────── `plusOne (clockThenBoth (withClock c)) ()` and `plusOne (both c) ()` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `let n := c (); n + 1` and `let n := c (); n + 1`
+    │ 
+    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:34:49 ]
+    │
+ 34 │ def shopWithClock (c: () → {Sql Shop} Nat) (): {Clock, Sql Shop} Nat := c ()
+    │                                                 ──┬──  
+    │                                                   ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Entropy` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:36:62 ]
+    │
+ 36 │ def shopWithBoth (c: () → {Clock, Sql Shop} Nat) (): {Clock, Entropy, Sql Shop} Nat := c ()
+    │                                                              ───┬───  
+    │                                                                 ╰───── nothing here performs `Entropy`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:38:46 ]
+    │
+ 38 │ def shopAtOnce (c: () → {Sql Shop} Nat) (): {Clock, Entropy, Sql Shop} Nat := c ()
+    │                                              ──┬──  
+    │                                                ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Entropy` is declared but never performed
+    ╭─[ reject/moves-between-rows-print-alike.sw:38:53 ]
+    │
+ 38 │ def shopAtOnce (c: () → {Sql Shop} Nat) (): {Clock, Entropy, Sql Shop} Nat := c ()
+    │                                                     ───┬───  
+    │                                                        ╰───── nothing here performs `Entropy`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/moves-between-rows-print-alike.sw:40:100 ]
+    │
+ 40 │ theorem handler ∀ (c: () → {Sql Shop} Nat): shopWithBoth (shopWithClock c) () = shopAtOnce c () := byComputing
+    │                                                                                                    ─────┬─────  
+    │                                                                                                         ╰─────── `shopWithBoth (shopWithClock c) ()` and `shopAtOnce c ()` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `c ()` and `c ()`
+    │ 
+    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Clock, Sql Shop}`, then to `{Clock, Entropy, Sql Shop}`; on the right straight to `{Clock, Entropy, Sql Shop}`. A call that isn't known yet can't be compared across different moves: state this for a known call, or prove it for the handler's own abilities and carry it over with `Sql.keepsWithClockAndEntropy`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/moves-between-rows-print-alike.sw:45:3 ]
+    │
+ 45 │   h
+    │   ┬  
+    │   ╰── this has the `found` type below
+    │ 
+    │ Note 1: expected: p (_ => (c () as {Fail, Clock, Entropy}))
+    │            found: p (_ => ((c () as {Fail, Clock}) as {Fail, Clock, Entropy}))
+    │ 
+    │ Note 2: `c ()` is moved between abilities in different ways: in the expected type straight to `{Fail, Clock, Entropy}`; in the found one to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call
+────╯

@@ -1,0 +1,11 @@
+import Std (Clock, Entropy, Fail)
+
+def one (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c ()
+
+def two (c: () → {Fail, Clock} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+
+def direct (c: () → {Fail} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+
+theorem twoSteps ∀ (c: () → {Fail} Nat): two (one c) () = direct c () := byComputing
+
+theorem onceKnown: two (one (() => Fail.fail "no")) () = direct (() => Fail.fail "no") () := byComputing
