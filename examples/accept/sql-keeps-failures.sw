@@ -163,7 +163,7 @@ def carefully (id: Nat): {Sql Shop, Fail, Throw Text} Text := Sql.transaction ((
 theorem carefullyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id: Nat) (before: shop.Charged):
     Sql.keepsThroughFailures Shop.Charged shop way why (() =>
       Fail.toResult (() => Throw.toResult (() => carefully id))) :=
-  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+  cases
 
 --| [`carefully`] for a caller who is told apart a database that was only
 --| busy: `way.busy` says which failure it was, and the statement, being for
@@ -173,13 +173,7 @@ def carefullyOrBusy (id: Nat): {Sql Shop, Fail, Throw Text} Text :=
 
 theorem carefullyOrBusyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id: Nat) (before: shop.Charged):
     Sql.keepsThroughFailures Shop.Charged shop way why (Sql.outcome (() => carefullyOrBusy id)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match said: way.busy.head with
-          | None => before
-          | Some False => before
-          | Some True => before
+  cases
 
 test "the way says whether a transaction that failed was only busy" :=
   let answers := (way: Sql.Way) =>

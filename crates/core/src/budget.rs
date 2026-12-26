@@ -911,6 +911,14 @@ impl Budget {
         self.spend(steps)
     }
 
+    /// Counts the last `steps` that the running operation took as done
+    /// [apart](Budget::apart) after all: for work that it does over again.
+    pub fn set_apart(&self, steps: u64) {
+        let steps = steps.min(self.work.get());
+        self.work.set(self.work.get() - steps);
+        (self.finished_work).set(self.finished_work.get().saturating_add(steps));
+    }
+
     /// Runs `f` as part of the running operation, except that running out
     /// of frames leaves the operation running: `Ok(None)`, for the caller to
     /// try another way. `f`'s steps are the operation's: it may take only

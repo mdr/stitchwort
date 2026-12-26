@@ -37,7 +37,11 @@
 //! computation type apart as data (`Done` and `Call`) then makes another,
 //! which also splits what the call tests inside first ([`Finder::chain`],
 //! SW-7731). One that split inside a value that a program in the goal tests
-//! then makes one that splits such a value whole ([`Reads`], SW-8396).
+//! then makes one that splits such a value whole ([`Reads`], SW-8396). Where
+//! all of these fail on a goal that waits for a call of a function sealed
+//! here, such as a transaction, and the function's home says what every such
+//! call is, they are made again, and go past such calls by that
+//! ([`through_seal`], SW-8487).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -205,7 +209,7 @@ use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
     Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
 };
-use stitchwort_core::{DataId, Icit, Name, Sort, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
@@ -213,6 +217,7 @@ use crate::auto::Marks;
 use crate::case_path::CasePath;
 use crate::cases_failed::{self, Asked, Found};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
+use crate::seals::{Bound, Law, Said};
 use crate::trace::case_phase;
 
 /// The most cases one `cases` makes (§5.8): the largest tree the motivating
@@ -267,6 +272,40 @@ enum Reads {
     Whole,
 }
 
+/// What a try does of its own accord, and a `cases` inside its `t` too.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Manner {
+    reads: Reads,
+    seals: Seals,
+}
+
+/// What a try does in a case that waits for a call of a definition sealed
+/// here, where the definition's home says of every such call what it is
+/// (SW-8487).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Seals {
+    /// Takes the call apart as it does any other, but stops [`BRIEFLY`] after
+    /// it first takes the program that waits for one apart as data: from
+    /// outside, a transaction may do anything, so its cases have no end.
+    Briefly,
+    /// Takes it apart for as long as any other.
+    InFull,
+    /// Rewrites the case with what the call is ([`through_seal`]).
+    Past,
+}
+
+/// The evaluation steps of [`Seals::Briefly`].
+const BRIEFLY: u64 = 1_000_000;
+
+impl Manner {
+    /// Whether the steps of such a try that fails are taken from those that
+    /// an attempt at a body has for them, not from the declaration's
+    /// ([`crate::known_arms::KnownArms::whole_left`]).
+    fn apart(self) -> bool {
+        self.reads == Reads::Whole || self.seals == Seals::Past
+    }
+}
+
 /// Which way a try of `cases` goes about it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Way {
@@ -275,7 +314,7 @@ pub(crate) struct Way {
     /// [`Run::or_first`].
     or_first: bool,
     last: Last,
-    reads: Reads,
+    manner: Manner,
 }
 
 /// What a try that failed met: which others are worth making.
@@ -289,16 +328,37 @@ pub(crate) struct Wants {
     /// [`Reads::Whole`]: a split was made inside a value that a running
     /// program tests.
     whole: Cell<bool>,
+    /// [`Seals::Past`]: the definitions sealed here whose calls the first
+    /// open case waited for.
+    sealed: RefCell<Vec<DefId>>,
+    /// [`Seals::InFull`]: a try stopped after [`BRIEFLY`].
+    brief: Cell<bool>,
 }
 
 impl Wants {
     fn add(&self, other: &Wants) {
+        self.add_seals(other);
         for (mine, others) in [
             (&self.closing, &other.closing),
             (&self.inside, &other.inside),
             (&self.whole, &other.whole),
         ] {
             mine.set(mine.get() || others.get());
+        }
+    }
+
+    /// What `other` met of sealed calls.
+    fn add_seals(&self, other: &Wants) {
+        self.add_sealed(&other.sealed.borrow());
+        self.brief.set(self.brief.get() || other.brief.get());
+    }
+
+    fn add_sealed(&self, ids: &[DefId]) {
+        let mut sealed = self.sealed.borrow_mut();
+        for id in ids {
+            if !sealed.contains(id) {
+                sealed.push(*id);
+            }
         }
     }
 }
@@ -342,8 +402,23 @@ struct KeptCase {
 pub(crate) struct Run {
     /// The `cases` whose `t` this one is in, if any.
     outer: Option<Rc<Run>>,
-    /// How it splits what a running program tests.
-    reads: Reads,
+    /// How it splits what a running program tests, and whether it goes on
+    /// past a sealed call.
+    manner: Manner,
+    /// What the home of each sealed definition met says of it, if this try
+    /// goes by that ([`through_seal`]): `None` for one it can't go past.
+    laws: RefCell<Vec<(DefId, Option<Law>)>>,
+    /// The hypotheses that say so in this case, by theorem, where one serves
+    /// every call: its `∃`s are opened once.
+    laws_open: RefCell<Vec<(DefId, Name)>>,
+    /// How many sealed calls it went past on the way to this case.
+    past_seals: Cell<usize>,
+    /// Whether a case was reached since this was last unset.
+    reached: Cell<bool>,
+    /// Whether [`note_sealed`] has looked at a case this try left open.
+    looked_for_seals: Cell<bool>,
+    /// Whether a program was split as data ([`splits_past_a_seal`]).
+    took_program_apart: Cell<bool>,
     /// `t`, for `cases then t`.
     body: Option<Box<Expr>>,
     /// The `cases` as written: the alternatives' bodies are `cases`s with
@@ -587,8 +662,8 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     // Nested `cases` stand on each other's frames: only the outermost has
     // that of the choice there.
-    if let Some(reads) = cx.cases.as_ref().map(|outer| outer.reads) {
-        return all_tries(cx, expr, expected, reads, None);
+    if let Some(manner) = cx.cases.as_ref().map(|outer| outer.manner) {
+        return all_tries(cx, expr, expected, manner, None);
     }
     cases_start(cx, expr, expected)
 }
@@ -674,6 +749,146 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 
 /// [`cases_goal`] for a `cases` that isn't inside another.
 ///
+/// Where the tries of [`program_tries`] fail in a case, or on a goal, that
+/// waits for a call of a definition sealed here, and the definition's home
+/// says of every such call what it is ([`crate::seals`]), they are made once
+/// more and go on past such calls ([`through_seal`], SW-8487).
+///
+/// What `cases` proves without that it proves as before, but for one thing. A
+/// program that waits for such a call, taken apart as data, has more cases
+/// than any try gets through, which took minutes to find out. So the first
+/// round stops soon after it does so ([`Seals::Briefly`]), and only where the
+/// second fails too is the first made again in full, as if there had been
+/// nothing before it.
+///
+/// Not for a goal with an unknown, whose failure the caller waits for. As for
+/// a try that splits what a program tests whole ([`program_tries`]), what
+/// fails here takes nothing from the declaration's limits, and shares its
+/// steps with those tries; what succeeds takes its steps as any proof does.
+#[inline(never)]
+fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let began = budget.total_work();
+    let whole = cx.e.decl.known_arms.whole_left();
+    let wants = Wants::default();
+    let error = match program_tries(cx, expr, expected, Seals::Briefly, &wants) {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        result => return result,
+    };
+    let brief = wants.brief.get();
+    let mut sealed = wants.sealed.take();
+    if sealed.is_empty() {
+        sealed = sealed_at(cx, expected);
+    }
+    let said: Vec<Said> = (sealed.iter())
+        .map(|&id| crate::seals::law_of(cx.e, id))
+        .collect();
+    if !brief && !said.iter().any(|said| matches!(said, Said::By(_))) {
+        return Err(said.iter().fold(error, |error, said| match said {
+            Said::Several(names) => error.with_note(several_laws(names)),
+            _ => error,
+        }));
+    }
+    if brief {
+        // Made over again below, if at all.
+        budget.set_apart(budget.total_work() - began);
+        crate::known_arms::leave_out(cx.e, began);
+    }
+    let left = cx.e.decl.known_arms.whole_left();
+    let before = budget.total_work();
+    let (past, steps) = budget.apart(|| {
+        if left == 0 || holds_unknown(cx, expected)? {
+            return Ok(None);
+        }
+        let errors = cx.e.attempt.branch_errors.borrow().len();
+        let result = program_tries(cx, expr, expected, Seals::Past, &Wants::default());
+        if result.is_err() {
+            (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+        }
+        result.map(Some)
+    });
+    let past = match past {
+        Ok(Some(term)) => {
+            budget.take_in(steps)?;
+            return Ok(term);
+        }
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    crate::known_arms::leave_out(cx.e, before);
+    let short = cut_short(left, cx.e.decl.known_arms.whole_left());
+    // What stopped early goes on as if neither it nor the last tries had been
+    // made: with all the steps there were.
+    let error = match brief {
+        true => {
+            let arms = &cx.e.decl.known_arms;
+            let taken = whole - arms.whole_left();
+            arms.give_whole(taken);
+            let result = program_tries(cx, expr, expected, Seals::InFull, &Wants::default());
+            cx.e.decl.known_arms.take_whole(taken);
+            match result {
+                Err(e) if !crate::undo::fatal(&e) => e,
+                result => return result,
+            }
+        }
+        false => error,
+    };
+    // A case that one of the last tries left open says more than that another
+    // of them was cut short.
+    let open = (past.as_ref()).is_some_and(|past| past.kind != Kind::CasesBudget);
+    Err(match (left, short) {
+        (0, _) => error.with_note(no_last_try("didn't make", PAST_SEALS)),
+        (_, true) if !open => error.with_note(no_last_try("cut short", PAST_SEALS)),
+        _ => later_error(error, past),
+    })
+}
+
+/// The definitions sealed here whose calls `goal` waits for, looked for on
+/// the side: a failure is what asks, and mustn't cost what comes after it.
+fn sealed_at(cx: &Ctx, goal: &Value) -> Vec<DefId> {
+    if cx.e.tables.abstract_homes_all().is_empty() {
+        return Vec::new();
+    }
+    let found = crate::known_arms::uncounted_note(cx.e, || {
+        cases_failed::aside(cx, || crate::seals::waits_at(cx, goal).map(Some))
+    });
+    let mut ids: Vec<DefId> = Vec::new();
+    for (id, _) in found.unwrap_or_default() {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The note for a sealed call that the theorems `names` each say something of.
+fn several_laws(names: &[String]) -> String {
+    format!(
+        "the goal waits for a call that is sealed here, and {} each say what every such call \
+         is: `cases` doesn't choose; `rewrite` with one of them, `then cases`",
+        crate::opaque::join_and(names, "and")
+    )
+}
+
+/// The error of a `cases` whose usual tries gave `error` and whose later ones
+/// gave `later`, if they were made. The kind is the usual tries', which the
+/// caller goes by: only which words say it is chosen here.
+fn later_error(error: Diagnostic, later: Option<Diagnostic>) -> Diagnostic {
+    match later {
+        Some(later) if !crate::undo::fatal(&later) => match (later.kind, error.kind) {
+            (Kind::CasesBudget, Kind::CasesBudget) => later,
+            (Kind::CasesBudget, _) => error,
+            (_, Kind::CasesBudget) => later.with_kind(Kind::CasesBudget),
+            _ => later,
+        },
+        _ => error,
+    }
+}
+
+/// [`cases_start`]'s tries, all of them doing `seals` at sealed calls.
+/// `wants` is told what sealed calls the open cases waited for.
+///
 /// A program in the goal, run as far as it goes, waits for what it tests
 /// next: `(jobById id).first.means way shop`, say. The tries of
 /// [`all_tries`] split what that is stuck on inside, innermost first, as they
@@ -695,7 +910,17 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// says so. One that succeeds takes its steps from the declaration's, as the
 /// other tries do.
 #[inline(never)]
-fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+fn program_tries(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    seals: Seals,
+    wants: &Wants,
+) -> Result<Term> {
+    let inside = Manner {
+        reads: Reads::Inside,
+        seals,
+    };
     let Expr::Cases {
         targets,
         body,
@@ -706,18 +931,17 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     };
     // The splits the proof names leave nothing to choose.
     if !targets.is_empty() {
-        return all_tries(cx, expr, expected, Reads::Inside, None);
+        return all_tries(cx, expr, expected, inside, Some(wants));
     }
     let g = cx.g();
     let budget = &g.machine.budget;
-    let wanted = Cell::new(false);
-    let error = match all_tries(cx, expr, expected, Reads::Inside, Some(&wanted)) {
-        Err(e) if !crate::undo::fatal(&e) && wanted.get() => e,
+    let error = match all_tries(cx, expr, expected, inside, Some(wants)) {
+        Err(e) if !crate::undo::fatal(&e) && wants.whole.get() => e,
         result => return result,
     };
     let left = cx.e.decl.known_arms.whole_left();
     if left == 0 {
-        return Err(error.with_note(no_whole_try("didn't make")));
+        return Err(error.with_note(no_last_try("didn't make", WHOLE_READS)));
     }
     // A proof can go on after a `cases` that fails (`t` in another, one of
     // several ways to elaborate a term). So that it goes on as it would
@@ -733,9 +957,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             thrifty: false,
             or_first: true,
             last: Last::No,
-            reads: Reads::Whole,
+            manner: Manner {
+                reads: Reads::Whole,
+                seals,
+            },
         };
         let errors = cx.e.attempt.branch_errors.borrow().len();
+        let whole = Wants::default();
         let result = attempt(
             cx,
             targets,
@@ -743,8 +971,9 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             *span,
             expected,
             way,
-            (&unused, &unused, &Wants::default()),
+            (&unused, &unused, &whole),
         );
+        wants.add_seals(&whole);
         if result.is_err() {
             (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
         }
@@ -761,33 +990,27 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     crate::known_arms::leave_out(cx.e, before);
     // It had fewer steps than its error says, and perhaps than it needs.
     if cut_short(left, cx.e.decl.known_arms.whole_left()) {
-        return Err(error.with_note(no_whole_try("cut short")));
+        return Err(error.with_note(no_last_try("cut short", WHOLE_READS)));
     }
-    // The kind is the usual tries', which the caller goes by: only which
-    // words say it is chosen here.
-    Err(match whole {
-        Some(whole) if !crate::undo::fatal(&whole) => match (whole.kind, error.kind) {
-            (Kind::CasesBudget, Kind::CasesBudget) => whole,
-            (Kind::CasesBudget, _) => error,
-            (_, Kind::CasesBudget) => whole.with_kind(Kind::CasesBudget),
-            _ => whole,
-        },
-        _ => error,
-    })
+    Err(later_error(error, whole))
 }
 
-/// Whether a [`Reads::Whole`] try had fewer steps than any other try and used
-/// them up, given what such tries had left before it and after.
+/// Whether a try [apart](Manner::apart) had fewer steps than any other try
+/// and used them up, given what such tries had left before it and after.
 fn cut_short(before: u64, after: u64) -> bool {
     before < STEPS && after == 0
 }
 
-/// The note for a `cases` that `did` something with its [`Reads::Whole`] try
-/// for want of steps, which those before it took.
-fn no_whole_try(did: &str) -> String {
+/// What a [`Reads::Whole`] try does, and one that goes [past](Seals::Past)
+/// sealed calls, for [`no_last_try`].
+const WHOLE_READS: &str = "splits what a program tests as the program itself does";
+const PAST_SEALS: &str = "goes past a call that is sealed here by what its home says it is";
+
+/// The note for a `cases` that `did` something with its last try, which
+/// `does` that, for want of steps, which those before it took.
+fn no_last_try(did: &str, does: &str) -> String {
     format!(
-        "`cases` {did} its last try, which splits what a program tests as the program itself \
-         does: all such tries in one proof share {} evaluation steps, and earlier `cases` here \
+        "`cases` {did} its last try, which {does}: all such tries in one proof share {} evaluation steps, and earlier `cases` here \
          that failed used them up; prove this part as a lemma of its own, which has its own \
          steps",
         stitchwort_core::budget::with_commas(crate::known_arms::WHOLE_STEPS)
@@ -820,15 +1043,15 @@ fn no_whole_try(did: &str) -> String {
 ///   last tries are worth making, and in each of its own this one goes as
 ///   far as that.
 ///
-/// `whole` is told whether a try that splits what a program tests whole is
-/// worth making ([`Wants::whole`]).
+/// `told` is told what else is worth trying: [`Wants::whole`] and
+/// [`Wants::sealed`].
 #[inline(never)]
 fn all_tries(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
-    reads: Reads,
-    whole: Option<&Cell<bool>>,
+    manner: Manner,
+    told: Option<&Wants>,
 ) -> Result<Term> {
     let Expr::Cases {
         targets,
@@ -839,12 +1062,12 @@ fn all_tries(
         unreachable!("only called on `cases`")
     };
     let wants = Wants::default();
-    let mut error = match usual_tries(cx, expr, expected, reads, &wants) {
+    let mut error = match usual_tries(cx, expr, expected, manner, &wants) {
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
-    if let Some(whole) = whole {
-        whole.set(wants.whole.get());
+    if let Some(told) = told {
+        told.add(&wants);
     }
     // An outer `cases` whose `t` this one is: this one goes as far as that
     // one does, and tells it what more is worth trying.
@@ -866,7 +1089,8 @@ fn all_tries(
     }
     for last in tries {
         let unused = Cell::new(false);
-        match attempt(
+        let met = Wants::default();
+        let result = attempt(
             cx,
             targets,
             body,
@@ -876,10 +1100,17 @@ fn all_tries(
                 thrifty: false,
                 or_first: targets.is_empty(),
                 last,
-                reads,
+                manner,
             },
-            (&unused, &unused, &Wants::default()),
-        ) {
+            (&unused, &unused, &met),
+        );
+        for wants in told
+            .into_iter()
+            .chain(cx.cases.as_ref().map(|outer| &outer.wants))
+        {
+            wants.add_seals(&met);
+        }
+        match result {
             Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
             Err(e) if !crate::undo::fatal(&e) => error = e,
             result => return result,
@@ -904,14 +1135,14 @@ fn usual_tries(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
-    reads: Reads,
+    manner: Manner,
     wants: &Wants,
 ) -> Result<Term> {
     let way = |thrifty, or_first| Way {
         thrifty,
         or_first,
         last: Last::No,
-        reads,
+        manner,
     };
     let Expr::Cases {
         targets,
@@ -954,7 +1185,7 @@ fn usual_tries(
         way(false, true),
         (&out_of_cases, &split_or, wants),
     );
-    if reads == Reads::Whole {
+    if manner.reads == Reads::Whole {
         return first;
     }
     let first = match first {
@@ -1112,7 +1343,7 @@ fn attempt_plain(
         wants,
         whole: whole_left - left,
     };
-    let short = asked.way.reads == Reads::Whole && cut_short(whole_left, left);
+    let short = asked.way.manner.apart() && cut_short(whole_left, left);
     if steps >= cases_failed::WORTH_KEEPING && !short {
         cases_failed::keep(cx, asked, expected, found.clone(), lines);
     }
@@ -1132,19 +1363,33 @@ fn attempt_once(
         thrifty,
         or_first,
         last,
-        reads,
+        manner,
     } = way;
     let name = match (thrifty, or_first, last) {
-        _ if reads == Reads::Whole => "what the program tests, whole",
+        _ if manner.reads == Reads::Whole => "what the program tests, whole",
         (true, ..) => "hypotheses first",
         (_, true, Last::No) => "`∨` first",
         (_, _, Last::No) => "the goal first",
         (_, _, Last::Closing) => "last, closing",
         (_, _, Last::Inside) => "last, inside computations",
     };
+    let past_seals;
+    let name = match manner.seals == Seals::Past {
+        true => {
+            past_seals = format!("past sealed calls: {name}");
+            &past_seals
+        }
+        false => name,
+    };
     let run = Rc::new(Run {
         outer: cx.cases.clone(),
-        reads,
+        manner,
+        laws: RefCell::new(Vec::new()),
+        laws_open: RefCell::new(Vec::new()),
+        past_seals: Cell::new(0),
+        reached: Cell::new(false),
+        looked_for_seals: Cell::new(false),
+        took_program_apart: Cell::new(false),
         thrifty,
         or_first,
         last,
@@ -1192,8 +1437,8 @@ fn attempt_once(
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let g = cx.g();
     // A `cases` in the `t` of one that splits so is within that one's steps.
-    let whole = reads == Reads::Whole && run.outer.is_none();
-    let allowed = match whole {
+    let apart = manner.apart() && run.outer.is_none();
+    let allowed = match apart {
         true => STEPS.min(cx.e.decl.known_arms.whole_left()),
         false => STEPS,
     };
@@ -1203,7 +1448,7 @@ fn attempt_once(
             .budget
             .limited(&mut steps, || node(cx, &run, expected))
     });
-    if whole && !matches!(result, Ok(Some(_))) {
+    if apart && !matches!(result, Ok(Some(_))) {
         cx.e.decl.known_arms.take_whole(allowed - steps);
     }
     let result = match result {
@@ -1479,7 +1724,31 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     });
     let level = cx.level();
     let was = run.turn_to(cx, Doing::Reading);
-    let result = match node_closers(cx, run, goal) {
+    run.reached.set(true);
+    let mut closers = node_closers(cx, run, goal);
+    let mut past = None;
+    while let Ok(Closers::Sealed(call, law)) = &closers {
+        match through_seal(cx, run, goal, call, law) {
+            Ok(None) => {
+                // Found nothing to rewrite after all: on without it.
+                let id = law.id;
+                for (_, law) in run.laws.borrow_mut().iter_mut() {
+                    law.take_if(|law| law.id == id);
+                }
+                closers = node_closers(cx, run, goal);
+            }
+            Ok(Some(term)) => {
+                past = Some(Ok(term));
+                break;
+            }
+            Err(e) => {
+                past = Some(Err(e));
+                break;
+            }
+        }
+    }
+    let result = match closers {
+        Ok(Closers::Sealed(..)) => past.expect("the loop ends at a call it went past"),
         Ok(Closers::Closed(term)) => {
             crate::trace::case_closes();
             Ok(term)
@@ -1491,9 +1760,272 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     };
     if result.is_err() {
         note_ran_out(cx, run, level);
+        note_sealed(cx, run, goal);
     }
     run.turn_to(cx, was);
     result
+}
+
+/// Notes the sealed calls that this case waits for, if it is the first that
+/// this try left open, and not for running out of something.
+#[inline(never)]
+fn note_sealed(cx: &Ctx, run: &Run, goal: &Value) {
+    if run.manner.seals == Seals::Past
+        || run.looked_for_seals.replace(true)
+        || run.over.get()
+        || cx.g().machine.budget.exhausted().is_some()
+    {
+        return;
+    }
+    run.wants.add_sealed(&sealed_at(cx, goal));
+}
+
+/// The most sealed calls one case goes past: a home whose theorems each say a
+/// call is made of another would have no end of them.
+const MAX_PAST_SEALS: usize = 32;
+
+/// The prefix of the name of the hypothesis that says what a sealed call is:
+/// not one a program can write.
+const LAW: &str = "%law";
+
+/// The first call sealed here that this case waits for, with what its home
+/// says of every such call, in a try that goes past them.
+#[inline(never)]
+fn sealed_call(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<(Value, Law)>> {
+    if run.manner.seals != Seals::Past || run.past_seals.get() >= MAX_PAST_SEALS {
+        return Ok(None);
+    }
+    for (id, call) in crate::seals::waits_at(cx, goal)? {
+        let known = (run.laws.borrow().iter())
+            .find(|(f, _)| *f == id)
+            .map(|(_, law)| law.clone());
+        let law = known.unwrap_or_else(|| {
+            let law = match crate::seals::law_of(cx.e, id) {
+                Said::By(law) => Some(law),
+                Said::Nothing | Said::Several(_) => None,
+            };
+            run.laws.borrow_mut().push((id, law.clone()));
+            law
+        });
+        if let Some(law) = law {
+            return Ok(Some((call, law)));
+        }
+    }
+    Ok(None)
+}
+
+/// The case with `call`, which is sealed here, replaced by what `law` says it
+/// is, going on with this `cases`: what `let (closed, same) := law` and
+/// `rewrite same then cases` are, written by hand. `None`, with nothing
+/// changed, if the rewrite finds no place for it.
+///
+/// The witnesses of the law's `∃`s are hidden variables: the rest of the
+/// proof knows nothing of them, as it would by hand.
+#[inline(never)]
+fn through_seal(
+    cx: &mut Ctx,
+    run: &Rc<Run>,
+    goal: &Value,
+    call: &Value,
+    law: &Law,
+) -> Result<Option<Term>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mark = cx.mark();
+    let opened = run.laws_open.borrow().len();
+    let serves_all = !law.opening.iter().any(|b| matches!(b, Bound::Argument(..)));
+    let open = (run.laws_open.borrow().iter())
+        .find(|(id, name)| *id == law.id && cx.lookup(name).is_some())
+        .map(|(_, name)| name.clone());
+    let (name, wraps) = match open {
+        Some(name) => (name, Vec::new()),
+        None => {
+            let Some((name, wraps)) = open_law(cx, run, goal, call, law)? else {
+                cx.reset(mark);
+                snapshot.restore(cx);
+                return Ok(None);
+            };
+            if serves_all {
+                run.laws_open.borrow_mut().push((law.id, name.clone()));
+            }
+            (name, wraps)
+        }
+    };
+    let rewrite = Expr::Rewrite {
+        rules: vec![ast::RewriteRule {
+            reverse: false,
+            proof: Expr::Var(ast::Name {
+                text: name.to_string(),
+                span: run.span,
+            }),
+            unfold: false,
+            // Empty: not a step that the proof wrote.
+            span: Span {
+                end: run.span.start,
+                ..run.span
+            },
+        }],
+        target: None,
+        body: Some(Box::new(Expr::Cases {
+            targets: run.targets.clone(),
+            body: run.body.clone(),
+            span: run.span,
+        })),
+        keyword: run.span,
+        repeatedly: None,
+        at: None,
+        then: Some(run.span),
+        bracketed: false,
+        span: run.span,
+    };
+    crate::trace::case_goes_past(|| cx.show(call));
+    run.past_seals.set(run.past_seals.get() + 1);
+    run.reached.set(false);
+    let result = crate::rewrite::rewrite_goal_once_only(cx, &rewrite, goal);
+    run.past_seals.set(run.past_seals.get() - 1);
+    run.laws_open.borrow_mut().truncate(opened);
+    cx.reset(mark);
+    match result {
+        Ok(term) => Ok(Some(
+            wraps
+                .into_iter()
+                .rev()
+                .fold(term, |term, wrap| wrap.around(term)),
+        )),
+        Err(e) if crate::undo::fatal(&e) || run.reached.get() => Err(e),
+        Err(_) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+    }
+}
+
+/// What the proof of a case under a law's hypothesis is put in.
+enum Wrap {
+    /// `Exists.elim h`, applied to a function of the witness and what holds
+    /// of it.
+    Witness {
+        head: Term,
+        witness: Name,
+        holds: Name,
+    },
+    /// A `let`.
+    Let { name: Name, ty: Term, value: Term },
+}
+
+impl Wrap {
+    fn around(self, term: Term) -> Term {
+        let lam = |name, body| Term::Lam(name, Icit::Explicit, Rc::new(body), ProofMark::Unknown);
+        match self {
+            Wrap::Witness {
+                head,
+                witness,
+                holds,
+            } => Term::app(head, lam(witness, lam(holds, term))),
+            Wrap::Let { name, ty, value } => Term::let_(name, ty, value, term),
+        }
+    }
+}
+
+/// Binds a hypothesis that says what `call` is, by `law`, with its `∃`s
+/// opened: its name, and what the proof under it is put in, outermost first.
+/// `None` if `law` can't be used here: its `∃` is opened only for a goal that
+/// is a proposition.
+#[inline(never)]
+fn open_law(
+    cx: &mut Ctx,
+    run: &Run,
+    goal: &Value,
+    call: &Value,
+    law: &Law,
+) -> Result<Option<(Name, Vec<Wrap>)>> {
+    let g = cx.g();
+    let mut wraps = Vec::new();
+    let mut proof = Term::Def(law.id);
+    let mut ty = eval(&g, &[], g.def(law.id).ty())?;
+    run.facts.set(run.facts.get() + 1);
+    let name = Name::from(format!("{LAW}{}", run.facts.get()).as_str());
+    if law.opening.is_empty() {
+        let ty_term = cx.quote_folded(&ty)?;
+        cx.define(
+            Some(&name),
+            name.clone(),
+            ty,
+            ty_term.clone(),
+            proof.clone(),
+        )?;
+        wraps.push(Wrap::Let {
+            name: name.clone(),
+            ty: ty_term,
+            value: proof,
+        });
+        return Ok(Some((name, wraps)));
+    }
+    if !is_proposition(cx, goal)? {
+        return Ok(None);
+    }
+    let Some(elim) = crate::facts::lookup_def(cx, "Exists.elim") else {
+        return Ok(None);
+    };
+    let Value::Neutral(_, args) = call else {
+        return Ok(None);
+    };
+    for (at, bound) in law.opening.iter().enumerate() {
+        match (bound, force(&g, ty.clone())?) {
+            (Bound::Argument(place, icit), Value::Pi(_, _, _, rest, _)) => {
+                let Some(Elim::App(arg, _)) = args.get(*place) else {
+                    return Ok(None);
+                };
+                proof = Term::app_icit(proof, cx.quote_folded(arg)?, *icit);
+                ty = rest.apply(&g, arg.clone())?;
+            }
+            (Bound::Witness, Value::Data(_, parts)) if parts.len() == 2 => {
+                let Some(head) = exists_elim(cx, elim, (proof, ty), goal)? else {
+                    return Ok(None);
+                };
+                let shown = match force(&g, parts[1].clone())? {
+                    Value::Lam(name, ..) if &*name != "_" && !name.is_empty() => name,
+                    _ => Name::from("x"),
+                };
+                let x = cx.level();
+                cx.bind_hidden(Name::from(format!("{shown}✝").as_str()), parts[0].clone());
+                ty = stitchwort_core::value::apply(&g, parts[1].clone(), cx.env[x].clone())?;
+                let holds = match at + 1 == law.opening.len() {
+                    true => {
+                        cx.bind(&name, ty.clone());
+                        name.clone()
+                    }
+                    false => {
+                        cx.bind_hidden(Name::from("_"), ty.clone());
+                        Name::from("_")
+                    }
+                };
+                proof = Term::Var(0);
+                wraps.push(Wrap::Witness {
+                    head,
+                    witness: shown,
+                    holds,
+                });
+            }
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some((name, wraps)))
+}
+
+/// `Exists.elim h`, for the proof `h` of an `∃` and its type, with the goal
+/// `goal`: what a proof of the goal from the witness is given to. `None` if
+/// it doesn't fit.
+#[inline(never)]
+fn exists_elim(cx: &mut Ctx, elim: DefId, h: (Term, Value), goal: &Value) -> Result<Option<Term>> {
+    let g = cx.g();
+    let Some((head, rest)) = crate::facts::apply_global(cx, elim, vec![h], None)? else {
+        return Ok(None);
+    };
+    let Value::Pi(_, Icit::Explicit, dom, cod, _) = force(&g, rest)? else {
+        return Ok(None);
+    };
+    let result = cod.apply(&g, cx.fresh_var(&dom))?;
+    Ok(crate::undo::unify(cx, &result, goal)?.then_some(head))
 }
 
 /// Keeps the case, of `level` variables, whose check just failed because
@@ -1515,6 +2047,9 @@ fn note_ran_out(cx: &Ctx, run: &Run, level: usize) {
 /// What [`node_closers`] found to do with a case.
 enum Closers {
     Closed(Term),
+    /// Go past this sealed call, by what its home says of it
+    /// ([`through_seal`]).
+    Sealed(Value, Law),
     /// Make this split the proof names.
     Named(Planned),
     /// [`named_rest`], with why `t` failed (`None` without one).
@@ -1555,6 +2090,11 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if let Some(term) = found? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(Closers::Closed(term));
+    }
+    // Before the splits the proof names and `t`, which are written for the
+    // goal past the call.
+    if let Some((call, law)) = sealed_call(cx, run, goal)? {
+        return Ok(Closers::Sealed(call, law));
     }
     // The values the proof names are split before `t` is tried: until
     // they are, `t` faces the goal the proof says to split.
@@ -2652,6 +3192,9 @@ fn unused_fact_notes(cx: &Ctx, run: &Run, goal: &Value) -> Vec<String> {
         let Some(name) = cx.name_of_level(level) else {
             continue;
         };
+        if name.starts_with(LAW) {
+            continue;
+        }
         let ty = cx.types[level].clone();
         let Ok(forced) = force(&g, ty.clone()) else {
             continue;
@@ -2913,6 +3456,10 @@ fn open_case(
         let Some(name) = cx.name_of_level(level) else {
             continue;
         };
+        // What a sealed call is, which the goal has in it already.
+        if name.starts_with(LAW) {
+            continue;
+        }
         if run
             .substituted
             .borrow()
@@ -5205,7 +5752,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     fn find(&mut self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
         let g = cx.g();
-        if self.run.reads == Reads::Whole
+        if self.run.manner.reads == Reads::Whole
             && let Some(atom) = Finder::new(cx, self.run).whole_read(goal)?
         {
             return Ok(Some(atom));
@@ -6428,9 +6975,33 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
         run.wants.whole.set(true);
     }
     run.turn_to(cx, Doing::Splitting);
+    let brief = splits_past_a_seal(cx, run, &atom, goal);
     let (term, ty, name, alts) = case_phase(&cx.g(), "the split's match", || {
         split_match(cx, run, atom, goal, fallback)
     })?;
+    if brief {
+        let g = cx.g();
+        let mut steps = BRIEFLY;
+        let split = g.machine.budget.limited(&mut steps, || {
+            crate::matching::generalised_split(
+                cx,
+                term,
+                ty,
+                run.span,
+                Some(name),
+                stale,
+                &alts,
+                run.span,
+                goal,
+            )
+        })?;
+        return split.ok_or_else(|| {
+            run.over.set(true);
+            run.over_steps.set(true);
+            run.wants.brief.set(true);
+            Diagnostic::cases_budget("over budget")
+        });
+    }
     crate::matching::generalised_split(
         cx,
         term,
@@ -6442,6 +7013,23 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
         run.span,
         goal,
     )
+}
+
+/// Whether splitting `atom` takes a program apart as data, for the first time
+/// in a try that does so only [briefly](Seals::Briefly), where the goal waits
+/// for a sealed call that its home says what is.
+#[inline(never)]
+fn splits_past_a_seal(cx: &Ctx, run: &Run, atom: &Atom, goal: &Value) -> bool {
+    let g = cx.g();
+    if run.manner.seals != Seals::Briefly
+        || g.env.registry().loaded_data(Builtin::Comp) != Some(atom.d)
+        || run.took_program_apart.replace(true)
+    {
+        return false;
+    }
+    let sealed = sealed_at(cx, goal);
+    run.wants.add_sealed(&sealed);
+    (sealed.iter()).any(|&id| matches!(crate::seals::law_of(cx.e, id), Said::By(_)))
 }
 
 /// The `match` [`split_on`] checks: its scrutinee, the scrutinee's type,
@@ -6804,18 +7392,7 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
     // fixed by `h` and the goal.
     let snapshot = crate::undo::Snapshot::take(cx);
     let source = part_source(cx, run, &h);
-    let applied = crate::facts::apply_global(cx, elim, vec![(h, h_ty)], None)?;
-    let fits = match &applied {
-        Some((_, rest)) => match force(&g, rest.clone())? {
-            Value::Pi(_, Icit::Explicit, dom, cod, _) => {
-                let result = cod.apply(&g, cx.fresh_var(&dom))?;
-                crate::undo::unify(cx, &result, goal)?
-            }
-            _ => false,
-        },
-        None => false,
-    };
-    let Some((head, _)) = applied.filter(|_| fits) else {
+    let Some(head) = exists_elim(cx, elim, (h, h_ty), goal)? else {
         snapshot.restore(cx);
         return Ok(None);
     };

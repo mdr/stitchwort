@@ -219,6 +219,12 @@ impl KnownArms {
         self.whole.set(self.whole.get().saturating_add(steps));
     }
 
+    /// Gives back `steps` taken by [`KnownArms::take_whole`], for a caller
+    /// that takes them again once it is done.
+    pub(crate) fn give_whole(&self, steps: u64) {
+        self.whole.set(self.whole.get().saturating_sub(steps));
+    }
+
     /// Whether a failure now is undone and another way tried, so that nobody
     /// reads its error: what only words one needn't be worked out.
     pub(crate) fn failure_undone(&self) -> bool {

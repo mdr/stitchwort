@@ -293,6 +293,14 @@ pub(crate) fn case_splits(what: &str, inside: bool) {
     }
 }
 
+/// The current case goes on past `call`, which is sealed there.
+pub(crate) fn case_goes_past(call: impl FnOnce() -> String) {
+    if cases_on() {
+        let outcome = format!("went past the sealed {}", call());
+        CASE.with_borrow_mut(|case| case.outcome = Some(outcome));
+    }
+}
+
 /// The current case is closed, by the phase entered last, unless it was
 /// split: a split closes once its last arm has, which said so itself.
 pub(crate) fn case_closes() {
