@@ -69,7 +69,7 @@ Numbers need one decision each. A JSON number read by JavaScript is a float, exa
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
-**One of a few words.** `@[json]` on a type whose constructors have no fields writes `{"tag":"Mechanic"}`. For the plain word, `"mechanic"`, say once what each value's word is ([examples/crew.sw](examples/crew.sw)):
+**One of a few words.** `@[json]` on a type whose constructors all have no fields writes the constructor's name, `"Mechanic"`, or the word that `@[json.name "mechanic"]` before the constructor gives. That is all JSON needs. If a map's keys, a query parameter or a database column use the words too, say once what each value's word is, and leave the mark off ([examples/crew.sw](examples/crew.sw)):
 
 <!-- snippet: crew.sw#role -->
 ```stitchwort

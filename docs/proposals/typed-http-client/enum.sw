@@ -1,6 +1,5 @@
--- A type with no fields in any constructor is written as an object,
--- `{"tag":"paid"}`; most outside APIs write `"paid"`, which isn't read
--- (SW-8593). Run: stitchwort run docs/proposals/typed-http-client/enum.sw
+-- A type with no fields in any constructor is its word, `"paid"`, as most
+-- outside APIs write it (SW-8607); before, it was `{"tag":"paid"}`. Run: stitchwort run docs/proposals/typed-http-client/enum.sw
 namespace Probe
 
 import Std (IO, Json, Result, Text)
