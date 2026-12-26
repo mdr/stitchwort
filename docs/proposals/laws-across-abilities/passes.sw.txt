@@ -1,0 +1,61 @@
+import Std (Clock, Effect, Entropy, Eq, Fail, Quot, Sql, Throw)
+import Std.Effect (Comp, SigMap)
+import Std.Effect.Comp (Call, Done)
+import Std.Effect.Plus (L, R)
+
+--| A handler that hands on every operation of a smaller row undoes the move
+--| into its own row.
+theorem passes ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a: Type] [state: Type]
+    (run: state → (() → Comp op2 res2 a) → Comp op1 res1 a) (m: SigMap op1 res1 op2 res2)
+    (done: ∀ (s: state) (x: a) => run s (() => Done x) = Done x)
+    (call: ∀ (s: state) (o: op1) (rest: res1 o → Comp op2 res2 a) =>
+      run s (() => Call (Effect.sigInject m o) (r => rest (Effect.sigReply m o r))) = Call o (y => run s (() => rest y)))
+    (s: state) (c: Comp op1 res1 a):
+    run s (() => Effect.translate m c) = c :=
+  match c with
+    | Done x => done s x
+    | Call o rest =>
+      rewrite call s o (y => Effect.translate m (rest y)) then
+        Eq.cong (Call o) (Quot.funext _ _ _ _ (y => passes run m done call s (rest y)))
+
+def drawn (source: Entropy.Source) (asked: Nat) (service: () → {Throw r, Fail, Entropy, Sql db} a) ():
+    {Throw r, Fail, Sql db} a :=
+  Entropy.givenFrom source asked service
+
+theorem drawnSame ∀ (source: Entropy.Source) (asked: Nat) (service: () → {Throw r, Fail, Sql db} a):
+    drawn source asked (() => service ()) () = service () :=
+  passes (s c => drawn source s c ()) _ (s x => byComputing)
+    (s o rest => cases)
+    asked
+    (service ())
+
+def drawnAt (source: Entropy.Source) (asked: Nat) (service: () → {Throw r, Fail, Clock, Entropy, Sql db} a) ():
+    {Throw r, Fail, Clock, Sql db} a :=
+  Entropy.givenFrom source asked service
+
+theorem drawnAtSame ∀ (source: Entropy.Source) (asked: Nat) (service: () → {Throw r, Fail, Clock, Sql db} a):
+    drawnAt source asked (() => service ()) () = service () :=
+  passes (s c => drawnAt source s c ()) _ (s x => byComputing) (s o rest => cases) asked (service ())
+
+--| The same when the move lands in another row: `into` is where the handler
+--| leaves the operations it hands on.
+theorem passesInto ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [op3: Type] [res3: op3 → Type]
+    [a: Type] [state: Type]
+    (run: state → (() → Comp op2 res2 a) → Comp op3 res3 a) (m: SigMap op1 res1 op2 res2) (into: SigMap op1 res1 op3 res3)
+    (done: ∀ (s: state) (x: a) => run s (() => Done x) = Done x)
+    (call: ∀ (s: state) (o: op1) (rest: res1 o → Comp op2 res2 a) =>
+      run s (() => Call (Effect.sigInject m o) (r => rest (Effect.sigReply m o r)))
+        = Call (Effect.sigInject into o) (y => run s (() => rest (Effect.sigReply into o y))))
+    (s: state) (c: Comp op1 res1 a):
+    run s (() => Effect.translate m c) = Effect.translate into c :=
+  match c with
+    | Done x => done s x
+    | Call o rest =>
+      rewrite call s o (y => Effect.translate m (rest y)) then
+        Eq.cong (Call _) (Quot.funext _ _ _ _ (y => passesInto run m into done call s (rest _)))
+
+def timed (service: () → {Throw r, Fail, Clock, Sql db} a) (): {Throw r, Fail, Clock, Sql db} a := service ()
+
+theorem drawnUntimedSame ∀ (source: Entropy.Source) (asked: Nat) (service: () → {Throw r, Fail, Sql db} a):
+    drawnAt source asked (() => service ()) () = timed (() => service ()) () :=
+  passesInto (s c => drawnAt source s c ()) _ _ (s x => byComputing) (s o rest => cases) asked (service ())
