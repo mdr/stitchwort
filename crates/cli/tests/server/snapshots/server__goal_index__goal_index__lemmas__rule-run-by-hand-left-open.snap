@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+rule-run-by-hand-left-open goal 1: theorem respondGrowsGoal1 (request: Request) (count: Nat) (by: Nat): count ≤ (State.run count (_ => Http.answer (_ => if by == 0 then Http.refuse Status.conflict "zero" "nothing to add" else let y := State.get (); let y := State.put (y + by); Http.ok "counted") request)).fst := ?
