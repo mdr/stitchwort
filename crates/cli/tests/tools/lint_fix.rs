@@ -293,7 +293,10 @@ fn a_library_file_needs_std_and_a_project_file_cannot_have_it() {
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
-    assert!(stderr.contains("is not in the standard library folder"), "{stderr}");
+    assert!(
+        stderr.contains("is not in the standard library folder"),
+        "{stderr}"
+    );
 }
 
 /// SW-5417: a library file loads with the first namespace checked that
