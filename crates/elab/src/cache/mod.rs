@@ -121,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 62;
+pub const FORMAT: u32 = 63;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -6489,7 +6489,7 @@ pub use core_entry::{CoreCapture, CoreKey, CoreReplay};
 pub use def_record::UNIT_PREFIX as DEF_RECORD_UNIT_PREFIX;
 pub use deferral::may_defer;
 #[doc(hidden)]
-pub use dump::{canonical_dump, canonical_dump_without_proofs};
+pub use dump::{canonical_dump, canonical_dump_by_name, canonical_dump_without_proofs};
 pub use proof_record::UNIT_PREFIX as PROOF_RECORD_UNIT_PREFIX;
 pub use shadow::UNIT_PREFIX as READ_LIST_UNIT_PREFIX;
 

@@ -1,4 +1,4 @@
--- A call whose function is worked out by an expression (an `if`, a `match`, a field of a tuple, or piped into one of those) performs when what it returns is a computation, as a call by name does: as a line of a block, as a `let`'s value (once, where the `let` is), as the last line, in a handler's body, a local definition, a `match` arm, a sequence and a test. Not as an argument or an operand. Each call below prints its tag when it runs; `computed-call-beside-named.sw` has each position beside the same call by name.
+-- A call whose function is worked out by an expression (an `if`, a `match`, a field of a tuple, or piped into one of those) performs when what it returns is a computation, as a call by name does: as a line of a block, as a `let`'s value (once, where the `let` is), as the last line, in a handler's body, a local definition, a `match` arm, a sequence and a test. Arguments, operands and scrutinees are in `computed-call-in-value-place.sw`. Each call below prints its tag when it runs; `computed-call-beside-named.sw` has each position beside the same call by name.
 import Std (Fail, IO, Nat, Text)
 
 def shout (tag: Text): {IO} Nat :=

@@ -6,21 +6,31 @@ import Json.Error (Malformed)
 -- from another kind of input (bytes) changes the patterns and `Json.parse`'s
 -- first line, not the reader's shape.
 
---| Where reading stopped: the input left at that point, and what was wrong.
-type Json.Reader.Stop = { left: List Char, problem: Text }
+--| Where reading stopped: the input left at that point, and what was wrong,
+--| in words that quote nothing of the input unless `quoted` has it, which
+--| then follows them.
+type Json.Reader.Stop = {
+  left: List Char,
+  problem: Text,
+  quoted: Option Described.Reason := None
+}
+
+--| A control character's code point, for a message.
+def Json.Reader.control (char: Char): Text :=
+  let code := char.toNat
+  "the control character U+00${Json.hexDigit (code / 16)}${Json.hexDigit (code % 16)}"
 
 --| What follows, for a message: `'x'`, `the end`, or a control character's
---| code point.
-def Json.Reader.found: (chars: List Char) → Text
-  | [] => "the end"
+--| code point. Of these a log doesn't show the character.
+def Json.Reader.found: (chars: List Char) → Described.Reason
+  | [] => Described.Reason.own "the end"
   | [char, .._] =>
-    let code := char.toNat
-    if code < 32 then "the control character U+00${Json.hexDigit (code / 16)}${Json.hexDigit (code % 16)}"
-    else "'${char}'"
+    if char.toNat < 32 then Described.Reason.own (Json.Reader.control char)
+    else Described.Reason.quoting "'${char}'" (char => char)
 
 --| Stops at `chars`, having expected `what`.
 def Json.Reader.expected (what: Text) (chars: List Char): Result a Json.Reader.Stop :=
-  Err { left = chars, problem = "expected ${what}, found ${Json.Reader.found chars}" }
+  Err { left = chars, problem = "expected ${what}, found ", quoted = Some (Json.Reader.found chars) }
 
 --| The input after any whitespace. RFC 8259 §2: space, tab, line feed and
 --| carriage return, and no others.
@@ -88,7 +98,7 @@ def Json.Reader.string (read chars: List Char): Result (Text, List Char) Json.Re
   | ['\\', .._] => Err { left = chars, problem = "an escape that JSON doesn't have" }
   | [char, ..rest] =>
     if char.toNat < 32 then
-      Err { left = chars, problem = "${Json.Reader.found chars} in a string, where it must be escaped" }
+      Err { left = chars, problem = "${Json.Reader.control char} in a string, where it must be escaped" }
     else Json.Reader.string [char, ..read] rest
 
 --| How many digits a number is built from one at a time: 18, which keeps
@@ -245,7 +255,10 @@ def Json.Reader.members (fuel depth: Nat) (seen: Set Text) (read: List (Text, Js
           match Json.Reader.string [] afterQuote with
             | Err stop => Err stop
             | Ok (key, afterKey) =>
-              if seen.contains key then Err { left = chars, problem = "the key ${Json.quote key} a second time" }
+              if seen.contains key then
+                let quoted :=
+                  Described.Reason.quoting (Json.quote key) (instead := "\"***\"") (shown => "${shown} a second time")
+                Err { left = chars, problem = "the key ", quoted = Some quoted }
               else
                 match Json.Reader.space afterKey with
                   | [':', ..afterColon] =>
@@ -273,7 +286,10 @@ def Json.Reader.position (line column: Nat): (offset: Nat) → (chars: List Char
 --| The error for a stop in the reading of `chars`.
 def Json.Reader.Stop.error (stop: Json.Reader.Stop) (chars: List Char): Json.Error :=
   let (line, column) := Json.Reader.position 1 1 (chars.length - stop.left.length) chars
-  Malformed line column stop.problem
+  Malformed line column
+    (match stop.quoted with
+      | None => Described.Reason.own stop.problem
+      | Some quoted => { full = stop.problem ++ quoted.full, shown = stop.problem ++ quoted.shown })
 
 --| How deeply arrays and objects may nest in a text [`Json.parse`] reads:
 --| 128. RFC 8259 §9 lets a parser set such a limit; ours keeps a hostile
@@ -292,9 +308,7 @@ def Json.parseWithin (maxDepth: Nat) (text: Text): Result Json Json.Error :=
     | Ok (json, rest) =>
       match Json.Reader.space rest with
         | [] => Ok json
-        | other =>
-          let stop: Json.Reader.Stop := { left = other, problem = "expected the end, found ${Json.Reader.found other}" }
-          Err (stop.error chars)
+        | other => (Json.Reader.expected "the end" other).mapError (.error chars)
 
 --| The JSON value a text writes (RFC 8259), or where and why it isn't one.
 --| Any value may be the whole text, not only an object or an array (§2),

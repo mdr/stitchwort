@@ -12,6 +12,7 @@ mod admitted_matches;
 mod at;
 mod bool_clash;
 mod bool_props;
+mod bound_performers;
 mod chars;
 mod checked_further;
 mod ctor_fields;

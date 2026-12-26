@@ -59,6 +59,10 @@
 //! ([`crate::auto::Obligation::wants_equation_of`], SW-8499), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
 //! SW-8587).
+//!
+//! **A call that can't be judged** before it is elaborated, as performing or
+//! not, is left to the second check too ([`Checks::unjudged`]): the first
+//! takes it to perform nothing (docs/proposals/bound-names-perform.md).
 
 use std::cell::{Cell, RefCell};
 
@@ -107,6 +111,9 @@ pub(crate) struct Checks {
     /// How many further tries, or looks at whether there is more to try, ran
     /// out of steps.
     ran_out: Cell<u64>,
+    /// Whether the first check took a call the effects pre-pass can't judge
+    /// to perform nothing.
+    unjudged: Cell<bool>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
@@ -137,6 +144,23 @@ impl Checks {
         self.clearer.take();
         self.failing.set(0);
         self.tries.take();
+        self.unjudged.set(false);
+    }
+
+    /// Whether a call that can't be judged before it is elaborated may
+    /// perform (`effects::unjudged`): not in the first check, which notes
+    /// that it met one.
+    pub(crate) fn unjudged(&self) -> bool {
+        if self.check.get() == Check::First {
+            self.unjudged.set(true);
+            return false;
+        }
+        true
+    }
+
+    /// Whether the first check left something for the second.
+    fn left_some(&self) -> bool {
+        self.unjudged.get() || !self.noted.borrow().is_empty()
     }
 
     /// Which check this is.
@@ -307,7 +331,7 @@ impl Elaborator {
         let work = steps(self);
         self.decl.further.begin(Check::First);
         let first = attempt(self);
-        let left = !self.decl.further.noted.borrow().is_empty();
+        let left = self.decl.further.left_some();
         self.decl.further.begin(Check::Outside);
         let e = match first {
             Err(e)

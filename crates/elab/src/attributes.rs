@@ -283,6 +283,22 @@ pub(crate) const REGISTRY: &[Spec] = &[
               which readers that keep numbers as floats round past 2^53",
     },
     Spec {
+        name: "json.as",
+        targets: &[Target::Field],
+        argument: "VALUE",
+        doc: "the `Json.Codec` that a field of a type marked `@[json]` is written and read with, \
+              by its name, such as `Json.seconds`: one for the field's type, or for a type it \
+              holds (each `Instant` of a `List Instant`)",
+    },
+    Spec {
+        name: "json.either",
+        targets: &[Target::Field],
+        argument: "",
+        doc: "a whole number, or each one inside the field's type, is read as a number or in \
+              quotes, `3` or `\"3\"`; it is written as without this, so a `Nat` or an `Int` \
+              still needs `json.text` or `json.digits`",
+    },
+    Spec {
         name: "js.tag",
         targets: &[Target::DataType],
         argument: "KEY",
@@ -685,8 +701,43 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                 spec.doc
             )));
         }
+        let twice = || {
+            let (_, first, _) = out.attrs.iter().find(|(s, ..)| s.name == spec.name)?;
+            Some(
+                Diagnostic::error(
+                    "E-ATTRIBUTE",
+                    format!("`{}` is written twice here", spec.name),
+                )
+                .with_label(a.span, "again here")
+                .with_label(first.span, "first here"),
+            )
+        };
+        if crate::marks::Mark::takes_value(spec.name) {
+            if a.value.is_none() {
+                return Err(Diagnostic::error(
+                    "E-ATTRIBUTE",
+                    format!("`{}` needs the name of a value", spec.name),
+                )
+                .with_label(
+                    a.span,
+                    match a.arg {
+                        Some(_) => "a string, not a name",
+                        None => "no name",
+                    },
+                )
+                .with_note(format!(
+                    "write `@[{} {}]`, without quotes: {}",
+                    spec.name, spec.argument, spec.doc
+                )));
+            }
+            if let Some(error) = twice() {
+                return Err(error);
+            }
+            out.attrs.push((spec, a, ""));
+            continue;
+        }
         if spec.argument.is_empty() {
-            if a.arg.is_some() {
+            if a.arg.is_some() || a.value.is_some() {
                 return Err(Diagnostic::error(
                     "E-ATTRIBUTE",
                     format!("`{}` takes no argument", spec.name),
@@ -694,13 +745,8 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                 .with_label(a.span, "has an argument")
                 .with_note(format!("write `@[{}]`: {}", spec.name, spec.doc)));
             }
-            if let Some((_, first, _)) = out.attrs.iter().find(|(s, ..)| s.name == spec.name) {
-                return Err(Diagnostic::error(
-                    "E-ATTRIBUTE",
-                    format!("`{}` is written twice here", spec.name),
-                )
-                .with_label(a.span, "again here")
-                .with_label(first.span, "first here"));
+            if let Some(error) = twice() {
+                return Err(error);
             }
             out.attrs.push((spec, a, ""));
             continue;
@@ -710,7 +756,13 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                 "E-ATTRIBUTE",
                 format!("`{}` needs a string", spec.name),
             )
-            .with_label(a.span, "no argument")
+            .with_label(
+                a.span,
+                match a.value {
+                    Some(_) => "a name, not a string",
+                    None => "no argument",
+                },
+            )
             .with_note(format!(
                 "write `@[{} \"{}\"]`: {}",
                 spec.name, spec.argument, spec.doc
@@ -726,13 +778,8 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                 }
                 return Err(d.with_note(format!("the lints are {}", crate::lint::names())));
             }
-        } else if let Some((_, first, _)) = out.attrs.iter().find(|(s, ..)| s.name == spec.name) {
-            return Err(Diagnostic::error(
-                "E-ATTRIBUTE",
-                format!("`{}` is written twice here", spec.name),
-            )
-            .with_label(a.span, "again here")
-            .with_label(first.span, "first here"));
+        } else if let Some(error) = twice() {
+            return Err(error);
         }
         out.attrs.push((spec, a, arg));
     }

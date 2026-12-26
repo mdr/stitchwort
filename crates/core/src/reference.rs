@@ -313,12 +313,17 @@ fn charging() -> bool {
     counting() && !IN_NATIVE.with(|n| n.get())
 }
 
-/// Charges a copy of `list`, an `Array`'s list, if a count is charging and
-/// `d` is `Array`: its length plus 1, what the runtimes' `FromList` and
-/// `ToList` cost (`crates/rt/src/natives.rs`). The derived time functions
-/// charge the same where the body builds an array or reads its `toList`.
+/// Charges a copy of `list`, an `Array`'s list or a `Text`'s, if a count is
+/// charging and `d` is either: its length plus 1, what the runtimes'
+/// `FromList`, `ToList`, `TextFromList` and `TextToList` cost
+/// (`crates/rt/src/natives.rs`). The derived time functions charge the same
+/// where the body builds an array or a text or reads its list.
 fn charge_array_copy(g: &Ev, d: crate::term::DataId, list: &Value) -> Result<()> {
-    if !charging() || !g.env.registry().is_data(crate::registry::Builtin::Array, d) {
+    use crate::registry::Builtin;
+    let buffer = [Builtin::Array, Builtin::Text]
+        .iter()
+        .any(|b| g.env.registry().is_data(*b, d));
+    if !charging() || !buffer {
         return Ok(());
     }
     let mut length = 0u64;
@@ -697,7 +702,13 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         Term::Data(d, args) => Value::Data(*d, in_type(|| eval_all(args))?.into()),
         Term::Ctor(d, c, args) => {
             let fields = eval_all(args)?;
-            if let [list] = &fields[..] {
+            // A text written out in full is made when the program is
+            // compiled.
+            let written = g.env.registry().is_data(crate::registry::Builtin::Text, *d)
+                && args.iter().all(|a| a.literal_text().is_some());
+            if let [list] = &fields[..]
+                && !written
+            {
                 charge_array_copy(g, *d, list)?;
             }
             if plain() {

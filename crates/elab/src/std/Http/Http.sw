@@ -418,14 +418,44 @@ def Http.ApiError.toResponse (error: Http.ApiError): Http.Response :=
       (JObject [("code", JText error.code), ("message", JText error.message), ..details])
   { response | headers = { entries = response.headers.entries ++ error.headers } }
 
+--| Why a refusal can't be given a header of each of these names, or `[]`:
+--| it is no header's name, or the service writes that header itself, for
+--| the body that a refusal has.
+def Http.ApiError.headerFaults (names: List Text): List Text := names.filterMap (name =>
+  let plain := name.toAsciiLower
+  if ¬Http.Header.fine plain "" then Some "${Json.encodeText name} is no header's name"
+  else if Http.Header.framing plain ∨ plain == "content-type" then Some "the service writes ${plain} itself"
+  else None)
+
+--| The refusal with these headers, each a name and a value, in place of any
+--| it had with those names: `error.withHeaders [("retry-after", "${seconds}")]`.
+--| They are written as a call's are ([`Http.Client.call`]): the names are
+--| checked when compiled, and a value may be known only when the program
+--| runs. A value that no header can have, one with a line end in it, is
+--| left out, and the refusal goes without that header.
+def Http.ApiError.withHeaders (error: Http.ApiError) (headers: List (Text, Text))
+    [auto settable: Http.ApiError.headerFaults (headers.map (.fst)) = []]:
+    Http.ApiError :=
+  let added := headers.filterMap ((name, value) => Http.Header.parse name value)
+  let kept := error.headers.filter (old => ¬added.any (.name == old.name))
+  { error | headers = kept ++ added }
+
 --| Ends the request with a refusal:
 --| `Http.refuse Http.Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"`.
-def Http.refuse (status: Http.Status) (code message: Text): {Throw Http.ApiError} a :=
-  Throw.throw { status, code, message, details = JObject [] }
+--| With headers, if it needs any ([`Http.ApiError.withHeaders`]):
+--| `Http.refuse Http.Status.tooManyRequests "too_often" "ask again later" (headers := [("retry-after", "${seconds}")])`.
+def Http.refuse (status: Http.Status) (code message: Text) (headers: List (Text, Text) := [])
+    [auto settable: Http.ApiError.headerFaults (headers.map (.fst)) = []]:
+    {Throw Http.ApiError} a :=
+  let error: Http.ApiError := { status, code, message, details = JObject [] }
+  Throw.throw (error.withHeaders headers)
 
 --| [`Http.refuse`] with details: `Http.refuseWith status code message (Json.encode ask)`.
-def Http.refuseWith (status: Http.Status) (code message: Text) (details: Json): {Throw Http.ApiError} a :=
-  Throw.throw { status, code, message, details }
+def Http.refuseWith (status: Http.Status) (code message: Text) (details: Json) (headers: List (Text, Text) := [])
+    [auto settable: Http.ApiError.headerFaults (headers.map (.fst)) = []]:
+    {Throw Http.ApiError} a :=
+  let error: Http.ApiError := { status, code, message, details }
+  Throw.throw (error.withHeaders headers)
 
 --| The request's body as an `a`, or a 400 with the code `bad_body` saying
 --| where it went wrong: `request.json Ask`. The request's `content-type`
@@ -961,3 +991,18 @@ test "Http: a response is dated once, and one that has a date keeps it" :=
   let dated := (Http.ok "hi").dated (Instant.ofSeconds 784111777)
   (dated.headers.getAll "date", (dated.dated (Instant.ofSeconds 0)).headers.getAll "date")
     == (["Sun, 06 Nov 1994 08:49:37 GMT"], ["Sun, 06 Nov 1994 08:49:37 GMT"])
+
+test "Http.refuse: headers with values known only at run time, and none that would break its line" :=
+  let refused := (seconds: Text) =>
+    (Http.answer
+          (_ =>
+            Http.refuse Http.Status.tooManyRequests "too_often" "wait"
+              (headers := [("Retry-After", seconds), ("x-limit", "5")]))
+          (Http.Test.get "/")).headers.entries.drop 1
+      |> .map (header => (header.name, header.value))
+  refused "7" == [("retry-after", "7"), ("x-limit", "5")] ∧ refused "7\r\nx: y" == [("x-limit", "5")]
+
+test "Http.ApiError.withHeaders: in place of one it had, and not one that the service writes itself" :=
+  let error := (Http.busy "").withHeaders [("retry-after", "1"), ("x-a", "b")]
+  (error.withHeaders [("Retry-After", "2")]).headers.map (.value) == ["b", "2"]
+    ∧ (Http.ApiError.headerFaults ["retry-after", "allow", "Content-Type", "content-length", "a b", ""]).length == 4

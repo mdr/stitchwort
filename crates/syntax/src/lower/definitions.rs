@@ -490,17 +490,7 @@ fn attribute_of(node: Node<'_>) -> Lowering<Attribute> {
     let kind = NodeKind::Attribute;
     let name = match node.children().next() {
         Some(Element::Leaf(leaf)) => name(leaf),
-        Some(Element::Node(parts)) if parts.kind() == NodeKind::AttributeName => {
-            let mut words = parts.own_leaves().filter_map(name);
-            words.next().map(|first| {
-                words.fold(first, |mut name, part| {
-                    name.text.push('.');
-                    name.text.push_str(&part.text);
-                    name.span = name.span.to(part.span);
-                    name
-                })
-            })
-        }
+        Some(Element::Node(parts)) if parts.kind() == NodeKind::AttributeName => dotted_name(parts),
         _ => None,
     };
     let name = required(name, kind, "its name")?;
@@ -508,8 +498,29 @@ fn attribute_of(node: Node<'_>) -> Lowering<Attribute> {
         Tok::Str(text) => Some((text.clone(), leaf.span())),
         _ => None,
     });
-    let span = arg.as_ref().map_or(name.span, |(_, s)| name.span.to(*s));
-    Ok(Attribute { name, arg, span })
+    let value = (node.child_nodes())
+        .find(|n| n.kind() == NodeKind::AttributeValue)
+        .and_then(dotted_name);
+    let end = (arg.as_ref().map(|(_, s)| *s)).or(value.as_ref().map(|v| v.span));
+    let span = end.map_or(name.span, |end| name.span.to(end));
+    Ok(Attribute {
+        name,
+        arg,
+        value,
+        span,
+    })
+}
+
+/// The name that `parts`, words joined by `.`, are together.
+fn dotted_name(parts: Node<'_>) -> Option<Name> {
+    let mut words = parts.own_leaves().filter_map(name);
+    let first = words.next()?;
+    Some(words.fold(first, |mut name, part| {
+        name.text.push('.');
+        name.text.push_str(&part.text);
+        name.span = name.span.to(part.span);
+        name
+    }))
 }
 
 /// The token an element is, if it is one.

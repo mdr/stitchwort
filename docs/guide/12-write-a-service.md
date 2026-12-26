@@ -186,7 +186,7 @@ def zoneRate (id: Nat) (grams: Option Nat): {Throw ApiError} ZoneRate :=
   { name = zone.name, pencePer100g = zone.rate, grams = weight.grams, pence = Tariff.pence zone weight }
 ```
 
-A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some zone := … else …` takes the value when there is one and otherwise runs the `else`, which must leave; an `if` whose branch refuses needs no `else`. `Http.refuseWith` is `Http.refuse` with details for a program to read: any JSON, here a marked type's, from `Json.encode`.
+A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some zone := … else …` takes the value when there is one and otherwise runs the `else`, which must leave; an `if` whose branch refuses needs no `else`. `Http.refuseWith` is `Http.refuse` with details for a program to read: any JSON, here a marked type's, from `Json.encode`. Either takes headers after the rest, as pairs of a name and a value: `(headers := [("retry-after", "${seconds}")])`. An `ApiError` you have built takes them with `error.withHeaders [("retry-after", "5")]`. The names are checked when the program is compiled, and a value with a line end in it is left out.
 
 Every refusal, yours or the library's, reaches the client in one shape: the status, and a body of `code` and `message` (and `details`, when the refusal has any). Clients can rely on `code`; `message` is for a person.
 
@@ -637,7 +637,7 @@ audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 
 The first line is there because the type of `main` says `Partial` ([chapter 7](07-recursion.md)): a service runs until it is stopped. A program whose `main` doesn't say so gets no such line.
 
-The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `net.connect`: `Http.serve` runs on a network that only listens (`Net.listenOnly`), so this service can't call another machine, and a service that does (its `main` puts `Net.real` on, for a database client say) shows `net.connect` here. There is no `file.read` either, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.onHost\`)`.
+The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `net.connect`: `Http.serve` runs on a network that only listens (`Net.listenOnly`), so this service can't call another machine, and a service that does (its `main` puts `Net.real` round the server, for a database client say) shows `net.connect` here. There is no `file.read` either, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.onHost\`)`.
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 
@@ -672,13 +672,15 @@ def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker T
 
 Every call has a time limit, five seconds unless you say otherwise: `(within := Duration.ofSeconds 30)` after the type. It is sent once. What comes back is an `Ok` of a `Repo`, or a `Problem`, whose cases a `match` must cover:
 
-- `Unaddressed`: the holes hold something no address can, such as an empty text. Nothing was sent.
-- `NotSent`: the other side was never reached, so nothing happened there.
-- `NoAnswer`: it was sent and no answer came. The other side may have acted on it.
+- `BadCall`: this call can't be sent, whoever is there. A hole holds something no address can, such as an empty text, a header's value or the token has a line end in it, or the origin is an `https` one. It's a mistake on your side, and it wasn't sent.
+- `NotSent`: the network didn't reach the other side, so nothing happened there.
+- `NoAnswer`: it was sent, and no whole answer came. The other side may have acted on it.
 - `Refused`: an answer that isn't a 2xx, with all of the response.
-- `Misread`: an answer that isn't what you said it would be, with where and why.
+- `Misread`: an answer came and isn't what you said it would be: not your type, too long, or not HTTP. It has the status, if there was one. The other side may have acted on the call.
 
-A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and the values in the answer's body, so a token doesn't end up in it. It does have the address's path, so a token that an API wants there would show.
+A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and the values in the answer's body, so a token doesn't end up in it. The names of your own type do show: `missing field "stargazers_count"`. It does have the address's path, so a token that an API wants there would show. To see the values too while you find out what an API sends, match on `Misread misread` and print `misread.inFull`: the reader's whole message and the start of the body.
+
+A path with no holes goes to `Client.callFixed`, as it does to `Route.fixed`: `Client.callFixed Get tracker (Path.from "health") Health`.
 
 An API has its own shape for a refusal, and `refusedWith` reads it as a type of yours (`refusedAs` does, whatever the status; `problem.code` is for services that refuse as this chapter's do):
 
@@ -703,7 +705,7 @@ def openIssue (name: Text) (draft: Draft): {Client} Result Opened Problem :=
     | Err problem => (problem.refusedWith Status.unprocessable Invalid).map Rejected
 ```
 
-For a list that comes in pages, `Client.pages` follows a cursor from each page to the next, for at most as many pages as you allow. What it gives when it can't get to the end holds the items it did read. `Client.linkedPages` does it for an API that puts the next address in a `link` header.
+For a list that comes in pages, `Client.pages` follows a cursor from each page to the next, for at most as many pages as you allow. What it gives when it can't get to the end holds the items it did read.
 
 <!-- snippet: issue-tracker.sw#pages -->
 ```stitchwort
@@ -719,6 +721,26 @@ def Tracker.issues: Path (Text, Option Text) :=
 def issues (name: Text): {Client} Result (List Issue) (Unfinished Issue) :=
   Client.pages (most := 10) (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage) (.items) (.next)
 ```
+
+Some APIs put the next page's address in a `link` header instead. `Client.linkedPages` follows those, and is told the page's type and where its items are, as `Client.pages` is. Here a page is a bare list, so it is its own items: `id` gives back what it is given (`import Std (id)`). For a page such as `{"data": [ … ]}` write the page's type and `(.data)`.
+
+<!-- snippet: issue-tracker.sw#linked -->
+```stitchwort
+@[json]
+type Comment = { id: SafeNat, body: Text }
+
+def Tracker.comments: Path Text := Path.from "repos" |> .hole (Hole.text "name") |> .at "comments"
+
+--| Every comment, from pages that are bare lists.
+def comments (name: Text): {Client} Result (List Comment) (Unfinished Comment) :=
+  Client.linkedPages (most := 10) tracker Tracker.comments name (List Comment) id
+
+--| The same, in eight seconds for all the pages together.
+def commentsSoon (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
+  Client.allWithin (Duration.ofSeconds 8) (() => comments name)
+```
+
+The time limit is for each page, so ten pages may take ten times as long. `Client.allWithin` is one limit for all the calls inside it, whatever makes them. A call gets what is left, and when nothing is left it is `NotSent`.
 
 A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
 
@@ -737,7 +759,9 @@ def openOnce (name: Text) (draft: Draft) (key: Text): {Client} Result Issue Prob
   Client.call Post tracker Tracker.open (name, draft) Issue (headers := [("idempotency-key", key)])
 ```
 
-A call's own header takes the place of one with the same name from `withHeaders`, and of the `content-type` that a body brings. The names are checked when the program is compiled. `host`, `content-length` and a few others are the client's own to write, so naming one doesn't compile. `authorization`, `cookie` and `x-api-key` don't either: a secret goes through `signedIn`, which takes a `Secret` and keeps it out of logs. A value may be known only when the program runs. If it has a line end in it, the call is `NotSent`.
+A call's own header takes the place of one with the same name from `withHeaders`, and of the `content-type` that a body brings. The names are checked when the program is compiled. `host`, `content-length` and a few others are the client's own to write, so naming one doesn't compile. `authorization`, `cookie` and `x-api-key` don't either: a secret goes through `signedIn`, which takes a `Secret` and keeps it out of logs. A value may be known only when the program runs. If it has a line end in it, the call is a `BadCall`, so check a value that your own caller gave you before it goes in a header.
+
+An API's key may be in a header whose name the compiler doesn't know for a secret's, such as `x-carrier-key`. That compiles, but use `signedIn` with `(header := "x-carrier-key")` for it all the same: having to write `key.reveal` is the warning. Leaving out `signedIn` compiles too, and the API answers 401.
 
 A request says `user-agent: stitchwort` unless you give another. Some public APIs ask for your program's name there, and an address to write to.
 
@@ -764,8 +788,6 @@ def Tracker.fake: Http.Routes e := [
 ]
 ```
 
-or give back an answer as the API's documentation shows it. `Client.failing` is the other side being down:
-
 <!-- snippet: issue-tracker.sw#tests -->
 ```stitchwort
 --| Answers 401 unless the request carries the token `new`.
@@ -785,6 +807,15 @@ test "201 and 422 are two types" :=
 
 test "every page, in order" :=
   (Client.answeredBy Tracker.fake.answer (() => issues "wort")).map (.map (.title)) |> .toOption == Some ["a", "b"]
+
+test "pages that name the next in a header" :=
+  let paged := (request: Request) =>
+    if request.query == [] then
+      (Http.okText "application/json" "[{\"id\":1,\"body\":\"a\"}]").withHeader "link"
+          "<https://api.tracker.example/v2/repos/wort/comments?page=2>; rel=\"next\""
+    else Http.okText "application/json" "[{\"id\":2,\"body\":\"b\"}]"
+  let read := Clock.fixed (Instant.ofSeconds 0) (() => Client.answeredBy paged (() => commentsSoon "wort"))
+  read.map (.map (.body)) |> .toOption == Some ["a", "b"]
 
 test "an old token is renewed and the call made again" :=
   let signed := () =>
@@ -810,17 +841,40 @@ test "a wrong answer says where" :=
   let wrong := (_: Request) =>
     Http.okText "application/json" "{\"full_name\":\"wort\",\"owner\":\"ada\",\"stargazers_count\":3}"
   match Client.answeredBy wrong (() => repo "wort") with
-    | Err (Misread misread) => misread.why == "owner: expected an object, found \"ada\""
+    | Err (Misread misread) =>
+      misread.describe.endsWith "owner: expected an object, found \"***\""
+        ∧ misread.inFull.contains "owner: expected an object, found \"ada\"; it starts "
     | _ => False
+```
 
-test "an answer as the tracker's own documentation shows it" :=
+Such a fake can't find a name you have misspelt. It writes its answers from your types, so a wrong name in `Repo` is wrong on both sides and the test passes. If the field is an `Option` the program doesn't notice either: it reads a missing key as `None`, for ever. So test each type once on an answer that isn't made from it, copied from the API's manual or from a real call. `Json.unread` lists the keys in it that your type has no field for:
+
+<!-- snippet: issue-tracker.sw#manual -->
+```stitchwort
+--| A repo as the tracker's manual shows it, copied and not written from our types.
+def Tracker.shown: Text :=
+  "{\"full_name\": \"wort\", \"owner\": {\"login\": \"ada\", \"id\": 9}, \"description\": \"a plant\", \"stargazers_count\": 3, \"forks_count\": 0}"
+
+test "what we read of the manual's repo, and the keys we leave" :=
+  let recorded := (_: Request) => Http.okText "application/json" Tracker.shown
+  (Client.answeredBy recorded (() => repo "wort")).map (.description) |> .toOption == Some (Some "a plant")
+    ∧ Json.unread Repo Tracker.shown == Ok ["owner.id", "forks_count"]
+
+test "a refusal as the manual shows it" :=
   let shown :=
     "{\"message\": \"Validation Failed\", \"errors\": [\"title\"], \"documentation_url\": \"https://docs.tracker.example\"}"
   let recorded := (_: Request) => Response.ofText Status.unprocessable "application/json" shown
   match Client.answeredBy recorded (() => openIssue "wort" { title = "", labels = [] }) with
     | Ok (Rejected why) => why.errors == ["title"]
     | _ => False
+```
 
+If `description` were spelt `descripton` in the type, the list would have `description` in it. A key inside a record is `owner.id`, and one inside a list's items `items[].id`.
+
+`Client.failing` is the other side being down:
+
+<!-- snippet: issue-tracker.sw#down -->
+```stitchwort
 test "the tracker is down, and what a log is told of it" :=
   match Client.failing (Unanswered.NotSent "connection refused") (() => repo "wort") with
     | Err problem =>
@@ -856,24 +910,46 @@ type Delivery = { postcode: Text, @[json.digits] pence: Nat }
 
 def Paths.delivery: Path Text := Path.from "delivery" |> .hole (Hole.text "postcode")
 
-def delivery (parcels: Origin) (postcode: Text): {Client, Throw ApiError} Delivery := match quoted parcels postcode with
-  | Ok quote => { postcode, pence = quote.pence }
-  | Err problem =>
-    if problem.code == Some "no_delivery" then
-      Http.refuse Status.unprocessable "no_delivery" "we don't deliver to ${postcode}"
-    Throw.throw {
+def delivery (parcels: Origin) (postcode: Text): {Client, Throw ApiError, Fail} Delivery :=
+  match quoted parcels postcode with
+    | Ok quote => { postcode, pence = quote.pence }
+    | Err problem =>
+      if problem.code == Some "no_delivery" then
+        Http.refuse Status.unprocessable "no_delivery" "we don't deliver to ${postcode}"
+      failed problem
+
+def respond (parcels: Origin) (request: Request): {Client, Throw ApiError, Fail} Response :=
+  Http.Routes.respond [Route.on Get Paths.delivery (postcode => Http.ok (delivery parcels postcode))] request
+```
+
+The parcel service's "we don't deliver there" becomes an answer of the shop's own. For everything else there is `failed`, which sorts the problems once for the whole service:
+
+<!-- snippet: shop.sw#failed -->
+```stitchwort
+--| Whether asking the parcel service again later may help: it can't be reached, or says that it is in trouble.
+def isOutage (problem: Problem): Bool := match problem with
+  | NotSent _ _ => True
+  | NoAnswer _ _ => True
+  | Refused response _ => 500 ≤ response.status.code ∨ response.status == Status.tooManyRequests
+  | Misread misread => misread.status.any (status => 500 ≤ status.code)
+  | BadCall _ _ => False
+
+--| The shop's answer to a problem that it has no better answer for. An outage is a 503. The rest is a mistake, ours or
+--| theirs, that asking again won't mend: a 500. The caller is told neither reason, and the log is told both.
+def failed (problem: Problem): {Throw ApiError, Fail} a :=
+  if isOutage problem then
+    let error: ApiError := {
       status = Status.serviceUnavailable,
       code = "no_price",
       message = "we can't say what delivery costs just now",
       details = Json.JNull,
       reason = Some problem.describe
     }
-
-def respond (parcels: Origin) (request: Request): {Client, Throw ApiError, Fail} Response :=
-  Http.Routes.respond [Route.on Get Paths.delivery (postcode => Http.ok (delivery parcels postcode))] request
+    Throw.throw (error.withHeaders [("retry-after", "5")])
+  problem.fail
 ```
 
-The parcel service's "we don't deliver there" becomes an answer of the shop's own. Everything else that can go wrong is a 503. Its `reason` isn't sent to the caller: the server prints it.
+A 503 tells the shop's caller to try again later, so it is only for an outage. If the shop has asked for something that isn't there, or reads the wrong type, trying again won't help: `problem.fail` makes that a 500. Neither answer says why. The server prints the reason of both.
 
 <!-- snippet: shop.sw#main -->
 ```stitchwort
@@ -902,19 +978,20 @@ What to know of a call that is sent:
 
 - **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows.
 - **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again.
-- **`NotSent` means that nothing can have arrived.** If any of the request may have, it is `NoAnswer`.
-- **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`.
-- **An answer that isn't clearly one answer is refused**, as `NoAnswer`: two lengths that disagree, say, or a body that is compressed.
+- **`NotSent` means that nothing can have arrived**, because the network didn't get there. If any of the request may have, it is `NoAnswer`.
+- **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`. A longer answer is a `Misread`.
+- **An answer that isn't clearly one answer is refused**, as a `Misread`: two lengths that disagree, say, or a body that is compressed.
+- **An `https` origin can't be called yet.** `Origin.fromEnv` refuses one when the program starts. A call to one written in the program is a `BadCall`.
 - **Over `http` anybody on the way can read it**, a token included.
 
-A service with a database has one handler more, and still one network and one clock. This one asks for the price and then saves the order:
+A service with a database has one handler more, and still one network and one clock. This one asks for the price and then saves the order, with a `failed` like the shop's:
 
 <!-- snippet: shop-orders.sw#order -->
 ```stitchwort
 --| Asks for the price first, and then saves the order: the number it got.
 def order (parcels: Origin) (ask: Ask): {Client, Sql Shop, Throw ApiError, Fail} Nat :=
   match Client.call Post parcels (Path.from "quotes" |> .body Ask) ask Quote (within := Duration.ofSeconds 2) with
-    | Err problem => problem.fail
+    | Err problem => failed problem
     | Ok quote =>
       match (Orders.table.add (id => { id, postcode = ask.postcode, pence = quote.pence })).save with
         | Ok id => id
@@ -983,7 +1060,7 @@ def addresses: Origin := Origin.of "http://addresses:8080"
 def deliverable (postcode: Text): {Client} Text := match Addresses.zone.call addresses postcode with
   | Ok (Ok found) => "zone ${found.zone}"
   | Ok (Err missing) => "not delivered to ${missing.postcode}"
-  | Err problem => "try again later (${problem})"
+  | Err problem => "no zone: ${problem}"
 ```
 
 The outer `Ok` says that an answer came that the endpoint describes, and the inner `Result` is that answer. Everything else is a `Problem`, the same five as before, and that includes a refusal with a status the endpoint doesn't name. A test puts the two together, with no network:
@@ -1115,7 +1192,7 @@ def respond (request: Http.Request): {Throw ApiError, Fail, Stock} Response :=
 def main(): {IO, Fail, Partial} () := Net.real (() => Stock.overNet (() => Http.serveWith respond))
 ```
 
-`Stock.overNet` is round `Http.serveWith`, so each `Stock.count` leaves the server and is answered out there, where `Net.connect` reaches `Net.real`. The connect can't go in the route's handler itself. The server runs its own loop on `Net.listenOnly`, and the nearest handler takes an operation, so a `Net.connect` written directly in a handler is answered by the server's network: `Err (Other "this network only listens (`Net.listenOnly`, which `Http.serve` runs on): the code that connects must run under `Net.real`, outside the server's own handlers")`. Nothing is asked of the machine.
+`Stock.overNet` is round `Http.serveWith`, so each `Stock.count` leaves the server and is answered out there, where `Net.connect` reaches `Net.real`. A route could connect by itself instead, with `Net` in the row of the function that `Http.serveWith` is given: `main` needs `Net.real` round the server all the same. With an ability of its own, the rest of the service says `Stock` and not `Net`, and a test can answer `Stock.count` with no network at all.
 
 Keep the connect's limit well under the server's stop time (8 seconds unless `settings` says otherwise): a clean stop waits for the request in hand, and a connect is not interrupted, so a longer limit turns a stop into a kill whenever the warehouse is unreachable at that moment.
 

@@ -729,7 +729,7 @@ The library also has `Fin n` (positions below `n`), `Mod n` (wrap-around arithme
 
 <!-- snippet: json.sw -->
 ```stitchwort
-import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+import Std (Bool, Instant, Json, List, Nat, Option, Result, SafeNat, Text)
 
 @[json]
 type Weight = { grams: SafeNat, ok: 0 < grams.value ∧ grams.value ≤ 30000 }
@@ -754,6 +754,12 @@ type Event =
   | Collected (depot: Text)
   | Counted (@[json.text] parcels: Nat)
 
+@[json]
+type Scan = {
+  @[json.as Json.seconds] at: Instant,
+  @[json.either] shelf: SafeNat
+}
+
 def read (body: Text): Result Event Json.Error := Json.decodeText body
 
 test "written" :=
@@ -773,6 +779,10 @@ test "read, with the default and the proof found again" :=
   (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText
     == Ok "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250},\"fragile\":false}}"
 
+test "a time in seconds, and a number in quotes or not" :=
+  (Json.decodeText "{\"at\":1680800504,\"shelf\":\"12\"}": Result Scan Json.Error).map Json.encodeText
+    == Ok "{\"at\":1680800504,\"shelf\":12}"
+
 test "what is wrong, and where" :=
   ((read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":7,\"weight\":{\"grams\":250}}}").map Json.encodeText).mapError
     (.message)
@@ -782,8 +792,10 @@ test "the form, to pin in a test" :=
   Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
 ```
 
-A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. A type whose constructors all have no fields, such as `Speed`, is plain text: the constructor's name. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. When every name differs in the same way, say so once, before the type: `@[json, json.names "snake_case"]` writes a field `createdAt` as `created_at` and `Delay`'s `BadWeather` as `bad_weather`, and a `@[json.name "…"]` inside still wins. The other styles are `"camelCase"`, `"PascalCase"`, `"SCREAMING_SNAKE_CASE"` and `"kebab-case"`. A word that isn't one of the type's is refused. For somebody else's list of words, which may grow, add a constructor for the rest, as `Delay` has: `@[json.other] Other (word: Text)` reads any other word, keeps it, and is written as it. With `@[json.tag "…"]` a type like `Speed` is an object too, `{"kind":"express"}`. (For words that a database column or an address uses as well, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
+A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. A type whose constructors all have no fields, such as `Speed`, is plain text: the constructor's name. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. When every name differs in the same way, say so once, before the type: `@[json, json.names "snake_case"]` writes a field `createdAt` as `created_at` and `Delay`'s `BadWeather` as `bad_weather`, and a `@[json.name "…"]` inside still wins. The other styles are `"camelCase"`, `"PascalCase"`, `"SCREAMING_SNAKE_CASE"` and `"kebab-case"`. A word that isn't one of the type's is refused. For somebody else's list of words, which may grow, add a constructor for the rest, as `Delay` has: `@[json.other] Other (word: Text)` reads any other word, keeps it, and is written as it. With `@[json.tag "…"]` a type like `Speed` is an object too, `{"kind":"express"}`. (For words that a database column or an address uses as well, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. In a log, `error.shown` is the same with `***` for what came from the text. The keys that a type skips are listed by `Json.unread Parcel text`, which is how a test finds a name you have misspelt ([chapter 12](12-write-a-service.md#testing-the-calls)). `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
 
 Marked types may hold themselves and each other, directly and in `List` and `Option`: a `Folder` with a `List File` and a `File` with an `Option Folder` are both just marked.
 
-Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The attribute goes for the numbers inside the field's type too: `@[json.digits] counts: List Nat`. The full rules are in `docs/syntax.md`, "Attributes".
+Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The attribute goes for the numbers inside the field's type too: `@[json.digits] counts: List Nat`.
+
+Other people's services write some values in a way of their own, and an attribute on the field says so, as `Scan` has. `@[json.as Json.seconds] at: Instant` names the codec the field is written and read with: `Json.seconds` and `Json.millis` are an `Instant` as a whole number since the start of 1970, where without the attribute it is text such as `"2026-12-24T14:08:01Z"`. Any `Json.Codec` for the field's type will do, one of your own (made with `Json.Codec.via`, say) included, and in a `List Instant` or an `Option Instant` it is used for each `Instant`. Seconds leave out the part of a second, so only a time on a whole second is read back as it was. `@[json.either] shelf: SafeNat` reads the number in quotes or not, `12` or `"12"`, and writes `12`. The full rules are in `docs/syntax.md`, "Attributes".

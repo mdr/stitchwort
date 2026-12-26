@@ -863,6 +863,7 @@ fn local_of(cx: &Ctx, head: LocalHead, prefix: usize) -> Option<HeadDefaults> {
 /// Whether the definition or local definition `name` refers to has
 /// parameter defaults, without elaborating anything.
 pub(crate) fn of_name(cx: &Ctx, name: &str) -> Option<HeadDefaults> {
+    let name = &*crate::bound_names::outside(cx, name)?;
     if crate::performs_memo::head(cx, || cx.lookup(name)).is_some() {
         return None;
     }

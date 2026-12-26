@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use stitchwort_core::hash::{data_hash, def_hash};
+use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LayeredStore, LibraryBundle, MemoryStore,
     StoreLog, with_time_functions_apart,
@@ -24,10 +26,11 @@ use stitchwort_driver::check_cache::{
 use stitchwort_driver::driver::{
     FINGERPRINT, Session, TestCacheTurn, all_tier, par_map, tier_sample_by, with_stack,
 };
-use stitchwort_driver::project::{DiskFiles, Target};
+use stitchwort_driver::nav::index_json;
+use stitchwort_driver::project::{DiskFiles, Loaded, Target};
 use stitchwort_driver::render::render;
 use stitchwort_elab::JournalStats;
-use stitchwort_elab::cache::{Stats, Store, canonical_dump};
+use stitchwort_elab::cache::{Stats, Store, canonical_dump, canonical_dump_by_name};
 use stitchwort_syntax::Diagnostic;
 
 mod core_entry;
@@ -1802,7 +1805,17 @@ fn run_target_here(
         root: dir.to_path_buf(),
     };
     let result = session.load_project(&files, "p", target);
-    let mut dump = canonical_dump(&session.elab);
+    let dump = canonical_dump(&session.elab);
+    target_run(&mut session, result, dump)
+}
+
+/// What loading a target in `session` gave: `dump`, whether it was accepted
+/// and its diagnostics; and the namespaces checked.
+fn target_run(
+    session: &mut Session,
+    result: Result<Loaded, Vec<Diagnostic>>,
+    mut dump: String,
+) -> (Run, Vec<String>) {
     let (diagnostics, checked) = match &result {
         Ok(loaded) => (session.warnings.clone(), loaded.checked.clone()),
         Err(ds) => (ds.clone(), Vec::new()),
@@ -1818,6 +1831,100 @@ fn run_target_here(
         journal: session.elab.journal_stats(),
     };
     (run, checked)
+}
+
+/// [`run_target`], with everything named rather than numbered: the dump by
+/// name (`canonical_dump_by_name`), every declaration's content hash, and
+/// the index, whose references and containers are positions in a list.
+/// Two runs that made the same declarations in another order give the same.
+/// With it, the definitions' paths in the order they were made.
+fn run_target_by_name(
+    dir: &Path,
+    target: &Target,
+    cache: Option<&Path>,
+) -> (Run, Vec<String>, Vec<String>) {
+    with_stack(STACK, || {
+        let mut session = Session::navigable_for_stack(STACK);
+        if let Some(cache) = cache {
+            session.use_check_cache(cache);
+        }
+        let files = DiskFiles {
+            root: dir.to_path_buf(),
+        };
+        let result = session.load_project(&files, "p", target);
+        let (dump, made) = named(&session, result.as_ref().err());
+        let (run, checked) = target_run(&mut session, result, dump);
+        (run, checked, made)
+    })
+}
+
+/// [`run_target_by_name`]'s dump of a load with those errors, without
+/// whether it was accepted and its diagnostics; and the definitions' paths
+/// in the order they were made.
+fn named(session: &Session, errors: Option<&Vec<Diagnostic>>) -> (String, Vec<String>) {
+    let mut dump = canonical_dump_by_name(&session.elab);
+    dump.push_str(&hashes_by_path(session));
+    let diagnostics = errors.unwrap_or(&session.warnings);
+    let index = index_json(session, errors.is_some(), None, "", diagnostics);
+    dump.push_str(&index_by_name(&index));
+    let made = (session.elab.ev().env.defs().iter())
+        .map(|d| d.path().to_string())
+        .collect();
+    (dump, made)
+}
+
+/// Every declaration's content hash, sorted by its path.
+fn hashes_by_path(session: &Session) -> String {
+    let g = &session.elab.ev();
+    let _op = (g.machine.budget).operation(stitchwort_core::Limits::for_stack(STACK));
+    let mut lines: Vec<String> = (g.env.defs().iter().enumerate())
+        .map(|(i, d)| format!("hash def {} {:?}\n", d.path(), def_hash(g, DefId(i))))
+        .collect();
+    lines.extend(
+        (g.env.datas().iter().enumerate())
+            .map(|(i, d)| format!("hash data {} {:?}\n", d.path(), data_hash(g, DataId(i)))),
+    );
+    lines.sort();
+    lines.concat()
+}
+
+/// The rows of an index ([`index_json`]), sorted, each symbol a row leads
+/// to written as its name, kind and position.
+fn index_by_name(index: &str) -> String {
+    let index: serde_json::Value = serde_json::from_str(index).expect("the index is JSON");
+    let symbols = index["symbols"].as_array().expect("symbols");
+    let name = |at: &serde_json::Value| match at.as_u64() {
+        Some(i) => {
+            let s = &symbols[i as usize];
+            format!("{} {} {} {}", s["name"], s["kind"], s["file"], s["range"]).into()
+        }
+        None => at.clone(),
+    };
+    let mut rows = Vec::new();
+    for (part, value) in index.as_object().expect("an object") {
+        let Some(list) = value.as_array() else {
+            rows.push(format!("index {part} {value}\n"));
+            continue;
+        };
+        for row in list {
+            let mut row = row.clone();
+            for field in ["symbol", "container"] {
+                if let Some(at) = row.get_mut(field) {
+                    *at = name(at);
+                }
+            }
+            rows.push(format!("index {part} {row}\n"));
+        }
+    }
+    rows.sort();
+    rows.concat()
+}
+
+/// The comma-separated names of the environment variable `variable`, if it
+/// is set and not empty.
+fn names_in(variable: &str) -> Option<Vec<String>> {
+    let names = std::env::var(variable).ok().filter(|v| !v.is_empty())?;
+    Some(names.split(',').map(|n| n.trim().to_string()).collect())
 }
 
 /// Fills a new cache by loading `writer` of the project at `dir`, then
@@ -1966,25 +2073,138 @@ fn a_namespaces_entry_rewritten_apart_holds_no_other_namespaces_time_function() 
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// `B` checked alone makes `count.time` where `wrap` names it, after
+/// `first`. Its entry, written where `A` had made `count.time`, depends on
+/// it, so a replay for `B` alone makes it before the entry (SW-8580): the
+/// numbers differ, and nothing by name.
+#[test]
+fn a_time_function_made_for_a_replay_changes_only_the_order() {
+    let files = SHARED_TIME.iter().map(|(path, text)| match *path {
+        "src/B.sw" => (
+            *path,
+            text.replace("theorem", "def first: Nat := 1\n\ntheorem"),
+        ),
+        _ => (*path, text.to_string()),
+    });
+    let files: Vec<(&str, String)> = files.collect();
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let dir = temp_project("time-order", &files);
+    let cache = temp_dir("time-order-cache");
+    run_target(&dir, &target(&[]), Some(&cache), false);
+    let alone = target(&["B"]);
+    let (fresh, _, made) = run_target_by_name(&dir, &alone, None);
+    let (cached, _, made_cached) = run_target_by_name(&dir, &alone, Some(&cache));
+    assert!(
+        made != made_cached,
+        "the order is the same: this no longer tests anything"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+    assert_eq!(
+        (cached.stats.namespace_hits, cached.stats.late_misses),
+        (2, 0)
+    );
+    assert!(
+        fresh.dump == cached.dump,
+        "{}",
+        lines_apart(&fresh.dump, &cached.dump)
+    );
+}
+
+/// [`a_time_function_made_for_a_replay_changes_only_the_order`], for
+/// library files: an entry another program wrote depends on
+/// the time functions that program had made, so a program read from a cache
+/// others filled makes them in another order than from the library's
+/// source, and nothing else differs.
+#[test]
+fn library_entries_other_programs_wrote_change_only_the_order() {
+    let example = |name: &str| {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+        std::fs::read_to_string(path.join(name)).unwrap()
+    };
+    let load = |name: &str, cache: Option<&Path>| {
+        with_stack(STACK, || {
+            let mut session = Session::navigable_for_stack(STACK);
+            if let Some(cache) = cache {
+                session.use_check_cache(cache);
+            }
+            let result = session.load(name, &example(name));
+            let (mut dump, made) = named(&session, result.as_ref().err());
+            dump.push_str(&format!("accepted {}\n", result.is_ok()));
+            for d in result.as_ref().err().unwrap_or(&session.warnings) {
+                dump.push_str(&render(&session.sources, d, false));
+            }
+            (dump, made, session.elab.check_cache_stats().misses)
+        })
+    };
+    let cache = temp_dir("time-order-library");
+    load("time-bound-costs.sw", Some(&cache));
+    let reader = "time-bound-auto-parameter.sw";
+    let (fresh, made, _) = load(reader, None);
+    let (cached, made_cached, misses) = load(reader, Some(&cache));
+    let _ = std::fs::remove_dir_all(&cache);
+    assert_eq!(misses, 0, "a library file wasn't read from the cache");
+    assert!(
+        made != made_cached,
+        "the order is the same: this no longer tests anything"
+    );
+    assert!(fresh == cached, "{}", lines_apart(&fresh, &cached));
+}
+
 /// `aoc`'s namespaces each on their own (as `run` and the editor's save
 /// load them), from a cache the whole project wrote.
+///
+/// Compared by name ([`run_target_by_name`]), not by number: an entry may
+/// depend on a time function (`f.time`) that a namespace not loaded here
+/// made, which its replay then makes first (`make_time_dependencies`),
+/// where a fresh check makes it once a declaration names it. So the two
+/// make the same definitions in another order (SW-8580).
+///
+/// `AOC_NAMESPACES=A,B` checks only those, in any tier. `AOC_CACHE=DIR`
+/// keeps the cache there, and reads the one a run before left;
+/// `AOC_WRITER=A,B` has it written by those instead of the whole project.
 #[test]
 fn aocs_namespaces_load_on_their_own_from_the_whole_projects_cache() {
-    if !all_tier("aocs_namespaces_load_on_their_own_from_the_whole_projects_cache") {
+    let only = names_in("AOC_NAMESPACES");
+    if only.is_none()
+        && !all_tier("aocs_namespaces_load_on_their_own_from_the_whole_projects_cache")
+    {
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../aoc");
-    let cache = temp_dir("aoc-targets-cache");
-    let (_, written) = run_target(&root, &Target::Everything, Some(&cache), false);
-    assert!(written.len() > 10, "{written:?}");
-    par_map(STACK, &written, |ns| {
+    let kept = std::env::var_os("AOC_CACHE").map(PathBuf::from);
+    let cache = (kept.clone()).unwrap_or_else(|| temp_dir("aoc-targets-cache"));
+    let list = cache.join("written");
+    if !list.exists() {
+        std::fs::create_dir_all(&cache).unwrap();
+        let writer = names_in("AOC_WRITER").map_or(Target::Everything, Target::Namespaces);
+        let (_, written) = run_target(&root, &writer, Some(&cache), false);
+        std::fs::write(&list, written.join("\n")).unwrap();
+    }
+    let written: Vec<String> = (std::fs::read_to_string(&list).unwrap().lines())
+        .map(str::to_string)
+        .collect();
+    let namespaces = only.unwrap_or_else(|| {
+        assert!(written.len() > 10, "{written:?}");
+        written
+    });
+    par_map(STACK, &namespaces, |ns| {
         let reader = Target::Namespaces(vec![ns.clone()]);
-        let (fresh, checked) = run_target(&root, &reader, None, false);
-        let (cached, _) = run_target(&root, &reader, Some(&cache), false);
+        let (fresh, checked, made) = run_target_by_name(&root, &reader, None);
+        let (cached, _, made_cached) = run_target_by_name(&root, &reader, Some(&cache));
+        // Which differ by number, so that a comparison by name that finds
+        // nothing can be told from one that had nothing to find.
+        let order = match (made.iter().zip(&made_cached)).position(|(a, b)| a != b) {
+            Some(i) => format!("def {i} is {}, cached {}", made[i], made_cached[i]),
+            None if made.len() == made_cached.len() => "the same order".to_string(),
+            None => "one makes more definitions".to_string(),
+        };
+        let same = cached.dump == fresh.dump;
+        eprintln!("{ns}: {order}; by name the same: {same}");
         assert!(
-            cached.dump == fresh.dump,
+            same,
             "{ns}: the cache changed the result: {}",
-            first_difference(&fresh.dump, &cached.dump)
+            lines_apart(&fresh.dump, &cached.dump)
         );
         assert_eq!(
             (cached.stats.namespace_hits, cached.stats.late_misses),
@@ -1992,7 +2212,52 @@ fn aocs_namespaces_load_on_their_own_from_the_whole_projects_cache() {
             "{ns}: not every namespace came from the cache"
         );
     });
-    let _ = std::fs::remove_dir_all(&cache);
+    if kept.is_none() {
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+}
+
+/// The lines only one of two dumps by name has: how many, and the first
+/// few. Their rows are sorted, so the first line that differs would only
+/// say where the first missing one is.
+fn lines_apart(fresh: &str, cached: &str) -> String {
+    // Each line with the start of its row, which an indented one is part of.
+    let mut counts = std::collections::BTreeMap::<(&str, &str), i64>::new();
+    for (dump, sign) in [(fresh, 1), (cached, -1)] {
+        let mut row = "";
+        for line in dump.lines() {
+            if !line.starts_with(' ') {
+                row = line;
+            }
+            *counts.entry((row, line)).or_default() += sign;
+        }
+    }
+    let only = |sign: i64| -> Vec<(&str, &str)> {
+        (counts.iter())
+            .filter(|(_, n)| **n * sign > 0)
+            .map(|(l, _)| *l)
+            .collect()
+    };
+    let (left, right) = (only(1), only(-1));
+    // Long lines are shown from a little before where the first pair parts.
+    let shared = match (left.first(), right.first()) {
+        (Some((_, a)), Some((_, b))) => (a.chars().zip(b.chars()))
+            .take_while(|(x, y)| x == y)
+            .count(),
+        _ => 0,
+    };
+    let from = shared.saturating_sub(100);
+    let mut text = String::new();
+    for (name, lines) in [("fresh", left), ("cached", right)] {
+        text.push_str(&format!("\n{} lines only {name}:\n", lines.len()));
+        for (row, line) in lines.iter().take(12) {
+            text.extend(row.chars().take(100));
+            text.push_str("\n   … ");
+            text.extend(line.chars().skip(from).take(400));
+            text.push('\n');
+        }
+    }
+    text
 }
 
 /// A replay that fails part way (a late miss) leaves what it began for

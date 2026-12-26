@@ -165,28 +165,7 @@ pub fn is_done_continuation(g: &Ev, body: &Term) -> bool {
 /// literal's), if it is one: cons cells of literal characters, ending in
 /// `Nil` or a compact list. A loop, since a long literal nests deeply.
 pub fn text_literal(chars: &Term) -> Option<String> {
-    let mut text = String::new();
-    let mut list = chars.strip_loc();
-    loop {
-        match list {
-            Term::Chars(rest) => {
-                text.extend(rest.as_slice());
-                return Some(text);
-            }
-            Term::Ctor(_, 0, args) if args.is_empty() => return Some(text),
-            Term::Ctor(_, 1, args) if args.len() == 2 => {
-                let Term::Ctor(_, 0, fields) = args[0].strip_loc() else {
-                    return None;
-                };
-                let Term::Nat(code) = fields.first()?.strip_loc() else {
-                    return None;
-                };
-                text.push(u32::try_from(&**code).ok().and_then(char::from_u32)?);
-                list = args[1].strip_loc();
-            }
-            _ => return None,
-        }
-    }
+    chars.literal_text()
 }
 
 /// `(x => body) v` for a variable `v`, reduced by substitution: `body` with

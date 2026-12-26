@@ -1,8 +1,9 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
-import Described.Written (Bounded, Digits, Quoted)
+import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
 import Described.Shape (
   SNat,
   SInt,
+  SCount,
   SText,
   SFormatted,
   SWords,
@@ -18,7 +19,7 @@ import Described.Shape (
   SAny
 )
 import Described.Step (InField, AtItem)
-import Json.Step (AtKey, AtIndex)
+import Json.Step (AtKey, AtIndex, AtEntry)
 import Json.Error (Mismatch)
 import Json.Whole (Whole, Fraction, TooBig)
 
@@ -32,6 +33,9 @@ import Json.Whole (Whole, Fraction, TooBig)
 -- - `Json.digits`: a number of any size. Reading takes only digits: no
 --   fraction, no exponent.
 -- - `Json.text`: the digits in quotes. Reading takes only what is written.
+-- - `Json.eitherSafeNat` and the others beside it: written as one of the
+--   above, and read as a number or in quotes.
+-- - `Json.seconds`, `Json.millis`: an `Instant` as a number since 1970.
 -- - text, booleans, lists: themselves.
 -- - `Instant`, `Date`: their standard text, `"2026-12-24T14:08:01Z"` and
 --   `"2026-12-24"`.
@@ -160,10 +164,11 @@ def Json.ofAnyFields: (entries: List Described.Data) → List (Text, Json)
 --| description's `toData` never makes such data.
 @[noReceiver]
 def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: Described.Data) → Json
-  | SNat Quoted, DNat number => JText number.toText
+  | SNat (Quoted | QuotedOrDigits), DNat number => JText number.toText
   | SNat _, DNat number => Json.nat number
-  | SInt Quoted, DInt number => JText number.toText
+  | SInt (Quoted | QuotedOrDigits), DInt number => JText number.toText
   | SInt _, DInt number => Json.int number
+  | SCount _ _, DInt number => Json.int number
   | SText, DText text => JText text
   | SFormatted _, DText text => JText text
   | SWords _, DText text => JText text
@@ -225,51 +230,108 @@ def Json.ofFields (scope: Described.Scope):
 
 -- Reading data
 
+--| The reason that `json` isn't the `expected` that was needed. A log shows
+--| of `json` only whether it was `null` or a text.
+@[noReceiver]
+def Json.notThat (expected: Text) (json: Json): Described.Reason :=
+  let instead := match json with
+    | JNull => "null"
+    | JText _ => "\"***\""
+    | _ => "***"
+  Described.Reason.quoting json.brief (instead := instead) (found => "expected ${expected}, found ${found}")
+
 --| The refusal of `json` where `expected` was needed, at the value itself.
 @[noReceiver]
-def Json.mismatch (expected: Text) (json: Json): Result a Json.Error :=
-  Err (Mismatch [] "expected ${expected}, found ${json.brief}")
+def Json.mismatch (expected: Text) (json: Json): Result a Json.Error := Err (Mismatch [] (Json.notThat expected json))
+
+--| The refusal of an object that has no entry `name`, which the type needs.
+def Json.missing (name: Text): Result a Json.Error :=
+  Err (Mismatch [] (Described.Reason.own "missing field ${Json.quote name}"))
+
+--| What the text of an `Instant` is, for a message.
+def Json.momentForm: Text := "a moment such as \"2026-12-24T14:08:01Z\""
+
+--| What the text of a `Date` is, for a message.
+def Json.dayForm: Text := "a day such as \"2026-12-24\""
+
+--| A `Nat` from its JSON, in the one form `written` says.
+@[noReceiver]
+def Json.toNatOnly (written: Described.Written) (json: Json): Result Described.Data Json.Error :=
+  match written, json with
+    | Bounded, JNumber number =>
+      match number.whole with
+        | Whole (OfNat value) => Ok (DNat value)
+        | Fraction => Json.mismatch "a whole number" json
+        | _ => Json.mismatch "a whole number from 0 to 9007199254740991" json
+    | Digits, JNumber { digits = OfNat value, exponent } =>
+      if exponent == 0 then Ok (DNat value) else Json.mismatch "a whole number written out in full" json
+    | Digits, JNumber _ => Json.mismatch "a whole number of 0 or more" json
+    | Quoted, JText text =>
+      match text.toNat with
+        | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
+        | None => Json.mismatch "a whole number in quotes" json
+    | Quoted, _ => Json.mismatch "a whole number in quotes" json
+    | _, _ => Json.mismatch "a whole number" json
+
+--| An `Int` from its JSON, in the one form `written` says.
+@[noReceiver]
+def Json.toIntOnly (written: Described.Written) (json: Json): Result Described.Data Json.Error :=
+  match written, json with
+    | Bounded, JNumber number =>
+      match number.whole with
+        | Whole value => Ok (DInt value)
+        | Fraction => Json.mismatch "a whole number" json
+        | TooBig => Json.mismatch "a whole number from -9007199254740991 to 9007199254740991" json
+    | Digits, JNumber number =>
+      if number.exponent == 0 then Ok (DInt number.digits) else Json.mismatch "a whole number written out in full" json
+    | Quoted, JText text =>
+      match text.toInt with
+        | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
+        | None => Json.mismatch "a whole number in quotes" json
+    | Quoted, _ => Json.mismatch "a whole number in quotes" json
+    | _, _ => Json.mismatch "a whole number" json
+
+--| A whole number that may be in quotes or not: `number` is what the JSON
+--| is as a number, and `quoted` as one in quotes.
+@[noReceiver]
+def Json.eitherWay (number quoted: Result Described.Data Json.Error) (json: Json): Result Described.Data Json.Error :=
+  match json with
+    | JNumber _ => number
+    | _ =>
+      match quoted with
+        | Ok value => Ok value
+        | Err _ => Json.mismatch "a whole number, in quotes or not" json
 
 --| A `Nat` from its JSON, written as `written` says.
 @[noReceiver]
-def Json.toNat (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written, json with
-  | Bounded, JNumber number =>
-    match number.whole with
-      | Whole (OfNat value) => Ok (DNat value)
-      | Fraction => Json.mismatch "a whole number" json
-      | _ => Json.mismatch "a whole number from 0 to 9007199254740991" json
-  | Digits, JNumber { digits = OfNat value, exponent } =>
-    if exponent == 0 then Ok (DNat value) else Json.mismatch "a whole number written out in full" json
-  | Digits, JNumber _ => Json.mismatch "a whole number of 0 or more" json
-  | Quoted, JText text =>
-    match text.toNat with
-      | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
-      | None => Json.mismatch "a whole number in quotes" json
-  | Quoted, _ => Json.mismatch "a whole number in quotes" json
-  | _, _ => Json.mismatch "a whole number" json
+def Json.toNat (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written with
+  | BoundedOrQuoted => Json.eitherWay (Json.toNatOnly Bounded json) (Json.toNatOnly Quoted json) json
+  | DigitsOrQuoted | QuotedOrDigits => Json.eitherWay (Json.toNatOnly Digits json) (Json.toNatOnly Quoted json) json
+  | only => Json.toNatOnly only json
 
 --| An `Int` from its JSON, written as `written` says.
 @[noReceiver]
-def Json.toInt (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written, json with
-  | Bounded, JNumber number =>
-    match number.whole with
-      | Whole value => Ok (DInt value)
-      | Fraction => Json.mismatch "a whole number" json
-      | TooBig => Json.mismatch "a whole number from -9007199254740991 to 9007199254740991" json
-  | Digits, JNumber number =>
-    if number.exponent == 0 then Ok (DInt number.digits) else Json.mismatch "a whole number written out in full" json
-  | Quoted, JText text =>
-    match text.toInt with
-      | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
-      | None => Json.mismatch "a whole number in quotes" json
-  | Quoted, _ => Json.mismatch "a whole number in quotes" json
-  | _, _ => Json.mismatch "a whole number" json
+def Json.toInt (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written with
+  | BoundedOrQuoted => Json.eitherWay (Json.toIntOnly Bounded json) (Json.toIntOnly Quoted json) json
+  | DigitsOrQuoted | QuotedOrDigits => Json.eitherWay (Json.toIntOnly Digits json) (Json.toIntOnly Quoted json) json
+  | only => Json.toIntOnly only json
+
+--| A number that counts `unit` from its JSON: a whole one, written out in
+--| full.
+@[noReceiver]
+def Json.toCount (unit: Text) (json: Json): Result Described.Data Json.Error := match json with
+  | JNumber { digits, exponent } =>
+    if exponent == 0 then Ok (DInt digits) else Json.mismatch "a whole number of ${unit}" json
+  | _ => Json.mismatch "a whole number of ${unit}" json
 
 --| What JSON a shape needs, for a message.
 def Json.expects: (shape: Described.Shape) → Text
   | SNat _ => "a whole number"
   | SInt _ => "a whole number"
+  | SCount unit _ => "a whole number of ${unit}"
   | SText => "text"
+  | SFormatted "date-time" => Json.momentForm
+  | SFormatted "date" => Json.dayForm
   | SFormatted _ => "text"
   | SWords words => Spelling.listed words
   | SOpenWords _ => "text"
@@ -315,7 +377,7 @@ def Json.inOrder (found: List (Text, Described.Data)):
       | Some value, _, _ => Ok value
       | None, Some default, _ => Ok default
       | None, None, SOption _ => Ok Json.noneData
-      | None, None, _ => Err (Mismatch [] "missing field ${Json.quote field.name}")
+      | None, None, _ => Json.missing field.name
     match value, Json.inOrder found rest with
       | Ok value, Ok values => Ok [value, ..values]
       | Err error, _ => Err error
@@ -328,6 +390,7 @@ def Json.inOrder (found: List (Text, Described.Data)):
 def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Json) → Result Described.Data Json.Error
   | SNat written, json => Json.toNat written json
   | SInt written, json => Json.toInt written json
+  | SCount unit _, json => Json.toCount unit json
   | SText, JText text => Ok (DText text)
   | SFormatted _, JText text => Ok (DText text)
   | SWords _, JText text => Ok (DText text)
@@ -349,7 +412,7 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SRecord name fields, JObject entries => Json.toObject scope (SRecord name fields) entries
   | SUnion name tag alts, JObject entries => Json.toObject scope (SUnion name tag alts) entries
   | SAny, json => Ok (Json.toAny json)
-  | SRef name, _ => Err (Mismatch [] "a reference to ${name}, which nothing encloses")
+  | SRef name, _ => Err (Mismatch [] (Described.Reason.own "a reference to ${name}, which nothing encloses"))
   | shape, json => Json.mismatch (Json.expects shape) json
 
 --| The data of a record or union from an object's entries.
@@ -362,21 +425,23 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
         |> .map (Described.fieldsData 0)
     | SUnion _ tag alts =>
       match entries.lookup tag with
-        | None => Err (Mismatch [] "missing field ${Json.quote tag}")
+        | None => Json.missing tag
         | Some (JText case) =>
           match Json.altFor tag case alts with
             | None =>
+              let known := alts.map (alt => Json.quote alt.tag) |> .joinWith " or "
               Err
                 (Mismatch
                   [AtKey tag]
-                  "no case ${Json.quote case}: expected ${alts.map (alt => Json.quote alt.tag) |> .joinWith " or "}")
+                  (Described.Reason.quoting (Json.quote case) (instead := "\"***\"") (case =>
+                    "no case ${case}: expected ${known}")))
             | Some (index, alt) =>
               if alt.keepsTag tag then Ok (DCase index [DText case])
               else
                 (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
                   |> .map (Described.fieldsData index)
         | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
-    | _ => Err (Mismatch [] "a reference to a shape that is no record or union")
+    | _ => Err (Mismatch [] (Described.Reason.own "a reference to a shape that is no record or union"))
 
 @[noReceiver]
 def Json.toItems (scope: Described.Scope) (item: Described.Shape) (index: Nat):
@@ -393,7 +458,7 @@ def Json.toEntries (scope: Described.Scope) (item: Described.Shape):
   | [] => Ok []
   | [(key, json), ..rest] =>
     match Json.toData scope item json with
-      | Err error => Err (error.under (AtKey key))
+      | Err error => Err (error.under (AtEntry key))
       | Ok value => (Json.toEntries scope item rest).map (values => [DCase 0 [DText key, value], ..values])
 
 --| The data of each entry that is one of `fields`, by key; other entries
@@ -427,6 +492,7 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
 def Json.Step.of: (step: Described.Step) → Json.Step
   | InField name => AtKey name
   | AtItem index => AtIndex index
+  | Described.Step.AtEntry key => AtEntry key
 
 --| The value as JSON, by its type's codec.
 def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
@@ -450,12 +516,16 @@ def Json.decodeText [auto codec: Json.Codec a] (text: Text): Result a Json.Error
 --| A codec for `a` from one for `b`: a value is written as `to` of it, and
 --| read by reading a `b` and giving it to `from`, which may refuse. `from
 --| (to x)` should be `Ok x`. "A timestamp is its text in JSON" is
---| `Json.Codec.via Timestamp.toText Timestamp.parse`.
+--| `Json.Codec.via Timestamp.toText Timestamp.parse`. The words of a
+--| refusal by `from` may quote the value, so [`Json.Error.message`] has
+--| them and [`Json.Error.shown`] doesn't.
 def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Text): Json.Codec a := {
   described = {
     shape = inner.described.shape,
     toData = value => inner.described.toData (to value),
-    fromData = data => (inner.described.fromData data).flatMap (value => (from value).mapError Described.Refusal.of)
+    fromData = data =>
+      (inner.described.fromData data).flatMap (value =>
+        (from value).mapError (why => Described.Refusal.of (Described.Reason.hidden why)))
   }
 }
 
@@ -463,7 +533,7 @@ def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result 
 
 --| Why a text that is none of the words is refused.
 def Json.notWord (words: List Text) (text: Text): Described.Refusal :=
-  Described.Refusal.of "expected ${Spelling.listed words}, found ${(JText text).brief}"
+  Described.Refusal.of (Json.notThat (Spelling.listed words) (JText text))
 
 --| The value whose word the data is, where `words` has each word with its
 --| value. `@[json]` on a type whose constructors have no fields reads by it.
@@ -495,6 +565,7 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SNotNull item => Json.refersTo name item
   | SMap _ item => Json.refersTo name item
   | SOpenWords _ => False
+  | SCount _ _ => False
   | SRecord other fields => other != name && Json.refersToInFields name fields
   | SUnion other _ alts => other != name && Json.refersToInAlts name alts
   | _ => False
@@ -518,6 +589,8 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
 def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
   | SWords [_, _, .._] => "(${text})"
   | SOpenWords [_, .._] => "(${text})"
+  | SNat (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
+  | SInt (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
   | _ => if Json.isNamed shape then "(${text})" else text
 
@@ -529,6 +602,13 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SInt Bounded => "SafeInt"
   | SInt Digits => "Int"
   | SInt Quoted => "\"Int\""
+  | SNat BoundedOrQuoted => "SafeNat | \"SafeNat\""
+  | SNat DigitsOrQuoted => "Nat | \"Nat\""
+  | SNat QuotedOrDigits => "\"Nat\" | Nat"
+  | SInt BoundedOrQuoted => "SafeInt | \"SafeInt\""
+  | SInt DigitsOrQuoted => "Int | \"Int\""
+  | SInt QuotedOrDigits => "\"Int\" | Int"
+  | SCount unit _ => "Int(${unit})"
   | SText => "Text"
   | SFormatted format => "Text(${format})"
   | SWords words => words.map Json.quote |> .joinWith " | "
@@ -580,7 +660,9 @@ def Json.outlineOfAlts (key: Text): (alts: List Described.Alt) → List Text
 --| also has the tag; a list is `[T]`, an option outside a record `T?`,
 --| or `[T]?` where the item may itself be `null` and so is in a list of
 --| one; a map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
---| keys are those; `"Nat"` is a number in quotes, and `"on" | "off"` one of
+--| keys are those; `"Nat"` is a number in quotes, `Nat | "Nat"` one that is
+--| read in quotes or not and written as the first, `Int(seconds since 1970)`
+--| a number that counts something, and `"on" | "off"` one of
 --| the words of a type without fields, to which `| Text` is added where
 --| any other text is kept (`@[json.other]`). In a union, `_ {kind: Text}`
 --| is the constructor that keeps any other tag. A type inside itself is
@@ -610,10 +692,8 @@ instance SafeInt.instJsonCodec: Json.Codec SafeInt := { described = Described.sa
 --| no value in it: `expected a day such as "2026-12-24", found "tomorrow"`.
 --| `read (write x)` should be `Some x`; then `x` is read back from its JSON
 --| ([`Json.decodeEncodeFormatted`]).
-def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text → Option a): Json.Codec a := {
-  described = Described.formatted format write (text =>
-    (read text).toResult "expected ${expected}, found ${(JText text).brief}")
-}
+def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text → Option a): Json.Codec a :=
+  { described = Described.formatted format write (text => (read text).toResult (Json.notThat expected (JText text))) }
 
 --| An `Instant` is its text in JSON, `"2026-12-24T14:08:01Z"`, which is RFC
 --| 3339's: it says what it is, where a number wouldn't say seconds or
@@ -622,13 +702,12 @@ def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text
 --| ([`Json.decodeEncodeInstant`]); a moment outside them has no RFC 3339
 --| text, and what is written for it is refused when read.
 instance Instant.instJsonCodec: Json.Codec Instant :=
-  Json.Codec.formatted "date-time" "a moment such as \"2026-12-24T14:08:01Z\"" Instant.text Instant.read
+  Json.Codec.formatted "date-time" Json.momentForm Instant.text Instant.read
 
 --| A `Date` is its text in JSON, `"2026-12-24"`. Reading takes what
 --| [`Date.read`] does: the years 1 to 9999, which are read back
 --| ([`Json.decodeEncodeDate`]).
-instance Date.instJsonCodec: Json.Codec Date :=
-  Json.Codec.formatted "date" "a day such as \"2026-12-24\"" Date.text Date.read
+instance Date.instJsonCodec: Json.Codec Date := Json.Codec.formatted "date" Json.dayForm Date.text Date.read
 
 --| A list is a JSON array.
 instance List.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (List a) :=
@@ -767,3 +846,58 @@ def Json.intDigits: Json.Codec Int := { described = Described.int Digits }
 
 --| An `Int` of any size as its digits in quotes; see [`Json.digits`].
 def Json.intText: Json.Codec Int := { described = Described.int Quoted }
+
+--| A `SafeNat` as a number, which is read in quotes too: `3` or `"3"`. A
+--| field marked `@[json.either]` is written and read so. The codecs beside
+--| this one are for the other whole numbers.
+def Json.eitherSafeNat: Json.Codec SafeNat := { described = { Described.safeNat | shape = SNat BoundedOrQuoted } }
+
+--| A `SafeInt` as a number, read in quotes too; see [`Json.eitherSafeNat`].
+def Json.eitherSafeInt: Json.Codec SafeInt := { described = { Described.safeInt | shape = SInt BoundedOrQuoted } }
+
+--| A `Nat` of any size as its digits in quotes, read without them too.
+def Json.eitherText: Json.Codec Nat := { described = Described.nat QuotedOrDigits }
+
+--| A `Nat` of any size as a number, read in quotes too.
+def Json.eitherDigits: Json.Codec Nat := { described = Described.nat DigitsOrQuoted }
+
+--| An `Int` of any size as its digits in quotes, read without them too.
+def Json.eitherIntText: Json.Codec Int := { described = Described.int QuotedOrDigits }
+
+--| An `Int` of any size as a number, read in quotes too.
+def Json.eitherIntDigits: Json.Codec Int := { described = Described.int DigitsOrQuoted }
+
+--| A codec for a type whose values are a count of something, `unit`, which
+--| a message says: `expected a whole number of seconds since 1970`. `format`
+--| is JSON Schema's name for the form, if it has one. Any count is read
+--| ([`Json.decodeEncodeCount`]).
+def Json.Codec.count (unit: Text) (format: Option Text) (count: a → Int) (ofCount: Int → a): Json.Codec a := {
+  described = {
+    shape = SCount unit format,
+    toData = value => DInt (count value),
+    fromData = match
+      | DInt number => Ok (ofCount number)
+      | _ => Described.notA unit
+  }
+}
+
+--| An `Instant` as the whole seconds since the start of 1970, `1680800504`,
+--| at a field: `@[json.as Json.seconds] created: Instant`. What is written
+--| leaves out the part of a second, so an instant on a whole second is read
+--| back ([`Json.secondsReadBack`]), and any other as the last whole second
+--| before it ([`Json.decodeEncodeSeconds`]).
+def Json.seconds: Json.Codec Instant :=
+  Json.Codec.count "seconds since 1970" (Some "unixtime") Instant.toSeconds Instant.ofSeconds
+
+--| An `Instant` as the whole milliseconds since the start of 1970,
+--| `1680800504000`, which is what JavaScript's `Date.now()` gives; see
+--| [`Json.seconds`].
+def Json.millis: Json.Codec Instant := Json.Codec.count "milliseconds since 1970" None Instant.toMillis Instant.ofMillis
+
+--| The codec of a type that holds values of `a`, with `codec` for each of
+--| them: `Json.Codec.within Json.seconds Json.Codec.described` describes a
+--| `List Instant` as numbers. What `@[json.as …]` and `@[json.either]` on a
+--| field are made with.
+@[noReceiver]
+def Json.Codec.within (codec: Json.Codec a) (field: [auto codec: Json.Codec a] → Described b): Described b :=
+  field [codec := codec]

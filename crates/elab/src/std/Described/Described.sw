@@ -1,7 +1,21 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded)
-import Described.Shape (SNat, SInt, SText, SFormatted, SOpenWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
-import Described.Step (InField, AtItem)
+import Described.Shape (
+  SNat,
+  SInt,
+  SCount,
+  SText,
+  SFormatted,
+  SOpenWords,
+  SBool,
+  SList,
+  SOption,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef
+)
+import Described.Step (InField, AtItem, AtEntry)
 
 --| `Described`: a description of a type, for libraries that read and write
 --| values by walking their constructors and fields: a JSON codec, a settings
@@ -42,13 +56,23 @@ type Described.Data =
 --| text. `Bounded` is a number within ±(2^53 − 1), which every reader that
 --| keeps 64-bit floats holds exactly (`SafeNat`, `SafeInt`); `Digits` is a
 --| number of any size, exact only for readers that keep every digit;
---| `Quoted` is a number of any size written as text.
-type Described.Written = | Bounded | Digits | Quoted
+--| `Quoted` is a number of any size written as text. The other three are
+--| written as the form they begin with, and read as a number or as text.
+type Described.Written =
+  | Bounded
+  | Digits
+  | Quoted
+  | BoundedOrQuoted
+  | DigitsOrQuoted
+  | QuotedOrDigits
 
 --| What the `Data` of a type looks like, with the names a format needs.
 type Described.Shape =
   | SNat (written: Described.Written)
   | SInt (written: Described.Written)
+  -- An `Int` of any size as a number that counts something, `unit`: "seconds since 1970". JSON Schema's name for the
+  -- form, "unixtime", if it has one, is `format`.
+  | SCount (unit: Text) (format: Option Text)
   | SText
   -- Text in a known form, named as JSON Schema's `format` names it: "date-time", "date".
   | SFormatted (format: Text)
@@ -132,27 +156,64 @@ def Described.fieldsData (index: Nat) (values: List Described.Data): Described.D
   if values.any Described.isLeftOut then DList [DCase index values] else DCase index values
 
 --| The refusal of data that isn't laid out as a `what`.
-def Described.notA (what: Text): Result a Described.Refusal := Described.refuse "not the data of ${what}"
+def Described.notA (what: Text): Result a Described.Refusal := Described.refuseRule "not the data of ${what}"
 
 --| One step into data: a field of a record or constructor, by the name it
---| is written under, or an item of a list, by its place.
-type Described.Step = | InField (name: Text) | AtItem (index: Nat)
+--| is written under; an item of a list, by its place; or an entry of a map,
+--| by its key, which was read, where a field's name is the type's own.
+type Described.Step =
+  | InField (name: Text)
+  | AtItem (index: Nat)
+  | AtEntry (key: Text)
+
+--| A reason in words, twice: `full` may quote what was read, for whoever
+--| sent it or for trying something out; `shown` holds nothing of it, for a
+--| log, since what was read may be a secret. The two are made together,
+--| where it is still known which word is whose: with
+--| [`Described.Reason.own`], [`Described.Reason.quoting`] or
+--| [`Described.Reason.hidden`].
+type Described.Reason = { full: Text, shown: Text }
+
+--| A reason in the reader's own words, with nothing in it of what was read.
+def Described.Reason.own (words: Text): Described.Reason := { full = words, shown = words }
+
+--| A reason that quotes something that was read: `say` is given it for the
+--| full words, and `instead` for those that are shown:
+--| `Reason.quoting "ten" (found => "expected a number, found ${found}")` is
+--| shown as `expected a number, found ***`.
+def Described.Reason.quoting (read: Text) (instead: Text := "***") (say: Text → Text): Described.Reason :=
+  { full = say read, shown = say instead }
+
+--| A reason in words that nothing is known of, such as those of a program's
+--| own check, which may quote what it was given. So none of them is shown.
+def Described.Reason.hidden (words: Text): Described.Reason :=
+  { full = words, shown = "refused by the type's own check" }
 
 --| Why a description's `fromData` refuses some data, and where: the steps
 --| from the data it was given to the part refused, outermost first. What a
 --| mark such as `@[json]` generates gives its reasons through
---| [`Described.refuse`], [`Described.inField`] and [`Described.consItem`].
-type Described.Refusal = { path: List Described.Step, problem: Text }
+--| [`Described.refuseRule`], [`Described.inField`] and [`Described.consItem`].
+type Described.Refusal = {
+  path: List Described.Step,
+  problem: Described.Reason
+}
 
 --| The refusal of the data given itself, for the reason `problem`.
-def Described.Refusal.of (problem: Text): Described.Refusal := { path = [], problem }
+def Described.Refusal.of (problem: Described.Reason): Described.Refusal := { path = [], problem }
 
 --| The refusal, as seen from one step further out.
 def Described.Refusal.under (refusal: Described.Refusal) (step: Described.Step): Described.Refusal :=
   { refusal | path = [step, ..refusal.path] }
 
---| A refusal for the reason `problem`.
-def Described.refuse (problem: Text): Result a Described.Refusal := Err (Described.Refusal.of problem)
+--| A refusal for the reason `problem`, which may quote the data: a log
+--| shows none of it ([`Described.Reason.hidden`]).
+def Described.refuse (problem: Text): Result a Described.Refusal :=
+  Err (Described.Refusal.of (Described.Reason.hidden problem))
+
+--| A refusal by a rule that is known without the data, `"a Weight needs 0 < grams"`.
+--| A log shows it, so `rule` must quote nothing of the data.
+def Described.refuseRule (rule: Text): Result a Described.Refusal :=
+  Err (Described.Refusal.of (Described.Reason.own rule))
 
 --| What reading the field `name` of a record or constructor gave: a
 --| refusal inside it is under that field.
@@ -187,6 +248,7 @@ def Described.Scope.inside (scope: Described.Scope): (shape: Described.Shape) �
   | SRecord name fields => { enclosing = [(name, SRecord name fields), ..scope.enclosing] }
   | SUnion name tag alts => { enclosing = [(name, SUnion name tag alts), ..scope.enclosing] }
   | SOpenWords _ => scope
+  | SCount _ _ => scope
   | _ => scope
 
 --| The shape itself, or for an `SRef` the nearest enclosing shape of that
@@ -207,7 +269,7 @@ def Described.text: Described Text := {
 --| A value that is written as text in the form `format`
 --| ([`Described.Shape`]'s `SFormatted`): `write` gives the text and `read`
 --| takes it back, or gives the reason it can't.
-def Described.formatted (format: Text) (write: a → Text) (read: Text → Result a Text): Described a := {
+def Described.formatted (format: Text) (write: a → Text) (read: Text → Result a Described.Reason): Described a := {
   shape = SFormatted format,
   toData = value => DText (write value),
   fromData = match
@@ -248,7 +310,9 @@ def Described.safeNat: Described SafeNat := {
   shape = SNat Bounded,
   toData = number => DNat number.value,
   fromData = match
-    | DNat number => (SafeNat.ofNat number).toResult (Described.Refusal.of "${number} is over 9007199254740991")
+    | DNat number =>
+      (SafeNat.ofNat number).toResult
+        (Described.Refusal.of (Described.Reason.quoting number.toText (number => "${number} is over 9007199254740991")))
     | _ => Described.notA "SafeNat"
 }
 
@@ -257,7 +321,10 @@ def Described.safeInt: Described SafeInt := {
   shape = SInt Bounded,
   toData = number => DInt number.value,
   fromData = match
-    | DInt number => (SafeInt.ofInt number).toResult (Described.Refusal.of "${number} is outside ±9007199254740991")
+    | DInt number =>
+      (SafeInt.ofInt number).toResult
+        (Described.Refusal.of
+          (Described.Reason.quoting number.toText (number => "${number} is outside ±9007199254740991")))
     | _ => Described.notA "SafeInt"
 }
 
@@ -284,8 +351,9 @@ def Described.option (item: Described a): Described (Option a) := {
 
 --| One entry of a map's data.
 def Described.entry (item: Described a) (keyOf: Text → Result k Text): Described.Data → Result (k, a) Described.Refusal
-  | DCase 0 [DText text, data] => ((keyOf text).mapError Described.Refusal.of).flatMap (key =>
-    (Described.inField text (item.fromData data)).map (value => (key, value)))
+  | DCase 0 [DText text, data] =>
+    ((keyOf text).mapError (why => Described.Refusal.of (Described.Reason.hidden why))).flatMap (key =>
+      ((item.fromData data).mapError (.under (AtEntry text))).map (value => (key, value)))
   | _ => Described.notA "a Map's entry"
 
 --| A map of described items whose keys are written as text (`keyText`) and

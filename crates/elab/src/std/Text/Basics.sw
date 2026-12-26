@@ -22,6 +22,12 @@ def Text.isEmpty: (text: Text) → Bool
   | MkText [] => True
   | MkText [_, .._] => False
 
+--| `Text.isEmpty`'s time, `Text.isEmpty.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Text.isEmpty"]
+def Text.isEmptyTime (text: Text): Nat := 1
+
 --| `text.isEmpty` reads as `text.toList = []`.
 @[reading]
 theorem Text.isEmptyReads ∀ (text: Text): Text.isEmpty text ↔ text.toList = [] := match text with
@@ -33,6 +39,12 @@ theorem Text.isEmptyReads ∀ (text: Text): Text.isEmpty text ↔ text.toList = 
 def Text.uncons: (text: Text) → Option (Pair Char Text)
   | MkText [] => None
   | MkText [char, ..chars] => Some (MkPair char (MkText chars))
+
+--| `Text.uncons`'s time, `Text.uncons.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Text.uncons"]
+def Text.unconsTime (text: Text): Nat := 1
 
 --| Right fold over a list of characters, as `Text.fold` does it.
 @[allow "fold"] -- kept recursive: the checker's evaluator runs a `foldRight` with its effect-row plumbing, 3.1 times the steps and 6 times the heap on 10,000 characters (SW-6854)

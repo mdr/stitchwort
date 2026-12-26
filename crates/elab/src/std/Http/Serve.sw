@@ -490,8 +490,9 @@ def Http.Test.Served.statuses (served: Http.Test.Served): List Text := served.ca
 --| lines kept instead of printed. It is run inside [`Http.Test.scripted`],
 --| with the handlers `main` puts round `Http.serveWith` put round it.
 --| Where the service's `unread` prints, a test's does `Emit.emit`, which
---| adds to the same lines.
-def Http.Test.serve (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
+--| adds to the same lines. A `respond` that reads the clock reads the
+--| test's.
+def Http.Test.serve (respond: Http.Request → {Throw Http.ApiError, Fail, Clock | e} Http.Response)
     (settings: Http.Serve.Settings := {}) (unread: Http.Unread → {Emit Text, Fail | e} () := _ => ()):
     {Net, Clock, Emit Text, Fail, Partial | e} () :=
   Http.serveOver
@@ -586,12 +587,12 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| print, or perform an ability of the program's own, write the service
 --| as a function and serve it with [`Http.serveWith`], which this calls.
 --|
---| The server's network only listens ([`Net.listenOnly`]), so a service
---| isn't able to call another machine unless it says so: one that does
---| puts [`Net.real`] on in `main`, and connects from the handler of an
---| ability of its own, round the server. A `Net.connect` performed
---| directly in a route's handler reaches the server's network and is
---| answered `Err (Other …)` ([`Net.listenOnlyRefusal`]).
+--| The server's own network only listens ([`Net.listenOnly`]), so a service
+--| isn't able to call another machine unless it says so. For one that does,
+--| `main` puts [`Net.real`] round the server, and the connecting is done by
+--| the handler of an ability, such as [`Http.Client.overNet`], between the
+--| two, or by a route's handler itself, whose row then has `Net` in it.
+--| Without `Net.real` in `main` neither compiles.
 --|
 --| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
 --| or SIGQUIT; a second one ends the program at once), once the request
@@ -1071,3 +1072,10 @@ test "Http.serve: every response is dated, a refusal and a 500 too" :=
     ]).heard.map
       (heard => (heard.splitOn "\r\n").filter (.startsWith "date: "))
   dates == List.replicate 4 ["date: Thu, 01 Jan 1970 00:00:00 GMT"]
+
+test "Http.Test.serve: a service that reads the clock reads the test's" :=
+  let respond := (_: Http.Request) =>
+    Clock.pause (Duration.ofSeconds 3)
+    Http.ok "${(Clock.elapsed ()).toMillis}"
+  let ran := Http.Test.scripted [[Net.Step.Says Http.Tests.Serve.hello.utf8]] (() => Http.Test.serve respond)
+  ran.callers.map (.heard.endsWith "\"3000\"") == [True] ∧ ran.elapsed == Duration.ofSeconds 4

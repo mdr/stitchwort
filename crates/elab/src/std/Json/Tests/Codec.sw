@@ -455,13 +455,32 @@ test "Json: what isn't a moment or a day is refused, saying what was expected" :
     == [
       Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24\"",
       Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24T14:08:01\"",
-      Err "expected text, found 1798121281"
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found 1798121281"
     ]
     ∧ day "\"24/12/2026\"" == Err "expected a day such as \"2026-12-24\", found \"24/12/2026\""
 
 test "Json: a moment after the year 9999 is written, and refused when read" :=
   let late := Instant.at (Date.of 10000 1 1) 0 0 0
   (Json.encodeText late, (Json.decode (Json.encode late) == Ok late)) == ("\"10000-01-01T00:00:00Z\"", False)
+
+test "Json: a moment in seconds or milliseconds, before 1970 too, loses what is smaller" :=
+  let both := (codec: Json.Codec Instant) =>
+    (instant: Instant) => (Json.encodeText instant, Json.decode (Json.encode instant) == Ok instant)
+  [
+    both Json.seconds (Instant.ofSeconds (-5)),
+    both Json.seconds (Instant.ofMillis (-1)),
+    both Json.millis (Instant.ofMillis (-1))
+  ]
+    == [("-5", True), ("-1", False), ("-1", True)]
+
+test "Json: a whole number is read in quotes or not, and an exponent in neither" :=
+  let read := (codec: Json.Codec Nat) => (text: Text) => (Json.decodeText text: Result Nat Json.Error).toOption
+  let readInt := (codec: Json.Codec Int) => (text: Text) => (Json.decodeText text: Result Int Json.Error).toOption
+  let texts := ["7", "\"7\"", "\"07\"", "7.5", "\"\"", "null", "-7", "\"-7\""]
+  texts.map (read Json.eitherText) == [Some 7, Some 7, None, None, None, None, None, None]
+    ∧ texts.map (read Json.eitherDigits) == [Some 7, Some 7, None, None, None, None, None, None]
+    ∧ texts.map (readInt Json.eitherIntText) == [Some 7, Some 7, None, None, None, None, Some (-7), Some (-7)]
+    ∧ texts.map (readInt Json.eitherIntDigits) == [Some 7, Some 7, None, None, None, None, Some (-7), Some (-7)]
 
 test "Json.outline: a moment and a day say their form" :=
   Json.outline (List Instant) == "[Text(date-time)]" ∧ Json.outline Date == "Text(date)"

@@ -1692,6 +1692,9 @@ pub struct Attribute {
     pub name: Name,
     /// The argument, a plain string, and where it's written.
     pub arg: Option<(String, Span)>,
+    /// The argument, if it is the name of a value: `Json.seconds` in
+    /// `@[json.as Json.seconds]`.
+    pub value: Option<Name>,
     /// From the name to the end of the argument.
     pub span: Span,
 }

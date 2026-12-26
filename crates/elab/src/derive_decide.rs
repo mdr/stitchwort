@@ -291,6 +291,7 @@ impl Elaborator {
                     vec![ast::Attribute {
                         name: n("reading"),
                         arg: None,
+                        value: None,
                         span,
                     }]
                 } else {

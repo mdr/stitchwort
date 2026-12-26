@@ -979,7 +979,11 @@ impl Tables {
         let mut lines: Vec<String> = instances
             .iter()
             .map(|((i, h), info)| {
-                let mut s = format!("instance {} {} ", i.0, h.0);
+                let mut s = "instance ".to_string();
+                i.dump(&mut s);
+                s.push(' ');
+                h.dump(&mut s);
+                s.push(' ');
                 info.dump(&mut s);
                 s
             })

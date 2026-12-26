@@ -23,7 +23,9 @@ fn the_cache_changes_nothing_for_the_examples() {
 fn emptying_the_caches_changes_nothing_for_the_examples() {
     let sources = rewind::examples();
     par_map(rewind::STACK, &sources, |source| {
-        rewind::check_with_cleared_caches(source, &rewind::fresh(source));
+        rewind::with_library_entries_kept(source, || {
+            rewind::check_with_cleared_caches(source, &rewind::fresh(source));
+        });
     });
 }
 

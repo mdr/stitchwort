@@ -1,4 +1,4 @@
-import Json.Step (AtKey, AtIndex)
+import Json.Step (AtKey, AtIndex, AtEntry)
 import Json.Error (Malformed, Mismatch)
 import Json.Whole (Whole, Fraction, TooBig)
 
@@ -50,16 +50,23 @@ type Json =
   | JList (items: List Json)
   | JObject (fields: List (Text, Json))
 
---| One step into a JSON value: an object's entry or a list's item.
-type Json.Step = | AtKey (name: Text) | AtIndex (index: Nat)
+--| One step into a JSON value: an object's entry, under a field's name that
+--| the type knows (`AtKey`), a list's item, or the entry of an object that
+--| is read as a map, whose key is the JSON's own (`AtEntry`).
+type Json.Step =
+  | AtKey (name: Text)
+  | AtIndex (index: Nat)
+  | AtEntry (key: Text)
 
 --| Why JSON couldn't be read. `Malformed`: the text isn't JSON (or is
 --| something this reader refuses) at this line and column, both counted
 --| from 1, in characters. `Mismatch`: the JSON isn't what a type needs;
 --| `path` leads from the outside in to the value that is wrong.
+--| [`Json.Error.message`] says it in words, and [`Json.Error.shown`] with
+--| nothing of the JSON in them.
 type Json.Error =
-  | Malformed (line: Nat) (column: Nat) (problem: Text)
-  | Mismatch (path: List Json.Step) (problem: Text)
+  | Malformed (line: Nat) (column: Nat) (problem: Described.Reason)
+  | Mismatch (path: List Json.Step) (problem: Described.Reason)
 
 --| The whole number as JSON.
 def Json.int (number: Int): Json := JNumber { digits = number, exponent = 0 }
@@ -282,12 +289,14 @@ def Json.Step.pathText: (path: List Json.Step) → Text
   | [] => ""
   | [AtKey name, ..rest] => name ++ Json.Step.restText rest
   | [AtIndex index, ..rest] => "[${index}]" ++ Json.Step.restText rest
+  | [AtEntry key, ..rest] => key ++ Json.Step.restText rest
 
 --| The steps after the first, each key with its dot.
 def Json.Step.restText: (path: List Json.Step) → Text
   | [] => ""
   | [AtKey name, ..rest] => "." ++ name ++ Json.Step.restText rest
   | [AtIndex index, ..rest] => "[${index}]" ++ Json.Step.restText rest
+  | [AtEntry key, ..rest] => "." ++ key ++ Json.Step.restText rest
 
 --| The error for a reader: `line 1, column 9: expected ':', found '1'`,
 --| `parcel.weight: expected a whole number, found "ten"`; with no path, for
@@ -295,11 +304,28 @@ def Json.Step.restText: (path: List Json.Step) → Text
 --| the direction of text is written as its escape ([`Text.showingDirection`]).
 def Json.Error.message (error: Json.Error): Text :=
   let said := match error with
-    | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
-    | Mismatch [] problem => problem
-    | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+    | Malformed line column problem => "line ${line}, column ${column}: ${problem.full}"
+    | Mismatch [] problem => problem.full
+    | Mismatch path problem => "${Json.Step.pathText path}: ${problem.full}"
   -- A problem quotes the text that was read (a key, a value's start), which
   -- may be a stranger's.
+  said.showingDirection
+
+--| The error for a log: [`Json.Error.message`] with everything that was in
+--| the JSON written `***`, `owner: expected an object, found "***"`. The
+--| type's own names stay: the fields on the way, a missing field, the words
+--| it takes. A map's key is the JSON's own, so it is `***` too, and so are
+--| the words of a type's own check, which may quote what it was given
+--| ([`Described.Reason`]).
+def Json.Error.shown (error: Json.Error): Text :=
+  let said := match error with
+    | Malformed line column problem => "line ${line}, column ${column}: ${problem.shown}"
+    | Mismatch [] problem => problem.shown
+    | Mismatch path problem =>
+      let known := path.map (match
+        | AtEntry _ => AtEntry "***"
+        | step => step)
+      "${Json.Step.pathText known}: ${problem.shown}"
   said.showingDirection
 
 --| The same error one step further in: a `Mismatch` found inside the value
@@ -367,14 +393,14 @@ test "Json: whole numbers, from the digits and the exponent" :=
 
 test "Json: an error's path" :=
   [
-        Mismatch [AtKey "parcel", AtKey "weight"] "expected a whole number, found \"ten\"",
-        Mismatch [AtKey "items", AtIndex 2, AtKey "name"] "expected text, found 3",
-        Mismatch [AtIndex 0] "expected text, found 3",
-        Mismatch [] "expected an object, found 3",
-        Malformed 1 9 "expected ':', found '1'"
+        Mismatch [AtKey "parcel", AtKey "weight"] (Described.Reason.own "expected a whole number"),
+        Mismatch [AtKey "items", AtIndex 2, AtKey "name"] (Described.Reason.own "expected text"),
+        Mismatch [AtIndex 0] (Described.Reason.own "expected text"),
+        Mismatch [] (Described.Reason.own "expected an object"),
+        Malformed 1 9 (Described.Reason.own "expected ':'")
       ].map .message
-    == ["parcel.weight: expected a whole number, found \"ten\"", "items[2].name: expected text, found 3",
-      "[0]: expected text, found 3", "expected an object, found 3", "line 1, column 9: expected ':', found '1'"]
+    == ["parcel.weight: expected a whole number", "items[2].name: expected text", "[0]: expected text",
+      "expected an object", "line 1, column 9: expected ':'"]
 
 --| What [`Json.brief`] must equal: the whole text written out, then cut.
 def Json.Tests.briefWhole (json: Json): Text :=

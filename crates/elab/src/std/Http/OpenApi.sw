@@ -3,6 +3,7 @@ import Http.Segment (Fixed, Typed)
 import Described.Shape (
   SNat,
   SInt,
+  SCount,
   SText,
   SFormatted,
   SWords,
@@ -17,7 +18,7 @@ import Described.Shape (
   SRef,
   SAny
 )
-import Described.Written (Bounded, Digits, Quoted)
+import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
 import Http.OpenApi.Scheme (Bearer, ApiKey)
 
 --| A description of a service for other tools, from its routes: an
@@ -92,19 +93,31 @@ import Http.OpenApi.Scheme (Bearer, ApiKey)
 --| A reference to the schema called `name` under `components`.
 def Http.OpenApi.ref (name: Text): Json := JObject [("$ref", JText "#/components/schemas/${name}")]
 
---| The schema of a whole number written as `written` says; `signed` for an
---| `Int`.
-def Http.OpenApi.whole (written: Described.Written) (signed: Bool): Json := match written with
-  | Quoted => JObject [
+--| The schema of a whole number in the form `written` writes it in;
+--| `signed` for an `Int`.
+def Http.OpenApi.wholeWritten (written: Described.Written) (signed: Bool): Json := match written with
+  | Quoted | QuotedOrDigits => JObject [
     ("type", JText "string"),
     ("pattern", JText (if signed then "^(0|-?[1-9][0-9]*)$" else "^(0|[1-9][0-9]*)$"))
   ]
-  | Digits => JObject ([("type", JText "integer")] ++ (if signed then [] else [("minimum", Json.nat 0)]))
-  | Bounded => JObject [
+  | Digits | DigitsOrQuoted =>
+    JObject ([("type", JText "integer")] ++ (if signed then [] else [("minimum", Json.nat 0)]))
+  | Bounded | BoundedOrQuoted => JObject [
     ("type", JText "integer"),
     ("minimum", if signed then Json.int (-9007199254740991) else Json.nat 0),
     ("maximum", Json.nat 9007199254740991)
   ]
+
+--| The schema of a whole number written as `written` says; `signed` for an
+--| `Int`. One read in quotes or not is either, the form it is written in
+--| first: a document describes a type once, for what a service takes and
+--| for what it answers.
+def Http.OpenApi.whole (written: Described.Written) (signed: Bool): Json :=
+  let own := Http.OpenApi.wholeWritten written signed
+  match written with
+    | BoundedOrQuoted | DigitsOrQuoted => JObject [("anyOf", JList [own, Http.OpenApi.wholeWritten Quoted signed])]
+    | QuotedOrDigits => JObject [("anyOf", JList [own, Http.OpenApi.wholeWritten Digits signed])]
+    | Bounded | Digits | Quoted => own
 
 --| `schema`, or `null`.
 def Http.OpenApi.orNull (schema: Json): Json := JObject [("anyOf", JList [schema, JObject [("type", JText "null")]])]
@@ -129,6 +142,7 @@ def Http.OpenApi.short: (shape: Described.Shape) → Text
   | SUnion name _ _ => name
   | SRef name => name
   | SOpenWords _ => ""
+  | SCount _ _ => ""
   | _ => ""
 
 --| The names a shape refers to (`SRef`) that aren't among `bound` or the
@@ -142,6 +156,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
   | SOpenWords _ => []
+  | SCount _ _ => []
   | _ => []
 
 def Http.OpenApi.freeOfFields (bound: List Text): (fields: List Described.Field) → List Text
@@ -178,6 +193,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
     ..Http.OpenApi.typesOfAlts [SUnion name tag alts, ..within] alts
   ]
   | SOpenWords _ => []
+  | SCount _ _ => []
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
   | SNotNull item => Http.OpenApi.types within item
@@ -240,6 +256,11 @@ def Http.OpenApi.Scope.entering (scope: Http.OpenApi.Scope) (shape: Described.Sh
 def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) → Json
   | SNat written => Http.OpenApi.whole written False
   | SInt written => Http.OpenApi.whole written True
+  | SCount unit format =>
+    let named := match format with
+      | Some format => [("format", JText format)]
+      | None => []
+    JObject ([("type", JText "integer")] ++ named ++ [("description", JText "A whole number of ${unit}")])
   | SText => JObject [("type", JText "string")]
   | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
   | SWords words => JObject [("type", JText "string"), ("enum", JList (words.map JText))]
@@ -336,6 +357,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
   | SNotNull item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
   | SOpenWords _ => []
+  | SCount _ _ => []
   | _ => []
 
 def Http.OpenApi.entriesOfFields (scope: Http.OpenApi.Scope): (fields: List Described.Field) → List (Text, Json)

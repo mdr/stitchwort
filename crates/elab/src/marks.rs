@@ -116,6 +116,18 @@ pub struct Mark {
     /// Field attributes that choose a named codec for a field of a type
     /// that has no instance: the attribute, the field's type, the codec.
     pub codecs: &'static [(&'static str, &'static str, &'static str)],
+    /// On a field: the codec that is its argument writes the field, or each
+    /// value of the codec's type that the field holds.
+    pub with_codec: &'static str,
+    /// On a field: its whole numbers are read in quotes or not.
+    pub either: &'static str,
+    /// The codecs that is said with: the attribute of [`Self::codecs`] that
+    /// says how the number is written, or empty for one that needs none, the
+    /// number's type, and the codec.
+    pub either_codecs: &'static [(&'static str, &'static str, &'static str)],
+    /// The library's function from a codec and a description that asks for
+    /// it, to the description with that codec.
+    pub within: &'static str,
     /// What the keys of a map in the format need.
     pub key: KeyForm,
     pub made: Made,
@@ -270,6 +282,17 @@ pub const MARKS: &[Mark] = &[Mark {
         ("json.digits", "Nat", "Std.Json.digits"),
         ("json.digits", "Int", "Std.Json.intDigits"),
     ],
+    with_codec: "json.as",
+    either: "json.either",
+    either_codecs: &[
+        ("", "SafeNat", "Std.Json.eitherSafeNat"),
+        ("", "SafeInt", "Std.Json.eitherSafeInt"),
+        ("json.text", "Nat", "Std.Json.eitherText"),
+        ("json.text", "Int", "Std.Json.eitherIntText"),
+        ("json.digits", "Nat", "Std.Json.eitherDigits"),
+        ("json.digits", "Int", "Std.Json.eitherIntDigits"),
+    ],
+    within: "Std.Json.Codec.within",
     key: KeyForm {
         interface: "Std.Json.Key",
         make: "Json.Key.of",
@@ -344,6 +367,10 @@ pub fn declare(module: &Module) {
             read_open_word: "",
             read_back: "",
             codecs: &[],
+            with_codec: "",
+            either: "",
+            either_codecs: &[],
+            within: "",
             key: KeyForm {
                 interface: "",
                 make: "",
@@ -421,8 +448,15 @@ impl Mark {
                 || m.names == name
                 || m.tag == name
                 || m.other == name
+                || m.with_codec == name
+                || m.either == name
                 || m.codecs.iter().any(|(a, ..)| *a == name)
         })
+    }
+
+    /// Whether the attribute `name` takes the name of a value.
+    pub fn takes_value(name: &str) -> bool {
+        all().any(|m| m.with_codec == name)
     }
 
     /// Whether `name` is one of the mark's attributes that choose a codec.
@@ -512,6 +546,17 @@ pub struct Marked {
 }
 
 impl Marked {
+    /// The values that fields' attributes name, which the instance uses.
+    pub fn values(&self) -> impl Iterator<Item = &Name> {
+        let ctors = match &self.decl {
+            Decl::Data { ctors, .. } => ctors.as_slice(),
+            _ => &[],
+        };
+        (ctors.iter().flat_map(|c| &c.fields).flat_map(|f| &f.attrs))
+            .filter(|a| a.name.text == self.mark.with_codec)
+            .filter_map(|a| a.value.as_ref())
+    }
+
     /// The constructor that holds unknown words or tags, if the type has one.
     pub fn other(&self) -> Option<&Name> {
         let Decl::Data { ctors, .. } = &self.decl else {
@@ -642,6 +687,13 @@ pub enum FieldKind {
     /// Data of a type the mark's attributes choose a codec for, named as in
     /// [`Mark::codecs`].
     Number(&'static str),
+    /// Data written with the codecs its attributes name, each with where it
+    /// is named: one for the field's own type (`whole`), or each for a type
+    /// that the field's type holds.
+    Given {
+        whole: bool,
+        codecs: Vec<(String, Span)>,
+    },
     /// Data, with a type of the group somewhere in its type.
     Holds(Held),
 }
@@ -1514,10 +1566,8 @@ impl<'a> Gen<'a> {
             }
             return Err(self.not_followed(field, self.name_of(held.member())));
         }
-        let chosen = field
-            .attrs
-            .iter()
-            .find(|a| self.mark.chooses_codec(&a.name.text));
+        let given = matches!(field_kind, FieldKind::Given { .. });
+        let chosen = (field.attrs.iter()).find(|a| !given && self.mark.chooses_codec(&a.name.text));
         let codec = match (chosen, field_kind) {
             (Some(a), FieldKind::Number(ty)) => (self.mark.chosen(&a.name.text))
                 .find(|(t, _)| t == ty)
@@ -1534,12 +1584,29 @@ impl<'a> Gen<'a> {
                 .collect(),
             _ => Vec::new(),
         };
-        let described = match codec {
-            Some(codec) => self.field(self.var(codec), "described"),
-            None => Expr::Var(Name {
-                text: format!("{}.described", self.mark.interface),
-                span: ty_span,
+        let own = Expr::Var(Name {
+            text: format!("{}.described", self.mark.interface),
+            span: ty_span,
+        });
+        let named = |(text, span): &(String, Span)| {
+            Expr::Var(Name {
+                text: text.clone(),
+                span: *span,
+            })
+        };
+        let described = match (field_kind, codec) {
+            (
+                FieldKind::Given {
+                    whole: true,
+                    codecs,
+                },
+                _,
+            ) => self.field(named(&codecs[0]), "described"),
+            (FieldKind::Given { codecs, .. }, _) => (codecs.iter().rev()).fold(own, |field, c| {
+                self.call(self.mark.within, vec![named(c), field])
             }),
+            (_, Some(codec)) => self.field(self.var(codec), "described"),
+            (_, None) => own,
         };
         let prefix = self.mark.prefix(&self.name.text);
         let name = if self.record {
@@ -2200,7 +2267,7 @@ impl<'a> Gen<'a> {
                             cond: Box::new(field.ty.clone()),
                             then: Box::new(body),
                             otherwise: Box::new(
-                                self.call("Std.Described.refuse", vec![self.str(&why)]),
+                                self.call("Std.Described.refuseRule", vec![self.str(&why)]),
                             ),
                             span: field.ty.span(),
                         };

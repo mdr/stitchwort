@@ -124,27 +124,28 @@ theorem part2Bound: solvePart2.time ∈ O (n * log2 n) where n := ids.length :=
 --| The bound holds whether parsing finishes or fails.
 --|
 --| Proof idea: splitting into lines is linear; each line costs at most
---| `12 * line.length + 50` (reading its digits, and the failure message,
+--| `17 * line.length + 98` (reading its digits, and the failure message,
 --| built whether or not the line is a number); the lines have at most the
 --| input's characters in all ([`Text.sumLengthLines`]), and are at most one
 --| more than them ([`Text.lengthLines`]).
-theorem parseIdsAtMost ∀ (input: Text): parseIds.time input ≤ 73 * input.length + 66 :=
+theorem parseIdsAtMost ∀ (input: Text): parseIds.time input ≤ 129 * input.length + 116 :=
   let lines := input.lines
   let linesTime := Text.linesFromTimeLe (Text.toList input) [] []
   let chars := Text.sumLengthLines input
   let count := Text.lengthLines input
   let total: ∀ (m: Nat) => parseIds.time input = 1 + (Text.lines.time input + m)
-    → m ≤ 12 * lines.sumBy Text.length + 51 * lines.length + 1
-    → parseIds.time input ≤ 73 * input.length + 66 :=
+    → m ≤ 17 * lines.sumBy Text.length + 99 * lines.length + 1
+    → parseIds.time input ≤ 129 * input.length + 116 :=
     m eq most => arithmetic
   let mapped: ∀ (lineTime: Text → Nat) (m: Nat) => m ≤ lines.sumBy lineTime + lines.length + 1
-    → (∀ (line: Text) => lineTime line ≤ 12 * line.length + 50)
-    → m ≤ 12 * lines.sumBy Text.length + 51 * lines.length + 1 :=
-    lineTime m most each => arithmetic [List.sumByLinearAtMost lines lineTime Text.length 12 50 each]
+    → (∀ (line: Text) => lineTime line ≤ 17 * line.length + 98)
+    → m ≤ 17 * lines.sumBy Text.length + 99 * lines.length + 1 :=
+    lineTime m most each => arithmetic [List.sumByLinearAtMost lines lineTime Text.length 17 98 each]
   total _ byComputing
     (mapped _ _ (List.mapFailTimeLe lines _ _) (line =>
       let read := Text.toNatTimeAtMost line
       let quoted := List.appendTimeIs (Text.toText line).toList ['\'']
+      let longer := List.lengthAppend (Text.toText line).toList ['\'']
       let same: (Text.toText line).toList.length = line.toList.length := byComputing
       match parsed: line.toNat with
         | None => arithmetic
@@ -164,16 +165,16 @@ def solve (input: Text): {Fail} (Nat, Nat) :=
 --| and each part is O(n log n) in them ([`part1AtMost`], [`part2AtMost`]);
 --| `n log n` at `m + 1` is at most three times that at `m`, and 2
 --| ([`Nat.mulLog2Succ`]).
-theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (input.length.log2 + 1) * 2131 + 1521 :=
+theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (input.length.log2 + 1) * 2187 + 1571 :=
   let m := input.length
   let lines := input.lines
   let bound := (n: Nat) => 686 * (n * (n.log2 + 1)) + 82
   let grows: ∀ (i j: Nat) => i ≤ j → bound i ≤ bound j := i j le => arithmetic [Nat.mulLog2Mono i j le]
   let finish: ∀ (done: List ContainerId → Nat) (t p: Nat) => t
     = 1 + (p + Effect.foldComp done (o rest => 0) (parseIds input))
-    → p ≤ 73 * m + 66
+    → p ≤ 129 * m + 116
     → (∀ (ids: List ContainerId) => done ids ≤ bound (ids.length + 0))
-    → t ≤ m * (m.log2 + 1) * 2131 + 1521 :=
+    → t ≤ m * (m.log2 + 1) * 2187 + 1571 :=
     done t p eq parsed most =>
       let up := grows lines.length (m + 1) (Text.lengthLines input)
       let succ := Nat.mulLog2Succ m
@@ -198,7 +199,7 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
     arithmetic [part1AtMost ids])
 
 theorem parseIdsLinear: parseIds.time ∈ O m where m := input.length :=
-  Cost.ofLe _ _ 73 66 (input => parseIdsAtMost input)
+  Cost.ofLe _ _ 129 116 (input => parseIdsAtMost input)
 
 theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
-  Cost.unscale _ _ 5 (Cost.ofLe _ _ 853 3652 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length]))
+  Cost.unscale _ _ 5 (Cost.ofLe _ _ 875 3758 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length]))

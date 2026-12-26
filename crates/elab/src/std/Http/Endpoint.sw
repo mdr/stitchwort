@@ -225,7 +225,7 @@ test "Http.Endpoint.call: the answer, the refusal with a type, and any other ref
       | Err problem => problem.describe
   [renamed "a" "b", renamed "a" "", renamed "gone" "b", renamed ".." "b"]
     == ["a is b", "refused: [\"empty\"]", "PUT https://api.example.com/v2/items/gone: refused, 404",
-      "PUT https://api.example.com/v2/items/..: not sent: that is no address"]
+      "PUT https://api.example.com/v2/items/..: can't be sent: a hole of its path is empty, `.` or `..`"]
 
 test "Http.Endpoint.call: a refusal of that status with another body is a Misread, and any 2xx is the answer" :=
   let answered := (response: Http.Response) =>

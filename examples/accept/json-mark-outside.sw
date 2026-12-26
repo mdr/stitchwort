@@ -4,7 +4,7 @@
 -- its fields. Their names are in snake_case, and their lists of words may
 -- grow (docs/proposals/json-mapping.md).
 
-import Std (Instant, Json, List, Map, Option, Result, SafeNat, Text)
+import Std (Date, Instant, Json, List, Map, Option, Result, SafeNat, Text)
 
 @[json, json.names "snake_case"]
 type Reason =
@@ -75,12 +75,18 @@ type Status =
   | Succeeded
   | @[json.other] NewStatus (word: Text)
 
+-- `customer` is an id, or the whole customer when the request asks for it:
+-- `Intent Text` or `Intent Customer`, as the caller asked.
+@[json]
+type Customer = { id: Text, name: Option Text }
+
 @[json, json.names "snake_case"]
-type Intent = {
+type Intent (customer: Type) = {
   id: Text,
+  @[json.as Json.seconds] created: Instant,
   amount: SafeNat,
   currency: Text,
-  customer: Option Text,
+  customer: Option customer,
   status: Status,
   metadata: Map Text Text,
   paymentMethodTypes: List Text
@@ -90,10 +96,10 @@ type Intent = {
 type Page (item: Type) = { data: List item, hasMore: Bool }
 
 def intents (status: Text): Text :=
-  "{\"object\":\"list\",\"has_more\":false,\"data\":[{\"id\":\"pi_3Mtw\",\"object\":\"payment_intent\",\"amount\":2000,\"currency\":\"usd\",\"customer\":null,\"livemode\":false,\"metadata\":{\"order_id\":\"6735\"},\"payment_method_types\":[\"card\",\"link\"],\"status\":\"${status}\"}]}"
+  "{\"object\":\"list\",\"has_more\":false,\"data\":[{\"id\":\"pi_3Mtw\",\"object\":\"payment_intent\",\"amount\":2000,\"created\":1680800504,\"currency\":\"usd\",\"customer\":null,\"livemode\":false,\"metadata\":{\"order_id\":\"6735\"},\"payment_method_types\":[\"card\",\"link\"],\"status\":\"${status}\"}]}"
 
 def statuses (text: Text): Result (List Status) Text :=
-  (Json.decodeText text: Result (Page Intent) Json.Error).map (.data.map (.status)) |> .mapError (.message)
+  (Json.decodeText text: Result (Page (Intent Text)) Json.Error).map (.data.map (.status)) |> .mapError (.message)
 
 test "a status Stripe adds later doesn't fail the page" :=
   statuses (intents "requires_payment_method") == Ok [RequiresPaymentMethod]
@@ -101,3 +107,17 @@ test "a status Stripe adds later doesn't fail the page" :=
 
 test "what isn't text is still refused" :=
   statuses "{\"has_more\":false,\"data\":[{\"status\":3}]}" == Err "data[0].status: expected text, found 3"
+
+def intent (customer: Text): Text :=
+  "{\"id\":\"pi_3Mtw\",\"created\":1680800504,\"amount\":2000,\"currency\":\"usd\",\"customer\":${customer},\"status\":\"succeeded\",\"metadata\":{},\"payment_method_types\":[]}"
+
+test "a customer by id, or whole, as the request asked" :=
+  let byId := (Json.decodeText (intent "\"cus_9s6\""): Result (Intent Text) Json.Error).map (.customer)
+  let whole :=
+    (Json.decodeText (intent "{\"id\":\"cus_9s6\",\"name\":\"Ada\"}"): Result (Intent Customer) Json.Error).map
+      (.customer)
+  byId == Ok (Some "cus_9s6") ∧ whole == Ok (Some { id = "cus_9s6", name = Some "Ada" })
+
+test "Stripe's times are seconds" :=
+  (Json.decodeText (intent "null"): Result (Intent Text) Json.Error).map (.created)
+    == Ok (Instant.at (Date.of 2023 4 6) 17 1 44)

@@ -48,8 +48,9 @@ pub(crate) fn around<T>(
     result
 }
 
-/// The signature's parts.
-fn signature(
+/// The signature's parts: the name, the type, whether it is a theorem and the
+/// span.
+pub(crate) fn signature(
     def: &LocalDef,
 ) -> (
     &stitchwort_syntax::ast::Name,

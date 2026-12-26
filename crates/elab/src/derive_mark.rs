@@ -139,11 +139,21 @@ impl Elaborator {
                 fills: Vec::new(),
             })
             .collect();
+        let mut errors = Vec::new();
+        for (m, (p, d)) in group.iter().enumerate() {
+            self.unit.module.item = Some(p.index);
+            match self.given_codecs(*d, &mut members[m]) {
+                Ok(found) => errors.extend(found.into_iter().map(|e| (m, e))),
+                Err(e) => errors.push((m, e)),
+            }
+        }
+        if !errors.is_empty() {
+            return self.failed_marks(group, errors);
+        }
         let mut generated = match marks::generate(&members) {
             Ok(generated) => generated,
             Err(errors) => return self.failed_marks(group, errors),
         };
-        let mut errors = Vec::new();
         for (m, (p, d)) in group.iter().enumerate() {
             // The library's `field` says what it asks of a field's type.
             if p.marked.mark.made == Made::Folded {
@@ -467,6 +477,352 @@ impl Elaborator {
         found
     }
 
+    /// The types of the module whose own mark has an error, each with its name
+    /// there.
+    fn refused_types(&self) -> Vec<(DataId, ast::Name)> {
+        (self.unit.module.refused_marks.iter())
+            .filter_map(|name| Some((self.declared_type(&name.text)?, name.clone())))
+            .collect()
+    }
+
+    /// Finds the codecs that the attributes of `member`'s fields give them
+    /// ([`FieldKind::Given`]), and an error for each field that they don't
+    /// suit. `d` is the marked type.
+    fn given_codecs(&mut self, d: DataId, member: &mut Member) -> Result<Vec<Diagnostic>> {
+        let marked = member.marked;
+        let mark = marked.mark;
+        let Decl::Data { ctors: written, .. } = &marked.decl else {
+            unreachable!("a mark is on a data type")
+        };
+        let mut errors = Vec::new();
+        for (c, ctor) in written.iter().enumerate() {
+            for (k, field) in ctor.fields.iter().enumerate() {
+                let find = |name: &str| field.attrs.iter().find(|a| a.name.text == name);
+                let (with_codec, either) = (find(mark.with_codec), find(mark.either));
+                let Some(first) = with_codec.or(either) else {
+                    continue;
+                };
+                let Some(ty) = (self.kernel.data(d).ctors().get(c))
+                    .and_then(|ctor| ctor.fields.get(k))
+                    .map(|(_, ty)| ty.clone())
+                else {
+                    continue;
+                };
+                // A proof, or a type that isn't the same for every value: the
+                // field has an error, reported with the others.
+                let varies = (0..k).any(|j| ty.mentions(k - 1 - j));
+                if varies || member.fields[c][k] == FieldKind::Proof {
+                    continue;
+                }
+                let second = (field.attrs.iter()).find(|a| {
+                    let number = mark.chooses_codec(&a.name.text) || a.name.text == mark.either;
+                    with_codec.is_some() && number
+                });
+                if let Some(second) = second {
+                    errors.push(
+                        Diagnostic::error(
+                            "E-MARK-FIELD",
+                            format!(
+                                "`{}` can't be used on `{}`: `{}` says how the field is written \
+                                 already",
+                                second.name.text, field.name.text, mark.with_codec
+                            ),
+                        )
+                        .with_label(second.span, "here")
+                        .with_label(first.span, "names the codec"),
+                    );
+                    continue;
+                }
+                let what = if written.len() > 1 {
+                    format!("`{}` of `{}`", field.name.text, ctor.name.text)
+                } else {
+                    format!("`{}`", field.name.text)
+                };
+                let asked = GivenField {
+                    d,
+                    place: k,
+                    ty,
+                    written: field,
+                    what,
+                };
+                let found = match with_codec {
+                    Some(a) => self.codec_named(marked, &asked, a)?,
+                    None => {
+                        if matches!(member.fields[c][k], FieldKind::Holds(_)) {
+                            continue;
+                        }
+                        self.either_codecs(marked, &asked, first)?
+                    }
+                };
+                match found {
+                    Ok(kind) => member.fields[c][k] = kind,
+                    Err(e) => errors.push(*e),
+                }
+            }
+        }
+        self.clear_metas();
+        Ok(errors)
+    }
+
+    /// The codec that `a`, `@[json.as VALUE]` on `field`, names, or why the
+    /// field can't have it.
+    fn codec_named(&mut self, marked: &Marked, field: &GivenField, a: &ast::Attribute) -> Given {
+        // An attribute without a value has an error with the type's own.
+        let Some(name) = &a.value else {
+            return Ok(Ok(FieldKind::Data));
+        };
+        let Some((mut cx, interface, value)) = self.asking(marked, field)? else {
+            return Ok(Ok(FieldKind::Data));
+        };
+        let (term, ty) = crate::check::infer_value(&mut cx, &Expr::Var(name.clone()))?;
+        let (_, ty) = crate::check::insert(&mut cx, term, ty)?;
+        let ty = force(&cx.g(), ty)?;
+        let label = field.written.ty.span();
+        let codec_of = match &ty {
+            Value::Data(i, args) if *i == interface => args[0].clone(),
+            _ => {
+                let shown = cx.show(&ty);
+                return Ok(Err(Box::new(
+                    Diagnostic::error(
+                        "E-MARK-FIELD",
+                        format!(
+                            "`{}` can't be used on {}: `{}` isn't a `{}`",
+                            a.name.text,
+                            field.what,
+                            name.text,
+                            marked.mark.interface_shown()
+                        ),
+                    )
+                    .with_label(name.span, format!("this is `{shown}`"))
+                    .with_note(format!(
+                        "`{}` takes the name of a `{}`, such as `Json.seconds`, or one of your \
+                         own",
+                        a.name.text,
+                        marked.mark.interface_shown()
+                    )),
+                )));
+            }
+        };
+        let codecs = vec![(name.text.clone(), name.span)];
+        if crate::undo::unify(&mut cx, &codec_of, &value)? {
+            return Ok(Ok(FieldKind::Given {
+                whole: true,
+                codecs,
+            }));
+        }
+        if !holds_type(&mut cx, &value, &codec_of)? {
+            let (own, held) = (cx.show(&codec_of), cx.show(&value));
+            return Ok(Err(Box::new(
+                Diagnostic::error(
+                    "E-MARK-FIELD",
+                    format!(
+                        "`{}` can't be used on {}: `{}` is for `{own}`, and the field's type is \
+                         `{held}`",
+                        a.name.text, field.what, name.text
+                    ),
+                )
+                .with_label(name.span, format!("writes `{own}`"))
+                .with_label(label, format!("no `{own}` here"))
+                .with_note(
+                    "the codec is for the field's own type, or for one it holds as a value, in a \
+                     `List` or an `Option`, say; the keys of a map are always written as text",
+                ),
+            )));
+        }
+        let refused = cx.e.refused_types();
+        let asked = field.asked(value);
+        let error = ask_with(cx, marked, interface, &refused, asked, vec![codec_of])?;
+        Ok(match error {
+            Some(error) => Err(Box::new(error)),
+            None => Ok(FieldKind::Given {
+                whole: false,
+                codecs,
+            }),
+        })
+    }
+
+    /// The codecs that `a`, `@[json.either]` on `field`, asks for, or why it
+    /// has none.
+    fn either_codecs(&mut self, marked: &Marked, field: &GivenField, a: &ast::Attribute) -> Given {
+        let mark = marked.mark;
+        let chosen = (field.written.attrs.iter()).find(|a| mark.chooses_codec(&a.name.text));
+        let numbers: Vec<(DataId, &str)> = (mark.either_codecs.iter())
+            .filter(|(how, ..)| how.is_empty() || chosen.is_some_and(|c| c.name.text == *how))
+            .filter_map(
+                |(_, ty, codec)| match self.scope.get(&format!("Std.{ty}")) {
+                    Some((Global::Data(d), _)) => Some((d, *codec)),
+                    _ => None,
+                },
+            )
+            .collect();
+        let sized = self.mark_numbers(mark);
+        let Some((mut cx, interface, value)) = self.asking(marked, field)? else {
+            return Ok(Ok(FieldKind::Data));
+        };
+        let whole = |d: DataId| matches!(&value, Value::Data(held, _) if *held == d);
+        let mut given = Vec::new();
+        for (number, codec) in numbers {
+            let of = Value::Data(number, Vec::new().into());
+            if holds_type(&mut cx, &value, &of)? {
+                given.push((number, of, codec));
+            }
+        }
+        // A plain `Nat` with nothing that says how it is written is asked for
+        // below, and has the error it has without this attribute.
+        let mut plain = false;
+        for (_, number) in &sized {
+            let of = Value::Data(*number, Vec::new().into());
+            plain |= holds_type(&mut cx, &value, &of)?;
+        }
+        if let Some(chosen) = chosen
+            && !plain
+        {
+            let ty = cx.show(&value);
+            let span = field.written.ty.span();
+            return Ok(Err(Box::new(mark_no_number(
+                mark,
+                &chosen.name,
+                &field.what,
+                &ty,
+                span,
+            ))));
+        }
+        if given.is_empty() && !plain {
+            let ty = cx.show(&value);
+            return Ok(Err(Box::new(
+                Diagnostic::error(
+                    "E-MARK-FIELD",
+                    format!(
+                        "`{}` can't be used on {}: its type is `{ty}`, which has no whole number \
+                         to read",
+                        a.name.text, field.what
+                    ),
+                )
+                .with_label(a.span, "says how a number is read")
+                .with_label(field.written.ty.span(), "no number it applies to")
+                .with_note(format!(
+                    "`{}` applies to a field whose type is `SafeNat`, `SafeInt`, `Nat` or `Int`, \
+                     or holds one as a value (`List SafeNat`, `Option Int`); the keys of a map \
+                     are always written as text",
+                    a.name.text
+                )),
+            )));
+        }
+        let codecs = (given.iter())
+            .map(|(.., codec)| (codec.to_string(), a.span))
+            .collect();
+        if let [(number, ..)] = given.as_slice()
+            && whole(*number)
+        {
+            return Ok(Ok(FieldKind::Given {
+                whole: true,
+                codecs,
+            }));
+        }
+        let types = given.into_iter().map(|(_, of, _)| of).collect();
+        let refused = cx.e.refused_types();
+        let asked = field.asked(value);
+        let error = ask_with(cx, marked, interface, &refused, asked, types)?;
+        Ok(match error {
+            Some(error) => Err(Box::new(error)),
+            None => Ok(FieldKind::Given {
+                whole: false,
+                codecs,
+            }),
+        })
+    }
+
+    /// A context with the parameters of the marked type, the mark's
+    /// interface and the value of `field`'s type in it. `None` if the
+    /// interface isn't loaded.
+    fn asking<'e>(
+        &'e mut self,
+        marked: &Marked,
+        field: &GivenField,
+    ) -> Result<Option<(Ctx<'e>, DataId, Value)>> {
+        let Some(Global::Data(interface)) = self.scope.get(marked.mark.interface).map(|(g, _)| g)
+        else {
+            return Ok(None);
+        };
+        self.clear_metas();
+        let mut cx = Ctx::new(self, marked.at);
+        bind_params(&mut cx, field.d, interface)?;
+        let params = cx.e.kernel.data(field.d).params().len();
+        let env: Vec<Value> = (cx.env[..params].iter().cloned())
+            .chain((0..field.place).map(|_| unused()))
+            .collect();
+        let value = {
+            let g = cx.g();
+            force(&g, eval(&g, &env, &field.ty)?)?
+        };
+        Ok(Some((cx, interface, value)))
+    }
+}
+
+/// What [`Elaborator::codec_named`] and [`Elaborator::either_codecs`] find.
+type Given = Result<std::result::Result<FieldKind, Box<Diagnostic>>>;
+
+/// A data field whose attributes name its codecs.
+struct GivenField<'a> {
+    /// The marked type, and the field's place in its constructor.
+    d: DataId,
+    place: usize,
+    ty: Term,
+    written: &'a ast::Binder,
+    /// The field as a message names it.
+    what: String,
+}
+
+impl GivenField<'_> {
+    fn asked(&self, value: Value) -> AskedField {
+        AskedField {
+            what: self.what.clone(),
+            span: self.written.ty.span(),
+            value,
+        }
+    }
+}
+
+/// Asks for the instance that `field` needs, with a codec for each of
+/// `types` in place of the ones they have.
+fn ask_with(
+    mut cx: Ctx,
+    marked: &Marked,
+    interface: DataId,
+    refused: &[(DataId, ast::Name)],
+    field: AskedField,
+    types: Vec<Value>,
+) -> Result<Option<Diagnostic>> {
+    for (i, of) in types.into_iter().enumerate() {
+        cx.bind_hidden(
+            format!("%given{i}").as_str().into(),
+            Value::Data(interface, vec![of].into()),
+        );
+    }
+    field.error(&mut cx, marked, interface, refused)
+}
+
+/// Whether `ty` is `wanted`, or holds it as a value: anywhere among its
+/// arguments but a map's keys, which have a form of their own.
+///
+/// Depth: one frame for each type around it, as written.
+fn holds_type(cx: &mut Ctx, ty: &Value, wanted: &Value) -> Result<bool> {
+    let Value::Data(head, args) = force(&cx.g(), ty.clone())? else {
+        return Ok(false);
+    };
+    if matches!(wanted, Value::Data(d, _) if *d == head) && crate::undo::unify(cx, ty, wanted)? {
+        return Ok(true);
+    }
+    let keys = usize::from(cx.e.data_key(head) == "Std.Map");
+    for arg in args.iter().skip(keys) {
+        if holds_type(cx, arg, wanted)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+impl Elaborator {
     /// An error for each field of the marked type `d` that can't convert:
     /// a data field whose type has no instance of the mark's interface, or
     /// whose type depends on another field, or one that says how numbers are
@@ -561,7 +917,8 @@ impl Elaborator {
                     let chosen = (field.attrs.iter()).find(|a| mark.chooses_codec(&a.name.text));
                     match &member.fields[c][k] {
                         FieldKind::Number(_) if chosen.is_some() => continue,
-                        FieldKind::Holds(_) => continue,
+                        // Asked with its codecs already.
+                        FieldKind::Given { .. } | FieldKind::Holds(_) => continue,
                         _ => {}
                     }
                     asks.push((
@@ -574,9 +931,7 @@ impl Elaborator {
                 }
             }
         }
-        let refused: Vec<(DataId, ast::Name)> = (self.unit.module.refused_marks.iter())
-            .filter_map(|name| Some((self.declared_type(&name.text)?, name.clone())))
-            .collect();
+        let refused = self.refused_types();
         // Asked as the generated code will: under the type's parameters,
         // each parameter that is a type with its own instance.
         let mut cx = Ctx::new(self, marked.at);
@@ -691,7 +1046,10 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
                 continue;
             };
             let held = &group[held.member()].marked.name().text;
-            for a in (field.attrs.iter()).filter(|a| marked.mark.chooses_codec(&a.name.text)) {
+            let numbers = |a: &&ast::Attribute| {
+                marked.mark.chooses_codec(&a.name.text) || a.name.text == marked.mark.either
+            };
+            for a in (field.attrs.iter()).filter(numbers) {
                 hints.push(
                     Diagnostic::hint(
                         MARK_UNUSED,
