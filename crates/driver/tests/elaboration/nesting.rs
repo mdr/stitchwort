@@ -21,6 +21,53 @@ use stitchwort_syntax::{DEFAULT_STACK, SourceMap, parse_module_within};
 /// Set in a child process.
 const CHILD: &str = "STITCHWORT_NESTING_CHILD";
 
+/// Measures a test's margin without an edit (SW-8539): a number of KiB is
+/// used for every [`guard`], and `find` makes [`isolated`] print the smallest
+/// one each test passes with.
+const GUARD: &str = "STITCHWORT_NESTING_GUARD";
+
+/// The test called `name` (of this module) again, in a process of its own,
+/// with every guard at `kib` if it is given.
+fn child(name: &str, kib: Option<usize>) -> std::process::Output {
+    let mut command = Command::new(std::env::current_exe().expect("the test binary"));
+    command
+        .args([
+            &format!("nesting::{name}"),
+            "--exact",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(CHILD, "1");
+    if let Some(kib) = kib {
+        command.env(GUARD, kib.to_string());
+    }
+    command.output().expect("can run the test binary")
+}
+
+/// Prints the smallest guard, in KiB, that the test called `name` passes
+/// with. The largest tried fits a test's thread (2 MiB) in a release build.
+fn find_guard(name: &str) {
+    const MOST: usize = 1024;
+    let passes = |kib: usize| child(name, Some(kib)).status.success();
+    if passes(1) {
+        println!("{name}: passes with a guard of 1 KiB, so it sets none");
+        return;
+    }
+    if !passes(MOST) {
+        println!("{name}: fails with a guard of {MOST} KiB too");
+        return;
+    }
+    let (mut fails, mut enough) = (1, MOST);
+    while enough - fails > 1 {
+        let kib = (fails + enough) / 2;
+        match passes(kib) {
+            true => enough = kib,
+            false => fails = kib,
+        }
+    }
+    println!("{name}: needs a guard of {enough} KiB");
+}
+
 /// Runs `body` in a child process, as the test called `name` (of this
 /// module), and checks it passed. A stack overflow in the child is a failure here.
 fn isolated(name: &str, body: impl FnOnce()) {
@@ -28,16 +75,10 @@ fn isolated(name: &str, body: impl FnOnce()) {
         body();
         return;
     }
-    let out = Command::new(std::env::current_exe().expect("the test binary"))
-        .args([
-            &format!("nesting::{name}"),
-            "--exact",
-            "--nocapture",
-            "--test-threads=1",
-        ])
-        .env(CHILD, "1")
-        .output()
-        .expect("can run the test binary");
+    if std::env::var(GUARD).is_ok_and(|v| v == "find") {
+        return find_guard(name);
+    }
+    let out = child(name, None);
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -67,7 +108,16 @@ fn isolated(name: &str, body: impl FnOnce()) {
 /// are about 5 times bigger (measured: 4 times is too little for either
 /// test below, 5 just enough), so the same programs need a bigger guard to
 /// mean the same thing. 6 times 320 KiB still fits the 2 MiB test thread.
+/// [`GUARD`] replaces `kib`.
 fn guard(kib: usize) -> usize {
+    let set = std::env::var(GUARD).ok().filter(|v| v != "find");
+    let kib = set.map_or(kib, |v| v.parse().expect("STITCHWORT_NESTING_GUARD in KiB"));
+    release_frames(kib)
+}
+
+/// [`guard`] for a test that searches for its own limit, which [`GUARD`]
+/// leaves alone.
+fn release_frames(kib: usize) -> usize {
     let debug_factor = if cfg!(debug_assertions) { 6 } else { 1 };
     kib * 1024 * debug_factor
 }
@@ -75,9 +125,13 @@ fn guard(kib: usize) -> usize {
 /// What loading a program gave: the first error's code, if any.
 fn first_error(session: &mut Session, name: &str, text: &str) -> Option<&'static str> {
     session.load(name, text).err().and_then(|ds| {
-        (ds.iter()
-            .find(|d| d.severity == stitchwort_syntax::Severity::Error))
-        .map(|d| d.code)
+        let error = (ds.iter()).find(|d| d.severity == stitchwort_syntax::Severity::Error)?;
+        // Which declaration ran out: it may be one of the library's.
+        if std::env::var_os(GUARD).is_some() {
+            let shown = stitchwort_driver::render::render(&session.sources, error, false);
+            println!("{shown}");
+        }
+        Some(error.code)
     })
 }
 
@@ -352,7 +406,7 @@ fn a_rewrite_under_an_unknown_witness_keeps_the_rest_folded_under_webkits_guard(
 #[test]
 fn nested_applications_stack_per_level() {
     // The search below tries guards up to 1 MiB (6 MiB in debug builds,
-    // see `guard`), more than a test thread's 2 MiB: on a thread that has
+    // see `release_frames`), more than a test thread's 2 MiB: on a thread that has
     // the room, a level that needs more than the guard stops with
     // E-RESOURCE instead of overflowing the thread.
     isolated("nested_applications_stack_per_level", || {
@@ -364,7 +418,7 @@ fn nested_applications_stack_per_level_body() {
     {
         // Smallest guard in KiB under which `n` levels check.
         let smallest = |n: usize| {
-            let (mut lo, mut hi) = (0, guard(1024) / 1024);
+            let (mut lo, mut hi) = (0, release_frames(1024) / 1024);
             assert!(checks_within(n, hi * 1024), "{n} levels need over 1 MiB");
             while hi - lo > 1 {
                 let mid = (lo + hi) / 2;
@@ -377,7 +431,7 @@ fn nested_applications_stack_per_level_body() {
             hi
         };
         let (few, many) = (smallest(10), smallest(30));
-        let debug_factor = guard(1) / 1024;
+        let debug_factor = release_frames(1) / 1024;
         let per_level = (many - few) as f64 / 20.0 / debug_factor as f64;
         println!("stack per level {per_level:.2} KiB ({few} KiB for 10, {many} for 30)");
         assert!(
@@ -1528,10 +1582,13 @@ fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
 /// results every level's frames hold are the size of a term, they need 134
 /// and 143.
 ///
-/// Those figures are arm64's, whose limit is 176. A lane's build needed 151
-/// at SW-8517, which halved what a level takes, from 3,360 bytes to 1,680; the
-/// deepest point is now reading the 40-deep `∨` of the statement, not the
-/// cases. On x86-64 the same program
+/// Those figures are arm64's, whose limit is 176. A lane's build needs 138
+/// (SW-8575), 38 below it, and the deepest point is the last of the 40 cases,
+/// at 1,680 bytes a level. Reading the statement's 40-deep `∨` takes 592 a
+/// level. `STITCHWORT_NESTING_GUARD=find` measures it again. The library is
+/// loaded first, under the default limits: its own proofs are checked in the
+/// session too, and until then one of them, the derived `Ord Omega.Fact`, set
+/// the figure (148), not this program. On x86-64 the same program
 /// needs 179 (measured 25 Dec 2026 in a lane's build, SW-8492; 181 before
 /// `arithmetic`'s reader and prover were split into smaller frames), so its
 /// limit is 184, 8 KiB below WebKit's guard. The browser runs WebAssembly,
@@ -1547,6 +1604,9 @@ fn nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard() {
                 176
             };
             let mut session = Session::new();
+            // Loads the library files the deep program uses.
+            let shallow = nested_cases_program(2).replace("theorem t", "theorem shallow");
+            assert_eq!(first_error(&mut session, "shallow.sw", &shallow), None);
             session.elab.options.limits = Limits {
                 stack: guard(kib),
                 ..Limits::default()

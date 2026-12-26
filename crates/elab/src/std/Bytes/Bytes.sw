@@ -55,6 +55,30 @@ def Bytes.fromNats (numbers: List Nat): Bytes := { toList = List.map numbers Byt
 --| The bytes as numbers, in order. O(n).
 def Bytes.toNats (bytes: Bytes): List Nat := List.map bytes.toList (.value)
 
+--| Numbers under 256 come back from the bytes made of them.
+theorem Bytes.toNatsFromNats ∀ (numbers: List Nat)
+    (small: List.All (n => n < 256) numbers):
+    (Bytes.fromNats numbers).toNats = numbers :=
+  match numbers, small with
+    | [], _ => byComputing
+    | [n, ..rest], (small, others) => rewrite Byte.valueWrap n small, Bytes.toNatsFromNats rest others
+
+--| Making bytes of a run's own numbers gives the run back.
+theorem Bytes.fromNatsToNats ∀ (bytes: Bytes): Bytes.fromNats bytes.toNats = bytes :=
+  Bytes.toListInjective _ _
+    (calc List.map (List.map bytes.toList (.value)) Byte.wrap
+      _ = List.map bytes.toList (byte => Byte.wrap byte.value) := List.mapMap bytes.toList Byte.wrap (.value)
+      _ = List.map bytes.toList (byte => byte) := List.mapCong bytes.toList _ _ Byte.wrapValue
+      _ = bytes.toList := List.mapId bytes.toList)
+
+--| The numbers of a list of bytes are all under 256.
+theorem Byte.valuesSmall ∀ (bytes: List Byte): List.All (n => n < 256) (List.map bytes (.value)) := match bytes with
+  | [] => byComputing
+  | [byte, ..rest] => (byte.small, Byte.valuesSmall rest)
+
+--| Every number of a run of bytes is under 256.
+theorem Bytes.toNatsSmall ∀ (bytes: Bytes): List.All (n => n < 256) bytes.toNats := Byte.valuesSmall bytes.toList
+
 --| No bytes.
 def Bytes.empty: Bytes := { toList = [] }
 

@@ -501,6 +501,7 @@ pub(super) fn linear_once(
                     &reader.waiting,
                     &failure,
                     sides.as_ref(),
+                    lib.alone.get(),
                     span,
                 );
                 return Err(crate::silent::noted(cx, "arithmetic", expected, error));

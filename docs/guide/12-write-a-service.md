@@ -302,7 +302,7 @@ test "links to a zone" :=
 
 ### An answer that isn't JSON
 
-`Http.okText` takes a content type and a text, and sends the text as it is. `Csv.text` makes the text for a table: a list of rows, each a list of texts, with quotes round a cell where it needs them.
+`Http.okText` takes a content type and a text, and sends the text as it is. `Csv.text` makes the text for a table: a list of rows, each a list of texts, with quotes round a cell where it needs them. For a PDF or an image, `Http.okBytes "application/pdf" bytes` sends bytes as they are.
 
 <!-- snippet: parcels-csv.sw#csv -->
 ```stitchwort
@@ -329,7 +329,7 @@ A spreadsheet runs a cell that begins with `=`, `+`, `-` or `@` as a formula, an
 
 `Csv.read` reads a file back into rows, or says which row isn't CSV.
 
-`.answers` is for the [description](#describing-the-service-to-other-tools) of the service: it says the content type there. It is your word, and nothing compares it with what the handler sends.
+`.answers` is for the [description](#describing-the-service-to-other-tools) of the service: it says the content type there, and `.answersBytes` says it of an answer that is bytes. It is your word, and nothing compares it with what the handler sends.
 
 ## Running it
 

@@ -25,7 +25,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
 use stitchwort_core::{DefId, Icit, Sort, Term, Value};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{BinOp, Expr};
+use stitchwort_syntax::ast::{BinOp, Expr, MatchKind};
 
 use crate::check::{Result, builtin_ctor, builtin_data, builtin_def, check, check_type};
 use crate::silent::Place;
@@ -734,70 +734,79 @@ fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
 /// (D3486, docs/proposals/bool-as-proposition.md §4.3). This is the one
 /// place that rule is made; the printer's half of it is
 /// `Printer::bare_test` in `stitchwort_core::pretty`.
+///
+/// A statement's chain of `∨` stands on this frame and
+/// [`crate::check::check_type_defaulting`]'s at each operand, so what comes
+/// before and after an operand is out of line (SW-8538).
+#[inline(never)]
 pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
-    let what = logic.symbol();
-    let operand = |cx: &mut Ctx, e: &Expr| -> Result<Term> {
-        match crate::check::check_type_defaulting(cx, e, Sort::Prop) {
-            Ok((term, Sort::Prop)) => Ok(term),
-            Ok(_) => Err(
-                Diagnostic::error("E-TYPE-MISMATCH", "expected a proposition")
-                    .with_label(e.span(), "this is a type of data, not a proposition")
-                    .with_note(format!("`{what}` here is on propositions")),
-            ),
-            Err(err) => Err(err),
-        }
-    };
-    Ok(match logic {
+    let (left, right, and) = match logic {
         Logic::Not(a, _) => {
-            let a = operand(cx, a)?;
-            Term::app(Term::Def(builtin_def(cx, Builtin::Not)?), a)
+            let a = operand(cx, logic, a)?;
+            return Ok(Term::app(Term::Def(builtin_def(cx, Builtin::Not)?), a));
         }
-        Logic::And(a, b) | Logic::Or(a, b) => {
-            let left = a;
-            let a = operand(cx, a)?;
-            let before = cx.e.attempt.obligations.borrow().len();
-            let place = Place::Side {
-                and: matches!(logic, Logic::And(..)),
-            };
-            let b = crate::silent::under(cx, place, left, &a, |cx| operand(cx, b))?;
-            // Each side is a proposition on its own: what the right side
-            // asks `auto` for is proved without the left, and the message,
-            // if that fails, says so where the left would have settled it.
-            if needs_proofs(cx, before)? {
-                let and = matches!(logic, Logic::And(..));
-                let beside = Rc::new(crate::auto::Beside {
-                    left: cx.eval(&a)?,
-                    and,
-                    named: false,
-                    known_without_name: crate::silent::known_without_name(cx, left, &a),
-                    negated: None,
-                    outer: Vec::new(),
-                });
-                for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
-                    // Asked in the right side of an `∧` or `∨` inside this
-                    // right side: this left is one more before it.
-                    ob.beside = Some(match ob.beside.take() {
-                        Some(inner) if inner.negated.is_none() => {
-                            let mut inner = (*inner).clone();
-                            inner.outer.push((beside.left.clone(), and));
-                            inner.known_without_name &= beside.known_without_name;
-                            Rc::new(inner)
-                        }
-                        Some(inner) => inner,
-                        None => Rc::clone(&beside),
-                    });
+        Logic::And(a, b) => (a, b, true),
+        Logic::Or(a, b) => (a, b, false),
+    };
+    let a = operand(cx, logic, left)?;
+    let before = cx.e.attempt.obligations.borrow().len();
+    let around = crate::silent::enter(cx, Place::Side { and }, left, &a);
+    let b = operand(cx, logic, right);
+    cx.silent = around;
+    joined(cx, and, left, a, b?, before)
+}
+
+/// An operand of `logic`, a proposition.
+fn operand(cx: &mut Ctx, logic: Logic, e: &Expr) -> Result<Term> {
+    match crate::check::check_type_defaulting(cx, e, Sort::Prop) {
+        Ok((term, Sort::Prop)) => Ok(term),
+        Ok(_) => Err(not_a_proposition(logic, e)),
+        Err(err) => Err(err),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn not_a_proposition(logic: Logic, e: &Expr) -> Diagnostic {
+    let what = logic.symbol();
+    Diagnostic::error("E-TYPE-MISMATCH", "expected a proposition")
+        .with_label(e.span(), "this is a type of data, not a proposition")
+        .with_note(format!("`{what}` here is on propositions"))
+}
+
+/// `a ∧ b`, or `a ∨ b`, of its elaborated sides; `left` is `a` as written, and
+/// `before` how many obligations there were before `b`.
+#[inline(never)]
+fn joined(cx: &mut Ctx, and: bool, left: &Expr, a: Term, b: Term, before: usize) -> Result<Term> {
+    // Each side is a proposition on its own: what the right side
+    // asks `auto` for is proved without the left, and the message,
+    // if that fails, says so where the left would have settled it.
+    if needs_proofs(cx, before)? {
+        let beside = Rc::new(crate::auto::Beside {
+            left: cx.eval(&a)?,
+            and,
+            named: false,
+            known_without_name: crate::silent::known_without_name(cx, left, &a),
+            negated: None,
+            outer: Vec::new(),
+        });
+        for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
+            // Asked in the right side of an `∧` or `∨` inside this
+            // right side: this left is one more before it.
+            ob.beside = Some(match ob.beside.take() {
+                Some(inner) if inner.negated.is_none() => {
+                    let mut inner = (*inner).clone();
+                    inner.outer.push((beside.left.clone(), and));
+                    inner.known_without_name &= beside.known_without_name;
+                    Rc::new(inner)
                 }
-            }
-            let d = builtin_data(
-                cx,
-                match logic {
-                    Logic::And(..) => Builtin::And,
-                    _ => Builtin::Or,
-                },
-            )?;
-            Term::data(d, vec![a, b])
+                Some(inner) => inner,
+                None => Rc::clone(&beside),
+            });
         }
-    })
+    }
+    let d = builtin_data(cx, if and { Builtin::And } else { Builtin::Or })?;
+    Ok(Term::data(d, vec![a, b]))
 }
 
 /// With nothing expected: the `Bool` reading, or failing that the
@@ -841,14 +850,19 @@ pub(crate) fn in_decreasing(cx: &Ctx) -> bool {
 
 /// In a declaration's own type, a `match` or an `if` (which of them, by
 /// name) with an arm that states an equation: where nothing says whether the
-/// arms are `Bool`s or propositions, the first one checked does.
+/// arms are `Bool`s or propositions, the first one checked does. Or a `let`
+/// with an equation in what follows it, which nothing says that of either.
 pub(crate) fn branching_statement(cx: &Ctx, written: &Expr) -> Option<&'static str> {
     if cx.e.unit.module.phase != crate::module::Phase::Signature {
         return None;
     }
     let (name, mut arms): (_, Vec<&Expr>) = match written {
-        Expr::Match { alts, .. } => (
-            "match",
+        Expr::Let { body, .. } => ("let", vec![after_lets(body)]),
+        Expr::Match { kind, alts, .. } => (
+            match kind {
+                MatchKind::Let => "let",
+                _ => "match",
+            },
             alts.iter().filter_map(|a| a.body.as_ref()).collect(),
         ),
         Expr::If {
@@ -872,6 +886,14 @@ pub(crate) fn branching_statement(cx: &Ctx, written: &Expr) -> Option<&'static s
     None
 }
 
+/// What follows the `let`s that `body` starts with.
+fn after_lets(mut body: &Expr) -> &Expr {
+    while let Expr::Let { body: inner, .. } | Expr::Bracketed(inner, _) = body {
+        body = inner;
+    }
+    body
+}
+
 /// `error`, for a failed proof of `a = b`, with a note if one side is `True`
 /// and the statement being proved has a `match` that was read as a `Bool`
 /// ([`crate::state::Decl::bool_statement`]).
@@ -891,6 +913,16 @@ pub(crate) fn with_bool_statement_note(
     };
     if !is_true(a) && !is_true(b) {
         return error;
+    }
+    if name == "let" {
+        return error
+            .with_note(
+                "what follows the `let` in this theorem's statement was read as a `Bool`, as \
+                 `p ∧ q` is where `p` and `q` can be decided, so each `=` in it is the test `==`, \
+                 and the statement says that the test gives `True`. To state the equations \
+                 themselves, say that the statement is a proposition: `(let … := …; …: Prop)`",
+            )
+            .with_bool_statement(at);
     }
     let whole = if name == "if" {
         "(if … then … else …: Prop)"

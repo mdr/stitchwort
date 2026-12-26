@@ -127,6 +127,7 @@ use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::omega_search::{self as search, Case, Cert, Failure, Problem, Rat, Row, Source, Step};
 use crate::term_util::apps;
 
+mod either;
 mod emit;
 mod explain;
 mod library;
@@ -138,6 +139,7 @@ mod read;
 mod split;
 mod unnamed;
 
+use self::either::*;
 use self::emit::*;
 use self::explain::*;
 use self::library::*;
@@ -277,8 +279,10 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        reading_one_field(cx, &lib, *span, |cx| {
-            prove_with_chains(cx, &lib, expected, &extra, *span)
+        taking_apart(cx, &lib, *span, |cx| {
+            reading_one_field(cx, &lib, *span, |cx| {
+                prove_with_chains(cx, &lib, expected, &extra, *span)
+            })
         })
     })
     .or_else(|e| {

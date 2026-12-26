@@ -749,6 +749,8 @@ type Http.Route (e: Effect.Effects) = {
   body: Option Described.Shape,
   -- The content type of its 200, for a description of the service ([`Http.Route.answers`]).
   contentType: Option Text := None,
+  -- Whether that 200 is bytes and not text ([`Http.Route.answersBytes`]).
+  answersInBytes: Bool := False,
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
@@ -785,7 +787,15 @@ def Http.Route.fixed (method: Http.Method)
 --| For a route whose handler ends in [`Http.okText`]. It is the program's
 --| word: the answer's own header is what the handler gives it.
 def Http.Route.answers (route: Http.Route e) (contentType: Text): Http.Route e :=
-  { route | contentType = Some contentType }
+  { route | contentType = Some contentType, answersInBytes = False }
+
+--| The route, saying to a description of the service that what it answers
+--| with 200 is bytes of this content type, not text:
+--| `Route.on Get Paths.invoice invoice |> .answersBytes "application/pdf"`.
+--| For a route whose handler ends in [`Http.okBytes`]; the program's word,
+--| as with [`Http.Route.answers`].
+def Http.Route.answersBytes (route: Http.Route e) (contentType: Text): Http.Route e :=
+  { route | contentType = Some contentType, answersInBytes = True }
 
 --| The route's address as a listing writes it: `/parcels/{id: ParcelId}`.
 def Http.Route.address (route: Http.Route e): Text := "/" ++ (route.shape.map Http.Segment.shown |> Text.join '/')

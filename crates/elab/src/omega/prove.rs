@@ -728,7 +728,8 @@ pub(super) fn by_cases(
 /// that as a fact. A side is decided by a `Bool` if it is `b = True` (as
 /// `a <= b` computes to) or an equation on `Nat` (`Nat.equal`); if neither
 /// is, one side is proved alone, splitting the disjunctions among the facts
-/// first if it must.
+/// first if it must; or, once that has failed, by cases on the comparisons it
+/// is made of ([`prove_apart`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn prove_or(
     cx: &mut Ctx,
@@ -777,11 +778,23 @@ pub(super) fn prove_or(
             },
         );
     }
+    if lib.either.get() == Either::Apart
+        && let Some(proof) = prove_apart(cx, lib, goal, [p, q], extra, span)?
+    {
+        return Ok(proof);
+    }
     if let Some(proof) = crate::undo::attempt(cx, |cx| prove_goal(cx, lib, p, extra, span))? {
         return Ok(Term::ctor(lib.or, 0, vec![proof]));
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    let failure = match prove_goal(cx, lib, q, extra, span) {
+    let without = alone(cx, lib, p)?;
+    if without == Alone::Readable && lib.either.get() == Either::Unmet {
+        lib.either.set(Either::Met);
+    }
+    let around = lib.alone.replace(lib.alone.get().max(without));
+    let proved = prove_goal(cx, lib, q, extra, span);
+    lib.alone.set(around);
+    let failure = match proved {
         Ok(proof) => return Ok(Term::ctor(lib.or, 1, vec![proof])),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(e) => e,
