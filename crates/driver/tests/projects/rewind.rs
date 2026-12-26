@@ -79,8 +79,8 @@ fn searches(source: &Source) -> bool {
 /// What a session holds before anything is checked in it ([`outcome`]):
 /// every session made by [`session`] starts so, and the dump is a large
 /// part of the cost of this file's checks, so it is made once.
-fn pristine() -> &'static str {
-    static PRISTINE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+fn pristine() -> &'static Checked {
+    static PRISTINE: std::sync::OnceLock<Checked> = std::sync::OnceLock::new();
     PRISTINE.get_or_init(|| {
         let nothing = Source::File(String::new(), String::new());
         with_stack(STACK, || outcome(&session(&nothing), &Ok(())))
@@ -97,9 +97,17 @@ fn check(session: &mut Session, source: &Source) -> Result<(), Vec<Diagnostic>> 
     }
 }
 
-/// Everything a check leaves that anyone reads: the canonical dump, the
-/// content hashes, the navigation index and the diagnostics.
-fn outcome(session: &Session, result: &Result<(), Vec<Diagnostic>>) -> String {
+/// What a check leaves ([`outcome`]).
+#[derive(Clone)]
+pub(crate) struct Checked {
+    /// Everything that anyone reads: the canonical dump, the content hashes,
+    /// the navigation index and the diagnostics.
+    everything: String,
+    /// Whether the program was accepted, and if not its first error.
+    verdict: String,
+}
+
+fn outcome(session: &Session, result: &Result<(), Vec<Diagnostic>>) -> Checked {
     let mut out = canonical_dump(&session.elab);
     let g = &session.elab.ev();
     let _op = g
@@ -124,7 +132,19 @@ fn outcome(session: &Session, result: &Result<(), Vec<Diagnostic>>) -> String {
     for d in &diagnostics {
         out.push_str(&render(&session.sources, d, false));
     }
-    out
+    let first_error = diagnostics.iter().find(|d| d.severity == Severity::Error);
+    let verdict = match (result, first_error) {
+        (Ok(()), _) => "accepted".to_string(),
+        (Err(_), None) => "refused with no error".to_string(),
+        (Err(_), Some(d)) => format!(
+            "refused, first error:\n{}",
+            render(&session.sources, d, false)
+        ),
+    };
+    Checked {
+        everything: out,
+        verdict,
+    }
 }
 
 /// The first line where two outcomes differ, with a little context.
@@ -141,17 +161,22 @@ fn first_difference(a: &str, b: &str) -> String {
     )
 }
 
-fn assert_same(source: &Source, how: &str, fresh: &str, rewound: &str) {
+/// Says what each side made of the program before the first line that
+/// differs: that line is often only a definition's number, which hid a
+/// correct program refused (SW-8529).
+fn assert_same(source: &Source, how: &str, fresh: &Checked, rewound: &Checked) {
     assert!(
-        fresh == rewound,
-        "{} ({how}): differs from a fresh check: {}",
+        fresh.everything == rewound.everything,
+        "{} ({how}): differs from a fresh check\nfresh: {}\nrewound: {}\nfirst difference: {}",
         source.name(),
-        first_difference(fresh, rewound)
+        fresh.verdict,
+        rewound.verdict,
+        first_difference(&fresh.everything, &rewound.everything)
     );
 }
 
 /// The outcome of checking `source` in a fresh session.
-pub(crate) fn fresh(source: &Source) -> String {
+pub(crate) fn fresh(source: &Source) -> Checked {
     let mut s = session(source);
     let result = check(&mut s, source);
     outcome(&s, &result)
@@ -159,7 +184,7 @@ pub(crate) fn fresh(source: &Source) -> String {
 
 /// Check, rewind to the mark before the check, check again. The rewound
 /// session must also be the fresh session again.
-fn check_rewind_check(source: &Source, fresh: &str) {
+fn check_rewind_check(source: &Source, fresh: &Checked) {
     let mut s = session(source);
     let before = pristine();
     let mark = s.mark();
@@ -185,7 +210,7 @@ fn check_rewind_check(source: &Source, fresh: &str) {
 }
 
 /// Each namespace of a project checked, rewound and checked again.
-fn recheck_each_namespace(source: &Source, fresh: &str) {
+fn recheck_each_namespace(source: &Source, fresh: &Checked) {
     let mut s = session(source);
     s.elab.options.recheck_namespaces = true;
     let result = check(&mut s, source);
@@ -200,7 +225,7 @@ fn recheck_each_namespace(source: &Source, fresh: &str) {
 /// A check with every cache emptied before every declaration
 /// (`Options::clear_caches_per_declaration`): the caches only save work, so
 /// the outcome is a fresh check's.
-pub(crate) fn check_with_cleared_caches(source: &Source, fresh: &str) {
+pub(crate) fn check_with_cleared_caches(source: &Source, fresh: &Checked) {
     let mut s = session(source);
     s.elab.options.clear_caches_per_declaration = true;
     let result = check(&mut s, source);
@@ -214,7 +239,7 @@ pub(crate) fn check_with_cleared_caches(source: &Source, fresh: &str) {
 
 /// A check cancelled at the start of its first operation: it says so,
 /// leaves the session as it was, and the next check is a fresh one's.
-fn cancel_then_check(source: &Source, fresh: &str) {
+fn cancel_then_check(source: &Source, fresh: &Checked) {
     let mut s = session(source);
     let before = pristine();
     let flag = s.cancel_flag();
@@ -257,7 +282,7 @@ pub(crate) fn assert_rewinding_changes_nothing(source: &Source) {
 /// over sources doesn't help.
 fn assert_rewinding_changes_nothing_in_parallel(source: &Source) {
     let fresh = fresh(source);
-    let checks: [fn(&Source, &str); 3] = [
+    let checks: [fn(&Source, &Checked); 3] = [
         check_rewind_check,
         recheck_each_namespace,
         cancel_then_check,
@@ -304,12 +329,21 @@ fn example_projects(dir: &str) -> Vec<Source> {
         .collect()
 }
 
+/// Examples that make time functions of the core's definitions, which a
+/// rewind keeps: what is remembered about those outlives the check that
+/// found it (SW-8529).
+const TIMES_OF_THE_CORES: [&str; 3] = [
+    "accept/method-cost.sw",
+    "accept/time-bound-costs.sw",
+    "accept/time-bykey-lambda.sw",
+];
+
 /// Every example: files and projects, accepted and rejected. Outside the
 /// all tier, a fixed sample chosen by name ([`tier_sample_by`]: in the
 /// broad tier about every eighth file and every fourth project), and every
 /// one with open goals
-/// (`goals/`, few; their tables are new) and every one about counterexample
-/// searches ([`searches`]).
+/// (`goals/`, few; their tables are new), every one about counterexample
+/// searches ([`searches`]) and the ones of [`TIMES_OF_THE_CORES`].
 pub(crate) fn examples() -> Vec<Source> {
     let mut files = Vec::new();
     for dir in ["accept", "extract", "reject", "soundness"] {
@@ -320,10 +354,17 @@ pub(crate) fn examples() -> Vec<Source> {
     let mut goals = example_files("goals");
     goals.extend(example_projects("goals"));
     assert!(!files.is_empty() && !projects.is_empty() && !goals.is_empty());
-    let (searching, files): (Vec<_>, Vec<_>) = files.into_iter().partition(searches);
+    let of_the_cores = |s: &Source| TIMES_OF_THE_CORES.contains(&s.name());
+    assert_eq!(
+        files.iter().filter(|s| of_the_cores(s)).count(),
+        TIMES_OF_THE_CORES.len(),
+        "an example that is always taken is gone: {TIMES_OF_THE_CORES:?}"
+    );
+    let (always, files): (Vec<_>, Vec<_>) =
+        (files.into_iter()).partition(|s| searches(s) || of_the_cores(s));
     let mut sources = tier_sample_by(files, 8, Source::name);
     sources.extend(tier_sample_by(projects, 4, Source::name));
-    sources.extend(searching);
+    sources.extend(always);
     sources.extend(goals);
     sources
 }
@@ -361,7 +402,7 @@ fn a_cancelled_check_leaves_no_reason_for_a_missing_time_function() {
         let mut s = session(&source);
         let result = check(&mut s, &source);
         let fresh = outcome(&s, &result);
-        assert!(result.is_ok(), "{fresh}");
+        assert!(result.is_ok(), "{}", fresh.verdict);
         cancel_then_check(&source, &fresh);
     });
 }
@@ -539,7 +580,7 @@ fn finish(live: &mut LiveProject) {
 
 /// What a fresh language server's session holds once it has checked
 /// `files`.
-fn fresh_live(name: &str, files: &BTreeMap<String, String>) -> String {
+fn fresh_live(name: &str, files: &BTreeMap<String, String>) -> Checked {
     let mut live = live_project(name, files);
     finish(&mut live);
     outcome(&live.session, &Ok(()))
@@ -552,7 +593,7 @@ fn fresh_live(name: &str, files: &BTreeMap<String, String>) -> String {
 /// holds. Its journal holds the base and a checkpoint per namespace, and
 /// what it logs comes back to the same size after each edit back: marks
 /// are released, not left open.
-fn edit_early_namespace_repeatedly(case: &EditCase, fresh: &[String; 3]) {
+fn edit_early_namespace_repeatedly(case: &EditCase, fresh: &[Checked; 3]) {
     let EditCase { name, early, .. } = case;
     let files = project_files(name);
     let source = Source::Project(name.to_string(), PathBuf::from(name));
@@ -652,7 +693,7 @@ fn repeated_edits_of_an_early_namespace_rewind_exactly() {
         files.insert(case.early.to_string(), text);
         fresh_live(case.name, &files)
     });
-    let fresh: Vec<[String; 3]> = fresh
+    let fresh: Vec<[Checked; 3]> = fresh
         .chunks(3)
         .map(|c| [c[0].clone(), c[1].clone(), c[2].clone()])
         .collect();
@@ -780,7 +821,7 @@ fn a_check_cancelled_at_each_use_of_the_cache_rewinds() {
         ),
     ];
     // A fresh check of each, and how many times it uses the cache.
-    let fresh: Vec<(String, usize)> = par_map(STACK, &sources, |source| {
+    let fresh: Vec<(Checked, usize)> = par_map(STACK, &sources, |source| {
         let mut s = session(source);
         let store = CancellingStore::new(Arc::new(AtomicBool::new(false)), 0);
         s.elab.set_check_cache(store.clone());
