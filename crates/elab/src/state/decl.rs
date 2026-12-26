@@ -394,6 +394,11 @@ pub(crate) struct Decl {
     /// What a call does that settles as empty a row the code around has yet
     /// to work out (`Elaborator::rows_known`).
     pub(crate) outer_rows: Cell<crate::effects::OuterRows>,
+    /// The names of the `let`s in the body whose lambda was taken to perform
+    /// nothing while the row it used was one the code around has yet to work
+    /// out (`effects::note_let_rows`), in an attempt undone too: for the
+    /// message, if the body fails.
+    pub(crate) let_rows: RefCell<Vec<stitchwort_syntax::ast::Name>>,
     /// The lists, `if`s and `match`es of a body whose items are functions
     /// with different abilities (`row_joins`).
     pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
@@ -762,6 +767,7 @@ impl Decl {
             row_seeds,
             moved_open,
             outer_rows,
+            let_rows,
             row_joins,
             further,
             unfound,
@@ -873,6 +879,7 @@ impl Decl {
             ("row_seeds", row_seeds.borrow().is_empty()),
             ("moved_open", moved_open.borrow().is_none()),
             ("outer_rows", outer_rows.get() == Default::default()),
+            ("let_rows", let_rows.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),
             ("unfound", unfound.get().is_none()),

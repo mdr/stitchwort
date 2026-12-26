@@ -56,6 +56,7 @@ use crate::check::{
     insert,
 };
 use crate::let_facts::Twin;
+use crate::rows::RowMeta;
 
 /// An ability declared with `ability`.
 pub struct AbilityInfo {
@@ -2927,7 +2928,7 @@ pub fn unpin_goal(cx: &Ctx, goal: &Value, level: usize) -> Result<()> {
 /// only calls effect-polymorphic functions with pure callbacks), the row
 /// is the empty one, so the function is pure and its calls are plain
 /// calls, as a definition's would be.
-pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
+fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
         return Ok(ty);
     }
@@ -2948,6 +2949,51 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     // lambda stands.
     crate::rows::settling_empty(cx, || settle_empty_at(cx, level, &rest))?;
     cx.eval(&cx.quote_folded(&ty)?)
+}
+
+/// The rows not known yet before `value`, a `let`'s with no type written, if
+/// it is a lambda: for [`note_let_rows`].
+#[inline(never)]
+fn rows_before_let(cx: &Ctx, ann: Option<&Expr>, value: &Expr) -> Result<Vec<RowMeta>> {
+    match value {
+        Expr::Lam(..) | Expr::TypedLam(..) if ann.is_none() => crate::rows::unsettled(cx),
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Notes the `let` of `name` if elaborating its lambda settled as empty one
+/// of the rows `before`, which the code around has yet to work out: that of
+/// `answer`, in `answer => let service := () => answer (); …`. It is then
+/// empty for everything it is the row of, which the body may fail by
+/// ([`explain_let_rows`]).
+#[inline(never)]
+fn note_let_rows(cx: &Ctx, name: &AstName, before: Vec<RowMeta>) -> Result<()> {
+    if before.is_empty() || !crate::rows::any_emptied(cx, &before)? {
+        return Ok(());
+    }
+    let mut noted = cx.e.decl.let_rows.borrow_mut();
+    if !noted.iter().any(|n| n.span == name.span) {
+        noted.push(name.clone());
+    }
+    Ok(())
+}
+
+/// Adds to `d`, the error of a body, the `let`s in it taken to perform
+/// nothing that may have been meant to ([`note_let_rows`]). Not to an
+/// error with a cause of its own, such as a name not found or a false goal.
+pub(crate) fn explain_let_rows(e: &crate::Elaborator, d: Diagnostic) -> Diagnostic {
+    let noted = e.decl.let_rows.take();
+    if d.kind != Kind::Other {
+        return d;
+    }
+    noted.into_iter().fold(d, |d, name| {
+        d.with_label(name.span, "taken to perform nothing").with_note(format!(
+            "`{0}` has no type written, and what it calls has abilities that aren't known there, \
+             so both are taken to perform nothing; if they perform something, write the type, \
+             with the abilities: `let {0}: … → {{…}} … := …`",
+            name.text
+        ))
+    })
 }
 
 /// Closes `row`, the row a lambda's body worked out, if it has abilities
@@ -5139,6 +5185,7 @@ fn comp_check_in_unhinted(
             let mut written = None;
             let mut cause = None;
             let level = cx.level();
+            let rows = rows_before_let(cx, ty.as_deref(), value)?;
             let (term, ty, effectful) = match ty {
                 Some(ty) => {
                     let ty = crate::Elaborator::settled_annotation(cx, ty)?;
@@ -5209,6 +5256,7 @@ fn comp_check_in_unhinted(
                     }
                 }
             };
+            note_let_rows(cx, name, rows)?;
             cx.e.note_let_binder(cx, name, &ty);
             sequence_with_fact(cx, row, t, &name.text, term, ty, effectful, |cx| {
                 if let Some(w) = written {
@@ -8705,6 +8753,7 @@ fn let_binds(
     expected: Option<&Value>,
 ) -> Result<Box<LetBound>> {
     let queued = cx.e.attempt.queue.len();
+    let rows = rows_before_let(cx, ann, value)?;
     // The variable's type as written, for dot notation: the annotation, or
     // the value's.
     let (term, ty, ty_term, written) = match ann {
@@ -8722,6 +8771,7 @@ fn let_binds(
             (term, ty, ty_term, written)
         }
     };
+    note_let_rows(cx, name, rows)?;
     cx.e.note_let_binder(cx, name, &ty);
     // What the value left waiting (`e.snd` in `let big := e => e.snd > 1`,
     // until `e`'s type is known) is resumed where `name` is used, as it

@@ -181,6 +181,32 @@ pub(crate) fn settling_empty(cx: &Ctx, settle: impl FnOnce() -> Result<()>) -> R
     Ok(())
 }
 
+/// The row unknowns not solved yet, for [`any_emptied`].
+pub(crate) fn unsettled(cx: &Ctx) -> Result<Vec<RowMeta>> {
+    let mut unsettled = Vec::new();
+    for item in cx.e.attempt.row_metas.borrow().iter() {
+        if !item.divergence
+            && matches!(
+                row_meta_value(cx.e, item)?,
+                Value::Neutral(Head::Meta(_), _)
+            )
+        {
+            unsettled.push(item.clone());
+        }
+    }
+    Ok(unsettled)
+}
+
+/// Whether one of `rows`, unknown before ([`unsettled`]), is the empty row.
+pub(crate) fn any_emptied(cx: &Ctx, rows: &[RowMeta]) -> Result<bool> {
+    for item in rows {
+        if is_empty_row(&cx.g(), &row_meta_value(cx.e, item)?) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Whether `value`, forced, is the empty row.
 fn is_empty_row(g: &Ev, value: &Value) -> bool {
     matches!(value, Value::Ctor(d, c, _) if Some((*d, *c)) == g.env.registry().ctor(Builtin::RowEmpty))

@@ -4340,6 +4340,7 @@ impl Elaborator {
         owner: &ast::Name,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        self.decl.let_rows.borrow_mut().clear();
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
@@ -4362,7 +4363,7 @@ impl Elaborator {
             self.decl.preadmitted.borrow_mut().kept = None;
         }
         *self.decl.builds.borrow_mut() = outer;
-        result
+        result.map_err(|d| effects::explain_let_rows(self, d))
     }
 
     /// Runs `attempt`, the elaboration of a body; if it fails and a named
