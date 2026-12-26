@@ -848,12 +848,16 @@ def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition r
 --| whole rows, so it may use a value the answer leaves out. `naming` is
 --| how the statement writes the column of a field of `row`, as in
 --| [`Sql.From`]. `onwards` is how each column of the order is gone on from
---| ([`Sql.Ordered.after`]).
+--| ([`Sql.Ordered.after`]). `tailWith` is what follows `from`, up to the
+--| `order by`, with these conditions after the `where`'s own.
+-- One field, not the source and the conditions: in a proof about a list
+-- sorted as a request asks, a field read from an order not yet known has
+-- every order it may be written out in it, so each reading counts.
 @[audit.byWord]
 type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   name: Text,
   columns: List Text,
-  source: List Sql.Piece,
+  tailWith: (more: List (List Sql.Piece)) → List Sql.Piece,
   rows: db → List row,
   by: List Text,
   rank: row → List (Int, List Int),
@@ -861,19 +865,17 @@ type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   shown: row → out,
   read: List Sql.Cell → Result out Sql.Unread,
   naming: Text → Text := Sql.name,
-  conditions: List (List Sql.Piece) := [],
   onwards: List (Option (Sql.Onward row)) := []
 }
 
 --| What follows `from`: the source and its `where`.
-def Sql.Ordered.tail (ordered: Sql.Ordered db row out): List Sql.Piece :=
-  ordered.source ++ Sql.wherePieces ordered.conditions
+def Sql.Ordered.tail (ordered: Sql.Ordered db row out): List Sql.Piece := ordered.tailWith []
 
 --| The rows in the given order.
 def Sql.From.ordered (from: Sql.From db row) (order: Sql.Order row): Sql.Ordered db row row := {
   name = from.name,
   columns = from.columns,
-  source = from.source,
+  tailWith = more => from.source ++ Sql.wherePieces (from.conditions ++ more),
   rows = from.rows,
   by = [order.said from.naming],
   rank = r => [order.rank r],
@@ -881,7 +883,6 @@ def Sql.From.ordered (from: Sql.From db row) (order: Sql.Order row): Sql.Ordered
   shown = r => r,
   read = from.read,
   naming = from.naming,
-  conditions = from.conditions,
   onwards = [order.onward]
 }
 
@@ -911,7 +912,7 @@ def Sql.Ordered.limit (ordered: Sql.Ordered db row out) (count: Nat): Sql.Ordere
 def Sql.Ordered.select (ordered: Sql.Ordered db row any) (choice: Sql.Choice row out): Sql.Ordered db row out := {
   name = ordered.name,
   columns = choice.columns ordered.naming,
-  source = ordered.source,
+  tailWith = ordered.tailWith,
   rows = ordered.rows,
   by = ordered.by,
   rank = ordered.rank,
@@ -919,7 +920,6 @@ def Sql.Ordered.select (ordered: Sql.Ordered db row any) (choice: Sql.Choice row
   shown = choice.shape.again,
   read = choice.shape.whole ordered.name,
   naming = ordered.naming,
-  conditions = ordered.conditions,
   onwards = ordered.onwards
 }
 

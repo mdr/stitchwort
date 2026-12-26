@@ -109,7 +109,7 @@ def Sql.Ordered.isAfter (ordered: Sql.Ordered db row out) (place: List (Int, Lis
 def Sql.Ordered.beyond (ordered: Sql.Ordered db row out) (steps: List (Sql.Onward row, Sql.Place)):
     Sql.Ordered db row out :=
   { ordered |
-    conditions = ordered.conditions ++ [Sql.Onward.after ordered.naming steps],
+    tailWith = more => ordered.tailWith [Sql.Onward.after ordered.naming steps, ..more],
     rows = state => (ordered.rows state).filter (ordered.isAfter (steps.map (.snd.rank)))
   }
 
