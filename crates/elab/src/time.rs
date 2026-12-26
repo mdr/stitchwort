@@ -520,6 +520,7 @@ impl Elaborator {
             outside: true,
             span: std::cell::Cell::new(None),
             binders: Default::default(),
+            untyped: Default::default(),
         };
         // First for the time functions it reaches that aren't made.
         let found = Discovery::default();
@@ -577,7 +578,7 @@ impl Elaborator {
         if !self.analysable(f) {
             return Ok(());
         }
-        let summary = self.consume_summary(f);
+        let summary = self.consume_summary(f).map_err(|e| e.to_string())?;
         for (k, path) in summary.consumes() {
             let key = self.copy_key(f, *k, path);
             if !crate::consume::through_ctor(path) || self.scope.get(&key).is_some() {
@@ -1674,6 +1675,7 @@ impl Elaborator {
             // keys them.
             span: std::cell::Cell::new(Some(def.span())),
             binders: Default::default(),
+            untyped: Default::default(),
         };
         walk.tree(&tree, 0)
     }
@@ -2398,6 +2400,9 @@ struct Walk<'a> {
     /// before its binder. Shorter than the depth where a binder's type
     /// isn't known (a lambda's).
     binders: std::cell::RefCell<Vec<Option<Term>>>,
+    /// Set where a copy's charge was refused because a type wasn't known:
+    /// [`Self::method_cost`] then works out its parameters' types.
+    untyped: std::cell::Cell<bool>,
 }
 
 impl Walk<'_> {
@@ -2683,6 +2688,12 @@ impl Walk<'_> {
         (r < self.n).then(|| self.n - 1 - r)
     }
 
+    /// The eta parameter ([`Member::eta`]) that variable `ix` is at depth `d`.
+    fn eta_param(&self, ix: usize, d: usize) -> Option<usize> {
+        let r = ix.checked_sub(d)?.checked_sub(self.c)?;
+        self.m.eta.len().checked_sub(r + 1)
+    }
+
     /// The cost parameter of original parameter `k`, at depth `d`.
     fn cost_var(&self, k: usize, d: usize) -> Option<Term> {
         let j = self.m.functions.iter().position(|&f| f == k)?;
@@ -2758,16 +2769,59 @@ impl Walk<'_> {
         let applied = (binders.iter().enumerate()).fold(value, |f, (j, (_, icit, _))| {
             Term::App(Rc::new(f), Rc::new(Term::Var(m - 1 - j)), *icit)
         });
-        let cost = if stored > 0 && m > 0 {
-            self.app_cost(&applied, d + m, stored)?
-        } else {
-            self.cost(&applied, d + m)?
+        let walk = || {
+            if stored > 0 && m > 0 {
+                self.app_cost(&applied, d + m, stored)
+            } else {
+                self.cost(&applied, d + m)
+            }
         };
-        let cost = cost.unwrap_or_else(|| number(0));
+        let outer = self.untyped.replace(false);
+        let mut cost = self.under(d, vec![None; m], walk);
+        // Few methods change an array, and only the copy's charge reads the
+        // parameters' types, so they are worked out when it asks.
+        if cost.is_err() && self.untyped.get() {
+            let types = self.method_param_types(iface, field, dict, d)?;
+            cost = self.under(d, types, walk);
+        }
+        self.untyped.set(outer);
+        let cost = cost?.unwrap_or_else(|| number(0));
         Ok(binders
             .into_iter()
             .rev()
             .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+
+    /// The types of the parameters of field `field` of the dictionary `dict`
+    /// of `iface`, at depth `d`, each in the context before it; none where
+    /// the dictionary's own type isn't known.
+    fn method_param_types(
+        &self,
+        iface: DataId,
+        field: usize,
+        dict: &Term,
+        d: usize,
+    ) -> std::result::Result<Vec<Option<Term>>, Why> {
+        use stitchwort_core::value::Value;
+        let Some(Value::Data(data, args)) = self.type_value(dict, d)? else {
+            return Ok(Vec::new());
+        };
+        let (true, Some(arg)) = (data == iface, args.first()) else {
+            return Ok(Vec::new());
+        };
+        let arg = crate::check::quote_internal(&self.e.ev(), self.level(d), arg)
+            .map_err(|e| e.to_string())?;
+        let (ty, arrows) = self.e.method_type(iface, field, &arg, dict)?;
+        let mut types = Vec::with_capacity(arrows);
+        let mut ty = ty.strip_loc();
+        while types.len() < arrows {
+            let Term::Pi(_, _, dom, cod, _) = ty else {
+                break;
+            };
+            types.push(Some((**dom).clone()));
+            ty = cod.strip_loc();
+        }
+        Ok(types)
     }
 
     /// A call of an interface's method or projection on its dictionary and
@@ -3010,8 +3064,12 @@ impl Walk<'_> {
         let ty = match term {
             Term::Loc(_, t) => return self.type_value(t, d),
             Term::Ann(_, ty) => (**ty).clone(),
+            Term::Def(f) => self.e.kernel.def(*f).ty().clone(),
             Term::Var(ix) => match self.param(*ix, d) {
                 Some(k) => (self.m.params[k].2)
+                    .shift(&self.e.ev(), ix + 1, 0)
+                    .map_err(|e| e.to_string())?,
+                None if let Some(i) = self.eta_param(*ix, d) => (self.m.eta[i].2)
                     .shift(&self.e.ev(), ix + 1, 0)
                     .map_err(|e| e.to_string())?,
                 None => {
@@ -3072,14 +3130,42 @@ impl Walk<'_> {
     }
 
     /// The last-use verdicts at the call of `callee` at `site`
-    /// (`crate::consume`), for a walk of a definition's body.
-    fn verdicts(&self, site: Option<Span>, callee: DefId) -> Vec<crate::consume::Verdict> {
-        if self.outside || self.m.id.0 >= self.e.kernel.env.def_count() {
-            return Vec::new();
-        }
-        let mut verdicts = self.e.consume_verdicts(self.m.id, site, callee);
+    /// (`crate::consume`), for a walk of a definition's body: one at least for
+    /// each array `callee` changes. This is where the charge of a copy is
+    /// decided. A change with no verdict here is one the analysis said
+    /// nothing about (a call it didn't see, one with no place in the source,
+    /// an instance's method walked outside its own definition), and `callee`'s
+    /// own time counts it as made in place, so it is a copy at this call
+    /// (SW-8590). `set`, `push` and `pop` with no verdict have none added:
+    /// their own time is a copy's.
+    fn verdicts(
+        &self,
+        site: Option<Span>,
+        callee: DefId,
+    ) -> std::result::Result<Vec<crate::consume::Verdict>, Why> {
+        let mut verdicts = if self.outside || self.m.id.0 >= self.e.kernel.env.def_count() {
+            Vec::new()
+        } else {
+            (self.e.consume_verdicts(self.m.id, site, callee)).map_err(|e| e.to_string())?
+        };
         verdicts.retain(|v| v.owner == self.m.id);
-        verdicts
+        if self.e.consuming_native(callee).is_none() {
+            let summary = self.e.consume_summary(callee).map_err(|e| e.to_string())?;
+            for (param, path) in summary.consumes() {
+                if !(verdicts.iter()).any(|v| v.param == *param && v.path == *path) {
+                    verdicts.push(crate::consume::Verdict {
+                        owner: self.m.id,
+                        site: site.unwrap_or(Span::NOWHERE),
+                        callee,
+                        param: *param,
+                        path: path.clone(),
+                        reason: crate::consume::Reason::NotOwned,
+                        at: None,
+                    });
+                }
+            }
+        }
+        Ok(verdicts)
     }
 
     /// What copying the array at `path` in the argument `callee`'s call
@@ -3132,6 +3218,7 @@ impl Walk<'_> {
                 continue;
             }
             let Some(Value::Data(data, _)) = self.type_value(&target, d)? else {
+                self.untyped.set(true);
                 return Err(
                     "it passes an array that is used again to a definition that changes it, \
                      inside a value whose type the time function can't name: the copy's cost \
@@ -3142,6 +3229,7 @@ impl Walk<'_> {
             target = Term::Proj(data, j, Rc::new(target));
         }
         let Some(Value::Data(array, _)) = self.type_value(&target, d)? else {
+            self.untyped.set(true);
             return Err(
                 "it passes an array that is used again to a definition that changes it, and \
                  the time function can't name its type: the copy's cost needs it"
@@ -3304,7 +3392,7 @@ impl Walk<'_> {
                         // An array change at its last use is made in place,
                         // 1; a shared array passed to a parameter its callee
                         // changes is copied, its size plus 1 (`crate::consume`).
-                        let verdicts = self.verdicts(site, *id);
+                        let verdicts = self.verdicts(site, *id)?;
                         if self.e.consuming_native(*id).is_some() {
                             if !verdicts.is_empty() && verdicts.iter().all(|v| v.reason.in_place())
                             {
@@ -3312,9 +3400,8 @@ impl Walk<'_> {
                             }
                         } else {
                             for v in verdicts.iter().filter(|v| !v.reason.in_place()) {
-                                let Some((arg, _)) = args.get(v.param) else {
-                                    continue;
-                                };
+                                let (arg, _) = (args.get(v.param))
+                                    .ok_or("a call without the array it changes")?;
                                 let copy = if crate::consume::through_ctor(&v.path) {
                                     self.copy_helper_cost(*id, &args, v.param, &v.path)?
                                 } else {
@@ -3786,7 +3873,7 @@ impl Walk<'_> {
         // Read as `x => f x` called here: where this site copies an array
         // `f` changes (`crate::consume`), the copy is charged at that call,
         // which needs the parameters' types.
-        let copies = (self.verdicts(self.span.get(), *id).iter()).any(|v| !v.reason.in_place());
+        let copies = (self.verdicts(self.span.get(), *id)?.iter()).any(|v| !v.reason.in_place());
         let mut call = Term::Def(*id);
         for (a, icit) in &given {
             let a = a.shift(g, k, 0).map_err(|d| d.to_string())?;

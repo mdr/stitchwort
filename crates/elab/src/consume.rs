@@ -32,7 +32,7 @@
 //! of `o`) relies only on the sources placed there. `let p := o` and a
 //! `let` inside a lambda stay whole-value or unowned. A variable (or a
 //! field of one) passed for a parameter the callee never reads isn't a use
-//! of it: the runtime passes nothing there (`run_unread`).
+//! of it: the runtime passes nothing there (`surely_unread`).
 //!
 //! **Callbacks.** A lambda's parameter is owned when the function it is
 //! passed to hands that argument over at its last use, every time it calls
@@ -61,6 +61,14 @@
 //! may hold anything the callee handed it, and a shared part anything, so
 //! with either every argument counts as held (SW-7142 review, B1).
 //!
+//! **Not known.** An answer the analysis gives up on is the dear one, and
+//! which that is depends on who asks, so there is no one answer for "don't
+//! know". A callee's change that has no verdict at a call is a copy, charged
+//! to the caller there: `Walk::verdicts` in `crate::time` is the one place
+//! that decides it. "Unread" and "read" are asked apart
+//! ([`An::surely_unread`], [`An::surely_read`]). An analysis the budget cuts
+//! short keeps nothing and gives the error.
+//!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
 //! place; a `case` inside a leaf; a change of a field of a value of an
@@ -84,7 +92,7 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId, Term};
+use stitchwort_core::{DataId, DefId, ResourceError, Term};
 use stitchwort_syntax::Span;
 
 use crate::Elaborator;
@@ -110,7 +118,8 @@ pub enum Reason {
     /// known to hand it over at its last use.
     UnknownCallback,
     /// A copy: a parameter of a function stored in a record (a record of
-    /// functions, such as `Graph.Costs`). Whether it is shared depends on
+    /// functions, such as `Graph.Costs`), or of a named definition used as a
+    /// value where nothing says how it is called. Whether it is shared depends on
     /// how the record's users call the field, which the analysis doesn't
     /// see, so `f.time` charges a copy but nothing warns (consume-once.md
     /// §4 B lets an unknowable site stay silent; SW-6011).
@@ -453,6 +462,31 @@ pub(crate) struct Table {
     sites: HashMap<(Span, DefId), Vec<Verdict>>,
 }
 
+/// A group being analysed. Dropped before it is `finished` (the budget ran
+/// out part way, or a panic), it takes the group's provisional summaries with
+/// it: they start optimistic, so one left behind would charge a later
+/// declaration too little (SW-8590).
+struct Unfinished<'a> {
+    table: &'a std::cell::RefCell<Table>,
+    ids: Vec<DefId>,
+    finished: bool,
+}
+
+impl Drop for Unfinished<'_> {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        // Borrowed only if a panic unwinds through a borrow.
+        if let Ok(mut table) = self.table.try_borrow_mut() {
+            for id in &self.ids {
+                table.busy.remove(id);
+                table.summaries.remove(id);
+            }
+        }
+    }
+}
+
 /// What the reference counter charges at one call, as `f.time` does
 /// (`reference::SiteCharge` in core's test-only evaluator): a change in
 /// place costs 1, and a call passing a shared array to a parameter its
@@ -464,6 +498,10 @@ pub enum SiteCharge {
     Copies(Vec<(usize, Vec<Step>)>),
 }
 
+/// A call, by its place in the source and its callee, and what the reference
+/// counter charges there.
+pub type ChargedSite = ((Span, DefId), SiteCharge);
+
 impl Elaborator {
     /// The verdicts at the call of `callee` at `site`, its definition
     /// analysed first.
@@ -472,34 +510,34 @@ impl Elaborator {
         owner: DefId,
         site: Option<Span>,
         callee: DefId,
-    ) -> Vec<Verdict> {
-        self.consume_group(owner);
+    ) -> Result<Vec<Verdict>, ResourceError> {
+        self.consume_group(owner)?;
         let Some(site) = site else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
-        (self.caches.consume.borrow().sites.get(&(site, callee)))
+        Ok((self.caches.consume.borrow().sites.get(&(site, callee)))
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_default())
     }
 
     /// Every verdict in `id`'s body: for the copy warning (SW-5908) and
     /// tests.
-    pub fn consume_verdicts_of(&self, id: DefId) -> Vec<Verdict> {
-        self.consume_group(id);
+    pub fn consume_verdicts_of(&self, id: DefId) -> Result<Vec<Verdict>, ResourceError> {
+        self.consume_group(id)?;
         let mut out: Vec<Verdict> = (self.caches.consume.borrow().sites.values())
             .flatten()
             .filter(|v| v.owner == id)
             .cloned()
             .collect();
         out.sort_by_key(|v| (v.site.start, v.callee.0, v.param));
-        out
+        Ok(out)
     }
 
     /// What the reference counter charges at each call, for every
     /// definition: `set`, `push` and `pop` in place where the verdict says
     /// so, and the copies callers pay where they pass a shared array to a
     /// parameter that is changed. Analyses every definition.
-    pub fn consume_sites(&self) -> Vec<((Span, DefId), SiteCharge)> {
+    pub fn consume_sites(&self) -> Result<Vec<ChargedSite>, ResourceError> {
         for id in self.kernel.env.def_ids() {
             // Time functions repeat their definition's calls as arguments
             // at the same spans; they are never counted.
@@ -508,7 +546,7 @@ impl Elaborator {
                 .iter()
                 .any(|suffix| name.ends_with(&format!(".{suffix}")));
             if self.analysable(id) && !time {
-                self.consume_group(id);
+                self.consume_group(id)?;
             }
         }
         let table = self.caches.consume.borrow();
@@ -531,7 +569,7 @@ impl Elaborator {
             }
         }
         out.sort_by_key(|((s, c), _)| (s.file.index(), s.start, s.end, c.0));
-        out
+        Ok(out)
     }
 
     /// The array parameter of `set`, `push` or `pop`, if `id` is one.
@@ -692,7 +730,7 @@ impl Elaborator {
     /// same as the lambda `a x => a.push x`), or one whose summary's result
     /// is fresh.
     fn returns_fresh(&self, id: DefId) -> bool {
-        self.native_returns_fresh(id) || self.consume_summary(id).result == Res::Fresh
+        self.native_returns_fresh(id) || self.summary_so_far(id).result == Res::Fresh
     }
 
     pub(crate) fn array_param(&self, id: DefId) -> Option<usize> {
@@ -720,34 +758,48 @@ impl Elaborator {
             && !self.kernel.env.builtins().has_native(id)
     }
 
-    /// `id`'s summary, its group analysed first if need be.
-    pub(crate) fn consume_summary(&self, id: DefId) -> Rc<Summary> {
+    /// `id`'s summary, its group analysed first if need be. One that isn't
+    /// analysable changes no array a caller could be charged for. The error
+    /// if the budget ran out before it was known: nothing is kept then.
+    pub(crate) fn consume_summary(&self, id: DefId) -> Result<Rc<Summary>, ResourceError> {
         if let Some(s) = self.caches.consume.borrow().summaries.get(&id) {
             // A memo keyed by a declaration: a hit is a read of it.
             crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
-            return s.clone();
+            return Ok(s.clone());
         }
-        if !self.analysable(id) || self.kernel.machine.budget.nesting("elaborator").is_err() {
-            return Rc::new(Summary::opaque());
+        if !self.analysable(id) {
+            return Ok(Rc::new(Summary::opaque()));
         }
-        self.consume_group(id);
-        (self.caches.consume.borrow().summaries.get(&id))
+        self.consume_group(id)?;
+        Ok((self.caches.consume.borrow().summaries.get(&id))
             .cloned()
-            .unwrap_or_else(|| Rc::new(Summary::opaque()))
+            .expect("a finished group has its summaries"))
+    }
+
+    /// [`Self::consume_summary`] inside the analysis. Opaque if the budget
+    /// has run out, which is no answer: [`Self::consume_group`] sees that it
+    /// has and keeps nothing that rests on this.
+    fn summary_so_far(&self, id: DefId) -> Rc<Summary> {
+        self.consume_summary(id)
+            .unwrap_or_else(|_| Rc::new(Summary::opaque()))
     }
 
     /// Analyses `id`'s recursive group, if it isn't yet: its summaries to a
-    /// fixed point from an optimistic start, then its verdicts.
-    fn consume_group(&self, id: DefId) {
+    /// fixed point from an optimistic start, then its verdicts. Where the
+    /// budget runs out part way, nothing about the group is kept, and the
+    /// error says so.
+    fn consume_group(&self, id: DefId) -> Result<(), ResourceError> {
         {
             let table = self.caches.consume.borrow();
             if table.done.contains(&id) || table.busy.contains(&id) {
-                return;
+                return Ok(());
             }
         }
         if !self.analysable(id) {
-            return;
+            return Ok(());
         }
+        let budget = &self.kernel.machine.budget;
+        budget.nesting("last-use analysis")?;
         let ids: Vec<DefId> = match self.kernel.def(id).group() {
             Some(group) => group
                 .iter()
@@ -761,6 +813,11 @@ impl Elaborator {
             .borrow_mut()
             .busy
             .extend(ids.iter().copied());
+        let mut unfinished = Unfinished {
+            table: &self.caches.consume,
+            ids: ids.clone(),
+            finished: false,
+        };
         // A recursive walk down a recursive type (`pushEach rest` on the
         // tail of `[a, ..rest]`) gives its head a path one step longer each
         // round, which never settles; without constructor paths the head
@@ -813,6 +870,12 @@ impl Elaborator {
             let (_, v) = self.analyse(m, settled, ctors);
             verdicts.extend(v);
         }
+        // Every walk above stops short once the budget has run out, and it
+        // stays run out, so this sees it wherever it happened.
+        if let Some(e) = budget.exhausted() {
+            return Err(e);
+        }
+        unfinished.finished = true;
         let mut table = self.caches.consume.borrow_mut();
         for v in verdicts {
             let entry = table.sites.entry((v.site, v.callee)).or_default();
@@ -824,6 +887,7 @@ impl Elaborator {
             table.busy.remove(&m);
             table.done.insert(m);
         }
+        Ok(())
     }
 
     /// A summary that hands every callback's arguments over, relies on
@@ -886,7 +950,7 @@ impl Elaborator {
     /// lifted `match`'s helper, given `let`s its kernel body re-creates from
     /// the variables they were computed from (`Elaborator::run_body`). The
     /// runtimes run that body, reading the `let` from its parameter, and
-    /// pass nothing for a variable it then never reads ([`Self::run_unread`]
+    /// pass nothing for a variable it then never reads ([`An::surely_unread`]
     /// already looks at it), so a change of the `let` is a change of that
     /// parameter, not of the variable it came from (`let { cells, .. } :=
     /// s`, re-created as `s.cells`). Its calls are the kernel body's, at the
@@ -1176,6 +1240,16 @@ struct Occ {
     alias: Option<Key>,
 }
 
+/// The most terms one [`An::surely_read`] looks at.
+const SEARCH: usize = 10_000;
+
+/// What one [`An::surely_read`] has found so far.
+#[derive(Default)]
+struct Search {
+    terms: usize,
+    known: HashMap<(DefId, usize), bool>,
+}
+
 /// A leaf's uses, in strict evaluation order, and where each node's
 /// evaluation ends.
 #[derive(Default)]
@@ -1319,8 +1393,8 @@ impl An<'_> {
 
     /// One level of a walk over a term: whether the operation has used the
     /// stack it may. The walks then stop short; the budget has marked the
-    /// operation too deep, so its result is reported as that error and the
-    /// partial analysis is never used.
+    /// operation too deep, so [`Elaborator::consume_group`] gives that error
+    /// and drops the partial analysis.
     fn nesting(&self) -> bool {
         (self.e.kernel.machine.budget)
             .nesting("last-use analysis")
@@ -1372,8 +1446,8 @@ impl An<'_> {
         None
     }
 
-    /// Whether the body `id` runs never reads its parameter `k`: a lifted
-    /// `match` given a `let` it would otherwise re-create from the
+    /// Whether the body `id` runs surely never reads its parameter `k`: a
+    /// lifted `match` given a `let` it would otherwise re-create from the
     /// variables the `let` was computed from (`Elaborator::run_body`),
     /// which it still takes, or any function that ignores a parameter
     /// (SW-7124). The runtimes pass nothing for such a parameter when the
@@ -1381,22 +1455,27 @@ impl An<'_> {
     /// one isn't a use of it. A parameter that is only handed on, bare,
     /// to an unread one (of a lifted `match`'s helper, or of the function
     /// itself in a loop) is unread too, as the runtime finds it: the
-    /// greatest such set, so a cycle of such calls is unread.
-    fn run_unread(&self, id: DefId, k: usize) -> bool {
-        self.unread_param(id, k, &mut Vec::new())
+    /// greatest such set, so a cycle of such calls is unread, however long.
+    ///
+    /// `false` is "read, or not known": it may stand for a use of the
+    /// argument, never for the callee letting go of it. That is
+    /// [`Self::surely_read`]'s to say (SW-8590).
+    fn surely_unread(&self, id: DefId, k: usize) -> bool {
+        let mut work = vec![(id, k)];
+        let mut seen: HashSet<(DefId, usize)> = work.iter().copied().collect();
+        while let Some((id, k)) = work.pop() {
+            let Some(handed) = self.only_handed_on(id, k) else {
+                return false;
+            };
+            work.extend(handed.into_iter().filter(|p| seen.insert(*p)));
+        }
+        true
     }
 
-    /// [`Self::run_unread`], with `assumed` the parameters being decided up
-    /// the call chain, taken as unread. Occurrences it can't place count as
-    /// reads, so a doubt is a use of the argument and the copy is charged.
-    /// Past eight levels of hand-overs it answers "read", so a longer
-    /// chain than the runtime's greatest fixpoint is charged the copy.
-    fn unread_param(&self, id: DefId, k: usize, assumed: &mut Vec<(DefId, usize)>) -> bool {
-        // Depth: one frame per hand-over along a call chain; `DEPTH` stops it at 8.
-        const DEPTH: usize = 8;
-        if assumed.contains(&(id, k)) {
-            return true;
-        }
+    /// The parameters `id`'s run body hands its parameter `k` on to, bare,
+    /// if it does nothing else with it; `None` if it reads it, or has an
+    /// occurrence this can't place.
+    fn only_handed_on(&self, id: DefId, k: usize) -> Option<Vec<(DefId, usize)>> {
         let def = self.kernel().def(id);
         let n = def.arity();
         // The runtime never drops a native's argument.
@@ -1404,13 +1483,11 @@ impl An<'_> {
             || self.e.reading_native(id).is_some()
             || self.kernel().env.registry().is_runtime_native(id)
         {
-            return false;
+            return None;
         }
-        let Some(run) = def.own_run_body().or_else(|| def.computing_body()) else {
-            return false;
-        };
-        if k >= n || run.count_lams() < n || assumed.len() >= DEPTH {
-            return false;
+        let run = def.own_run_body().or_else(|| def.computing_body())?;
+        if k >= n || run.count_lams() < n {
+            return None;
         }
         let param = n - 1 - k;
         let body = run.peel_lams(n);
@@ -1455,15 +1532,115 @@ impl An<'_> {
             }
         }
         // Each hand-over is also counted as a mention, by its variable.
-        if mentions > handed.len() + dead {
+        (mentions <= handed.len() + dead).then_some(handed)
+    }
+
+    /// Whether the body `id` runs surely reads its parameter `k`, whatever
+    /// the runtime's optimiser leaves out: only then is a value passed for it,
+    /// which the callee lets go of in an arm that doesn't use it. `false` is
+    /// "unread, or not known", which keeps the value held and so charges a
+    /// copy. Not the opposite of [`Self::surely_unread`]: a use in a `let`
+    /// that nothing reads is neither.
+    fn surely_read(&self, id: DefId, k: usize) -> bool {
+        self.param_read(id, k, &mut Search::default())
+    }
+
+    /// [`Self::surely_read`], as part of `search`. A parameter met again on
+    /// the way isn't read by going round.
+    fn param_read(&self, id: DefId, k: usize, search: &mut Search) -> bool {
+        if let Some(&known) = search.known.get(&(id, k)) {
+            return known;
+        }
+        search.known.insert((id, k), false);
+        let def = self.kernel().def(id);
+        let n = def.arity();
+        let read = match def.own_run_body().or_else(|| def.computing_body()) {
+            Some(run) if k < n && run.count_lams() >= n => {
+                self.reads(run.peel_lams(n), n - 1 - k, search)
+            }
+            _ => false,
+        };
+        search.known.insert((id, k), read);
+        read
+    }
+
+    /// Whether working out `t`'s value surely reads variable `var`. Past
+    /// [`SEARCH`] terms in all it answers "not known".
+    fn reads(&self, t: &Term, var: usize, search: &mut Search) -> bool {
+        search.terms += 1;
+        if search.terms > SEARCH || self.nesting() {
             return false;
         }
-        assumed.push((id, k));
-        let all = handed
-            .iter()
-            .all(|&(g, at)| self.unread_param(g, at, assumed));
-        assumed.pop();
-        all
+        let g = self.kernel();
+        match t {
+            Term::Loc(_, x) | Term::Ann(x, _) | Term::Proj(_, _, x) => self.reads(x, var, search),
+            Term::Var(i) => *i == var,
+            Term::Let(_, _, v, b, _, mark) => {
+                self.reads(b, var + 1, search)
+                    || (!mark.is_proof() && self.reads(v, var, search) && self.reads(b, 0, search))
+            }
+            Term::Case(i, _, branches) => {
+                (*i == var && branches.len() > 1)
+                    || branches.iter().any(|branch| {
+                        let fields = branch.names.len();
+                        branch.body.as_ref().is_some_and(|body| {
+                            self.reads(body, var + fields, search)
+                                || (*i == var && (0..fields).any(|f| self.reads(body, f, search)))
+                        })
+                    })
+            }
+            Term::NumCase(i, arms, default) => {
+                *i == var
+                    || arms.iter().any(|arm| self.reads(&arm.body, var, search))
+                    || self.reads(default, var, search)
+            }
+            Term::Ctor(d, c, args) => {
+                let erased = &g.env.data(*d).ctors()[*c].field_erased;
+                (args.iter().zip(erased)).any(|(a, erased)| !*erased && self.reads(a, var, search))
+            }
+            Term::App(..) => {
+                if let Some(parts) = self.if_parts(t) {
+                    return self.reads(parts.cond, var, search)
+                        || (parts.arms.iter()).any(|(_, arm)| self.reads(arm, var + 1, search));
+                }
+                match self.glue(t) {
+                    Some(Glue::Value(v)) => return self.reads(v, var, search),
+                    Some(Glue::Let(v, _, b)) => {
+                        return self.reads(b, var + 1, search)
+                            || (self.reads(v, var, search) && self.reads(b, 0, search));
+                    }
+                    Some(Glue::Other) => return false,
+                    None => {}
+                }
+                let (head, args) = crate::time::spine(t);
+                match head {
+                    Term::Def(id) => {
+                        let def = g.def(*id);
+                        if def.proof()
+                            || def.ty().is_type_former_type()
+                            || args.len() != def.arity()
+                        {
+                            return false;
+                        }
+                        let native = g.env.builtins().has_native(*id)
+                            || g.env.registry().is_runtime_native(*id)
+                            || self.projection_field(*id).is_some();
+                        let erased = self.e.erased_params(*id, args.len());
+                        (args.iter().enumerate()).any(|(k, (a, _))| {
+                            !erased[k]
+                                && self.reads(a, var, search)
+                                && (native || self.param_read(*id, k, search))
+                        })
+                    }
+                    // A function parameter is called; what it does with its
+                    // arguments isn't known.
+                    Term::Var(i) => *i == var,
+                    _ => false,
+                }
+            }
+            // A lambda's captures may be left out, and so may the rest.
+            _ => false,
+        }
     }
 
     /// For `let x := value; body`, how many times variable `var` (as `value`
@@ -1707,7 +1884,10 @@ impl An<'_> {
                         let def = g.def(*id);
                         if !(def.proof() || def.ty().is_type_former_type()) {
                             let erased = self.e.erased_params(*id, args.len());
-                            let borrow = self.e.reading_native(*id);
+                            // Partly applied, a native holds its arguments.
+                            let full = args.len() >= def.arity();
+                            let borrow = self.e.reading_native(*id).filter(|_| full);
+                            let change = self.e.consuming_native(*id).filter(|_| full);
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
                                 // parameter the callee's run body never
@@ -1719,7 +1899,7 @@ impl An<'_> {
                                 if erased[k]
                                     || (args.len() == def.arity()
                                         && self.is_variable_or_field(a)
-                                        && self.run_unread(*id, k))
+                                        && self.surely_unread(*id, k))
                                 {
                                     if !erased[k]
                                         && let Term::Var(ix) = a.strip_loc()
@@ -1731,7 +1911,7 @@ impl An<'_> {
                                 }
                                 let kind = if Some(k) == borrow {
                                     Kind::Borrow
-                                } else if Some(k) == self.e.consuming_native(*id) {
+                                } else if Some(k) == change {
                                     Kind::Change
                                 } else if let Some(j) = self.projection_field(*id)
                                     && k + 1 == def.arity()
@@ -1933,8 +2113,10 @@ impl An<'_> {
         lf.end.insert(ptr(t), lf.last);
     }
 
+    /// Where `t`'s evaluation ends in the leaf's order. A term that wasn't
+    /// ordered ends before everything, so every use counts as a later one.
     fn end(&self, t: &Term, lf: &Leaf) -> usize {
-        lf.end.get(&ptr(t)).copied().unwrap_or(lf.last)
+        lf.end.get(&ptr(t)).copied().unwrap_or(0)
     }
 
     /// Phase 2: the calls in `t`, each judged, with the ownership of the
@@ -1989,6 +2171,7 @@ impl An<'_> {
                     self.kill(k);
                 }
             }
+            Term::Def(id) => self.function_value(*id, span),
             Term::App(..) => match self.glue(t) {
                 Some(Glue::Let(comp, x, body)) => {
                     self.visit(comp, env, lam, span, false, lf);
@@ -2262,7 +2445,7 @@ impl An<'_> {
                 }
                 let erased = self.e.erased_params(id, args.len());
                 let full = args.len() >= def.arity() && def.arity() > 0;
-                let summary = (full && self.e.analysable(id)).then(|| self.e.consume_summary(id));
+                let summary = (full && self.e.analysable(id)).then(|| self.e.summary_so_far(id));
                 let functions = if summary.is_some() {
                     self.e.function_params(id)
                 } else {
@@ -2297,20 +2480,32 @@ impl An<'_> {
                             self.pass_on(p, s, k, &args, cut, env, lf);
                             continue;
                         }
-                        // A named definition passed as the callback: what it
-                        // changes in place must be handed over, as for a
-                        // lambda's parameters; where it isn't, the verdict
-                        // is a copy, charged at each call of its
-                        // eta-expansion `x => f x` (`Walk::named_cost_function`,
-                        // and the counter's `eta_at_site`).
-                        if let Term::Def(g) = peel(a)
+                        // A named definition passed as the callback, perhaps
+                        // given its first arguments: what it changes in place
+                        // must be handed over, as for a lambda's parameters;
+                        // where it isn't, the verdict is a copy, charged at
+                        // each call of its eta-expansion `x => f x`
+                        // (`Walk::named_cost_function`, and the counter's
+                        // `eta_at_site`). An argument given is held by the
+                        // function value from one call to the next.
+                        let (head, given) = crate::time::spine(peel(a));
+                        if let Term::Def(g) = head
                             && self.e.analysable(*g)
+                            && given.len() < self.e.kernel.def(*g).arity()
                             && let Some(site) = span
                         {
-                            let callback = self.e.consume_summary(*g);
+                            let callback = self.e.summary_so_far(*g);
                             for (j, path) in callback.consumes.clone() {
-                                let judged = self.handed(s, k, j, &path, &args, cut, env, lf);
-                                self.record(site, *g, j, path, a, judged, Vec::new());
+                                if let Some(j2) = j.checked_sub(given.len()) {
+                                    let judged = self.handed(s, k, j2, &path, &args, cut, env, lf);
+                                    self.record(site, *g, j, path, a, judged, Vec::new());
+                                } else {
+                                    self.unknown_caller(site, *g, j, path);
+                                }
+                            }
+                            let erased = self.e.erased_params(*g, given.len());
+                            for ((x, _), _) in given.iter().zip(erased).filter(|(_, e)| !e) {
+                                self.visit(x, env, lam, span, false, lf);
                             }
                             continue;
                         }
@@ -2318,6 +2513,7 @@ impl An<'_> {
                     self.visit(a, env, lam, span, false, lf);
                 }
                 if !full {
+                    self.function_value(id, span);
                     return;
                 }
                 let Some(site) = span else { return };
@@ -2350,6 +2546,11 @@ impl An<'_> {
                             _ => None,
                         });
                 if let Some(p) = function {
+                    // Given only some of its arguments, it is a function
+                    // value: nothing says what the others will be.
+                    if args.len() < self.hands.iter().filter(|((f, _), _)| *f == p).count() {
+                        self.kill(p);
+                    }
                     for (j, (a, _)) in args.iter().enumerate() {
                         let judged = self.judge(a, &[], cut, env, lf);
                         let sources = sources_of(judged);
@@ -2370,6 +2571,34 @@ impl An<'_> {
                 self.visit(head, env, lam, span, false, lf);
             }
         }
+    }
+
+    /// The definition `id` used as a function value (named without all its
+    /// arguments) where its caller isn't known: each array it changes is
+    /// charged a copy, at the calls made of the value.
+    fn function_value(&mut self, id: DefId, span: Option<Span>) {
+        let (Some(site), true) = (span, self.e.analysable(id)) else {
+            return;
+        };
+        if self.e.kernel.def(id).arity() == 0 {
+            return;
+        }
+        for (k, path) in self.e.summary_so_far(id).consumes.clone() {
+            self.unknown_caller(site, id, k, path);
+        }
+    }
+
+    /// A copy, at a call of `callee` whose caller isn't known.
+    fn unknown_caller(&mut self, site: Span, callee: DefId, param: usize, path: Vec<Step>) {
+        self.verdicts.push(Verdict {
+            owner: self.id,
+            site,
+            callee,
+            param,
+            path,
+            reason: Reason::FieldFunction,
+            at: None,
+        });
     }
 
     /// Records a verdict, and what an in-place one relies on. `dropped`:
@@ -2986,7 +3215,7 @@ impl An<'_> {
                         if !self.e.analysable(*id) {
                             return Err((Reason::NotOwned, None));
                         }
-                        let summary = self.e.consume_summary(*id);
+                        let summary = self.e.summary_so_far(*id);
                         match &summary.result {
                             Res::Fresh => Ok(Vec::new()),
                             Res::From(from) => {
@@ -3105,7 +3334,7 @@ impl An<'_> {
         {
             return None;
         }
-        let summary = self.e.consume_summary(*id);
+        let summary = self.e.summary_so_far(*id);
         let Res::From(from) = &summary.result else {
             return None;
         };
@@ -3429,7 +3658,7 @@ impl An<'_> {
             return false;
         };
         let at = |o: &Occ| o.step.into_iter().collect::<Vec<_>>();
-        let summary = self.e.consume_summary(callee);
+        let summary = self.e.summary_so_far(callee);
         let consumed =
             |p: usize, o: &Occ| summary.consumes.iter().any(|(q, s)| *q == p && *s == at(o));
         n == un
@@ -3469,10 +3698,7 @@ impl An<'_> {
     fn callee_drops(&self, change: &Occ, u: &Occ) -> bool {
         match (change.call, u.call) {
             (Some((n1, callee, k)), Some((n2, callee2, j))) => {
-                n1 == n2
-                    && callee == callee2
-                    && j != k
-                    && self.e.consume_summary(callee).drops(k, j)
+                n1 == n2 && callee == callee2 && j != k && self.e.summary_so_far(callee).drops(k, j)
             }
             _ => false,
         }
@@ -3485,8 +3711,8 @@ impl An<'_> {
     /// change as a parameter its callee drops in turn; and nothing bound in
     /// scope taken from it (a field matched out of it, say). The runtime
     /// drops a variable a branch doesn't use as the branch starts, but only
-    /// one the body reads somewhere: a parameter it never reads, or only
-    /// hands on to itself ([`Self::run_unread`]), is held through the call.
+    /// one the body reads somewhere ([`Self::surely_read`]): a parameter it
+    /// never reads, or only hands on, is held through the call.
     fn dropped(&self, a: &Term, env: &[Slot], lf: &Leaf) -> Vec<usize> {
         let a = peel(a);
         if !matches!(a, Term::Var(_)) {
@@ -3512,13 +3738,13 @@ impl An<'_> {
             .filter(|&j| {
                 let key = (0, j);
                 env.get(j).is_some_and(|s| s.key == key)
-                    && !self.run_unread(self.id, j)
                     && !lf.held.iter().any(|(k, _)| *k == key)
                     && !env.iter().skip(n).any(|s| from(&s.own, key))
                     && (lf.occs.iter().filter(|u| u.key == key)).all(|u| {
                         u.lam == 0
                             && (other_arm(&change.arms, &u.arms) || self.callee_drops(change, u))
                     })
+                    && self.surely_read(self.id, j)
             })
             .collect()
     }

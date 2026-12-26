@@ -240,7 +240,7 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
     let times = session.elab.native_times();
     // Array changes in place, and the copies callers pay, where the
     // derivation's last-use verdicts put them (D3949).
-    let sites: Vec<_> = (session.elab.consume_sites().into_iter())
+    let sites: Vec<_> = (session.elab.consume_sites().expect("analysed").into_iter())
         .map(|(key, charge)| {
             let charge = match charge {
                 stitchwort_elab::consume::SiteCharge::InPlace => reference::SiteCharge::InPlace,
@@ -3188,14 +3188,18 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
                         let name = session.elab.kernel.def(*d).name();
                         name.starts_with(&prefix) && !name.ends_with(".time")
                     })
-                    .flat_map(|d| session.elab.consume_verdicts_of(d))
+                    .flat_map(|d| session.elab.consume_verdicts_of(d).expect("analysed"))
                     .map(|v| v.reason)
                     .collect();
             }
             let id = def_named(session, &format!("CostAuditLastUse.{name}"));
-            (session.elab.consume_verdicts_of(id).into_iter())
-                .map(|v| v.reason)
-                .collect()
+            (session
+                .elab
+                .consume_verdicts_of(id)
+                .expect("analysed")
+                .into_iter())
+            .map(|v| v.reason)
+            .collect()
         };
         let mut checked: Vec<(String, Vec<Reason>, Vec<Reason>)> = Vec::new();
         let mut check = |name: &str, want: &[Reason]| {
@@ -4586,4 +4590,72 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
             }
         }
     });
+}
+
+/// Time bounds that leave out an array copy the program makes are refused,
+/// and the bounds with it hold (SW-8590). In each, the change is in a function
+/// whose own time counts it as made in place, and the call had no verdict:
+/// a ring of functions longer than the search for an unread parameter went, a
+/// named function given some of its arguments, a definition without a
+/// parameter for the array, and an instance's method.
+#[test]
+fn a_time_bound_without_its_copy_is_refused() {
+    let mut ring = String::from("type Held = { cells: Array Nat, n: Nat }\n\n");
+    for i in 0..9 {
+        ring.push_str(&format!(
+            "def h{i} (cells: Array Nat) (same: Held) (k: Nat): Held :=\n  match k with\n    \
+             | 0 => {{ cells = cells.set 0 1, n = 0 }}\n    | Succ j => h{} cells same j\n\n",
+            (i + 1) % 9
+        ));
+    }
+    ring.push_str(
+        "def shared (a: Array Nat): Nat :=\n  let start: Held := { cells = a, n = 0 }\n  \
+         let { cells, n } := start\n  let same: Held := { cells, n }\n  \
+         (h0 cells same n).cells.size\n",
+    );
+    let set = "def setAt (i: Nat) (a: Array Nat): Array Nat := a.set i 1\n\n";
+    let programs = [
+        ring,
+        format!(
+            "{set}def call (f: a → b) (x: a): b := f x\n\n\
+             def shared (a: Array Nat): Nat := (call (setAt 0) a).size + a.size\n"
+        ),
+        format!(
+            "{set}def reduced: Array Nat → Array Nat := setAt 0\n\n\
+             def shared (a: Array Nat): Nat := (reduced a).size + a.size\n"
+        ),
+        "def first (a: Array t): Array t := match a.get 0 with\n  | None => a\n  \
+         | Some x => a.set 0 x\n\n\
+         interface Marks (t: Type) = { mark: t → t }\n\n\
+         instance Marks.array: Marks (Array t) := { mark = first }\n\n\
+         def shared (a: Array Nat): Nat := (Marks.mark a).size + a.size\n"
+            .to_string(),
+    ];
+    let time = "shared.time (Array.replicate (count := 3000) 0)";
+    for program in programs {
+        let errors = |bound: String| {
+            let source = format!(
+                "import Std (Array, Nat, Option)\n\n{program}\n\
+                 theorem bound: {bound} := byComputing\n"
+            );
+            stitchwort_driver::driver::with_stack(STACK, move || {
+                let mut session = Session::for_stack(STACK);
+                session.use_test_std_cache();
+                (session
+                    .load("bound.sw", &source)
+                    .err()
+                    .into_iter()
+                    .flatten())
+                .filter(|d| d.severity == stitchwort_syntax::Severity::Error)
+                .map(|d| d.code.to_string())
+                .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(errors(format!("{time} ≤ 3000")), ["E-REFL"], "{program}");
+        assert_eq!(
+            errors(format!("3000 < {time}")),
+            Vec::<String>::new(),
+            "{program}"
+        );
+    }
 }

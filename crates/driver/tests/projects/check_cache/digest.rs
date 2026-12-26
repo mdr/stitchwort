@@ -1147,8 +1147,8 @@ fn the_digest_of_a_fixed_project_is_pinned() {
     );
 }
 
-const PINNED_A: &str = "9a79410fe4cdcffa4becf09022b3b2a9290e61fe66af412d7a3c56470c5b9f07";
-const PINNED_B: &str = "0b46f78fc8edf78f03d1202e56901943c2c94584fa5822b69b166a1e7098735a";
+const PINNED_A: &str = "60f6a23414cce4f3cf831024af9423e912e9c4065ca8dfc89a5aabf3dc01cc51";
+const PINNED_B: &str = "fde98bc8598644264346448925d533e9ea4cf6fd2ddf0fb01b0784f6afe44a3a";
 
 /// Rule 4 end to end: `W-MODULE-NAME` in `B` labels `A.a`'s position, so
 /// `B`'s entry holds a position in `A`'s file and records its text. A
@@ -1269,6 +1269,63 @@ fn every_proof_edit_below_gives_what_a_check_without_the_cache_gives() {
         );
         write_file(&dir, "src/A.sw", a);
     }
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A last-use analysis that runs out of stack leaves nothing behind
+/// (SW-8590). `Chain`'s functions come from the check cache, not analysed, so
+/// the copy warning made after `use` is the first to follow them, and there
+/// are too many to follow at once. `use` passes on an array that it uses
+/// again, and its time must have that copy, not be what a cut short analysis
+/// saw: `bound` is false, and was accepted with no error.
+#[test]
+fn an_analysis_cut_short_after_a_declaration_proves_no_false_bound() {
+    const LONG: usize = 6000;
+    const STEP: usize = 250;
+    let mut chain = String::from(
+        "namespace Chain\n\nimport Std (Array, Nat)\n\n\
+         def c0 (a: Array Nat): Array Nat := a.push 1\n",
+    );
+    for i in 1..=LONG {
+        chain.push_str(&format!(
+            "def c{i} (a: Array Nat): Array Nat := c{} a\n",
+            i - 1
+        ));
+    }
+    let steps: Vec<usize> = (STEP..=LONG).step_by(STEP).collect();
+    // `more` changes every declaration, so none comes from a record. The
+    // chain's times are made a few at a time: all at once is too deep too.
+    let uses = |more: usize, bound: &str| {
+        let names: Vec<String> = steps.iter().map(|k| format!("c{k}")).collect();
+        let mut text = format!(
+            "namespace Uses\n\nimport Chain ({})\nimport Std (Array, Nat)\n\n\
+             def use (a: Array Nat): Nat := (c{LONG} a).size + a.size + {more}\n\n",
+            names.join(", ")
+        );
+        for k in &steps {
+            text.push_str(&format!(
+                "def u{k} (a: Array Nat): Nat := c{k}.time a + {more}\n"
+            ));
+        }
+        text.push_str(&format!("\ntheorem bound: {bound} := byComputing\n"));
+        text
+    };
+    let time = "use.time (Array.replicate (count := 30000) 0)";
+    let dir = temp_project(
+        "cut-short",
+        &[("src/Chain.sw", &chain), ("src/Uses.sw", &uses(1, "1 = 1"))],
+    );
+    let cache = temp_cache("cut-short-cache");
+    with_loaded(&dir, &cache, false, |_, ok| assert!(ok));
+    write_file(&dir, "src/Uses.sw", &uses(2, &format!("{time} ≤ 25000")));
+    with_loaded(&dir, &cache, false, |_, ok| {
+        assert!(!ok, "a false bound was accepted");
+    });
+    write_file(&dir, "src/Uses.sw", &uses(3, &format!("36000 ≤ {time}")));
+    with_loaded(&dir, &cache, false, |_, ok| {
+        assert!(ok, "the true bound was refused");
+    });
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }

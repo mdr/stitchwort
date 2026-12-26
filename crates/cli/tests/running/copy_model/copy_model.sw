@@ -234,3 +234,263 @@ def drainKept (a: Array Nat): Nat := (drainKeep a).size
 test "drainKept charged 3" := drainKept.time (mk size) / size == 3
 
 def runDrainKept (n: Nat): Bool := drainKept (mk n) == n - 3
+
+-- SW-8590: named functions used as values. What `setAt` changes belongs to
+-- whoever calls the value made of it, so an array used again is copied.
+def setAt (i: Nat) (a: Array Nat): Array Nat := a.set i 1
+
+def callOn (f: a → b) (x: a): b := f x
+
+def sectionShared (a: Array Nat): Nat := (callOn (setAt 0) a).size + a.size
+
+test "sectionShared charged 1" := sectionShared.time (mk size) / size == 1
+
+def runSectionShared (n: Nat): Bool := sectionShared (mk n) == 2 * n
+
+-- The same section, given the array's last use.
+def sectionOnly (a: Array Nat): Nat := (callOn (setAt 0) a).size
+
+test "sectionOnly charged 0" := sectionOnly.time (mk size) / size == 0
+
+def runSectionOnly (n: Nat): Bool := sectionOnly (mk n) == n
+
+-- A definition without a parameter for the array it is applied to.
+def setFirst: Array Nat → Array Nat := setAt 0
+
+def reducedShared (a: Array Nat): Nat := (setFirst a).size + a.size
+
+test "reducedShared charged 1" := reducedShared.time (mk size) / size == 1
+
+def runReducedShared (n: Nat): Bool := reducedShared (mk n) == 2 * n
+
+-- An instance's method, whose changes the caller sees nothing of.
+interface Marks (t: Type) = { mark: t → t }
+
+def markFirst (a: Array t): Array t := match a.get 0 with
+  | None => a
+  | Some x => a.set 0 x
+
+instance Marks.array: Marks (Array t) := { mark = markFirst }
+
+def methodShared (a: Array Nat): Nat := (Marks.mark a).size + a.size
+
+test "methodShared charged 1" := methodShared.time (mk size) / size == 1
+
+def runMethodShared (n: Nat): Bool := methodShared (mk n) == 2 * n
+
+-- Nine functions that only hand a record on, round a ring: it is held
+-- through the call, however long the ring is.
+def ring0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => ring1 cells same j
+
+def ring1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => ring2 cells same j
+
+def ring2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => ring3 cells same j
+
+def ring3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => ring4 cells same j
+
+def ring4 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 4, turn = 4 }
+  | Succ j => ring5 cells same j
+
+def ring5 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 5, turn = 5 }
+  | Succ j => ring6 cells same j
+
+def ring6 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 6, turn = 6 }
+  | Succ j => ring7 cells same j
+
+def ring7 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 7, turn = 7 }
+  | Succ j => ring8 cells same j
+
+def ring8 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 8, turn = 8 }
+  | Succ j => ring0 cells same j
+
+def ringHeld (a: Array Nat): Nat := match { cells = a, turn = 0 } with
+  | { cells, turn } =>
+    let same: Game := { cells, turn }
+    (ring0 cells same (a.size / size - 1)).cells.size
+
+test "ringHeld charged 1" := ringHeld.time (mk size) / size == 1
+
+def runRingHeld (n: Nat): Bool := ringHeld (mk n) == n
+
+-- Rings of 8 and of 12, and a ring of 3 whose functions each hand the record
+-- on to a ring of 4 of their own too.
+
+def eight0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => eight1 cells same j
+
+def eight1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => eight2 cells same j
+
+def eight2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => eight3 cells same j
+
+def eight3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => eight4 cells same j
+
+def eight4 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 4, turn = 4 }
+  | Succ j => eight5 cells same j
+
+def eight5 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 5, turn = 5 }
+  | Succ j => eight6 cells same j
+
+def eight6 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 6, turn = 6 }
+  | Succ j => eight7 cells same j
+
+def eight7 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 7, turn = 7 }
+  | Succ j => eight0 cells same j
+
+def eightHeld (a: Array Nat): Nat := match { cells = a, turn = 0 } with
+  | { cells, turn } =>
+    let same: Game := { cells, turn }
+    (eight0 cells same (a.size / size - 1)).cells.size
+
+test "eightHeld charged 1" := eightHeld.time (mk size) / size == 1
+
+def runEightHeld (n: Nat): Bool := eightHeld (mk n) == n
+
+def twelve0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => twelve1 cells same j
+
+def twelve1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => twelve2 cells same j
+
+def twelve2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => twelve3 cells same j
+
+def twelve3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => twelve4 cells same j
+
+def twelve4 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 4, turn = 4 }
+  | Succ j => twelve5 cells same j
+
+def twelve5 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 5, turn = 5 }
+  | Succ j => twelve6 cells same j
+
+def twelve6 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 6, turn = 6 }
+  | Succ j => twelve7 cells same j
+
+def twelve7 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 7, turn = 7 }
+  | Succ j => twelve8 cells same j
+
+def twelve8 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 8, turn = 8 }
+  | Succ j => twelve9 cells same j
+
+def twelve9 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 9, turn = 9 }
+  | Succ j => twelve10 cells same j
+
+def twelve10 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 10, turn = 10 }
+  | Succ j => twelve11 cells same j
+
+def twelve11 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 11, turn = 11 }
+  | Succ j => twelve0 cells same j
+
+def twelveHeld (a: Array Nat): Nat := match { cells = a, turn = 0 } with
+  | { cells, turn } =>
+    let same: Game := { cells, turn }
+    (twelve0 cells same (a.size / size - 1)).cells.size
+
+test "twelveHeld charged 1" := twelveHeld.time (mk size) / size == 1
+
+def runTwelveHeld (n: Nat): Bool := twelveHeld (mk n) == n
+
+def inner0x0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => inner0x1 cells same j
+
+def inner0x1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => inner0x2 cells same j
+
+def inner0x2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => inner0x3 cells same j
+
+def inner0x3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => inner0x0 cells same j
+
+def inner1x0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => inner1x1 cells same j
+
+def inner1x1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => inner1x2 cells same j
+
+def inner1x2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => inner1x3 cells same j
+
+def inner1x3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => inner1x0 cells same j
+
+def inner2x0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => inner2x1 cells same j
+
+def inner2x1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => inner2x2 cells same j
+
+def inner2x2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => inner2x3 cells same j
+
+def inner2x3 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 3, turn = 3 }
+  | Succ j => inner2x0 cells same j
+
+def outer0 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 0, turn = 0 }
+  | Succ j => if j > 100 then inner0x0 cells same j else outer1 cells same j
+
+def outer1 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 1, turn = 1 }
+  | Succ j => if j > 100 then inner1x0 cells same j else outer2 cells same j
+
+def outer2 (cells: Array Nat) (same: Game) (k: Nat): Game := match k with
+  | 0 => { cells = cells.set 0 2, turn = 2 }
+  | Succ j => if j > 100 then inner2x0 cells same j else outer0 cells same j
+
+def nestedHeld (a: Array Nat): Nat := match { cells = a, turn = 0 } with
+  | { cells, turn } =>
+    let same: Game := { cells, turn }
+    (outer0 cells same (a.size / size - 1)).cells.size
+
+test "nestedHeld charged 1" := nestedHeld.time (mk size) / size == 1
+
+def runNestedHeld (n: Nat): Bool := nestedHeld (mk n) == n
