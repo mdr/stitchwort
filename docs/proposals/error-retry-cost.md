@@ -882,3 +882,64 @@ little, and `paidKeeps` still has no verdict in seven minutes. The guide's
 bakery has another cause: no comparison in its `toldSteps` takes over 300,000
 steps, and the steps go to `pure_first` (62 fires, all failing), `lambda_late`
 (37, all rescues) and what they elaborate again.
+
+## 12. What the three slow refusals spend their steps on (26 December 2026)
+
+SW-8621, on `lane/SW-8621`: counted before anything was changed. Each proof was
+checked alone, and each lambda's check noted with what it was asked: its goal and
+the types in scope, by their terms, the unknowns in them numbered afresh, and the
+rules in force.
+
+| proof | steps | what they go to |
+|---|---|---|
+| the bakery's `toldSteps` | 313 M | 17 tries of one `cases … then`, 11 to 21 M each. `pure_first` and `lambda_late`, which fire most, cost under 1 M each |
+| `settledByKeeps` | 344 M | one lambda (231:30) checked 32 times, half of them where it stands and half once its goal is known, each half with the *same* goal every time |
+| `paidKeeps` | none after 170 s | the same, with seven laws nested where `settledByKeeps` has three |
+
+[measured]
+
+**Which retries ask for `settledByKeeps`' 32.** The product of four, each
+doubling: `variables_body`, `settle_body`, `lambdas_held`, and
+`holes_by_arguments`, which `STITCHWORT_RETRY_METRICS` doesn't count. The right
+proof of `paidKeeps` takes 52.5 M (§11), so it is refusing that is dear.
+
+**The bakery** is another matter: four rounds of tries (the partial unfold on and
+off, `checked_further`'s two checks) over a goal that is false. The rounds differ in
+what the tries may do, and each repeat is a little under half. Nothing here saves
+half on its own.
+
+**The ideas:**
+
+| idea | `settledByKeeps` | `paidKeeps` | |
+|---|---|---|---|
+| remember a lambda that failed in a check to be undone, as `known_arms.rs` does a `match`'s arms | 292 M [measured, by a throwaway build] | 4,646 M, 369 s: a verdict [the same] | under half; and its key would have to compare all that is known of each unknown |
+| the same across attempts at a body | 145 M [estimated] | | the attempts' rules differ, so it could refuse what is accepted |
+| no `lambdas_held` after a trial that fails again | 340 M [estimated] | | the trials are the cost |
+| **no `holes_by_arguments` where it is the first attempt over again** | 161 M: 183 M are inside it [counted] | 752 M of the first 170 s are inside it [counted] | over half, and it can be proved |
+
+**`holes_by_arguments`** elaborates a failed call with a `_` again, and compares
+each later argument with its parameter's type by the arguments of the two calls,
+to learn what the `_` is. It is meant to run only where an argument could say so
+(`written_later_mentions_it`). But a lambda counts as such an argument, and
+lambdas are never compared that way: `by_arguments_first` is asked by
+`explicit_arg`, and a lambda goes to `lambda_arg`. A handler's law is just that
+shape: `testing _ _ _ (_ => before) (_ => …)`.
+
+**When the second attempt must fail as the first did.** It differs from the first
+in three things only [read: every use of `Decl::holes_by_arguments`,
+`fallback_with_holes`]. So it is left out when none of them can matter:
+
+1. *It doesn't propagate the expected type first.* The first attempt mustn't have
+   either: `propagate` must have answered `None`, which changes nothing.
+2. *It compares arguments by the two calls' arguments first.* No argument the
+   first attempt reached may have been one it would do that for: not a lambda, not
+   a `_`, and with an unknown in its parameter's type.
+3. *No such retry is made inside it, and none is put off.* None inside the first
+   attempt may have succeeded. One that failed was undone, so without it the
+   first attempt goes the same way.
+
+Then the second attempt does what the first did, from the same state, and fails.
+Its error is thrown away today in any case. What it leaves behind is what the first
+left, which is undone as before. A search inside a later `rewrite` may take steps
+in proportion to those already taken, so the steps left out are counted there as if
+they had been taken (`known_arms::steps`): no limit gets smaller.
