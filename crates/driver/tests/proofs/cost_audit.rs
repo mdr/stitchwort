@@ -1083,6 +1083,262 @@ fn constants_proofs_and_if_cost_what_the_runtime_does() {
     });
 }
 
+/// Texts taken apart and built, and `Text`'s operations: a list made of a
+/// text and a text made of a list are charged their length plus 1 by both
+/// the derivation and the counter, and what the native of an operation
+/// does is covered by its definition's.
+const TEXT_SOURCE: &str = "namespace CostAuditTexts
+
+import Std (Bool, Char, List, Nat, Option, Text)
+
+def heads (t: Text): (k: Nat) → Nat
+  | Zero => 0
+  | Succ j =>
+    let c := match t with
+      | MkText [c, ..rest] => c.toNat
+      | MkText [] => 0
+    c + heads t j
+
+def unused (t: Text): (k: Nat) → Nat
+  | Zero => 0
+  | Succ j =>
+    let c := match t with
+      | MkText _ => 1
+    c + unused t j
+
+def builds (cs: List Char): (k: Nat) → Nat
+  | Zero => 0
+  | Succ j => (if (MkText cs).isEmpty then 0 else 1) + builds cs j
+
+def written: (k: Nat) → Nat
+  | Zero => 0
+  | Succ j => (if \"abcdefghij\".isEmpty then 0 else 1) + written j
+
+def roundTrip (cs: List Char): List Char := (Text.fromList cs).toList
+
+def firstOf (t: Text): Nat := match t.uncons with
+  | Some (c, rest) => c.toNat
+  | None => 0
+
+def appended (t: Text): Text := \"x\" ++ t
+
+def number (t: Text): Option Nat := t.toNat
+
+def trimmed (t: Text): Text := t.trim
+";
+
+/// A text of `n` letters, and its list.
+fn letters(n: usize) -> String {
+    format!("\"{}\"", "a".repeat(n))
+}
+
+const TEXTS: &[Pair] = &[
+    Pair {
+        f: "CostAuditTexts.heads",
+        time: "CostAuditTexts.heads.time",
+        args: |n| vec![letters(n), "3".to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.unused",
+        time: "CostAuditTexts.unused.time",
+        args: |n| vec![letters(n), "3".to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.builds",
+        time: "CostAuditTexts.builds.time",
+        args: |n| vec![format!("{}.toList", letters(n)), "3".to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.written",
+        time: "CostAuditTexts.written.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.roundTrip",
+        time: "CostAuditTexts.roundTrip.time",
+        args: |n| vec![format!("{}.toList", letters(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.firstOf",
+        time: "CostAuditTexts.firstOf.time",
+        args: |n| vec![letters(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.appended",
+        time: "CostAuditTexts.appended.time",
+        args: |n| vec![letters(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.number",
+        time: "CostAuditTexts.number.time",
+        args: |n| vec![letters(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditTexts.trimmed",
+        time: "CostAuditTexts.trimmed.time",
+        args: |n| vec![letters(n)],
+        audited: true,
+    },
+];
+
+#[test]
+fn text_operations_cost_the_lists_they_make() {
+    with_pilot(Some(TEXT_SOURCE), |session| {
+        for pair in TEXTS {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, TEXTS);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+        // By growth: what a loop costs when the text is ten times longer.
+        let mut at = |call: &str| time(session, call);
+        for (f, dear) in [("heads", true), ("unused", false)] {
+            let [short, long] =
+                [10, 100].map(|n| at(&format!("CostAuditTexts.{f}.time {} 5", letters(n))));
+            assert_eq!(long - short, if dear { 5 * 90 } else { 0 }, "{f}");
+        }
+        let [short, long] = [10, 100].map(|n| {
+            at(&format!(
+                "CostAuditTexts.builds.time {}.toList 5",
+                letters(n)
+            ))
+        });
+        assert_eq!(long - short, 5 * 90, "builds");
+    });
+}
+
+/// Every way a program takes a text apart or builds one costs at least the
+/// characters, ninety more for a text ninety longer.
+#[test]
+fn every_way_to_a_text_s_characters_costs_them() {
+    let source = r#"namespace TextWays
+
+import Std (Array, List, Nat, Option, Text, Char, Bool, Pair)
+
+def field (t: Text): Nat := match t.chars with
+  | [_, .._] => 1
+  | [] => 0
+
+def litPattern (t: Text): Nat := match t with
+  | "abc" => 1
+  | _ => 0
+
+def viaMap (t: Text): Nat := ([t].map (.toList)).length
+def viaMapField (t: Text): Nat := ([t].map (.chars)).length
+def viaCtor (t: Text): Nat := ([t.chars].map MkText).length
+def viaCtorName (cs: List Char): Nat := ([cs].map (x => MkText x)).length
+def pairMatch (t: Text): Nat := match (t, 1) with
+  | (MkText [c, .._], _) => 1
+  | _ => 0
+def someMatch (t: Text): Nat := match Some t with
+  | Some (MkText [c, .._]) => 1
+  | _ => 0
+def letMatch (t: Text): Nat :=
+  let MkText cs := t
+  cs.isEmpty |> (b => if b then 0 else 1)
+def lambda (t: Text): Nat := ([t].map (match | MkText [c, .._] => 1 | _ => 0)).length
+def nested (p: Pair Text Nat): Nat := match p with
+  | MkPair (MkText [c, .._]) n => n
+  | _ => 0
+def inOption (t: Text): Nat := match t.uncons with
+  | Some (c, MkText [d, .._]) => 1
+  | _ => 0
+def consLit (cs: List Char): Nat := if (MkText ['a', ..cs]).isEmpty then 0 else 1
+def interp (t: Text): Nat := if "<${t}>".isEmpty then 0 else 1
+def localGo (t: Text) (k: Nat): Nat :=
+  def go (j: Nat): Nat := match t with
+    | MkText [c, .._] => j
+    | _ => 0
+  go k
+def isPrefix (t: Text): Nat := if t.startsWith "ab" then 1 else 0
+
+"#;
+    with_pilot(Some(source), |session| {
+        for (f, form) in [
+            ("field", "{}"),
+            ("litPattern", "{}"),
+            ("viaMap", "{}"),
+            ("viaMapField", "{}"),
+            ("viaCtor", "{}"),
+            ("viaCtorName", "{}.toList"),
+            ("pairMatch", "{}"),
+            ("someMatch", "{}"),
+            ("letMatch", "{}"),
+            ("lambda", "{}"),
+            ("nested", "(MkPair {} 1)"),
+            ("inOption", "{}"),
+            ("consLit", "{}.toList"),
+            ("interp", "{}"),
+            ("localGo", "{} 3"),
+            ("isPrefix", "{}"),
+        ] {
+            ensure_time(session, &format!("TextWays.{f}.time"));
+            let [short, long] = [10, 100].map(|n| {
+                let args = form.replace("{}", &letters(n));
+                time(session, &format!("TextWays.{f}.time {args}"))
+            });
+            assert!(long >= short + 90, "{f}: {short} and {long}");
+        }
+    });
+}
+
+/// SW-8642: a bound that a text's length isn't in is refused where each
+/// step of a loop makes a list of the text, or a text of the list.
+#[test]
+fn a_text_bound_without_its_list_is_refused() {
+    for (body, args) in [
+        (
+            "def f (t: Text): (k: Nat) → Nat\n  | Zero => 0\n  | Succ j => (match t with\n    \
+             | MkText [c, ..rest] => 1\n    | MkText [] => 0) + f t j\n",
+            "(MkText (List.replicate 2000 'a'))",
+        ),
+        (
+            "def f (t: Text): (k: Nat) → Nat\n  | Zero => 0\n  | Succ j => (match t.toList with\n    \
+             | [c, ..rest] => 1\n    | [] => 0) + f t j\n",
+            "(MkText (List.replicate 2000 'a'))",
+        ),
+        (
+            "def f (cs: List Char): (k: Nat) → Nat\n  | Zero => 0\n  | Succ j => (if (MkText cs).isEmpty \
+             then 0 else 1) + f cs j\n",
+            "(List.replicate 2000 'a')",
+        ),
+        (
+            "def f (t: Text): (k: Nat) → Nat\n  | Zero => 0\n  | Succ j => (if (\"x\" ++ t).isEmpty \
+             then 0 else 1) + f t j\n",
+            "(MkText (List.replicate 2000 'a'))",
+        ),
+    ] {
+        let codes = |bound: usize| {
+            let source = format!(
+                "import Std (Bool, Char, List, Nat, Text)\n\n{body}\n\
+                 theorem cheap: f.time {args} 5 ≤ {bound} := byComputing\n"
+            );
+            stitchwort_driver::driver::with_stack(STACK, move || {
+                let mut session = Session::for_stack(STACK);
+                session.use_test_std_cache();
+                (session.load("text.sw", &source).err().into_iter().flatten())
+                    .filter(|d| d.severity == stitchwort_syntax::Severity::Error)
+                    .map(|d| d.code.to_string())
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert!(!codes(1000).is_empty(), "accepted: {body}");
+        assert_eq!(codes(40_000), Vec::<String>::new(), "{body}");
+    }
+}
+
 /// `Array`'s operations, charged their trusted times (`@[nativeTime]`,
 /// docs/proposals/array-costs.md stage 1) by both the derivation and the
 /// counter, and building an array from a list or reading its list back
@@ -4765,7 +5021,7 @@ fn a_match_on_a_built_in_type_costs_what_the_runtimes_do() {
     assert_eq!(
         codes(
             r#"
-import Std (Array, Nat, Option, Int, Char, Float, Fin, Text, Vec)
+import Std (Array, List, Nat, Option, Int, Char, Float, Fin, Text, Vec)
 
 def nat (n: Nat): Nat := match n with
   | Zero => 0
@@ -4808,6 +5064,17 @@ def text (t: Text): Nat := match t with
   | MkText [c, ..rest] => c.toNat
   | MkText [] => 0
 
+def textUnused (t: Text): Nat := match t with
+  | MkText _ => 0
+
+def textTwice (t u: Text): Nat := match t, u with
+  | MkText [c, ..rest], MkText [d, ..more] => c.toNat + d.toNat
+  | _, _ => 0
+
+def textBuilt (cs: List Char): Text := MkText cs
+
+def textWritten (n: Nat): Text := MkText ['a', 'b', 'c']
+
 theorem natIs: nat.time 3000 = 1 := byComputing
 theorem natLiteralIs: natLiteral.time 3000 = 1 := byComputing
 theorem intIs: int.time -3000 = 1 := byComputing
@@ -4818,7 +5085,15 @@ theorem arrayIs: array.time (Array.replicate 30 0) = 1 := byComputing
 theorem arrayListIs: arrayList.time (Array.replicate 30 0) = 32 := byComputing
 theorem arrayListTwiceIs: arrayListTwice.time (Array.replicate 30 0) (Array.replicate 50 0) = 84 := byComputing
 theorem inVecIs: inVec.time (VCons (Array.replicate 30 0) VNil) = 32 := byComputing
-theorem textIs: text.time "abc" = 2 := byComputing
+theorem textIs: text.time "abc" = 6 := byComputing
+theorem textUnusedIs: textUnused.time "abc" = 1 := byComputing
+theorem textTwiceIs: textTwice.time "abc" "defgh" = 14 := byComputing
+theorem textBuiltIs: textBuilt.time ['a', 'b', 'c'] = 5 := byComputing
+theorem textWrittenIs: textWritten.time 0 = 1 := byComputing
+theorem textToListIs: Text.toList.time "abc" = 5 := byComputing
+theorem textFromListIs: Text.fromList.time ['a', 'b', 'c'] = 5 := byComputing
+theorem textIsEmptyIs: Text.isEmpty.time "abc" = 1 := byComputing
+theorem textUnconsIs: Text.uncons.time "abc" = 1 := byComputing
 "#
         ),
         Vec::<String>::new()

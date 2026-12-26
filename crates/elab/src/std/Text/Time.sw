@@ -17,14 +17,15 @@ theorem List.reverseOntoTimeIs ∀ (xs acc: List a): List.reverseOnto.time xs ac
   | [] => byComputing
   | [x, ..rest] => arithmetic [List.reverseOntoTimeIs rest [x, ..acc]]
 
---| Ending a line reverses its characters, at most once.
-theorem Text.endLineTimeLe ∀ (line: List Char): Text.endLine.time line ≤ line.length + 5 := match line with
+--| Ending a line reverses its characters, at most once, and makes a text of
+--| them.
+theorem Text.endLineTimeLe ∀ (line: List Char): Text.endLine.time line ≤ 2 * line.length + 6 := match line with
   | [] => byComputing
   | [char, ..chars] =>
     let cr := Char.isCarriageReturnCodeTime (Char.toNat char)
     match ending: Char.isCarriageReturnCode (Char.toNat char) with
-      | True => arithmetic [List.reverseOntoTimeIs chars []]
-      | False => arithmetic [List.reverseOntoTimeIs [char, ..chars] []]
+      | True => arithmetic [List.reverseOntoTimeIs chars [], List.lengthReverseOnto chars []]
+      | False => arithmetic [List.reverseOntoTimeIs [char, ..chars] [], List.lengthReverseOnto [char, ..chars] []]
 
 --| The last line adds at most one line.
 theorem Text.lengthLastLine ∀ (line: List Char) (acc: List Text): (Text.lastLine line acc).length ≤ acc.length + 1 :=
@@ -32,22 +33,23 @@ theorem Text.lengthLastLine ∀ (line: List Char) (acc: List Text): (Text.lastLi
     | [] => arithmetic
     | [c, ..cs] => arithmetic
 
---| Keeping the last line reverses its characters.
-theorem Text.lastLineTimeLe ∀ (line: List Char) (acc: List Text): Text.lastLine.time line acc ≤ line.length + 4 :=
+--| Keeping the last line reverses its characters, and makes a text of them.
+theorem Text.lastLineTimeLe ∀ (line: List Char) (acc: List Text): Text.lastLine.time line acc ≤ 2 * line.length + 5 :=
   match line with
     | [] => byComputing
-    | [c, ..cs] => arithmetic [List.reverseOntoTimeIs [c, ..cs] []]
+    | [c, ..cs] => arithmetic [List.reverseOntoTimeIs [c, ..cs] [], List.lengthReverseOnto [c, ..cs] []]
 
 --| `Text.linesFrom` is linear in the characters left, the current line (each
---| line is reversed once, as it ends) and the finished lines (reversed once at
---| the end). Each character costs at most 10 calls: the test for the line feed
---| and the step, with the line ending's reversal paid by the `line.length` term.
+--| line is reversed and made a text once, as it ends) and the finished lines
+--| (reversed once at the end). Each character costs at most 12 calls: the test
+--| for the line feed and the step, with the line's ending paid by the
+--| `2 * line.length` term.
 --|
---| Proof idea: induction on the characters left, with the sum `10 * chars +
---| line + acc` falling by 10 at each character; a line feed trades the
+--| Proof idea: induction on the characters left, with the sum `12 * chars +
+--| 2 * line + acc` falling by at least 10 at each character; a line feed trades the
 --| current line's length (paid for by its reversal) for a new finished line.
 theorem Text.linesFromTimeLe ∀ (chars line: List Char) (acc: List Text):
-    Text.linesFrom.time line acc chars ≤ 10 * chars.length + line.length + acc.length + 10 :=
+    Text.linesFrom.time line acc chars ≤ 12 * chars.length + 2 * line.length + acc.length + 12 :=
   match chars with
     | [] =>
       arithmetic [
@@ -63,7 +65,7 @@ theorem Text.linesFromTimeLe ∀ (chars line: List Char) (acc: List Text):
 
 --| `Text.lines` is linear in the text's length.
 theorem Text.linesTimeBound: Text.lines.time ∈ Cost.O n where n := text.length :=
-  Cost.ofLe _ _ 10 13 (text => arithmetic [Text.linesFromTimeLe (Text.toList text) [] []])
+  Cost.ofLe _ _ 13 16 (text => arithmetic [Text.linesFromTimeLe (Text.toList text) [] []])
 
 --| Testing for ASCII whitespace is one call, whatever the code.
 theorem Char.isAsciiSpaceCodeTime ∀ (code: Nat): Char.isAsciiSpaceCode.time code = 1 := match code with
@@ -122,13 +124,14 @@ theorem Text.dropSpacesTimeLe ∀ (chars: List Char): Text.dropSpaces.time chars
         | True => arithmetic [Text.dropSpacesTimeLe rest]
         | False => arithmetic
 
---| `Text.trim` drops the whitespace at each end, with two reversals: linear
---| in the text's length.
+--| `Text.trim` drops the whitespace at each end, with two reversals, of the
+--| text's characters, and makes a text of what is left: linear in the text's
+--| length.
 --|
 --| Proof idea: each of the four walks is linear in the characters it is
 --| given, and trimming never adds characters ([`Text.lengthDropSpaces`]),
 --| so each is linear in the original text's.
-theorem Text.trimTimeLe ∀ (text: Text): Text.trim.time text ≤ 64 * text.length + 64 :=
+theorem Text.trimTimeLe ∀ (text: Text): Text.trim.time text ≤ 66 * text.length + 66 :=
   let chars := Text.toList text
   let first := Text.dropSpacesTimeLe chars
   let firstSize := Text.lengthDropSpaces chars
@@ -137,11 +140,12 @@ theorem Text.trimTimeLe ∀ (text: Text): Text.trim.time text ≤ 64 * text.leng
   let second := Text.dropSpacesTimeLe (List.reverseOnto (Text.dropSpaces chars) [])
   let secondSize := Text.lengthDropSpaces (List.reverseOnto (Text.dropSpaces chars) [])
   let last := List.reverseOntoTimeIs (Text.dropSpaces (List.reverseOnto (Text.dropSpaces chars) [])) []
+  let lastSize := List.lengthReverseOnto (Text.dropSpaces (List.reverseOnto (Text.dropSpaces chars) [])) []
   arithmetic
 
 --| `Text.trim` is linear in the text's length.
 theorem Text.trimTimeBound: Text.trim.time ∈ Cost.O n where n := text.length :=
-  Cost.ofLe _ _ 64 64 (text => Text.trimTimeLe text)
+  Cost.ofLe _ _ 66 66 (text => Text.trimTimeLe text)
 
 --| Reading a character as a digit takes at most 7 calls: two range tests on
 --| its code.
@@ -167,10 +171,12 @@ theorem Text.readDigitsTimeAtMost ∀ (acc: Nat) (chars: List Char):
         | Some d => arithmetic [Text.readDigitsTimeAtMost (acc * 10 + d) rest]
 
 --| `Text.toNat` is linear in the text's length.
-theorem Text.toNatTimeAtMost ∀ (text: Text): Text.toNat.time text ≤ 11 * text.length + 2 := match text with
+theorem Text.toNatTimeAtMost ∀ (text: Text): Text.toNat.time text ≤ 12 * text.length + 3 := match text with
   | MkText [] => byComputing
   | MkText [char, ..chars] => arithmetic [Text.readDigitsTimeAtMost 0 [char, ..chars]]
 
---| `Text.append` walks its left text: one call per character, and four more.
-theorem Text.appendTimeIs ∀ (a b: Text): Text.append.time a b = a.length + 4 := match a, b with
-  | MkText xs, MkText ys => arithmetic [List.appendTimeIs xs ys]
+--| `Text.append` reads both texts, walks the left one and makes a text of
+--| the two: three calls per character on the left, two per character on the
+--| right, and seven more.
+theorem Text.appendTimeIs ∀ (a b: Text): Text.append.time a b = 3 * a.length + 2 * b.length + 7 := match a, b with
+  | MkText xs, MkText ys => arithmetic [List.appendTimeIs xs ys, List.lengthAppend xs ys]

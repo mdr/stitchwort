@@ -162,6 +162,15 @@
 //! or what the list is built from ([`Walk::elem_type`]), and a time is
 //! refused where it can't be found.
 //!
+//! **`Text`** is a buffer too, so building one from its list of characters
+//! and taking one apart cost the same as for an `Array` (SW-8642), except
+//! a text written out in full, which is made when the program is compiled.
+//! Its natives cost what their definitions do, which read and build that
+//! list, so never less than what the runtimes do with their arguments and
+//! result, and more where a native is O(1) (SW-5566). `Text.isEmpty` and
+//! `Text.uncons`, which are O(1) on every backend and whose definitions
+//! would be charged the whole text, have trusted times.
+//!
 //! **`Bytes`** has no trusted times yet, and its natives' costs aren't its
 //! definitions' on the list, so code that builds one from a list or takes
 //! one apart has no time ([`Walk::not_bytes`]); every `Bytes` operation's
@@ -1436,7 +1445,7 @@ impl Elaborator {
             .with_label(at, format!("why: {why}"))
             .with_note(
                 "`@[nativeTime \"f\"]` declares a definition the runtimes replace with a native \
-                 (an `Array` operation) to cost what the native does; a program's own times \
+                 (an `Array` or `Text` operation) to cost what the native does; a program's own times \
                  are derived, or declared with a proof by `@[time \"f\"]` (docs/syntax.md, \
                  \"Declared times\")",
             )
@@ -2407,8 +2416,8 @@ struct Walk<'a> {
     /// [`Self::method_cost`] then works out its parameters' types.
     untyped: std::cell::Cell<bool>,
     /// The depths of the lists that the `match`es above the term being
-    /// walked took out of arrays ([`Self::list_read`]).
-    lists: std::cell::RefCell<Vec<usize>>,
+    /// walked took out of arrays and texts ([`Self::list_read`]), and which.
+    lists: std::cell::RefCell<Vec<(usize, DataId)>>,
 }
 
 impl Walk<'_> {
@@ -2466,29 +2475,42 @@ impl Walk<'_> {
         Ok(out)
     }
 
+    /// Whether the runtimes store a `data` as a buffer and its kernel form is
+    /// a list, which they make when it is taken apart and read when it is
+    /// built: an `Array` or a `Text`. (A `Bytes` is one too:
+    /// [`Self::not_bytes`].) Every other built-in type is stored as its
+    /// constructors are, or as a number.
+    fn buffer(&self, data: DataId) -> bool {
+        let registry = self.e.kernel.env.registry();
+        registry.is_data(Builtin::Array, data) || registry.is_data(Builtin::Text, data)
+    }
+
     /// Whether a `match` on a variable of `data` makes a list for its branch:
-    /// the runtimes store an array as a buffer, and `{ toList }` as a pattern
-    /// reads the list out as `array.toList` does (`lower.rs`, `ToList`), if
+    /// one on an array or a text ([`Self::buffer`]) reads the list out as
+    /// `array.toList` does (`lower.rs`, `ToList` and `MatchKind::Text`), if
     /// the branch uses it.
     ///
     /// Taking any other value apart makes nothing, and is free as the reads
     /// of the fields it binds are: a data type's fields are where they are,
     /// a `Nat`, an `Int`, a `Char`, a `Float` or a `Fin` is a number, tested
     /// and lessened by one step, and a function's body has a fixed number of
-    /// `match`es on the way to a leaf, whose call is charged 1. A `Bytes` is
-    /// a buffer too, but nothing that takes one apart has a time
-    /// ([`Self::not_bytes`]); and a `Text`'s operations are charged by their
-    /// definitions on its characters, this one among them (SW-5566).
+    /// `match`es on the way to a leaf, whose call is charged 1.
     fn list_read(&self, data: DataId, body: &Term) -> bool {
-        self.e.kernel.env.registry().is_data(Builtin::Array, data) && body.mentions(0)
+        self.buffer(data) && body.mentions(0)
     }
 
     /// What reading out the lists of [`Self::lists`] costs, at depth `d`.
     fn lists_cost(&self, d: usize) -> std::result::Result<Option<Term>, Why> {
         let lists = self.lists.borrow().clone();
-        lists.into_iter().try_fold(None, |cost, at| {
+        let registry = self.e.kernel.env.registry();
+        lists.into_iter().try_fold(None, |cost, (at, data)| {
             let list = Term::Var(d - 1 - at);
-            Ok(self.plus(cost, Some(self.array_copy(&list, &list, d)?)))
+            let copy = if registry.is_data(Builtin::Text, data) {
+                self.text_copy(&list)?
+            } else {
+                self.array_copy(&list, &list, d)?
+            };
+            Ok(self.plus(cost, Some(copy)))
         })
     }
 
@@ -2514,7 +2536,7 @@ impl Walk<'_> {
                                     let inner = d + b.names.len();
                                     let read = self.list_read(*data, body);
                                     if read {
-                                        self.lists.borrow_mut().push(d);
+                                        self.lists.borrow_mut().push((d, *data));
                                     }
                                     let time = self.under(d, types, || self.tree(body, inner));
                                     if read {
@@ -2927,6 +2949,21 @@ impl Walk<'_> {
                 let copy = self.array_copy(&args[0], &args[0], d)?;
                 Ok(self.plus(self.cost(&args[0], d)?, Some(copy)))
             }
+            // A text's characters, read out, and a text built from a list:
+            // the same, but one written out in full is made when the program
+            // is compiled.
+            Term::Proj(data, 0, t) if registry.is_data(Builtin::Text, *data) => {
+                let copy = self.text_copy(term)?;
+                Ok(self.plus(self.cost(t, d)?, Some(copy)))
+            }
+            Term::Ctor(data, 0, args)
+                if registry.is_data(Builtin::Text, *data)
+                    && args.len() == 1
+                    && args[0].literal_text().is_none() =>
+            {
+                let copy = self.text_copy(&args[0])?;
+                Ok(self.plus(self.cost(&args[0], d)?, Some(copy)))
+            }
             Term::Loc(s, t) => {
                 let outer = self.span.replace(Some(*s));
                 let cost = self.cost(t, d);
@@ -3022,15 +3059,26 @@ impl Walk<'_> {
     /// (`crates/rt/src/natives.rs`) and the counter charges. `typed` is
     /// the array or list whose element type `List.length` is taken at.
     fn array_copy(&self, list: &Term, typed: &Term, d: usize) -> std::result::Result<Term, Why> {
-        let registry = self.e.kernel.env.registry();
-        let length = registry
-            .def(Builtin::ListLength)
-            .ok_or("no `List.length`")?;
         let elem = self.elem_type(typed, d)?.ok_or(
             "it builds an array, or reads an array's `toList`, whose element type the time \
              function can't name: the copy's cost \
              needs it",
         )?;
+        self.list_copy(list, elem)
+    }
+
+    /// [`Self::array_copy`] for the characters `list` of a text.
+    fn text_copy(&self, list: &Term) -> std::result::Result<Term, Why> {
+        let char = (self.e.kernel.env.registry().data(Builtin::Char)).ok_or("no `Char`")?;
+        self.list_copy(list, Term::data(char, Vec::new()))
+    }
+
+    /// `list.length + 1`, for a list of `elem`.
+    fn list_copy(&self, list: &Term, elem: Term) -> std::result::Result<Term, Why> {
+        let registry = self.e.kernel.env.registry();
+        let length = registry
+            .def(Builtin::ListLength)
+            .ok_or("no `List.length`")?;
         let call = Term::App(
             Rc::new(Term::App(
                 Rc::new(Term::Def(length)),

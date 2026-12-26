@@ -59,7 +59,7 @@ theorem furthestFirstBound: furthestFirst.time ∈ O (n * log2 n) where n := pro
     arithmetic [furthestFirstAtMost program, Nat.mulLog2SuccLe program.length])
 
 --| The six colours take one call; anything else builds the failure message.
-theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 100 := match letter with
+theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 158 := match letter with
   | MkChar code valid =>
     match code with
       | 98 => byComputing
@@ -72,15 +72,15 @@ theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 10
 
 --| Proof idea: it trims the input, takes its characters and maps `fromLetter`
 --| over them, up to the first failure; trimming takes linear time and never
---| lengthens the text, and each letter costs at most 100 calls.
-theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * input.length + 170 :=
+--| lengthens the text, and each letter costs at most 158 calls.
+theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 226 * input.length + 169 :=
   let trimmed := Text.trimTimeLe input
   let size := Text.lengthTrim input
-  let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
+  let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 158 fromLetterAtMost
   arithmetic
 
 theorem parseProgramLinear: parseProgram.time ∈ O m where m := input.length :=
-  Cost.ofLe _ _ 165 170 (input => parseProgramAtMost input)
+  Cost.ofLe _ _ 226 169 (input => parseProgramAtMost input)
 
 theorem furthestFirstLength ∀ (program: Program): (furthestFirst program).length = program.length :=
   List.permLength (furthestFirst program) program (List.sortOnPerm program .backFromRed)
@@ -119,18 +119,18 @@ def solve (input: Text): {Fail} (Nat, Nat) :=
 --| gives one instruction a letter ([`List.lengthMapFail`]), so at most `m`
 --| of them, and each part is O(n log n) in them ([`part1AtMost`],
 --| [`part2AtMost`]), which grows with `n` ([`Nat.mulLog2Mono`]).
-theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (input.length.log2 + 1) * 379 + 196 :=
+theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (input.length.log2 + 1) * 440 + 195 :=
   let m := input.length
   let letters := input.trim.chars
   let bound := (n: Nat) => 214 * (n * (n.log2 + 1)) + 25
   let grows: ∀ (i j: Nat) => i ≤ j → bound i ≤ bound j := i j le => arithmetic [Nat.mulLog2Mono i j le]
   let finish: ∀ (done: Program → Nat) (t p x: Nat) => t
     = 1 + (p + Effect.foldComp done (o rest => 0) (parseProgram input))
-    → p ≤ 165 * m + 170
+    → p ≤ 226 * m + 169
     → (∀ (program: Program) => done program ≤ bound (program.length + 0))
     → bound letters.length ≤ 214 * x + 25
     → m * 1 ≤ x
-    → t ≤ x * 379 + 196 :=
+    → t ≤ x * 440 + 195 :=
     done t p x eq parsed most up linear =>
       let solved :=
         Effect.foldCompStopAtMostBy done
@@ -156,4 +156,4 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
     (Cost.mulLe m 1 (m.log2 + 1) (arithmetic))
 
 theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
-  Cost.ofLe _ _ 758 575 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length])
+  Cost.ofLe _ _ 880 635 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length])
