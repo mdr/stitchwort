@@ -1072,7 +1072,7 @@ test "the parcel service against the address service's own routes" :=
   [asked "IV27 4AA", asked "XX1"] == ["zone 4", "not delivered to XX1"]
 ```
 
-If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back.
+If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back. An answer that holds a time has `Http.Endpoint.callServedOne`, since only the years 1 to 9999 read back.
 
 Two services are built and started at different times, though, and are only as equal as their builds. If the address service was built last week from an older definition, it still answers in the old shape, and the parcel service gets a `Misread` when it runs.
 
