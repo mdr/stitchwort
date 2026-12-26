@@ -33,7 +33,7 @@ test "a lambda keeps the `fun` keyword the source wrote" :=
 test "an `∃` too long for its line breaks its body, never its binders" :=
   formats
       "def p: Prop := ∃ (aaaaaaaaaaaaaaa: Nat) (bbbbbbbbbbbbbbbbbbbbb: Nat) => someLongFunctionName aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb cccccccccccccccccccc\n"
-      "def p: Prop :=\n  ∃ (aaaaaaaaaaaaaaa: Nat) (bbbbbbbbbbbbbbbbbbbbb: Nat) => someLongFunctionName aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb\n      cccccccccccccccccccc\n"
+      "def p: Prop :=\n  ∃ (aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb: Nat) => someLongFunctionName aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbb\n      cccccccccccccccccccc\n"
 
 test "comments in a header keep its lines" :=
   formats "def g (x: Nat)\n    -- the colon\n    : Nat := x\ndef f (x: Nat) -- about x\n    (y: Nat): Nat := x\n"

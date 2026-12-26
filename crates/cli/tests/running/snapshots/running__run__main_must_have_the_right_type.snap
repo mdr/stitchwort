@@ -9,5 +9,5 @@ expression: "stderr(&run(&path, b\"\")).replace(path.to_str().unwrap(), \"main-t
    │ ──────────────┬─────────────  
    │               ╰─────────────── this has type `() → {IO, Abort} ()`
    │ 
-   │ Note: for example `() -> {IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`
+   │ Note: `main` can have only `IO`, `Fail` and `Partial` in its type: handle `Abort` in it
 ───╯

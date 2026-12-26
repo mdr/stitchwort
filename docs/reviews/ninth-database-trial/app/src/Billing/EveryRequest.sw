@@ -48,7 +48,7 @@ import Billing.Reads (
 import Billing.Rules (Agency.credited, Agency.linesOf, Agency.paid, Agency.settled, Keeps, Sound, askedKeeps)
 import Billing.Service (Paths, respond)
 import Billing.Steps (onKeepsRead)
-import Std (Bool, Crypto, Date, Eq, Http, List, Nat, Option, Sql, Text, auto)
+import Std (Bool, Crypto, Date, Eq, Http, List, Nat, Option, Secret, Sql, Text, auto)
 import Std.Http (Request)
 import Std.Http.Fit (Fits)
 
@@ -208,8 +208,8 @@ theorem linesStay ∀ (agency: Agency) (turns: List (Sql.Turn Asked)) (invoice: 
 
 --| Whoever asks is a reader, or nobody the agency knows.
 def ByReader (agency: Agency) (request: Request): Prop :=
-  ∀ (token: Text) (member ∈ agency.staff) => request.bearer = Some token
-    → member.tokenHash = Crypto.sha256Hex token
+  ∀ (token: Secret) (member ∈ agency.staff) => request.bearer = Some token
+    → member.tokenHash = Crypto.sha256Hex token.reveal
     → member.role = Reader
 
 --| A handler that a reader may not use does nothing when one asks for it.
@@ -226,7 +226,8 @@ theorem askedByReader ∀ (rule: Agency → Prop) (agency: Agency) (way: Sql.Way
         match found: (memberBy token).first.means way agency with
           | None => before
           | Some member =>
-            let (there, its) := Staff.table.all.firstWhereIs .tokenHash (Crypto.sha256Hex token) way agency member found
+            let (there, its) :=
+              Staff.table.all.firstWhereIs .tokenHash (Crypto.sha256Hex token.reveal) way agency member found
             rewrite reader token member there bearer its, barred then before
 
 --| (e) A reader's request keeps every rule there is.

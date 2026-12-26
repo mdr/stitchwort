@@ -3,11 +3,12 @@ namespace Billing.Access
 
 import Billing.Model (Agency, Member, Role, Staff)
 import Billing.Model.Role (Admin, Editor, Reader)
-import Std (Bool, Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
+import Std (Bool, Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Secret, Sql, Text, Throw)
 import Std.Http (ApiError, Request, Response, Status)
 import Std.Sql.Clash (Taken)
 
-def memberBy (token: Text): Sql.Query Agency Member := Staff.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+def memberBy (token: Secret): Sql.Query Agency Member :=
+  Staff.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token.reveal)
 
 --| Answers with `handler` for a caller whose token is somebody's and whose
 --| role `allowed` is true of: 401 without one, 403 for another role. The
