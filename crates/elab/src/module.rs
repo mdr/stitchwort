@@ -384,6 +384,35 @@ struct Item<'m> {
     position: usize,
 }
 
+/// A module about to be checked: what [`Elaborator::next_component`] needs of
+/// it, on the heap, since every check stands on the frame that holds it.
+struct Planned<'m> {
+    items: Vec<Item<'m>>,
+    /// Each declaration's span, by position.
+    decl_spans: Vec<Span>,
+    needs: crate::library::Needs,
+    /// The components, in the order they are checked.
+    order: Vec<Vec<usize>>,
+    /// The theorems that `check --only` leaves out.
+    skipped_theorems: Option<std::collections::BTreeSet<String>>,
+}
+
+/// What [`Elaborator::component_begins`] keeps for
+/// [`Elaborator::component_ends`].
+struct Begun {
+    saved: Box<stitchwort_core::budget::Saved>,
+    progress: Option<crate::progress::Before>,
+    /// How many diagnostics, definitions and data types there were.
+    before: usize,
+    defs_before: usize,
+    datas_before: usize,
+    frame: Option<crate::timings::DeclFrame>,
+    /// The declaration that was named as being checked, if this one is.
+    previous: Option<Option<String>>,
+    shadow: Option<crate::cache::shadow::ShadowPending>,
+    def_record: Option<crate::cache::def_record::DefPending>,
+}
+
 /// "unfolding `f`", for definition `name`; a function the compiler made is
 /// named by the definition it was made for. `None` for one made for
 /// something without a name of its own.
@@ -546,6 +575,33 @@ impl Elaborator {
         files: &[SourceUnit],
         closure: Option<&[String]>,
     ) -> Vec<Diagnostic> {
+        if let Some(d) = self.module_begins(namespace, files, closure) {
+            return vec![d];
+        }
+        let marks: Vec<crate::marks::Reading> =
+            files.iter().map(|f| crate::marks::read(f.module)).collect();
+        let mut diagnostics: Vec<(usize, Diagnostic)> = Vec::new();
+        let mut planned = self.module_items(namespace, files, &marks, &mut diagnostics);
+        if let Err(errors) = self.load_reached(&planned.needs) {
+            self.fail_unchecked_names();
+            return errors;
+        }
+        let first_test = self.module_order(namespace, &mut planned);
+        for component in &planned.order {
+            self.next_component(namespace, &planned, component, &mut diagnostics);
+        }
+        self.module_ends(namespace, files, closure, first_test, diagnostics)
+    }
+
+    /// [`Self::elaborate_namespace_untimed`]'s start: the state a module
+    /// begins with. An error if the core isn't complete yet.
+    #[inline(never)]
+    fn module_begins(
+        &mut self,
+        namespace: Option<&str>,
+        files: &[SourceUnit],
+        closure: Option<&[String]>,
+    ) -> Option<Diagnostic> {
         // A namespace has its own scope, so its own congruence lemmas.
         self.caches.cong_candidates.borrow_mut().clear();
         // User code is elaborated only once every built-in is bound
@@ -553,7 +609,7 @@ impl Elaborator {
         if !self.unit.loading_prelude
             && let Err(d) = stitchwort_core::registry::check_complete_core(&self.ev())
         {
-            return vec![d];
+            return Some(d);
         }
         match namespace {
             Some(ns) if !self.unit.loading_prelude => {
@@ -573,8 +629,6 @@ impl Elaborator {
         for f in files {
             self.probe_declaration(f.module);
         }
-        let mut diagnostics: Vec<(usize, Diagnostic)> = Vec::new();
-        let mut first_test = self.tables.tests.len();
         self.unit.module = ModuleState {
             files: files
                 .iter()
@@ -587,7 +641,7 @@ impl Elaborator {
             namespace: namespace.map(str::to_string),
             closure: closure.map(<[String]>::to_vec),
             first_def: self.kernel.env.def_count(),
-            first_test,
+            first_test: self.tables.tests.len(),
             ..ModuleState::default()
         };
         // Proof records' keys cover the files' imports, with where they are
@@ -613,10 +667,20 @@ impl Elaborator {
         if files.iter().any(|f| !f.module.attributed.is_empty()) {
             self.declare_marks();
         }
-        let marks: Vec<crate::marks::Reading> =
-            files.iter().map(|f| crate::marks::read(f.module)).collect();
-        let (items, decl_spans) = self.collect(files, &marks, &mut diagnostics);
-        self.note_marked(files, &marks, &items);
+        None
+    }
+
+    /// The module's items, and the library files they need.
+    #[inline(never)]
+    fn module_items<'m>(
+        &mut self,
+        namespace: Option<&str>,
+        files: &[SourceUnit<'m>],
+        marks: &'m [crate::marks::Reading],
+        diagnostics: &mut Vec<(usize, Diagnostic)>,
+    ) -> Box<Planned<'m>> {
+        let (items, decl_spans) = self.collect(files, marks, diagnostics);
+        self.note_marked(files, marks, &items);
         // Claimed again by now, if this follows a failed replay. Not by a
         // library file the replay loaded (`elaborate_namespace(None, ..)`):
         // the namespace whose replay failed hasn't claimed its names yet.
@@ -628,6 +692,19 @@ impl Elaborator {
         // For the check cache: the names collected, before the library
         // files load (`cache`).
         self.capture_before_needs(&needs);
+        Box::new(Planned {
+            items,
+            decl_spans,
+            needs,
+            order: Vec::new(),
+            skipped_theorems: None,
+        })
+    }
+
+    /// Loads the library files a module needs. They stand on this frame, so
+    /// it does nothing else.
+    #[inline(never)]
+    fn load_reached(&mut self, needs: &crate::library::Needs) -> Result<(), Vec<Diagnostic>> {
         // Library files this module uses load first, so what it names is
         // checked before it is (docs/proposals/std-library.md §4.3).
         // The core's equations a library file names (`equations.rs`).
@@ -636,30 +713,32 @@ impl Elaborator {
             let _ = self.ensure_equations(&needs.equations);
         }
         if !needs.files.is_empty() || !needs.dots.is_empty() || !needs.equations.is_empty() {
-            let loaded = if self.library_stack_is_empty() {
-                self.load_reach(&needs)
+            if self.library_stack_is_empty() {
+                self.load_reach(needs)?;
             } else {
                 // A library file's own files load before it does, so this
                 // is a cycle, or a reference the analysis missed. (Its dot
                 // calls' files are among its edges, worked out when the
                 // index was built; one missed is reported where it's used.)
-                match self.unloaded_needs(&needs.files) {
-                    errors if errors.is_empty() => Ok(()),
-                    errors => Err(errors),
+                let errors = self.unloaded_needs(&needs.files);
+                if !errors.is_empty() {
+                    return Err(errors);
                 }
-            };
-            if let Err(errors) = loaded {
-                self.fail_unchecked_names();
-                return errors;
             }
             // Not the definitions and tests the files made.
             self.unit.module.first_def = self.kernel.env.def_count();
-            first_test = self.tables.tests.len();
-            self.unit.module.first_test = first_test;
+            self.unit.module.first_test = self.tables.tests.len();
         }
+        Ok(())
+    }
+
+    /// The order a module's components are checked in, put in `planned`, once
+    /// the library files are loaded. Gives the number of its first test.
+    #[inline(never)]
+    fn module_order(&mut self, namespace: Option<&str>, planned: &mut Planned) -> usize {
         self.capture_after_needs();
         // After the loads: each library file loaded sets its own.
-        self.unit.omega_for_auto = self.needs_reach_omega(&needs);
+        self.unit.omega_for_auto = self.needs_reach_omega(&planned.needs);
         // Readings order the library too, so a library use of a test is
         // checked after the test's reading wherever it is written.
         self.reading_edges();
@@ -668,154 +747,229 @@ impl Elaborator {
         // instances after what the rest of them uses: their uses of syntax
         // (`if`, `<=`) refer to declarations no name does.
         if !self.unit.loading_prelude {
-            self.reresolve_loaded_instance_names(&items);
-            self.instance_edges(&items);
+            self.reresolve_loaded_instance_names(&planned.items);
+            self.instance_edges(&planned.items);
         }
-        let order = self.components();
+        planned.order = self.components();
 
         // A library file loaded for the program has no namespace either, as a
         // program's file may not: only the program's theorems are left out.
-        let skipped_theorems = (!self.unit.loading_prelude && self.library_stack_is_empty())
+        planned.skipped_theorems = (!self.unit.loading_prelude && self.library_stack_is_empty())
             .then(|| self.options.skip_theorems.get(namespace.unwrap_or("")))
             .flatten()
             .cloned();
-        for component in order {
-            // Each component ends by emptying the store (below), and a
-            // namespace starts with it empty, as `Elaborator::mark` asserts.
-            invariant!(
-                self.attempt.store.metas.borrow().is_empty(),
-                "a component starts with no metavariables"
-            );
-            // A theorem nothing being checked needs (`check --only`).
-            if let Some(skip) = &skipped_theorems
-                && component.iter().all(|&i| {
-                    matches!(
-                        items[i].decl,
-                        Decl::Signature { name, theorem: true, .. } if skip.contains(&name.text)
-                    )
-                })
-            {
-                continue;
-            }
-            // Each component is one operation, with its own resource limits.
-            let saved = self.kernel.machine.budget.start(self.options.limits);
-            let progress = crate::progress::begin(
-                &self.kernel.machine.budget,
-                self.kernel.env.defs(),
-                || self.component_label(&items, &component),
-                self.options.limits.work,
-                self.options.progress_after,
-            );
-            self.unit.module.current = component.clone();
-            self.unit.module.proof_pending = None;
-            self.unit.module.shadow_hit = None;
-            crate::retries::begin_declaration();
-            let before = diagnostics.len();
-            let (defs_before, datas_before) =
-                (self.kernel.env.def_count(), self.kernel.env.data_count());
-            // Goals from before (an expression typed in) aren't this
-            // component's.
-            self.clear_goals();
-            self.decl.failed_mentioned.set(false);
-            self.decl.stuck_on_goal.take();
-            goals::take_used_unfinished();
-            take_failed_used();
-            let timed = crate::timings::enabled();
-            // Computed before the check, so `STITCHWORT_BIG_READBACK` can
-            // report which declaration a read-back was in.
-            let current = (stitchwort_core::budget::report_big_readbacks()
-                || crate::trace::wanted()
-                || stitchwort_syntax::stack::probe::enabled())
-            .then(|| self.component_label(&items, &component));
-            let frame = timed.then(|| crate::timings::decl_begin(&self.ev()));
-            let previous = current
-                .as_ref()
-                .map(|name| stitchwort_core::budget::set_current_declaration(Some(name.clone())));
-            // With a check cache, each component starts a new journal
-            // generation (a segment of the same unit): the logs then hold
-            // every key it writes, its own names (entered when the
-            // namespace's names were collected) included, whatever the
-            // components before it wrote or rolled back. A record's write
-            // set and a read list's fingerprint are cut from them, so they
-            // depend on the component alone (`cache::def_record`,
-            // `cache::shadow`).
-            if self.options.check_cache.is_some() && self.session.journal.is_open() {
-                self.unit_changed();
-            }
-            // A component `collect` already failed (a name taken) is only
-            // reported, never checked: nothing to look up or record, and a
-            // record replayed would admit what a fresh check doesn't.
-            let failed_already =
-                (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
-            let (shadow, def_record) = if failed_already {
-                (None, None)
-            } else {
-                let started = stitchwort_core::budget::Instant::now();
-                let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
-                    .map(|&i| (i, items[i].decl, items[i].equations))
-                    .collect();
-                let shadow = self.shadow_start(&members);
-                self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
-                // Its definition record, found by the list just asked
-                // (`cache::def_record`).
-                let positions: Vec<usize> = component.iter().map(|&i| items[i].position).collect();
-                let text = shadow.as_ref().map(|s| s.text_key());
-                (shadow, self.def_record_start(&members, &positions, text))
-            };
-            let (def_record, def_replayed) = match def_record {
-                Some((pending, found)) => (Some(pending), found),
-                None => (None, None),
-            };
-            // The recorders stop even if the component panics: a worker
-            // goes on with this session after catching the panic.
-            let unwound = match def_replayed {
-                Some(found) => {
-                    diagnostics.extend(found);
-                    Ok(())
-                }
-                None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    self.glued(|e| {
-                        e.check_component(&items, &component, &mut diagnostics);
-                        e.show_calls(diagnostics[before..].iter_mut().map(|(_, d)| d));
-                    })
-                })),
-            };
-            let gathered = self.shadow_stop(&shadow);
-            if let Err(panic) = unwound {
-                std::panic::resume_unwind(panic);
-            }
-            if let Some(previous) = previous {
-                stitchwort_core::budget::set_current_declaration(previous);
-            }
-            let shown = crate::progress::end(&self.kernel.machine.budget, progress);
-            crate::retries::end_declaration(|| self.component_label(&items, &component));
-            self.kernel.machine.budget.restore(saved);
-            if let Some(frame) = frame {
-                let label = self.component_names(&items, &component, self.timings_prefix());
-                crate::timings::decl_end(frame, &self.ev(), label);
-            }
-            self.finish_component(
-                (&items, &decl_spans),
-                &component,
-                &mut diagnostics,
-                (before, defs_before, datas_before),
-                (shadow, gathered, def_record),
-            );
-            if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
-                let new = diagnostics.iter().skip(before);
-                crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
-            }
-            let failed = (diagnostics.iter().skip(before))
-                .any(|(_, d)| d.severity == Severity::Error)
-                || (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
-            if !failed {
-                shown.accepted();
-            }
-            // A component that checked leaves the metavariables of its last
-            // pass over its own bodies, already zonked out of what it
-            // admitted: no later component's terms mention them.
-            self.clear_metas();
+        self.unit.module.first_test
+    }
+
+    /// Checks one component of a module, or replays its record. Every check
+    /// stands on this frame, so what comes before and after is out of line.
+    #[inline(never)]
+    fn next_component(
+        &mut self,
+        namespace: Option<&str>,
+        planned: &Planned,
+        component: &[usize],
+        diagnostics: &mut Vec<(usize, Diagnostic)>,
+    ) {
+        // Each component ends by emptying the store (below), and a
+        // namespace starts with it empty, as `Elaborator::mark` asserts.
+        invariant!(
+            self.attempt.store.metas.borrow().is_empty(),
+            "a component starts with no metavariables"
+        );
+        // A theorem nothing being checked needs (`check --only`).
+        if let Some(skip) = &planned.skipped_theorems
+            && component.iter().all(|&i| {
+                matches!(
+                    planned.items[i].decl,
+                    Decl::Signature { name, theorem: true, .. } if skip.contains(&name.text)
+                )
+            })
+        {
+            return;
         }
+        // Each component is one operation, with its own resource limits. Its
+        // stack is measured from here, so this frame is the one it starts on.
+        let saved = Box::new(self.kernel.machine.budget.start(self.options.limits));
+        let (begun, replayed) =
+            self.component_begins(&planned.items, component, diagnostics, saved);
+        // The recorders stop even if the component panics: a worker
+        // goes on with this session after catching the panic.
+        let unwound = match replayed {
+            true => Ok(()),
+            false => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.glued(|e| {
+                    e.check_component(&planned.items, component, diagnostics);
+                    e.show_calls(diagnostics[begun.before..].iter_mut().map(|(_, d)| d));
+                })
+            })),
+        };
+        self.component_ends(namespace, planned, component, diagnostics, begun, unwound);
+    }
+
+    /// What is done before a component is checked, and whether its record was
+    /// found and replayed instead.
+    #[inline(never)]
+    fn component_begins(
+        &mut self,
+        items: &[Item],
+        component: &[usize],
+        diagnostics: &mut Vec<(usize, Diagnostic)>,
+        saved: Box<stitchwort_core::budget::Saved>,
+    ) -> (Box<Begun>, bool) {
+        let progress = crate::progress::begin(
+            &self.kernel.machine.budget,
+            self.kernel.env.defs(),
+            || self.component_label(items, component),
+            self.options.limits.work,
+            self.options.progress_after,
+        );
+        self.unit.module.current = component.to_vec();
+        self.unit.module.proof_pending = None;
+        self.unit.module.shadow_hit = None;
+        crate::retries::begin_declaration();
+        let before = diagnostics.len();
+        let (defs_before, datas_before) =
+            (self.kernel.env.def_count(), self.kernel.env.data_count());
+        // Goals from before (an expression typed in) aren't this
+        // component's.
+        self.clear_goals();
+        self.decl.failed_mentioned.set(false);
+        self.decl.stuck_on_goal.take();
+        goals::take_used_unfinished();
+        take_failed_used();
+        let timed = crate::timings::enabled();
+        // Computed before the check, so `STITCHWORT_BIG_READBACK` can
+        // report which declaration a read-back was in.
+        let current = (stitchwort_core::budget::report_big_readbacks()
+            || crate::trace::wanted()
+            || stitchwort_syntax::stack::probe::enabled())
+        .then(|| self.component_label(items, component));
+        let frame = timed.then(|| crate::timings::decl_begin(&self.ev()));
+        let previous = current
+            .as_ref()
+            .map(|name| stitchwort_core::budget::set_current_declaration(Some(name.clone())));
+        // With a check cache, each component starts a new journal
+        // generation (a segment of the same unit): the logs then hold
+        // every key it writes, its own names (entered when the
+        // namespace's names were collected) included, whatever the
+        // components before it wrote or rolled back. A record's write
+        // set and a read list's fingerprint are cut from them, so they
+        // depend on the component alone (`cache::def_record`,
+        // `cache::shadow`).
+        if self.options.check_cache.is_some() && self.session.journal.is_open() {
+            self.unit_changed();
+        }
+        // A component `collect` already failed (a name taken) is only
+        // reported, never checked: nothing to look up or record, and a
+        // record replayed would admit what a fresh check doesn't.
+        let failed_already = (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
+        let (shadow, def_record) = if failed_already {
+            (None, None)
+        } else {
+            let started = stitchwort_core::budget::Instant::now();
+            let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
+                .map(|&i| (i, items[i].decl, items[i].equations))
+                .collect();
+            let shadow = self.shadow_start(&members);
+            self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
+            // Its definition record, found by the list just asked
+            // (`cache::def_record`).
+            let positions: Vec<usize> = component.iter().map(|&i| items[i].position).collect();
+            let text = shadow.as_ref().map(|s| s.text_key());
+            (shadow, self.def_record_start(&members, &positions, text))
+        };
+        let (def_record, found) = match def_record {
+            Some((pending, found)) => (Some(pending), found),
+            None => (None, None),
+        };
+        let replayed = found.is_some();
+        diagnostics.extend(found.into_iter().flatten());
+        let begun = Begun {
+            saved,
+            progress,
+            before,
+            defs_before,
+            datas_before,
+            frame,
+            previous,
+            shadow,
+            def_record,
+        };
+        (Box::new(begun), replayed)
+    }
+
+    /// What is done once a component is checked, or its record replayed;
+    /// `unwound` is the panic that stopped it, if one did.
+    #[inline(never)]
+    fn component_ends(
+        &mut self,
+        namespace: Option<&str>,
+        planned: &Planned,
+        component: &[usize],
+        diagnostics: &mut Vec<(usize, Diagnostic)>,
+        begun: Box<Begun>,
+        unwound: std::thread::Result<()>,
+    ) {
+        let Begun {
+            saved,
+            progress,
+            before,
+            defs_before,
+            datas_before,
+            frame,
+            previous,
+            shadow,
+            def_record,
+        } = *begun;
+        let items = &planned.items;
+        let gathered = self.shadow_stop(&shadow);
+        if let Err(panic) = unwound {
+            std::panic::resume_unwind(panic);
+        }
+        if let Some(previous) = previous {
+            stitchwort_core::budget::set_current_declaration(previous);
+        }
+        let shown = crate::progress::end(&self.kernel.machine.budget, progress);
+        crate::retries::end_declaration(|| self.component_label(items, component));
+        self.kernel.machine.budget.restore(*saved);
+        if let Some(frame) = frame {
+            let label = self.component_names(items, component, self.timings_prefix());
+            crate::timings::decl_end(frame, &self.ev(), label);
+        }
+        self.finish_component(
+            (items, &planned.decl_spans),
+            component,
+            diagnostics,
+            (before, defs_before, datas_before),
+            (shadow, gathered, def_record),
+        );
+        if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
+            let new = diagnostics.iter().skip(before);
+            crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
+        }
+        let failed = (diagnostics.iter().skip(before)).any(|(_, d)| d.severity == Severity::Error)
+            || (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
+        if !failed {
+            shown.accepted();
+        }
+        // A component that checked leaves the metavariables of its last
+        // pass over its own bodies, already zonked out of what it
+        // admitted: no later component's terms mention them.
+        self.clear_metas();
+    }
+
+    /// [`Self::elaborate_namespace_untimed`]'s end, once every component is
+    /// checked: the module's diagnostics, in the order they are reported.
+    #[inline(never)]
+    fn module_ends(
+        &mut self,
+        namespace: Option<&str>,
+        files: &[SourceUnit],
+        closure: Option<&[String]>,
+        first_test: usize,
+        mut diagnostics: Vec<(usize, Diagnostic)>,
+    ) -> Vec<Diagnostic> {
         self.clear_metas();
         self.unit.module.current.clear();
         self.unit.module.item = None;

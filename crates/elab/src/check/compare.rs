@@ -22,20 +22,44 @@ pub(super) fn fallback_named(
     {
         return fallback_pipe(cx, value, f, expected, named);
     }
-    let retry = holes_retry_key(expr);
-    let snapshot = retry.map(|_| crate::undo::Snapshot::take(cx));
-    let watched = retry.map(|_| watch_holes(cx, expr));
-    let result = (|| {
-        if cx.e.decl.no_propagation.get() == 0
-            && let Some(found) = propagate(cx, expr, expected, named)?
-        {
-            return found;
-        }
-        fallback_inferred(cx, expr, expected, named)
-    })();
-    let fixed_later = watched.is_some_and(|from| unwatch_holes(cx, from));
-    let result = match (result, retry, snapshot) {
-        (Err(e), Some(key), Some(snapshot))
+    // The call's arguments stand on this frame: the retry and the notes are
+    // out of line (SW-8575).
+    let result = match holes_retry_key(expr) {
+        Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
+        None => fallback_once(cx, expr, expected, named),
+    };
+    match result {
+        Ok(term) => Ok(term),
+        Err(e) => Err(fallback_notes(cx, expr, expected, e)),
+    }
+}
+
+/// [`fallback_named`], once.
+fn fallback_once(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
+    if cx.e.decl.no_propagation.get() == 0
+        && let Some(found) = propagate(cx, expr, expected, named)?
+    {
+        return found;
+    }
+    fallback_inferred(cx, expr, expected, named)
+}
+
+/// [`fallback_named`] of a call with a `_` that a later argument may fix
+/// ([`holes_retry_key`]): elaborated again if that fails. The outer error is
+/// one to report as it is, without [`fallback_notes`].
+#[inline(never)]
+fn fallback_with_holes(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (expected, named): (&Value, &Value),
+    key: usize,
+) -> Result<Result<Term>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let from = watch_holes(cx, expr);
+    let result = fallback_once(cx, expr, expected, named);
+    let fixed_later = unwatch_holes(cx, from);
+    Ok(match result {
+        Err(e)
             if fixed_later
                 && !crate::undo::fatal(&e)
                 && cx.e.decl.holes_by_arguments.get() == 0 =>
@@ -46,17 +70,21 @@ pub(super) fn fallback_named(
             }
             holes_by_arguments(cx, expr, (expected, named), key, snapshot, e)
         }
-        (result, ..) => result,
-    };
-    result.map_err(|e| {
-        let e = crate::pipe::unrefined_note(cx, expr, expected, e);
-        let e = crate::dot::with_other_method(cx, expr, e);
-        let e = crate::field_value::step_left_out(cx, expr, e);
-        match crate::dot::constructor_receiver_note(cx, expr, &e) {
-            Ok(Some(note)) => e.with_note(note),
-            _ => e,
-        }
+        result => result,
     })
+}
+
+/// What [`fallback_named`] adds to its error.
+#[cold]
+#[inline(never)]
+fn fallback_notes(cx: &mut Ctx, expr: &Expr, expected: &Value, e: Diagnostic) -> Diagnostic {
+    let e = crate::pipe::unrefined_note(cx, expr, expected, e);
+    let e = crate::dot::with_other_method(cx, expr, e);
+    let e = crate::field_value::step_left_out(cx, expr, e);
+    match crate::dot::constructor_receiver_note(cx, expr, &e) {
+        Ok(Some(note)) => e.with_note(note),
+        _ => e,
+    }
 }
 
 /// `E-UNIVERSE` for `Void.absurd v` or `Empty.absurd v` (or `v.absurd`)
