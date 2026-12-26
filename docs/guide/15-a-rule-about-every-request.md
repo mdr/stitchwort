@@ -738,7 +738,7 @@ The function is about one turn: each read is given a shop that keeps the rule an
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read.
 
-Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
+Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof. Where the gap is a call to another service, [chapter 16](16-somebody-elses-api.md#a-paid-order-stays-paid) has the law for it.
 
 **A handler with many outcomes** can be proved without an arm for each. This one checks two things before it writes, so it ends in four ways ([examples/workshop-leaving.sw](examples/workshop-leaving.sw)):
 

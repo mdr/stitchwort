@@ -1716,4 +1716,4 @@ Don't name a column that is left over in an [SQL text](#sql-text). The text is c
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
 
-The workshop runs. [Chapter 15](15-a-rule-about-every-request.md) proves that no request, whatever it is and whatever comes at the same moment, leaves a finished job without its charge.
+The workshop runs. [Chapter 15](15-a-rule-about-every-request.md) proves that no request, whatever it is and whatever comes at the same moment, leaves a finished job without its charge. [Chapter 16](16-somebody-elses-api.md) adds a call to somebody else's API, for which no transaction can answer.
