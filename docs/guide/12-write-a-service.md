@@ -516,6 +516,8 @@ The document is a `Json`: `document.toText` writes it, to a file from a small pr
 
 It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
 
+Nor does it say which operations need a token, since only a handler knows. `Http.OpenApi.securedBy` adds that, and [chapter 14](14-a-service-with-a-database.md#saying-which-routes-need-a-token) shows it with a test that it is true.
+
 Two body types that share a short name but differ in content (an `Ask` in each of two namespaces) each get their own entry in the document: the first keeps the name and the later one is `Ask2` wherever it is referred to. `Http.OpenApi.renamed routes` lists them.
 
 ## What it can touch

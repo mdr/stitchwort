@@ -2,9 +2,10 @@
 -- it books bicycles in and sees their own jobs and nobody else's. Chapter 15:
 -- the rule kept by a handler that makes a token. Only the tables these need
 -- are here.
-import Std (Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
+import Std (Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
-import Std.Http.Method (Get, Post)
+import Std.Http.Method (Get, Head, Post)
+import Std.Http.OpenApi.Scheme (Bearer)
 import Std.Sql.Way (Kept)
 
 -- begin records
@@ -82,14 +83,19 @@ def shown (id: Nat) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
 def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
 
 def respond (request: Request): {Entropy, Sql Shop, Fail, Throw ApiError} Response :=
-  Http.Routes.respond
-    [
-      Route.fixed Get (Path.from "health") (() => Http.ok "up"),
-      Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
-      Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
-      Route.on Get Paths.job (id => signedIn request (shown id))
-    ]
-    request
+  let routes := [
+    Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+    Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
+    Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
+    Route.on Get Paths.job (id => signedIn request (shown id))
+  ]
+  -- begin described
+  let description := Route.fixed Get (Path.from "openapi.json") (() =>
+    Http.ok
+      (Http.OpenApi.document "Workshop" "1" routes
+        |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs/{id}"]))
+  Http.Routes.respond [..routes, description] request
+-- end described
 -- end routes
 
 -- begin tests
@@ -124,6 +130,22 @@ test "the token from signing up signs in, and only its hash is kept" :=
     ∧ (after.owners.map .tokenHash).contains (Crypto.sha256Hex token)
     ∧ !(after.owners.map .tokenHash).contains token
 -- end tests
+
+-- begin described-test
+test "without a token, the operations the description says need one answer 401, and no others" :=
+  let described := (served [Http.Test.get "/openapi.json"]).snd.head
+  let description := (described.flatMap (answer => (answer.json Json).toOption)).orFail "no description"
+  let asks := [
+    ("GET /health", Http.Test.get "/health"),
+    ("HEAD /health", Http.Test.request Head "/health" Bytes.empty),
+    ("POST /owners", Http.Test.post "/owners" ({ name = "cy" }: NewOwner)),
+    ("POST /jobs", Http.Test.post "/jobs" ({ bike = "trike" }: NewJob)),
+    ("GET /jobs/{id}", Http.Test.get "/jobs/1"),
+    ("HEAD /jobs/{id}", Http.Test.request Head "/jobs/1" Bytes.empty)
+  ]
+  let refused := asks.filter (ask => (served [ask.snd]).snd.map .status.code == [401])
+  asks.map .fst == Http.OpenApi.operations description ∧ refused.map .fst == Http.OpenApi.secured description
+-- end described-test
 
 --| Every job is for an owner there is.
 def Shop.Homed (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => ∃ (owner ∈ shop.owners) => owner.id = job.owner
