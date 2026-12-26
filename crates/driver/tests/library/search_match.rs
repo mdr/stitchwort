@@ -123,6 +123,24 @@ fn a_pattern_that_is_a_hole_or_doesnt_elaborate_is_refused() {
     assert_eq!(search("f _, g _").err().as_deref(), Some("E-SEARCH-QUERY"));
 }
 
+/// A dot call on a hole is refused with the functions it might mean, also
+/// where only elaborating the pattern shows that the name is a hole
+/// (SW-8448).
+#[test]
+fn a_dot_call_on_a_hole_names_the_functions_it_might_mean() {
+    for query in ["(?xs.filter ?p)", "(xs.filter p)", "(?xs.filter ?p) ++ ?xs"] {
+        let error = with_session(STACK, Session::for_stack, |session| {
+            (session.search(query, &Options::default(), &Scope::Project(Vec::new())))
+                .expect_err("refused")
+        });
+        assert_eq!(error.code, "E-CANNOT-INFER", "{query}");
+        assert!(
+            error.notes[0].contains("`List.filter ?xs`"),
+            "{query}: {error:?}"
+        );
+    }
+}
+
 #[test]
 fn rewrite_mode_takes_either_side_of_an_equation() {
     let options = Options {

@@ -18,12 +18,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::{DataId, Ev};
+use stitchwort_elab::LibraryIndex;
 use stitchwort_elab::search::{
     Candidate, Found, Hit, Item, Kind, Mode, Opts, Pattern, Rows, SearchTier, Stats, Via,
 };
-use stitchwort_syntax::ast::{BinOp, Expr};
+use stitchwort_syntax::ast::{BinOp, Expr, Name};
 use stitchwort_syntax::stack::StackLimit;
-use stitchwort_syntax::{DEFAULT_STACK, Diagnostic, FileId, SourceMap, Span};
+use stitchwort_syntax::{
+    DEFAULT_STACK, Diagnostic, FileId, SourceMap, Span, parse_expression_within,
+    parse_result_type_within,
+};
 
 use crate::driver::Session;
 
@@ -326,26 +330,147 @@ fn ambiguities(expr: &Expr, out: &mut Vec<Ambiguity>) {
                 ambiguities(leaf, out);
             }
         }
+        _ => parts(expr).into_iter().for_each(|e| ambiguities(e, out)),
+    }
+}
+
+/// The expressions `expr` is made of, in the forms a pattern is written
+/// with; none for another form.
+fn parts(expr: &Expr) -> Vec<&Expr> {
+    match expr {
         Expr::Binary(_, a, b, _)
         | Expr::App(a, b)
         | Expr::Arrow(a, b)
         | Expr::Tuple(a, b, _)
-        | Expr::Pipe(a, b) => {
-            ambiguities(a, out);
-            ambiguities(b, out);
+        | Expr::Pipe(a, b) => vec![a, b],
+        Expr::Pi { dom, cod, .. } => vec![dom, cod],
+        Expr::Bracketed(e, _)
+        | Expr::NamedArg(_, e, ..)
+        | Expr::Effect(_, e)
+        | Expr::Ann(e, _, _)
+        | Expr::Field(e, ..)
+        | Expr::Lam(_, e, _)
+        | Expr::TypedLam(_, _, _, e, _)
+        | Expr::Spread(e, _) => vec![e],
+        Expr::List(items, _) => items.iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Refuses a query that can't be read, whatever the library and the project
+/// hold: one that doesn't parse, or with a dot call on a hole that nothing
+/// in it gives a type (`?xs.filter ?p`). For a command to ask before it
+/// checks the library, which may take minutes; [`Session::search`] refuses
+/// all of these too. The error's text is in `sources`; `stack` is the
+/// session's `limits.stack`.
+pub fn check_query(text: &str, stack: usize, sources: &mut SourceMap) -> Result<(), Diagnostic> {
+    let query = parse(text).map_err(|m| Diagnostic::error("E-SEARCH-QUERY", m))?;
+    for name in &query.mentions {
+        parse_expression_within(sources.add("<search>", name), name, stack)?;
+    }
+    let Some(pattern) = &query.pattern else {
+        return Ok(());
+    };
+    let expr = parse_result_type_within(sources.add("<pattern>", pattern), pattern, stack)?;
+    match dots_on_unknowns(&expr, pattern)
+        .iter()
+        .find(|dot| dot.untyped(pattern, &query.holes))
+    {
+        Some(dot) => Err(dot.refusal(stack)),
+        None => Ok(()),
+    }
+}
+
+/// A dot call `x.field` in a pattern, `x` a `_` or a plain name.
+struct DotOnUnknown<'e> {
+    receiver: &'e Expr,
+    field: &'e str,
+    /// Of `x.field`, without the call's arguments.
+    span: Span,
+}
+
+/// Every such call in `expr`, written `text`: not what another form is short
+/// for (`[for x in _ => f x]`).
+fn dots_on_unknowns<'e>(expr: &'e Expr, text: &str) -> Vec<DotOnUnknown<'e>> {
+    let written = |field: &Name| {
+        let at = field.span.range();
+        text.get(at.clone()) == Some(&*field.text) && text[..at.start].ends_with('.')
+    };
+    let mut found = Vec::new();
+    let mut left = vec![expr];
+    while let Some(e) = left.pop() {
+        if let Expr::Field(receiver, field, _) = e
+            && matches!(**receiver, Expr::Hole(_) | Expr::Var(_))
+            && written(field)
+        {
+            found.push(DotOnUnknown {
+                receiver,
+                field: &field.text,
+                span: e.span(),
+            });
         }
-        Expr::Bracketed(e, _) | Expr::NamedArg(_, e, ..) | Expr::Effect(_, e) => {
-            ambiguities(e, out)
+        left.extend(parts(e).into_iter().rev());
+    }
+    found
+}
+
+impl DotOnUnknown<'_> {
+    /// Whether nothing in the pattern `text` can say what the receiver's type
+    /// is: it is a `_`, or one of the named `holes`, written nowhere but
+    /// before a dot.
+    fn untyped(&self, text: &str, holes: &[String]) -> bool {
+        let name = match self.receiver {
+            Expr::Hole(_) => return true,
+            Expr::Var(name) => &*name.text,
+            _ => return false,
+        };
+        let in_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+        holes.iter().any(|h| h == name)
+            && text.match_indices(name).all(|(at, _)| {
+                let after = &text[at + name.len()..];
+                let mut next = after.chars();
+                let dotted = next.next() == Some('.')
+                    && next.next().is_some_and(|c| c.is_alphabetic() || c == '_');
+                text[..at].ends_with(in_word) || after.starts_with(in_word) || dotted
+            })
+    }
+
+    /// The error for it, with what to write instead: the library's functions
+    /// that the call might mean, written in full. A search of each of them
+    /// would be a different query, and slow for a name such as `map`.
+    fn refusal(&self, stack: usize) -> Diagnostic {
+        /// How many functions the note names.
+        const NAMED: usize = 6;
+        let field = self.field;
+        let hole = match self.receiver {
+            Expr::Var(name) => format!("?{}", name.text),
+            _ => "_".to_string(),
+        };
+        let index = LibraryIndex::standard(stack).ok();
+        let methods = (index.as_ref()).map_or(Vec::new(), |index| index.methods(field));
+        let mut note = format!(
+            "`.{field}` is looked up in the namespace of its receiver's type: write the \
+             function's full name"
+        );
+        if methods.is_empty() {
+            note.push_str(&format!(" (the library has no method `{field}`)"));
+        } else {
+            let named: Vec<String> = (methods.iter().take(NAMED))
+                .map(|m| format!("`{m} {hole}`"))
+                .collect();
+            note.push_str(&format!(" for `{hole}.{field}`: {}", named.join(", ")));
+            if methods.len() > NAMED {
+                note.push_str(&format!(" or {} more", methods.len() - NAMED));
+            }
         }
-        Expr::Ann(e, _, _) | Expr::Field(e, ..) => ambiguities(e, out),
-        Expr::Pi { dom, cod, .. } => {
-            ambiguities(dom, out);
-            ambiguities(cod, out);
-        }
-        Expr::Lam(_, body, _) | Expr::TypedLam(_, _, _, body, _) => ambiguities(body, out),
-        Expr::List(items, _) => items.iter().for_each(|i| ambiguities(i, out)),
-        Expr::Spread(e, _) => ambiguities(e, out),
-        _ => {}
+        note.push_str(&format!(
+            ". Or give the hole its type, as in `({hole}: List _).{field}`"
+        ));
+        Diagnostic::cannot_infer(format!(
+            "can't tell what `{hole}` is, so can't look up `.{field}`"
+        ))
+        .with_label(self.span, "nothing in the pattern says its type")
+        .with_note(note)
     }
 }
 
@@ -850,6 +975,17 @@ impl Session {
             }
             if readings.is_empty() {
                 let error = first_error.expect("the pattern as written was tried");
+                // Also a hole that only elaborating found to be one (a
+                // lowercase name that means nothing here).
+                if error.kind == stitchwort_syntax::Kind::CannotInfer
+                    && let Some(at) = error.primary_span()
+                    && let Some(dot) = (dots_on_unknowns(&expr, text).iter()).find(|dot| {
+                        // The error is at the call, its arguments included.
+                        dot.span.start == at.start && dot.span.end <= at.end
+                    })
+                {
+                    return Err(dot.refusal(self.elab.options.limits.stack));
+                }
                 return Err(bare_word(error, text, &query.holes));
             }
         }
@@ -1521,6 +1657,46 @@ mod tests {
         assert_eq!(parse("xs").unwrap().pattern.as_deref(), Some("xs"));
         assert!(parse("List _, Nat → Nat").is_err());
         assert!(parse("").is_err());
+    }
+
+    /// What [`check_query`] says of `text`: the error's kind and its note.
+    fn refused(text: &str) -> Option<(stitchwort_syntax::Kind, String)> {
+        check_query(text, DEFAULT_STACK, &mut SourceMap::default())
+            .err()
+            .map(|d| (d.kind, d.notes.join("\n")))
+    }
+
+    #[test]
+    fn a_dot_call_on_a_hole_with_no_type_is_refused_with_the_functions_it_might_mean() {
+        let (kind, note) = refused("(?xs.filter ?p)").unwrap();
+        assert_eq!(kind, stitchwort_syntax::Kind::CannotInfer);
+        assert!(note.contains("`List.filter ?xs`"), "{note}");
+        assert!(note.contains("`(?xs: List _).filter`"), "{note}");
+        let (_, note) = refused("_.filter ?p = _").unwrap();
+        assert!(note.contains("`List.filter _`"), "{note}");
+        let (_, note) = refused("?x.noSuchMethod = 1").unwrap();
+        assert!(note.contains("no method `noSuchMethod`"), "{note}");
+        // Each place it is written is before a dot.
+        assert!(refused("?xs.filter ?p = ?xs.tail").is_some());
+    }
+
+    #[test]
+    fn a_query_that_may_mean_something_waits_for_the_library() {
+        for query in [
+            "List.filter ?xs ?p",
+            "((?xs: List _).filter ?p)",
+            // Its other place may give its type.
+            "List.length ?xs = 1 → ?xs.filter ?p = _",
+            // The project's `xs`, for all this knows.
+            "xs.filter p = _",
+            "List.noSuchName _",
+            "\"filter\", List",
+            "[for x in _ => f x]",
+        ] {
+            assert_eq!(refused(query), None, "{query}");
+        }
+        assert!(refused("List.filter (_ +").is_some());
+        assert!(refused("List _, Nat → Nat").is_some());
     }
 
     #[test]

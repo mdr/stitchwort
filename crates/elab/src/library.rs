@@ -706,6 +706,52 @@ impl LibraryIndex {
             .map(|n| n.key.as_str())
     }
 
+    /// The functions `T.field` someone wrote whose first explicit argument is
+    /// a `T`, which `x.field` means for an `x: T`, as a program names them
+    /// (`List.filter`): the core's first, each part by name.
+    pub fn methods(&self, field: &str) -> Vec<&str> {
+        let mut found: Vec<(bool, &str)> = (self.owner.iter())
+            .filter_map(|(key, &file)| {
+                let path = key.strip_prefix("Std.")?;
+                let (namespace, name) = path.rsplit_once('.')?;
+                let takes_one = name == field
+                    && self.is_written_function(key)
+                    && (self.first_explicit_type(key))
+                        .is_some_and(|head| last_part(head) == last_part(namespace));
+                takes_one.then_some((file != 0, path))
+            })
+            .collect();
+        found.sort_unstable();
+        found.into_iter().map(|(_, path)| path).collect()
+    }
+
+    /// The name at the head of the type of `key`'s first explicit argument,
+    /// as written: `List` for `(xs: List a) → …`.
+    fn first_explicit_type(&self, key: &str) -> Option<&str> {
+        let file = &self.files[self.owner(key)?];
+        let span = (file.names.iter()).find(|n| n.key == key)?.span;
+        let mut ty = written_type(file, span)?;
+        let mut head = loop {
+            match ty {
+                Expr::Arrow(dom, _) => break dom,
+                Expr::Pi {
+                    implicit: false,
+                    dom,
+                    ..
+                } => break dom,
+                Expr::Pi { cod, .. } => ty = cod,
+                _ => return None,
+            }
+        };
+        loop {
+            match &**head {
+                Expr::App(f, _) | Expr::Bracketed(f, _) => head = f,
+                Expr::Var(name) => return Some(&name.text),
+                _ => return None,
+            }
+        }
+    }
+
     /// The library functions with this last name component.
     pub fn dot_targets(&self, field: &str) -> &[DotTarget] {
         self.dots_by_short.get(field).map_or(&[], Vec::as_slice)
@@ -1353,6 +1399,11 @@ fn written_type(file: &IndexedFile, span: Span) -> Option<&Expr> {
         }
     }
     None
+}
+
+/// The part of a dotted name after its last dot.
+fn last_part(name: &str) -> &str {
+    name.rsplit_once('.').map_or(name, |(_, last)| last)
 }
 
 /// Whether a library file is loaded.
