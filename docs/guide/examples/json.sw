@@ -14,6 +14,9 @@ type Parcel = {
 @[json]
 type Speed = | @[json.name "express"] Express | @[json.name "standard"] Standard
 
+@[json, json.names "snake_case"]
+type Delay = | BadWeather | NoDriver | @[json.other] Other (word: Text)
+
 @[json, json.tag "kind"]
 type Event =
   | @[json.name "booked"] Booked (parcel: Parcel)
@@ -30,6 +33,10 @@ test "one of a few words" :=
   Json.encodeText Express == "\"express\""
     ∧ (Json.decodeText "\"slow\"": Result Speed Json.Error).mapError (.message)
       == Err "expected \"express\" or \"standard\", found \"slow\""
+
+test "names in one style, and a word that isn't known" :=
+  [BadWeather, Other "strike"].map Json.encodeText == ["\"bad_weather\"", "\"strike\""]
+    ∧ (Json.decodeText "\"strike\"": Result Delay Json.Error) == Ok (Other "strike")
 
 test "read, with the default and the proof found again" :=
   (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText

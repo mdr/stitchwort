@@ -618,10 +618,17 @@ pub fn plan_rename(
     if matches!(class, Class::Def | Class::Type) {
         renames.insert(name.clone(), renamed.clone());
     }
+    let style = match (&loc.place, class) {
+        (Place::Program(path), Class::Ctor | Class::Field) => {
+            text(path).and_then(|text| stitchwort_elab::marks::style_of(&text, owner))
+        }
+        _ => None,
+    };
     let member = |old: &str, new: &str| MemberRename {
         owner: owner.to_string(),
         old: old.to_string(),
         new: new.to_string(),
+        style,
     };
     let promise = match class {
         Class::Local | Class::Def => Promise::SameMeaning { renames },
@@ -636,6 +643,7 @@ pub fn plan_rename(
                 owner: name.clone(),
                 old: old.clone(),
                 new: new.to_string(),
+                style: None,
             });
             Promise::SameMeaningRenamed { renames, names }
         }
