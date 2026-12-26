@@ -1528,7 +1528,10 @@ fn nested_cases_of_arithmetic_disjunctions_keep_a_margin_under_webkits_guard() {
 /// results every level's frames hold are the size of a term, they need 134
 /// and 143.
 ///
-/// Those figures are arm64's, whose limit is 176. On x86-64 the same program
+/// Those figures are arm64's, whose limit is 176. A lane's build needed 151
+/// at SW-8517, which halved what a level takes, from 3,360 bytes to 1,680; the
+/// deepest point is now reading the 40-deep `∨` of the statement, not the
+/// cases. On x86-64 the same program
 /// needs 179 (measured 25 Dec 2026 in a lane's build, SW-8492; 181 before
 /// `arithmetic`'s reader and prover were split into smaller frames), so its
 /// limit is 184, 8 KiB below WebKit's guard. The browser runs WebAssembly,
