@@ -802,9 +802,14 @@ pub(super) fn infer_typed_lambda(
         let mark = cx.mark();
         cx.bind(&name.text, dom.clone());
         // A body that may perform abilities is checked against a
-        // computation whose row it works out.
-        let inferred = effects::to_run(cx, body).and_then(|performs| {
-            if performs {
+        // computation whose row it works out: not one that calls only the
+        // like of `List.all`, with callbacks that turn out pure, whose type
+        // would then say `CompIn Empty Bool` for `Bool`.
+        let inferred = effects::pure_in_bare_rows(cx, body).and_then(|plain| {
+            if let Some((term, ty)) = plain {
+                return Ok((term, cx.quote_folded(&ty)?, false));
+            }
+            if effects::to_run(cx, body)? {
                 let result = cx.fresh_meta();
                 let cod = cx.eval(&inferred_comp(cx, row, result)?)?;
                 let term = check(cx, body, &cod)?;

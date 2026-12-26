@@ -6676,6 +6676,17 @@ fn plain_value_in_any_row(
     })
 }
 
+/// `body`, a lambda's, which [`may_perform`] but only through calls in bare
+/// rows ([`performs_only_in_bare_rows`]), elaborated as plain calls, with its
+/// type, if it performs nothing: its callbacks are pure. `None`, with nothing
+/// changed, for any other.
+pub(crate) fn pure_in_bare_rows(cx: &mut Ctx, body: &Expr) -> Result<Option<(Term, Value)>> {
+    if !may_perform(cx, body)? || !performs_only_in_bare_rows(cx, body, None)? {
+        return Ok(None);
+    }
+    plain_value_in_any_row(cx, body, None)
+}
+
 /// What [`as_plain`] found.
 enum Plain {
     /// A value, with its type.
