@@ -181,6 +181,18 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// What `show` gives, shown in a message that names it only as something
+    /// in the source: the value an error is about, or a function to call. The
+    /// error is then no different once a definition with an error in it is
+    /// right, so showing it doesn't make the declaration wait for that one
+    /// ([`crate::auto::Marks`]), as showing a type or a goal stuck on it does.
+    pub(crate) fn only_named<T>(&self, show: impl FnOnce(&Self) -> T) -> T {
+        let marks = crate::auto::Marks::of(self.e);
+        let shown = show(self);
+        marks.put_back(self.e);
+        shown
+    }
+
     /// [`Ctx::show_term`], with `Bool` facts written in full
     /// ([`Ctx::show_full_bool`]).
     pub(super) fn show_term_full_bool(&self, term: &Term) -> String {
@@ -640,7 +652,11 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
-        let d = match term.and_then(|t| self.wrapping_note(&self.show_term(t), expected, found)) {
+        let wrapping = term.and_then(|t| {
+            let shown = || self.only_named(|cx| cx.show_term(t));
+            self.wrapping_note(shown, expected, found)
+        });
+        let d = match wrapping {
             Some(note) => d.with_note(note),
             None => d,
         };
@@ -893,7 +909,7 @@ impl<'e> Ctx<'e> {
         let named = |term: &&Term| matches!(term.strip_loc(), Term::Var(_) | Term::Def(_));
         let name = term
             .filter(named)
-            .map(|term| self.show_term(term))
+            .map(|term| self.only_named(|cx| cx.show_term(term)))
             .filter(|shown| {
                 !shown.is_empty()
                     && shown
@@ -1279,10 +1295,11 @@ impl<'e> Ctx<'e> {
     /// Nat Text`. The constructor's one field is of a type that is a
     /// parameter, and that parameter is `found` here; none if two
     /// constructors fit. `shown` is the value, written into the note if it
-    /// is a name or a literal.
+    /// is a name or a literal (a definition with an error in it shows as `?`,
+    /// and isn't).
     pub(crate) fn wrapping_note(
         &self,
-        shown: &str,
+        shown: impl FnOnce() -> String,
         expected: &Value,
         found: &Value,
     ) -> Option<String> {
@@ -1314,9 +1331,10 @@ impl<'e> Ctx<'e> {
             }
         })?;
         let ctor = self.e.ctor_written(d, c);
+        let shown = shown();
         let one_word = shown.chars().count() <= HEADLINE_PART
-            && !shown.contains(|c: char| c.is_whitespace() || "…%_([{-".contains(c));
-        let value = if one_word { shown } else { "(…)" };
+            && !shown.contains(|c: char| c.is_whitespace() || "…?%_([{-".contains(c));
+        let value = if one_word { shown.as_str() } else { "(…)" };
         Some(format!(
             "to make `{}` of it, write `{ctor} {value}`",
             self.show(expected)
