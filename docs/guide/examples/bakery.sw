@@ -457,7 +457,7 @@ theorem collectSteps ∀ (api: Origin) (order id: Nat) (paid: Text):
                   answers
                   made
 
---| Whatever the API answers, or fails to, and whatever anybody else saves meanwhile, a paid order stays paid.
+--| Whatever the API answers, or fails to, the worker leaves a paid order paid, beside others that do too.
 theorem collectKeeps ∀ (api: Origin) (order id: Nat) (paid: Text) (start: Bakery) (way: Sql.Way)
     (now: Instant) (answers: Client.Answers)
     (before: Bakery.PaidBy id paid start):

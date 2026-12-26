@@ -485,7 +485,7 @@ theorem settleKeeps ∀ (bakery after: Bakery) (id order: Nat) (paid: Text) (sta
 
 `settleKeeps` is about the write, as in [chapter 15](15-a-rule-about-every-request.md#the-writes). It holds for any order and any news, and its proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
 
-The worker has a call between its read and its write. `Sql.WorkerSteps rule work` says that each write of `work` keeps the rule, whatever each call is answered or fails with, and whatever others save meanwhile:
+The worker has a call between its read and its write. `Sql.WorkerSteps rule work` says that each write of `work` keeps the rule, whatever each call is answered or fails with:
 
 <!-- snippet: bakery.sw@collectSteps,collectKeeps -->
 ```stitchwort
@@ -522,7 +522,9 @@ theorem collectKeeps ∀ (api: Origin) (order id: Nat) (paid: Text) (start: Bake
 
 For a request's handler, which may refuse, the same law is `Sql.StepsCalling`. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler.
 
-What the theorem doesn't say: that nobody is charged twice. That rests on the API's promise about its keys, which no proof of ours can reach, and on our key being the same each time, which you can see in `ask`.
+As in chapter 15, `Sql.keeps` lets others write in the gap, if what they write keeps the rule too. Here that is the service, and we haven't proved it: its routes need a theorem each, in chapter 15's way. The webhook's rests on `settleKeeps` again.
+
+What the theorem doesn't say at all: that nobody is charged twice. That rests on the API's promise about its keys, which no proof of ours can reach, and on our key being the same each time, which you can see in `ask`.
 
 ## What a real API needs
 
