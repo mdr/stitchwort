@@ -87500,7 +87500,7 @@
     {
       "id": 8550,
       "title": "A handler's proof in chapter 15's style stops working at full size: match saved: write.apply … no longer finds the write, and the check runs on until stopped",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87508,7 +87508,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87532,7 +87532,7 @@
     {
       "id": 8552,
       "title": "Proofs of handlers are slow: paidKeeps takes 2.5 min, and errors are printed that later turn out not to hold",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87540,7 +87540,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/eighth-database-trial.md finding 2. app/src/Billing/Proofs.sw. An error of a first attempt is printed in full, then 'is accepted: the error shown above no longer holds': say it once the declaration has failed, or say plainly that it is provisional.",
+      "body": "docs/reviews/eighth-database-trial.md finding 2. app/src/Billing/Proofs.sw. An error of a first attempt is printed in full, then 'is accepted: the error shown above no longer holds': say it once the declaration has failed, or say plainly that it is provisional.\n\nDone with SW-8550 (26127e6b83): the note comes first and says provisional.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88057,7 +88057,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.",
+      "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.\n\nSW-8578 measured that listedReads had 18% to spare of the second search's steps with a counter that was not committed; SW-8550's lane couldn't repeat it. Print the steps used and allowed.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
