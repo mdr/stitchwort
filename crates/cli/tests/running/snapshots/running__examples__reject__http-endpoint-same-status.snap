@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `((Endpoint.on Get ((Path.from "zones").hole (Hole.text "postcode")) Zone).refusing Status.notFound NoZone).unclear Status.notFound = []` is false, so `Http.Endpoint.refusing` can't be called
+    ╭─[ reject/http-endpoint-same-status.sw:17:3 ]
+    │
+ 17 │ ╭─▶   Endpoint.on Get (Path.from "zones" |> .hole (Hole.text "postcode")) Zone
+    ┆ ┆   
+ 19 │ ├─▶     |> .refusing Status.notFound Moved
+    │ │                                            
+    │ ╰──────────────────────────────────────────── this needs a proof that can't exist
+    │     
+    │     Note: `((Endpoint.on Get ((Path.from "zones").hole (Hole.text "postcode")) Zone).refusing Status.notFound NoZone).unclear Statu…` is `["404 has a type already"]`
+────╯

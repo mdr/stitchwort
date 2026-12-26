@@ -34,7 +34,7 @@ For JSON there are two camps: readers written by hand as small functions (Elm, G
 - a refusal must carry the other side's body, to be read as *their* error type, not only our own `code`;
 - a token on every call is a handler in front of the client (it works today, below), so no call can forget it (a token that isn't a legal header value must fail, which the sample doesn't do yet: §3);
 - https stops being a side lane: without it not one public API can be called;
-- `@[json]` needs three additions for outside JSON, the first of which blocks almost every real API: a type such as `Paid | Open` is written `{"tag":"paid"}`, and `"paid"` isn't read.
+- `@[json]` needs three additions for outside JSON, the first of which blocks almost every real API: a type such as `Paid | Open` is written `{"tag":"Paid"}`, and `"paid"` isn't read.
 
 Generated clients (4) are the right end for big APIs, as a tool that writes ordinary source; not yet.
 
@@ -305,7 +305,7 @@ That is the path, what was wanted and what was there: as good as Elm's and Uniso
 
 **What is missing in std for it**, most pressing first:
 
-1. **A plain-text enum.** `type Status = | Paid | Open` is written `{"tag":"paid"}`, and `"status":"paid"` gives `status: expected an object, found "paid"` ([enum.sw](typed-http-client/enum.sw)). Nearly every outside API has such a field. Question 2.
+1. **A plain-text enum.** `type Status = | Paid | Open` is written `{"tag":"Paid"}`, and `"status":"paid"` gives `status: expected an object, found "paid"` ([enum.sw](typed-http-client/enum.sw)). Nearly every outside API has such a field. Question 2.
 2. **A tag we don't know.** `no case "wallet"` fails the whole page of charges. Wanted: a marked catch-all, `| @[json.other] Unknown (tag: Text)`, read for any tag the type lacks (and never written by our own services).
 3. **A number that comes quoted or not.** `@[json.text]` refuses `1250`; a plain field refuses `"1250"`. Wanted: a reading that takes either and writes one.
 4. **Decimals as text**, `"12.50"`: I found no decimal type with a codec (a grep, not a study).
@@ -366,7 +366,7 @@ Stages 1 and 2 give Matt's question its answer in under two hours with no decisi
 **Recommend: outside first.** If no: the December order, and stage 1 waits until an outside API is wanted.
 
 **Q2. Should a type whose constructors have no fields be plain text in JSON?**
-*Problem:* `type Status = | Paid | Open` is written `{"tag":"paid"}`. Outside APIs, and OpenAPI's own `enum`, write `"paid"`, which we refuse. Today every such field of an outside API needs a codec by hand.
+*Problem:* `type Status = | Paid | Open` is written `{"tag":"Paid"}`. Outside APIs, and OpenAPI's own `enum`, write `"paid"`, which we refuse. Today every such field of an outside API needs a codec by hand.
 *Change:* such a type is written and read as its name (or its `@[json.name]`), `"paid"`, for everybody, our own services included. A type with any field in any constructor stays an object with a tag.
 *Effect:* outside enums read with no code; our own services' JSON reads as other people's does. The stored form of such values changes, which by the standing rule doesn't count.
 **Recommend: yes, for everybody.** If no: a mark, `@[json.plain]`, on the types that want it, and our own services keep the object.

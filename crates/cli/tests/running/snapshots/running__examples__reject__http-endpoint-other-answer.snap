@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/http-endpoint-other-answer.sw:13:73 ]
+    │
+ 13 │ def routes: Http.Routes e := [Route.serving Addresses.zone (postcode => "zone 4")]
+    │                                                                         ────┬───  
+    │                                                                             ╰───── expected `Zone`, but this has type `Text`
+────╯

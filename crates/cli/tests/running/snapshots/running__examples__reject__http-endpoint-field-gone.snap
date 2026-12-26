@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Zone` has no field or function `area`
+    ╭─[ reject/http-endpoint-field-gone.sw:14:28 ]
+    │
+ 14 │     | Ok found => Ok found.area
+    │                            ──┬─  
+    │                              ╰─── looked in `Zone`
+    │ 
+    │ Note: its fields are `zone`
+────╯
