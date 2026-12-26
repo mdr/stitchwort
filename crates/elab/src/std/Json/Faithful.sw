@@ -95,6 +95,32 @@ theorem Json.faithfulIntDigits: Json.Faithful Int Json.intDigits :=
 theorem Json.faithfulIntQuoted: Json.Faithful Int Json.intText :=
   { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
 
+--| A `SafeNat` read in quotes or not is read back.
+theorem Json.faithfulEitherSafeNat: Json.Faithful SafeNat Json.eitherSafeNat :=
+  { whole = byComputing, fits = (scope x => x.fits), back = (x => rewrite SafeNat.ofNatOfValue x) }
+
+--| A `SafeInt` read in quotes or not is read back.
+theorem Json.faithfulEitherSafeInt: Json.Faithful SafeInt Json.eitherSafeInt :=
+  { whole = byComputing, fits = (scope x => x.fits), back = (x => rewrite SafeInt.ofIntOfValue x) }
+
+--| A `Nat` of any size, written in quotes and read with them or without, is
+--| read back.
+theorem Json.faithfulEitherText: Json.Faithful Nat Json.eitherText :=
+  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
+
+--| A `Nat` of any size, written as a number and read in quotes too, is read
+--| back.
+theorem Json.faithfulEitherDigits: Json.Faithful Nat Json.eitherDigits :=
+  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
+
+--| An `Int`, as [`Json.faithfulEitherText`] says.
+theorem Json.faithfulEitherIntText: Json.Faithful Int Json.eitherIntText :=
+  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
+
+--| An `Int`, as [`Json.faithfulEitherDigits`] says.
+theorem Json.faithfulEitherIntDigits: Json.Faithful Int Json.eitherIntDigits :=
+  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
+
 --| The data of a list's items fits the items' shape.
 theorem Json.fitsItemsMap ∀ (scope: Described.Scope) (shape: Described.Shape) (toData: a → Described.Data)
     (xs: List a) (fits: ∀ (x: a) => Json.fits scope shape (toData x)):
