@@ -276,11 +276,99 @@ It goes where the others do: `.where .name (longerThan 5)`. Put a value in a `Ho
 
 Text needs `byCodePoint` because databases differ in how they sort it. This order puts capitals before small letters. It also compares, in a `.whereThat`: `(Sql.byCodePoint .owner).atLeast "m"`.
 
-After an order, `.limit 10` keeps the first ten rows. End the order with the key, or two bicycles of one name may come either way round.
+After an order, `.limit 10` keeps the first ten rows. End the order with the key, or two bicycles of one name may come either way round. For the ten after those, see [A page at a time](#a-page-at-a-time).
 
 **Rows with no match.** `.whereNone others link` keeps the rows that no row of `others` goes with: it is `where not exists`. `.whereAny others link` keeps the rows that some row of `others` goes with, each once: `where exists`. `others` is a query too, so it can have a `.where` of its own.
 
 Which rows go together is the link's to say. `Shop.chargeOf.fromTarget` goes from a job to its charges, and `Shop.chargeOf.toTarget` from a charge to its job.
+
+## A page at a time
+
+A list that grows needs pages, and usually filters that a request may leave out. This is `GET /jobs?owner=ada&since=2026-12-01`, in [examples/workshop-pages.sw](examples/workshop-pages.sw), where a job also has the moment it was `booked` in:
+
+<!-- snippet: workshop-pages.sw#query -->
+```stitchwort
+--| What a request may ask for. Each part may be left out.
+type Ask = { owner: Option Text, since: Option Date, after: Option Text }
+
+def Paths.jobs: Path Ask :=
+  Path.of (owner since after => { owner, since, after })
+    |> .at "jobs"
+    |> .query .owner (Hole.text "owner")
+    |> .query .since (Hole.date "since")
+    |> .query .after (Hole.text "after")
+    |> .path
+
+--| The jobs asked for, the newest first.
+def Ask.jobs (ask: Ask): Sql.Ordered Shop Job Job :=
+  Jobs.table.all
+    |> .whereGiven .owner Sql.is ask.owner
+    |> .whereGiven .booked Sql.atLeast (ask.since.map (day => Instant.at day 0 0 0))
+    |> .ordered (Sql.descending .booked)
+    |> .thenBy (Sql.descending .id)
+```
+
+`.whereGiven .owner Sql.is ask.owner` is `.where .owner (Sql.is owner)` when the request names an owner, and nothing when it doesn't. For a condition that isn't one field's there is `.whereThatGiven`, which takes a function that makes the condition.
+
+A page starts after the last row of the page before it. That row's place is a *cursor*, a text, and it goes in the link to the next page:
+
+<!-- snippet: workshop-pages.sw#handler -->
+```stitchwort
+@[json]
+type Page = { bikes: List Text, next: Option Text }
+
+def pageSize: Nat := 20
+
+def listed (ask: Ask): {Sql Shop, Fail, Throw ApiError} Response :=
+  let jobs := ask.jobs
+  let Some rest := jobs.afterGiven ask.after
+    else Http.refuse Status.badRequest "bad_after" "after: not a place in this list"
+  let found := (rest.limit (pageSize + 1)).fetch
+  let page := found.take pageSize
+  let next := match page.last with
+    | Some last if found.length > pageSize => Some (Paths.jobs.link { ask | after = Some (jobs.cursor last) })
+    | _ => None
+  Http.ok ({ bikes = page.map .bike, next }: Page)
+```
+
+- `jobs.cursor last` is the place of a row in this order.
+- `jobs.after cursor` is the rows that come after it, in the same order. It answers `None` for a text that isn't one of this order's cursors, which is the caller's mistake, so a 400. `.afterGiven` takes the `Option` as the request has it: with no cursor, every row.
+- One row more than the page is asked for. If it comes, there is a next page.
+
+The order is written once, in `Ask.jobs`, and both the cursor and the condition are made from it. It may have several columns, some up and some down, and columns that may be null. The SQL here is `where ("booked", "id") < ($1, $2)`, and an index on `(booked, id)` takes the database straight to the place, however far down the list it is. For columns that go different ways, or may be null, the condition is longer, and an index on the first column helps less.
+
+End the order with the key. A page that ends between two rows level in the order would lose the second.
+
+<!-- snippet: workshop-pages.sw#tests -->
+```stitchwort
+--| Fifty jobs, two booked in at each moment.
+def shop: Shop := {
+  jobs = (1 ..= 50).map (id =>
+    { id, bike = "bike ${id}", owner = "ada", booked = Instant.at (Date.of 2026 12 1) (id / 2 % 24) 0 0 })
+}
+
+def everything: Ask := { owner = None, since = None, after = None }
+
+test "the pages one after another are the whole list" :=
+  let pages := everything.jobs.pages shop pageSize 50
+  pages.map .length == [20, 20, 10] ∧ pages.concat == everything.jobs.run shop
+
+--| Why the workshop refuses a request, if it does.
+def refused (ask: Ask): {Fail} Option Text :=
+  match (Sql.onModel shop Kept (() => Throw.toResult (() => listed ask))).snd with
+    | Ok _ => None
+    | Err refusal => Some refusal.code
+
+test "a cursor of another order, or one written by hand, is refused" :=
+  let other := Jobs.table.all.orderBy .id |> .cursor { id = 7, bike = "", owner = "", booked = Instant.ofMicros 0 }
+  refused { everything | after = Some other } == Some "bad_after"
+    ∧ refused { everything | after = Some "7" } == Some "bad_after"
+    ∧ refused everything == None
+```
+
+`jobs.pages shop 20 50` is what someone gets who follows the links, for a test: pages of 20, and at most 50 of them. That they make up the whole list, each row once, is a theorem of the library, `Sql.Ordered.pagesAreAll`, for an order that no two rows are level in. [examples/accept/sql-pages.sw](../../examples/accept/sql-pages.sw) uses it for a list with every filter. It is about a list that doesn't change. If a job is booked in while someone reads, no row they see comes twice, and none that was there is passed over.
+
+A cursor isn't secret: its holder can read the values in it, and can write another. It only says where to start, so it lets nobody see a row that the filters leave out. Keep the filters in the link, as `{ ask | after = … }` does.
 
 ## Writes, and why one is refused
 

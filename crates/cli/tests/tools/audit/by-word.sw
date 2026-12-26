@@ -176,13 +176,13 @@ def onlyRank: Sql.Order Job := { (Sql.the .id).ascending | rank = job => (0, [jo
 
 theorem byRank: ((all.ordered onlyRank).run two).map .id = [2, 1] := byComputing
 
-def rebuilt: Sql.Order Job := match onlyRank with | { said, rank } => { said = _ => "\"id\"", rank }
+def rebuilt: Sql.Order Job := match onlyRank with | { said, rank, .. } => { said = _ => "\"id\"", rank }
 
 theorem byRebuilding: ((all.ordered rebuilt).run two).map .id = [2, 1] := byComputing
 
 -- By what the compiler makes with a type, a field's setter, a default, a type
 -- under another name, and in parts of other values.
-def throughIso: Sql.Order Job := Sql.Order.iso.from (_ => "\"id\"", job => (0, [job.pence.toInt]))
+def throughIso: Sql.Order Job := Sql.Order.iso.from (_ => "\"id\"", job => (0, [job.pence.toInt]), None)
 
 theorem byIso: ((all.ordered throughIso).run two).map .id = [2, 1] := byComputing
 
