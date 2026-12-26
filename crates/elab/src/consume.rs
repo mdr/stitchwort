@@ -92,7 +92,7 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId, ResourceError, Term};
+use stitchwort_core::{DataId, DefId, ProofMark, ResourceError, Term};
 use stitchwort_syntax::Span;
 
 use crate::Elaborator;
@@ -2030,6 +2030,13 @@ impl An<'_> {
                             }
                         }
                     }
+                    (None, _) if applied(t).is_some() => {
+                        let run = applied(t).expect("checked");
+                        let inside = innermost_span(applied_function(t), span);
+                        self.order_bound(
+                            run.value, run.key, run.body, run.mark, lam, inside, keys, lf,
+                        );
+                    }
                     (None, _) => {
                         self.order(head, lam, Kind::Plain, span, keys, lf);
                         for (a, _) in &args {
@@ -2049,23 +2056,7 @@ impl An<'_> {
                 keys.truncate(keys.len() - n);
             }
             Term::Let(_, _, v, b, _, mark) => {
-                if !mark.is_proof() {
-                    if let Term::Ctor(d, ..) = peel(v)
-                        && record(g, *d)
-                        && !g.env.registry().is_data(Builtin::Array, *d)
-                    {
-                        lf.pending_holder = Some((ptr(t), 0));
-                    }
-                    if self.is_field_path(v) {
-                        lf.let_alias = Some((ptr(t), 0));
-                    }
-                    self.order(v, lam, Kind::Plain, span, keys, lf);
-                    lf.pending_holder = None;
-                    lf.let_alias = None;
-                }
-                keys.push(((ptr(t), 0), lam));
-                self.order(b, lam, Kind::Plain, span, keys, lf);
-                keys.pop();
+                self.order_bound(v, (ptr(t), 0), b, *mark, lam, span, keys, lf);
             }
             Term::Ctor(d, c, args) => {
                 let erased = &g.env.data(*d).ctors()[*c].field_erased;
@@ -2189,6 +2180,40 @@ impl An<'_> {
         lf.end.get(&ptr(t)).copied().unwrap_or(0)
     }
 
+    /// [`Self::order`] of `v` bound to a variable with key `key`, then of `b`
+    /// in its scope: a `let`, or a lambda applied in place ([`applied`]).
+    #[allow(clippy::too_many_arguments)]
+    fn order_bound(
+        &self,
+        v: &Term,
+        key: Key,
+        b: &Term,
+        mark: ProofMark,
+        lam: usize,
+        span: Option<Span>,
+        keys: &mut Vec<(Key, usize)>,
+        lf: &mut Leaf,
+    ) {
+        let g = self.kernel();
+        if !mark.is_proof() {
+            if let Term::Ctor(d, ..) = peel(v)
+                && record(g, *d)
+                && !g.env.registry().is_data(Builtin::Array, *d)
+            {
+                lf.pending_holder = Some(key);
+            }
+            if self.is_field_path(v) {
+                lf.let_alias = Some(key);
+            }
+            self.order(v, lam, Kind::Plain, span, keys, lf);
+            lf.pending_holder = None;
+            lf.let_alias = None;
+        }
+        keys.push((key, lam));
+        self.order(b, lam, Kind::Plain, span, keys, lf);
+        keys.pop();
+    }
+
     /// Phase 2: the calls in `t`, each judged, with the ownership of the
     /// `let`s and lambdas it binds. `tail`: `t` is the leaf's result.
     #[allow(clippy::too_many_arguments)]
@@ -2209,29 +2234,7 @@ impl An<'_> {
             Term::Loc(s, x) => return self.visit(x, env, lam, Some(*s), tail, lf),
             Term::Ann(x, _) => return self.visit(x, env, lam, span, tail, lf),
             Term::Let(_, _, v, b, _, mark) => {
-                let own = if mark.is_proof() {
-                    Own::No(Reason::NotOwned)
-                } else {
-                    self.visit(v, env, lam, span, false, lf);
-                    match self.projection_of_var(v, env) {
-                        Some(own) => own,
-                        None => match self.judge(v, &[], self.end(v, lf), env, lf) {
-                            Ok(roots) => Own::Roots(roots),
-                            Err((reason, _)) => {
-                                self.let_values.insert((ptr(t), 0), v.clone());
-                                self.split_result(v, env, lf)
-                                    .map_or(Own::No(reason), Own::Split)
-                            }
-                        },
-                    }
-                };
-                env.push(Slot {
-                    own,
-                    lam,
-                    key: (ptr(t), 0),
-                });
-                self.visit(b, env, lam, span, tail, lf);
-                env.pop();
+                self.visit_bound(v, (ptr(t), 0), b, *mark, env, lam, (span, span), tail, lf);
                 return;
             }
             Term::Var(ix) => {
@@ -2474,6 +2477,43 @@ impl An<'_> {
         })
     }
 
+    /// [`Self::visit`] of `v` bound to a variable with key `key`, then of `b`
+    /// in its scope, as [`Self::order_bound`] numbered them. `spans`: the
+    /// places around `v` and around `b`.
+    #[allow(clippy::too_many_arguments)]
+    fn visit_bound(
+        &mut self,
+        v: &Rc<Term>,
+        key: Key,
+        b: &Term,
+        mark: ProofMark,
+        env: &mut Vec<Slot>,
+        lam: usize,
+        spans: (Option<Span>, Option<Span>),
+        tail: bool,
+        lf: &Leaf,
+    ) {
+        let own = if mark.is_proof() {
+            Own::No(Reason::NotOwned)
+        } else {
+            self.visit(v, env, lam, spans.0, false, lf);
+            match self.projection_of_var(v, env) {
+                Some(own) => own,
+                None => match self.judge(v, &[], self.end(v, lf), env, lf) {
+                    Ok(roots) => Own::Roots(roots),
+                    Err((reason, _)) => {
+                        self.let_values.insert(key, v.clone());
+                        self.split_result(v, env, lf)
+                            .map_or(Own::No(reason), Own::Split)
+                    }
+                },
+            }
+        };
+        env.push(Slot { own, lam, key });
+        self.visit(b, env, lam, spans.1, tail, lf);
+        env.pop();
+    }
+
     /// The lambda `t`, its parameters not owned, for `reason`.
     fn visit_lambda(
         &mut self,
@@ -2635,7 +2675,15 @@ impl An<'_> {
                     self.visit(a, env, lam, span, false, lf);
                 }
             }
-            // A lambda applied in place: its parameters aren't owned.
+            _ if applied(t).is_some() => {
+                let run = applied(t).expect("checked");
+                let spans = (span, innermost_span(applied_function(t), span));
+                self.visit_bound(
+                    run.value, run.key, run.body, run.mark, env, lam, spans, false, lf,
+                );
+            }
+            // A lambda applied in place to several arguments, or something
+            // else that isn't named: its parameters aren't owned.
             _ => {
                 for (a, _) in &args {
                     self.visit(a, env, lam, span, false, lf);
@@ -3925,6 +3973,39 @@ fn placed_sources(prefix: &[Step], sources: Sources) -> Option<Sources> {
             (whole.len() <= MAX_PLACE).then_some((whole, source))
         })
         .collect()
+}
+
+/// A lambda applied where it is written, to one argument (`(x => body) v`,
+/// which `v |> (x => body)` is too): it runs as `let x := v; body`.
+struct Applied<'t> {
+    value: &'t Rc<Term>,
+    key: Key,
+    body: &'t Term,
+    mark: ProofMark,
+}
+
+/// The function of the application `t`, as written: with its locations.
+pub(crate) fn applied_function(t: &Term) -> &Term {
+    let mut t = t;
+    loop {
+        t = match peel(t) {
+            Term::App(f, _, _) => f,
+            _ => return t,
+        };
+    }
+}
+
+fn applied(t: &Term) -> Option<Applied<'_>> {
+    let (head, args) = crate::time::spine(t);
+    match (head, &args[..]) {
+        (Term::Lam(_, _, body, mark), [(value, _)]) => Some(Applied {
+            value,
+            key: (ptr(head), 0),
+            body,
+            mark: *mark,
+        }),
+        _ => None,
+    }
 }
 
 /// A row eliminator's call, as the runtimes run it at the pure row

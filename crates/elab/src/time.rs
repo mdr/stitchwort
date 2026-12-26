@@ -3273,7 +3273,16 @@ impl Walk<'_> {
             // `(x => b: (x: A) → B) a`, which `if h: p` elaborates to: the
             // arguments' calls, then the body's with `x` bound to `a`, as
             // `(x => cost of b: (x: A) → Nat) a`.
-            let cost = (self.cost(body, d + names.len())?).unwrap_or_else(|| number(0));
+            let mut types = Vec::with_capacity(names.len());
+            let mut arrow = ty.strip_loc();
+            while let Term::Pi(_, _, dom, cod, _) = arrow {
+                types.push(Some((**dom).clone()));
+                arrow = cod.strip_loc();
+            }
+            let cost = self.in_lambda(term, || {
+                self.under(d, types, || self.cost(body, d + names.len()))
+            })?;
+            let cost = cost.unwrap_or_else(|| number(0));
             let nat = self.e.nat()?;
             let lam = names
                 .into_iter()
@@ -3463,7 +3472,7 @@ impl Walk<'_> {
                 let applied = rest
                     .into_iter()
                     .fold(body, |f, (a, icit)| Term::App(Rc::new(f), a, icit));
-                self.cost(&applied, d)
+                self.in_lambda(term, || self.cost(&applied, d))
             }
             _ => Err("it calls something that isn't a named definition".into()),
         }
@@ -3757,18 +3766,26 @@ impl Walk<'_> {
         if binders.is_empty() {
             return self.named_cost_function(arg, d);
         }
-        // A call at the body's top is keyed by the innermost location over
-        // it, the lambda's or one inside it, as the counter keys it.
-        let outer = self.span.get();
-        self.span
-            .set(crate::consume::innermost_span(original, outer));
-        let cost = self.cost(body, d + binders.len());
-        self.span.set(outer);
-        let cost = cost?.unwrap_or_else(|| number(0));
+        let cost = self.in_lambda(original, || self.cost(body, d + binders.len()))?;
+        let cost = cost.unwrap_or_else(|| number(0));
         Ok(binders
             .into_iter()
             .rev()
             .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+
+    /// Runs `f` on the body of `function`, a lambda or one applied in place: a
+    /// call at the body's top is keyed by the innermost location over it, the
+    /// lambda's or one inside it, as the analysis and the counter key it.
+    fn in_lambda<T>(&self, function: &Term, f: impl FnOnce() -> T) -> T {
+        let outer = self.span.get();
+        self.span.set(crate::consume::innermost_span(
+            crate::consume::applied_function(function),
+            outer,
+        ));
+        let result = f();
+        self.span.set(outer);
+        result
     }
 
     /// The calls made where the function argument `arg` is passed, before
