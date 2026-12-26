@@ -302,6 +302,17 @@ changes is what an answer depends on:
   more), nearly all in proofs and tests; `Fmt/Rules.sw` binds `note`.
 - **`examples/accept`**: 38 in 1336 files.
 
+**What moved, as built** [measured]. The recorded hashes are of the library
+loaded whole. `Std.Sql.Attempts.Mixture.turnSound` had a second hash too, so
+the second point above was wrong about it: `turnSound` and its helpers
+`%match1`, `%match4` and `%match5`, and `Attempts`' `turnSound` and its
+helpers `%match1`, `%match4`, `%match5`, `%match6` and `%match8`, now have the
+hash they had loaded lazily. With them move the theorems that use them:
+`Sql.Mixture.turnsSound`, `Sql.everyMixtureKeeps`, `Sql.everyMixtureAnswers`,
+`Sql.Attempts.Mixture.turnsSound`, `Sql.everyMixtureKeepsThroughFailures` and
+`Sql.everyMixtureAnswersThroughFailures`. Both `turn`s and their helpers
+stay. The rest of the library waits for the full run.
+
 The searches read text, so they may miss some. A name found moves its
 declaration's hash only if the operation's file was loaded, the operation was
 in scope under that name, and the accident changed the term.
@@ -364,8 +375,9 @@ made again with that call a *yes*, and what that gives stands. If it fails,
 the first result does: the row may not allow the ability. This looks at the
 arguments of calls whose parameter's type isn't known yet, and at scrutinees
 that no pattern takes apart and no equation names, and only in code that is
-itself a computation. The parts of a list, a tuple or a record literal aren't
-looked at: `[ask()].length` leaves its call unrun under every name, as before.
+itself a computation. A constructor's arguments and the parts of a list, a
+tuple or a record literal aren't looked at: a computation there is passed on
+unrun, as before.
 
 **A name used twice.** A name that several globals share, which only the
 types decide between, can't be judged either when it is given arguments.
