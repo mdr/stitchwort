@@ -667,7 +667,7 @@ fn around(cx: &Ctx) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 struct Modes {
     counts: [usize; 14],
-    switches: [bool; 18],
+    switches: [bool; 19],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -700,6 +700,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         lambda_waits,
         proof_depth,
         bare_rows_pure,
+        unjudged_pure,
         late_literals,
         condition,
         not_coerced,
@@ -840,6 +841,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             matches!(lambda_waits.get(), LambdaWaits::Allowed | LambdaWaits::Used),
             checked_again.get(),
             bare_rows_pure.get(),
+            unjudged_pure.get(),
             settling.get(),
             in_hint_trial.get(),
             in_arm_probe.get(),

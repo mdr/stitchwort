@@ -22,6 +22,7 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
+use crate::bound_names::{self, Known, Stands};
 use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert, note_origin};
 use crate::named::Slot;
 use crate::reads::Ask;
@@ -1274,10 +1275,11 @@ fn no_time(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<()> {
 fn helper_owner(cx: &Ctx, recv: &Expr) -> Option<String> {
     match recv {
         Expr::Var(name) => {
-            if cx.lookup(&name.text).is_some() || matches!(cx.local(&name.text), Ok(Some(_))) {
+            let name = crate::bound_names::outside(cx, &name.text)?;
+            if cx.lookup(&name).is_some() || matches!(cx.local(&name), Ok(Some(_))) {
                 return None;
             }
-            match cx.e.resolve(&name.text) {
+            match cx.e.resolve(&name) {
                 crate::scope::Resolved::Found {
                     global: Global::Def(_),
                     key,
@@ -3192,6 +3194,12 @@ pub(crate) fn target_place(
     Ok(Some((f, place.map(|(_, k)| k))))
 }
 
+/// Whether [`target`] finds nothing for `recv.field` because the receiver's
+/// type can't be read off, rather than because the type has no such method.
+pub(crate) fn unread(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<bool> {
+    Ok(generator_target(cx, field).is_none() && receiver_type(cx, recv, 8)?.is_none())
+}
+
 fn target_within(cx: &Ctx, recv: &Expr, field: &AstName, depth: usize) -> Result<Option<DefId>> {
     if let Some(target) = generator_target(cx, field) {
         return Ok(target.ok().map(|(_, f, _)| f));
@@ -3201,6 +3209,16 @@ fn target_within(cx: &Ctx, recv: &Expr, field: &AstName, depth: usize) -> Result
     }
     Ok(match receiver_type(cx, recv, depth)? {
         Some(ty) => find_quietly(cx, recv, field, ty).map(|(_, id)| id),
+        None => None,
+    })
+}
+
+/// The type of `expr`'s value where it can be read off as a receiver's
+/// ([`receiver_type`]), for its heads only (`bound_names`' module doc).
+pub(crate) fn type_read_off(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+    Ok(match receiver_type(cx, expr, 8)? {
+        Some(Ty::Value(ty)) => Some(ty),
+        Some(Ty::Term(term, env)) => Some(stitchwort_core::value::eval(&cx.g(), &env, &term)?),
         None => None,
     })
 }
@@ -3315,10 +3333,27 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
         }
         _ => return call_result(cx, recv, depth, shadow),
     };
-    if shadow.contains(&name.text) || cx.local(&name.text)?.is_some() {
+    if shadow.contains(&name.text) {
         return Ok(None);
     }
-    Ok(Some(if let Some(level) = cx.lookup(&name.text) {
+    // A name bound inside the expression, before the `shadow` ones.
+    if let Stands::Bound(bound) = bound_names::stands_for(&name.text) {
+        bound_names::note_read(cx, &name.text);
+        if let Known::Written(ty) = &bound.known {
+            return annotation_type(cx, ty);
+        }
+        return Ok(match bound.ty {
+            Some(ty) if !bound_names::stands_in(cx, &ty)? => Some(Ty::Value(ty)),
+            _ => None,
+        });
+    }
+    let Some(name) = bound_names::outside(cx, &name.text) else {
+        return Ok(None);
+    };
+    if cx.local(&name)?.is_some() {
+        return Ok(None);
+    }
+    Ok(Some(if let Some(level) = cx.lookup(&name) {
         match &cx.written[level] {
             Some(Written::Here(t)) => Ty::Term(t.clone(), cx.env[..level].to_vec()),
             Some(Written::With(t, env)) => Ty::Term(t.clone(), env.clone()),
@@ -3327,7 +3362,7 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             ),
         }
     } else {
-        match cx.e.named(&name.text) {
+        match cx.e.named(&name) {
             // A kept type is glued: forced, so a type written through a
             // nickname shows its parameters.
             Some((Global::Def(id), _)) if !matches!(force(&g, g.def(*id).ty_value().clone())?, Value::Pi(_, i, _, _, _) if i.is_implicit()) => {
@@ -3404,12 +3439,28 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
     } {
         return Ok(None);
     }
-    let start = match head {
-        Expr::Var(name) => match cx.local(&name.text)? {
-            Some((_, ty)) => Some(ty),
-            None => cx.lookup(&name.text).map(|at| cx.types[at].clone()),
-        },
+    let named = match head {
+        Expr::Var(name) => {
+            if let Stands::Bound(bound) = bound_names::stands_for(&name.text) {
+                bound_names::note_read(cx, &name.text);
+                let Some(ty) = bound.ty else {
+                    return Ok(None);
+                };
+                return Ok(match crate::effects::given(cx, ty, explicit)? {
+                    Some(ty) if !bound_names::stands_in(cx, &ty)? => Some(Ty::Value(ty)),
+                    _ => None,
+                });
+            }
+            bound_names::outside(cx, &name.text)
+        }
         _ => None,
+    };
+    let start = match &named {
+        Some(name) => match cx.local(name)? {
+            Some((_, ty)) => Some(ty),
+            None => cx.lookup(name).map(|at| cx.types[at].clone()),
+        },
+        None => None,
     };
     if let Some(start) = start {
         let g = cx.g();
@@ -3438,8 +3489,8 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
             }
         }
     }
-    let id = match head {
-        Expr::Field(inner, f, _) if helper(cx, inner, f).is_none() => {
+    let id = match (head, &named) {
+        (Expr::Field(inner, f, _), _) if helper(cx, inner, f).is_none() => {
             explicit += 1;
             receiver = Some(&**inner);
             match target_within(cx, inner, f, depth - 1)? {
@@ -3447,8 +3498,9 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
                 None => return Ok(None),
             }
         }
-        Expr::Var(name) if cx.lookup(&name.text).is_none() && cx.local(&name.text)?.is_none() => {
-            match cx.e.named(&name.text) {
+        // Neither a variable nor a local definition, by `start`.
+        (_, Some(name)) => {
+            match cx.e.named(name) {
                 Some((Global::Def(id), _)) => *id,
                 // A constructor's call is of its data type, whose head is
                 // all that finding a namespace needs: `(MkCount m).down`

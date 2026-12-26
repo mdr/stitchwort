@@ -523,6 +523,83 @@ fn ambiguity_doesnt_depend_on_what_is_loaded() {
     assert_eq!(messages(&a), messages(&b));
 }
 
+/// Functions bound by an arm, a `let` and a lambda, named as an operation of
+/// another library file and called: one of each that performs and one that
+/// doesn't. Whether that file has loaded changes no hash (SW-8527).
+#[test]
+fn a_bound_name_shared_with_an_operation_has_one_hash() {
+    let files = [
+        (
+            "A.sw",
+            "ability LibFlip where\n  libFlip: () → {LibFlip} Nat\n",
+        ),
+        (
+            "B.sw",
+            "\
+ability LibAsk where
+  libAsk: () → {LibAsk} Nat
+
+type LibAsks = | MkLibAsks (run: () → {LibAsk} Nat)
+
+type LibFun = | MkLibFun (run: Nat → Nat)
+
+def libAdd (a b: Nat): Nat := a + b
+
+def Nat.libUses: Nat := 1
+
+def armPerforms (b: LibAsks): {LibAsk} Nat :=
+  libAdd 1 (match b with | MkLibAsks libFlip => libFlip())
+
+def armPure (b: LibFun): {LibAsk} Nat :=
+  libAdd (libAsk()) (match b with | MkLibFun libFlip => libFlip 1)
+
+def letPerforms (b: LibAsks): {LibAsk} Nat :=
+  let x :=
+    let libFlip := match b with | MkLibAsks run => run
+    libFlip()
+  libAdd x 1
+
+def letPure (b: LibFun): {LibAsk} Nat :=
+  let x :=
+    let libFlip := match b with | MkLibFun run => run
+    libFlip 1
+  libAdd x (libAsk())
+
+def lambdaPerforms (run: () → {LibAsk} Nat): {LibAsk} Nat :=
+  libAdd 1 (run |> libFlip => libFlip())
+
+def lambdaPure (run: Nat → Nat): {LibAsk} Nat :=
+  libAdd (libAsk()) (run |> libFlip => libFlip 1)
+",
+        ),
+        // The operation goes by the same name in the other files.
+        ("C.sw", "def libFlips: {LibFlip} Nat := 1 + libFlip()\n"),
+    ];
+    let program = "import Std (Nat)\ndef x: Nat := Nat.libUses\n";
+    let load = |eager: bool| {
+        let mut session = Session::with_library_files(&files, eager, false).unwrap();
+        session
+            .load("t.sw", program)
+            .unwrap_or_else(|e| panic!("{}", messages(&e)));
+        session
+    };
+    let (lazy, eager) = (load(false), load(true));
+    assert_eq!(lazy.elab.loaded_library_files(), ["B.sw"]);
+    let (lazy, eager) = (hashes(&lazy), hashes(&eager));
+    for name in [
+        "armPerforms",
+        "armPure",
+        "letPerforms",
+        "letPure",
+        "lambdaPerforms",
+        "lambdaPure",
+    ] {
+        let key = format!("Std.{name}");
+        assert!(lazy.contains_key(&key), "{name}: {:?}", lazy.keys());
+        assert_eq!(lazy.get(&key), eager.get(&key), "{name}");
+    }
+}
+
 #[test]
 fn library_tests_run_only_under_the_library_target() {
     // A program that loads a file with a test doesn't run it.
@@ -1801,6 +1878,18 @@ fn lazy_loading_prints_a_user_type_named_like_a_library_type_the_same() {
         .collect();
     assert_eq!(sources.len(), 1);
     assert_lazy_is_eager_on_all(sources);
+}
+
+/// Both theorems bind `next`, `Parse`'s operation, in an arm, and call it
+/// (SW-8527).
+#[test]
+fn lazy_loading_changes_nothing_for_the_mixtures_laws() {
+    assert_lazy_is_eager_on_all(vec![Source::File(
+        "turnSound".to_string(),
+        "import Std.Sql.Mixture (turnSound)\n\
+         import Std.Sql.Attempts.Mixture (turnSound as attemptsTurnSound)\n"
+            .to_string(),
+    )]);
 }
 
 #[test]
