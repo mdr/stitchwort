@@ -339,7 +339,20 @@ impl<'f> Lower<'f> {
     fn app(&self, node: Node<'f>) -> Lowering<Expr> {
         let mut parts = node.children();
         let head = required(parts.next(), NodeKind::App, "its function")?;
-        let mut expr = self.expr(head)?;
+        let mut parts = parts.peekable();
+        let mut expr = self.call_head(head, parts.peek().is_some())?;
+        for arg in parts {
+            self.apply(&mut expr, arg)?;
+        }
+        Ok(*expr)
+    }
+
+    /// The function of a call, with `arguments` after it or not. Boxed and
+    /// in a frame of its own, for the same reason as
+    /// [`Self::section_head`].
+    #[inline(never)]
+    fn call_head(&self, head: Element<'f>, arguments: bool) -> Lowering<Box<Expr>> {
+        let expr = Box::new(self.expr(head)?);
         // Its first token, which may be inside a child: `(f)()` is a call.
         let bracketed = match head {
             Element::Node(head) => head
@@ -348,20 +361,12 @@ impl<'f> Lower<'f> {
                 .is_some_and(|first| self.tree.tokens()[first].tok == Tok::LParen),
             Element::Leaf(_) => false,
         };
-        let mut parts = parts.peekable();
         // A composition has no defaults to fill, and its call written
         // flat, `compose g f x`, is the one whose effects the elaborator
         // reads through.
-        if bracketed
-            && matches!(expr, Expr::App(..))
-            && !is_composition(&expr)
-            && parts.peek().is_some()
-        {
+        if bracketed && matches!(*expr, Expr::App(..)) && !is_composition(&expr) && arguments {
             let span = whole_element(head)?;
-            expr = Expr::Bracketed(Box::new(expr), span);
-        }
-        for arg in parts {
-            self.apply(&mut expr, arg)?;
+            return Ok(Box::new(Expr::Bracketed(expr, span)));
         }
         Ok(expr)
     }
@@ -389,7 +394,7 @@ impl<'f> Lower<'f> {
         }
         let arg = self.argument(arg)?;
         let head = Box::new(std::mem::replace(f, Expr::Hole(Span::NOWHERE)));
-        *f = Expr::App(head, Box::new(arg));
+        *f = Expr::App(head, arg);
         Ok(())
     }
 
@@ -405,9 +410,12 @@ impl<'f> Lower<'f> {
     }
 
     /// An application's argument other than a `C { … }`: as anywhere else,
-    /// except for a minus (`f -x`, an argument minus).
-    pub(super) fn argument(&self, arg: Element<'f>) -> Lowering<Expr> {
-        match arg {
+    /// except for a minus (`f -x`, an argument minus). Out of line and
+    /// boxed, so that its callers' frames hold no argument while it
+    /// recurses.
+    #[inline(never)]
+    pub(super) fn argument(&self, arg: Element<'f>) -> Lowering<Box<Expr>> {
+        let arg = match arg {
             Element::Node(node) if node.kind() == NodeKind::Prefix => {
                 if self.stack.exceeded() {
                     return Err(self.too_deep(node));
@@ -415,7 +423,8 @@ impl<'f> Lower<'f> {
                 self.prefix(node, true)
             }
             arg => self.expr(arg),
-        }
+        };
+        Ok(Box::new(arg?))
     }
 
     /// `e.f`. One that starts with a field without a receiver, `.f.g`, is
@@ -446,11 +455,7 @@ impl<'f> Lower<'f> {
     #[inline(never)]
     fn prefix(&self, node: Node<'f>, argument: bool) -> Lowering<Expr> {
         let (form, start, operand) = self.prefix_parts(node, argument)?;
-        let operand = self.expr(operand)?;
-        Ok(match form {
-            Some(form) => negated(start, operand, form),
-            None => prefix_op(true, start, operand),
-        })
+        prefixed(form, start, self.expr(operand))
     }
 
     /// `a + b`, `a && b`, `a = b` and the other binary operators; `a > b`
@@ -465,8 +470,23 @@ impl<'f> Lower<'f> {
         }
         let (operator, flip) =
             binary_operator(&op).ok_or(Unsupported::Missing(NodeKind::Binary, "its operator"))?;
-        let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-        Ok(binary(operator, flip, at, self.expr(lhs)?, rhs))
+        let rhs = self.boxed_operand(rhs, node, "its right operand")?;
+        let lhs = self.boxed_operand(Some(lhs), node, "its left operand")?;
+        let (lhs, rhs) = if flip { (rhs, lhs) } else { (lhs, rhs) };
+        Ok(Expr::Binary(operator, lhs, rhs, at))
+    }
+
+    /// [`Self::part_or_missing`], boxed in a frame of its own, so that
+    /// [`Self::binary`]'s, which stays while an operand recurses, holds no
+    /// expression.
+    #[inline(never)]
+    fn boxed_operand(
+        &self,
+        part: Option<Element<'f>>,
+        parent: Node<'f>,
+        what: &'static str,
+    ) -> Lowering<Box<Expr>> {
+        Ok(Box::new(self.part_or_missing(part, parent, what)?))
     }
 
     /// `f ∘ g` and `f >> g` (the operands the other way round), which
@@ -811,11 +831,17 @@ impl<'f> Lower<'f> {
     }
 }
 
-/// `-operand` in the given form.
+/// `-operand` in the given form, or `!operand` without one. Out of line,
+/// and given the operand as it was lowered, so that [`Lower::prefix`]'s
+/// frame holds it only once.
 #[inline(never)]
-fn negated(start: Span, operand: Expr, form: NegForm) -> Expr {
+fn prefixed(form: Option<NegForm>, start: Span, operand: Lowering<Expr>) -> Lowering<Expr> {
+    let operand = operand?;
+    let Some(form) = form else {
+        return Ok(prefix_op(true, start, operand));
+    };
     let span = start.to(operand.span());
-    Expr::Neg(Box::new(operand), span, form)
+    Ok(Expr::Neg(Box::new(operand), span, form))
 }
 
 /// A binary operation's three parts: its left operand, its operator and
