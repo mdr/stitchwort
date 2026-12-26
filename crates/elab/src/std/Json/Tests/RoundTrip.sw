@@ -209,6 +209,20 @@ test "Json.mapless: a map anywhere, and a reference to nothing around it" :=
     (shape => Json.mapless [] shape)
     == [False, False, False, False, False, True, True, True, True]
 
+test "a constructor for unknown tags: read, written, and what fits it" :=
+  let other := { tag = "Other", fields = [{ name = "type", shape = SText }] }
+  let shape := SUnion "Source" "type" [other, { tag = "card", fields = [{ name = "last4", shape = SText }] }]
+  let scope := Described.Scope.empty
+  let wallet := DCase 0 [DText "wallet"]
+  Json.ofData scope shape wallet == JObject [("type", JText "wallet")]
+    ∧ Json.toData scope shape (JObject [("email", JNull), ("type", JText "wallet")]) == Ok wallet
+    ∧ Json.toData scope shape (JObject [("type", JText "Other")]) == Ok (DCase 0 [DText "Other"])
+    ∧ Json.fits scope shape wallet
+    ∧ Json.fits scope shape (DCase 0 [DText "Other"])
+    ∧ !(Json.fits scope shape (DCase 0 [DText "card"]))
+    ∧ Json.shapeKeysApart shape
+    ∧ !(Described.Alt.keepsTag other "kind")
+
 test "Json.shapeKeysApart: a clash of names, or of a name and the union's tag, and free-form JSON" :=
   let twice := [{ name = "a", shape = SText }, { name = "a", shape = SBool }]
   let tagged := [{ name = "kind", shape = SBool }]

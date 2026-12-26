@@ -6,6 +6,7 @@ import Described.Shape (
   SText,
   SFormatted,
   SWords,
+  SOpenWords,
   SBool,
   SList,
   SOption,
@@ -53,12 +54,15 @@ import Http.OpenApi.Scheme (Bearer, ApiKey)
 --|   and a `Date` one whose `format` is `date`;
 --| - the refusals the library itself gives: 400 where a route reads a body
 --|   or a query, and 500 for a handler that fails, both with the body every
---|   refusal has ([`Http.ApiError`]).
+--|   refusal has ([`Http.ApiError`]);
+--| - for a route made from an [`Http.Endpoint`] ([`Http.Route.serving`]),
+--|   its answer's status and schema, and the same of the refusal it has a
+--|   type for.
 --|
---| It doesn't say what a handler answers, or which refusals a handler
---| gives: a handler gives an [`Http.Response`], whose type has forgotten
---| what was written into it, so those are left out rather than guessed. A
---| route whose answer isn't JSON can say its content type
+--| Of any other route it doesn't say what the handler answers, nor of any
+--| route which refusals a handler throws: a handler gives an
+--| [`Http.Response`], whose type has forgotten what was written into it, so
+--| those are left out rather than guessed. A route whose answer isn't JSON can say its content type
 --| ([`Http.Route.answers`]), and then has a 200 of that type. Nor does
 --| it know which operations need a token: say so with
 --| [`Http.OpenApi.securedBy`].
@@ -124,6 +128,7 @@ def Http.OpenApi.short: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
   | SRef name => name
+  | SOpenWords _ => ""
   | _ => ""
 
 --| The names a shape refers to (`SRef`) that aren't among `bound` or the
@@ -136,6 +141,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
+  | SOpenWords _ => []
   | _ => []
 
 def Http.OpenApi.freeOfFields (bound: List Text): (fields: List Described.Field) → List Text
@@ -171,6 +177,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
     Http.OpenApi.Named.of within (SUnion name tag alts),
     ..Http.OpenApi.typesOfAlts [SUnion name tag alts, ..within] alts
   ]
+  | SOpenWords _ => []
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
   | SNotNull item => Http.OpenApi.types within item
@@ -236,6 +243,8 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
   | SText => JObject [("type", JText "string")]
   | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
   | SWords words => JObject [("type", JText "string"), ("enum", JList (words.map JText))]
+  -- No `enum`, which would promise that no other word comes.
+  | SOpenWords words => JObject [("type", JText "string"), ("examples", JList (words.map JText))]
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
@@ -297,9 +306,14 @@ def Http.OpenApi.object (scope: Http.OpenApi.Scope) (fields: List Described.Fiel
   ]
 
 --| One object for each constructor: its fields, and the tag that says
---| which it is.
+--| which it is. The constructor for unknown tags has any tag but the
+--| others', so that an object is of one of them only (`oneOf`).
 def Http.OpenApi.alts (scope: Http.OpenApi.Scope) (tag: Text) (alts: List Described.Alt): List Json :=
-  alts.map (alt => Http.OpenApi.object scope alt.fields [(tag, JObject [("const", JText alt.tag)])] [JText tag])
+  let known := alts.filter (alt => !(alt.keepsTag tag)) |> .map (alt => JText alt.tag)
+  let other := JObject [("type", JText "string"), ("not", JObject [("enum", JList known)])]
+  alts.map (alt =>
+    if alt.keepsTag tag then Http.OpenApi.object scope [] [(tag, other)] [JText tag]
+    else Http.OpenApi.object scope alt.fields [(tag, JObject [("const", JText alt.tag)])] [JText tag])
 
 --| The entries under `components` for a shape met in `scope`: one for each
 --| record and union in it, by its name there, outermost first. A type
@@ -321,6 +335,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
   | SOption item => Http.OpenApi.entries scope item
   | SNotNull item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
+  | SOpenWords _ => []
   | _ => []
 
 def Http.OpenApi.entriesOfFields (scope: Http.OpenApi.Scope): (fields: List Described.Field) → List (Text, Json)
@@ -487,9 +502,8 @@ def Http.OpenApi.name (method: Http.Method) (route: Http.Route e): Text :=
 --| all listed under `method`, in the order they are tried) as one
 --| operation at the path written with `named`'s names: its parameters,
 --| its body, the content type of an answer that says it
---| ([`Http.Route.answers`]), and the library's own refusals, under the name
---| `id`. Where
---| the routes differ, it
+--| ([`Http.Route.answers`]), the answers of an [`Http.Endpoint`], and the
+--| library's own refusals, under the name `id`. Where the routes differ, it
 --| says what any of them takes. `HEAD` is the `Get` routes' without a
 --| body in the answers.
 def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id: Text)
@@ -524,34 +538,46 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
           ]
         )
       ]
-  let said := (description: Text) =>
-    if method.name == "HEAD" then JObject [("description", JText description)] else Http.OpenApi.refusal description
   let texts := (alike.filterMap (.contentType)).unique
-  let answered :=
-    if texts.isEmpty then []
-    else
-      -- Bytes have no schema: "Content transferred in binary (octet-stream) MAY omit `schema`",
-      -- and `format: binary` was 3.0's (3.1.0, Media Type Object, Considerations for File Uploads).
-      let content := texts.map (text =>
-        if alike.any (route => route.contentType == Some text ∧ route.answersInBytes) then (text, JObject [])
-        else (text, JObject [("schema", JObject [("type", JText "string")])]))
-      [
-        (
-          "200",
-          JObject
-            ([("description", JText "The answer.")]
-              ++ (if method.name == "HEAD" then [] else [("content", JObject content)]))
-        )
-      ]
-  let unread :=
-    if ¬bodies.isEmpty ∨ ¬queries.isEmpty then
-      [("400", said "The body or the query doesn't read: the codes bad_body and bad_query.")]
+  -- Bytes have no schema: "Content transferred in binary (octet-stream) MAY omit `schema`",
+  -- and `format: binary` was 3.0's (3.1.0, Media Type Object, Considerations for File Uploads).
+  let asText := texts.map (text =>
+    if alike.any (route => route.contentType == Some text ∧ route.answersInBytes) then (text, JObject [])
+    else (text, JObject [("schema", JObject [("type", JText "string")])]))
+  let typed := alike.flatMap (.answersWith)
+  let shapes := (code: Nat) => typed.filter (.status.code == code) |> .filterMap (.shape)
+  -- The answers of one status: `ours` is the schema of the library's own refusal, where it gives one.
+  let answers := (code: Nat) (description: Text) (ours: List Json) =>
+    let schemas := ours ++ (shapes code).map (Http.OpenApi.schemaIn scope)
+    let content :=
+      (if code == 200 then asText else [])
+        ++ (if schemas.isEmpty then [] else [("application/json", JObject [("schema", Http.OpenApi.anyOf schemas)])])
+    (
+      "${code}",
+      JObject
+        ([("description", JText description)]
+          ++ (if method.name == "HEAD" ∨ content.isEmpty then [] else [("content", JObject content)]))
+    )
+  let ownRefusal := Http.OpenApi.ref "ApiError"
+  let unread := ¬bodies.isEmpty ∨ ¬queries.isEmpty
+  let codes := ((if texts.isEmpty then [] else [200]) ++ typed.map (.status.code)).unique
+  let known :=
+    codes.filter (code => code ≠ 500 ∧ ¬(unread ∧ code == 400))
+      |> .map (code => answers code (if code < 300 then "The answer." else "Refused.") [])
+  let badly :=
+    if unread then [answers 400 "The body or the query doesn't read: the codes bad_body and bad_query." [ownRefusal]]
     else []
   JObject
     ([("operationId", JText id)]
       ++ (if parameters.isEmpty then [] else [("parameters", JList parameters)])
       ++ body
-      ++ [("responses", JObject (answered ++ unread ++ [("500", said "The service failed: the code internal.")]))])
+      ++ [
+        (
+          "responses",
+          JObject
+            ((known ++ badly ++ [answers 500 "The service failed: the code internal." [ownRefusal]]).sortOn (.fst))
+        )
+      ])
 
 --| The methods a route is listed under: its own, and `HEAD` for a `Get`
 --| route where no route of `routes` takes `HEAD` at its path.
@@ -601,6 +627,11 @@ def Http.OpenApi.path (scope: Http.OpenApi.Scope) (ids: List ((List (Option Text
         )))
   )
 
+--| The shapes of all JSON the routes say they take or answer with: every
+--| request body's, then every answer's ([`Http.Route.serving`]).
+def Http.OpenApi.shapesOf (routes: Http.Routes e): List Described.Shape :=
+  routes.filterMap (.body) ++ routes.flatMap (.answersWith.filterMap (.shape))
+
 --| An OpenAPI 3.1 document for `routes`, as JSON: `.toText` writes it.
 --| `title` and `version` are the service's own, which the document must
 --| have. Routes that differ only in their holes are one entry of `paths`,
@@ -610,7 +641,7 @@ def Http.OpenApi.path (scope: Http.OpenApi.Scope) (ids: List ((List (Option Text
 --| operation has that name (`/a-b` and `/ab` under `Get` are `getAb` and
 --| `getAb2`). The file doc says what is in it and what isn't.
 def Http.OpenApi.document (title version: Text) (routes: Http.Routes e): Json :=
-  let bodies := routes.filterMap (.body)
+  let bodies := Http.OpenApi.shapesOf routes
   let scope := Http.OpenApi.scopeOf bodies
   let firsts := routes.foldLeft [] (seen route =>
     if seen.any (first => Http.OpenApi.template first == Http.OpenApi.template route) then seen else seen ++ [route])
@@ -632,12 +663,12 @@ def Http.OpenApi.document (title version: Text) (routes: Http.Routes e): Json :=
     )
   ]
 
---| The types of `routes`' bodies whose name in the document isn't their
+--| The types of `routes`' bodies and answers whose name in the document isn't their
 --| own, each with the name it has there: `[("Ask", "Ask2")]`. Empty
 --| unless two types of one short name differ, or one is called
 --| `ApiError`; a service that wants every name its own tests for that.
 def Http.OpenApi.renamed (routes: Http.Routes e): List (Text, Text) :=
-  (Http.OpenApi.scopeOf (routes.filterMap (.body))).names.filterMap (named =>
+  (Http.OpenApi.scopeOf (Http.OpenApi.shapesOf routes)).names.filterMap (named =>
     let short := Http.OpenApi.short named.fst.shape
     if named.snd == short then None else Some (short, named.snd))
 
@@ -968,8 +999,11 @@ def Http.Tests.OpenApi.askByWeight: Described.Shape :=
   SRecord "Ask" [{ name = "grams", shape = SNat Digits }, { name = "parts", shape = SList (SRef "Ask") }]
 
 --| A route that takes `Post` at `/name` with a body of this shape.
-def Http.Tests.OpenApi.taking (name: Text) (shape: Described.Shape): Http.Route e :=
-  { Http.Route.fixed Http.Method.Post (Http.Path.from name) (() => Http.noContent) | body = Some shape }
+def Http.Tests.OpenApi.taking (name: Text) (shape: Described.Shape): Http.Route e := { Http.Route.fixed Http.Method.Post
+  ({ segments = [name] }: Http.FixedPath)
+  (() => Http.noContent) |
+  body = Some shape
+}
 
 --| Bodies with both `Ask`s, one of them twice and both inside a third
 --| type, and a type of the service's own called `ApiError`.
@@ -1094,7 +1128,7 @@ test "OpenApi: routes of one path and one method are one operation, which takes 
 --| Addresses whose names differ only in characters an operation's name
 --| leaves out, and one whose own name is another's with a number.
 def Http.Tests.OpenApi.sameNames: Http.Routes e := ["a-b", "ab", "ab2", "a.b"].map (name =>
-  Http.Route.fixed Http.Method.Get (Http.Path.from name) (() => Http.noContent))
+  Http.Route.fixed Http.Method.Get ({ segments = [name] }: Http.FixedPath) (() => Http.noContent))
 
 test "OpenApi: no two operations have one id, and an id that was unique is kept" :=
   let document := Http.OpenApi.document "Parcels" "1" Http.Tests.OpenApi.sameNames

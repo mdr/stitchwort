@@ -1,10 +1,14 @@
 --| A column as the database has it. `made` says the database numbers
 --| it and refuses a number that is given: `generated always as identity`.
+--| `filled` says that it has a default, which a row gets that leaves the
+--| column out: only a column a program leaves over is judged by it
+--| ([`Sql.Described.withLeftOver`]).
 type Sql.Schema.Column = {
   name: Text,
   kind: Sql.Kind,
   nullable: Bool,
-  made: Bool := False
+  made: Bool := False,
+  filled: Bool := False
 }
 
 --| A foreign key as the database has it: `column` holds a value of the
@@ -16,13 +20,17 @@ type Sql.Schema.Reference = { column: Text, target: Text, key: Text }
 --| the text of each check, as the database shows it (`CHECK ((grams >
 --| 0))`). The checks are for a reader, and nothing compares them, but for
 --| one that lists the words of a column ([`Sql.Schema.Table.wordFaults`]).
+--| `leftOver` are columns that have been taken out of `columns`, since the
+--| program that is compared leaves them to older versions of itself
+--| ([`Sql.Schema.leaving`]); a schema file has none.
 type Sql.Schema.Table = {
   name: Text,
   columns: List Sql.Schema.Column,
   key: List Text,
   unique: List (List Text),
   references: List Sql.Schema.Reference,
-  checks: List Text := []
+  checks: List Text := [],
+  leftOver: List Text := []
 }
 
 --| A migration a schema was made by: its number, its file's name, and
@@ -72,7 +80,11 @@ def Sql.Schema.Table.wordFaults (shape: Sql.Schema.Table) (field: Sql.Field row)
 --| database.
 def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (made: Bool) (field: Sql.Field row): List Text :=
   match shape.columns.find (.name == field.name) with
-    | None => ["${shape.name} has no column ${field.name} in the schema"]
+    | None => [
+      if field.name ∈ shape.leftOver then
+        "${shape.name}.${field.name} is left over, and is among the table's columns too: take out the one or the other"
+      else "${shape.name} has no column ${field.name} in the schema"
+    ]
     | Some column => [
       ..shape.wordFaults field,
       if column.kind
@@ -164,12 +176,15 @@ def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :
 --| [`Sql.Table.faults`], the names of its rules ([`Sql.Table.withCheck`]), and
 --| each column whose type has words of its own, with them ([`Spelling`]).
 --| Written `Jobs.table.described`, so that tables of
---| different records can be in one list.
+--| different records can be in one list. `leftOver` are the columns of the
+--| database's that only older versions of the program use
+--| ([`Sql.Described.withLeftOver`]).
 type Sql.Described = {
   name: Text,
   faults: Sql.Schema → List Text,
   checks: List Text := [],
-  spelled: List (Text, List Text) := []
+  spelled: List (Text, List Text) := [],
+  leftOver: List Text := []
 }
 
 --| The table, to be compared with a schema: `tables := [Jobs.table.described,
@@ -180,6 +195,93 @@ def Sql.Table.described (table: Sql.Table db row): Sql.Described := {
   checks = table.checks.map .name,
   spelled = (table.columns.map (field => (field.name, field.words ()))).filter (column => !column.snd.isEmpty)
 }
+
+--| The schema without the column `name` of the table `table`, as a program
+--| that leaves it over is compared with it: the column is the table's
+--| `leftOver`, and the unique constraints that it is in are gone
+--| ([`Sql.Schema.leftOverFaults`] judges them). A key and a reference stay, so
+--| a program that leaves such a column over still has their faults.
+def Sql.Schema.leaving (schema: Sql.Schema) (table name: Text): Sql.Schema := { schema |
+  tables = schema.tables.map (shape =>
+    if shape.name != table then shape
+    else
+      { shape |
+        columns = shape.columns.filter (.name != name),
+        unique = shape.unique.filter (names => name ∉ names),
+        leftOver = [name, ..shape.leftOver]
+      })
+}
+
+--| Why a program can't leave the column `name` of the table `table` over to
+--| versions of itself that read it as an `a`, by the schema, in words.
+def Sql.Schema.leftOverFaults (schema: Sql.Schema) (table name: Text) (a: Type) [auto stored: Sql.Stored a]:
+    List Text :=
+  let place := "${table}.${name}"
+  match schema.tables.find (.name == table) with
+    | None => [] -- the table's own fault says it
+    | Some shape =>
+      match shape.columns.find (.name == name) with
+        | None => [
+          "${place} is said to be left over, and the schema has no such column: if a migration has dropped it, take its `.withLeftOver` out; the columns of ${table} are ${(shape.columns.map .name).joinWith ", "}"
+        ]
+        | Some column => [
+          if column.kind
+            != stored.kind => "${place} is left over, and is ${column.kind.name} in the schema and ${stored.kind.name} in the versions that still use it",
+          if column.nullable
+            && !stored.nullable => "${place} is left over, and may be null in the schema: a row that this program adds has a null there, which the versions that still use it can't read (a 500). Let a migration keep it `not null`, with a default that they can read; if they do take a null, its type here is an Option",
+          if !column.nullable
+            && stored.nullable => "${place} is left over, and is never null in the schema: a null that the versions that still use it write there would be refused. Let a migration `drop not null`; if they write none, its type here is no Option",
+          if !column.nullable
+            && !column.filled
+            && !column.made => "${place} is left over, must be given, and has no default: every row that this program adds would be refused. Give it a default by a migration (`alter table ${table} alter column ${name} set default …`), one that the versions that still use it can read",
+          for names in shape.unique, if name ∈ names
+            && !(column.nullable
+              && !column.filled) => "${place} is left over, and ${Sql.Schema.listed names} is unique: a row that this program adds has the column's default there, and is refused where another has the same. Leave such a column over only where it may be null and has no default"
+        ]
+
+--| The table, in a program that no longer uses the column `name`, which the
+--| database still has for older versions of the program that run beside it:
+--|
+--|     [Customers.table.described |> .withLeftOver "name" Text, Jobs.table.described]
+--|
+--| It is the middle stage of removing or renaming a column of a service that
+--| can't stop: an older version still reads and writes the column, this one
+--| doesn't, and once no older version runs a migration drops it. `a` is the
+--| type that the older version's record has for it, an `Option` where a null
+--| was allowed.
+--|
+--| [`Sql.Schema.faults`] then has nothing against the column's being in the
+--| schema, and asks of it what both versions need:
+--|
+--| - it is there, so a misspelt name is a fault, and so is one that a
+--|   migration has dropped since;
+--| - a row that this program adds, which leaves it out, is accepted: it may
+--|   be null, or has a default, and is in no unique constraint unless each
+--|   such row has a null there, which clashes with none;
+--| - the older version can go on: the column has the kind it reads, and may be
+--|   null just if `a` is an `Option`. Whether it can make sense of the
+--|   *default* is not seen from here, nor whether a check of the database's
+--|   takes the default: the program's start names the checks that no table
+--|   declares.
+--|
+--| [`Sql.overPostgres`] asks the live database the same of its default when
+--| the program starts, and lets it run on beside the migration that drops the
+--| column. A column in the table's key, or with a reference, can't be left
+--| over: the program's model would be wrong about it. Nor does this look into
+--| SQL that the program has as text ([`Sql.Checked`]): don't name the column
+--| there.
+def Sql.Described.withLeftOver (table: Sql.Described) (name: Text) (a: Type) [auto stored: Sql.Stored a]:
+    Sql.Described :=
+  { table |
+    faults = schema => schema.leftOverFaults table.name name a ++ table.faults (schema.leaving table.name name),
+    leftOver = [name, ..table.leftOver]
+  }
+
+--| The schema without the columns that the program's tables leave over: what
+--| its live database is compared with.
+def Sql.Schema.asUsedBy (schema: Sql.Schema) (tables: List Sql.Described): Sql.Schema :=
+  tables.foldLeft schema (schema table =>
+    table.leftOver.foldLeft schema (schema name => schema.leaving table.name name))
 
 --| The tables of the schema that no table of the list is for, by name.
 def Sql.Schema.unlisted (schema: Sql.Schema) (tables: List Sql.Described): List Text :=

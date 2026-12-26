@@ -258,7 +258,7 @@ A `Secret` is a habit the compiler helps with, not a vault. Text that `reveal` g
 
 ## The standard library
 
-The library's source is in `crates/elab/src/std/`, and `stitchwort std-source List/Toolkit.sw` prints a file; in the editor, go to definition opens it. To find out what a function does without reading its file, `stitchwort doc List.filterMap` prints its header, the comment above it, the tests and theorems named after it as examples, and the theorems about it; `stitchwort doc List` lists what a namespace declares, with a line on each (`--theorems 0` skips the check, for an instant answer). A few conventions run through it:
+The library's source comes with the compiler: `stitchwort std-source List/Toolkit.sw` prints a file; in the editor, go to definition opens it. To find out what a function does without reading its file, `stitchwort doc List.filterMap` prints its header, the comment above it, the tests and theorems named after it as examples, and the theorems about it; `stitchwort doc List` lists what a namespace declares, with a line on each (`--theorems 0` skips the check, for an instant answer). A few conventions run through it:
 
 - The main argument comes first, then the other arguments, then any function arguments: `List.map xs f`, `Text.split line ','`, `Map.get map key`, `xs.foldLeft 0 (sum n => sum + n)`. Dot notation and pipes put the value there (`xs.map f`, `xs |> .map f`), and a function ending in a lambda suits a lambda that spans lines. A function with two arguments of the same type is named so that the dot reads as a sentence: `t.startsWith p`, `a.sub b`, `xs.append ys`.
 - Functions are total. Where an answer may not exist, the result is an `Option` (`List.maximum`, `Text.toNat`, `Map.get`), or the function takes a default (`getOrElse`, `List.headOr`).
@@ -742,6 +742,12 @@ type Parcel = {
   note: Option Text
 }
 
+@[json]
+type Speed = | @[json.name "express"] Express | @[json.name "standard"] Standard
+
+@[json, json.names "snake_case"]
+type Delay = | BadWeather | NoDriver | @[json.other] Other (word: Text)
+
 @[json, json.tag "kind"]
 type Event =
   | @[json.name "booked"] Booked (parcel: Parcel)
@@ -753,6 +759,15 @@ def read (body: Text): Result Event Json.Error := Json.decodeText body
 test "written" :=
   Json.encodeText (Collected "Lairg") == "{\"kind\":\"Collected\",\"depot\":\"Lairg\"}"
     ∧ Json.encodeText (Counted 18446744073709551616) == "{\"kind\":\"Counted\",\"parcels\":\"18446744073709551616\"}"
+
+test "one of a few words" :=
+  Json.encodeText Express == "\"express\""
+    ∧ (Json.decodeText "\"slow\"": Result Speed Json.Error).mapError (.message)
+      == Err "expected \"express\" or \"standard\", found \"slow\""
+
+test "names in one style, and a word that isn't known" :=
+  [BadWeather, Other "strike"].map Json.encodeText == ["\"bad_weather\"", "\"strike\""]
+    ∧ (Json.decodeText "\"strike\"": Result Delay Json.Error) == Ok (Other "strike")
 
 test "read, with the default and the proof found again" :=
   (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText
@@ -767,7 +782,7 @@ test "the form, to pin in a test" :=
   Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
 ```
 
-A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. (For a type that is one of a few words, a plain `"owner"`, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
+A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. A type whose constructors all have no fields, such as `Speed`, is plain text: the constructor's name. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. When every name differs in the same way, say so once, before the type: `@[json, json.names "snake_case"]` writes a field `createdAt` as `created_at` and `Delay`'s `BadWeather` as `bad_weather`, and a `@[json.name "…"]` inside still wins. The other styles are `"camelCase"`, `"PascalCase"`, `"SCREAMING_SNAKE_CASE"` and `"kebab-case"`. A word that isn't one of the type's is refused. For somebody else's list of words, which may grow, add a constructor for the rest, as `Delay` has: `@[json.other] Other (word: Text)` reads any other word, keeps it, and is written as it. With `@[json.tag "…"]` a type like `Speed` is an object too, `{"kind":"express"}`. (For words that a database column or an address uses as well, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
 
 Marked types may hold themselves and each other, directly and in `List` and `Option`: a `Folder` with a `List File` and a `File` with an `Option Folder` are both just marked.
 

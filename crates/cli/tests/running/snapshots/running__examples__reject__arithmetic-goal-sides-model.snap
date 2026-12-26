@@ -13,7 +13,7 @@ expression: output
    │           six = 63
    │         `six < 26 ∨ 26 ≤ six ∧ six < 52 ∨ 52 ≤ six ∧ six < 62 ∨ six = 62` is false
    │ 
-   │ Note 2: facts: `26 ≤ six` (case), `26 ≤ six` (case), `52 ≤ six` (case), `six ≠ 62` (case)
+   │ Note 2: facts: `26 ≤ six` (case), `52 ≤ six` (case), `six ≠ 62` (case)
    │ 
    │ Note 3: atoms: `six`
    │ 

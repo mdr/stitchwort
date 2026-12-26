@@ -878,21 +878,27 @@ def Http.Response.toBytes (response: Http.Response) (method: Http.Method) (close
 --| A request as the bytes a client would send, for a test of a service
 --| through its bytes: the request line with the address percent-encoded
 --| ([`Http.Link.text`]), `host: test` unless the request names a host, the
---| request's own headers, the body's length if there is a body, a blank
---| line and the body. A header of the request's own that says where a
+--| request's own headers, the body's length, `connection: close` if `close`
+--| says so, a blank line and the body. With no body the length is left
+--| out, but for a `POST`, a `PUT` or a `PATCH`, which are expected to have
+--| one (RFC 9110 §8.6). A header of the request's own that says where a
 --| message ends ([`Http.Header.framing`]) is left out, as a response's is.
 --| [`Http.read`] reads the bytes back as the same method, path, query and
 --| body, when the path is one a server reads ([`Http.Target.read`]) and
 --| the method is a token:
 --| `Http.Test.overBytes routes.answer (Http.Test.get "/zones/2").toBytes`.
-def Http.Request.toBytes (request: Http.Request): Bytes :=
-  let target := Http.Link.text { segments = request.path, query = request.query }
+--| `target` is the address in another spelling, for a client that was given
+--| one ([`Http.Call.written`]), and goes as it is.
+def Http.Request.toBytes (request: Http.Request) (close: Bool := False) (target: Option Text := None): Bytes :=
+  let address := target.getOr (Http.Link.text { segments = request.path, query = request.query })
   let host := if (request.headers.get "host").isSome then [] else ["host: test\r\n"]
   let own :=
     request.headers.entries.filter (header => ¬Http.Header.framing header.name)
       |> .map (header => "${header.name}: ${header.value}\r\n")
-  let length := if request.body.isEmpty then [] else ["content-length: ${request.body.length}\r\n"]
-  let head := Text.concat ["${request.method.name} ${target} HTTP/1.1\r\n", ..host, ..own, ..length, "\r\n"]
+  let bodied := request.method.name ∈ ["POST", "PUT", "PATCH"]
+  let length := if request.body.isEmpty ∧ ¬bodied then [] else ["content-length: ${request.body.length}\r\n"]
+  let closing := if close then ["connection: close\r\n"] else []
+  let head := Text.concat ["${request.method.name} ${address} HTTP/1.1\r\n", ..host, ..own, ..length, ..closing, "\r\n"]
   Bytes.concat [head.utf8, request.body]
 
 --| The answers to the requests in `bytes`, as a server would write them

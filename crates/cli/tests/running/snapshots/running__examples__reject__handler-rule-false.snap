@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/handler-rule-false.sw:60:25 ]
+    │
+ 60 │         rewrite is then before)))
+    │                         ───┬──  
+    │                            ╰──── this has the `found` type below
+    │ 
+    │ Note 1: expected: shop.jobs.map (r => if ((Sql.is id).on (.id)).holds r then Sql.Change.all [Sql.to (.pence) pence] r else r) = first.jobs
+    │            found: Same first shop
+    │ 
+    │ Note 2: `Same first shop` is `shop.jobs = first.jobs`
+────╯

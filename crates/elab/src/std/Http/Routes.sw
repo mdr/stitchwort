@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SText, SFormatted, SWords, SBool, SRecord, SUnion)
+import Described.Shape (SNat, SText, SFormatted, SWords, SOpenWords, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -314,7 +314,10 @@ type Http.Path (a: Type) = {
   refusesBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: read request segments
     = Refused error) => error.status = Http.Status.badRequest,
   -- Puts what the holes hold into a request being made: segments and query after those there, the body in place.
-  print: a → Http.Request → Http.Request
+  print: a → Http.Request → Http.Request,
+  -- What the path reads that its address, query and body don't show, in words: a `.request`. Such a path is no
+  -- [`Http.Endpoint`]'s.
+  hides: List Text := []
 }
 
 --| A path with no holes: `/`, `/parcels/new`. Made with [`Http.Path.from`]
@@ -324,12 +327,35 @@ type Http.FixedPath = { segments: List Text }
 --| The path `/`.
 def Http.Path.root: Http.FixedPath := { segments = [] }
 
+--| Why this can't be a fixed segment of a path, in words, or `[]`. A
+--| segment is one piece of an address, so a `/` or a `?` in it would be sent
+--| as `%2F` or `%3F`, an address that no API has and that looks right in the
+--| program.
+def Http.Link.segmentFaults (segment: Text): List Text := [
+  if segment == "" => "a segment isn't empty: .slash ends the address in a slash",
+  if segment ∈ [".", ".."] => "no address has a segment ${segment}",
+  if segment.contains
+      "/" => "${Json.encodeText segment} has a slash in it: .at adds a segment, and .slash ends the address in a slash",
+  if segment.contains "?" => "${Json.encodeText segment} has a ? in it: .query adds a parameter"
+]
+
 --| Starts a path at a fixed segment: `Path.from "parcels"` is `/parcels`.
-def Http.Path.from (segment: Text): Http.FixedPath := { segments = [segment] }
+--| One segment: `Path.from "v1/parcels"` doesn't compile, and is
+--| `Path.from "v1" |> .at "parcels"`.
+def Http.Path.from (segment: Text) [auto whole: Http.Link.segmentFaults segment = []]: Http.FixedPath :=
+  { segments = [segment] }
 
 --| The path with one more fixed segment.
-def Http.FixedPath.at (path: Http.FixedPath) (segment: Text): Http.FixedPath :=
+def Http.FixedPath.at (path: Http.FixedPath) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]:
+    Http.FixedPath :=
   { segments = path.segments ++ [segment] }
+
+--| The path with a slash at its end, for an API whose addresses have one:
+--| `Path.from "items" |> .slash` is `/items/`, which is another address than
+--| `/items`. `/` stays `/`.
+def Http.FixedPath.slash (path: Http.FixedPath): Http.FixedPath :=
+  if path.segments.isEmpty then path else { segments = path.segments ++ [""] }
 
 --| The address: `(Path.from "parcels" |> .at "new").link` is `/parcels/new`.
 def Http.FixedPath.link (path: Http.FixedPath): Text := Http.Link.text { segments = path.segments, query = [] }
@@ -501,6 +527,7 @@ def Http.Path.ofQueries (hole: Http.Hole a): Http.Path (List a) := {
 def Http.Hole.bodyKind: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
+  | SOpenWords _ => "JSON"
   | _ => "JSON"
 
 --| A body that doesn't read as an `a` is refused with 400.
@@ -537,7 +564,8 @@ theorem Http.Request.readsBodyRefusesBadly ∀ (a: Type) [auto codec: Json.Codec
 --| A path of no segments that reads the body as an `a`. Like the query, it
 --| fits only where the address has ended, so a body is never read for
 --| another route's address. In a request made from the path
---| ([`Http.Request.to`]) the value is the body, as JSON; a link has no
+--| ([`Http.Request.to`]) the value is the body, as JSON, and a
+--| `content-type` header says so; a link has no
 --| body, so [`Http.Path.link`] shows nothing of it.
 def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   shape = [],
@@ -545,13 +573,18 @@ def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   bodyKind = Some (Json.shapeOf a),
   read = Http.Request.readsBody a,
   refusesBadly = Http.Request.readsBodyRefusesBadly a,
-  print = value request => { request | body = (Json.encodeText value).utf8 }
+  print = value request =>
+    { request |
+      headers = request.headers.with (Http.Header.of "content-type" "application/json"),
+      body = (Json.encodeText value).utf8
+    }
 }
 
 --| A path of no segments that holds the request itself. A request made
 --| from the path ([`Http.Request.to`]) takes the held request's headers
 --| and body, and nothing else of it: its method and address, query
---| included, are the path's to say.
+--| included, are the path's to say. With the body goes the `content-type`
+--| that a `.body` hole gave it.
 def Http.Path.ofRequest: Http.Path Http.Request := {
   shape = [],
   queryHoles = [],
@@ -559,7 +592,9 @@ def Http.Path.ofRequest: Http.Path Http.Request := {
   read = request segments => Fits (request, segments),
   refusesBadly = request segments error refused => cases,
   print = held request =>
-    { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body }
+    let own := request.headers.entries.filter (.name != "content-type")
+    { request | headers = { entries = own ++ held.headers.entries }, body = held.body },
+  hides = ["the path ends in .request, so its handler sees more of a request than a caller is told to send"]
 }
 
 --| How two paths read one after the other: the second from the segments
@@ -609,7 +644,8 @@ def Http.Path.join (first: Http.Path a) (second: Http.Path b) (combine: a → b 
       second.refusesBadly,
   print = value request =>
     let (left, right) := split value
-    second.print right (first.print left request)
+    second.print right (first.print left request),
+  hides = first.hides ++ second.hides
 }
 
 --| A segment read by `hole`, the path's first hole:
@@ -648,8 +684,26 @@ def Http.FixedPath.request (path: Http.FixedPath): Http.Path Http.Request :=
   Http.Path.join path.path Http.Path.ofRequest (_ value => value) (value => ((), value))
 
 --| The path with a fixed segment after it: `Paths.parcel |> .at "events"`.
-def Http.Path.at (path: Http.Path a) (segment: Text): Http.Path a :=
+def Http.Path.at (path: Http.Path a) (segment: Text) [auto whole: Http.Link.segmentFaults segment = []]: Http.Path a :=
   Http.Path.join path (Http.Path.from segment).path (value _ => value) (value => (value, ()))
+
+--| The path with a slash at its end ([`Http.FixedPath.slash`]):
+--| `Paths.parcel |> .slash` is `/parcels/7/`. Before any `.query` or
+--| `.body`, as `.at` is.
+def Http.Path.slash (path: Http.Path a): Http.Path a :=
+  Http.Path.join path ({ segments = [""] }: Http.FixedPath).path (value _ => value) (value => (value, ()))
+
+--| Whether the path was given a slash at its end.
+def Http.Path.endsInSlash (path: Http.Path a): Bool := match path.shape.last with
+  | Some (Fixed "") => True
+  | _ => False
+
+--| Whether these, which the path printed, are the segments of an address:
+--| each one an address can have ([`Http.Link.isSegment`]), but for the last
+--| of a path that was given a slash at its end. A hole left empty is no
+--| slash.
+def Http.Path.addresses (path: Http.Path a) (segments: List Text): Bool :=
+  (if path.endsInSlash then segments.dropRight 1 else segments).all Http.Link.isSegment
 
 --| The path with one more segment, read by `hole`: a `Path a` becomes a
 --| `Path (a, b)`.
@@ -726,7 +780,7 @@ def Http.Path.address (path: Http.Path a) (holes: a): Option Text :=
 --| [`Http.Test.to`].
 def Http.Request.to (method: Http.Method) (path: Http.Path a) (holes: a): Option Http.Request :=
   let request := Http.Request.printed method path holes
-  if request.path.all Http.Link.isSegment then Some request else None
+  if path.addresses request.path then Some request else None
 
 --| What the path reads from this address, if the address is its own and
 --| one a server reads ([`Http.Target.read`]): for a test that a link reads
@@ -738,6 +792,11 @@ def Http.Path.parse (path: Http.Path a) (target: Text): Option a :=
         |> match some
           | Fits (value, []) => value
     | None => None
+
+--| One of the answers a route is known to give, for a description of the
+--| service: its status, and the shape of its JSON body, or `None` for no
+--| body.
+type Http.Route.Answer = { status: Http.Status, shape: Option Described.Shape }
 
 --| One route: a method, an address, and the handler for a request that
 --| fits. A handler may refuse (`Throw Http.ApiError`) and fail (`Fail`);
@@ -751,6 +810,8 @@ type Http.Route (e: Effect.Effects) = {
   contentType: Option Text := None,
   -- Whether that 200 is bytes and not text ([`Http.Route.answersBytes`]).
   answersInBytes: Bool := False,
+  -- The answers with JSON in them, or nothing, that a route made from an [`Http.Endpoint`] knows it gives.
+  answersWith: List Http.Route.Answer := [],
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
@@ -1325,8 +1386,8 @@ test "Routes: a request made from a path carries its query and its body" :=
   let ask: Http.Tests.Ask := { postcode = "IV27 4AA", grams = 1000 }
   let quotes := Http.Path.from "quotes" |> .body Http.Tests.Ask
   (Http.Request.to Post quotes ask).map (request =>
-    (request.path, Throw.toOption (() => request.json Http.Tests.Ask), quotes.link ask))
-    == Some (["quotes"], Some ask, "/quotes")
+    (request.path, Throw.toOption (() => request.json Http.Tests.Ask), quotes.link ask, "${request.headers}"))
+    == Some (["quotes"], Some ask, "/quotes", "{ entries = [content-type: application/json] }")
     ∧ (Http.Request.to Get Http.Tests.Paths.search (Some Http.Tests.Stage.Booked)).map (.query)
       == Some [("status", "booked")]
     ∧ Http.Tests.told (Http.Test.to Post quotes ask) == (200, "\"quote 1000\"")
@@ -1342,8 +1403,27 @@ test "Routes: a request made from a path with .request leaves out that request's
   [None, Some "3"].map (day =>
     (Http.Request.to Get days (day, held)).map (request => (request.method.name, request.path, request.query)))
     == [Some ("GET", ["rates"], []), Some ("GET", ["rates"], [("day", "3")])]
-    ∧ (Http.Request.to Post quotes ("asked", held)).map (.body) == Some "held".utf8
+    ∧ (Http.Request.to Post quotes ("asked", held)).map (request => (request.body, request.headers.entries))
+      == Some ("held".utf8, [])
     ∧ Fail.toResult (() => (Http.Test.to Get days (None, held)).query) == Ok []
+test "Routes: a slash at the end is said on purpose, and an empty hole isn't one" :=
+  let list := Http.Path.from "items" |> .slash
+  let one := Http.Path.from "items" |> .hole (Http.Hole.text "name")
+  let slashed := one |> .slash |> .query (Http.Hole.text "key")
+  let routes: Http.Routes _ :=
+    [Http.Route.on Get slashed ((name, _) => Http.ok name), Http.Route.fixed Get list (() => Http.ok "all")]
+  (list.link, slashed.address ("a", Some "k"), slashed.address ("", None), one.address "", Http.Path.root.slash.link)
+    == ("/items/", Some "/items/a/?key=k", None, None, "/")
+    ∧ ["/items/a/", "/items/", "/items/a", "/items"].map (target =>
+      let (path, query) := Http.Test.target target
+      (routes.answer { Http.Test.get "/" | path, query }).status.code)
+      == [200, 200, 404, 404]
+
+test "Http.Link.segmentFaults: one piece of an address, and nothing that would be sent as %2F" :=
+  ["items", "a b", "é", "v1/items", "items/", "", ".", "..", "a?b=c"].map (text =>
+    (Http.Link.segmentFaults text).length)
+    == [0, 0, 0, 1, 1, 1, 1, 1, 1]
+
 test "Routes: holes with no address make no request" :=
   ["", ".", "..", "a.b"].map (user => (Http.Request.to Get Http.Tests.Paths.parcelsOf user).isSome)
     == [False, False, False, True]

@@ -616,6 +616,58 @@ fn the_first_service_answers_on_the_machine() {
     service("run", &|mode: &str| run(&dir, &[], mode));
 }
 
+/// One Stitchwort service calls another over real sockets: the guide's shop
+/// (docs/guide/examples/shop.sw) asks the guide's parcel service for a
+/// price. Then the parcel service is stopped, and the shop, still serving,
+/// says that it has no price and logs why.
+#[test]
+fn a_service_calls_another_over_http() {
+    let how = "run";
+    let parcels_dir = service_sources("net-shop-parcels");
+    let parcels = Server::start_saying(how, run(&parcels_dir, &[], ""), "listening on 127.0.0.1:");
+    let shop_dir = work_dir("net-shop");
+    std::fs::write(
+        shop_dir.join("serve.sw"),
+        include_str!("../../../../docs/guide/examples/shop.sw"),
+    )
+    .expect("write the source");
+    let mut command = run(&shop_dir, &[], "");
+    command
+        .env("PORT", "0")
+        .env("PARCELS_URL", format!("http://127.0.0.1:{}", parcels.port));
+    let mut shop = Server::start_saying(how, command, "listening on 127.0.0.1:");
+
+    let request = |postcode: &str| format!("GET /delivery/{postcode} HTTP/1.1\r\nHost: a\r\n\r\n");
+    let priced = asked(&shop, &request("IV27"));
+    assert!(
+        priced.starts_with("HTTP/1.1 200 OK\r\n")
+            && priced.ends_with(r#"{"postcode":"IV27","pence":320}"#),
+        "{priced}"
+    );
+    let refused = asked(&shop, &request("ROCKALL"));
+    assert!(
+        refused.starts_with("HTTP/1.1 422 ") && refused.contains("no_delivery"),
+        "{refused}"
+    );
+
+    let port = parcels.port;
+    parcels.ask_to_stop();
+    parcels.stopped(how);
+    let down = asked(&shop, &request("IV27"));
+    assert!(
+        down.starts_with("HTTP/1.1 503 ") && !down.contains("refused"),
+        "{down}"
+    );
+    assert_eq!(
+        shop.line(how),
+        format!(
+            "503 GET /delivery/IV27: no_price: POST http://127.0.0.1:{port}/quotes: not sent: connection refused"
+        )
+    );
+    shop.ask_to_stop();
+    shop.stopped(how);
+}
+
 #[test]
 fn the_first_service_answers_as_a_built_executable() {
     if !have_cc() {

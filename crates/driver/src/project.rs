@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_elab::project::{
     Edge, FileSketch, KeyKind, NotATheorem, PlanNamespace, SourceUnit, nearest_theorem,
-    plan_theorems,
+    plan_known_theorems, plan_theorems,
 };
 use stitchwort_syntax::ast::{Decl, Module, NamespaceDecl};
 use stitchwort_syntax::{
@@ -312,8 +312,20 @@ impl Session {
                     }
                 })
                 .collect();
-            let plan = plan_theorems(&syntax, only)
-                .map_err(|unknown| only_errors(unknown, only.len(), analysis))?;
+            let plan = match plan_theorems(&syntax, only) {
+                Ok(plan) => plan,
+                // A named theorem that doesn't parse has its syntax error in
+                // the check, which goes on for the others named.
+                Err(unknown)
+                    if unknown.len() < only.len()
+                        && (unknown.iter()).all(|n| {
+                            n.undeclared && file_not_parsing(&n.name, analysis).is_some()
+                        }) =>
+                {
+                    plan_known_theorems(&syntax, only)
+                }
+                Err(unknown) => return Err(only_errors(unknown, only.len(), analysis)),
+            };
             self.elab.options.skip_theorems = plan.skip;
             counted = Some(TheoremCount {
                 checked: plan.checked,
@@ -1056,6 +1068,12 @@ fn only_errors(unknown: Vec<NotATheorem>, named: usize, analysis: &Analysis) -> 
             if let Some(hint) = only_takes_theorems_hint(&name, analysis) {
                 error = error.with_note(hint);
             }
+            let hides = (analysis.namespaces.iter())
+                .filter(|ns| (name.strip_prefix(&ns.name)).is_some_and(|r| r.starts_with('.')))
+                .find_map(|ns| ns.parse_errors.first());
+            if let Some(syntax) = hides {
+                error = may_be_hidden(error, syntax);
+            }
         }
         errors.push(error);
     }
@@ -1067,6 +1085,19 @@ fn only_errors(unknown: Vec<NotATheorem>, named: usize, analysis: &Analysis) -> 
             .cloned(),
     );
     errors
+}
+
+/// `error`, that there's no such theorem, showing the first syntax error
+/// `syntax` where it was looked for: the declaration may be written there, in
+/// what couldn't be read.
+pub(crate) fn may_be_hidden(error: Diagnostic, syntax: &Diagnostic) -> Diagnostic {
+    match syntax.primary_span() {
+        Some(span) => error.with_label(
+            span,
+            "this syntax error may hide it: what the parser skips here isn't seen",
+        ),
+        None => error,
+    }
 }
 
 /// The file with the declaration of `full` (a full name), if that has a

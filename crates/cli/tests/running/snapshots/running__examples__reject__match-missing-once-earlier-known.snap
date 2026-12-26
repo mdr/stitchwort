@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Standard, True, False`
+| Standard, True, False => ?
+    ╭─[ reject/match-missing-once-earlier-known.sw:15:3 ]
+    │
+ 15 │   match alphabet, pad: d == 61, one: c == 61 with | Standard, True, True => rewrite <- Option.someInjective reads
+    │   ───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────  
+    │                                                          ╰───────────────────────────────────────────────────────── missing case: no alternative of this `match` matches `Standard, True, False`
+────╯
+[E-NONEXHAUSTIVE] Error: missing cases: no alternative of this `match` matches 2 patterns
+| Standard, True, False => ?
+| UrlSafe, False, _ => ?
+    ╭─[ reject/match-missing-once-earlier-known.sw:25:3 ]
+    │
+ 25 │ ╭─▶   match alphabet, pad: d == 61, one: c == 61 with
+    ┆ ┆   
+ 27 │ ├─▶     | UrlSafe, True, True => rewrite <- Option.someInjective reads
+    │ │                                                                        
+    │ ╰──────────────────────────────────────────────────────────────────────── missing cases: no alternative of this `match` matches 2 patterns
+────╯
+try: add `| Standard, True, False => ?`, `| UrlSafe, False, x => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Standard, _, _`
+| Standard, _, _ => ?
+    ╭─[ reject/match-missing-once-earlier-known.sw:31:3 ]
+    │
+ 31 │ ╭─▶   match alphabet, pad: d == 61, one: c == 61 with
+    ┆ ┆   
+ 33 │ ├─▶     | UrlSafe, False, True => rewrite <- Option.someInjective reads
+    │ │                                                                         
+    │ ╰───────────────────────────────────────────────────────────────────────── missing case: no alternative of this `match` matches `Standard, _, _`
+────╯
+try: add `| Standard, x, y => ?`

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK] Error: `json.names` has no style "snake"
+   ╭─[ reject/json-mark-names-style.sw:5:9 ]
+   │
+ 5 │ @[json, json.names "snake"]
+   │         ─────────┬────────  
+   │                  ╰────────── not one of the styles
+   │ 
+   │ Note: the styles are "snake_case", "camelCase", "PascalCase", "SCREAMING_SNAKE_CASE" and "kebab-case", each written in itself
+───╯

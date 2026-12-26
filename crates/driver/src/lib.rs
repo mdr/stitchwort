@@ -30,6 +30,7 @@ pub mod meanings;
 pub mod nav;
 pub mod nested_arm;
 pub mod only_files;
+pub mod only_verdicts;
 pub mod operator_hover;
 pub mod palette;
 pub mod parallel;

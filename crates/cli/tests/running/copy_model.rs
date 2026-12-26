@@ -29,10 +29,55 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
         "one array held by three arguments of a call, all changed: each is charged a copy, the \
          machine makes two",
     ),
+    // The same: the first step copies, and the rest change that copy.
+    (
+        "stepKept",
+        1,
+        "a fold's step has one verdict for all its calls: each is charged a copy, however many \
+         there are, and the machine makes one",
+    ),
+    ("stepInline", 1, "as `stepKept`, for a lambda"),
+    (
+        "stepCopied",
+        0,
+        "`Array.copy` is charged its two walks, and the machine doesn't count it as a copy",
+    ),
+    (
+        "itemOnly",
+        0,
+        "an array put in a new one and read out: both the item and what was put in are taken as \
+         held",
+    ),
+    (
+        "itemTwiceOnly",
+        0,
+        "the other item is let go of with the array they were in",
+    ),
+    (
+        "itemReadTwice",
+        1,
+        "as `itemOnly`, for the last read of the two",
+    ),
+    (
+        "appliedTwoOnly",
+        0,
+        "the parameters of a lambda applied to several arguments aren't owned",
+    ),
+    (
+        "pipeReadOnly",
+        0,
+        "the array is read in the lambda, before the change, under its other name",
+    ),
+    (
+        "twiceKept",
+        1,
+        "a method's two changes are each charged the copy that only the first makes",
+    ),
+    ("composedKept", 1, "as `twiceKept`, for `>>`"),
 ];
 
-fn work_dir() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("copy-model");
+fn work_dir(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("make the test's folder");
     dir
@@ -103,7 +148,7 @@ fn machine_copies(dir: &Path, case: &str) -> usize {
 /// gaps. Run it by name: `copy_model_charges_match_machine_copies`.
 #[test]
 fn copy_model_charges_match_machine_copies() {
-    let dir = work_dir();
+    let dir = work_dir("copy-model");
     std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
     let mut wrong = Vec::new();
     for (case, charged) in charges(&dir) {
@@ -121,4 +166,103 @@ fn copy_model_charges_match_machine_copies() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Where the check warns that a probe case copies an array (`W-ARRAY-COPY`),
+/// the case's `f.time` charges a copy: the warning and the charge are the
+/// same verdict (SW-8590).
+#[test]
+fn copy_model_charges_every_copy_it_warns_of() {
+    let dir = work_dir("copy-model-warnings");
+    std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
+    let charges = charges(&dir);
+    let (ok, stdout, stderr) = stitchwort(&dir, &["check", FRESH, "--warnings", "probe.sw"]);
+    assert!(ok, "the probe doesn't check:\n{stdout}\n{stderr}");
+    let lines: Vec<&str> = PROBE.lines().collect();
+    let output = format!("{stdout}\n{stderr}");
+    let mut warned = 0;
+    for warning in output.split("[W-ARRAY-COPY]").skip(1) {
+        let place = (warning.split_once("probe.sw:"))
+            .and_then(|(_, at)| at.split(':').next()?.parse::<usize>().ok())
+            .expect("the warning's line");
+        let name = (lines[..place].iter().rev())
+            .find_map(|line| line.strip_prefix("def ")?.split([' ', ':']).next())
+            .expect("the definition around it");
+        if let Some((_, charged)) = charges.iter().find(|(case, _)| case == name) {
+            warned += 1;
+            assert!(*charged > 0, "{name} is warned of a copy it isn't charged");
+        }
+    }
+    assert!(warned > 10, "only {warned} cases warned of in:\n{output}");
+}
+
+/// The probe with unrelated variables in scope in every case: a `Nat`
+/// parameter before the case's own and one after it, and a `let` around its
+/// body. Without the `run` definitions, which call the cases.
+fn beside(cases: &[(String, usize)], before: bool, after: bool, inside: bool) -> String {
+    let mut changed = 0;
+    let mut out = String::new();
+    for item in PROBE.split_inclusive("\n\n") {
+        let of = |start: &str| {
+            let rest = item.lines().find_map(|line| line.strip_prefix(start))?;
+            let (name, _) = rest.split_once(' ')?;
+            let name = name.trim_end_matches(".time");
+            cases.iter().find(|(case, _)| case == name).map(|_| name)
+        };
+        if let Some(name) = of("def ") {
+            let (head, body) = item.split_once("): Nat :=").expect("one parameter");
+            let first = if before { "(unrelated: Nat) " } else { "" };
+            let last = if after { " (other: Nat)" } else { "" };
+            let head = head.replacen(&format!("def {name} "), &format!("def {name} {first}"), 1);
+            out.push_str(&format!("{head}){last}: Nat :="));
+            if inside {
+                out.push_str("\n  let within := 3\n ");
+            }
+            if inside && !body.starts_with('\n') {
+                // A `match`'s arms go to the right of its new place.
+                out.push_str(&body.trim_end().replace('\n', "\n  "));
+                out.push_str("\n\n");
+            } else {
+                out.push_str(body);
+            }
+            changed += 1;
+        } else if item.lines().any(|line| line.starts_with("def run")) {
+            out.push('\n');
+        } else if let Some((test, call)) = item.split_once(".time ")
+            && item.starts_with("test ")
+        {
+            let (args, rest) = call.split_once(" / size").expect("a case's test");
+            let first = if before { "5 " } else { "" };
+            let last = if after { " 7" } else { "" };
+            out.push_str(&format!("{test}.time {first}{args}{last} / size{rest}"));
+        } else {
+            out.push_str(item);
+        }
+    }
+    assert_eq!(
+        changed,
+        cases.len(),
+        "a case isn't in the form the probe says"
+    );
+    out
+}
+
+/// A case is charged the same whatever unrelated variables stand beside its
+/// array: the analysis reads each variable in its own scope (SW-8590, where
+/// `foldRight`'s callback had the array's neighbour read for the array).
+#[test]
+fn copy_model_charges_dont_depend_on_neighbours() {
+    let dir = work_dir("copy-model-neighbours");
+    std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
+    let alone = charges(&dir);
+    for (before, after, inside) in [
+        (true, false, false),
+        (false, true, false),
+        (false, false, true),
+        (true, true, true),
+    ] {
+        let probe = beside(&alone, before, after, inside);
+        std::fs::write(dir.join("probe.sw"), probe).expect("write the probe");
+        assert_eq!(charges(&dir), alone, "{before} {after} {inside}");
+    }
 }

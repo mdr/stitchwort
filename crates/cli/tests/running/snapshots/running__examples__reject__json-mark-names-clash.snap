@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-NAME-CLASH] Error: fields `sentBy` and `sent_by` of `Parcel` are both "sent_by" in `@[json]`'s form
+   ╭─[ reject/json-mark-names-clash.sw:6:31 ]
+   │
+ 6 │ type Parcel = { sentBy: Text, sent_by: Text }
+   │                 ───┬──        ───┬───  
+   │                    ╰─────────────────── "sent_by", from `sentBy` in `json.names "snake_case"`
+   │                                  │     
+   │                                  ╰───── also "sent_by"
+   │ 
+   │ Note: a reader couldn't tell them apart: give one another name with `@[json.name "…"]`
+───╯
+[E-MARK-NAME-CLASH] Error: fields `chargeId` and `payer` of `Charge` are both "charge_id" in `@[json]`'s form
+   ╭─[ reject/json-mark-names-clash.sw:9:58 ]
+   │
+ 9 │ type Charge = { chargeId: Text, @[json.name "charge_id"] payer: Text }
+   │                 ────┬───                                 ──┬──  
+   │                     ╰─────────────────────────────────────────── "charge_id", from `chargeId` in `json.names "snake_case"`
+   │                                                            │    
+   │                                                            ╰──── also "charge_id"
+   │ 
+   │ Note: a reader couldn't tell them apart: give one another name with `@[json.name "…"]`
+───╯

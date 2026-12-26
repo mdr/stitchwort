@@ -64,7 +64,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
 use crate::check::Ctx;
-use crate::state::{Decl, HolesRetry};
+use crate::state::{Decl, HolesRetry, LambdaWaits};
 
 /// The evaluation steps a failed arm took for it to be kept: more than
 /// reading back what it was asked usually takes.
@@ -193,6 +193,9 @@ struct FailedArm {
     around: Around,
     waiting: Vec<WaitingAuto>,
     further: crate::further::ArmNotes,
+    /// Whether a lambda had been put off ([`LambdaWaits::Used`]), which the
+    /// application around it is to be told again.
+    put_off: bool,
     error: Diagnostic,
 }
 
@@ -371,6 +374,9 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
         crate::unfold_path::note_kept();
     }
     cx.e.decl.further.repeat(&arm.further);
+    if arm.put_off {
+        LambdaWaits::put_off(cx);
+    }
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     arms.take_whole(arm.whole);
@@ -444,6 +450,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         around,
         waiting,
         further,
+        put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
         error: error.clone(),
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
@@ -660,7 +667,7 @@ fn around(cx: &Ctx) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 struct Modes {
     counts: [usize; 14],
-    switches: [bool; 17],
+    switches: [bool; 18],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -690,6 +697,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         holds_put_off,
         checked_again,
         in_place_trial,
+        lambda_waits,
         proof_depth,
         bare_rows_pure,
         late_literals,
@@ -829,6 +837,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             variable_propagation.get(),
             settle_propositions.get(),
             holds_put_off.get(),
+            matches!(lambda_waits.get(), LambdaWaits::Allowed | LambdaWaits::Used),
             checked_again.get(),
             bare_rows_pure.get(),
             settling.get(),

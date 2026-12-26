@@ -37,6 +37,33 @@ pub(crate) enum HolesRetry {
     Always,
 }
 
+/// Whether a lambda that fails where it is, inside another tried so, waits
+/// for that one to be checked again (`check::waiting_for_the_outermost`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LambdaWaits {
+    /// In no application that would be elaborated again without it.
+    #[default]
+    Unasked,
+    /// Allowed, and not done yet in this application.
+    Allowed,
+    /// Done: if this application fails it is elaborated again without.
+    Used,
+    /// Not here: it is being elaborated again.
+    Never,
+}
+
+impl LambdaWaits {
+    /// Whether the lambda that just failed waits, noting it if so.
+    pub(crate) fn put_off(cx: &crate::Ctx) -> bool {
+        let waits = &cx.e.decl.lambda_waits;
+        let may = matches!(waits.get(), LambdaWaits::Allowed | LambdaWaits::Used);
+        if may {
+            waits.set(LambdaWaits::Used);
+        }
+        may
+    }
+}
+
 /// A lifted `match` whose scrutinee isn't a plain variable, recorded for a
 /// termination error inside it to explain: what its patterns bind isn't seen
 /// as a part of the variables the scrutinee was built from. `tuple` says the
@@ -198,6 +225,9 @@ pub(crate) struct Decl {
     /// place first, only after its application's expected type, so nested
     /// lambdas that fail aren't each checked twice per level (SW-2638).
     pub(crate) in_place_trial: Cell<usize>,
+    /// Whether a nested lambda that fails in place waits for the one around it
+    /// ([`LambdaWaits`]).
+    pub(crate) lambda_waits: Cell<LambdaWaits>,
     /// Above zero while the proof of a lifted proof is elaborated
     /// (`lift::inside_proof`): the proofs `auto` finds and the tactics
     /// inside it stay in it, not theorems of their own.
@@ -682,6 +712,7 @@ impl Decl {
             holds_put_off,
             checked_again,
             in_place_trial,
+            lambda_waits,
             proof_depth,
             bare_rows_pure,
             performs_memo,
@@ -789,6 +820,7 @@ impl Decl {
             ("holds_put_off", !holds_put_off.get()),
             ("checked_again", !checked_again.get()),
             ("in_place_trial", in_place_trial.get() == 0),
+            ("lambda_waits", lambda_waits.get() == LambdaWaits::Unasked),
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
             ("performs_memo", performs_memo.borrow().is_empty()),

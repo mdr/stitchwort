@@ -30,6 +30,7 @@ use stitchwort_core::hash::{
 };
 use stitchwort_core::term::Term;
 use stitchwort_core::{DataId, DefId, Ev, Limits};
+use stitchwort_elab::marks::Style;
 use stitchwort_elab::search::{constants, data_types};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
@@ -254,6 +255,9 @@ pub struct MemberRename {
     pub owner: String,
     pub old: String,
     pub new: String,
+    /// How a mark on the data type writes the member's name, if the type
+    /// says (`@[json.names "snake_case"]`).
+    pub style: Option<Style>,
 }
 
 impl NameMap {
@@ -466,8 +470,12 @@ impl Problems {
                     // `ty` is as named in its namespace, an owner in full.
                     let full = format!("{}.{ty}", c.namespace);
                     let of = |ms: &'_ [MemberRename]| {
-                        (ms.iter().find(|m| m.owner == ty || m.owner == full))
-                            .map(|m| (m.old.clone(), m.new.clone()))
+                        (ms.iter().find(|m| m.owner == ty || m.owner == full)).map(|m| {
+                            let written = |name: &String| {
+                                m.style.map_or_else(|| name.clone(), |s| s.write(name))
+                            };
+                            (written(&m.old), written(&m.new))
+                        })
                     };
                     of(&names.fields)
                         .map(|m| (m, "key", "field"))

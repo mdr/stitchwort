@@ -232,7 +232,8 @@ pub(crate) const REGISTRY: &[Spec] = &[
         targets: &[Target::DataType, Target::Record],
         argument: "",
         doc: "the type converts to and from JSON: it gets its `Json.Codec`, written from its \
-              declaration (docs/syntax.md, \"Marks\")",
+              declaration; one whose constructors all have no fields is text, the \
+              constructor's name (docs/syntax.md, \"Marks\")",
     },
     Spec {
         name: "json.name",
@@ -242,11 +243,28 @@ pub(crate) const REGISTRY: &[Spec] = &[
               (without it, the Stitchwort name)",
     },
     Spec {
+        name: "json.names",
+        targets: &[Target::DataType, Target::Record],
+        argument: "STYLE",
+        doc: "the style that a type marked `@[json]` writes its names in, its fields' keys and \
+              its constructors' words or tags: `snake_case`, `camelCase`, `PascalCase`, \
+              `SCREAMING_SNAKE_CASE` or `kebab-case`; `json.name` on one gives it exactly",
+    },
+    Spec {
         name: "json.tag",
         targets: &[Target::DataType],
         argument: "KEY",
         doc: "the key that says which constructor a JSON object is, for a type marked \
-              `@[json]` (without it, `tag`)",
+              `@[json]` (without it, `tag`); a type whose constructors all have no fields \
+              is an object only with this, and text without it",
+    },
+    Spec {
+        name: "json.other",
+        targets: &[Target::Ctor],
+        argument: "",
+        doc: "on one constructor, whose one field is a `Text`, of a type marked `@[json]`: it \
+              holds any word or tag that no other constructor has, and is written as that; \
+              without it an unknown one is refused",
     },
     Spec {
         name: "json.text",

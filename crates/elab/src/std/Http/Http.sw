@@ -160,12 +160,15 @@ def Http.Header.fine (name value: Text): Bool :=
     ∧ value.all (char => (32 ≤ char.toNat ∧ char.toNat ≠ 127) ∨ char == '\t')
 
 --| One header: a lower-case name and a value, with the proof that neither
---| can break out of its line ([`Http.Header.fine`]). `==` compares the
---| names and the values.
+--| can break out of its line ([`Http.Header.fine`]). One that is `secret`
+--| prints its value as `***`: [`Http.Request.withKey`] makes them, for a key
+--| under a name that only the program knows to be a key's. `==` compares the
+--| names, the values and whether they are secret.
 type Http.Header = {
   name: Text,
   value: Text,
-  clean: Http.Header.fine name value = True
+  clean: Http.Header.fine name value = True,
+  secret: Bool := False
 }
 
 --| The header, from literals: `Http.Header.of "content-type" "text/plain"`.
@@ -181,48 +184,65 @@ def Http.Header.parse (name value: Text): Option Http.Header :=
   if clean: Http.Header.fine name.toAsciiLower value = True then Some { name = name.toAsciiLower, value, clean }
   else None
 
---| Two headers with the same name and value are equal.
-theorem Http.Header.ext ∀ (a b: Http.Header) (sameName: a.name = b.name) (sameValue: a.value = b.value): a = b :=
+--| Two headers with the same name and value are equal, where both are secret
+--| or neither is.
+theorem Http.Header.ext ∀ (a b: Http.Header)
+    (sameName: a.name = b.name)
+    (sameValue: a.value = b.value)
+    (sameSecret: a.secret = b.secret):
+    a = b :=
   match a, b with
-    | { name = n, value = v, clean = p }, { name = n2, value = v2, clean = q } =>
+    | { name = n, value = v, clean = p, secret = s }, { name = n2, value = v2, clean = q, secret = s2 } =>
       let step :=
         J
           (n' e' =>
             ∀ (v': Text) (ev: v = v') (q': Http.Header.fine n' v' = True) => ({
               name = n,
               value = v,
-              clean = p
+              clean = p,
+              secret = s
             }: Http.Header)
-              = { name = n', value = v', clean = q' })
+              = { name = n', value = v', clean = q', secret = s })
           (v' ev q' =>
             let inner :=
               J
                 (v'' e'' =>
-                  ∀ (q'': Http.Header.fine n v'' = True) => ({ name = n, value = v, clean = p }: Http.Header)
-                    = { name = n, value = v'', clean = q'' })
+                  ∀ (q'': Http.Header.fine n v'' = True) => ({
+                    name = n,
+                    value = v,
+                    clean = p,
+                    secret = s
+                  }: Http.Header)
+                    = { name = n, value = v'', clean = q'', secret = s })
                 (q'' =>
                   J
-                    (r e''' => ({ name = n, value = v, clean = p }: Http.Header) = { name = n, value = v, clean = r })
+                    (r e''' =>
+                      ({ name = n, value = v, clean = p, secret = s }: Http.Header)
+                        = { name = n, value = v, clean = r, secret = s })
                     byComputing
                     (Prop.irrel (Http.Header.fine n v = True) p q''))
                 ev
             inner q')
           sameName
-      step v2 sameValue q
+      Eq.trans
+        (step v2 sameValue q)
+        (Eq.cong (secret => ({ name = n2, value = v2, clean = q, secret }: Http.Header)) sameSecret)
 
---| Whether a header of this name carries what signs a caller in:
---| `authorization`, `proxy-authorization`, `cookie` and `set-cookie`, in any
---| case. Such a header's value prints as `***`.
+--| Whether a header of this name carries what signs a caller in, in any
+--| case: `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, and
+--| the names that many APIs give a key of their own, `x-api-key`, `api-key`
+--| and `x-auth-token`. Such a header's value prints as `***`.
 def Http.Header.signsIn (name: Text): Bool :=
-  name.toAsciiLower ∈ ["authorization", "proxy-authorization", "cookie", "set-cookie"]
+  name.toAsciiLower ∈ ["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key",
+    "x-auth-token"]
 
 --| As it is written, `content-type: text/plain`, except that a header that
---| signs a caller in ([`Http.Header.signsIn`]) prints as `authorization:
+--| is `secret` or signs a caller in ([`Http.Header.signsIn`]) prints as `authorization:
 --| ***`. So a printed request or response, in a log line or a failed test,
 --| never shows a token. `==` still compares the real values, and a test that
 --| needs one reads it with `headers.get`.
 instance Http.Header.instShow: Show Http.Header := Show.fromText (header =>
-  if Http.Header.signsIn header.name then "${header.name}: ***" else "${header.name}: ${header.value}")
+  if header.secret ∨ Http.Header.signsIn header.name then "${header.name}: ***" else "${header.name}: ${header.value}")
 
 --| A request's or a response's headers, in order, repeats kept.
 type Http.Headers = { entries: List Http.Header }
@@ -252,7 +272,9 @@ type Http.Request = {
   body: Bytes
 }
 
---| The request with one more header: `request.withHeader "x-user" "ada"`.
+--| The request with one more header: `request.withHeader "x-user" "ada"`. One
+--| that it has already is then there twice, and a server may refuse that:
+--| [`Http.Request.withHeaders`] puts one in its place.
 def Http.Request.withHeader (request: Http.Request) (name value: Text)
     [auto clean: Http.Header.fine name value = True]:
     Http.Request :=

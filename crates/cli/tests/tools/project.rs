@@ -920,6 +920,40 @@ fn check_only_shows_a_syntax_error_and_the_nearest_theorem() {
     }
 }
 
+/// With a syntax error in one file, `--only` says of each theorem named
+/// whether it is accepted, in that namespace and in one that uses it.
+#[test]
+fn check_only_says_what_it_found_after_a_syntax_error() {
+    let dir = project(
+        "check_only_verdicts",
+        &[
+            ("stitchwort.yaml", ""),
+            (
+                "src/a.sw",
+                "namespace A\n\ndef two: Nat := 2\n\ntheorem fine : two = 2 := byComputing\n\n\
+                 theorem unread : 2 = := byComputing\n",
+            ),
+            (
+                "src/b.sw",
+                "namespace B\n\nimport A (two)\n\ntheorem uses : two = 2 := byComputing\n\n\
+                 theorem wrong : two = 3 := byComputing\n",
+            ),
+        ],
+    );
+    let output = stitchwort(&dir, &["check", "--only", "A.fine,A.unread,B.uses,B.wrong"]);
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    let said = err(&output);
+    assert_eq!(said.matches("[E-PARSE]").count(), 1, "{said}");
+    for line in [
+        "`A.fine` is accepted: ",
+        "`A.unread` has an error, shown above",
+        "`B.uses` is accepted: ",
+        "`B.wrong` wasn't accepted, but its error may only come from the syntax error above",
+    ] {
+        assert!(said.contains(line), "{line}: {said}");
+    }
+}
+
 /// Passing a namespace to `--only` is an error that says where the namespace
 /// goes: it is a target, and `--only` takes theorem names.
 #[test]

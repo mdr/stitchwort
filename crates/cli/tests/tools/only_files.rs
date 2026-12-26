@@ -144,6 +144,80 @@ fn only_reports_each_unknown_name_of_a_file() {
     assert!(!err.contains("[E-UNKNOWN-THEOREM]"), "{err}");
 }
 
+const UNREAD: &str = "\
+theorem fine : 1 + 1 = 2 := byComputing
+
+theorem usesLater ∀ (n: Nat): later n = n := byComputing
+
+theorem usesWrong : 1 = 2 := wrong
+
+theorem wrong : 1 = 2 := byComputing
+
+def later (n: Nat): Nat := n (
+
+theorem after : 2 + 2 = 4 := byComputing
+";
+
+/// After an error that isn't in the theorem named, such as a syntax error
+/// elsewhere in the file, a line says of each theorem named whether it was
+/// checked and accepted; the error is reported once.
+#[test]
+fn only_says_what_it_found_of_each_theorem_after_a_syntax_error() {
+    let dir = folder("verdicts", &[("a.sw", UNREAD)]);
+    let accepted =
+        |name: &str| format!("`{name}` is accepted: what is reported above isn't in it\n");
+    let waits = "`usesLater` wasn't checked: it needs `later` (a.sw:9:31), which has an error\n";
+    for (names, lines) in [
+        ("fine", vec![accepted("fine")]),
+        ("after", vec![accepted("after")]),
+        (
+            "fine,usesLater,wrong,after",
+            vec![
+                accepted("fine"),
+                waits.to_string(),
+                "`wrong` has an error, shown above\n".to_string(),
+                accepted("after"),
+            ],
+        ),
+    ] {
+        let (ok, err) = check(&dir, &["--only", names, "a.sw"]);
+        assert!(!ok, "{names}: {err}");
+        assert_eq!(err.matches("[E-PARSE]").count(), 1, "{names}: {err}");
+        assert!(err.ends_with(&lines.concat()), "{names}: {err}");
+    }
+    let (ok, err) = check(&dir, &["--only", "usesWrong", "a.sw"]);
+    assert!(
+        !ok && err.contains("`usesWrong` is accepted, assuming `wrong`, which has an error"),
+        "{err}"
+    );
+
+    // One with an error that is the only thing asked for: the report says it.
+    let (ok, err) = check(&dir, &["--only", "wrong", "a.sw"]);
+    assert!(!ok && !err.contains("shown above"), "{err}");
+    // Without `--only`, nothing is said.
+    let (ok, err) = check(&dir, &["a.sw"]);
+    assert!(!ok && !err.contains("is accepted"), "{err}");
+}
+
+/// A theorem named that doesn't parse doesn't keep the others named from
+/// being checked, and a name that isn't found says where it may be hidden.
+#[test]
+fn only_checks_the_others_where_one_named_does_not_parse() {
+    let text = format!("{PROOFS}\ntheorem unread : double 3 = := byComputing\n");
+    let misspelt = "theorem fine : 1 = 1 := byComputing\n\ntheoerm lost : 1 = 1 := byComputing\n";
+    let dir = folder("one-unread", &[("a.sw", &text), ("b.sw", misspelt)]);
+    let (ok, err) = check(&dir, &["--only", "unrelated,unread", "a.sw"]);
+    assert!(!ok, "{err}");
+    assert_eq!(err.matches("[E-PARSE]").count(), 1, "{err}");
+    assert!(err.contains("`unrelated` is accepted: "), "{err}");
+    assert!(err.contains("`unread` has an error, shown above"), "{err}");
+
+    let (ok, err) = check(&dir, &["--only", "lost", "b.sw"]);
+    assert!(!ok, "{err}");
+    assert!(err.contains("there's no theorem `lost` in `b.sw`"), "{err}");
+    assert!(err.contains("this syntax error may hide it"), "{err}");
+}
+
 /// `--timings` calls a theorem what `--only` takes.
 #[test]
 fn timings_names_can_be_given_to_only() {

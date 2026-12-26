@@ -84,6 +84,8 @@ theorem Http.Routes.takingSome ∀ (onPath: List (Http.Route e)) (method: Http.M
 --| whose method isn't the request's by [`Http.Route.skips`].
 type Http.Route.Keeps (e: Effect.Effects) (route: Http.Route e)
     (request: Http.Request) (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop): Prop =
+  --| `answers`: `holds` of the handler, where the request fits the route; `refuses`: of the refusal, where the
+  --| request's query or body doesn't read.
   | Kept
       (answers: ∀ (takes: route.takes request.method = True) (run: ()
     → {Throw Http.ApiError, Fail | e} Http.Response) (fits: route.run request = Fits run) => holds (() => run ()))
@@ -183,6 +185,7 @@ theorem Http.FixedPath.requestQuiet ∀ (path: Http.FixedPath): Http.Path.Quiet 
 
 --| A fixed segment after a path that refuses nothing refuses nothing.
 theorem Http.Path.atQuiet ∀ (path: Http.Path a) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]
     (quiet: Http.Path.Quiet a path):
     Http.Path.Quiet a (path.at segment) :=
   Http.Path.joinQuiet _ _ _ _ quiet (Http.FixedPath.pathQuiet (Http.Path.from segment))

@@ -119,7 +119,7 @@ wrote Schema.sw: 2 tables
 
 In a project you add the file's namespace as a last argument, and the service imports it: [Running it](#running-it) ends with the files and commands of such a project. With `-` in the file's place the schema is printed instead, alone on standard output.
 
-For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give. That finds a migration added without writing the schema again. It also fails if a column has a narrower type than the program's, as the service would at its start.
+For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what `schema` would write. That finds a migration added without writing the schema again, and the message names it. If no migration has changed, it shows the first line that differs: a newer library may write the file otherwise. `stitchwort fmt` changes nothing in the file. It also fails if a column has a narrower type than the program's, as the service would at its start.
 
 Both commands sign in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.
 
@@ -239,7 +239,7 @@ def named (part: Text): Sql.Ordered Book Customer Customer :=
 
 `named "JOSÉ"` finds `José Ñandú`. What is looked for means itself: a `%` or a `_` is only that character, and every name contains the empty text. Case is ignored in every script, one letter for one letter, so `STRASSE` doesn't find `Straße`. An accent counts: `jose` doesn't find `José`. It all means the same on every database, whatever its collation.
 
-A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of [Sql/Search.sw](../../crates/elab/src/std/Sql/Search.sw) says how to use an index.
+A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of the library's `Sql/Search.sw` says how to use an index (`stitchwort std-source Sql/Search.sw` prints it).
 
 **The children of some rows.** Don't ask once for each customer. Ask once for the phones of them all, with `Sql.isIn`, and share them out:
 
@@ -734,7 +734,7 @@ type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 
 A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type.
 
-`taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
+`taken` is a moment, an `Instant` (`stitchwort doc Instant`), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
 A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`). A type that is one of a few words has [a line of its own](#a-column-of-a-few-words).
 
@@ -929,6 +929,22 @@ def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
 ```
 
 `.where .role (Sql.is Mechanic)` then works as for any column. For a column that may be null, an `Option Role`, add `instance Role.plain: Sql.Plain Role := Role.spelling.plain`.
+
+**Some of the words.** For a query about a few of the roles, don't list them in the query. `Sql.isIn [Owner, Mechanic]` is right today, and says nothing on the day a role is added: the new one is left out, and no check, theorem or test need notice. Write a function that answers for each role, and filter the type's own values with it:
+
+<!-- snippet: crew.sw#some -->
+```stitchwort
+--| Whether somebody with this role has a key to the workshop.
+def Role.hasKey: Role → Bool
+  | Owner => True
+  | Mechanic => True
+  | Visitor => False
+
+def keyHolders: Sql.Ordered Crew Member Member :=
+  Members.table.all |> .where .role (Sql.isIn (Role.spelling.values.filter .hasKey)) |> .orderBy .id
+```
+
+A role that is added is then an error at `Role.hasKey` (`E-NONEXHAUSTIVE`) until somebody has said which it is. So don't give such a function a last line `| _ => False`.
 
 A text in the database that is none of the words is never read as some other role. The request fails (a 500), and the log says which column and which word: `members.role: "boss" is no word of the type here, whose words are "owner", "mechanic" or "visitor"`.
 
@@ -1573,7 +1589,7 @@ That is an empty database. Where only some of the migrations have run, the list 
 
 Differences that can't change what a statement means are *notes*, which `notes := noted` prints: an extra table, say, or an extra column that may be null. A table of the schema that isn't in `Tables.all` is a note too, and so, in one line, are the checks.
 
-Some things a database can do have no place in the model, and are stops too: a trigger, say, or a table that inherits from one of the program's, since every read would give its rows too. Under each stop's first line stand the reason and what you can do. The top of [Sql/Verify.sw](../../crates/elab/src/std/Sql/Verify.sw) lists them all.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, or a table that inherits from one of the program's, since every read would give its rows too. Under each stop's first line stand the reason and what you can do. The top of the library's `Sql/Verify.sw` lists them all (`stitchwort std-source Sql/Verify.sw`).
 
 If you know that one does no harm, accept it. The report ends with the argument to paste into `Sql.overPostgres`, such as `(accepted := ["bookings: the trigger bookings_touch"])`, with those you accepted before. If it is about a narrower column, give `Sql.Migrate.command` the same argument, or `schema --check` goes on failing.
 
@@ -1597,11 +1613,101 @@ A `COMMIT` has no limit. One that a stop cuts off may have been saved, though th
 
 **An old copy beside a new migration.** When an old copy of the service next connects, or is started again, it looks at what the migration changed. It goes on beside what its statements don't meet: a new table, a new column that may be null or has a default, a new index that isn't unique. `0002_mechanics.sql` is such a migration. `noted` prints `the database is ahead of this program: 0002_mechanics.sql has been run on it, and this program goes on beside what it changed`, then a line for each difference.
 
-It also goes on beside a new check, a new table that refers to one of its own, a generated column or a column of a domain. But a write or a delete that those refuse is a 500, and a line at the start says so.
+It also goes on beside a new check, a new table that refers to one of its own, a generated column or a column of a domain. But a write or a delete that those refuse is a 500, and a line at the start says so. If a column's check now takes one more word, the old copy can't read a row that has it: a list with one such row in it is a 500. A line says that too.
 
 Beside anything else it stops: a column dropped, renamed or of another type, a column that must be given, a new unique column, a table that inherits from one of its own.
 
-What a migration did to the rows can't be seen. When one changes what a value means, pounds to pence say, stop the old copies first.
+Two things can't be seen from the tables, and then the old copies must be stopped first:
+
+- *What a migration did to the rows.* It may change what a value means, pounds to pence say.
+- *A new rule.* What you proved of the old copy is about the old copy, which doesn't know the new rule and goes on breaking it: [chapter 15](15-a-rule-about-every-request.md#one-version-of-the-program) has an example. Where there is a table or a column that it doesn't know, a line at its start names it as a reminder.
+
+## Changing a column of a service that can't stop
+
+If the service may stop for a minute, stop it, run the migration and start the new one. This section is for when it may not: for a while old and new copies run side by side, on one database.
+
+The example gives the customers' `name` another name, `legal`. No single migration can do it, since the old copies need the old column until the last of them has gone. It takes four releases. Before each new one starts, every copy older than the one before it has stopped, so at most two versions run at once:
+
+| Release | Migration to run before it | It reads | It writes |
+|---|---|---|---|
+| 0, the old one | | `name` | `name` |
+| 1 | add `legal`, with a default | `name` | both |
+| 2 | fill `legal`; give `name` a default | `legal` | both |
+| 3 | none | `legal` | `legal`; `name` is left over |
+| 4 | drop `name` | `legal` | `legal` |
+
+**Release 1** starts after [0002_legal.sql](examples/renaming/migrations/0002_legal.sql):
+
+<!-- snippet: renaming/migrations/0002_legal.sql -->
+```sql
+-- Beside programs that don't know the column, which leave it out.
+alter table customers add column legal text not null default '';
+```
+
+The default is for release 0. It leaves the new column out of its inserts, and without a default each of them would fail. (Started again, it would refuse to run.) Release 1 writes both columns, and reads the old one: a customer that release 0 has added or renamed is right in `name` only.
+
+**Release 2** starts once release 0 has gone, and the next migration has run:
+
+<!-- snippet: renaming/migrations/0003_filled.sql -->
+```sql
+-- Once every program that runs writes both columns. From now on `name` may
+-- be left out: '' is a text, which the programs that still read it can read.
+update customers set legal = name where legal <> name;
+alter table customers alter column name set default '';
+```
+
+From here on `legal` is right in every row, since every program that runs writes it. So release 2 reads it. It still writes `name`, for release 1 beside it. The program is [examples/renaming-both.sw](examples/renaming-both.sw), and these are the lines about the two columns:
+
+<!-- snippet: renaming-both.sw#columns -->
+```stitchwort
+--| What the customer is called.
+def Customer.called (customer: Customer): Text := customer.legal
+
+def add (called: Text): Sql.Add Shop := Customers.table.add (id => { id, name = called, legal = called })
+
+def rename (id: Nat) (called: Text): Sql.Write Shop :=
+  Customers.table.setExisting [Sql.to .name called, Sql.to .legal called] .id (Sql.is id)
+```
+
+In release 1 `called` is `customer.name`, and nothing else differs but the schema.
+
+**Release 3** has no `name` in its record any more ([examples/renaming.sw](examples/renaming.sw)). The database still has it, for release 2, and `tablesFit` would say so: a column of the schema is missing here. `.withLeftOver` says that it is meant, with the type that the older release has for the column:
+
+<!-- snippet: renaming.sw#tables -->
+```stitchwort
+--| `name` is still in the database, for the release before this one.
+def Tables.all: List Sql.Described := [Customers.table.described |> .withLeftOver "name" Text]
+
+theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
+```
+
+`tablesFit` then holds only if both releases can work:
+
+- the new one can add a row without the column: it has a default, or may be null;
+- the old one can read what is there: the column has the type you gave, and may be null only if that is an `Option`;
+- the column is there. A misspelt name is an error, and so is one that has been dropped.
+
+So a migration that lets `name` be null, in place of the default, fails the check with `customers.name is left over, and may be null in the schema`. Release 2 would answer each list of customers with a 500. Whether it can make sense of the default is for you to judge: here `''` does no harm, as release 2 doesn't read `name`.
+
+**Release 4** starts once release 2 has gone, after the last migration:
+
+<!-- snippet: renaming/migrations/0004_no_name.sql -->
+```sql
+-- Once every program that runs leaves `name` over.
+alter table customers drop column name;
+alter table customers alter column legal drop default;
+```
+
+Release 3 goes on beside it, because it said that the column is left over. A copy of release 2 would refuse to start. Release 4 is release 3 without the `.withLeftOver`, which is an error now that the schema has no such column.
+
+**Other changes** are parts of this one:
+
+- *To remove a column* takes releases 3 and 4, and before them a migration that gives it a default.
+- *To add one that must have a value* takes releases 1 and 2. This holds too for a column worked out from others, such as what is left to pay of an invoice. Suppose a migration adds it, fills it and makes it `not null` with no default. The old copies can't add an invoice from that moment, and the payments they take leave the new column wrong. With a default they go on, and nothing may trust the column until they have gone and it has been filled again.
+- *Another type* for a column is a new column, and so a change of name.
+- *A column with a foreign key, or in the table's key*, can't be left over, since the program's model would be wrong about deletes. Nor can one in a unique constraint, unless it may be null and has no default. For those the service has to stop.
+
+Don't name a column that is left over in an [SQL text](#sql-text). The text is checked against the schema, which still has it.
 
 ## What isn't there
 

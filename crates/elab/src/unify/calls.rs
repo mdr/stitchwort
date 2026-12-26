@@ -18,6 +18,9 @@ pub(crate) struct CallMemo {
     late: ShapeMemo<CallKey>,
     aside: HashMap<ShapeKey<CallKey>, Vec<Rc<[Aside]>>>,
     sums: (Effects, nat_add::Unread),
+    /// The pairs found equal with nothing solved ("Pairs found equal" in
+    /// `run.rs`).
+    equal: ShapeMemo<CallKey>,
 }
 
 /// A pair put aside ([`Task::Later`]): its level and two sides.
@@ -27,20 +30,44 @@ pub(super) type Aside = (usize, Value, Value);
 pub(super) type OpenCalls = (ShapeKey<CallKey>, Value, Value);
 
 /// What a pair of calls in a [`CallMemo`] is filed under besides its
-/// shapes: level, the definition called, and what had been solved and put
-/// aside when it was compared ([`Effects`]).
-pub(super) type CallKey = (usize, DefId, Effects);
+/// shapes: level, the definition called, what had been solved and put aside
+/// when it was compared ([`Effects`]), and the rules in force ([`Rules`]).
+pub(super) type CallKey = (usize, DefId, Effects, Rules);
 
-/// What a comparison has done so far, as far as a later one can tell: the
-/// `meta_epoch`, the length of the trail, and how many row constraints
-/// [`unify_postponing`] has put aside.
-pub(super) type Effects = (u64, usize, usize);
+/// The rules in force that differ from place to place within one outermost
+/// comparison. A pair that fails by the narrower may be equal by the others,
+/// so an answer is only for a pair met under the same ones.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Rules {
+    /// Inside a comparison of arguments, where [`same_field_calls`] is off.
+    in_arguments: bool,
+    /// Where record eta is off (`NO_ETA`).
+    without_eta: bool,
+    /// Whether a stuck computation may be abstracted (`Attempt::abstracting`),
+    /// which is off while such a solution is checked.
+    abstracting: bool,
+}
+
+fn rules(g: &Unifier<'_>) -> Rules {
+    Rules {
+        in_arguments: g.attempt.argument_checks.get() > 0,
+        without_eta: without_eta(),
+        abstracting: g.attempt.abstracting.get(),
+    }
+}
+
+/// What a comparison has done so far, as far as a later one can tell: what
+/// is solved ([`MetaStore::solved_state`](crate::state::MetaStore::solved_state)),
+/// how many row constraints [`unify_postponing`] has put aside, and how many
+/// fallbacks have been given ([`fill_arguments`]), since a pair answered at
+/// once gives none.
+pub(super) type Effects = ((u64, u64), usize, u64);
 
 pub(super) fn effects(g: &Unifier<'_>) -> Effects {
     (
-        g.store.meta_epoch.get(),
-        g.store.meta_trail.borrow().len(),
+        g.store.solved_state(),
         g.attempt.postponed.borrow().as_ref().map_or(0, Vec::len),
+        g.store.fallbacks_given.get(),
     )
 }
 
@@ -84,7 +111,7 @@ pub(super) fn call_key(
         return Ok(None);
     };
     memo.calls
-        .file(&g.ev, (level, *i1, effects(g)), a, b)
+        .file(&g.ev, (level, *i1, effects(g), rules(g)), a, b)
         .map(Some)
 }
 
@@ -99,6 +126,44 @@ pub(super) fn known_different(
     match g.attempt.call_memo.borrow().as_ref() {
         Some(memo) => memo.calls.contains(&g.ev, at, a, b),
         None => Ok(false),
+    }
+}
+
+/// Whether `a` against `b`, filed at `at`, are alike or were found equal
+/// ([`CallMemo`]'s `equal`).
+pub(super) fn known_equal(
+    g: &Unifier<'_>,
+    at: &ShapeKey<CallKey>,
+    a: &Value,
+    b: &Value,
+) -> Result<bool> {
+    if at.1 == at.2 && stitchwort_core::value::same_value(a, b) {
+        return Ok(true);
+    }
+    match g.attempt.call_memo.borrow().as_ref() {
+        Some(memo) => memo.equal.contains(&g.ev, at, a, b),
+        None => Ok(false),
+    }
+}
+
+/// Records `a` against `b`, filed at `at` when their comparison began, as
+/// equal, now that it has ended without failing and `work` is what is left:
+/// if it solved nothing and put no part aside.
+pub(super) fn record_equal(
+    g: &Unifier<'_>,
+    at: ShapeKey<CallKey>,
+    (a, b): (&Value, &Value),
+    work: &[Task],
+) {
+    let waits = |task: &Task| match task {
+        Task::Later(.., under) => under.iter().any(|(other, _, _)| *other == at),
+        _ => false,
+    };
+    if at.0.2 != effects(g) || work.iter().any(waits) {
+        return;
+    }
+    if let Some(memo) = g.attempt.call_memo.borrow_mut().as_mut() {
+        memo.equal.insert(at, a, b);
     }
 }
 

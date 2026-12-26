@@ -24,7 +24,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, BinOp, Decl, Expr};
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Severity, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
 use crate::check::Ctx;
@@ -298,6 +298,47 @@ impl Elaborator {
         })
     }
 
+    /// `error`, found in `decl`, with a note if `decl` states that every value
+    /// of a marked type of the module is read back, and the type has a
+    /// constructor for unknown words or tags: no proof of it can be found.
+    pub(crate) fn explain_not_read_back(&self, decl: &Decl, error: Diagnostic) -> Diagnostic {
+        let Decl::Signature {
+            ty: Expr::App(law, subject),
+            ..
+        } = decl
+        else {
+            return error;
+        };
+        let (Expr::Var(law), Expr::Var(subject)) = (&**law, &**subject) else {
+            return error;
+        };
+        if error.severity != Severity::Error {
+            return error;
+        }
+        let of = |item: &crate::module::MarkedItem| {
+            let marked = &item.marked;
+            let named = marked.name().text == subject.text;
+            Some((marked.mark, marked.other().filter(|_| named)?.clone()))
+        };
+        let Some((mark, other)) = self.unit.module.marked.values().find_map(of) else {
+            return error;
+        };
+        let is_law = matches!(self.resolve_any(&law.text),
+            crate::scope::Resolved::Found { key, .. } if key == mark.read_back);
+        if !is_law {
+            return error;
+        }
+        error
+            .with_label(other.span, format!("marked `{}`", mark.other))
+            .with_note(format!(
+                "this has no proof: `{0}` can hold a word or tag that another constructor of \
+                 `{1}` is written as, and that is read back as the other constructor. State it \
+                 of a value whose `{0}` holds an unknown one, `Json.decode (Json.encode x) = Ok x` \
+                 (docs/syntax.md, \"Marks\")",
+                other.text, subject.text
+            ))
+    }
+
     /// The types `mark`'s attributes choose a codec for, by name.
     fn mark_numbers(&self, mark: &Mark) -> Vec<(&'static str, DataId)> {
         (mark.numbers().into_iter())
@@ -454,6 +495,30 @@ impl Elaborator {
                     let Some(field) = written.get(c).and_then(|w| w.fields.get(k)) else {
                         continue;
                     };
+                    let other = (written[c].attrs.iter()).find(|a| a.name.text == mark.other);
+                    if let Some(other) = other {
+                        let text = matches!(ty.strip_loc(), Term::Data(d, _)
+                            if g.env.registry().is_data(Builtin::Text, *d));
+                        if !text {
+                            errors.push(
+                                Diagnostic::error(
+                                    "E-MARK-FIELD",
+                                    format!(
+                                        "`{}` can't be used on `{}`: its field `{}` isn't a `Text`",
+                                        mark.other, ctor.name, field.name.text
+                                    ),
+                                )
+                                .with_label(field.ty.span(), "not `Text`")
+                                .with_label(other.span, "here")
+                                .with_note(format!(
+                                    "the field holds the word or tag that was read, whatever it \
+                                     is, so its type is `Text`: `{} ({}: Text)`",
+                                    ctor.name, field.name.text
+                                )),
+                            );
+                        }
+                        continue;
+                    }
                     if !crate::records::described_field(ctor, k) {
                         continue;
                     }

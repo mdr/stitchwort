@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits x = Other (MkText chars✝), (['C', 'o', 'm', 'p', 'l', 'e', 't', 'e', 'd'] == chars✝) = True, word✝ = MkText chars✝ (fallback)
+   ╭─[ reject/json-mark-other-faithful.sw:8:107 ]
+   │
+ 6 │ type Reason = | Completed | @[json.other] Other (word: Text)
+   │                                           ──┬──  
+   │                                             ╰──── marked `json.other`
+   │ 
+ 8 │ theorem Reason.faithful: Json.IsFaithful Reason := { whole = byComputing, fits = (scope => cases), back = cases }
+   │                                                                                                           ──┬──  
+   │                                                                                                             ╰──── this `cases`
+   │ 
+   │ Note 1: goal: Ok Completed = Ok (Other (MkText chars✝))
+   │ 
+   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 3: it split `word✝` as a fallback, though the goal wasn't stuck on it
+   │ 
+   │ Note 4: 2 other cases were closed (2 by computation)
+   │ 
+   │ Note 5: this has no proof: `Other` can hold a word or tag that another constructor of `Reason` is written as, and that is read back as the other constructor. State it of a value whose `Other` holds an unknown one, `Json.decode (Json.encode x) = Ok x` (docs/syntax.md, "Marks")
+───╯

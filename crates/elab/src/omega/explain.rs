@@ -827,9 +827,18 @@ pub(super) fn failed(
     .with_label(span, label);
     // An operation's fact says what its atom is, which the atom's name
     // already shows.
-    let stated: Vec<usize> = (0..quoted.len())
-        .filter(|&f| !matches!(quoted[f].fact.kind, Kind::Op(_)))
-        .collect();
+    let mut stated: Vec<usize> = Vec::new();
+    for (f, q) in quoted.iter().enumerate() {
+        // A comparison in several sides of the goal is a case more than once
+        // (SW-8595).
+        let same = |&other: &usize| {
+            let p = &quoted[other];
+            (p.fact.kind, &p.fact.origin, &p.sides) == (q.fact.kind, &q.fact.origin, &q.sides)
+        };
+        if !matches!(q.fact.kind, Kind::Op(_)) && !stated.iter().any(same) {
+            stated.push(f);
+        }
+    }
     let stated_reach: Vec<Option<usize>> = stated.iter().map(|&f| reach.groups[f]).collect();
     let (facts_shown, facts_left) = reach.shown(&stated_reach, FACTS_SHOWN, full);
     let mut facts: Vec<String> = facts_shown

@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded)
-import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Described.Shape (SNat, SInt, SText, SFormatted, SOpenWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
 import Described.Step (InField, AtItem)
 
 --| `Described`: a description of a type, for libraries that read and write
@@ -54,6 +54,8 @@ type Described.Shape =
   | SFormatted (format: Text)
   -- Text that is one of these words, and no other.
   | SWords (words: List Text)
+  -- Text that is one of these words, or any other: a list of words that may grow.
+  | SOpenWords (words: List Text)
   | SBool
   | SList (item: Described.Shape)
   | SOption (item: Described.Shape)
@@ -70,7 +72,22 @@ type Described.Shape =
   | SAny
 
 --| One constructor of a union: the `tag` a format writes for it, and its fields.
+--|
+--| One constructor may stand for every tag that no other has: its one field
+--| is text, without a default, under the name of the union's own `tag`
+--| entry ([`Described.Alt.keepsTag`]), and holds the tag. Its own `tag` is
+--| then neither written nor read.
 type Described.Alt = { tag: Text, fields: List Described.Field }
+
+--| Whether the constructor's one field is the tag itself, under the name
+--| `key` of the union's entry for it: the constructor for unknown tags.
+def Described.Alt.keepsTag (alt: Described.Alt) (key: Text): Bool := match alt.fields with
+  | [{ name, shape = SText, default = None }] => name == key
+  | _ => False
+
+--| Whether the constructor is the one written with `tag` under the union's
+--| `key`: not one that holds the tag itself.
+def Described.Alt.writtenAs (alt: Described.Alt) (key tag: Text): Bool := !(alt.keepsTag key) && alt.tag == tag
 
 --| One field: the `name` a format writes for it, its shape, and the data to
 --| use when a reader finds no such field (`None`: the field is required,
@@ -169,6 +186,7 @@ def Described.Scope.empty: Described.Scope := { enclosing = [] }
 def Described.Scope.inside (scope: Described.Scope): (shape: Described.Shape) → Described.Scope
   | SRecord name fields => { enclosing = [(name, SRecord name fields), ..scope.enclosing] }
   | SUnion name tag alts => { enclosing = [(name, SUnion name tag alts), ..scope.enclosing] }
+  | SOpenWords _ => scope
   | _ => scope
 
 --| The shape itself, or for an `SRef` the nearest enclosing shape of that

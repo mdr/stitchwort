@@ -1,0 +1,1278 @@
+import Http.Method (Get, Post)
+import Http.Problem (Unaddressed, NotSent, NoAnswer, Refused, Misread)
+import Http.Unfinished (Broken, TooMany)
+
+--| `Http.Client`: calling another service, or somebody else's API, over
+--| HTTP. A call is typed at both ends: a [`Http.Path`] says what goes into
+--| the address and the body, and the type asked for says what the answer
+--| is read as.
+--|
+--|   import Std (Http, Result, SafeNat, Text)
+--|   import Std.Http (Client, Hole, Origin, Path, Problem)
+--|   import Std.Http.Method (Get)
+--|
+--|   @[json]
+--|   type Repo = { name: Text, stars: SafeNat }
+--|
+--|   def tracker: Origin := Origin.of "https://api.tracker.example/v2"
+--|
+--|   def Tracker.repo: Path Text := Path.from "repos" |> .hole (Hole.text "name")
+--|
+--|   def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker Tracker.repo name Repo
+--|
+--|   def Tracker.fake: Http.Routes e := [Http.Route.on Get Tracker.repo (name => Http.ok ({ name, stars = 3 }: Repo))]
+--|
+--|   test "a repo" := (Client.answeredBy Tracker.fake.answer (() => repo "wort")).map (.stars) == Ok 3
+--|
+--| What a call can come to is a sum, [`Http.Problem`], so a `match` says
+--| what is done with each. Nothing is tried twice, except a call refused
+--| for an old token ([`Http.Client.signedIn`]).
+--|
+--| `Http.Client` is an ability with one operation, so a function that calls
+--| out says so in its type, and a test answers it from memory:
+--| [`Http.Client.answeredBy`] with the other side's own routes, or
+--| [`Http.Client.failing`]. [`Http.Client.overNet`] sends the calls over the
+--| network, in `main`; to `http` origins only, so far.
+-- (docs/proposals/typed-http-client.md §3, §6; docs/proposals/http-client.md §3, §5)
+
+-- Where the other side is
+
+--| Whether these can be an origin's parts: a host that a `host` header can
+--| name ([`Http.Wire.isHost`]), in lower case and with no port in it, a
+--| port from 1 to 65535, and segments an address can have.
+def Http.Origin.fine (host: Text) (port: Nat) (under: List Text): Bool :=
+  host != ""
+    ∧ host.toAsciiLower == host
+    ∧ Http.Wire.isHost host
+    ∧ (if host.startsWith "[" then host.endsWith "]" else ¬host.contains ":")
+    ∧ 1 ≤ port
+    ∧ port ≤ 65535
+    ∧ under.all Http.Link.isSegment
+
+--| Where a service is: its scheme (`secure` is `https`), host and port, and
+--| the path in front of every address of its API, which is `["v2"]` for
+--| `https://api.example.com/v2`. Made with [`Http.Origin.of`],
+--| [`Http.Origin.parse`] or [`Http.Origin.fromEnv`]. `==` compares all
+--| four.
+type Http.Origin = {
+  secure: Bool,
+  host: Text,
+  port: Nat,
+  under: List Text,
+  clean: Http.Origin.fine host port under = True
+}
+
+--| The port of an address that names none: 443 for `https`, 80 for `http`.
+def Http.Origin.usualPort (secure: Bool): Nat := if secure then 443 else 80
+
+--| An address cut into its scheme, host, port and the rest, which starts at
+--| the first `/`, `?` or `#` after the host. `None` for a scheme that isn't
+--| `http` or `https`, and for a port that isn't a number written the one
+--| way.
+def Http.Origin.cut (address: Text): Option (Bool, Text, Nat, Text) :=
+  let (scheme, afterScheme) <- address.splitOnce "://"
+  let secure <- if scheme.toAsciiLower == "https" then Some True
+  else if scheme.toAsciiLower == "http" then Some False
+  else None
+  let (authority, rest) := afterScheme.toList.span (char => char ≠ '/' ∧ char ≠ '?' ∧ char ≠ '#')
+  let whole := (Text.fromList authority).toAsciiLower
+  let (name, after) := match whole.splitOnce "]" with
+    | Some (inside, after) => (inside ++ "]", after)
+    | None =>
+      match whole.splitOnce ":" with
+        | Some (name, port) => (name, ":" ++ port)
+        | None => (whole, "")
+  let port <- match after with
+    | "" => Some (Http.Origin.usualPort secure)
+    | ":" ++ digits => Http.Hole.readNat digits
+    | _ => None
+  Some (secure, name, port, Text.fromList rest)
+
+--| The origin an address names: `https://api.example.com/v2`, with a port
+--| if it isn't the usual one. A slash at the end is the same as none.
+--| `None` for anything else: another scheme, no host, a user name, a
+--| query, a `#`, or a path that a server refuses
+--| ([`Http.Target.read`]).
+def Http.Origin.parse (address: Text): Option Http.Origin :=
+  let (secure, host, port, rest) <- Http.Origin.cut address
+  let (segments, _) <- if rest == "" then Some ([], []) else Throw.toOption (() => Http.Target.read rest.utf8)
+  let under := if segments.last == Some "" then segments.dropRight 1 else segments
+  if rest.contains "?" ∨ rest.contains "#" then None
+  else if clean: Http.Origin.fine host port under = True then Some { secure, host, port, under, clean }
+  else None
+
+--| The origin that was read, where one was.
+def Http.Origin.found: (read: Option Http.Origin) → (reads: read.isSome = True) → Http.Origin
+  | Some origin, _ => origin
+  | None, _reads => cases
+
+--| The origin, from a literal: `Http.Origin.of "https://api.example.com/v2"`.
+--| One that [`Http.Origin.parse`] doesn't take doesn't compile.
+def Http.Origin.of (address: Text) [auto reads: (Http.Origin.parse address).isSome = True]: Http.Origin :=
+  Http.Origin.found (Http.Origin.parse address) reads
+
+--| The origin that the environment variable `name` holds. Fails, naming the
+--| variable and not what it held, when it isn't set or isn't one.
+def Http.Origin.fromEnv (name: Text): {Env, Fail} Http.Origin :=
+  ((Env.get name).flatMap Http.Origin.parse).orFail "${name}: expected an address such as https://api.example.com/v2"
+
+--| The origin as it is written, with its port only where that isn't the
+--| usual one: [`Http.Origin.parse`] reads it back.
+def Http.Origin.text (origin: Http.Origin): Text :=
+  let scheme := if origin.secure then "https" else "http"
+  let port := if origin.port == Http.Origin.usualPort origin.secure then "" else ":${origin.port}"
+  let under := if origin.under.isEmpty then "" else Http.Link.text { segments = origin.under, query = [] }
+  "${scheme}://${origin.host}${port}${under}"
+
+--| The address.
+instance Http.Origin.instShow: Show Http.Origin := Show.fromText Http.Origin.text
+
+--| The longest address of the other side's that is followed, in bytes, from
+--| the path on.
+def Http.Origin.longest: Nat := 8192
+
+--| Whether a character can stand in a request line's address: a printed
+--| ASCII one, no space and no `#`.
+def Http.Call.visible (char: Char): Bool := 33 ≤ char.toNat ∧ char.toNat ≤ 126 ∧ char ≠ '#'
+
+--| The path and the query, as a request to this origin has them, of an
+--| address the other side sent, such as the next page's, and the address
+--| itself from its path on, for the call's `target`: in a query `+` and
+--| `%2B` read as the same here and mean different things to many servers,
+--| so it is sent as it was written. (`None` for it if it has characters past
+--| ASCII, which are written the usual way.)
+--|
+--| The address is a whole one, or starts at the host's root
+--| (`/v2/issues?page=2`). `None` when it isn't under this origin: another
+--| scheme, host or port, or outside the path in front. So following an
+--| address never leaves the origin. `None` too for one that a server
+--| refuses ([`Http.Target.read`]: a `..`, an escaped line end) or that is
+--| over [`Http.Origin.longest`].
+def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text, List (Text, Text), Option Text) :=
+  let rest <- if address.startsWith "/" then Some address
+  else
+    match Http.Origin.cut address with
+      | Some (secure, host, port, rest) =>
+        if secure == origin.secure ∧ host == origin.host ∧ port == origin.port then Some rest else None
+      | None => None
+  let (segments, query) <- if rest.contains "#" ∨ Http.Origin.longest < rest.utf8.length then None
+  else Throw.toOption (() => Http.Target.read rest.utf8)
+  let path <- Http.Path.strip origin.under segments
+  Some (path, query, if rest.all Http.Call.visible then Some rest else None)
+
+-- One call
+
+--| The most bytes an answer's body may have where a call doesn't say: 1 MiB.
+def Http.Call.usualBody: Nat := 1048576
+
+--| A call: a request to an origin, and how long all of it may take, from
+--| finding the other side to the last byte of its answer. There is always a
+--| limit, 5 seconds unless it is given, since a service that waits for
+--| another serves nobody meanwhile.
+--|
+--| `mostBody` is how many bytes the answer's body may have, 1 MiB
+--| ([`Http.Call.usualBody`]) unless it is given. An answer with more is a `NoAnswer`, whatever its status, and
+--| the rest of it isn't received.
+--|
+--| The request's path is the one after the origin's own
+--| ([`Http.Call.onWire`] joins them), so the other side's routes, in
+--| memory, see the addresses they are written with.
+--|
+--| `target` is the whole address after the host as it must be written, for
+--| one whose spelling matters: a link that the other side sent, or a path
+--| that ends in a slash on purpose. The typed calls fill it in. It is used
+--| only where it says the same address as the request
+--| ([`Http.Call.written`]).
+--|
+--| A call prints as [`Http.Call.line`], without what is secret in it.
+type Http.Call = {
+  to: Http.Origin,
+  request: Http.Request,
+  within: Duration := Duration.ofSeconds 5,
+  mostBody: Nat := Http.Call.usualBody,
+  target: Option Text := None
+}
+
+--| The call's `target`, if it is one that can be sent for its request: of
+--| printed ASCII characters, and either the request's own address
+--| ([`Http.Link.text`]) or another spelling that a server reads as the same
+--| segments and query ([`Http.Target.read`]). So a target can't send a call
+--| anywhere its request doesn't go.
+def Http.Call.written (call: Http.Call): Option Text :=
+  let segments := call.to.under ++ call.request.path
+  let query := call.request.query
+  call.target.filter (text =>
+    text.all Http.Call.visible
+      ∧ (text == Http.Link.text { segments, query }
+        ∨ Throw.toOption (() => Http.Target.read text.utf8) == Some (segments, query)))
+
+--| What a request says of the program that sends it where the program
+--| doesn't say it itself: the library's name, with no version and nothing
+--| of the program or the machine. Many public APIs refuse a request with no
+--| `user-agent`, and some ask for the program's name and an address to
+--| write to: `Client.withHeaders tracker [("user-agent", "acme-shop (ops@acme.example)")] (() => …)`.
+-- RFC 9110 §10.1.5: a user agent SHOULD send one, with no needlessly fine detail in it.
+def Http.Client.userAgent: Http.Header := Http.Header.of "user-agent" "stitchwort"
+
+--| The request as it goes over the network: the path with the origin's in
+--| front, one `host` header, from the origin, whatever the request had, and
+--| a `user-agent` if it had none ([`Http.Client.userAgent`]).
+def Http.Call.onWire (call: Http.Call): Http.Request :=
+  let port := if call.to.port == Http.Origin.usualPort call.to.secure then "" else ":${call.to.port}"
+  let others := call.request.headers.entries.filter (.name != "host")
+  let agent := if others.any (.name == "user-agent") then [] else [Http.Client.userAgent]
+  { call.request |
+    path = call.to.under ++ call.request.path,
+    headers = { entries = (Http.Header.parse "host" "${call.to.host}${port}").toList ++ agent ++ others }
+  }
+
+--| The call in one line, for a log: `GET https://api.example.com/v2/repos/wort?fields=***`.
+--| A query's names are there and its values aren't, since an API may take a
+--| token in one. No header is. The path is there whole, so a token that an
+--| API takes in its path shows.
+def Http.Call.line (call: Http.Call): Text :=
+  let query := call.request.query.map (pair => "${Http.Link.encode pair.fst}=***")
+  let asked := if query.isEmpty then "" else "?" ++ Text.join query '&'
+  "${Http.Link.encode call.request.method.name} ${call.to}${Http.Link.text { segments = call.request.path, query = [] }}${asked}"
+
+--| As [`Http.Call.line`] writes it: no header, no body and no value of the
+--| query.
+instance Http.Call.instShow: Show Http.Call := Show.fromText Http.Call.line
+
+--| Why a call got no response: it never reached the other side, or it did
+--| (in whole or in part) and no answer came that could be used, because the
+--| time ran out, the connection was lost or what came wasn't HTTP. After
+--| `NotSent` nothing has happened over there; after `NoAnswer` it may have.
+--| `why` is for a log.
+type Http.Unanswered = | NotSent (why: Text) | NoAnswer (why: Text)
+
+--| Calling other services. One operation: everything else is a function
+--| over it.
+ability Http.Client where
+  send: Http.Call → {Http.Client} Result Http.Response Http.Unanswered -- sends the request, once, and waits for the whole answer, at most as long as the call says
+
+-- What can go wrong
+
+--| How much of a body [`Http.Misread`] keeps, in characters.
+def Http.Misread.kept: Nat := 200
+
+--| An answer whose body isn't of the type it was read as: the call
+--| ([`Http.Call.line`]), the answer's status, the reader's own message
+--| (`owner: expected an object, found "ada"`), and the start of the body,
+--| at most [`Http.Misread.kept`] characters, since `<!DOCTYPE` there usually
+--| means that something between the two answered.
+--|
+--| `why` quotes the body, and `start` is some of it, so either may hold what
+--| the other side meant to keep between the two, a new token among it. So
+--| it prints without either's values ([`Http.Misread.describe`]); all of
+--| it is [`Http.Misread.inFull`].
+type Http.Misread = { asked: Text, status: Http.Status, why: Text, start: Text }
+
+--| The characters with each run between double quotes written `***`. A
+--| quote after a backslash doesn't end a run, and a run that isn't ended
+--| goes to the end.
+@[tailrec]
+def Http.Misread.maskOnto (done: List Char) (quoted: Bool): (chars: List Char) → List Char
+  | [] => done.reverse
+  | ['\\', _, ..rest] => Http.Misread.maskOnto (if quoted then done else ['\\', ..done]) quoted rest
+  | ['"', ..rest] =>
+    if quoted then Http.Misread.maskOnto ['"', ..done] False rest
+    else Http.Misread.maskOnto ['*', '*', '*', '"', ..done] True rest
+  | [char, ..rest] => Http.Misread.maskOnto (if quoted then done else [char, ..done]) quoted rest
+
+--| The words with each that is a number written `***`, but for the place in
+--| `line 3, column 14`.
+def Http.Misread.maskNumbers (words: List Text): List Text :=
+  let isNumber := (word: Text) =>
+    match word.toList with
+      | ['-', digit, .._] => digit.isAsciiDigit
+      | [digit, .._] => digit.isAsciiDigit
+      | [] => False
+  (words.foldLeft ([], "") ((done, before) word =>
+    let shown := if isNumber word ∧ before != "line" ∧ before != "column" then "***" else word
+    ([shown, ..done], word))).fst.reverse
+
+--| A reader's message with every value of the body's in it written `***`:
+--| what comes after `found`, but for `null` and `the end`; every text in
+--| quotes; and every number, the reader's own among them. The path to the
+--| value stays, and in a type with a `Map` that has the body's keys in it.
+def Http.Misread.masked (why: Text): Text :=
+  let hide := (said: Text) =>
+    let words := Text.fromList (Http.Misread.maskOnto [] False said.toList) |> .split ' '
+    Http.Misread.maskNumbers words.toList |> .joinWith " "
+  match why.splitOnce ", found " with
+    | None => hide why
+    | Some (before, value) =>
+      let shown :=
+        if value == "null" ∨ value == "the end" then value
+        else if value.startsWith "\"" then "\"***\""
+        else "***"
+      "${hide before}, found ${shown}"
+
+--| What went wrong, for a log or a person: the call, the status and the
+--| reader's message, with every value it tells of written `***`
+--| ([`Http.Misread.masked`]):
+--| `GET https://api.example.com/repos/wort: 200, and the answer doesn't read: owner: expected an object, found "***"`.
+def Http.Misread.describe (misread: Http.Misread): Text :=
+  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${Http.Misread.masked misread.why}"
+
+--| All of it, on one line, with the reader's message and the start of the
+--| body as they were: for trying out an API, and not for a log, since a
+--| body may hold a token.
+def Http.Misread.inFull (misread: Http.Misread): Text :=
+  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${misread.why}; it starts ${Json.encodeText misread.start}"
+
+--| As [`Http.Misread.describe`] writes it.
+instance Http.Misread.instShow: Show Http.Misread := Show.fromText Http.Misread.describe
+
+--| What went wrong with a typed call. In each, `asked` is the call as
+--| [`Http.Call.line`] writes it.
+--|
+--| - `Unaddressed`: what a hole holds can't be written in an address (an
+--|   empty text, `.` or `..`), so nothing was sent. Usually our own
+--|   caller's mistake, where the next is an outage.
+--| - `NotSent`: nothing was sent, or nothing arrived. Nothing has happened
+--|   on the other side.
+--| - `NoAnswer`: it was sent, and no answer came that could be used. The
+--|   other side may have acted on it.
+--| - `Refused`: an answer that isn't a 2xx, whole, so that its body can be
+--|   read as the other side's own type for it ([`Http.Problem.refusedAs`]).
+--|   A redirect is one of these: none is followed.
+--| - `Misread`: a 2xx whose body isn't the type promised, or a refusal
+--|   whose body isn't the type it was read as.
+--|
+--| It prints as [`Http.Problem.describe`], which holds no token that was
+--| sent in a header or a query, and no value from the answer's body.
+type Http.Problem =
+  | Unaddressed (asked: Text)
+  | NotSent (why: Text) (asked: Text)
+  | NoAnswer (why: Text) (asked: Text)
+  | Refused (response: Http.Response) (asked: Text)
+  | Misread (misread: Http.Misread)
+
+--| What went wrong in one line, for a log or a person: the call and what
+--| came of it, such as `GET https://api.example.com/repos/wort: refused, 404`.
+--| It has no header, no query's value and no value from the answer's body
+--| ([`Http.Misread.describe`]).
+def Http.Problem.describe: (problem: Http.Problem) → Text
+  | Unaddressed asked => "${asked}: not sent: that is no address"
+  | NotSent why asked => "${asked}: not sent: ${why}"
+  | NoAnswer why asked => "${asked}: no answer: ${why}"
+  | Refused response asked => "${asked}: refused, ${response.status}"
+  | Misread misread => misread.describe
+
+--| As [`Http.Problem.describe`] writes it.
+instance Http.Problem.instShow: Show Http.Problem := Show.fromText Http.Problem.describe
+
+--| Gives up because of the problem: a `Fail` with
+--| [`Http.Problem.describe`]'s words. In a service that is a 500 whose
+--| reason is in the log and not in the answer.
+def Http.Problem.fail (problem: Http.Problem): {Fail} a := Fail.fail problem.describe
+
+--| The `code` of a refusal written as our own services write them
+--| ([`Http.ApiError`]), or `None` for a body of another shape.
+def Http.Response.refusalCode (response: Http.Response): Option Text :=
+  match (response.json Json).toOption.flatMap (.field "code") with
+    | Some (Json.JText code) => Some code
+    | _ => None
+
+--| The `code` of one of our own services' refusals: `Some "no_such_postcode"`.
+--| `None` for every other problem, and for a refusal with a body of another
+--| shape.
+def Http.Problem.code: (problem: Http.Problem) → Option Text
+  | Refused response _ => response.refusalCode
+  | _ => None
+
+-- Headers
+
+--| Why a call's header can't have this name, or `None`: it is no header's
+--| name, or the client writes that header itself, since it says where the
+--| request goes, where it ends or how the answer comes. In any case, and
+--| with `_` for `-`, which some servers read as the same.
+def Http.Client.nameFault (name: Text): Option Text :=
+  let plain := name.toAsciiLower.replace "_" "-"
+  if ¬Http.Header.fine name.toAsciiLower "" then Some "${Json.encodeText name} is no header's name"
+  else if Http.Header.framing plain
+    ∨ plain ∈ ["host", "accept-encoding", "expect", "keep-alive", "te", "trailer", "upgrade"] then
+    Some "the client writes ${plain} itself"
+  else None
+
+--| [`Http.Client.nameFault`], and that a header for a secret isn't written
+--| out as text, where a log would show it.
+def Http.Client.textFault (name: Text): Option Text := match Http.Client.nameFault name with
+  | Some why => Some why
+  | None =>
+    if Http.Header.signsIn name then Some "${name.toAsciiLower} holds a secret: Client.signedIn sends it, as a Secret"
+    else None
+
+--| Why a call can't have headers of these names, or `[]`. The names of
+--| headers written at a call are checked when it is compiled, and the
+--| values, which may be known only then, when it runs
+--| ([`Http.Request.withHeaders`]).
+def Http.Client.headerFaults (names: List Text): List Text := names.filterMap Http.Client.textFault
+
+--| The header of a call, or why it can't be sent, without its value.
+def Http.Client.header (name value: Text): Result Http.Header Text := match Http.Client.textFault name with
+  | Some why => Err why
+  | None =>
+    (Http.Header.parse name value).toResult
+      "the header ${name.toAsciiLower} can't be sent: its value has a control character, such as a line end"
+
+--| The request with these headers, each a name and a value, in place of any
+--| it had with those names: `request.withHeaders [("if-none-match", tag)]`.
+--| `Err` says why one can't be sent: a value with a line end in it, or a
+--| name that a program can't set ([`Http.Client.headerFaults`]). The words
+--| have no value in them. A typed call does this with its `headers`.
+def Http.Request.withHeaders (request: Http.Request): (headers: List (Text, Text)) → Result Http.Request Text
+  | [] => Ok request
+  | [first, ..rest] => (Result.traverse [first, ..rest] ((name, value) => Http.Client.header name value)).map (added =>
+    let kept := request.headers.entries.filter (old => ¬added.any (.name == old.name))
+    { request | headers = { entries = kept ++ added } })
+
+--| Runs `prog` with these headers on every call it makes to `to`, for what
+--| an API wants of each: a version, the type of the answer, who is calling.
+--|
+--|     Client.withHeaders tracker [("accept", "application/vnd.tracker+json"), ("x-api-version", "3")] (() => …)
+--|
+--| A header that a call has already stays as the call has it, so one call can
+--| differ (`headers`, of [`Http.Client.call`]) and of two of these the inner one
+--| counts. A call to any other origin is passed on as it is. A header the
+--| client writes itself, such as `host` or `content-length`, doesn't
+--| compile, and neither does one for a secret, which is
+--| [`Http.Client.signedIn`]'s. A value that can't be sent, with a line end
+--| in it, makes the call `NotSent`.
+def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []] (prog: () → {Http.Client | e} a):
+    {Http.Client | e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume =>
+      if call.to != to then resume (Http.Client.send call)
+      else
+        let missing := headers.filter (header => (call.request.headers.get header.fst).isNone)
+        match call.request.withHeaders missing with
+          | Ok request => resume (Http.Client.send { call | request })
+          | Err why => resume (Err (Http.Unanswered.NotSent why))
+
+-- Typed calls
+
+--| The target of a request made from a path, if the path was given a slash
+--| at its end ([`Http.Path.slash`]).
+def Http.Origin.slashed (to: Http.Origin) (path: Http.Path a) (request: Http.Request): Option Text :=
+  if path.endsInSlash then Some (Http.Link.text { segments = to.under ++ request.path, query = request.query })
+  else None
+
+--| The body of an answer as an `a`, or the `Misread` that says why not.
+def Http.Client.reads (asked: Text) (response: Http.Response) (a: Type) [auto codec: Json.Codec a]:
+    Result a Http.Problem :=
+  (response.json a).mapError (why =>
+    Misread {
+      asked,
+      status = response.status,
+      why,
+      -- No character takes more than four bytes.
+      start = (response.body.take (4 * Http.Misread.kept)).toTextLossy.take Http.Misread.kept
+    })
+
+--| A refusal read as the other side's own type for it, whatever its status
+--| is: for an API whose every refusal has one shape,
+--| `problem.refusedAs GitHubError`. Another problem stays as it was, and a
+--| refusal whose body isn't an `a` is a `Misread`, with the refusal's
+--| status. For one status, [`Http.Problem.refusedWith`].
+def Http.Problem.refusedAs (problem: Http.Problem) (a: Type) [auto codec: Json.Codec a]: Result a Http.Problem :=
+  match problem with
+    | Refused response asked => Http.Client.reads asked response a
+    | _ => Err problem
+
+--| A refusal with this status read as the other side's own type for it, as
+--| [`Http.Problem.refusedAs`] does; one with another status stays as it
+--| was. For an API that answers 422 with an `Invalid`:
+--|
+--|     match Client.call Post tracker Tracker.open (name, draft) Issue with
+--|       | Ok issue => Ok (Created issue)
+--|       | Err problem => (problem.refusedWith Status.unprocessable Invalid).map Rejected
+def Http.Problem.refusedWith (problem: Http.Problem) (status: Http.Status) (a: Type) [auto codec: Json.Codec a]:
+    Result a Http.Problem :=
+  match problem with
+    | Refused response _ => if response.status == status then problem.refusedAs a else Err problem
+    | _ => Err problem
+
+--| Sends the call, and gives the whole answer if it is a 2xx. (An
+--| [`Http.Status`] is 200 or more, so a 1xx is never an answer.)
+def Http.Client.sent (call: Http.Call): {Http.Client} Result Http.Response Http.Problem :=
+  match Http.Client.send call with
+    | Ok response => if response.status.code < 300 then Ok response else Err (Refused response call.line)
+    | Err (Http.Unanswered.NotSent why) => Err (NotSent why call.line)
+    | Err (Http.Unanswered.NoAnswer why) => Err (NoAnswer why call.line)
+
+--| The request for `method` at the path, sent, and the answer whole if it
+--| is a 2xx: for one with no body, such as a 204, or whose headers matter.
+--| [`Http.Client.call`] reads the body too, and says what `within`,
+--| `mostBody` and `headers` are.
+def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a)
+    (within: Duration := Duration.ofSeconds 5) (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
+    {Http.Client} Result Http.Response Http.Problem :=
+  match Http.Request.to method path holes with
+    | Some request =>
+      match request.withHeaders headers with
+        | Ok request => Http.Client.sent { to, request, within, mostBody, target = to.slashed path request }
+        | Err why => Err (NotSent why ({ to, request }: Http.Call).line)
+    | None => Err (Unaddressed ({ to, request = Http.Request.printed method path holes }: Http.Call).line)
+
+--| A typed call: the request for `method` at the path, given what its holes
+--| hold (its `.body` hole included), and the answer's body read as a `b`.
+--| `Client.call Get tracker Tracker.repo "wort" Repo` is an `Ok` of a
+--| `Repo`, or the [`Http.Problem`] that a `match` takes apart. It is sent
+--| once. After the type come, where they are wanted:
+--|
+--| - `(within := Duration.ofSeconds 30)`: how long all of it may take, 5
+--|   seconds unless it is given.
+--| - `(mostBody := 8 * 1048576)`: how many bytes the answer's body may have,
+--|   1 MiB unless it is given. A longer one is a `NoAnswer`.
+--| - `(headers := [("idempotency-key", key)])`: headers of this call, each in
+--|   place of one that it had. The names are checked when compiled, as
+--|   [`Http.Client.withHeaders`] says, which is for the headers that every
+--|   call to an API has. With a value that can't be sent, one with a line
+--|   end in it, the call is `NotSent`.
+def Http.Client.call (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
+    {Http.Client} Result b Http.Problem :=
+  match Http.Client.callWhole method to path holes (within := within) (mostBody := mostBody) (headers := headers) with
+    | Ok response =>
+      let asked: Http.Call := { to, request = Http.Request.printed method path holes }
+      Http.Client.reads asked.line response b
+    | Err problem => Err problem
+
+--| [`Http.Client.call`] for a caller with nothing to decide: a problem is a
+--| `Fail` with [`Http.Problem.describe`]'s words.
+def Http.Client.callOrFail (method: Http.Method) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
+    {Http.Client, Fail} b :=
+  match Http.Client.call method to path holes b (within := within) (mostBody := mostBody) (headers := headers) with
+    | Ok answer => answer
+    | Err problem => problem.fail
+
+-- Signing in
+
+--| Whether a header can carry this text as a token, just as it is: it isn't
+--| empty, and every character is a printed ASCII one. So a token with a
+--| line end after it, as a file or an environment variable often leaves
+--| one, can't be sent.
+def Http.Header.carries (token: Text): Bool := token != "" ∧ token.all (char => 33 ≤ char.toNat ∧ char.toNat ≤ 126)
+
+--| The request with this token and no other: `authorization: Bearer TOKEN`
+--| in place of any `authorization` header it had
+--| ([`Http.Request.withBearerCarries`]). `None` if a header can't carry
+--| the token ([`Http.Header.carries`]). The request still prints with the
+--| token as `***`. For a call, [`Http.Client.signedIn`] does this.
+def Http.Request.withBearer (request: Http.Request) (token: Std.Secret): Option Http.Request :=
+  if Http.Header.carries token.reveal then
+    (Http.Header.parse "authorization" ("Bearer " ++ token.reveal)).map (header =>
+      { request | headers = { entries = [header, ..request.headers.entries.filter (.name != "authorization")] } })
+  else None
+
+--| The request with this key in a header of its own, `x-api-key: KEY`, in
+--| place of any header it had of that name. `None` if a header can't carry
+--| the key ([`Http.Header.carries`]) or have the name. The request prints
+--| with the key as `***`, whatever the header is called. For a call,
+--| [`Http.Client.signedIn`] does this.
+def Http.Request.withKey (request: Http.Request) (header: Text) (key: Std.Secret): Option Http.Request :=
+  if Http.Header.carries key.reveal then
+    (Http.Header.parse header key.reveal).map (parsed =>
+      let others := request.headers.entries.filter (.name != parsed.name)
+      { request | headers = { entries = [{ parsed | secret = True }, ..others] } })
+  else None
+
+--| Sends the call with the token on it, as [`Http.Client.signedIn`] says, or
+--| says that it can't: a token that no header can carry is `NotSent`, never
+--| a call without it.
+def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret) (header: Text := "authorization"):
+    {Http.Client} Result Http.Response Http.Unanswered :=
+  let signed :=
+    if header.toAsciiLower == "authorization" then call.request.withBearer token else call.request.withKey header token
+  match signed with
+    | Some request => Http.Client.send { call | request }
+    | None => Err (Http.Unanswered.NotSent "the token can't be sent: it is empty, or has a character no token has")
+
+--| Runs `prog` with the token on every call it makes to `to`, so that none
+--| of them can forget it: `Client.signedIn tracker token (() => …)`. The
+--| token goes to that origin only, its path in front included; a call to
+--| any other is passed on as it is. Two APIs are two of these, one inside
+--| the other.
+--|
+--| The token is sent as `authorization: Bearer TOKEN`. For an API that takes
+--| a key in a header of its own, name the header, and the key is sent there
+--| just as it is: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
+--| Either prints as `***`.
+--|
+--| When the other side answers 401, `renew` is asked for a new token, and
+--| the call is sent once more with it. That token is then used for the calls
+--| after it. With no new token (`None`, which is what `renew` says unless it
+--| is given) the 401 is the answer. `renew` runs outside, so a call that it
+--| makes doesn't carry the old token. The second sending has the call's
+--| time limit again.
+--|
+--| Nothing here refuses to send a token over `http`, which anybody on the
+--| way can read: give it an `https` origin.
+def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret)
+    (renew: () → {Http.Client | e} Option Std.Secret := () => None) (header: Text := "authorization")
+    [auto named: Http.Client.nameFault header = None] (prog: () → {Http.Client | e} a):
+    {Http.Client | e} a :=
+  let go: Std.Secret → {Http.Client | e} a :=
+    handle prog() with
+      | return result => _ => result
+      | Http.Client.send call, resume => held =>
+        if call.to != to then resume (Http.Client.send call) held
+        else
+          let first := Http.Client.sendSigned call held (header := header)
+          let expired := match first with
+            | Ok response => response.status == Http.Status.unauthorized
+            | Err _ => False
+          match if expired then renew() else None with
+            -- A new token that can't be sent isn't kept, so the next call asks again.
+            | Some fresh =>
+              resume
+                (Http.Client.sendSigned call fresh (header := header))
+                (if Http.Header.carries fresh.reveal then fresh else held)
+            | None => resume first held
+  go token
+
+-- Pages
+
+--| A list read in pages that wasn't read to its end, and the items of the
+--| pages that were read, in order. `Broken` is a page that couldn't be had;
+--| `TooMany` is as many pages as were allowed, with another after them.
+type Http.Unfinished (a: Type) =
+  | Broken (items: List a) (problem: Http.Problem)
+  | TooMany (items: List a)
+
+--| What went wrong in one line, for a log or a person, with how many items
+--| were read and none of them.
+def Http.Unfinished.describe: (unfinished: Http.Unfinished a) → Text
+  | Broken items problem => "${problem.describe} (after ${items.length} items)"
+  | TooMany items => "more pages than are allowed (after ${items.length} items)"
+
+--| [`Http.Client.pages`] from `cursor` on, after the pages whose items are
+--| `got`, newest first.
+def Http.Client.pagesFrom (items: page → List a) (next: page → Option cursor)
+    (ask: Option cursor → {e} Result page Http.Problem) (got: List (List a)) (cursor: Option cursor):
+    (most: Nat) → {e} Result (List a) (Http.Unfinished a)
+  | 0 => Err (TooMany got.reverse.concat)
+  | Succ most =>
+    match ask cursor with
+      | Err problem => Err (Broken got.reverse.concat problem)
+      | Ok page =>
+        match next page with
+          | None => Ok [items page, ..got].reverse.concat
+          | Some after => Http.Client.pagesFrom items next ask [items page, ..got] (Some after) most
+
+--| The items of a list that an API gives a page at a time, each page saying
+--| where the next one starts. `ask` gets a page, the first for `None`;
+--| `items` and `next` read it. It asks for each page once, in order, stops at
+--| the first with no next, and never asks for more than `most`:
+--|
+--|     Client.pages (most := 20)
+--|       (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage)
+--|       (.items)
+--|       (.next)
+--|
+--| For an API that says where the next page is in a header,
+--| [`Http.Client.linkedPages`].
+def Http.Client.pages (most: Nat) (ask: Option cursor → {e} Result page Http.Problem)
+    (items: page → List a) (next: page → Option cursor):
+    {e} Result (List a) (Http.Unfinished a) :=
+  Http.Client.pagesFrom items next ask [] None most
+
+--| One link of a `link` header (RFC 8288 §3): the address between `<` and
+--| `>`, as it was written, and its parameters in order, names in lower
+--| case. (An [`Http.Link`] is an address of our own.)
+type Http.WebLink = { target: Text, params: List (Text, Text) }
+
+--| A quoted text (RFC 9110 §5.6.4), after its first `"`.
+def Http.WebLink.quoted(): {Parse Char} Text :=
+  let chars := Parse.many (() =>
+    match Parse.optional (() => Parse.char '\\') with
+      | Some _ => Parse.satisfy "a character" (_ => True)
+      | None => Parse.satisfy "a character of the quoted text" (char => char ≠ '"' ∧ char ≠ '\\'))
+  Parse.char '"'
+  Text.fromList chars
+
+--| Spaces and tabs, perhaps none.
+def Http.WebLink.blanks(): {Parse Char} () :=
+  let _ := Parse.takeWhile (char => char == ' ' ∨ char == '\t')
+  ()
+
+--| A name or value that isn't quoted: one or more of a header name's
+--| characters, in any case.
+def Http.WebLink.token(): {Parse Char} Text :=
+  let token := Parse.takeWhile (char => char.isAsciiAlphanumeric ∨ Http.Header.tokenChar char.toNat)
+  if token == "" then Parse.expected "a name"
+  token
+
+--| One link: `<address>` and then `; name=value` any number of times.
+def Http.WebLink.one(): {Parse Char} Http.WebLink :=
+  Parse.char '<'
+  let target := Parse.takeWhile (char => char ≠ '>' ∧ char ≠ '<' ∧ char ≠ '"' ∧ char ≠ ' ')
+  Parse.char '>'
+  let params := Parse.many (() =>
+    Http.WebLink.blanks()
+    Parse.char ';'
+    Http.WebLink.blanks()
+    let name := Http.WebLink.token()
+    Http.WebLink.blanks()
+    let value := match Parse.optional (() => Parse.char '=') with
+      | None => ""
+      | Some _ =>
+        Http.WebLink.blanks()
+        match Parse.optional (() => Parse.char '"') with
+          | Some _ => Http.WebLink.quoted()
+          | None => Http.WebLink.token()
+    (name.toAsciiLower, value))
+  { target, params }
+
+--| The links of a `link` header's value, in order, or why it isn't one. The
+--| whole value must read: `<https://api.example.com/issues?page=2>; rel="next", <…>; rel="last"`.
+def Http.WebLink.read (value: Text): Result (List Http.WebLink) Text := Fail.toResult (() =>
+  Parse.line value (() =>
+    Http.WebLink.blanks()
+    let links := Parse.sepBy1 Http.WebLink.one (() =>
+      Http.WebLink.blanks()
+      Parse.char ','
+      Http.WebLink.blanks())
+    Http.WebLink.blanks()
+    links.toList))
+
+--| Whether the link is for the relation, which is one of the words of its
+--| first `rel`, in any case (RFC 8288 §3.3). A link with an `anchor` is about
+--| another address than the one asked for, so it is for none.
+def Http.WebLink.isFor (link: Http.WebLink) (relation: Text): Bool :=
+  let words := ((link.params.lookup "rel").getOr "").toAsciiLower.split ' '
+  relation ∈ words.toList ∧ (link.params.lookup "anchor").isNone
+
+--| The address of the page after this answer, from its `link` headers: the
+--| one link with `rel="next"`. `Ok None` if there is none, and `Err` if a
+--| header doesn't read or two links disagree.
+def Http.Response.nextLink (response: Http.Response): Result (Option Text) Text :=
+  match Result.traverse (response.headers.getAll "link") Http.WebLink.read with
+    | Err why => Err "the link header: ${why}"
+    | Ok links =>
+      match (links.concat.filter (.isFor "next")).map (.target) with
+        | [] => Ok None
+        | [target, ..others] =>
+          if others.all (== target) then Ok (Some target) else Err "the link header has two next pages"
+
+--| One page of [`Http.Client.linkedPages`]: its items, and the call for the
+--| page after it, whose address goes as the other side wrote it.
+def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b]:
+    {Http.Client} Result (List b, Option Http.Call) Http.Problem :=
+  match Http.Client.sent call with
+    | Err problem => Err problem
+    | Ok response =>
+      let misread := (why: Text) => Misread { asked = call.line, status = response.status, why, start = "" }
+      match (Http.Client.reads call.line response (List b), response.nextLink) with
+        | (Err problem, _) => Err problem
+        | (_, Err why) => Err (misread why)
+        | (Ok items, Ok None) => Ok (items, None)
+        | (Ok items, Ok (Some next)) =>
+          match call.to.follow next with
+            | Some (path, query, target) => Ok (items, Some { call | request = { call.request | path, query }, target })
+            | None => Err (misread "the next page isn't an address under ${call.to}: ${Json.encodeText next}")
+
+--| The items of a list that an API gives a page at a time, each page a JSON
+--| list, with the next page's address in a `link` header marked
+--| `rel="next"` (RFC 8288), as GitHub does:
+--| `Client.linkedPages (most := 20) tracker Tracker.issues name Issue`. Each
+--| page is asked for once, with a GET, and no more than `most` of them.
+--|
+--| A header that doesn't read, or a next page that isn't under the origin
+--| ([`Http.Origin.follow`]), ends it with a `Misread`: no other machine is
+--| ever asked. `within`, `mostBody` and `headers` are for each page
+--| ([`Http.Client.call`]).
+def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
+    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+    (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
+    {Http.Client} Result (List b) (Http.Unfinished b) :=
+  let first: Http.Call := { to, request = Http.Request.printed Get path holes, within, mostBody }
+  if path.addresses first.request.path then
+    match first.request.withHeaders headers with
+      | Ok request =>
+        let start := { first | request, target = to.slashed path request }
+        Http.Client.pages most (next => Http.Client.linkedPage (next.getOr start) b) (.fst) (.snd)
+      | Err why => Err (Broken [] (NotSent why first.line))
+  else Err (Broken [] (Unaddressed first.line))
+
+-- Pretend networks, for tests
+
+--| Runs `prog` with every call answered by `respond`, in memory:
+--| `Client.answeredBy routes.answer (() => …)`, with the other side's own
+--| routes, or a few written for the test on the paths the calls use. It is
+--| the request alone that `respond` sees: whatever origin it was for is
+--| taken for this one, and the time limit plays no part.
+def Http.Client.answeredBy (respond: Http.Request → {e} Http.Response) (prog: () → {Http.Client | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume => resume (Ok (respond call.request))
+
+--| Runs `prog` with every call failing in this way:
+--| `Client.failing (Unanswered.NotSent "connection refused") (() => …)` is
+--| the other side being down.
+def Http.Client.failing (how: Http.Unanswered) (prog: () → {Http.Client | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send _, resume => resume (Err how)
+
+-- Tests
+
+def Http.Tests.Client.api: Http.Origin := Http.Origin.of "https://api.example.com/v2"
+
+def Http.Tests.Client.item: Http.Path (Text, Option Text) :=
+  Http.Path.from "items" |> .hole (Http.Hole.text "name") |> .query (Http.Hole.text "key")
+
+def Http.Tests.Client.get (name: Text): {Http.Client} Result Nat Http.Problem :=
+  Http.Client.call Get Http.Tests.Client.api Http.Tests.Client.item (name, Some "k3y") Nat [codec := Json.digits]
+
+--| Every call the program made, in order, each answered by `respond`.
+def Http.Tests.Client.watched (respond: Http.Request → Http.Response) (prog: () → {Http.Client} a):
+    (List Http.Call, a) :=
+  Emit.toList (() =>
+    handle prog() with
+      | return result => result
+      | Http.Client.send call, resume =>
+        Emit.emit call
+        resume (Ok (respond call.request)))
+
+test "Http.Origin: what is read, and that it is written back" :=
+  ["https://api.example.com", "http://localhost:8080", "https://API.example.com:443/v2/", "http://[::1]:81/a/b%20c",
+    "HTTP://a:80"].map
+    (address => (Http.Origin.parse address).map (.text))
+    == [
+      Some "https://api.example.com",
+      Some "http://localhost:8080",
+      Some "https://api.example.com/v2",
+      Some "http://[::1]:81/a/b%20c",
+      Some "http://a"
+    ]
+
+test "Http.Origin: what isn't one" :=
+  ["", "api.example.com", "ftp://a", "https://", "https:///v2", "https://ada:pw@a", "https://a:0", "https://a:65536",
+    "https://a:080", "https://a:", "https://a b", "https://a\r\nx: y", "https://a?x=1", "https://a/v2?",
+    "https://a/v2#x", "https://a//b", "https://a/../b", "https://[::1]x"].filter
+    (address => (Http.Origin.parse address).isSome)
+    == []
+
+test "Http.Origin.fromEnv: names the variable and not what it held" :=
+  let read := (held: Text) =>
+    Fail.toResult (() => Env.fixed [("API", held)] (() => Http.Origin.fromEnv "API")) |> .map (.text)
+  read "https://a/v2" == Ok "https://a/v2"
+    ∧ read "https://ada:pw@a" == Err "API: expected an address such as https://api.example.com/v2"
+
+test "Http.Origin.follow: only what is under the origin" :=
+  ["https://api.example.com/v2/items?page=2", "/v2/items", "https://api.example.com:443/v2",
+    "https://api.example.com/v3/items", "http://api.example.com/v2/items", "https://evil.example/v2/items",
+    "https://api.example.com.evil.example/v2", "https://api.example.com@evil.example/v2", "//evil.example/v2",
+    "/v2/../v3", "?page=2", "/v2/items#x"].map
+    (address => (Http.Tests.Client.api.follow address).map ((path, query, _) => (path, query)))
+    == [
+      Some (["items"], [("page", "2")]),
+      Some (["items"], []),
+      Some ([], []),
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None
+    ]
+
+test "Http.Origin.follow: the address is kept as it was written, and refused with a line end or past its length" :=
+  let kept := (address: Text) => (Http.Tests.Client.api.follow address).map ((_, _, target) => target)
+  let long := (count: Nat) => "/v2/${"a".repeat (count - 4)}"
+  [
+    kept "https://api.example.com/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F",
+    kept "/v2/items?a=é",
+    kept "/v2/items?a=b%0Ac",
+    kept "/v2/items?a=b\nc"
+  ]
+    == [Some (Some "/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F"), Some None, None, None]
+    ∧ [long 8192, long 8193].map (address => (kept address).isSome) == [True, False]
+
+test "Http.Call.written: only a spelling of the request's own address" :=
+  let call: Http.Call := { to = Http.Tests.Client.api, request = Http.Test.get "/items/?q=a%2Bb" }
+  ["/v2/items/?q=a+b", "/v2/items/?q=a%2Bb", "/v2/items/?q=a%2bb", "/v2/items?q=a+b", "/v3/items/?q=a+b",
+    "/v2/items/?q=a+b HTTP/1.1\r\nx: y", "/v2/items/?q=a+b#c"].map
+    (target => ({ call | target = Some target }.written).isSome)
+    == [True, True, True, False, False, False, False]
+
+test "Http.Call: printed, it has no query's value, header or body, and its method makes no second line" :=
+  let request := (Http.Test.postText "/items?key=s3cret" "s3cret").withHeader "x-note" "s3cret"
+  let call: Http.Call :=
+    { to = Http.Tests.Client.api, request = { request | method = Http.Method.Other "GET\n200 forged" } }
+  "${call}" == "GET%0A200%20forged https://api.example.com/v2/items?key=***"
+
+test "Http.Request.withHeaders: one content-type, in place of the body's own" :=
+  let request := Http.Request.printed Post Http.Tests.Client.note "a"
+  (request.withHeaders [("content-type", "application/vnd.x+json")]).map (.headers.getAll "content-type")
+    == Ok ["application/vnd.x+json"]
+
+test "Http.Call.onWire: the origin's path in front, and its host whatever the request said" :=
+  let request := (Http.Test.get "/items/a?key=1").withHeader "host" "other" |> .withHeader "accept" "*/*"
+  let to := Http.Origin.of "http://localhost:8080/v2"
+  ({ to, request }: Http.Call).onWire.toBytes.toText
+    == Some "GET /v2/items/a?key=1 HTTP/1.1\r\nhost: localhost:8080\r\nuser-agent: stitchwort\r\naccept: */*\r\n\r\n"
+
+test "Http.Client.call: each way it can go, in words that hold no query's value and nothing of a body" :=
+  let answered := (respond: Http.Request → Http.Response) =>
+    "${Http.Client.answeredBy respond (() => Http.Tests.Client.get "a b")}"
+  let failing := (how: Http.Unanswered) => "${Http.Client.failing how (() => Http.Tests.Client.get "a b")}"
+  [
+    answered (_ => Http.Response.ofText Http.Status.ok "application/json" "7"),
+    answered (_ => Http.Response.ofText Http.Status.ok "application/json" "\"s3cret\""),
+    answered (_ => Http.Response.ofText Http.Status.notFound "text/plain" "s3cret"),
+    failing (Http.Unanswered.NotSent "connection refused"),
+    failing (Http.Unanswered.NoAnswer "nothing in 5 s"),
+    "${Http.Client.answeredBy (_ => Http.noContent) (() => Http.Tests.Client.get "..")}"
+  ]
+    == ["Ok 7",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: 200, and the answer doesn't read: expected a whole number, found \"***\")",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: refused, 404)",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: not sent: connection refused)",
+      "Err (GET https://api.example.com/v2/items/a%20b?key=***: no answer: nothing in 5 s)",
+      "Err (GET https://api.example.com/v2/items/..?key=***: not sent: that is no address)"]
+
+test "Http.Misread: keeps the reader's message and a bounded start of the body" :=
+  let page := "<html>" ++ Text.join (List.replicate 500 "é") ' '
+  match Http.Client.answeredBy (_ => Http.okText "text/html" page) (() => Http.Tests.Client.get "a") with
+    | Err (Misread misread) =>
+      misread.why == "line 1, column 1: expected a value, found '<'"
+        ∧ misread.start == page.take 200
+        ∧ misread.inFull.contains "it starts \"<html>é"
+        ∧ ¬misread.describe.contains "html"
+    | _ => False
+
+test "Http.Misread.describe: a quote inside a quoted text, and one that doesn't end, are masked whole" :=
+  ["found \"a\\\"s3cret\", then", "found \"s3cret", "no case \"a\": expected \"b\""].map (why =>
+    Text.fromList (Http.Misread.maskOnto [] False why.toList))
+    == ["found \"***\", then", "found \"***", "no case \"***\": expected \"***\""]
+
+test "Http.Misread.masked: no value of the body's, quoted or not, and what the reader wanted stays" :=
+  ["stars: expected text, found 1250", "found: expected a whole number, found -12.5e3",
+        "items[2].on: expected text, found true", "expected an object, found [1250,\"s3cret\"]",
+        "expected an object, found {\"a\":1, found 2", "owner: expected an object, found null",
+        "line 3, column 14: expected ',' or ']', found 's'", "line 1, column 1: expected a value, found the end",
+        "address2: 9007199254740993 is over 9007199254740991", "temperature: -5 is outside",
+        "the key \"07\" isn't a whole number"].map Http.Misread.masked
+    == ["stars: expected text, found ***", "found: expected a whole number, found ***",
+      "items[2].on: expected text, found ***", "expected an object, found ***", "expected an object, found ***",
+      "owner: expected an object, found null", "line 3, column 14: expected ',' or ']', found ***",
+      "line 1, column 1: expected a value, found the end", "address2: *** is over ***", "temperature: *** is outside",
+      "the key \"***\" isn't a whole number"]
+
+test "Http.Client.call: a number where a text was wanted isn't in the words for a log" :=
+  let read := () => Http.Client.call Get Http.Tests.Client.api (Http.Path.from "pin").path () Text
+  match Http.Client.answeredBy (_ => Http.okText "application/json" "1250") read with
+    | Err problem => ¬problem.describe.contains "1250" ∧ problem.describe.contains "expected text"
+    | Ok _ => False
+
+test "Http.Client.call: the time limit is always there, and is the one given" :=
+  let limits := (prog: () → {Http.Client} Result Nat Http.Problem) =>
+    (Http.Tests.Client.watched (_ => Http.noContent) prog).fst.map (.within.toMillis)
+  let slow := () =>
+    Http.Client.call Get Http.Tests.Client.api Http.Tests.Client.item
+      ("a", None)
+      Nat
+      [codec := Json.digits]
+      (within := Duration.ofSeconds 30)
+  limits (() => Http.Tests.Client.get "a") ++ limits slow == [5000, 30000]
+
+test "Http.Client.callWhole: an answer with no body" :=
+  Http.Client.answeredBy (_ => Http.noContent) (() =>
+    Http.Client.callWhole Http.Method.Delete Http.Tests.Client.api Http.Tests.Client.item ("a", None))
+    |> .toOption
+    |> .map (.status)
+    == Some Http.Status.noContent
+
+test "Http.Client.callOrFail: the answer, or a Fail with the problem's words" :=
+  let ask := () =>
+    Http.Client.callOrFail Get Http.Tests.Client.api Http.Tests.Client.item ("a", None) Nat [codec := Json.digits]
+  Fail.toResult (() => Http.Client.answeredBy (_ => Http.okText "application/json" "7") ask) == Ok 7
+    ∧ Fail.toResult (() => Http.Client.answeredBy (_ => Http.noContent) ask)
+      == Err
+          "GET https://api.example.com/v2/items/a: 204, and the answer doesn't read: line 1, column 1: expected a value, found the end"
+
+test "Http.Problem.code, refusedAs and refusedWith: our own services' code, and another's body as its type" :=
+  let problemOf := (response: Http.Response) =>
+    match Http.Client.answeredBy (_ => response) (() => Http.Tests.Client.get "a") with
+      | Ok _ => None
+      | Err problem => Some problem
+  let ours := problemOf (Http.answer (_ => Http.refuse Http.Status.notFound "no_such_item" "no") (Http.Test.get "/"))
+  let theirs := problemOf (Http.respond Http.Status.unprocessable ["name"])
+  let read := (problem: Option Http.Problem) (status: Http.Status) =>
+    problem.flatMap (.refusedWith status (List Text) |> .toOption)
+  (ours.flatMap (.code), theirs.flatMap (.code)) == (Some "no_such_item", None)
+    ∧ read theirs Http.Status.unprocessable == Some ["name"]
+    ∧ read theirs Http.Status.notFound == None
+    ∧ read ours Http.Status.notFound == None
+    ∧ theirs.flatMap (.refusedAs (List Text) |> .toOption) == Some ["name"]
+
+--| What each call carried and where it went, under a sign-in whose first
+--| token is `old` and whose API takes only `good`.
+def Http.Tests.Client.signed (good: Text) (renew: () → {Http.Client} Option Std.Secret) (prog: () → {Http.Client} a):
+    (List (Text, Option Text), a) :=
+  let respond := (request: Http.Request) =>
+    if request.path == ["open"] ∨ request.bearer == Some good then Http.okText "application/json" "7"
+    else Http.Response.empty Http.Status.unauthorized
+  let (calls, result) := Http.Tests.Client.watched respond (() =>
+    Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "old") (renew := renew) prog)
+  (calls.map (call => ("${call.to}/${Text.join call.request.path '/'}", call.request.bearer)), result)
+
+test "Http.Client.signedIn: a 401 has the token renewed and the call sent once more, and later calls use the new one" :=
+  let twice := () => ((Http.Tests.Client.get "a").isOk, (Http.Tests.Client.get "b").isOk)
+  Http.Tests.Client.signed "new" (() => Some (Std.Secret.of "new")) twice
+    == (
+      [
+        ("https://api.example.com/v2/items/a", Some "old"),
+        ("https://api.example.com/v2/items/a", Some "new"),
+        ("https://api.example.com/v2/items/b", Some "new")
+      ],
+      (True, True)
+    )
+
+test "Http.Client.signedIn: a renewal's own call has no token, and a token refused again is the answer" :=
+  let renew := () =>
+    let _ := Http.Client.callWhole Post (Http.Origin.of "https://login.example.com") (Http.Path.from "open").path ()
+    Some (Std.Secret.of "newer")
+  let (calls, answer) := Http.Tests.Client.signed "none" renew (() => Http.Tests.Client.get "a")
+  (calls, "${answer}")
+    == (
+      [
+        ("https://api.example.com/v2/items/a", Some "old"),
+        ("https://login.example.com/open", None),
+        ("https://api.example.com/v2/items/a", Some "newer")
+      ],
+      "Err (GET https://api.example.com/v2/items/a?key=***: refused, 401)"
+    )
+
+test "Http.Client.signedIn: with no new token the 401 is the answer, after one call" :=
+  let (calls, answer) := Http.Tests.Client.signed "new" (() => None) (() => Http.Tests.Client.get "a")
+  (calls.length, answer.isErr) == (1, True)
+
+test "Http.Client.signedIn: the token goes to no other origin, scheme, port or path in front" :=
+  let elsewhere := () =>
+    ["https://other.example/v2", "http://api.example.com/v2", "https://api.example.com:444/v2",
+      "https://api.example.com"].forEach
+      (address =>
+        match Http.Origin.parse address with
+          | Some to =>
+            let _ := Http.Client.callWhole Get to (Http.Path.from "open").path ()
+            ()
+          | None => ())
+  (Http.Tests.Client.signed "old" (() => None) elsewhere).fst.map (.snd) == [None, None, None, None]
+
+test "Http.Client.signedIn: a token no header can carry is a failure, and nothing is sent" :=
+  ["", "abc\n", "a b", "abc\r\nx-role: admin", "é"].all (token =>
+    let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+      Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of token) (() => Http.Tests.Client.get "a"))
+    calls.isEmpty
+      ∧ (match answer with
+        | Err (NotSent why _) => token == "" ∨ ¬why.contains token
+        | _ => False))
+
+test "Http.Client.signedIn: a renewed token that can't be sent is a failure, and the next call renews again" :=
+  let twice := () =>
+    ("${Http.Tests.Client.get "a"}".contains "not sent", "${Http.Tests.Client.get "b"}".contains "not sent")
+  let (calls, answers) := Http.Tests.Client.signed "new" (() => Some (Std.Secret.of "new\n")) twice
+  (calls.map (.snd), answers) == ([Some "old", Some "old"], (True, True))
+
+test "Http.Request.withBearer: in place of the header there was, and printed as ***" :=
+  let request := (Http.Test.get "/").withHeader "authorization" "Basic YTpi" |> .withHeader "x-a" "1"
+  (request.withBearer (Std.Secret.of "abc")).map (signed =>
+    (signed.headers.getAll "authorization", "${signed.headers}"))
+    == Some (["Bearer abc"], "{ entries = [authorization: ***, x-a: 1] }")
+
+--| The headers of each call made, as they are, secrets too.
+def Http.Tests.Client.carried (prog: () → {Http.Client} a): List (List (Text, Text)) :=
+  let (calls, _) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") prog
+  calls.map (.request.headers.entries.map (header => (header.name, header.value)))
+
+def Http.Tests.Client.note: Http.Path Text := Http.Path.from "notes" |> .body Text
+
+test "Http.Client.call: its headers, in any case, in place of what the path gives" :=
+  let key := "k-1"
+  Http.Tests.Client.carried (() =>
+    let _ :=
+      Http.Client.call Post Http.Tests.Client.api Http.Tests.Client.note "a" Text
+        (headers := [("Idempotency-Key", key), ("content-type", "application/merge-patch+json")])
+    ())
+    == [[("idempotency-key", "k-1"), ("content-type", "application/merge-patch+json")]]
+
+test "Http.Client.call: a header's value with a line end is a failure without it in the words, and nothing is sent" :=
+  ["a\r\nx-role: admin", "a\n", "\u{0}"].all (tag =>
+    let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "\"b\"") (() =>
+      Http.Client.call Get Http.Tests.Client.api
+        (Http.Path.from "notes").path
+        ()
+        Text
+        (headers := [("if-none-match", tag)]))
+    calls.isEmpty
+      ∧ (match answer with
+        | Err (NotSent why _) =>
+          why == "the header if-none-match can't be sent: its value has a control character, such as a line end"
+        | _ => False))
+
+test "Http.Client.headerFaults: what the client writes itself, a secret's header, and what is no name" :=
+  Http.Client.headerFaults ["accept", "X-Api-Version", "content-type", "user-agent", "if-none-match"] == []
+    ∧ ["Host", "content-length", "Transfer-Encoding", "transfer_encoding", "connection", "accept-encoding",
+      "Authorization", "cookie", "x-api-key", "", "a b", "a:", "a\r\nb"].all
+      (name => (Http.Client.headerFaults [name]).length == 1)
+
+--| A call to this origin with these headers of its own.
+def Http.Tests.Client.sending (to: Http.Origin) (headers: List (Text, Text)): {Http.Client} () :=
+  let _ := (Http.Test.get "/").withHeaders headers |> .map (request => Http.Client.send { to, request })
+  ()
+
+test "Http.Client.withHeaders: on every call to its origin, but for what the call or an inner one says, and to no other" :=
+  Http.Tests.Client.carried (() =>
+    Http.Client.withHeaders Http.Tests.Client.api [("accept", "a/b"), ("x-version", "1")] (() =>
+      Http.Tests.Client.sending Http.Tests.Client.api []
+      Http.Tests.Client.sending Http.Tests.Client.api [("x-version", "2")]
+      Http.Tests.Client.sending (Http.Origin.of "https://other.example") []
+      Http.Client.withHeaders Http.Tests.Client.api [("X-Version", "3")] (() =>
+        Http.Tests.Client.sending Http.Tests.Client.api [])))
+    == [
+      [("accept", "a/b"), ("x-version", "1")],
+      [("x-version", "2"), ("accept", "a/b")],
+      [],
+      [("x-version", "3"), ("accept", "a/b")]
+    ]
+
+test "Http.Client.withHeaders: a value that can't be sent is a failure, and nothing is sent" :=
+  let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+    Http.Client.withHeaders Http.Tests.Client.api [("x-version", "s3cret\n")] (() => Http.Tests.Client.get "a"))
+  (calls.length, "${answer}")
+    == (
+      0,
+      "Err (GET https://api.example.com/v2/items/a?key=***: not sent: the header x-version can't be sent: its value has a control character, such as a line end)"
+    )
+
+test "Http.Client.signedIn: a key in a header of its own, printed as ***, renewed, and sent to no other origin" :=
+  let respond := (request: Http.Request) =>
+    if request.headers.get "x-acme" == Some "new" then Http.okText "application/json" "7"
+    else Http.Response.empty Http.Status.unauthorized
+  let (calls, answer) := Http.Tests.Client.watched respond (() =>
+    Http.Client.signedIn Http.Tests.Client.api
+      (Std.Secret.of "old")
+      (renew := () => Some (Std.Secret.of "new"))
+      (header := "X-Acme")
+      (() =>
+        let _ := Http.Client.callWhole Get (Http.Origin.of "https://other.example") (Http.Path.from "open").path ()
+        Http.Tests.Client.get "a"))
+  (calls.map (.request.headers.get "x-acme"), answer.toOption) == ([None, Some "old", Some "new"], Some 7)
+    ∧ calls.all (call => ¬"${call}".contains "old" ∧ ¬"${call}".contains "new")
+
+test "Http.Client.signedIn: a key no header can carry is a failure, and nothing is sent" :=
+  let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+    Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "k3y\n") (header := "x-api-key") (() =>
+      Http.Tests.Client.get "a"))
+  calls.isEmpty ∧ "${answer}".contains "not sent" ∧ ¬"${answer}".contains "k3y"
+
+--| An API of three pages, linked, whose second page's next is `third`.
+def Http.Tests.Client.linked (third: Text) (request: Http.Request): Http.Response :=
+  let linked := (response: Http.Response) (value: Text) =>
+    { response | headers = { entries = response.headers.entries ++ (Http.Header.parse "link" value).toList } }
+  match (request.path, request.query) with
+    | (["items"], []) => linked (Http.ok ["a", "b"]) "<https://api.example.com/v2/items?page=2>; rel=\"next\""
+    | (["items"], [("page", "2")]) => linked (Http.ok ["c"]) "</v2/items>; rel=\"first\", <${third}>; rel=\"next\""
+    | (["items"], [("page", "3")]) => Http.ok ["d"]
+    | _ => Http.Response.empty Http.Status.notFound
+
+test "Http.Client: the limit on an answer's body is always there, and is the one given, on every page" :=
+  let limits := (prog: () → {Http.Client} ()) =>
+    (Http.Tests.Client.watched (Http.Tests.Client.linked "/v2/items?page=3") prog).fst.map (call =>
+      (call.mostBody, call.request.headers.get "x-a"))
+  let items := (Http.Path.from "items").path
+  limits (() =>
+    let _ := Http.Client.call Get Http.Tests.Client.api items () (List Text)
+    let _ := Http.Client.call Get Http.Tests.Client.api items () (List Text) (mostBody := 9)
+    let _ :=
+      Http.Client.linkedPages
+        (most := 5)
+        Http.Tests.Client.api
+        items
+        ()
+        Text
+        (mostBody := 8)
+        (headers := [("x-a", "1")])
+    ())
+    == [(1048576, None), (9, None), (8, Some "1"), (8, Some "1"), (8, Some "1")]
+
+test "Http.Client.pages: stops at the last page, at the limit, and at a page that fails, keeping what was read" :=
+  let ask := (cursor: Option Nat) =>
+    let page := cursor.getOr 1
+    Emit.emit page
+    if page == 4 then Err (NotSent "down" "GET x") else Ok page
+  let read := (most last: Nat) =>
+    let (asked, result) := Emit.toList (() =>
+      Http.Client.pages most ask (page => [page * 10, page * 10 + 1]) (page =>
+        if page < last then Some (page + 1) else None))
+    match result with
+      | Ok items => (asked, items, "")
+      | Err unfinished => (asked, unfinished.items, unfinished.describe)
+  [read 5 2, read 2 2, read 1 2, read 0 2, read 9 9]
+    == [
+      ([1, 2], [10, 11, 20, 21], ""),
+      ([1, 2], [10, 11, 20, 21], ""),
+      ([1], [10, 11], "more pages than are allowed (after 2 items)"),
+      ([], [], "more pages than are allowed (after 0 items)"),
+      ([1, 2, 3, 4], [10, 11, 20, 21, 30, 31], "GET x: not sent: down (after 6 items)")
+    ]
+
+test "Http.WebLink.read: links, their parameters, and what isn't one" :=
+  Http.WebLink.read "<https://a/x?page=2,3>; rel=\"next\", </y> ;REL = last; title=\"a, \\\"b\\\"; c\""
+    == Ok [
+      { target = "https://a/x?page=2,3", params = [("rel", "next")] },
+      { target = "/y", params = [("rel", "last"), ("title", "a, \"b\"; c")] }
+    ]
+    ∧ ["", "https://a; rel=next", "<https://a; rel=next", "<a>; rel=\"next", "<a>; rel=", "<a>; =next", "<a> rel=next",
+      "<a>; rel=next junk", "<a>,", "<a b>; rel=next"].all
+      (value => (Http.WebLink.read value).isErr)
+
+test "Http.Response.nextLink: one of the relations in any case, no anchor, and no two that disagree" :=
+  let next := (values: List Text) =>
+    let entries := values.filterMap (value => Http.Header.parse "link" value)
+    ({ Http.noContent | headers = { entries } }: Http.Response).nextLink |> .mapError (_ => ())
+  [
+    next [],
+    next ["<a>; rel=prev", "<b>; rel=\"last NEXT\""],
+    next ["<a>; rel=next; anchor=\"/x\""],
+    next ["<a>; rel=prev; rel=next"],
+    next ["<a>; rel=next, <a>; rel=next"],
+    next ["<a>; rel=next, <b>; rel=next"],
+    next ["nonsense"]
+  ]
+    == [Ok None, Ok (Some "b"), Ok None, Ok None, Ok (Some "a"), Err (), Err ()]
+
+test "Http.Client.linkedPages: every page in order, and never one outside the origin" :=
+  let read := (third: Text) =>
+    let (calls, result) := Http.Tests.Client.watched (Http.Tests.Client.linked third) (() =>
+      Http.Client.linkedPages (most := 5) Http.Tests.Client.api (Http.Path.from "items").path () Text)
+    match result with
+      | Ok items => (calls.length, items, "")
+      | Err unfinished => (calls.length, unfinished.items, unfinished.describe)
+  [read "/v2/items?page=3", read "https://evil.example/v2/items?page=3"]
+    == [
+      (3, ["a", "b", "c", "d"], ""),
+      (
+        2,
+        ["a", "b"],
+        "GET https://api.example.com/v2/items?page=***: 200, and the answer doesn't read: the next page isn't an address under https://api.example.com/v2: \"***\" (after 2 items)"
+      )
+    ]

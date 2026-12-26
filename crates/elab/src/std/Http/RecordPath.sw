@@ -57,7 +57,8 @@ type Http.RecordPath (row: Type) (f: Type) = {
   refusesBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: read request segments
     = Refused error) => error.status = Http.Status.badRequest,
   print: row → Http.Request → Http.Request,
-  again: row → f
+  again: row → f,
+  hides: List Text := []
 }
 
 --| That a record made again from its own fields is the record: each hole's
@@ -102,11 +103,14 @@ def Http.RecordPath.with (record: Http.RecordPath row (a → f)) (of: FieldOf ro
       record.refusesBadly
       path.refusesBadly,
     print = r request => path.print (of.get r) (record.print r request),
+    hides = record.hides ++ path.hides,
     again = r => record.again r (of.get r)
   }
 
 --| One more fixed segment: `|> .at "teams"`.
-def Http.RecordPath.at (record: Http.RecordPath row f) (segment: Text): Http.RecordPath row f :=
+def Http.RecordPath.at (record: Http.RecordPath row f) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]:
+    Http.RecordPath row f :=
   let fixed := (Http.Path.from segment).path
   { record |
     shape = record.shape ++ fixed.shape,
@@ -158,7 +162,8 @@ def Http.RecordPath.path (record: Http.RecordPath row row)
     bodyKind = record.bodyKind,
     read = record.read,
     refusesBadly = record.refusesBadly,
-    print = record.print
+    print = record.print,
+    hides = record.hides
   }
 
 type Http.Tests.Page = {
