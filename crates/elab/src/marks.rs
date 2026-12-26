@@ -88,6 +88,9 @@ pub struct Mark {
     pub interface: &'static str,
     /// On a field or a constructor: the name the format writes.
     pub rename: &'static str,
+    /// On a type: the style its names are written in ([`Style`]), but for
+    /// those that `rename` gives.
+    pub names: &'static str,
     /// On a union: the key that says which constructor a value is.
     pub tag: &'static str,
     /// The tag key without that attribute.
@@ -141,11 +144,106 @@ pub struct KeyForm {
     pub via: &'static str,
 }
 
+/// How a type's names are written, for a whole type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    Snake,
+    Camel,
+    Pascal,
+    ScreamingSnake,
+    Kebab,
+}
+
+impl Style {
+    /// Each style by its name, which is written in it.
+    pub const ALL: [(&'static str, Style); 5] = [
+        ("snake_case", Style::Snake),
+        ("camelCase", Style::Camel),
+        ("PascalCase", Style::Pascal),
+        ("SCREAMING_SNAKE_CASE", Style::ScreamingSnake),
+        ("kebab-case", Style::Kebab),
+    ];
+
+    fn named(name: &str) -> Option<Style> {
+        (Self::ALL.iter()).find_map(|(own, style)| (*own == name).then_some(*style))
+    }
+
+    /// The styles' names, for a message.
+    fn listed() -> String {
+        let [init @ .., last] = Self::ALL.map(|(name, _)| format!("\"{name}\""));
+        format!("{} and {last}", init.join(", "))
+    }
+
+    /// `name`, as a program declares it, in this style.
+    pub fn write(self, name: &str) -> String {
+        let words = words_of(name);
+        let capital = |word: &String| capitalised(&word.to_lowercase());
+        match self {
+            Style::Snake => words.join("_").to_lowercase(),
+            Style::ScreamingSnake => words.join("_").to_uppercase(),
+            Style::Kebab => words.join("-").to_lowercase(),
+            Style::Pascal => words.iter().map(capital).collect(),
+            Style::Camel => (words.iter().enumerate())
+                .map(|(i, word)| {
+                    if i == 0 {
+                        word.to_lowercase()
+                    } else {
+                        capital(word)
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The style that the type called `ty` in the source `text`, by its full name
+/// or a last part of it, gives the names of its fields and constructors.
+pub fn style_of(text: &str, ty: &str) -> Option<Style> {
+    let module = stitchwort_syntax::parse_module(stitchwort_syntax::FileId::SCRATCH, text).ok()?;
+    module.decls.iter().find_map(|decl| match decl {
+        Decl::Data { name, attrs, .. }
+            if (ty.strip_suffix(&name.text))
+                .is_some_and(|before| before.is_empty() || before.ends_with('.')) =>
+        {
+            let written = all()
+                .filter(|m| !m.names.is_empty())
+                .find_map(|m| attr(attrs, m.names)?.arg.as_ref())?;
+            Style::named(&written.0)
+        }
+        _ => None,
+    })
+}
+
+/// The words of a declared name. One begins at each capital, but a run of
+/// capitals is one word, up to the capital that begins the next: `userID` is
+/// `user ID` and `HTTPServer` is `HTTP Server`. Digits stay with the word
+/// before them, and an underscore ends a word. Underscores and primes at the
+/// end, which keep a name off a keyword or another name, are in none.
+fn words_of(name: &str) -> Vec<String> {
+    let chars: Vec<char> = name.trim_end_matches(['_', '\'']).chars().collect();
+    let mut words = vec![String::new()];
+    for (i, c) in chars.iter().enumerate() {
+        if *c == '_' {
+            words.push(String::new());
+            continue;
+        }
+        let after_capital = i > 0 && chars[i - 1].is_uppercase();
+        let before_small = chars.get(i + 1).is_some_and(|next| next.is_lowercase());
+        if c.is_uppercase() && (!after_capital || before_small) {
+            words.push(String::new());
+        }
+        words.last_mut().expect("begun with one").push(*c);
+    }
+    words.retain(|word| !word.is_empty());
+    words
+}
+
 /// The marks the compiler knows without a declaration.
 pub const MARKS: &[Mark] = &[Mark {
     name: "json",
     interface: "Std.Json.Codec",
     rename: "json.name",
+    names: "json.names",
     tag: "json.tag",
     default_tag: "tag",
     read_word: "Std.Json.readWord",
@@ -221,6 +319,7 @@ pub fn declare(module: &Module) {
             name: mark.clone().leak(),
             interface: format!("Std.{}", name.text).leak(),
             rename: "",
+            names: "",
             tag: "",
             default_tag: "",
             read_word: "",
@@ -299,6 +398,7 @@ impl Mark {
         all().find(|m| {
             m.name == name
                 || m.rename == name
+                || m.names == name
                 || m.tag == name
                 || m.codecs.iter().any(|(a, ..)| *a == name)
         })
@@ -865,6 +965,8 @@ struct Gen<'a> {
     ctors: &'a [CtorDecl],
     record: bool,
     new_type: bool,
+    /// How the names without one of their own are written.
+    style: Option<Style>,
     attrs: &'a [Attribute],
     /// Where `text` starts in the file.
     base: u32,
@@ -951,6 +1053,25 @@ impl<'a> Gen<'a> {
                 ),
             );
         }
+        let mut style = None;
+        if let Some(a) = attr(attrs, mark.names)
+            && let Some((written, _)) = &a.arg
+        {
+            style = Style::named(written);
+            if style.is_none() {
+                return Err(Box::new(
+                    Diagnostic::error(
+                        "E-MARK",
+                        format!("`{}` has no style \"{written}\"", mark.names),
+                    )
+                    .with_label(a.span, "not one of the styles")
+                    .with_note(format!(
+                        "the styles are {}, each written in itself",
+                        Style::listed()
+                    )),
+                ));
+            }
+        }
         Ok(Gen {
             group,
             mark,
@@ -961,6 +1082,7 @@ impl<'a> Gen<'a> {
             ctors,
             record: *record,
             new_type: new_type.is_some(),
+            style,
             attrs,
             base: marked.base,
             fields,
@@ -1461,14 +1583,41 @@ impl<'a> Gen<'a> {
         )
     }
 
-    /// The name a field or constructor has in the format.
+    /// The name a field or constructor has in the format: the one its own
+    /// attribute gives, exactly, or else `own` in the type's style.
     fn written_name(&self, attrs: &[Attribute], own: &str) -> String {
         attr(attrs, self.mark.rename)
             .and_then(|a| a.arg.as_ref())
-            .map_or_else(|| own.to_string(), |(arg, _)| arg.clone())
+            .map_or_else(
+                || self.style.map_or_else(|| own.to_string(), |s| s.write(own)),
+                |(arg, _)| arg.clone(),
+            )
     }
 
-    fn clash(&self, what: &str, first: &Name, second: &Name, written: &str) -> Box<Diagnostic> {
+    /// Where a name of the type in the format comes from, for a message, if
+    /// it isn't as the program writes it.
+    fn styled_from(&self, attrs: &[Attribute], own: &Name, written: &str) -> Option<String> {
+        let style = attr(self.attrs, self.mark.names)?.arg.as_ref()?;
+        let named = attr(attrs, self.mark.rename).is_some();
+        (!named && own.text != written)
+            .then(|| format!("`{}` in `{} \"{}\"`", own.text, self.mark.names, style.0))
+    }
+
+    fn clash(
+        &self,
+        what: &str,
+        first: (&Name, &[Attribute]),
+        second: (&Name, &[Attribute]),
+        written: &str,
+    ) -> Box<Diagnostic> {
+        let label = |start: &str, (name, attrs): (&Name, &[Attribute])| match self
+            .styled_from(attrs, name, written)
+        {
+            Some(from) => format!("{start}\"{written}\", from {from}"),
+            None => format!("{start}\"{written}\""),
+        };
+        let (label_first, label_second) = (label("", first), label("also ", second));
+        let (first, second) = (first.0, second.0);
         Box::new(
             Diagnostic::error(
                 "E-MARK-NAME-CLASH",
@@ -1477,8 +1626,8 @@ impl<'a> Gen<'a> {
                     first.text, second.text, self.name.text, self.mark.name
                 ),
             )
-            .with_label(second.span, format!("also \"{written}\""))
-            .with_label(first.span, format!("\"{written}\""))
+            .with_label(second.span, label_second)
+            .with_label(first.span, label_first)
             .with_note(format!(
                 "a reader couldn't tell them apart: give one another name with `@[{} \"…\"]`",
                 self.mark.rename
@@ -1573,17 +1722,19 @@ impl<'a> Gen<'a> {
             .map_or_else(|| self.mark.default_tag.to_string(), |(arg, _)| arg.clone());
         // Each constructor's fields, and the names the format writes.
         let mut kinds: Vec<Vec<Kind>> = Vec::new();
-        let mut tags: Vec<(String, &Name)> = Vec::new();
+        let mut tags: Vec<(String, &CtorDecl)> = Vec::new();
         for (c, ctor) in ctors.iter().enumerate() {
             let tag = self.written_name(&ctor.attrs, &ctor.name.text);
             if union {
                 if let Some((_, first)) = tags.iter().find(|(t, _)| *t == tag) {
-                    return Err(self.clash("constructors", first, &ctor.name, &tag));
+                    let (first, second) =
+                        ((&first.name, &*first.attrs), (&ctor.name, &*ctor.attrs));
+                    return Err(self.clash("constructors", first, second, &tag));
                 }
-                tags.push((tag, &ctor.name));
+                tags.push((tag, ctor));
             }
             let mut ctor_kinds = Vec::new();
-            let mut keys: Vec<(String, &Name)> = Vec::new();
+            let mut keys: Vec<(String, &Binder)> = Vec::new();
             for (k, field) in ctor.fields.iter().enumerate() {
                 let kind = self.kind(c, ctor, k)?;
                 if let Some(Some(default)) = ctor.defaults.get(k)
@@ -1613,7 +1764,9 @@ impl<'a> Gen<'a> {
                 if !matches!(kind, Kind::Proof(_)) {
                     let key = self.written_name(&field.attrs, &field.name.text);
                     if let Some((_, first)) = keys.iter().find(|(x, _)| *x == key) {
-                        return Err(self.clash("fields", first, &field.name, &key));
+                        let (first, second) =
+                            ((&first.name, &*first.attrs), (&field.name, &*field.attrs));
+                        return Err(self.clash("fields", first, second, &key));
                     }
                     if union && key == tag_key {
                         return Err(Box::new(
@@ -1625,7 +1778,13 @@ impl<'a> Gen<'a> {
                                     field.name.text, self.name.text, self.mark.name
                                 ),
                             )
-                            .with_label(field.name.span, format!("\"{key}\""))
+                            .with_label(
+                                field.name.span,
+                                match self.styled_from(&field.attrs, &field.name, &key) {
+                                    Some(from) => format!("\"{key}\", from {from}"),
+                                    None => format!("\"{key}\""),
+                                },
+                            )
                             .with_note(format!(
                                 "give the field another name with `@[{} \"…\"]`, or the type \
                                  another key with `@[{} \"…\"]`",
@@ -1633,7 +1792,7 @@ impl<'a> Gen<'a> {
                             )),
                         ));
                     }
-                    keys.push((key, &field.name));
+                    keys.push((key, field));
                 }
                 ctor_kinds.push(kind);
             }
@@ -2203,5 +2362,57 @@ impl Shapes<'_, '_> {
             equations,
         });
         name
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Style;
+
+    /// `name` in each style, in the order of [`Style::ALL`].
+    fn written(name: &str) -> [String; 5] {
+        Style::ALL.map(|(_, style)| style.write(name))
+    }
+
+    #[test]
+    fn a_name_is_written_in_each_style() {
+        let all = [
+            "first_time_contributor",
+            "firstTimeContributor",
+            "FirstTimeContributor",
+            "FIRST_TIME_CONTRIBUTOR",
+            "first-time-contributor",
+        ];
+        for name in [
+            "firstTimeContributor",
+            "FirstTimeContributor",
+            "first_time_contributor",
+        ] {
+            assert_eq!(written(name), all);
+        }
+        for (style, _) in Style::ALL {
+            assert_eq!(Style::named(style).unwrap().write("a").to_lowercase(), "a");
+        }
+    }
+
+    #[test]
+    fn words_split_at_capitals_and_digits_stay_with_the_word_before() {
+        let snake = |name: &str| Style::Snake.write(name);
+        for (name, words) in [
+            ("userID", "user_id"),
+            ("HTTPServer", "http_server"),
+            ("last4", "last4"),
+            ("line1Address", "line1_address"),
+            ("SHA256Sum", "sha256_sum"),
+            ("id", "id"),
+            ("None_", "none"),
+            ("type'", "type"),
+            ("état", "état"),
+        ] {
+            assert_eq!(snake(name), words, "{name}");
+        }
+        assert_eq!(Style::Camel.write("userID"), "userId");
+        assert_eq!(Style::Camel.write("HTTPServer"), "httpServer");
+        assert_eq!(Style::Pascal.write("last4"), "Last4");
     }
 }

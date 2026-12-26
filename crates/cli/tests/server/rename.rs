@@ -749,6 +749,26 @@ fn a_marked_types_field_is_refused_as_a_change_of_its_json_key() {
     assert_eq!(read(&dir, "src/depot.sw"), MARKED);
 }
 
+/// The key is in the style the type names, before and after.
+#[test]
+fn a_styled_types_field_is_refused_as_a_change_of_the_key_it_is_written_as() {
+    let dir = project("marked-style");
+    let styled = MARKED
+        .replace("@[json]", "@[json, json.names \"snake_case\"]")
+        .replace("owner", "sentBy");
+    std::fs::write(dir.join("src/depot.sw"), styled).unwrap();
+    let output = rename(&dir, &["Depot.Parcel.sentBy", "paidBy"]);
+    let text = out(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains(
+            "the key `sent_by` would become `paid_by`; to keep it, write \
+             `@[json.name \"sent_by\"]` before the field first"
+        ),
+        "{text}"
+    );
+}
+
 /// With the key named, the rename changes nothing the program writes or
 /// reads, and goes through.
 #[test]
