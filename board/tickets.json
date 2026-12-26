@@ -1,5 +1,5 @@
 {
-  "next": 8725,
+  "next": 8726,
   "tickets": [
     {
       "id": 47,
@@ -90432,7 +90432,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.",
+      "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.\n\nMended by Overmind on lane/SW-8701 (575622972f), read by the orchestrator, not merged yet: 8 calls 16,894 steps to 758. It asks may_perform, whose memo SW-8701 mends, so the two go in together. Open: may an error be marked unavoidable where a helper admitted early would mend it?",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90753,6 +90753,22 @@
       ],
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8725,
+      "title": "Still exponential in the nesting after SW-8704: a wrongly typed argument under computed calls; an unknown field in directly applied lambdas; an unknown field in a lambda under nested ifs or lambdas",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
