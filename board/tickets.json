@@ -1,5 +1,5 @@
 {
-  "next": 8706,
+  "next": 8716,
   "tickets": [
     {
       "id": 47,
@@ -73565,16 +73565,16 @@
     {
       "id": 7738,
       "title": "Http client under the same Net.real as a server: Net would be in the row twice; settle when the client is designed",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design"
       ],
       "epic": "microservice",
-      "body": "From SW-7710's report. Not now: the client is ordered later.\n\nAnswered by docs/proposals/http-client.md: Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Clock | e} a; route handlers never name Net.",
+      "body": "From SW-7710's report. Not now: the client is ordered later.\n\nAnswered by docs/proposals/http-client.md: Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Clock | e} a; route handlers never name Net.\n\nSettled and built: Http.Client.overNet handles the client over Net, and route handlers never name Net (std Http/OverNet.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -88430,7 +88430,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88438,7 +88438,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.\n\nPartly mended on lane/SW-8596 (fa7fbd745f), diff read by the orchestrator; in batch 82. A pair that failed as the last of its run isn't compared again where its caller undoes it: two tests in a handler 216 to 82 M steps, three 582 to 199 M. Not better: settledByKeeps (325 to 305 M), paidKeeps (no verdict after 2,000 M), the bakery (313 M). Waiting for an unknown, the ticket's first idea, would save 5 % at most: not built. What is left: SW-8621 and the tickets filed with this. Model result: Opus, worked in part, 112 min (est. 100).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88875,7 +88875,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88883,7 +88883,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.",
+      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.\n\nAfter SW-8596 (batch 82) paidKeeps still gets no verdict in 2,000 M steps, and settledByKeeps takes 305 M: each needs its own diagnosis, from docs/proposals/error-retry-cost.md 11. In the bakery no comparison is over 0.3 M steps: pure_first fires 62 times and always fails, lambda_late 37 times; look at what those retries elaborate again.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89057,7 +89057,7 @@
     {
       "id": 8630,
       "title": "let x := Some (E), used later as an Option Nat, is refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89065,7 +89065,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.\n\nReproduced from Overmind's program (scratchpad keep-8630/a.sw): def t (r: Rec): {Ask} Nat := let x := Some ((if r.size == 1 then r.run else r.run) ()); wants x, with wants (o: Option Nat). E-TYPE-MISMATCH at x: expected Option Nat, but Option ({Ask} Nat). The call's function must be worked out (an if, or a lambda called in place) and the later use typed Option Nat; a match on x, or let x: Option Nat := …, is accepted. A call by name in the same place runs, so decide first whether this should too; if not, the message should say that the let keeps the computation and suggest the type.",
+      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.\n\nReproduced from Overmind's program (scratchpad keep-8630/a.sw): def t (r: Rec): {Ask} Nat := let x := Some ((if r.size == 1 then r.run else r.run) ()); wants x, with wants (o: Option Nat). E-TYPE-MISMATCH at x: expected Option Nat, but Option ({Ask} Nat). The call's function must be worked out (an if, or a lambda called in place) and the later use typed Option Nat; a match on x, or let x: Option Nat := …, is accepted. A call by name in the same place runs, so decide first whether this should too; if not, the message should say that the let keeps the computation and suggest the type.\n\nDone (766b68e549), in batch 82: the mismatch says x holds a computation, and the type to write on the let.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89073,7 +89073,7 @@
     {
       "id": 8631,
       "title": "Warnings of a first match attempt (W-MATCH-NOT-FOUND) can survive beside the second's error",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89081,7 +89081,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.",
+      "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.\n\nDone (19f58fc2f7), read by the orchestrator, in batch 82: undoing an attempt drops its W-MATCH-NOT-FOUND, once, in undo.rs; a caller that reports the undone attempt's error says them again. SW-6994's example no longer expects such a warning: its match is there for the fact its arms use.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89089,7 +89089,7 @@
     {
       "id": 8632,
       "title": "No 'try: add' for a missing case in a match written on one line, where fmt itself puts a one-arm match",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89097,7 +89097,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8600's lane.",
+      "body": "From SW-8600's lane.\n\nDone (d58ad230d7), in batch 82: the missing case is offered as fmt would print it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90136,7 +90136,7 @@
     {
       "id": 8688,
       "title": "After a value too large to write out at one call, the check stops and the file's other errors go unreported",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90144,7 +90144,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.",
+      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.\n\nNot a fault for the most part: errors of other declarations are reported on batch 80. Only the other arms of the same match aren't, which stays: going on would spend steps in programs accepted today. What misleads is 'check stopped early' and exit status 3: a ticket of its own.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90152,7 +90152,7 @@
     {
       "id": 8689,
       "title": "cases text, event then cases then … ends in E-MALFORMED, an unsolved metavariable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90163,12 +90163,15 @@
       "body": "From SW-8683's lane: a nested bare cases in the tail of a cases that names what it splits, on a handler's proof. The message says it is a bug in the compiler. Repro: scratchpad keep-8683/malformed (named.sw, its log, the compiler's sha256).\n\nDone on lane/SW-8689 (ef73bc40ff), read by the orchestrator; in batch 81. Not the nesting: splitting a value whose type has parameters asked the kernel for the type, which refuses a term with an unknown (an [auto] argument found later). Its type is now the let's, or read off its head; else the unknown is named. A panic in a neighbour (cases on pick _) fixed too. Std's hashes identical; terms in AoC, the roguelike and tools/fmt could move, not checked. Model result: Opus, worked, 53 min with SW-8690 (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8a205b85fe",
+        "ef73bc40ff"
+      ]
     },
     {
       "id": 8690,
       "title": "A law that doesn't fit because the program was moved to a larger row: the error doesn't mention the move",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90179,7 +90182,10 @@
       "body": "From SW-8683's lane: Sql.Steps.ifElse stated with a clock that the handler doesn't use doesn't unify, as its if sits under a move of rows; the error shows two programs that look alike. A note should say that one was moved from which row to which, and that the law fits at the smaller row (keepsWithClock and its like carry the result over). Two failed probes.\n\nDone (af03c02a4a), in batch 81: a note says which abilities the program is written for, which it was moved to, and to prove the fact at its own.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8a205b85fe",
+        "af03c02a4a"
+      ]
     },
     {
       "id": 8691,
@@ -90218,7 +90224,7 @@
     {
       "id": 8693,
       "title": "A JSON codec written by hand is as good as a mark: null in an Option field, the log's line, and Json.unread",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90229,12 +90235,17 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.\n\nDone on lane/SW-8693 (f3b86fd86d, 16b50b634e), diff read by the orchestrator; in batch 81. A codec by hand over free JSON says so in its shape (Described.Shape.SByHand), so an option's null is its None; Json.Codec.viaExplained keeps the path and reason of an inner error; Json.unread names what it can't see into; json.text, json.digits, json.either and json.as stand before a new type. The codec laws keep their statements. Side effect: where a codec by hand sits in an Option, [null] from outside reads as its value null. What D4248 and D4249 would need is in the lane's report: flat keys must be distinct (keysApart); untagged forms must not overlap. Trial 11: 21 lines fewer. Model result: Opus, worked, 42 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "00b88a60ce",
+        "295f632e93",
+        "16b50b634e",
+        "f3b86fd86d"
+      ]
     },
     {
       "id": 8694,
       "title": "The HTTP client: a form body, waiting for a rate limit by a rule you give it, and a page whose one bad item doesn't lose the rest",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90245,12 +90256,22 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).\n\nDone on lane/SW-8694 (aca7a0ae03..b674b0841e), read by the orchestrator; in batch 81. Http.Form with .form as a path's hole, for calls and routes (Http.Form.readWrite proved: what is written reads back); Http.Client.waiting with rules (RateLimit.retryAfter, resetAt, after, or), its own total of 2 minutes, no wait under a second, a POST never repeated after anything but a 4xx; Json.Tried and Json.sift for a page's bad items. Trial 11's program: 745 lines to 692. Names provisional (the orchestrator's). Not done: growing waits; retryAfter doesn't cover a 503; an allWithin outside cuts a wait short and answers NotSent. Model result: Opus, worked, 38 min in all (est. 80); one change after review, the brief's fault (waits counted towards within).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "00b88a60ce",
+        "fefe4caeaf",
+        "b674b0841e",
+        "fd7d20d90f",
+        "f69c05a20b",
+        "9649c68fce",
+        "5c1f1e3a47",
+        "0dc52bf66a",
+        "aca7a0ae03"
+      ]
     },
     {
       "id": 8695,
       "title": "E-TERMINATION on content.map (.plain): its advice leads to a second E-TERMINATION, and neither names attach or decreasing by size",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90258,7 +90279,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 10. The answer is decreasing Node.size node and content.attach.map (part => Node.plain part.value), in the guide's chapter 7.",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 10. The answer is decreasing Node.size node and content.attach.map (part => Node.plain part.value), in the guide's chapter 7.\n\nDone (bc62640ca9), in batch 82: both messages give the measure and the attach form in the program's own names. Taking the plain form would need a law for each function (map, sumBy, foldLeft …) and node.content to count as part of node.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90266,7 +90287,7 @@
     {
       "id": 8696,
       "title": "A constructor in a match is E-AMBIGUOUS between two imported types though the scrutinee's type is known",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90277,12 +90298,15 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.\n\nNot built: D3615 (Matt, 15 Nov) decided it, one meaning per file whatever the type, and it stands. Done instead (4b4dd207ea, in batch 81): in a pattern the message names the one spelling the matched type calls for, the shortest that checks. Model result: Opus, worked, 23 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "afa5036562",
+        "4b4dd207ea"
+      ]
     },
     {
       "id": 8697,
       "title": "stitchwort search 'Text → Text' was still running after two minutes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90290,7 +90314,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 12. With --in Std.Http another search took 6 s. On batch 79's compiler, load moderate.",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 12. With --in Std.Http another search took 6 s. On batch 79's compiler, load moderate.\n\nDone (a9dabae793), in batch 82. Not a search that never ends: with a cold cache it first checks the library's 318 files, on one thread and in silence. Now up to four threads and a line every 15 s: 141 s to 89 s cold, at 3.2 GB of memory for 1.65; same answers. search --at in a project still has one thread. Model result: Opus, worked, 57 min for five tickets (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90298,7 +90322,7 @@
     {
       "id": 8698,
       "title": "Small findings of the eleventh trial: sw check src/A.sw beside src/B.sw doesn't say the path means a loose file; n + 1 in a tuple pattern lacks its note; json.as takes no generic codec with an argument",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90306,7 +90330,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.\n\nDone (16f4839a00), in batch 82, but json.as with a generic codec, which wasn't in the brief: see its own ticket.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90314,7 +90338,7 @@
     {
       "id": 8699,
       "title": "The compiler panics on a small valid-looking program: a variable at level 1 read back with 1 in scope, while wording a mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90325,12 +90349,15 @@
       "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.\n\nDone on lane/SW-8699 (e368e94852), read by the orchestrator; in batch 81. Only a message's wording: an unsolved instance is printed as its type, which was read back in another context than its own. No unknown was solved out of scope, the kernel is untouched, and the program is accepted (the comparison would have succeeded). A second place with the same fault mended (annotate the value). Model result: Opus, worked, 26 min with SW-8700 (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4c4b4b0b4e",
+        "e368e94852"
+      ]
     },
     {
       "id": 8700,
       "title": "The fuzzer stops at a panic: count it as a find for its case and go on; and early-answer test on the machine checks its program after its clock has started",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90341,7 +90368,10 @@
       "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.\n\nDone (c34214e6ee), in batch 81: fuzz:copies counts a panic as a find and goes on; the network and prompt tests check their program before their clock starts. fuzz:kernel, fuzz:syntax and fuzz:fmt still stop at a panic, with the case printed.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4c4b4b0b4e",
+        "c34214e6ee"
+      ]
     },
     {
       "id": 8701,
@@ -90362,7 +90392,7 @@
     {
       "id": 8702,
       "title": "Fuzzer case 1911 of seed 0x9e3779b9 (fuzz:copies): a match over Some (Map.fromList [(1, a18)]) is refused with E-UNSOLVED though it looks valid",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90370,7 +90400,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8699's lane, not looked into.",
+      "body": "From SW-8699's lane, not looked into.\n\nDone (ca31cf157d), read by the orchestrator, in batch 82: a waiting match has a last default, an empty row for the call it is on, after all other defaults. One must-reject program checks now and is an accept example.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90378,7 +90408,7 @@
     {
       "id": 8703,
       "title": "json.text and its like on a field whose new type has a codec by hand: the note suggests a mark on the type, which would clash with its instance",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90386,7 +90416,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8693's lane: it should say to change the instance.",
+      "body": "From SW-8693's lane: it should say to change the instance.\n\nDone (3f93852e80), in batch 82.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90410,6 +90440,54 @@
     {
       "id": 8705,
       "title": ".Rejected in a pattern says only 'expected a pattern', in an expression 'expected a name right after .': both could say to write Type.Rejected",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.\n\nDone (79de7df822), in batch 82: .Rejected without its type says to write Type.Rejected. Model result: Opus, worked, 38 min for five tickets (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8706,
+      "title": "match (match Some (1: Nat) with | Some m => [2] | None => []) with | x => 0 is refused with E-MATCH-MOTIVE; with [a] for [2] it checks",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8702's lane; a separate cause.\n\nDone (fe2315de22), read by the orchestrator, in batch 82: a match admitted early is compared with its goal at the end when the goal holds an unknown that a waiting default solves, as was so for rows.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8707,
+      "title": "Recursion through an Option field gets the old advice, and the guide's chapter 7 says the same holds for Option, with no size lemma for it",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8695's lane. A size lemma for Option in std, then the same message as for a list.\n\nDone (42b569b54e), in batch 82: a direct match on the option works by structure, with no measure, so the message says that, in the program's own names; nothing added to std. Model result: Opus, worked, 17 min with SW-8706 (est. 50).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8708,
+      "title": "Small findings of SW-8697's lane: node.content.attach refused with E-DECREASING without saying to name the list in a pattern; messages that suggest names nobody can write ([%div.e := …]); the project note's Name could be the file's; json.as with a generic codec",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -90418,7 +90496,119 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.",
+      "body": "From SW-8695's and SW-8698's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8709,
+      "title": "nested_laws_are_checked_in_steps_for_each may guard nothing: rewrite_budget doesn't limit the steps it is meant to",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8596's lane: SW-8584's test had the same setting and could never fail; it now counts steps. Say on the option what it limits, and give tests a helper that counts one program's steps without the library's.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8710,
+      "title": "Review: the unifier's older records of failed pairs (CallMemo) don't ask that nothing was solved since the last undo; a kept unfolding may be stuck where a new one computes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8711,
+      "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8707's lane. Matching on next separately checks.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8712,
+      "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8707's lane. Array needs a size lemma, as List has.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8713,
+      "title": "Trial 12: a service that keeps a table in step with somebody else's API (sign-in by a form, pages, rate limits, bad items) and offers its own API, defined once for server and client",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8714,
+      "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8688: stopped_early in crates/cli/src/main.rs, pinned by check_early.rs.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8715,
+      "title": "tools/fmt has the old parse messages for a constructor without its type (.Rejected): Parser.sw, FollowsForms.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8705. Both formatters refuse it as before; only the wording differs.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
