@@ -263,6 +263,65 @@ test "reducedShared charged 1" := reducedShared.time (mk size) / size == 1
 
 def runReducedShared (n: Nat): Bool := reducedShared (mk n) == 2 * n
 
+def reducedOnly (a: Array Nat): Nat := (setFirst a).size
+
+test "reducedOnly charged 0" := reducedOnly.time (mk size) / size == 0
+
+def runReducedOnly (n: Nat): Bool := reducedOnly (mk n) == n
+
+-- A name for that name, and one with a parameter of its own: calls of them
+-- are calls of `setAt`.
+def firstAgain: Array Nat → Array Nat := setFirst
+
+def setThe (i: Nat): Array Nat → Array Nat := setAt i
+
+def againShared (a: Array Nat): Nat := (firstAgain a).size + a.size
+
+test "againShared charged 1" := againShared.time (mk size) / size == 1
+
+def runAgainShared (n: Nat): Bool := againShared (mk n) == 2 * n
+
+def againOnly (a: Array Nat): Nat := (firstAgain a).size
+
+test "againOnly charged 0" := againOnly.time (mk size) / size == 0
+
+def runAgainOnly (n: Nat): Bool := againOnly (mk n) == n
+
+def theShared (a: Array Nat): Nat := (setThe 0 a).size + a.size
+
+test "theShared charged 1" := theShared.time (mk size) / size == 1
+
+def runTheShared (n: Nat): Bool := theShared (mk n) == 2 * n
+
+def theOnly (a: Array Nat): Nat := (setThe 0 a).size
+
+test "theOnly charged 0" := theOnly.time (mk size) / size == 0
+
+def runTheOnly (n: Nat): Bool := theOnly (mk n) == n
+
+def passedShared (a: Array Nat): Nat := (callOn setFirst a).size + a.size
+
+test "passedShared charged 1" := passedShared.time (mk size) / size == 1
+
+def runPassedShared (n: Nat): Bool := passedShared (mk n) == 2 * n
+
+def passedOnly (a: Array Nat): Nat := (callOn setFirst a).size
+
+test "passedOnly charged 0" := passedOnly.time (mk size) / size == 0
+
+def runPassedOnly (n: Nat): Bool := passedOnly (mk n) == n
+
+-- A name that holds an array of its own.
+def setBeside (other a: Array Nat): Array Nat := (a.set 0 1).set 1 other.size
+
+def beside (other: Array Nat): Array Nat → Array Nat := setBeside other
+
+def besideSame (a: Array Nat): Nat := (beside a a).size
+
+test "besideSame charged 1" := besideSame.time (mk size) / size == 1
+
+def runBesideSame (n: Nat): Bool := besideSame (mk n) == n
+
 -- An instance's method, whose changes the caller sees nothing of.
 interface Marks (t: Type) = { mark: t → t }
 

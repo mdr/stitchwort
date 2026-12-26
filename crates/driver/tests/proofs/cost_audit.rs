@@ -4597,7 +4597,8 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
 /// whose own time counts it as made in place, and the call had no verdict:
 /// a ring of functions longer than the search for an unread parameter went, a
 /// named function given some of its arguments, a definition without a
-/// parameter for the array, and an instance's method.
+/// parameter for the array, and an instance's method. The definition without
+/// a parameter costs its callers nothing where the array isn't used again.
 #[test]
 fn a_time_bound_without_its_copy_is_refused() {
     let mut ring = String::from("type Held = { cells: Array Nat, n: Nat }\n\n");
@@ -4630,30 +4631,56 @@ fn a_time_bound_without_its_copy_is_refused() {
          instance Marks.array: Marks (Array t) := { mark = first }\n\n\
          def shared (a: Array Nat): Nat := (Marks.mark a).size + a.size\n"
             .to_string(),
+        format!(
+            "{set}type Box = {{ arr: Array Nat, tag: Nat }}\n\n\
+             interface Bump (t: Type) = {{ bump: t → t }}\n\n\
+             instance bumpBox: Bump Box := {{ bump = b => {{ b | arr = setAt 0 b.arr }} }}\n\n\
+             def shared (a: Array Nat): Nat :=\n  \
+             (Bump.bump ({{ arr = a, tag = 1 }}: Box)).tag + a.size\n"
+        ),
+    ];
+    let names = [
+        "def only (n: Nat): Nat := (reduced (Array.replicate (count := n) 0)).size",
+        "def again: Array Nat → Array Nat := reduced\n\n\
+         def only (n: Nat): Nat := (again (Array.replicate (count := n) 0)).size",
+        "def the (i: Nat): Array Nat → Array Nat := setAt i\n\n\
+         def only (n: Nat): Nat := (the 0 (Array.replicate (count := n) 0)).size",
     ];
     let time = "shared.time (Array.replicate (count := 3000) 0)";
-    for program in programs {
-        let errors = |bound: String| {
-            let source = format!(
-                "import Std (Array, Nat, Option)\n\n{program}\n\
+    let errors = |program: &str, bound: String| {
+        let source = format!(
+            "import Std (Array, Nat, Option)\n\n{program}\n\
                  theorem bound: {bound} := byComputing\n"
-            );
-            stitchwort_driver::driver::with_stack(STACK, move || {
-                let mut session = Session::for_stack(STACK);
-                session.use_test_std_cache();
-                (session
-                    .load("bound.sw", &source)
-                    .err()
-                    .into_iter()
-                    .flatten())
-                .filter(|d| d.severity == stitchwort_syntax::Severity::Error)
-                .map(|d| d.code.to_string())
-                .collect::<Vec<_>>()
-            })
-        };
-        assert_eq!(errors(format!("{time} ≤ 3000")), ["E-REFL"], "{program}");
+        );
+        stitchwort_driver::driver::with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            session.use_test_std_cache();
+            (session
+                .load("bound.sw", &source)
+                .err()
+                .into_iter()
+                .flatten())
+            .filter(|d| d.severity == stitchwort_syntax::Severity::Error)
+            .map(|d| d.code.to_string())
+            .collect::<Vec<_>>()
+        })
+    };
+    for program in programs {
         assert_eq!(
-            errors(format!("3000 < {time}")),
+            errors(&program, format!("{time} ≤ 3000")),
+            ["E-REFL"],
+            "{program}"
+        );
+        assert_eq!(
+            errors(&program, format!("3000 < {time}")),
+            Vec::<String>::new(),
+            "{program}"
+        );
+    }
+    for name in names {
+        let program = format!("{set}def reduced: Array Nat → Array Nat := setAt 0\n\n{name}\n");
+        assert_eq!(
+            errors(&program, "only.time 3000 ≤ 3020".to_string()),
             Vec::<String>::new(),
             "{program}"
         );

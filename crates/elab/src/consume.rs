@@ -551,22 +551,25 @@ impl Elaborator {
         }
         let table = self.caches.consume.borrow();
         let mut out = Vec::new();
+        let mut copied: HashMap<(Span, DefId), Vec<(usize, Vec<Step>)>> = HashMap::default();
         for (key, verdicts) in &table.sites {
             if self.consuming_native(key.1).is_some() {
                 if verdicts.iter().all(|v| v.reason.in_place()) {
                     out.push((*key, SiteCharge::InPlace));
                 }
             } else {
-                let mut copies: Vec<(usize, Vec<Step>)> = (verdicts.iter())
-                    .filter(|v| !v.reason.in_place())
-                    .map(|v| (v.param, v.path.clone()))
-                    .collect();
-                copies.sort();
-                copies.dedup();
-                if !copies.is_empty() {
-                    out.push((*key, SiteCharge::Copies(copies)));
+                // The counter sees a call of a name as the call behind it.
+                for v in verdicts.iter().filter(|v| !v.reason.in_place()) {
+                    let (callee, param) = self.behind_names(key.1, v.param);
+                    let copies: &mut Vec<_> = copied.entry((key.0, callee)).or_default();
+                    copies.push((param, v.path.clone()));
                 }
             }
+        }
+        for (key, mut copies) in copied {
+            copies.sort();
+            copies.dedup();
+            out.push((key, SiteCharge::Copies(copies)));
         }
         out.sort_by_key(|((s, c), _)| (s.file.index(), s.start, s.end, c.0));
         Ok(out)
@@ -747,6 +750,70 @@ impl Elaborator {
             ty = cod.strip_loc();
         }
         None
+    }
+
+    /// Where `id` is only another definition's name, perhaps given its first
+    /// arguments (`def alias: Array Nat → Array Nat := setFirst`, `eta i :=
+    /// setAt i`): that definition and how many arguments it is given.
+    /// `alias x` is the call `setFirst x`, so what `setFirst` changes in the
+    /// arguments it still takes is the caller's to be charged for, at `id`'s
+    /// positions past its own parameters (SW-8590).
+    fn names_another(&self, id: DefId) -> Option<(DefId, usize)> {
+        if !self.analysable(id) {
+            return None;
+        }
+        let def = self.kernel.def(id);
+        let body = def.computing_body()?;
+        if body.count_lams() < def.arity() {
+            return None;
+        }
+        match crate::time::spine(peel(body.peel_lams(def.arity()))) {
+            // Given itself (`f (call f)`), its two uses have the same key.
+            (Term::Def(g), given)
+                if self.analysable(*g)
+                    && !given.iter().any(|(a, _)| {
+                        (a.subterms()).any(|(t, _)| matches!(t, Term::Def(h) if h == g))
+                    }) =>
+            {
+                Some((*g, given.len()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The definition that argument `k` of a call of `id` is a parameter of,
+    /// and which: past `id`'s own parameters, one of the definition it is a
+    /// name for ([`Self::names_another`]).
+    fn behind_names(&self, id: DefId, k: usize) -> (DefId, usize) {
+        let mut seen = HashSet::default();
+        let (mut at, mut param) = (id, k);
+        while seen.insert(at) {
+            let Some(past) = param.checked_sub(self.kernel.def(at).arity()) else {
+                return (at, param);
+            };
+            let Some((g, given)) = self.names_another(at) else {
+                return (at, param);
+            };
+            (at, param) = (g, past + given);
+        }
+        (id, k)
+    }
+
+    /// How many arguments make a call of `id`: its parameters, and where it
+    /// is another definition's name, those that one still takes.
+    fn call_arity(&self, id: DefId) -> usize {
+        let mut seen = HashSet::default();
+        // `at`'s argument `k` is the call's argument `k + shift`.
+        let (mut at, mut shift, mut takes) = (id, 0, 0);
+        while seen.insert(at) {
+            let arity = self.kernel.def(at).arity() as isize;
+            takes = takes.max(arity + shift);
+            let Some((g, given)) = self.names_another(at) else {
+                break;
+            };
+            (at, shift) = (g, shift + arity - given as isize);
+        }
+        takes.unsigned_abs()
     }
 
     pub(crate) fn analysable(&self, id: DefId) -> bool {
@@ -1067,6 +1134,9 @@ impl Elaborator {
         // The root's location is gone (`peel_lams`): its calls are keyed by
         // the definition's span, as the counter and `f.time` key them.
         a.tree(tree, &mut env, Some(def.span()));
+        if owning && let Some((g, given)) = self.names_another(id) {
+            a.leave_to_callers(g, given, n);
+        }
         let mut consumes = a.consumes;
         consumes.sort();
         consumes.dedup();
@@ -2444,7 +2514,7 @@ impl An<'_> {
                     return;
                 }
                 let erased = self.e.erased_params(id, args.len());
-                let full = args.len() >= def.arity() && def.arity() > 0;
+                let full = args.len() >= def.arity() && self.e.call_arity(id) > 0;
                 let summary = (full && self.e.analysable(id)).then(|| self.e.summary_so_far(id));
                 let functions = if summary.is_some() {
                     self.e.function_params(id)
@@ -2491,7 +2561,7 @@ impl An<'_> {
                         let (head, given) = crate::time::spine(peel(a));
                         if let Term::Def(g) = head
                             && self.e.analysable(*g)
-                            && given.len() < self.e.kernel.def(*g).arity()
+                            && given.len() < self.e.call_arity(*g)
                             && let Some(site) = span
                         {
                             let callback = self.e.summary_so_far(*g);
@@ -2533,6 +2603,8 @@ impl An<'_> {
                             self.judging.set(None);
                             let dropped = self.dropped(a, env, lf);
                             self.record(site, id, k, path, a, judged, dropped);
+                        } else {
+                            self.unknown_caller(site, id, k, path);
                         }
                     }
                 }
@@ -2580,11 +2652,31 @@ impl An<'_> {
         let (Some(site), true) = (span, self.e.analysable(id)) else {
             return;
         };
-        if self.e.kernel.def(id).arity() == 0 {
+        if self.e.call_arity(id) == 0 {
             return;
         }
         for (k, path) in self.e.summary_so_far(id).consumes.clone() {
             self.unknown_caller(site, id, k, path);
+        }
+    }
+
+    /// For a body that is only `callee`'s name, given `given` arguments
+    /// ([`Elaborator::names_another`]): what `callee` changes in the ones it
+    /// still takes is this definition's to change, past its own `n`
+    /// parameters, and each caller's to be charged for. A path through a
+    /// constructor that isn't a record's stays a copy here: its charge is a
+    /// function on the definition's own parameters
+    /// (`Elaborator::copy_helpers`).
+    fn leave_to_callers(&mut self, callee: DefId, given: usize, n: usize) {
+        for v in &mut self.verdicts {
+            if v.callee == callee
+                && v.param >= given
+                && v.reason == Reason::FieldFunction
+                && !through_ctor(&v.path)
+            {
+                v.reason = Reason::LastUse;
+                self.consumes.push((n + v.param - given, v.path.clone()));
+            }
         }
     }
 
