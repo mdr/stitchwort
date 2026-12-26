@@ -85,7 +85,7 @@ pub(crate) enum Site {
     LambdasHeld,
 }
 
-const N: usize = 24;
+const N: usize = 25;
 
 const NAMES: [&str; N] = [
     "pure_first",
