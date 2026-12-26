@@ -2362,8 +2362,8 @@ impl Maker {
         self.may_fail = self.fails;
         let mut scope = Self::scope_of(&params);
         let d = self.rng.below(2);
-        let first = if self.rng.chance(15) {
-            self.changed_midway(&mut scope, 2)
+        let first = if self.rng.chance(20) {
+            self.changed_and_read(&mut scope, 2)
         } else {
             self.make(&Nat, &mut scope, 4)
         };

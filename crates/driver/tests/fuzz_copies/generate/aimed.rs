@@ -12,7 +12,7 @@ impl Maker {
     /// an array changed beside a `let` that holds it.
     pub(super) fn aimed(&mut self, ty: &Ty, scope: &mut Scope, d: usize) -> Option<Node> {
         match ty {
-            Nat if self.rng.chance(60) => Some(self.changed_midway(scope, d)),
+            Nat if self.rng.chance(70) => Some(self.changed_and_read(scope, d)),
             Nat => self.held_by_a_let(scope, d),
             Arr => {
                 let out = if self.rng.chance(60) {
@@ -120,37 +120,78 @@ impl Maker {
         Some(node(Nat, &format, subs))
     }
 
-    /// `array` changed by one of the natives, or by a definition.
-    fn changed(&mut self, array: Node) -> Node {
-        let formats = [
-            "((@).set 0 5)",
-            "((@).set 1 3)",
-            "((@).push 1)",
-            "((@).push 2)",
-            "((@).swap 0 1)",
-            "(setAt 0 @)",
+    /// `array` changed by one of the natives, or by a definition; mostly not
+    /// by `other`, the native that changed it before. With what did it.
+    fn changed(&mut self, array: Node, other: &str) -> (Node, &'static str) {
+        let ways = [
+            ("set", "((@).set 0 5)"),
+            ("set", "((@).set 1 3)"),
+            ("push", "((@).push 1)"),
+            ("push", "((@).push 2)"),
+            (
+                "pop",
+                "(match (@).pop with | Some (rest, last) => rest | None => shared)",
+            ),
+            ("swap", "((@).swap 0 1)"),
+            ("setAt", "(setAt 0 @)"),
         ];
-        let format = *self.rng.pick(&formats);
-        node(Arr, format, vec![array])
+        let mut way = *self.rng.pick(&ways);
+        while way.0 == other && self.rng.chance(85) {
+            way = *self.rng.pick(&ways);
+        }
+        (node(Arr, way.1, vec![array]), way.0)
+    }
+
+    /// An array changed somewhere in a body and read at its end.
+    pub(super) fn changed_and_read(&mut self, scope: &mut Scope, d: usize) -> Node {
+        if self.rng.chance(65) {
+            self.changed_midway(scope, d)
+        } else {
+            self.changed_by_a_fold(scope)
+        }
+    }
+
+    /// An array changed by the callback of a fold, as its first parameter or
+    /// its second, and read after.
+    fn changed_by_a_fold(&mut self, scope: &mut Scope) -> Node {
+        let from = self.leaf(&Arr, scope);
+        let (x, y) = (self.fresh("x"), self.fresh("y"));
+        let (step, _) = self.changed(text(Arr, y.clone()), "");
+        let (fold, binders, args) = if self.rng.chance(70) {
+            let binders = format!("({x}: Nat) => ({y}: Array Nat)");
+            ("foldRight", binders, vec![Nat, Arr])
+        } else {
+            let binders = format!("({y}: Array Nat) => ({x}: Nat)");
+            ("foldLeft", binders, vec![Arr, Nat])
+        };
+        let step = node(fun(args, Arr), &format!("({binders} => @)"), vec![step]);
+        let format = format!("(([0, 1].{fold} @ @).size + @.size)");
+        node(Nat, &format, vec![from.clone(), step, from])
     }
 
     /// A `let` of a new or changed array, by itself or in something; then a
     /// `match` or an `if` in the middle of the body, with a change of it in
     /// an arm; then a use of it. Sometimes all in the callback of a fold.
-    pub(super) fn changed_midway(&mut self, scope: &mut Scope, d: usize) -> Node {
+    fn changed_midway(&mut self, scope: &mut Scope, d: usize) -> Node {
         let own = own_name(&self.prefix);
         let (e, c, m) = (self.fresh("e"), self.fresh("c"), self.fresh("m"));
         // The value the `let` holds an array of.
-        let from = self.make(&Arr, scope, d.min(1));
-        let first = match self.rng.below(4) {
-            0 => from,
-            1 => {
+        // Mostly one `f` was given, whose copies are seen.
+        let from = if self.rng.chance(75) {
+            self.leaf(&Arr, scope)
+        } else {
+            self.make(&Arr, scope, d.min(1))
+        };
+        let (first, by) = match self.rng.below(8) {
+            0 => (from, ""),
+            1 | 2 => {
                 let k = self.rng.below(5);
-                let (then, or) = (self.changed(from.clone()), self.changed(from.clone()));
+                let (then, by) = self.changed(from.clone(), "");
+                let (or, _) = self.changed(from.clone(), by);
                 let format = format!("(if (@).size > {k} then @ else @)");
-                node(Arr, &format, vec![from, then, or])
+                (node(Arr, &format, vec![from, then, or]), by)
             }
-            _ => self.changed(from),
+            _ => self.changed(from, ""),
         };
         let holder = [Arr, Arr, Ty::Box, pair(Arr, Nat)][self.rng.below(4)].clone();
         let (value, read) = match &holder {
@@ -168,9 +209,9 @@ impl Maker {
         let gives = self.rng.chance(40);
         let ty = if gives { Arr } else { Nat };
         let held = text(Arr, read.clone());
-        let mut arm = self.changed(held.clone());
-        if self.rng.chance(25) {
-            arm = self.changed(arm);
+        let (mut arm, by) = self.changed(held.clone(), by);
+        if self.rng.chance(20) {
+            arm = self.changed(arm, by).0;
         }
         let mut inner = scope.clone();
         self.add(&mut inner, &e, &holder);
@@ -180,7 +221,12 @@ impl Maker {
             let other = self.make(&Nat, &mut inner, d.min(1));
             (node(Nat, "(@).size", vec![arm]), other)
         };
-        let middle = match self.rng.below(5) {
+        let middle = match self.rng.below(7) {
+            5 | 6 => {
+                let k = 1 + self.rng.below(3);
+                let format = format!("(match (Some {k}) with | Some {m} => @ | None => @)");
+                node(ty, &format, vec![arm, other])
+            }
             0 => {
                 let of = self.make(&opt(Arr), scope, d.min(1));
                 let format = format!("(match @ with | Some {m} => @ | None => @)");
