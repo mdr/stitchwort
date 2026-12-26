@@ -14,7 +14,7 @@ import Net.Received (Arrived, Closed, TimedOut)
 --|   def tracker: Origin := Origin.of "http://tracker.internal:8080"
 --|
 --|   def shown (): {Client, IO} () :=
---|     match Client.call Get tracker (Path.from "repos/wort").path () Repo with
+--|     match Client.call Get tracker (Path.from "repos" |> .at "wort").path () Repo with
 --|       | Ok repo => IO.print "${repo.name}: ${repo.stars}"
 --|       | Err problem => IO.print "${problem}"
 --|
@@ -48,31 +48,35 @@ import Net.Received (Arrived, Closed, TimedOut)
 --| the request and the answer, and change them.
 -- docs/proposals/http-client.md §2, §5, §6.
 
---| What stops the call from being written as a request, or `None`. A
---| typed call never has any of these ([`Http.Client.call`]), but for a line
---| end in a query's value; a call made by hand can. An empty segment, `.` or
---| `..` would make the address another one: `["repos", ""]` is the list and
---| not a repo.
+--| What stops the call from being written as a request, or `None`. Of these a
+--| typed call ([`Http.Client.call`]) can have an `https` origin, and a
+--| control character, such as a line end, in a text hole of its path; a call
+--| made by hand can have any. An empty segment, `.` or `..` would make the
+--| address another one: `["repos", ""]` is the list and not a repo. A slash
+--| at the end that was meant is in the call's target
+--| ([`Http.Call.written`]). A line end in the query is harmless, since it
+--| goes as `%0A`.
 def Http.Call.fault (call: Http.Call): Option Text :=
   let isControl := (char: Char) => char.toNat < 32 ∨ char.toNat == 127 ∨ Http.breaksLine char
   let method := call.request.method.name
+  let path := call.request.path
+  let segments := if call.written.isSome ∧ path.last == Some "" then path.dropRight 1 else path
   if call.to.secure then Some "https isn't there yet: calls go to http origins only"
   else if method == "" ∨ ¬method.utf8.toList.all Http.Wire.isToken then Some "the method isn't a method's name"
   else if method == "CONNECT" then Some "CONNECT is for proxies, and isn't sent"
-  else if ¬call.request.path.all Http.Link.isSegment then Some "the path has an empty segment, `.` or `..`"
+  else if ¬segments.all Http.Link.isSegment then Some "the path has an empty segment, `.` or `..`"
   else if call.request.path.any (.any isControl) then Some "the path has a control character"
-  else if call.request.query.any (pair => pair.fst.any isControl ∨ pair.snd.any isControl) then
-    Some "the query has a control character"
   else None
 
---| The request's bytes: [`Http.Call.onWire`], asking for an answer that
+--| The request's bytes: [`Http.Call.onWire`], with the call's own spelling of
+--| the address if it has one ([`Http.Call.written`]), asking for an answer that
 --| isn't packed (`accept-encoding: identity`, in place of any it had), and
 --| for the connection to close after it.
 def Http.Call.toBytes (call: Http.Call): Bytes :=
   let request := call.onWire
   let others := request.headers.entries.filter (.name != "accept-encoding")
   let plain := { request | headers = { entries = others ++ [Http.Header.of "accept-encoding" "identity"] } }
-  plain.toBytes (close := True)
+  plain.toBytes (close := True) (target := call.written)
 
 --| Where the call connects to. An IPv6 address is written in brackets in
 --| an origin and without them here.
@@ -336,7 +340,6 @@ test "Http.Client.overNet: an https origin, and a call made by hand that is no r
     asking { get.request | path = ["repos", "..", "admin"] },
     asking { get.request | path = ["."] },
     asking { get.request | path = ["a\r\nx: y"] },
-    asking { get.request | query = [("a", "b\nc")] },
     asking { get.request | method = Http.Method.Other "GET / HTTP/1.1\r\nx:" },
     asking { get.request | method = Http.Method.Other "" },
     asking { get.request | method = Http.Method.Other "CONNECT" }
@@ -350,11 +353,31 @@ test "Http.Client.overNet: an https origin, and a call made by hand that is no r
       ("not sent: the path has an empty segment, `.` or `..`", 0),
       ("not sent: the path has an empty segment, `.` or `..`", 0),
       ("not sent: the path has a control character", 0),
-      ("not sent: the query has a control character", 0),
       ("not sent: the method isn't a method's name", 0),
       ("not sent: the method isn't a method's name", 0),
       ("not sent: CONNECT is for proxies, and isn't sent", 0)
     ]
+
+--| The first line of each request that `prog` sends, its peers saying these.
+def Http.Tests.OverNet.asked (says: List Text) (prog: () → {Http.Client} a): List Text :=
+  let (_, peers) := Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.scriptedTimed Net.Faults.none (says.map (text => [Net.Step.Says text.utf8])) (() => Http.Client.overNet prog))
+  peers.map (peer => (peer.heard.split '\r').head)
+
+test "Http.Client.overNet: a next page's address goes as the server wrote it" :=
+  let page := (link: Text) => "HTTP/1.1 200 OK\r\n${link}content-length: 2\r\n\r\n[]"
+  let api := Http.Origin.of "http://a.example/v2"
+  Http.Tests.OverNet.asked
+    [page "link: <http://a.example/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F>; rel=next\r\n", page ""]
+    (() => Http.Client.linkedPages (most := 5) api (Http.Path.from "items").path () Text)
+    == ["GET /v2/items HTTP/1.1", "GET /v2/items/?q=foo+bar&raw&t=a:b/c,d%2F HTTP/1.1"]
+
+test "Http.Client.overNet: a path that says it ends in a slash, and a line end in a query's value as %0A" :=
+  let api := Http.Origin.of "http://a.example/v2"
+  let path := Http.Path.from "items" |> .slash |> .query (Http.Hole.text "after")
+  Http.Tests.OverNet.asked ["HTTP/1.1 204 \r\n\r\n"] (() =>
+    Http.Client.callWhole Http.Method.Get api path (Some "a\nb"))
+    == ["GET /v2/items/?after=a%0Ab HTTP/1.1"]
 
 test "Http.Client.overNet: a service that calls another for its caller, over one network, and is there for the next" :=
   let respond := (request: Http.Request) =>

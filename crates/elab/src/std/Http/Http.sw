@@ -272,7 +272,9 @@ type Http.Request = {
   body: Bytes
 }
 
---| The request with one more header: `request.withHeader "x-user" "ada"`.
+--| The request with one more header: `request.withHeader "x-user" "ada"`. One
+--| that it has already is then there twice, and a server may refuse that:
+--| [`Http.Request.withHeaders`] puts one in its place.
 def Http.Request.withHeader (request: Http.Request) (name value: Text)
     [auto clean: Http.Header.fine name value = True]:
     Http.Request :=

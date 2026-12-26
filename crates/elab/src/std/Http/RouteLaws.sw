@@ -185,6 +185,7 @@ theorem Http.FixedPath.requestQuiet ∀ (path: Http.FixedPath): Http.Path.Quiet 
 
 --| A fixed segment after a path that refuses nothing refuses nothing.
 theorem Http.Path.atQuiet ∀ (path: Http.Path a) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]
     (quiet: Http.Path.Quiet a path):
     Http.Path.Quiet a (path.at segment) :=
   Http.Path.joinQuiet _ _ _ _ quiet (Http.FixedPath.pathQuiet (Http.Path.from segment))

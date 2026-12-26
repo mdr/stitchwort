@@ -987,8 +987,11 @@ def Http.Tests.OpenApi.askByWeight: Described.Shape :=
   SRecord "Ask" [{ name = "grams", shape = SNat Digits }, { name = "parts", shape = SList (SRef "Ask") }]
 
 --| A route that takes `Post` at `/name` with a body of this shape.
-def Http.Tests.OpenApi.taking (name: Text) (shape: Described.Shape): Http.Route e :=
-  { Http.Route.fixed Http.Method.Post (Http.Path.from name) (() => Http.noContent) | body = Some shape }
+def Http.Tests.OpenApi.taking (name: Text) (shape: Described.Shape): Http.Route e := { Http.Route.fixed Http.Method.Post
+  ({ segments = [name] }: Http.FixedPath)
+  (() => Http.noContent) |
+  body = Some shape
+}
 
 --| Bodies with both `Ask`s, one of them twice and both inside a third
 --| type, and a type of the service's own called `ApiError`.
@@ -1113,7 +1116,7 @@ test "OpenApi: routes of one path and one method are one operation, which takes 
 --| Addresses whose names differ only in characters an operation's name
 --| leaves out, and one whose own name is another's with a number.
 def Http.Tests.OpenApi.sameNames: Http.Routes e := ["a-b", "ab", "ab2", "a.b"].map (name =>
-  Http.Route.fixed Http.Method.Get (Http.Path.from name) (() => Http.noContent))
+  Http.Route.fixed Http.Method.Get ({ segments = [name] }: Http.FixedPath) (() => Http.noContent))
 
 test "OpenApi: no two operations have one id, and an id that was unique is kept" :=
   let document := Http.OpenApi.document "Parcels" "1" Http.Tests.OpenApi.sameNames

@@ -887,8 +887,10 @@ def Http.Response.toBytes (response: Http.Response) (method: Http.Method) (close
 --| body, when the path is one a server reads ([`Http.Target.read`]) and
 --| the method is a token:
 --| `Http.Test.overBytes routes.answer (Http.Test.get "/zones/2").toBytes`.
-def Http.Request.toBytes (request: Http.Request) (close: Bool := False): Bytes :=
-  let target := Http.Link.text { segments = request.path, query = request.query }
+--| `target` is the address in another spelling, for a client that was given
+--| one ([`Http.Call.written`]), and goes as it is.
+def Http.Request.toBytes (request: Http.Request) (close: Bool := False) (target: Option Text := None): Bytes :=
+  let target := target.getOr (Http.Link.text { segments = request.path, query = request.query })
   let host := if (request.headers.get "host").isSome then [] else ["host: test\r\n"]
   let own :=
     request.headers.entries.filter (header => ¬Http.Header.framing header.name)

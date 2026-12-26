@@ -127,21 +127,38 @@ def Http.Origin.text (origin: Http.Origin): Text :=
 --| The address.
 instance Http.Origin.instShow: Show Http.Origin := Show.fromText Http.Origin.text
 
+--| The longest address of the other side's that is followed, in bytes, from
+--| the path on.
+def Http.Origin.longest: Nat := 8192
+
+--| Whether a character can stand in a request line's address: a printed
+--| ASCII one, no space and no `#`.
+def Http.Call.visible (char: Char): Bool := 33 ≤ char.toNat ∧ char.toNat ≤ 126 ∧ char ≠ '#'
+
 --| The path and the query, as a request to this origin has them, of an
---| address the other side sent, such as the next page's. It is a whole
---| address, or starts at the host's root (`/v2/issues?page=2`). `None` when
---| it isn't under this origin: another scheme, host or port, or outside
---| the path in front. So following an address never leaves the origin.
-def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text, List (Text, Text)) :=
+--| address the other side sent, such as the next page's, and the address
+--| itself from its path on, for the call's `target`: in a query `+` and
+--| `%2B` read as the same here and mean different things to many servers,
+--| so it is sent as it was written. (`None` for it if it has characters past
+--| ASCII, which are written the usual way.)
+--|
+--| The address is a whole one, or starts at the host's root
+--| (`/v2/issues?page=2`). `None` when it isn't under this origin: another
+--| scheme, host or port, or outside the path in front. So following an
+--| address never leaves the origin. `None` too for one that a server
+--| refuses ([`Http.Target.read`]: a `..`, an escaped line end) or that is
+--| over [`Http.Origin.longest`].
+def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text, List (Text, Text), Option Text) :=
   let rest <- if address.startsWith "/" then Some address
   else
     match Http.Origin.cut address with
       | Some (secure, host, port, rest) =>
         if secure == origin.secure ∧ host == origin.host ∧ port == origin.port then Some rest else None
       | None => None
-  let (segments, query) <- if rest.contains "#" then None else Throw.toOption (() => Http.Target.read rest.utf8)
+  let (segments, query) <- if rest.contains "#" ∨ Http.Origin.longest < rest.utf8.length then None
+  else Throw.toOption (() => Http.Target.read rest.utf8)
   let path <- Http.Path.strip origin.under segments
-  Some (path, query)
+  Some (path, query, if rest.all Http.Call.visible then Some rest else None)
 
 -- One call
 
@@ -160,12 +177,34 @@ def Http.Call.usualBody: Nat := 1048576
 --| The request's path is the one after the origin's own
 --| ([`Http.Call.onWire`] joins them), so the other side's routes, in
 --| memory, see the addresses they are written with.
+--|
+--| `target` is the whole address after the host as it must be written, for
+--| one whose spelling matters: a link that the other side sent, or a path
+--| that ends in a slash on purpose. The typed calls fill it in. It is used
+--| only where it says the same address as the request
+--| ([`Http.Call.written`]).
+--|
+--| A call prints as [`Http.Call.line`], without what is secret in it.
 type Http.Call = {
   to: Http.Origin,
   request: Http.Request,
   within: Duration := Duration.ofSeconds 5,
-  mostBody: Nat := Http.Call.usualBody
+  mostBody: Nat := Http.Call.usualBody,
+  target: Option Text := None
 }
+
+--| The call's `target`, if it is one that can be sent for its request: of
+--| printed ASCII characters, and either the request's own address
+--| ([`Http.Link.text`]) or another spelling that a server reads as the same
+--| segments and query ([`Http.Target.read`]). So a target can't send a call
+--| anywhere its request doesn't go.
+def Http.Call.written (call: Http.Call): Option Text :=
+  let segments := call.to.under ++ call.request.path
+  let query := call.request.query
+  call.target.filter (text =>
+    text.all Http.Call.visible
+      ∧ (text == Http.Link.text { segments, query }
+        ∨ Throw.toOption (() => Http.Target.read text.utf8) == Some (segments, query)))
 
 --| What a request says of the program that sends it where the program
 --| doesn't say it itself: the library's name, with no version and nothing
@@ -189,11 +228,16 @@ def Http.Call.onWire (call: Http.Call): Http.Request :=
 
 --| The call in one line, for a log: `GET https://api.example.com/v2/repos/wort?fields=***`.
 --| A query's names are there and its values aren't, since an API may take a
---| token in one. No header is.
+--| token in one. No header is. The path is there whole, so a token that an
+--| API takes in its path shows.
 def Http.Call.line (call: Http.Call): Text :=
   let query := call.request.query.map (pair => "${Http.Link.encode pair.fst}=***")
   let asked := if query.isEmpty then "" else "?" ++ Text.join query '&'
-  "${call.request.method.name} ${call.to}${Http.Link.text { segments = call.request.path, query = [] }}${asked}"
+  "${Http.Link.encode call.request.method.name} ${call.to}${Http.Link.text { segments = call.request.path, query = [] }}${asked}"
+
+--| As [`Http.Call.line`] writes it: no header, no body and no value of the
+--| query.
+instance Http.Call.instShow: Show Http.Call := Show.fromText Http.Call.line
 
 --| Why a call got no response: it never reached the other side, or it did
 --| (in whole or in part) and no answer came that could be used, because the
@@ -412,6 +456,12 @@ def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
 
 -- Typed calls
 
+--| The target of a request made from a path, if the path was given a slash
+--| at its end ([`Http.Path.slash`]).
+def Http.Origin.slashed (to: Http.Origin) (path: Http.Path a) (request: Http.Request): Option Text :=
+  if path.endsInSlash then Some (Http.Link.text { segments = to.under ++ request.path, query = request.query })
+  else None
+
 --| The body of an answer as an `a`, or the `Misread` that says why not.
 def Http.Client.reads (asked: Text) (response: Http.Response) (a: Type) [auto codec: Json.Codec a]:
     Result a Http.Problem :=
@@ -466,7 +516,7 @@ def Http.Client.callWhole (method: Http.Method) (to: Http.Origin) (path: Http.Pa
   match Http.Request.to method path holes with
     | Some request =>
       match request.withHeaders headers with
-        | Ok request => Http.Client.sent { to, request, within, mostBody }
+        | Ok request => Http.Client.sent { to, request, within, mostBody, target = to.slashed path request }
         | Err why => Err (NotSent why ({ to, request }: Http.Call).line)
     | None => Err (Unaddressed ({ to, request = Http.Request.printed method path holes }: Http.Call).line)
 
@@ -716,10 +766,10 @@ def Http.Response.nextLink (response: Http.Response): Result (Option Text) Text 
         | [target, ..others] =>
           if others.all (== target) then Ok (Some target) else Err "the link header has two next pages"
 
---| One page of [`Http.Client.linkedPages`]: its items, and the request for
---| the page after it.
+--| One page of [`Http.Client.linkedPages`]: its items, and the call for the
+--| page after it, whose address goes as the other side wrote it.
 def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b]:
-    {Http.Client} Result (List b, Option Http.Request) Http.Problem :=
+    {Http.Client} Result (List b, Option Http.Call) Http.Problem :=
   match Http.Client.sent call with
     | Err problem => Err problem
     | Ok response =>
@@ -728,10 +778,10 @@ def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b
         | (Err problem, _) => Err problem
         | (_, Err why) => Err (misread why)
         | (Ok items, Ok None) => Ok (items, None)
-        | (Ok items, Ok (Some target)) =>
-          match call.to.follow target with
-            | Some (path, query) => Ok (items, Some { call.request | path, query })
-            | None => Err (misread "the next page isn't under ${call.to}: ${Json.encodeText target}")
+        | (Ok items, Ok (Some next)) =>
+          match call.to.follow next with
+            | Some (path, query, target) => Ok (items, Some { call | request = { call.request | path, query }, target })
+            | None => Err (misread "the next page isn't an address under ${call.to}: ${Json.encodeText next}")
 
 --| The items of a list that an API gives a page at a time, each page a JSON
 --| list, with the next page's address in a `link` header marked
@@ -749,10 +799,11 @@ def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (h
     [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result (List b) (Http.Unfinished b) :=
   let first: Http.Call := { to, request = Http.Request.printed Get path holes, within, mostBody }
-  if first.request.path.all Http.Link.isSegment then
+  if path.addresses first.request.path then
     match first.request.withHeaders headers with
       | Ok request =>
-        Http.Client.pages most (next => Http.Client.linkedPage { first | request = next.getOr request } b) (.fst) (.snd)
+        let start := { first | request, target = to.slashed path request }
+        Http.Client.pages most (next => Http.Client.linkedPage (next.getOr start) b) (.fst) (.snd)
       | Err why => Err (Broken [] (NotSent why first.line))
   else Err (Broken [] (Unaddressed first.line))
 
@@ -823,9 +874,10 @@ test "Http.Origin.fromEnv: names the variable and not what it held" :=
 
 test "Http.Origin.follow: only what is under the origin" :=
   ["https://api.example.com/v2/items?page=2", "/v2/items", "https://api.example.com:443/v2",
-        "https://api.example.com/v3/items", "http://api.example.com/v2/items", "https://evil.example/v2/items",
-        "https://api.example.com.evil.example/v2", "https://api.example.com@evil.example/v2", "//evil.example/v2",
-        "/v2/../v3", "?page=2", "/v2/items#x"].map Http.Tests.Client.api.follow
+    "https://api.example.com/v3/items", "http://api.example.com/v2/items", "https://evil.example/v2/items",
+    "https://api.example.com.evil.example/v2", "https://api.example.com@evil.example/v2", "//evil.example/v2",
+    "/v2/../v3", "?page=2", "/v2/items#x"].map
+    (address => (Http.Tests.Client.api.follow address).map ((path, query, _) => (path, query)))
     == [
       Some (["items"], [("page", "2")]),
       Some (["items"], []),
@@ -840,6 +892,36 @@ test "Http.Origin.follow: only what is under the origin" :=
       None,
       None
     ]
+
+test "Http.Origin.follow: the address is kept as it was written, and refused with a line end or past its length" :=
+  let kept := (address: Text) => (Http.Tests.Client.api.follow address).map ((_, _, target) => target)
+  let long := (count: Nat) => "/v2/${"a".repeat (count - 4)}"
+  [
+    kept "https://api.example.com/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F",
+    kept "/v2/items?a=é",
+    kept "/v2/items?a=b%0Ac",
+    kept "/v2/items?a=b\nc"
+  ]
+    == [Some (Some "/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F"), Some None, None, None]
+    ∧ [long 8192, long 8193].map (address => (kept address).isSome) == [True, False]
+
+test "Http.Call.written: only a spelling of the request's own address" :=
+  let call: Http.Call := { to = Http.Tests.Client.api, request = Http.Test.get "/items/?q=a%2Bb" }
+  ["/v2/items/?q=a+b", "/v2/items/?q=a%2Bb", "/v2/items/?q=a%2bb", "/v2/items?q=a+b", "/v3/items/?q=a+b",
+    "/v2/items/?q=a+b HTTP/1.1\r\nx: y", "/v2/items/?q=a+b#c"].map
+    (target => ({ call | target = Some target }.written).isSome)
+    == [True, True, True, False, False, False, False]
+
+test "Http.Call: printed, it has no query's value, header or body, and its method makes no second line" :=
+  let request := (Http.Test.postText "/items?key=s3cret" "s3cret").withHeader "x-note" "s3cret"
+  let call: Http.Call :=
+    { to = Http.Tests.Client.api, request = { request | method = Http.Method.Other "GET\n200 forged" } }
+  "${call}" == "GET%0A200%20forged https://api.example.com/v2/items?key=***"
+
+test "Http.Request.withHeaders: one content-type, in place of the body's own" :=
+  let request := Http.Request.printed Post Http.Tests.Client.note "a"
+  (request.withHeaders [("content-type", "application/vnd.x+json")]).map (.headers.getAll "content-type")
+    == Ok ["application/vnd.x+json"]
 
 test "Http.Call.onWire: the origin's path in front, and its host whatever the request said" :=
   let request := (Http.Test.get "/items/a?key=1").withHeader "host" "other" |> .withHeader "accept" "*/*"
@@ -1191,6 +1273,6 @@ test "Http.Client.linkedPages: every page in order, and never one outside the or
       (
         2,
         ["a", "b"],
-        "GET https://api.example.com/v2/items?page=***: 200, and the answer doesn't read: the next page isn't under https://api.example.com/v2: \"***\" (after 2 items)"
+        "GET https://api.example.com/v2/items?page=***: 200, and the answer doesn't read: the next page isn't an address under https://api.example.com/v2: \"***\" (after 2 items)"
       )
     ]
