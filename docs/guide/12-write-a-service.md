@@ -744,6 +744,8 @@ The time limit is for each page, so ten pages may take ten times as long. `Clien
 
 A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
 
+An older API may want a user name and a password, by HTTP Basic: `Client.signedInBasic tracker (Secret.of "ada") (password := password) (() => …)`. Some take their key as the user name, with no password: `Client.signedInBasic tracker key (() => …)`. Both are `Secret`s, and neither is ever printed.
+
 ### Headers
 
 Many APIs want a header that isn't a secret. One that every call must have goes round the calls, as a token does, and one for a single call goes in the call:

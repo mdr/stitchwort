@@ -1,11 +1,13 @@
 --| What is proved of [`Http.Client`]'s pieces, whatever is asked and
---| whatever answers: a request signed with a token carries it, and reading a
---| list in pages reads each page once, in order, and stops.
+--| whatever answers: a request signed with a token, or with a user and a
+--| password, carries them, and reading a list in pages reads each page
+--| once, in order, and stops.
 --|
---| Not here: that every call under [`Http.Client.signedIn`] carries the token, for any
---| program. It needs an induction over everything a program does, which
---| `match reify` doesn't give; the handler sends by [`Http.Client.sendSigned`] alone,
---| and its tests try the cases.
+--| Not here: that every call under [`Http.Client.signedIn`], or under
+--| [`Http.Client.signedInBasic`], carries them, for any program. It needs
+--| an induction over everything a program does, which `match reify` doesn't
+--| give; the handlers send by [`Http.Client.sendSigned`] and
+--| [`Http.Request.withBasic`] alone, and their tests try the cases.
 
 --| A header that was read has the name, in lower case, and the value it was
 --| read from.
@@ -48,6 +50,20 @@ theorem Http.Request.withKeyCarries ∀ (request signed: Http.Request) (header: 
   else
     Void.impossible
       (Option.noneNotSome signed (Eq.trans (Http.Request.withKey.eq.ifFalse request header key fine).flipped done))
+
+--| A request signed by HTTP Basic carries the user and the password, as
+--| RFC 7617 writes them, whatever `authorization` it had before.
+theorem Http.Request.withBasicCarries ∀ (request signed: Http.Request) (user password: Std.Secret)
+    (done: request.withBasic user password = Ok signed):
+    signed.headers.get "authorization" = Some (Http.Client.basic user password) :=
+  match fault: Http.Client.basicFault user password, done with
+    | Some _, done => cases
+    | None, done =>
+      match read: Http.Header.parse "authorization" (Http.Client.basic user password), done with
+        | None, done => cases
+        | Some header, done =>
+          let is := Http.Header.parseGives "authorization" (Http.Client.basic user password) header read
+          rewrite <- Result.okInjective done, is.left, is.right
 
 --| An API that serves the list of pages `[first, ..rest]`, as an `ask` for
 --| [`Http.Client.pages`]: a cursor is where in the list it stands, the page there and

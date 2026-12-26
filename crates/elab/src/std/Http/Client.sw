@@ -397,7 +397,9 @@ def Http.Client.nameFault (name: Text): Option Text :=
 def Http.Client.textFault (name: Text): Option Text := match Http.Client.nameFault name with
   | Some why => Some why
   | None =>
-    if Http.Header.signsIn name then Some "${name.toAsciiLower} holds a secret: Client.signedIn sends it, as a Secret"
+    if Http.Header.signsIn name then
+      Some
+        "${name.toAsciiLower} holds a secret: ${if name.toAsciiLower == "authorization" then "Client.signedIn or Client.signedInBasic" else "Client.signedIn"} sends it, as a Secret"
     else None
 
 --| Why a call can't have headers of these names, or `[]`. The names of
@@ -593,6 +595,11 @@ def Http.Client.callOrFail (method: Http.Method) (to: Http.Origin) (path: Http.P
 
 -- Signing in
 
+--| What an `authorization` header says of this user and password by HTTP
+--| Basic. It is as secret as they are.
+def Http.Client.basic (user password: Std.Secret): Text :=
+  "Basic " ++ Base64.encode "${user.reveal}:${password.reveal}".utf8
+
 --| Whether a header can carry this text as a token, just as it is: it isn't
 --| empty, and every character is a printed ASCII one. So a token with a
 --| line end after it, as a file or an environment variable often leaves
@@ -642,7 +649,8 @@ def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret) (header: Text :
 --| The token is sent as `authorization: Bearer TOKEN`. For an API that takes
 --| a key in a header of its own, name the header, and the key is sent there
 --| just as it is: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
---| Either prints as `***`.
+--| Either prints as `***`. For a user and a password, or an API that takes
+--| its key as the user of HTTP Basic, [`Http.Client.signedInBasic`].
 --|
 --| When the other side answers 401, `renew` is asked for a new token, and
 --| the call is sent once more with it. That token is then used for the calls
@@ -675,6 +683,63 @@ def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret)
                 (if Http.Header.carries fresh.reveal then fresh else held)
             | None => resume first held
   go token
+
+--| Why HTTP Basic can't carry this user and password (RFC 7617 §2), or
+--| `None`, in words that hold neither: a colon in the user would end it,
+--| and no control character may be sent. Both empty are refused as an empty
+--| token is, since that is a secret that was never set.
+def Http.Client.basicFault (user password: Std.Secret): Option Text :=
+  let control := (text: Text) => text.any (char => char.toNat < 32 ∨ char.toNat == 127)
+  if user.reveal == "" ∧ password.reveal == "" then Some "its user name and its password are both empty"
+  else if user.reveal.contains ":" then Some "its user name has a colon, which HTTP Basic can't carry"
+  else if control user.reveal then Some "its user name has a control character, such as a line end"
+  else if control password.reveal then Some "its password has a control character, such as a line end"
+  else None
+
+--| The request signed by HTTP Basic (RFC 7617): `authorization: Basic …`,
+--| the user, a colon and the password in Base64, in place of any
+--| `authorization` header it had ([`Http.Request.withBasicCarries`]). Text
+--| that isn't ASCII goes as UTF-8. `Err` says why it can't be sent
+--| ([`Http.Client.basicFault`]). The request prints with the header as `***`.
+--| For a call, [`Http.Client.signedInBasic`] does this.
+def Http.Request.withBasic (request: Http.Request) (user password: Std.Secret): Result Http.Request Text :=
+  match Http.Client.basicFault user password with
+    | Some why => Err why
+    | None =>
+      match Http.Header.parse "authorization" (Http.Client.basic user password) with
+        | Some header =>
+          let others := request.headers.entries.filter (.name != "authorization")
+          Ok { request | headers = { entries = [header, ..others] } }
+        | None => Err "its user name and password make no header"
+
+--| Runs `prog` with a user and a password on every call it makes to `to`,
+--| by HTTP Basic (RFC 7617), as [`Http.Client.signedIn`] does with a token:
+--| they go to that origin only, its path in front included.
+--|
+--|     Client.signedInBasic billing (Secret.of "ada") (password := password) (() => …)
+--|
+--| An API that takes its key as the user, with no password, is
+--| `Client.signedInBasic billing key (() => …)`. That is why the user is a
+--| `Secret` too. Neither is printed, plain or in Base64: the header prints
+--| as `***`.
+--|
+--| A user with a colon in it, or a control character in either, such as the
+--| line end after a password read from a file, makes the call a `BadCall`,
+--| and nothing is sent.
+--|
+--| Base64 hides nothing: over `http` anybody on the way can read both. Give
+--| it an `https` origin.
+def Http.Client.signedInBasic (to: Http.Origin) (user: Std.Secret)
+    (password: Std.Secret := Std.Secret.of "") (prog: () → {Http.Client | e} a):
+    {Http.Client | e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume =>
+      if call.to != to then resume (Http.Client.send call)
+      else
+        match call.request.withBasic user password with
+          | Ok request => resume (Http.Client.send { call | request })
+          | Err why => resume (Err (Http.Unanswered.BadCall why))
 
 -- Pages
 
@@ -1264,6 +1329,66 @@ test "Http.Client.signedIn: a key no header can carry is a failure, and nothing 
     Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "k3y\n") (header := "x-api-key") (() =>
       Http.Tests.Client.get "a"))
   calls.isEmpty ∧ "${answer}".contains "can't be sent" ∧ ¬"${answer}".contains "k3y"
+
+test "Http.Client.signedInBasic: RFC 7617's two examples, and a key with no password" :=
+  let sent := (user password: Text) =>
+    Http.Tests.Client.carried (() =>
+      Http.Client.signedInBasic Http.Tests.Client.api (Std.Secret.of user) (password := Std.Secret.of password) (() =>
+        Http.Tests.Client.sending Http.Tests.Client.api []))
+  let keyed := Http.Tests.Client.carried (() =>
+    Http.Client.signedInBasic Http.Tests.Client.api (Std.Secret.of "sk_test") (() =>
+      Http.Tests.Client.sending Http.Tests.Client.api []))
+  (sent "Aladdin" "open sesame", sent "test" "123£", keyed)
+    == (
+      [[("authorization", "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==")]],
+      [[("authorization", "Basic dGVzdDoxMjPCow==")]],
+      [[("authorization", "Basic c2tfdGVzdDo=")]]
+    )
+
+test "Http.Client.signedInBasic: on every call to its origin, a next page's too, and to no other" :=
+  let address := (call: Http.Call) => "${call.to}/${Text.join call.request.path '/'}"
+  let signed := (third: Text) =>
+    let (calls, _) := Http.Tests.Client.watched (Http.Tests.Client.linked third) (() =>
+      Http.Client.signedInBasic Http.Tests.Client.api (Std.Secret.of "key") (() =>
+        let _ := Http.Client.callWhole Get (Http.Origin.of "https://other.example") (Http.Path.from "a").path ()
+        let _ := Http.Client.callWhole Get (Http.Origin.of "http://api.example.com/v2") (Http.Path.from "b").path ()
+        Http.Client.linkedPages (most := 5) Http.Tests.Client.api (Http.Path.from "items").path () (List Text) (items =>
+          items)))
+    calls.map (call => (address call, (call.request.headers.get "authorization").isSome))
+  signed "/v2/items?page=3"
+    == [
+      ("https://other.example/a", False),
+      ("http://api.example.com/v2/b", False),
+      ("https://api.example.com/v2/items", True),
+      ("https://api.example.com/v2/items", True),
+      ("https://api.example.com/v2/items", True)
+    ]
+    ∧ (signed "https://other.example/items").all ((to, carries) => carries == to.startsWith "https://api.example.com/")
+
+test "Http.Client.signedInBasic: a user or a password that can't be sent is a failure without it, and nothing is sent" :=
+  let asked := (user password: Text) =>
+    let (calls, answer) := Http.Tests.Client.watched (_ => Http.okText "application/json" "7") (() =>
+      Http.Client.signedInBasic Http.Tests.Client.api (Std.Secret.of user) (password := Std.Secret.of password) (() =>
+        Http.Tests.Client.get "a"))
+    (calls.length, "${answer}")
+  let why := (words: Text) => (0, "Err (GET https://api.example.com/v2/items/a?key=***: can't be sent: ${words})")
+  asked "ad:a" "hunter2" == why "its user name has a colon, which HTTP Basic can't carry"
+    ∧ asked "ada\r\n" "hunter2" == why "its user name has a control character, such as a line end"
+    ∧ asked "ada" "hunter2\n" == why "its password has a control character, such as a line end"
+    ∧ asked "ada" "hunter\u{7f}" == why "its password has a control character, such as a line end"
+    ∧ asked "" "" == why "its user name and its password are both empty"
+    ∧ (asked "" "hunter2").fst == 1
+    ∧ (asked "ada" "a:b").fst == 1
+
+test "Http.Client.signedInBasic: neither the user nor the password is shown, plain or in Base64" :=
+  let refused := (_: Http.Request) => Http.Response.empty Http.Status.unauthorized
+  let (calls, answer) := Http.Tests.Client.watched refused (() =>
+    Http.Client.signedInBasic Http.Tests.Client.api
+      (Std.Secret.of "Aladdin")
+      (password := Std.Secret.of "open sesame")
+      (() => Http.Tests.Client.get "a"))
+  let shown := "${calls} ${answer} ${calls.map (.line)}"
+  calls.length == 1 ∧ ["Aladdin", "open sesame", "QWxhZGRpbjpvcGVuIHNlc2FtZQ"].all (text => ¬shown.contains text)
 
 --| An API of three pages, linked, whose second page's next is `third`.
 def Http.Tests.Client.linked (third: Text) (request: Http.Request): Http.Response :=
