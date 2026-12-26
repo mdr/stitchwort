@@ -15,6 +15,7 @@
 //! **Known causes.** A program can be made without any of the known causes
 //! of an uncharged copy ([`Without`]), its other choices the same.
 
+mod aimed;
 mod change;
 
 use std::fmt::Write as _;
@@ -789,6 +790,13 @@ def iter [t: Type] (n: Nat) (f: t → t) (x: t): t := match n with
 def callArr (f: Array Nat → Array Nat) (x: Array Nat): Array Nat := f x
 def readWith (f: Array Nat → Nat) (x: Array Nat): Nat := f x
 def readAfter (f: Array Nat → Array Nat) (x: Array Nat): Nat := (f x).size + x.size
+type Shelf = { map: Map Nat (Array Nat), tag: Nat }
+def give [t: Type] (f: Nat → t): t := f 0
+def giveTwo [t: Type] (f: Nat → t): (t, t) := (f 0, f 1)
+def giveDeep [t: Type] (n: Nat) (f: Nat → t): t := match n with
+  | Zero => f 0
+  | Succ k => giveDeep k f
+def pass [t: Type] (f: Array Nat → t) (x: Array Nat): t := f x
 ";
 
 fn prelude_sigs() -> Vec<Sig> {
@@ -882,10 +890,15 @@ pub fn program(seed: u64, case: u64, prefix: &str, without: Without) -> Program 
     let mut rng = Rng::for_case(seed, case);
     let keep = *rng.pick(&[20, 60, 90, 97, 100]);
     let fails = rng.chance(12);
+    let mut sigs = prelude_sigs();
+    // They can make a value of any type, so they'd be in every program.
+    if rng.chance(40) {
+        sigs.extend(aimed::callback_sigs());
+    }
     let maker = Maker {
         rng,
         prefix: prefix.to_string(),
-        sigs: prelude_sigs(),
+        sigs,
         defs: Vec::new(),
         keep,
         budget: 0,
@@ -1177,7 +1190,7 @@ impl Maker {
             }
             89 => node(
                 Arr,
-                "(match (Map.fromList [(1, @)]).get 1 with | Some m => m.set 0 1 | None => Array.empty)",
+                "(match (Map.fromList [(1, @)]).get 1 with | Some m => m.set 0 1 | None => Array.replicate 2 0)",
                 vec![sub],
             ),
             90 if self.rng.chance(20 * UNTIMED) => node(
@@ -1200,6 +1213,11 @@ impl Maker {
             return self.leaf(ty, scope);
         }
         let d = depth - 1;
+        if self.rng.chance(6)
+            && let Some(aimed) = self.aimed(ty, scope, d)
+        {
+            return aimed;
+        }
         // Changes of arrays are what it is all for.
         if *ty == Arr && self.rng.chance(30) {
             return self.array(scope, depth);
@@ -2212,10 +2230,12 @@ impl Maker {
         self.own_parametric_type();
         for _ in 0..1 + self.rng.below(4) {
             match self.rng.below(100) {
-                0..=39 => self.plain(),
-                40..=49 => self.measured(),
-                50..=61 => self.eta_reduced(),
-                62..=86 => self.ring(),
+                0..=31 => self.plain(),
+                32..=39 => self.measured(),
+                40..=49 => self.eta_reduced(),
+                50..=56 => self.native_by_name(),
+                57..=67 => self.callback_group(),
+                68..=87 => self.ring(),
                 _ => self.chain(),
             }
         }

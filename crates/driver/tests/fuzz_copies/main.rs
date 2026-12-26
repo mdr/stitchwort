@@ -620,9 +620,13 @@ enum Compared {
     /// The times differ, and the machine's copies are charged in the lower
     /// one as well: the higher one is only loose.
     Loose { before: u64, after: u64 },
-    /// The times differ, and the lower one is a false bound.
-    Wrong { before: Ran, after: Ran },
-    /// Only one of the two has a time: the first if `before`.
+    /// The times differ, or there is only one, and one is a false bound.
+    Wrong {
+        before: Option<Ran>,
+        after: Option<Ran>,
+    },
+    /// Only one of the two has a time, and no false one: the first if
+    /// `before`.
     Lost { before: bool },
     /// Neither has a time.
     Untimed,
@@ -654,13 +658,19 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
         .map(|(n, (&(i, change, _), place))| {
             let place = (*place)?;
             let margin = if change.exact() { 0 } else { SIZE / 2 };
-            Some(match (&times[i], &times[place]) {
-                (Outcome::Ran(a), Outcome::Ran(b)) => {
-                    if a.time.abs_diff(b.time) > margin {
-                        differ.push((n, all[i].clone(), all[place].clone()));
-                    }
-                    Compared::Same
+            let (before, after) = (&times[i], &times[place]);
+            let run = match (before, after) {
+                (Outcome::Ran(a), Outcome::Ran(b)) => a.time.abs_diff(b.time) > margin,
+                (Outcome::Ran(_), Outcome::Untimed(_)) | (Outcome::Untimed(_), Outcome::Ran(_)) => {
+                    true
                 }
+                _ => false,
+            };
+            if run {
+                differ.push((n, all[i].clone(), all[place].clone()));
+            }
+            Some(match (before, after) {
+                (Outcome::Ran(_), Outcome::Ran(_)) => Compared::Same,
                 (Outcome::Ran(_), Outcome::Untimed(_)) => Compared::Lost { before: true },
                 (Outcome::Untimed(_), Outcome::Ran(_)) => Compared::Lost { before: false },
                 (Outcome::Untimed(_), Outcome::Untimed(_)) => Compared::Untimed,
@@ -676,19 +686,21 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
         .flat_map(|(_, before, after)| [before.clone(), after.clone()])
         .collect();
     for ((n, ..), ran) in differ.iter().zip(measure(&pairs).chunks(2)) {
-        out[*n] = Some(match *ran {
-            [Outcome::Ran(before), Outcome::Ran(after)] => {
-                if before.undercharged() || after.undercharged() {
-                    Compared::Wrong { before, after }
-                } else {
-                    Compared::Loose {
-                        before: before.time,
-                        after: after.time,
-                    }
-                }
-            }
-            _ => Compared::Neither,
-        });
+        let timed = |outcome: &Outcome| match outcome {
+            Outcome::Ran(ran) => Some(*ran),
+            _ => None,
+        };
+        let (before, after) = (timed(&ran[0]), timed(&ran[1]));
+        if [before, after].iter().flatten().any(Ran::undercharged) {
+            out[*n] = Some(Compared::Wrong { before, after });
+        } else if let (Some(before), Some(after)) = (before, after) {
+            out[*n] = Some(Compared::Loose {
+                before: before.time,
+                after: after.time,
+            });
+        } else if ran.iter().any(|o| matches!(o, Outcome::Stopped(_))) {
+            out[*n] = Some(Compared::Neither);
+        }
     }
     out
 }
