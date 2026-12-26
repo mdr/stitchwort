@@ -179,6 +179,42 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 26 Dec 2026
+
+### SW-8704: a misspelt name under nested calls is found once (26 Dec 2026)
+
+**Why.** Since SW-8531, a call that can't be judged before it is elaborated
+is tried, in a declaration's second check, as plain code and then run. Its
+parts are tried both ways too, so an error under n such calls was found
+about 2ⁿ times: `xs.nope.reverse…` with 8 calls took 15 s, and
+`dot_prefix::long_dot_chains_are_cheap` timed out.
+
+**What.** An error about the receiver of a dot call that performs nothing is
+the same in the run, so it is marked with what it depends on, and an
+expression that has all that before it doesn't run for it
+(`crates/elab/src/unavoidable.rs`).
+
+**Measured.** Evaluation steps of the declaration, one misspelt name (before:
+batch 78's compiler; `–`: this size or a smaller one not finished in 6 to 8 s):
+
+| Shape | Before, 4 / 8 | After, 4 / 8 |
+|---|---|---|
+| a chain of `.reverse` | 1,702 / 16,894 | 702 / 758 (1,094 for 32) |
+| nested calls | – / – | 926 / 1,242 |
+| an `if` in an argument | – / – | 2,221 / 6,528 |
+| a `match` in an argument | – / – | 4,590 / 16,618 |
+
+**Still doubling with each level (SW-8725).** A wrongly typed argument under
+computed calls (`(if c then f else f) (… (xs.take "a"))`), and an unknown field
+in a lambda under lambdas applied in place or under `if`s in arguments.
+
+### SW-8701: the effects memo rereads what a type was read through (26 Dec 2026)
+
+A mend of a wrong answer, not an optimisation: the memo is asked as often, but
+answers less. Over the whole library the pre-pass takes 2,765,796 walk steps,
+10 more than before, and the 1,611 declarations of `Http` and `Json` take
+138,137,360 evaluation steps, each as many as before.
+
 ## 24 Dec 2026
 
 ### SW-8091, SW-8215: `cases` reads a large goal far less often to choose a split (24 Dec 2026)
