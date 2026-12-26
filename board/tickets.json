@@ -1,5 +1,5 @@
 {
-  "next": 8692,
+  "next": 8699,
   "tickets": [
     {
       "id": 47,
@@ -88785,7 +88785,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/json-mapping.md §3.2 (f): bank and payment APIs write \"165.88\"; std has only Rat and Json.Number, and no Json.Codec Float either, so a weather API's answer can't be read. Type Decimal = { digits: Int, places: Nat }; json.text or json.digits says how it is written. About 45 min.\n\nStarted by mistake at 16:47 and stopped before anything was merged: the design of a decimal type is D4238 (docs/proposals/exact-decimals.md, SW-8555), open for Matt, and that paper tried this one (places in the value) and found that 'paid never exceeds the total' isn't provable by arithmetic, and that 1.0 and 1.00 differ. The JSON paper's sketch doesn't mention it. Waits for D4238; what this ticket adds to SW-8555: outside APIs write amounts as text, \"165.88\", with a varying number of decimals (Open Banking: up to 5).",
+      "body": "docs/proposals/json-mapping.md §3.2 (f): bank and payment APIs write \"165.88\"; std has only Rat and Json.Number, and no Json.Codec Float either, so a weather API's answer can't be read. Type Decimal = { digits: Int, places: Nat }; json.text or json.digits says how it is written. About 45 min.\n\nStarted by mistake at 16:47 and stopped before anything was merged: the design of a decimal type is D4238 (docs/proposals/exact-decimals.md, SW-8555), open for Matt, and that paper tried this one (places in the value) and found that 'paid never exceeds the total' isn't provable by arithmetic, and that 1.0 and 1.00 differ. The JSON paper's sketch doesn't mention it. Waits for D4238; what this ticket adds to SW-8555: outside APIs write amounts as text, \"165.88\", with a varying number of decimals (Open Banking: up to 5).\n\nAsked for again by the eleventh trial (finding 7): neither Float nor Rat has a Json.Codec; Jira's story points are 0.5. Waits for D4238.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89051,7 +89051,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.",
+      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.\n\nReproduced from Overmind's program (scratchpad keep-8630/a.sw): def t (r: Rec): {Ask} Nat := let x := Some ((if r.size == 1 then r.run else r.run) ()); wants x, with wants (o: Option Nat). E-TYPE-MISMATCH at x: expected Option Nat, but Option ({Ask} Nat). The call's function must be worked out (an if, or a lambda called in place) and the later use typed Option Nat; a match on x, or let x: Option Nat := …, is accepted. A call by name in the same place runs, so decide first whether this should too; if not, the message should say that the let keeps the computation and suggest the type.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90109,6 +90109,118 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-8643's lane (serializable-rerun/rerun.sw); typed-database-probe/desk.sw had the same missing arm. Added to REVIEW_PROGRAMS: those two, serializable-rerun/model.sw, http-client-probe/quotes.sw, sql-over-postgres/taken.sw and words.sw.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8692,
+      "title": "Trial 11: a newcomer's client of real public APIs that somebody else designed, from their documents: awkward JSON, no Stitchwort server at the other end",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4229: the design must also support a client alone. D4241, D4242, D4244, D4245: which of the shapes met in real APIs read well with today's marks, and which need a hand-written codec. Compiler and guide: batch 79.\n\nDone: docs/reviews/SW-8692-trial-11-real-apis.md. Its three clients (Stripe, GitHub, Jira) are 335 lines, 62 of them mapping by hand; 15 tests. Filed SW-8693 to SW-8698; D4248 (json.flat) and D4249 (json.untagged) on the page. Model result: Opus, worked, 12 min (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8693,
+      "title": "A JSON codec written by hand is as good as a mark: null in an Option field, the log's line, and Json.unread",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8694,
+      "title": "The HTTP client: a form body, waiting for a rate limit by a rule you give it, and a page whose one bad item doesn't lose the rest",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8695,
+      "title": "E-TERMINATION on content.map (.plain): its advice leads to a second E-TERMINATION, and neither names attach or decreasing by size",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 10. The answer is decreasing Node.size node and content.attach.map (part => Node.plain part.value), in the guide's chapter 7.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8696,
+      "title": "A constructor in a match is E-AMBIGUOUS between two imported types though the scrutinee's type is known",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8697,
+      "title": "stitchwort search 'Text → Text' was still running after two minutes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 12. With --in Std.Http another search took 6 s. On batch 79's compiler, load moderate.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8698,
+      "title": "Small findings of the eleventh trial: sw check src/A.sw beside src/B.sw doesn't say the path means a loose file; n + 1 in a tuple pattern lacks its note; json.as takes no generic codec with an argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
