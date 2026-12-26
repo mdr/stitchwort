@@ -191,6 +191,8 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: New
 
 `found` is what makes the new job's owner one the shop has, which `ownerFound` says.
 
+**A theorem can name the service's own run from the start.** `booked` asks for no random bytes, so `bookedKeeps` says `Sql.outcome`, and the service's theorem carries it over with `Sql.keepsWithEntropy`. It may as well say `Sql.outcomeFrom source (() => signedIn request (booked new))`, with `source: Entropy.Source` among its parameters. The proof is the same, line for line, and in the service `bookedKeeps shop way source request new before` then stands as it is, with no law to carry it. The same goes for `Sql.outcomeAt now` and the clock. The laws are for a theorem that has to say `Sql.outcome`: one about a loop that comes from `Sql.Steps.keeps`, or one that a service without random bytes uses too.
+
 ## The service
 
 <!-- snippet: workshop.sw#every-request -->
