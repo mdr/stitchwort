@@ -6680,11 +6680,29 @@ fn plain_value_in_any_row(
 /// rows ([`performs_only_in_bare_rows`]), elaborated as plain calls, with its
 /// type, if it performs nothing: its callbacks are pure. `None`, with nothing
 /// changed, for any other.
+///
+/// Nor for one whose row or type is still open: the plain way takes its row
+/// to be empty now, while a comparison put aside, or an unknown in its type,
+/// may yet say otherwise. If that comparison fails, the error has to say that
+/// the row was defaulted (`rows::explain_defaulted`).
 pub(crate) fn pure_in_bare_rows(cx: &mut Ctx, body: &Expr) -> Result<Option<(Term, Value)>> {
     if !may_perform(cx, body)? || !performs_only_in_bare_rows(cx, body, None)? {
         return Ok(None);
     }
-    plain_value_in_any_row(cx, body, None)
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
+    let put_aside = cx.e.attempt.row_constraints.borrow().len();
+    let Some((term, ty)) = plain_value_in_any_row(cx, body, None)? else {
+        return Ok(None);
+    };
+    if cx.e.attempt.row_constraints.borrow().len() > put_aside
+        || crate::interfaces::has_unsolved(cx, &ty)?
+    {
+        snapshot.restore(cx);
+        cx.e.forget_not_found_since(warned);
+        return Ok(None);
+    }
+    Ok(Some((term, ty)))
 }
 
 /// What [`as_plain`] found.
