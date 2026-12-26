@@ -35,7 +35,7 @@ def badOrder: Sql.Order Job := { said = _ => "\"id\"", rank = job => (0, [0 - jo
 
 theorem orderFalse: ((all.ordered badOrder).run two).map .id = [2, 1] := byComputing
 
-def badCondition: Sql.Condition Job := { pieces = [Raw "false"], truth = _ => Some True }
+def badCondition: Sql.Condition Job := { said = _ => [Raw "false"], truth = _ => Some True }
 
 theorem conditionFalse: ((all.whereThat badCondition).run two).length = 2 := byComputing
 
