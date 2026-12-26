@@ -540,7 +540,8 @@ theorem Http.Request.readsBodyRefusesBadly ∀ (a: Type) [auto codec: Json.Codec
 --| A path of no segments that reads the body as an `a`. Like the query, it
 --| fits only where the address has ended, so a body is never read for
 --| another route's address. In a request made from the path
---| ([`Http.Request.to`]) the value is the body, as JSON; a link has no
+--| ([`Http.Request.to`]) the value is the body, as JSON, and a
+--| `content-type` header says so; a link has no
 --| body, so [`Http.Path.link`] shows nothing of it.
 def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   shape = [],
@@ -548,13 +549,18 @@ def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   bodyKind = Some (Json.shapeOf a),
   read = Http.Request.readsBody a,
   refusesBadly = Http.Request.readsBodyRefusesBadly a,
-  print = value request => { request | body = (Json.encodeText value).utf8 }
+  print = value request =>
+    { request |
+      headers = request.headers.with (Http.Header.of "content-type" "application/json"),
+      body = (Json.encodeText value).utf8
+    }
 }
 
 --| A path of no segments that holds the request itself. A request made
 --| from the path ([`Http.Request.to`]) takes the held request's headers
 --| and body, and nothing else of it: its method and address, query
---| included, are the path's to say.
+--| included, are the path's to say. With the body goes the `content-type`
+--| that a `.body` hole gave it.
 def Http.Path.ofRequest: Http.Path Http.Request := {
   shape = [],
   queryHoles = [],
@@ -562,7 +568,8 @@ def Http.Path.ofRequest: Http.Path Http.Request := {
   read = request segments => Fits (request, segments),
   refusesBadly = request segments error refused => cases,
   print = held request =>
-    { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body },
+    let own := request.headers.entries.filter (.name != "content-type")
+    { request | headers = { entries = own ++ held.headers.entries }, body = held.body },
   hides = ["the path ends in .request, so its handler sees more of a request than a caller is told to send"]
 }
 
@@ -1337,8 +1344,8 @@ test "Routes: a request made from a path carries its query and its body" :=
   let ask: Http.Tests.Ask := { postcode = "IV27 4AA", grams = 1000 }
   let quotes := Http.Path.from "quotes" |> .body Http.Tests.Ask
   (Http.Request.to Post quotes ask).map (request =>
-    (request.path, Throw.toOption (() => request.json Http.Tests.Ask), quotes.link ask))
-    == Some (["quotes"], Some ask, "/quotes")
+    (request.path, Throw.toOption (() => request.json Http.Tests.Ask), quotes.link ask, "${request.headers}"))
+    == Some (["quotes"], Some ask, "/quotes", "{ entries = [content-type: application/json] }")
     ∧ (Http.Request.to Get Http.Tests.Paths.search (Some Http.Tests.Stage.Booked)).map (.query)
       == Some [("status", "booked")]
     ∧ Http.Tests.told (Http.Test.to Post quotes ask) == (200, "\"quote 1000\"")
@@ -1354,7 +1361,8 @@ test "Routes: a request made from a path with .request leaves out that request's
   [None, Some "3"].map (day =>
     (Http.Request.to Get days (day, held)).map (request => (request.method.name, request.path, request.query)))
     == [Some ("GET", ["rates"], []), Some ("GET", ["rates"], [("day", "3")])]
-    ∧ (Http.Request.to Post quotes ("asked", held)).map (.body) == Some "held".utf8
+    ∧ (Http.Request.to Post quotes ("asked", held)).map (request => (request.body, request.headers.entries))
+      == Some ("held".utf8, [])
     ∧ Fail.toResult (() => (Http.Test.to Get days (None, held)).query) == Ok []
 test "Routes: holes with no address make no request" :=
   ["", ".", "..", "a.b"].map (user => (Http.Request.to Get Http.Tests.Paths.parcelsOf user).isSome)

@@ -31,8 +31,8 @@ import Http.Unfinished (Broken, TooMany)
 --| `Http.Client` is an ability with one operation, so a function that calls
 --| out says so in its type, and a test answers it from memory:
 --| [`Http.Client.answeredBy`] with the other side's own routes, or
---| [`Http.Client.failing`]. There is no handler yet that reaches a real
---| network.
+--| [`Http.Client.failing`]. [`Http.Client.overNet`] sends the calls over the
+--| network, in `main`; to `http` origins only, so far.
 -- (docs/proposals/typed-http-client.md §3, §6; docs/proposals/http-client.md §3, §5)
 
 -- Where the other side is
@@ -150,13 +150,18 @@ def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text,
 --| limit, 5 seconds unless it is given, since a service that waits for
 --| another serves nobody meanwhile.
 --|
+--| `mostBody` is how many bytes the answer's body may have, 1 MiB unless it
+--| is given. An answer with more is a `NoAnswer`, whatever its status, and
+--| the rest of it isn't received.
+--|
 --| The request's path is the one after the origin's own
 --| ([`Http.Call.onWire`] joins them), so the other side's routes, in
 --| memory, see the addresses they are written with.
 type Http.Call = {
   to: Http.Origin,
   request: Http.Request,
-  within: Duration := Duration.ofSeconds 5
+  within: Duration := Duration.ofSeconds 5,
+  mostBody: Nat := 1048576
 }
 
 --| The request as it goes over the network: the path with the origin's in
@@ -202,7 +207,7 @@ def Http.Misread.kept: Nat := 200
 --|
 --| `why` quotes the body, and `start` is some of it, so either may hold what
 --| the other side meant to keep between the two, a new token among it. So
---| it prints without either's quotations ([`Http.Misread.describe`]); all of
+--| it prints without either's values ([`Http.Misread.describe`]); all of
 --| it is [`Http.Misread.inFull`].
 type Http.Misread = { asked: Text, status: Http.Status, why: Text, start: Text }
 
@@ -218,12 +223,41 @@ def Http.Misread.maskOnto (done: List Char) (quoted: Bool): (chars: List Char) �
     else Http.Misread.maskOnto ['*', '*', '*', '"', ..done] True rest
   | [char, ..rest] => Http.Misread.maskOnto (if quoted then done else [char, ..done]) quoted rest
 
+--| The words with each that is a number written `***`, but for the place in
+--| `line 3, column 14`.
+def Http.Misread.maskNumbers (words: List Text): List Text :=
+  let isNumber := (word: Text) =>
+    match word.toList with
+      | ['-', digit, .._] => digit.isAsciiDigit
+      | [digit, .._] => digit.isAsciiDigit
+      | [] => False
+  (words.foldLeft ([], "") ((done, before) word =>
+    let shown := if isNumber word ∧ before != "line" ∧ before != "column" then "***" else word
+    ([shown, ..done], word))).fst.reverse
+
+--| A reader's message with every value of the body's in it written `***`:
+--| what comes after `found`, but for `null` and `the end`; every text in
+--| quotes; and every number, the reader's own among them. The path to the
+--| value stays, and in a type with a `Map` that has the body's keys in it.
+def Http.Misread.masked (why: Text): Text :=
+  let hide := (said: Text) =>
+    let words := Text.fromList (Http.Misread.maskOnto [] False said.toList) |> .split ' '
+    Http.Misread.maskNumbers words.toList |> .joinWith " "
+  match why.splitOnce ", found " with
+    | None => hide why
+    | Some (before, value) =>
+      let shown :=
+        if value == "null" ∨ value == "the end" then value
+        else if value.startsWith "\"" then "\"***\""
+        else "***"
+      "${hide before}, found ${shown}"
+
 --| What went wrong, for a log or a person: the call, the status and the
---| reader's message, with every text the message quotes written `"***"`:
+--| reader's message, with every value it tells of written `***`
+--| ([`Http.Misread.masked`]):
 --| `GET https://api.example.com/repos/wort: 200, and the answer doesn't read: owner: expected an object, found "***"`.
 def Http.Misread.describe (misread: Http.Misread): Text :=
-  let why := Text.fromList (Http.Misread.maskOnto [] False misread.why.toList)
-  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${why}"
+  "${misread.asked}: ${misread.status}, and the answer doesn't read: ${Http.Misread.masked misread.why}"
 
 --| All of it, on one line, with the reader's message and the start of the
 --| body as they were: for trying out an API, and not for a log, since a
@@ -251,7 +285,7 @@ instance Http.Misread.instShow: Show Http.Misread := Show.fromText Http.Misread.
 --|   whose body isn't the type it was read as.
 --|
 --| It prints as [`Http.Problem.describe`], which holds no token that was
---| sent in a header or a query, and nothing of the answer's body.
+--| sent in a header or a query, and no value from the answer's body.
 type Http.Problem =
   | Unaddressed (asked: Text)
   | NotSent (why: Text) (asked: Text)
@@ -261,7 +295,7 @@ type Http.Problem =
 
 --| What went wrong in one line, for a log or a person: the call and what
 --| came of it, such as `GET https://api.example.com/repos/wort: refused, 404`.
---| It has no header, no query's value and nothing from the answer's body
+--| It has no header, no query's value and no value from the answer's body
 --| ([`Http.Misread.describe`]).
 def Http.Problem.describe: (problem: Http.Problem) → Text
   | Unaddressed asked => "${asked}: not sent: that is no address"
@@ -329,7 +363,8 @@ def Http.Problem.refusedWith (problem: Http.Problem) (status: Http.Status) (a: T
     | Refused response _ => if response.status == status then problem.refusedAs a else Err problem
     | _ => Err problem
 
---| Sends the call, and gives the whole answer if it is a 2xx.
+--| Sends the call, and gives the whole answer if it is a 2xx. (An
+--| [`Http.Status`] is 200 or more, so a 1xx is never an answer.)
 def Http.Client.sent (call: Http.Call): {Http.Client} Result Http.Response Http.Problem :=
   match Http.Client.send call with
     | Ok response => if response.status.code < 300 then Ok response else Err (Refused response call.line)
@@ -715,6 +750,25 @@ test "Http.Misread.describe: a quote inside a quoted text, and one that doesn't 
   ["found \"a\\\"s3cret\", then", "found \"s3cret", "no case \"a\": expected \"b\""].map (why =>
     Text.fromList (Http.Misread.maskOnto [] False why.toList))
     == ["found \"***\", then", "found \"***", "no case \"***\": expected \"***\""]
+
+test "Http.Misread.masked: no value of the body's, quoted or not, and what the reader wanted stays" :=
+  ["stars: expected text, found 1250", "found: expected a whole number, found -12.5e3",
+        "items[2].on: expected text, found true", "expected an object, found [1250,\"s3cret\"]",
+        "expected an object, found {\"a\":1, found 2", "owner: expected an object, found null",
+        "line 3, column 14: expected ',' or ']', found 's'", "line 1, column 1: expected a value, found the end",
+        "address2: 9007199254740993 is over 9007199254740991", "temperature: -5 is outside",
+        "the key \"07\" isn't a whole number"].map Http.Misread.masked
+    == ["stars: expected text, found ***", "found: expected a whole number, found ***",
+      "items[2].on: expected text, found ***", "expected an object, found ***", "expected an object, found ***",
+      "owner: expected an object, found null", "line 3, column 14: expected ',' or ']', found ***",
+      "line 1, column 1: expected a value, found the end", "address2: *** is over ***", "temperature: *** is outside",
+      "the key \"***\" isn't a whole number"]
+
+test "Http.Client.call: a number where a text was wanted isn't in the words for a log" :=
+  let read := () => Http.Client.call Get Http.Tests.Client.api (Http.Path.from "pin").path () Text
+  match Http.Client.answeredBy (_ => Http.okText "application/json" "1250") read with
+    | Err problem => ¬problem.describe.contains "1250" ∧ problem.describe.contains "expected text"
+    | Ok _ => False
 
 test "Http.Client.call: the time limit is always there, and is the one given" :=
   let limits := (prog: () → {Http.Client} Result Nat Http.Problem) =>

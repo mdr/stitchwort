@@ -822,6 +822,26 @@ readers are functions of their own below the request line; anything new
 in `Http.Limits` or `Http.Refusal` should not assume there is a status to
 answer with.
 
+**Lanes 2 and 3 as built (SW-8625, 26 December 2026)**, in
+`Http/ResponseReader.sw` and `Http/OverNet.sw`. Where they differ from the
+sections above:
+
+- A body with neither a length nor chunks is read until the connection
+  closes (§7.3 refused it), whatever the version and with no
+  `connection: close` asked for. A reset there is a failure, an orderly
+  close isn't, so a body cut short by a program that died looks whole.
+- The reader's refusals are `Http.Unanswered.NoAnswer`, not a case of their
+  own.
+- Every interim answer but 101 is skipped, four at most; one that says it
+  has a body is refused.
+- The body's limit is `Http.Call.mostBody`; the head's 32 KiB count the
+  status line and the interim answers.
+- A call to an `https` origin is `NotSent`. A secured connection needs from
+  the host what `Net` has now, on a socket that `connect` gave: `receive`
+  and `send` with their limits, `close`, and an orderly close told from a
+  cut-off one (TLS's `close_notify`), which a body that ends at the close
+  depends on.
+
 ## 10. Questions for Matt
 
 Two. Both change what the first lanes build. They are on the page too.
