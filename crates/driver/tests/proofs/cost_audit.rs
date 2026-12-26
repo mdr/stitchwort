@@ -4794,6 +4794,10 @@ def arrayListTwice (a b: Array Nat): Nat := match a, b with
   | { toList = [x, ..rest] }, { toList = [y, ..more] } => x + y
   | _, _ => 0
 
+def inVec (rows: Vec (Array Nat) 1): Nat := match rows with
+  | VCons ({ toList = [x, ..rest] }) _ => x
+  | VCons ({ toList = [] }) _ => 0
+
 def text (t: Text): Nat := match t with
   | MkText [c, ..rest] => c.toNat
   | MkText [] => 0
@@ -4807,6 +4811,7 @@ theorem finIs: fin.time FZero = 1 := byComputing
 theorem arrayIs: array.time (Array.replicate 30 0) = 1 := byComputing
 theorem arrayListIs: arrayList.time (Array.replicate 30 0) = 32 := byComputing
 theorem arrayListTwiceIs: arrayListTwice.time (Array.replicate 30 0) (Array.replicate 50 0) = 84 := byComputing
+theorem inVecIs: inVec.time (VCons (Array.replicate 30 0) VNil) = 32 := byComputing
 theorem textIs: text.time "abc" = 2 := byComputing
 "#
         ),

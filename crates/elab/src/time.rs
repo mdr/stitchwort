@@ -2428,8 +2428,9 @@ impl Walk<'_> {
 
     /// The types of the fields a `match` branch on the variable `ix` at
     /// depth `d` binds, for the branch's constructor `ctor`, each in the
-    /// context before its field. `None`s where the scrutinee's type is not
-    /// known or is an indexed family.
+    /// context before its field: the type's parameters, then the fields before
+    /// it (no field's type names the scrutinee's indices). `None`s where the
+    /// scrutinee's type is not known.
     fn field_types(
         &self,
         ix: usize,
@@ -2441,12 +2442,15 @@ impl Walk<'_> {
         let decl = self.e.kernel.env.data(data);
         let fields = &decl.ctors()[ctor].fields;
         let none = || Ok(vec![None; fields.len()]);
-        let Some(Value::Data(d2, params)) = self.type_value(&Term::Var(ix), d)? else {
+        let Some(Value::Data(d2, args)) = self.type_value(&Term::Var(ix), d)? else {
             return none();
         };
-        if d2 != data || params.len() != decl.params().len() {
+        if d2 != data {
             return none();
         }
+        let Some(params) = args.get(..decl.params().len()) else {
+            return none();
+        };
         let g = &self.e.ev();
         let level = self.level(d);
         let mut env: Vec<Value> = params.to_vec();
