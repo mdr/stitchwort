@@ -177,9 +177,9 @@ struct FailedArm {
     /// The arm's right-hand side, printed: its shape and every span, without
     /// the nodes' identities.
     body: String,
-    /// Whether the partial unfold was on, and how many of its results the
-    /// arm kept.
-    unfold_path: bool,
+    /// Which searches were on ([`crate::unfold_path::searches`]), and how many
+    /// results of the partial unfold the arm kept.
+    unfold_path: (bool, bool),
     kept: u64,
     /// How many second tries the `rewrite`s in it had left, and used.
     second_tries: usize,
@@ -339,7 +339,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     if fate == Fate::Kept {
         return None;
     }
-    let unfold_path = crate::unfold_path::enabled();
+    let unfold_path = crate::unfold_path::searches();
     let second_tries = cx.e.decl.rewrite_places.borrow().second_tries_left();
     let here = |arm: &FailedArm| {
         arm.at == at
@@ -425,7 +425,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         return not_kept("not kept: its goal or hypotheses can't be compared");
     };
     let body = format!("{body:?}");
-    let unfold_path = crate::unfold_path::enabled();
+    let unfold_path = crate::unfold_path::searches();
     let arm = FailedArm {
         at,
         body,
