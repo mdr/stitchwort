@@ -26,6 +26,11 @@
 //! its arms, where it may be parted again. Only in a proof, where it makes no
 //! difference which term it is, and only where the declaration doesn't check
 //! without ([`crate::further`]).
+//!
+//! If the nested form fails for a case it is missing, with everything found,
+//! the case isn't one the hypotheses rule out, and the error is that
+//! ([`missing_case`]), in place of the first, which can only say that the
+//! cases it lists may be impossible (SW-8594).
 
 use stitchwort_core::Term;
 use stitchwort_core::collections::HashSet;
@@ -37,19 +42,19 @@ use super::parts;
 use crate::check::{Ctx, Result};
 
 /// `first`, the failure of `expr`, a `match` checked against `goal` from where
-/// `before` was taken, with `warned` warnings noted; or, if one of its
-/// expressions wasn't found and the nested form can be made and checks, its
-/// term.
+/// `before` was taken, with `reported` warnings and errors of other arms
+/// noted; or, if one of its expressions wasn't found and the nested form can
+/// be made and checks, its term, or if it lacks a case, that.
 #[inline(never)]
 pub(super) fn nested_or(
     cx: &mut Ctx,
     expr: &Expr,
     goal: &Value,
     before: crate::undo::Snapshot,
-    warned: usize,
+    (warned, errors): (usize, usize),
     first: Diagnostic,
 ) -> Result<Term> {
-    let (_, _, span, _) = parts(expr);
+    let (_, _, span, kind) = parts(expr);
     let column = match cx.e.decl.unfound.take() {
         Some((at, column)) if at == span => column,
         _ => return Err(first),
@@ -57,7 +62,12 @@ pub(super) fn nested_or(
     if crate::undo::fatal(&first) || !crate::cases::is_proposition(cx, goal)? {
         return Err(first);
     }
-    let Some((nested, shared)) = nested(expr, column) else {
+    let Some(Nested {
+        expr: nested,
+        shared,
+        ..
+    }) = nested(expr, column, false)
+    else {
         return Err(first);
     };
     let total = crate::known_arms::steps(cx.e);
@@ -77,8 +87,30 @@ pub(super) fn nested_or(
     let g = cx.g();
     let budget = &g.machine.budget;
     let start = budget.total_work();
-    let result = budget.limited(&mut allowed, || super::check_match(cx, &nested, goal));
+    let first_errors = cx.e.attempt.branch_errors.borrow().len();
+    let again = crate::undo::Snapshot::take(cx);
+    let mut beginnings = Vec::new();
+    let mut result = budget.limited(&mut allowed, || super::check_match(cx, &nested, goal));
+    // Which `match` lacks a case is told by where it is, and those made are
+    // all where `expr` is.
+    if let Err(e) = &result
+        && !crate::undo::fatal(e)
+        && first.is_missing_unrefined()
+        && !cx.e.only_tested()
+        && lacks_a_case(e, &cx.e.attempt.branch_errors.borrow()[first_errors..])
+        && let Some(apart) = self::nested(expr, column, true)
+    {
+        again.restore(cx);
+        cx.e.attempt
+            .branch_errors
+            .borrow_mut()
+            .truncate(first_errors);
+        cx.e.attempt.lambda_warnings.borrow_mut().truncate(warned);
+        result = budget.limited(&mut allowed, || super::check_match(cx, &apart.expr, goal));
+        beginnings = apart.beginnings;
+    }
     let took = budget.total_work() - start;
+    let mut missing = false;
     let result = match result {
         Ok(Some(term)) => Ok(term),
         Ok(None) => {
@@ -87,12 +119,29 @@ pub(super) fn nested_or(
             Err(first)
         }
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => Err(first),
+        Err(e) => {
+            let mut all = vec![e];
+            all.extend((cx.e.attempt.branch_errors.borrow_mut()).drain(first_errors..));
+            match missing_case(&first, span, &all, &beginnings) {
+                Some(case) => {
+                    let case = super::in_context(cx, case, kind, &[], &[]);
+                    missing = true;
+                    let mut kept = cx.e.attempt.branch_errors.borrow_mut();
+                    kept.truncate(errors);
+                    kept.extend(all.into_iter().filter(|e| !crate::missing::listed(e)));
+                    Err(case)
+                }
+                None => {
+                    (cx.e.attempt.branch_errors.borrow_mut()).extend(all.into_iter().skip(1));
+                    Err(first)
+                }
+            }
+        }
     };
     fired.outcome(&result);
     {
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
-        if result.is_ok() {
+        if result.is_ok() || missing {
             // An arm in several arms of the outer `match` may never be
             // reached in one of them.
             let from = warned.min(noted.len());
@@ -106,7 +155,102 @@ pub(super) fn nested_or(
         noted.append(&mut warnings);
     }
     (cx.e.decl.further).tried(span, result.is_ok(), took);
+    if missing {
+        (cx.e.decl.further).says_more(span);
+    }
     result
+}
+
+/// Whether `e` or one of `others`, the errors of a nested form, lists missing
+/// cases of a `match` whose expressions were found.
+fn lacks_a_case(e: &Diagnostic, others: &[Diagnostic]) -> bool {
+    (std::iter::once(e).chain(others))
+        .any(|e| crate::missing::listed(e) && !e.is_missing_unrefined())
+}
+
+/// The error for the cases that `errors`, those of the nested form, say are
+/// missing from it: `first`, that of the `match` at `span` as written, lists
+/// them with others that its hypotheses may rule out. `None` if that isn't
+/// what `first` says, or if a `match` of the nested form that lacks a case
+/// didn't find its expressions either.
+fn missing_case(
+    first: &Diagnostic,
+    span: Span,
+    errors: &[Diagnostic],
+    beginnings: &[Beginning],
+) -> Option<Diagnostic> {
+    if !first.is_missing_unrefined() || first.primary_span() != Some(span) {
+        return None;
+    }
+    let mut cases = Vec::new();
+    for e in errors.iter().filter(|e| crate::missing::listed(e)) {
+        if e.is_missing_unrefined() {
+            return None;
+        }
+        let at = e.primary_span()?;
+        let listed = e.missing_data()?;
+        let listed = listed.order.iter().zip(&listed.fills);
+        if at == span {
+            let rest = ", _".repeat(beginnings.first()?.rest);
+            cases.extend(listed.map(|(order, case)| (order.clone(), format!("{case}{rest}"))));
+        } else if let Some(i) = beginnings.iter().position(|b| b.inner == at) {
+            let beginning = beginnings[i].text.as_ref()?;
+            cases.extend(listed.map(|(order, case)| {
+                let order = std::iter::once(i).chain(order.iter().copied()).collect();
+                (order, format!("{beginning}, {case}"))
+            }));
+        }
+    }
+    (!cases.is_empty()).then(|| crate::missing::diagnostic(span, cases))
+}
+
+/// `pattern` as a missing case shows it, in brackets where it is an argument
+/// and needs them. `None` for a kind it doesn't write.
+///
+/// Depth: the patterns as written.
+fn text(pattern: &Pattern, argument: bool) -> Option<String> {
+    Some(match pattern {
+        Pattern::Var(x) => x.text.clone(),
+        Pattern::Wildcard(_) => "_".to_string(),
+        Pattern::Num(n, _) => n.to_string(),
+        Pattern::Nil(_) => "[]".to_string(),
+        Pattern::Ctor(c, ps, _) if ps.is_empty() => c.text.clone(),
+        Pattern::Ctor(c, ps, _) => {
+            let mut written = c.text.clone();
+            for p in ps {
+                written.push(' ');
+                written.push_str(&text(p, true)?);
+            }
+            if argument {
+                format!("({written})")
+            } else {
+                written
+            }
+        }
+        Pattern::Cons(p, q, _) => format!("[{}, ..{}]", text(p, false)?, text(q, false)?),
+        Pattern::Tuple(p, q, _) => format!("({}, {})", text(p, false)?, text(q, false)?),
+        _ => return None,
+    })
+}
+
+/// An arm of the outer `match` of a nested form.
+struct Beginning {
+    /// Its patterns, as a missing case shows them.
+    text: Option<String>,
+    /// Where the `match` in it is said to be: in no other arm the same, if
+    /// they were made `apart`.
+    inner: Span,
+    /// How many expressions that is on.
+    rest: usize,
+}
+
+/// A `match` made as nested ones.
+struct Nested {
+    expr: Expr,
+    /// The arms that are in several arms of the outer `match`.
+    shared: Vec<Alt>,
+    /// The arms of the outer `match`.
+    beginnings: Vec<Beginning>,
 }
 
 /// How the values one pattern matches are related to those of another.
@@ -216,8 +360,10 @@ fn names(pattern: &Pattern, found: &mut HashSet<String>) -> bool {
 /// - what the rest is on mustn't mention a name an arm of the outer binds,
 ///   which would be another variable there.
 ///
-/// With it, the arms that are in several arms of the outer.
-fn nested(expr: &Expr, column: usize) -> Option<(Expr, Vec<Alt>)> {
+/// The `match`es made are all said to be where `expr` is, which is what their
+/// definitions are numbered by; or, with `apart`, each up to the first arm that
+/// begins as its own does, for an error of one to say which.
+fn nested(expr: &Expr, column: usize, apart: bool) -> Option<Nested> {
     let (scrutinees, alts, span, kind) = parts(expr);
     if column == 0 || column >= scrutinees.len() || !matches!(kind, MatchKind::Match) {
         return None;
@@ -264,7 +410,22 @@ fn nested(expr: &Expr, column: usize) -> Option<(Expr, Vec<Alt>)> {
     };
     let mut ordered = beginnings.clone();
     ordered.sort_by_key(covered);
-    let inner_span = rest[0].expr.span().to(span);
+    let inner_span = |beginning: &[Pattern]| {
+        let own = (alts.iter())
+            .filter(|_| apart)
+            .find(|alt| Relation::of_rows(&alt.patterns[..column], beginning) == Relation::Same)
+            .map_or(span, |alt| alt.span);
+        rest[0].expr.span().to(own)
+    };
+    let shown = (ordered.iter())
+        .map(|beginning| Beginning {
+            text: (beginning.iter().map(|p| text(p, false)))
+                .collect::<Option<Vec<_>>>()
+                .map(|columns| columns.join(", ")),
+            inner: inner_span(beginning),
+            rest: rest.len(),
+        })
+        .collect();
     let arms = ordered
         .into_iter()
         .map(|beginning| {
@@ -276,7 +437,7 @@ fn nested(expr: &Expr, column: usize) -> Option<(Expr, Vec<Alt>)> {
                 body: Some(Expr::Match {
                     scrutinees: rest.to_vec(),
                     alts,
-                    span: inner_span,
+                    span: inner_span(beginning),
                     kind,
                 }),
             }
@@ -289,13 +450,16 @@ fn nested(expr: &Expr, column: usize) -> Option<(Expr, Vec<Alt>)> {
         })
         .cloned()
         .collect();
-    let nested = Expr::Match {
-        scrutinees: before.to_vec(),
-        alts: arms,
-        span,
-        kind,
-    };
-    Some((nested, shared))
+    Some(Nested {
+        expr: Expr::Match {
+            scrutinees: before.to_vec(),
+            alts: arms,
+            span,
+            kind,
+        },
+        shared,
+        beginnings: shown,
+    })
 }
 
 /// Whether `at` is in one of `alts`, and not in its body.

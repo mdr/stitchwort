@@ -829,7 +829,10 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
     let before = crate::undo::Snapshot::take(cx);
-    let warned = cx.e.attempt.lambda_warnings.borrow().len();
+    let reported = (
+        cx.e.attempt.lambda_warnings.borrow().len(),
+        cx.e.attempt.branch_errors.borrow().len(),
+    );
     // Whether an error is about this `match`, not one inside an alternative.
     let own = |e: &Diagnostic| e.primary_span() == Some(span);
     let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
@@ -873,7 +876,7 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
         Err(e) => {
             cx.statement_arms = statement_arms;
             cx.reset(mark);
-            return one_by_one::nested_or(cx, expr, goal, before, warned, e);
+            return one_by_one::nested_or(cx, expr, goal, before, reported, e);
         }
         result => result,
     };
