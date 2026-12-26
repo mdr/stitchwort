@@ -396,6 +396,11 @@ tasks:
       - '{{.ROOT_DIR}}/dev/features-check'
       - '{{.ROOT_DIR}}/dev/test-alloc-check'
 
+  test:flake-sources:
+    desc: Fail if flake.nix's sources lack a file that the Rust code embeds with include_str! or include_bytes!, which only `nix build` would notice (3 s, builds nothing)
+    cmds:
+      - '{{.ROOT_DIR}}/dev/flake-sources'
+
   audit:deps:
     desc: Look up Cargo.lock's crates in the RustSec database of known faults, which it downloads (a few seconds; run by hand)
     summary: |
@@ -457,6 +462,7 @@ tasks:
       STITCHWORT_TIER: quick
     cmds:
       - '{{.STEP}} features -- task test:features'
+      - '{{.STEP}} "flake sources" -- task test:flake-sources'
       - '{{.STEP}} fmt -- cargo fmt --check'
       - '{{.STEP}} glossary -- tools/fmt/dev/check-glossary.sh'
       - '{{.STEP}} "sf check" -- task sf:check'
