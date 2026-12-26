@@ -418,5 +418,12 @@ ask once, as the same call of a computed function does (`docs/syntax.md`,
 SW-8056). A program that relied on the name no longer asks.
 `bound_performers.rs` holds a table of places and how often each asks.
 
+A method on a name an arm binds is now read with that name's type. So
+`rest.all (char => …)` is found to be `List.all`, whose callback may perform,
+as the same call on a parameter always was, and a `let`-bound lambda around it
+is written as giving `CompIn Empty Bool`, which is `Bool` by computation. The
+hashes of `Std.Sql.CheckText.fields` and `Std.Http.OpenApi.securedBy` move by
+that annotation alone, and of what uses them.
+
 **A name used twice.** A name that several globals share, which only the
 types decide between, can't be judged either when it is given arguments.
