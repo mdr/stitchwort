@@ -1,5 +1,5 @@
 {
-  "next": 8673,
+  "next": 8674,
   "tickets": [
     {
       "id": 47,
@@ -89324,7 +89324,7 @@
     {
       "id": 8647,
       "title": "A field attribute that a hand-written instance ignores says nothing: json.as or json.digits on a field whose type has its own Json.Codec",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89332,7 +89332,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Reasoned by SW-8624's lane, not tested: try it first. Perhaps L-MARK-UNUSED should fire.",
+      "body": "Reasoned by SW-8624's lane, not tested: try it first. Perhaps L-MARK-UNUSED should fire.\n\nDone (cd0017240d), for batch 78: L-MARK-UNUSED for json.as and json.either too.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89340,7 +89340,7 @@
     {
       "id": 8648,
       "title": "The self-hosted formatter and a named argument in an attribute, @[json.as Json.seconds]",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89348,7 +89348,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-8624's lane read that tools/fmt refuses it, not run. Pin that it is refused, not printed differently. Taking it into a slice is Matt's (D3688).",
+      "body": "SW-8624's lane read that tools/fmt refuses it, not run. Pin that it is refused, not printed differently. Taking it into a slice is Matt's (D3688).\n\nDone (465150e84a), for batch 78: pinned that tools/fmt refuses them.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89485,7 +89485,7 @@
     {
       "id": 8656,
       "title": "E-MAIN-TYPE names a handler only for Files: use the lookup that a call in main has (main_abilities.rs); and the Files note is lost when main is run by its full name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89493,7 +89493,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").",
+      "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").\n\nDone (bc211fb443), for batch 78: E-MAIN-TYPE and E-RUN-TYPE name the handlers and their order. The same commit mends files.rs's the_advice_to_wrap_main_is_for_the_library_s_files, broken in main by SW-8651.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89517,7 +89517,7 @@
     {
       "id": 8658,
       "title": "Two interfaces from one library file that isn't loaded yet compare as equal in module.rs (Global::Pending), so an instance can be silently dropped",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89525,7 +89525,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Met by SW-8627's lane, which compares the last part of the names as well, for its own case only. Find the other places that compare a Pending interface, with a program that shows each fault, or a comment on Global::Pending if there are none.",
+      "body": "Met by SW-8627's lane, which compares the last part of the names as well, for its own case only. Find the other places that compare a Pending interface, with a program that shows each fault, or a comment on Global::Pending if there are none.\n\nDone (890be8f7d7), for batch 78, at the root: Global::Pending holds the name's place in the index, so two names of one unloaded file differ. import Std.Json (Key as MapKey) with an instance by hand was refused with E-INSTANCE-OVERLAP. SW-8627's workaround is gone. Cache format 64.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89549,7 +89549,7 @@
     {
       "id": 8660,
       "title": "Secret.same, a comparison that takes the same time whatever is right, and request.bearer giving a Secret as request.basic does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89557,7 +89557,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Secret's doc tells each program to write Crypto.sameBytes a.reveal.utf8 b.reveal.utf8; bearer gives a plain Text, which a log or an error can print. From SW-8657's lane.",
+      "body": "Secret's doc tells each program to write Crypto.sameBytes a.reveal.utf8 b.reveal.utf8; bearer gives a plain Text, which a log or an error can print. From SW-8657's lane.\n\nDone on lane/SW-8660 (17e8bb67ed), read by the orchestrator; for batch 78. Secret.same with Secret.sameIff (a.same b = True iff a = b); request.bearer is an Option Secret; the bearer law is unchanged. Model result: Opus, worked, 72 min (est. 70), with SW-8656, SW-8658, SW-8647, SW-8648.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89597,7 +89597,7 @@
     {
       "id": 8663,
       "title": "An unknown plain word is offered any library function of that name, helpers included: missing gives 'the library has Std.Json.missing'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89613,7 +89613,7 @@
     {
       "id": 8664,
       "title": "An untyped let service := () => answer () in everyRespond's property: the error is about _holds and _handler, and could say to write the type on the let",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89725,7 +89725,7 @@
     {
       "id": 8671,
       "title": "check --std panics on a library file with unresolved names: 'an item outlived its placeholder (invariant 1)', crates/elab/src/queue.rs:393",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89750,6 +89750,22 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8673,
+      "title": "import Std.Sql.Query (..) and Std.Sql.Ordered (..), then def Narrows.foo: accepted since SW-8658, where E-STD-NAMESPACE refused it, since that check looks only at names with one meaning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
