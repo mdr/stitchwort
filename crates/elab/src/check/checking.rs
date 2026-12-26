@@ -765,12 +765,33 @@ pub(super) fn explain_check_error(
     expected: &Value,
     e: Diagnostic,
 ) -> Diagnostic {
+    let e = match expr {
+        Expr::Var(name) if e.kind == Kind::UnknownName && wants_plain_value(cx, expected) => {
+            let call = crate::scope::CallSite {
+                argc: Some(0),
+                proof: cx.body_wants_proof(),
+                value: true,
+            };
+            cx.e.not_found_with(name, &cx.scope_names(), call)
+        }
+        _ => e,
+    };
     let e = crate::numbers::explain_default(cx, e, &[expected]);
     let e = hidden_function_note(cx, expr, expected, e);
     match crate::new_types::mismatch_note(cx, expr, expected, &e) {
         Some(note) => e.with_note(note),
         None => e,
     }
+}
+
+/// Whether `expected` is a type of data, and no computation: not a function,
+/// a proposition or an unknown.
+fn wants_plain_value(cx: &Ctx, expected: &Value) -> bool {
+    let g = cx.g();
+    let Ok(Value::Data(d, _)) = force(&g, expected.clone()) else {
+        return false;
+    };
+    g.env.registry().data(Builtin::Comp) != Some(d) && g.data(d).sort() != Sort::Prop
 }
 
 /// Notes, for each unknown at the head of `expected`, that it is part of the
