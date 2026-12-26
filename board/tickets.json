@@ -1,5 +1,5 @@
 {
-  "next": 8656,
+  "next": 8657,
   "tickets": [
     {
       "id": 47,
@@ -87287,7 +87287,7 @@
     {
       "id": 8537,
       "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87614,7 +87614,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.\n\nDesign note docs/proposals/exact-decimals.md (lane/SW-8555 8a7446e2ca), in batch-71: Decimal 3 to compute with, Numeric 12 3 (at most 12 digits) for columns and JSON, rounding named at each call, stages 1 to 3. Waits for Matt: D4238 (the two types), D4239 (a JSON number up to 15 digits). The bare literal is asked when stage 3 is near. Model result: Fable, worked, 9 min (est. 60).",
+      "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.\n\nDesign note docs/proposals/exact-decimals.md (lane/SW-8555 8a7446e2ca), in batch-71: Decimal 3 to compute with, Numeric 12 3 (at most 12 digits) for columns and JSON, rounding named at each call, stages 1 to 3. Waits for Matt: D4238 (the two types), D4239 (a JSON number up to 15 digits). The bare literal is asked when stage 3 is near. Model result: Fable, worked, 9 min (est. 60).\n\nFrom the lane that was stopped on SW-8616 (26 Dec), if D4238 leaves decimals in the value: < on { digits, places } compiles today and compares digits first; Sub's law fails for a - that keeps places (1 + 0.00 - 0.00 is 1.00); a limit on size clashes with an unconditional Json.IsFaithful for json.digits. All three speak for the paper's own recommendation, places in the type.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
@@ -88781,7 +88781,7 @@
     {
       "id": 8619,
       "title": "Pilot: a read-back law with a condition for JSON types (dates, seconds, a kept unknown word)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88829,7 +88829,7 @@
     {
       "id": 8622,
       "title": "ran is refused on wide tables where byComputing works, and the message is a mismatch of two long terms",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88910,7 +88910,7 @@
     {
       "id": 8626,
       "title": "An unmarked field type's error offers a Spelling where @[json] alone gives the word; and a route's description shows a type of words as JSON, not its name",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88926,7 +88926,7 @@
     {
       "id": 8627,
       "title": "A marked type of plain words as a map's key in JSON",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89209,7 +89209,7 @@
     {
       "id": 8644,
       "title": "Basic sign-in on typed calls: signedIn always sends authorization as Bearer",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89225,7 +89225,7 @@
     {
       "id": 8645,
       "title": "The server's chunk reader keeps a piece for each chunk: about 230 MB for a 1 MiB body of one-byte chunks",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89233,7 +89233,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The client's was mended in SW-8638 (ResponseReader.sw, Chunks.with joins pieces); the server's is Http.Wire.chunks. Its laws have to hold after. A stranger can send it.",
+      "body": "The client's was mended in SW-8638 (ResponseReader.sw, Chunks.with joins pieces); the server's is Http.Wire.chunks. Its laws have to hold after. A stranger can send it.\n\nDone on lane/SW-8645 (d57e9dc363), read by the orchestrator; for batch 76. Http.Wire.keep joins a chunk to the pieces before it that are less than twice as long: 1 MiB in one-byte chunks is held in at most 20 pieces, 213 MB to 43 (16 when each arrives alone), CPU 0.93 to 1.47 s in the worst case. chunksOn, chunksResumed, chunksWaits and readingsAgree keep their statements; 4,000 changed requests read alike by both readers, at every cut. No other such fault in heads, many header lines or bodies of known length; one connection is served at a time. Model result: Opus, worked, 18 min (est. 45).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89305,7 +89305,7 @@
     {
       "id": 8650,
       "title": "stitchwort audit says nothing about main in a project, and doesn't say that it doesn't",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89313,7 +89313,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 4. crates/cli/src/main.rs calls trust_of_file only in the branch for files.",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 4. crates/cli/src/main.rs calls trust_of_file only in the branch for files.\n\nDone on lane/SW-8650 (c3fce1ab9c), read by the orchestrator; for batch 76. The list for a project's main, by namespace, folder, path or full name; several programs, none, or one that can't be run get a note; --json has program and unlisted_programs. Left: guide chapter 12 still says 'for a file with a main' (mend at the merge). Model result: Opus, worked, 47 min (est. 45), with SW-8651.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89321,7 +89321,7 @@
     {
       "id": 8651,
       "title": "Messages for a newcomer to the HTTP client: Client not imported gives no hint, and a call with no handler doesn't name Client.overNet",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89329,7 +89329,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8649-trial-9-http-client.md, items 6 and 9. The import hint asks whether the name is directly under Std (is_std_root); Client is Std.Http.Client. main can't have Http.Client, so 'add it to the function's type' misleads there; handlers in the wrong order don't say which goes outside.",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, items 6 and 9. The import hint asks whether the name is directly under Std (is_std_root); Client is Std.Http.Client. main can't have Http.Client, so 'add it to the function's type' misleads there; handlers in the wrong order don't say which goes outside.\n\nDone on lane/SW-8650 (998d6f6fc5, 225194d376), read by the orchestrator; for batch 76. An ability or a dotted library name with no import gets the hint and the quick fix, for any namespace; an ability main can't have names its handler, found by its type in the library, and what goes outside it, with a test that the advised nesting checks.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89353,7 +89353,7 @@
     {
       "id": 8653,
       "title": "nix build has been broken since 23 Dec: the flake's sources lack crates/rt/src/files.js",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -89361,10 +89361,12 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8629's lane: include_str!(\"files.js\") in stitchwort-rt fails in the sandbox. Its branch adds the line to flake.nix; it notes docs/testing.md too, look at what reads it. Nothing in the verifier runs nix build: a cheap check that every include_str! file is in the flake's sources would have caught it.\n\ndocs/testing.md was missing too (crates/cli/src/env_switches.rs). Both added to flake.nix; nix build of the default package running.",
+      "body": "Found by SW-8629's lane: include_str!(\"files.js\") in stitchwort-rt fails in the sandbox. Its branch adds the line to flake.nix; it notes docs/testing.md too, look at what reads it. Nothing in the verifier runs nix build: a cheap check that every include_str! file is in the flake's sources would have caught it.\n\ndocs/testing.md was missing too (crates/cli/src/env_switches.rs). Both added to flake.nix; nix build of the default package running.\n\nnix build .#default passes on the Mac with both files in the flake's sources (17:00), and the built compiler runs. Still wanted: a cheap check that every include_str! file is in them.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "575aad9968"
+      ]
     },
     {
       "id": 8654,
@@ -89394,6 +89396,22 @@
       ],
       "epic": "microservice",
       "body": "Proposed by SW-8649's lane: issue-tracker.sw, shop.sw and shop-orders.sw each have it. It decides what counts as an outage for everybody; see first what the next trial writes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8656,
+      "title": "E-MAIN-TYPE names a handler only for Files: use the lookup that a call in main has (main_abilities.rs); and the Files note is lost when main is run by its full name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
