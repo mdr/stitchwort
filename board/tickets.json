@@ -1,5 +1,5 @@
 {
-  "next": 8535,
+  "next": 8540,
   "tickets": [
     {
       "id": 47,
@@ -86050,7 +86050,7 @@
     {
       "id": 8467,
       "title": "A law through Entropy: Entropy.given (a handler that answers from any source) and Sql.keepsWithEntropy, as KeepsWithClock.sw has the clock",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86058,7 +86058,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.",
+      "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.\n\nDone on lane/SW-8467 (d2f839a6e4), in batch-71. Entropy.given, Sql.outcomeFrom and outcomeAtFrom (with the clock), and the laws that take a proof of a handler that draws nothing into a service that draws. Guide chapters 14 and 15: the sign-in service proved whole. Statements read by the orchestrator. Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -86853,7 +86853,7 @@
     {
       "id": 8513,
       "title": "byFacts doesn't close a premise Some k = Some _ by taking the unknown to be k",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86863,7 +86863,7 @@
       "epic": "proof-automation",
       "body": "From SW-8488.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86917,7 +86917,7 @@
     {
       "id": 8517,
       "title": "arm64: 40 nested cases no longer fit 176 KiB of stack since batch 68 (SW-8396 or SW-8488), also with SW-8492's smaller frames",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86925,7 +86925,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.",
+      "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.\n\nDone on lane/SW-8517 (201be04e39), in batch-71. The frame was cases::node (256 bytes a level in batch 67, 480 in batch 70, mostly SW-8487's loop past sealed calls); a level now takes 1,680 bytes, not 3,360, and the 40-level test passes with 25 KiB to spare. All library hashes, step counts and messages compared: the same. Model result: Opus, worked, 40 min (est. 45).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -86933,7 +86933,7 @@
     {
       "id": 8518,
       "title": "A call with a literal count written in a hypothesis (mixing 64 token) is computed at once when the goal is read as written, and the match still ends in E-RESOURCE; naming the call avoids it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86943,7 +86943,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8468.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -87209,6 +87209,86 @@
       ],
       "epic": "docs-tutorials",
       "body": "From SW-8495.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8535,
+      "title": "Sql.OnlyReads fails on a handler behind signedIn: E-CASES-BUDGET, and after splitting on the bearer E-RESOURCE while unfolding the schema's owners",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8536,
+      "title": "A computation moved between ability rows in two steps isn't equal by computing to the one moved in one step: so the laws about outcome come in one form for each pair of abilities",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8467: three general forms of outcomeFrom/outcomeAtFrom were tried and none applies through Http.Routes.everyRespond. A third ability (an HTTP client) multiplies the pairs. A design question (kernel or elaborator); a note in docs/proposals first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8537,
+      "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8538,
+      "title": "elaborate_namespace_untimed has a 15.5 KB stack frame under everything a file elaborates; check_type_defaulting, as_prop and silent::under take 2.8 KB for each nested or in a statement",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8517: these now set how deep a program may nest. Method: move bulky parts out of line, as SW-8517 did.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8539,
+      "title": "task stack:peak on a cold cache names the library's parsing as the deepest point; and the nesting tests' limits can't be varied without an edit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
