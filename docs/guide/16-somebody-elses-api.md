@@ -531,7 +531,7 @@ What the theorem doesn't say at all: that nobody is charged twice. That rests on
 - **Times as a number of seconds**: `@[json.as Json.seconds]` on the field, as `created` has here ([syntax.md](../syntax.md), "Marks: `@[json]`").
 - **Words that they may add to**: `@[json.other] Other (word: Text)`, as in `Outcome` ([chapter 6](06-namespaces-and-library.md)). Without it, the day they add a word, every answer with it fails to read.
 - **`snake_case` names**: `@[json, json.names "snake_case"]` before the type ([chapter 6](06-namespaces-and-library.md)).
-- **`retry-after`** on a 429 or a 503 says how long to wait. The response in `Refused response _` has it: `response.headers.get "retry-after"`.
+- **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 
 ## What isn't there
