@@ -1088,6 +1088,18 @@ To group by two columns, as in jobs per mechanic per day, give `groupByAll` both
 
 `.having .total (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test.
 
+**Two columns together.** The database can add two numbers of a row, or take one from the other. With invoices that have a `total` and what is `paid`, this is the list with the most left to pay first:
+
+`Invoices.table.all.ordered ((Sql.the .total).minus (Sql.the .paid)).descending`
+
+`.plus` is the sum. Either can also be chosen, grouped by and added up, as a column can, and two columns are compared by their difference: `.whereThat (((Sql.the .total).minus (Sql.the .paid)).passes (Sql.moreThan 0))` keeps the invoices with something left. Three things to know:
+
+- The result is an `Int`. Where 95 is paid of 80 it is -15, and not the 0 that a `Nat` would stop at.
+- Of two columns that may be null it is an `Option Int`, null where either is. To count a null as nothing, write `(Sql.the .discount).orZero`; you have to when the other column can't be null.
+- A sum too large for the database's `bigint` is an error from the database, never another number. A difference of two `Nat` columns always fits.
+
+In [examples/accept/sql-left-to-pay.sw](../../examples/accept/sql-left-to-pay.sw) the payments are in a table of their own: a left join adds them up for each invoice, and `Sql.byKey.second.minus Sql.byTotal` puts the groups in order. That serves for one such table. With payments and credit notes in two, joining both would count each payment once for every credit note, so keep a column for what one of them comes to.
+
 A report often wants several totals of each group, and a row of it: how many jobs each owner has brought, how many of them were taken on, and the newest. The totals go into a record, each beside its field, and one statement answers them all. `firstOfEach` gives a row of each group, the first in the orders listed:
 
 <!-- snippet: workshop-mechanics.sw#report -->
@@ -1613,7 +1625,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `order by`, with `asc`, `desc`, `nulls first` and `nulls last`, and `limit $n`;
 - `for update`, `for update skip locked`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll`, `having` and `firstOfEach`. What neither can say, fetch the rows and work out.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups, totals and the difference of two columns are for the pipes: `groupBy`, `groupByAll`, `having`, `firstOfEach`, `plus` and `minus`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 
@@ -1748,7 +1760,11 @@ Release 3 goes on beside it, because it said that the column is left over. A cop
 - *Another type* for a column is a new column, and so a change of name.
 - *A column with a foreign key, or in the table's key*, can't be left over, since the program's model would be wrong about deletes. Nor can one in a unique constraint, unless it may be null and has no default. For those the service has to stop.
 
-Don't name a column that is left over in an [SQL text](#sql-text). The text is checked against the schema, which still has it.
+An [SQL text](#sql-text) that names a column that is left over would fail once the column is dropped. `Schema.current` still has the column, so check the texts against the schema without it:
+
+`def Schema.used: Sql.Schema := Schema.current.asUsedBy Tables.all`
+
+A text that is a `Sql.Checked Schema.used Nat Latest`, and its meaning a `Sql.Meant Schema.used Shop Nat Latest`, then stops the build if it names one: `the column name is left over: a migration will drop it, and this statement would then fail`. With no column left over, `Schema.used` has the same tables and columns as `Schema.current`, so a service that has texts can use it from the start.
 
 ## What isn't there
 
