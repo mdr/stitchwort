@@ -88820,7 +88820,7 @@
     {
       "id": 8619,
       "title": "Pilot: a read-back law with a condition for JSON types (dates, seconds, a kept unknown word)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88831,7 +88831,11 @@
       "body": "docs/proposals/json-mapping.md §3.4: one law for a type and a property of its values; IsFaithful is that with the property 'always'. Types with a date would get a law for the first time. About 45 min.\n\nVerdict of the pilot: a law with a condition works (docs/proposals/json-read-back.md, law.sw) and isn't worth adding, since nothing in the repo would use it; proof fields in the type give IsFaithful with nothing left to show. Its find is built, by the orchestrator: Http.Endpoint.callServedOne asks only that the handler's own answer reads back, so an endpoint can answer a time; callServed is unchanged and follows from it; examples/accept/endpoint-answers-a-time.sw. On lane/SW-8619, for batch 76. Model result: Opus, worked, 10 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "963c3a7202",
+        "b432957c65",
+        "657b584994"
+      ]
     },
     {
       "id": 8620,
@@ -88954,7 +88958,7 @@
     {
       "id": 8626,
       "title": "An unmarked field type's error offers a Spelling where @[json] alone gives the word; and a route's description shows a type of words as JSON, not its name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88965,12 +88969,15 @@
       "body": "From SW-8607, findings 3 and 4.\n\nDone on lane/SW-8644 (09f97e0ca2), for batch 76. The error offers @[json] first and a Spelling second; a route's listing says Currency, not JSON, and OpenAPI has the type's name as title.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "963c3a7202",
+        "09f97e0ca2"
+      ]
     },
     {
       "id": 8627,
       "title": "A marked type of plain words as a map's key in JSON",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88981,7 +88988,12 @@
       "body": "From SW-8607: it needs a Json.Key today, for example from a Spelling. Outside APIs' maps by a word are read with a Text key meanwhile.\n\nDone on lane/SW-8644 (ff0de7ad45, aabe00d2fa), for batch 76. A marked type of plain words is a map's key, with json.name, json.names and json.other; a type's own Json.Key wins; the map's law needed no new condition.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "de468dfc6a",
+        "963c3a7202",
+        "aabe00d2fa",
+        "ff0de7ad45"
+      ]
     },
     {
       "id": 8628,
@@ -89257,7 +89269,7 @@
     {
       "id": 8644,
       "title": "Basic sign-in on typed calls: signedIn always sends authorization as Bearer",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89268,12 +89280,16 @@
       "body": "From SW-8638's lane.\n\nDone on lane/SW-8644 (20fe8e0b9f), read by the orchestrator; for batch 76. Client.signedInBasic origin user (password := …) (() => …), user and password both Secret (an API key goes as the user), to its own origin only; a colon in the user, a control character or both empty is a BadCall that holds neither. Law: Http.Request.withBasicCarries. Model result: Opus, worked, 40 min (est. 50), with SW-8626 and SW-8627.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "de468dfc6a",
+        "963c3a7202",
+        "20fe8e0b9f"
+      ]
     },
     {
       "id": 8645,
       "title": "The server's chunk reader keeps a piece for each chunk: about 230 MB for a 1 MiB body of one-byte chunks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89284,7 +89300,10 @@
       "body": "The client's was mended in SW-8638 (ResponseReader.sw, Chunks.with joins pieces); the server's is Http.Wire.chunks. Its laws have to hold after. A stranger can send it.\n\nDone on lane/SW-8645 (d57e9dc363), read by the orchestrator; for batch 76. Http.Wire.keep joins a chunk to the pieces before it that are less than twice as long: 1 MiB in one-byte chunks is held in at most 20 pieces, 213 MB to 43 (16 when each arrives alone), CPU 0.93 to 1.47 s in the worst case. chunksOn, chunksResumed, chunksWaits and readingsAgree keep their statements; 4,000 changed requests read alike by both readers, at every cut. No other such fault in heads, many header lines or bodies of known length; one connection is served at a time. Model result: Opus, worked, 18 min (est. 45).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3e8c08ddb6",
+        "d57e9dc363"
+      ]
     },
     {
       "id": 8646,
@@ -89360,7 +89379,7 @@
     {
       "id": 8650,
       "title": "stitchwort audit says nothing about main in a project, and doesn't say that it doesn't",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89371,12 +89390,16 @@
       "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 4. crates/cli/src/main.rs calls trust_of_file only in the branch for files.\n\nDone on lane/SW-8650 (c3fce1ab9c), read by the orchestrator; for batch 76. The list for a project's main, by namespace, folder, path or full name; several programs, none, or one that can't be run get a note; --json has program and unlisted_programs. Left: guide chapter 12 still says 'for a file with a main' (mend at the merge). Model result: Opus, worked, 47 min (est. 45), with SW-8651.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e8849a0995",
+        "3e8c08ddb6",
+        "c3fce1ab9c"
+      ]
     },
     {
       "id": 8651,
       "title": "Messages for a newcomer to the HTTP client: Client not imported gives no hint, and a call with no handler doesn't name Client.overNet",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89387,7 +89410,11 @@
       "body": "docs/reviews/SW-8649-trial-9-http-client.md, items 6 and 9. The import hint asks whether the name is directly under Std (is_std_root); Client is Std.Http.Client. main can't have Http.Client, so 'add it to the function's type' misleads there; handlers in the wrong order don't say which goes outside.\n\nDone on lane/SW-8650 (998d6f6fc5, 225194d376), read by the orchestrator; for batch 76. An ability or a dotted library name with no import gets the hint and the quick fix, for any namespace; an ability main can't have names its handler, found by its type in the library, and what goes outside it, with a test that the advised nesting checks.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3e8c08ddb6",
+        "225194d376",
+        "998d6f6fc5"
+      ]
     },
     {
       "id": 8652,
