@@ -31,8 +31,8 @@ import Http.Unfinished (Broken, TooMany)
 --| `Http.Client` is an ability with one operation, so a function that calls
 --| out says so in its type, and a test answers it from memory:
 --| [`Http.Client.answeredBy`] with the other side's own routes, or
---| [`Http.Client.failing`]. There is no handler yet that reaches a real
---| network.
+--| [`Http.Client.failing`]. [`Http.Client.overNet`] sends the calls over the
+--| network, in `main`; to `http` origins only, so far.
 -- (docs/proposals/typed-http-client.md §3, §6; docs/proposals/http-client.md §3, §5)
 
 -- Where the other side is
@@ -150,13 +150,18 @@ def Http.Origin.follow (origin: Http.Origin) (address: Text): Option (List Text,
 --| limit, 5 seconds unless it is given, since a service that waits for
 --| another serves nobody meanwhile.
 --|
+--| `mostBody` is how many bytes the answer's body may have, 1 MiB unless it
+--| is given. An answer with more is a `NoAnswer`, whatever its status, and
+--| the rest of it isn't received.
+--|
 --| The request's path is the one after the origin's own
 --| ([`Http.Call.onWire`] joins them), so the other side's routes, in
 --| memory, see the addresses they are written with.
 type Http.Call = {
   to: Http.Origin,
   request: Http.Request,
-  within: Duration := Duration.ofSeconds 5
+  within: Duration := Duration.ofSeconds 5,
+  mostBody: Nat := 1048576
 }
 
 --| The request as it goes over the network: the path with the origin's in
