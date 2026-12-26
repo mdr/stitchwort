@@ -478,11 +478,14 @@ def Http.Response.failed: Http.Response := Http.ApiError.toResponse {
 --| A request's answer, and what whoever runs the service is told of it:
 --| `failure` is the reason if it was a failure nobody meant, and `refusal`
 --| is of a thrown refusal with a status of 500 or more
---| ([`Http.ApiError.logged`]). Neither is in `response`.
+--| ([`Http.ApiError.logged`]). Neither is in `response`. `code` is a thrown
+--| refusal's code, whatever its status. [`Http.Outcome.line`] is all of it
+--| in one line for a log.
 type Http.Outcome = {
   response: Http.Response,
   failure: Option Text,
-  refusal: Option Text := None
+  refusal: Option Text := None,
+  code: Option Text := None
 }
 
 --| One request to its outcome. What `respond` returns is the response; a
@@ -495,8 +498,9 @@ type Http.Outcome = {
 def Http.outcome (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request):
     {e} Http.Outcome :=
   Fail.recover (why => { response = Http.Response.failed, failure = Some why }) (() =>
-    Throw.recover (error => { response = error.toResponse, failure = None, refusal = error.logged }) (() =>
-      { response = respond request, failure = None }))
+    Throw.recover
+      (error => { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code })
+      (() => { response = respond request, failure = None }))
 
 --| One request to its answer: [`Http.outcome`]'s response. What a test
 --| calls, `Http.answer routes (Http.Test.get "/zones/2")`.
@@ -672,7 +676,7 @@ theorem Http.outcomeReturned ∀ (response: Http.Response) (request: Http.Reques
 --| of 500 or more is told to the log.
 theorem Http.outcomeThrown ∀ (error: Http.ApiError) (request: Http.Request):
     Http.outcome (_ => Throw.throw error) request
-      = { response = error.toResponse, failure = None, refusal = error.logged } :=
+      = { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code } :=
   byComputing
 
 --| A failure is answered with the fixed 500, whatever its message, and the
@@ -689,7 +693,8 @@ theorem Http.outcomeCases ∀ (respond: Http.Request → {Throw Http.ApiError, F
     Http.outcome respond request
       = (match Fail.toResult (() => Throw.toResult (() => respond request)) with
         | Ok (Ok response) => { response, failure = None }
-        | Ok (Err error) => { response = error.toResponse, failure = None, refusal = error.logged }
+        | Ok (Err error) =>
+          { response = error.toResponse, failure = None, refusal = error.logged, code = Some error.code }
         | Err why => { response = Http.Response.failed, failure = Some why }) :=
   match reify (() => respond request) with
     | return response => byComputing

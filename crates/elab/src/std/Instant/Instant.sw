@@ -76,6 +76,11 @@ def Duration.toHours (duration: Duration): Nat := duration.micros / 3600000000
 --| The length in whole days of 24 hours, rounded down.
 def Duration.toDays (duration: Duration): Nat := duration.micros / 86400000000
 
+--| How much longer this length is than an `earlier` one, or nothing if it
+--| isn't longer: what has passed between two readings of [`Clock.elapsed`],
+--| `(Clock.elapsed ()).since start`.
+def Duration.since (duration earlier: Duration): Duration := { micros = duration.micros - earlier.micros }
+
 --| A moment, held as how many microseconds it is after the start of 1970 in
 --| UTC (negative for the moments before), leap seconds not counted.
 -- Microseconds are the resolution of a database's timestamps, which a
@@ -372,3 +377,7 @@ test "Instant.read: nothing else" :=
     "10000-01-01T00:00:00Z", "2026-12-24T14:08:01Z[Europe/Paris]", "2026-12-24T14:08:01Z ", " 2026-12-24T14:08:01Z",
     "1798121281"]
   refused.filter (text => (Instant.read text).isSome) == []
+
+test "Duration.since: what passed between two readings, never less than nothing" :=
+  (Duration.ofMillis 12).since (Duration.ofMillis 5) == Duration.ofMillis 7
+    ∧ (Duration.ofMillis 5).since (Duration.ofMillis 12) == Duration.ofMillis 0
