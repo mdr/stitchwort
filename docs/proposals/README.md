@@ -102,7 +102,7 @@ status line now says the wrong thing; the details are in
 | [import-aliases.md](import-aliases.md) | `Spec.x` for an imported namespace; `import M (x as y)` | built, stages 1-2 | SW-804 |
 | [catch-all-facts.md](catch-all-facts.md) | What a catch-all arm can use of the literals above it | built: `crates/elab/src/literal_facts.rs` | SW-3318, SW-3335 |
 | [catch-all-goals.md](catch-all-goals.md) | What a catch-all arm's goal shows | proposed: changes goal display only | SW-3301 |
-| [constructor-names.md](constructor-names.md) | Constructors found by the type they build or match | proposed: D3615 | SW-510 |
+| [constructor-names.md](constructor-names.md) | Constructors found by the type they build or match | decided: D3615, no; patterns asked again (SW-8696) | SW-510 |
 | [derived-equality.md](derived-equality.md) | Derived `==`, `<` and `${…}` for every data type | built, stages 1-3 (SW-3369-SW-3371) | SW-3354, SW-3358, SW-3369-SW-3371 |
 | [derived-instances-import-cost.md](derived-instances-import-cost.md) | What std's derived instances cost every importer | proposed: options A-D, measured | SW-3710 |
 | [derived-instances-rethink.md](derived-instances-rethink.md) | Derived instances' cost, thought through again | proposed | SW-3725 |

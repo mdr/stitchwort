@@ -7713,7 +7713,7 @@ impl Elaborator {
                 span,
                 ..
             } => {
-                let (data, ctor) = self.pattern_ctor_named(&name.text, name.span)?;
+                let (data, ctor) = self.pattern_ctor_named(&name.text, name.span, ty)?;
                 // Declared with brackets, the braces are a record pattern for
                 // its argument, as `C ({ … })` is
                 // (docs/proposals/brace-syntax-review.md §5).
@@ -7881,7 +7881,7 @@ impl Elaborator {
                 } else if let Some(found) = internal_ctor(&n.text) {
                     found
                 } else {
-                    self.pattern_ctor_named(&n.text, n.span)?
+                    self.pattern_ctor_named(&n.text, n.span, ty)?
                 };
                 if self.vec_data(ty)? == Some(data)
                     && args.len() == if ctor == 0 { 0 } else { 2 }
@@ -8352,11 +8352,27 @@ impl Elaborator {
 
     /// [`Self::ctor_named`] for a pattern: outside an abstract type's home,
     /// one of its constructors there takes a value apart (`E-ABSTRACT`).
-    fn pattern_ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {
+    /// `ty` is the type the pattern matches, when known. It never chooses
+    /// the constructor (a constructor name means one thing in a file,
+    /// D3615): it only tells an ambiguous name's error which one to propose.
+    fn pattern_ctor_named(
+        &self,
+        ctor: &str,
+        span: Span,
+        ty: Option<&Value>,
+    ) -> Result<(DataId, usize)> {
         if let Some(d) = self.ctor_data_named(ctor) {
             self.check_abstract(d, span, abstract_types::Use::Match)?;
         }
-        self.ctor_named(ctor, span)
+        self.ctor_named(ctor, span).map_err(|error| {
+            let matched = ty.and_then(|ty| match force(&self.ev(), ty.clone()) {
+                Ok(Value::Data(d, _)) => Some(d),
+                _ => None,
+            });
+            matched
+                .and_then(|d| self.ambiguous_in_pattern(ctor, span, d))
+                .unwrap_or(error)
+        })
     }
 
     fn ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {

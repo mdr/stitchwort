@@ -7,9 +7,9 @@ expression: output
    │
  8 │ test "str" := Str "a" == Str "a"
    │               ─┬─  
-   │                ╰─── write `Lexer.Token.Str` or `Printer.Doc.Str`
+   │                ╰─── write `Token.Str` or `Doc.Str`
    │ 
-   │ Note 1: a constructor name means one thing in a file: qualify it with its type. Only code that really uses both types should import both; keep types that share constructor names in separate files
+   │ Note 1: a constructor name means one thing in a file, also where the type is known: in a file that imports both types, write it with its type
    │ 
    │ Note 2: both come in through `(..)` imports; to choose one, import it by name, e.g. `import Lexer (Token)`
 ───╯
