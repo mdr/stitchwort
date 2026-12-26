@@ -100,7 +100,9 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --|   default: the library names its columns in every statement, and
 --|   never reads or writes this one;
 --| - the checks that no table of the program's declares a rule for by name
---|   ([`Sql.Table.withCheck`]), one line for those the schema has and one
+--|   ([`Sql.Table.withCheck`]), but for one that only lists words and takes
+--|   every word of the column's type here ([`Spelling`]), which no write of
+--|   the program's can break: one line for those the schema has and one
 --|   for each that is on one side only: a
 --|   write such a check refuses fails aloud (`error 23514`), with nothing of
 --|   it saved. A theorem about a handler is about a database that doesn't
@@ -211,7 +213,8 @@ def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.V
 --| database keeps a record of migrations, and those of
 --| [`Sql.Verify.reaching`] and, if it was asked, [`Sql.Verify.nullTaken`].
 --| `declared` is no part of the look: the rules that the program's tables
---| declare ([`Sql.Table.withCheck`]), each a table and a name.
+--| declare ([`Sql.Table.withCheck`]), each a table and a name. Nor is
+--| `spelled`: a table, a column and the words of its type ([`Spelling`]).
 type Sql.Verify.Seen = {
   catalogue: Sql.Migrate.Catalogue,
   rules: List (List (Option Text)),
@@ -220,7 +223,8 @@ type Sql.Verify.Seen = {
   recordKept: Bool,
   reaching: List (List (Option Text)) := [],
   nullTaken: List (List (Option Text)) := [],
-  declared: List (Text, Text) := []
+  declared: List (Text, Text) := [],
+  spelled: List (Text, Text, List Text) := []
 }
 
 --| The names of the table's checks in the database whose text is `check`, or
@@ -236,6 +240,13 @@ def Sql.Verify.Seen.checkNames (seen: Sql.Verify.Seen) (table: Text) (check: Opt
 --| check that reads `check`.
 def Sql.Verify.Seen.declares (seen: Sql.Verify.Seen) (table check: Text): Bool :=
   (seen.checkNames table (check := Some check)).any (name => (table, name) ∈ seen.declared)
+
+--| Whether the table's check that reads `check` does no more than list words of
+--| a column, every word that the column's type has here among them: then the
+--| program writes nothing that it refuses.
+def Sql.Verify.Seen.takesEveryWord (seen: Sql.Verify.Seen) (table check: Text): Bool :=
+  seen.spelled.any ((of, column, words) =>
+    of == table && (Sql.Schema.wordsOf column check).any (listed => words.all (word => word ∈ listed)))
 
 --| What is said, in brackets, of a check that the schema lacks: whether the
 --| program keeps it all the same.
@@ -471,7 +482,7 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
   let checks: List Text :=
     [ for wanted in schema.tables,
           check in (seen.catalogue.table wanted.name).fst.checks,
-          if check ∈ wanted.checks && !(seen.declares wanted.name check) =>
+          if check ∈ wanted.checks && !(seen.declares wanted.name check) && !(seen.takesEveryWord wanted.name check) =>
       "${wanted.name} ${check}" ]
   let absent: List Text :=
     [ for (table, name) in seen.declared,
@@ -775,7 +786,8 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
 --| read. For a database the migrations made and nothing else touched,
 --| there are no stops, and no notes but a line for the checks that no table
 --| of the program's declares, if any. `declared` are those that one does, each
---| with its table: the `checks` of [`Sql.Described`].
+--| with its table: the `checks` of [`Sql.Described`]. `spelled` are the words
+--| of its columns' types, whose checks need no line: its `spelled`.
 --| `accepted` are the stops the caller means to pass to
 --| [`Sql.Verify.Report.allowing`]: a program goes on beside later
 --| migrations only when there is no other stop. They are still in the
@@ -787,8 +799,8 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
 --|         | (Err why, after) => (Err why, after)
 --|         | (Ok report, after) =>
 --|           if report.stops.isEmpty then (Ok report.notes, after) else (Err report.describe, after)
-def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema)
-    (accepted: List Text := []) (declared: List (Text, Text) := []):
+def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (accepted: List Text := [])
+    (declared: List (Text, Text) := []) (spelled: List (Text, Text, List Text) := []):
     {Net, Clock} (Result Sql.Verify.Report Text, Postgres.Connection) :=
   match connection.run ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map Postgres.Query.plain) with
     | (Err failure, after) => (Err failure.describe, after)
@@ -809,7 +821,8 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema)
         reaching = reaching.rows,
         nullTaken,
         -- The database has cut a long name.
-        declared = declared.map ((table, check) => (table, Sql.cutName check))
+        declared = declared.map ((table, check) => (table, Sql.cutName check)),
+        spelled
       }
       if seen.unmade schema then (Ok { stops = [Sql.Verify.unmade], notes = (seen.against schema).notes }, last)
       else Sql.Verify.record (seen.against schema) (seen.unmet schema) schema accepted seen.recordKept last
@@ -1185,6 +1198,42 @@ test "Sql.Verify: a check the program declares by name has no note, and a rule t
     ∧ (notes [check "named" "${rule} NOT ENFORCED"] [("pets", "named")] (schema [])).drop 1 == absent
     ∧ notes [check "named" rule] [("pets", "named")] (schema [])
       == ["pets: the database's ${rule} is not in the schema (a table of the program's declares a rule by its name)"]
+
+test "Sql.Verify: a check that lists the words of a column's type has no note, one that lacks a word has, and so has any other" :=
+  let words := "CHECK ((name = ANY (ARRAY['cat'::text, 'dog'::text])))"
+  let other := "CHECK ((id > 0))"
+  let schema: Sql.Schema := { tables = Sql.Verify.Tests.pets.tables.map (table => { table | checks = [words, other] }) }
+  let notes := (spelled: List (Text, Text, List Text)) =>
+    (({
+          catalogue = {
+            relations = [["pets", "r"].map Some],
+            columns = [
+              ["pets", "id", "20", "bigint", "true"].map Some,
+              ["pets", "name", "25", "text", "false"].map Some
+            ],
+            constraints = [
+              ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"].map Some,
+              ["pets", "kind", "c", "name", "", "", " ", " ", "false", words].map Some,
+              ["pets", "counted", "c", "id", "", "", " ", " ", "false", other].map Some
+            ],
+            indexes = [],
+            triggers = []
+          },
+          rules = [],
+          secured = [],
+          given = [],
+          recordKept = False,
+          spelled
+        }: Sql.Verify.Seen).against schema).notes
+  let said := (checks: List Text) =>
+    [
+      "no table of the program's declares these checks with `.withCheck`, so a write that breaks one fails (a 500) and saves nothing: ${checks.joinWith "; "}"
+    ]
+  notes [("pets", "name", ["dog", "cat"])] == said ["pets ${other}"]
+    ∧ notes [("pets", "name", ["dog"])] == said ["pets ${other}"]
+    ∧ notes [("pets", "name", ["dog", "cat", "eel"])] == said ["pets ${words}", "pets ${other}"]
+    ∧ notes [("toys", "name", ["dog", "cat"])] == said ["pets ${words}", "pets ${other}"]
+    ∧ notes [] == said ["pets ${words}", "pets ${other}"]
 
 test "Sql.Verify.reached: a child table is a stop, and a generated column or one of a domain a note where it can refuse a row, only on the schema's tables" :=
   let said := (row: List Text) => Sql.Verify.Tests.beside row

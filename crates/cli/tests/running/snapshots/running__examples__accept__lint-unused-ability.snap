@@ -83,3 +83,21 @@ expression: warnings
      │ 
      │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ─────╯
+[L-UNUSED-ABILITY] Hint: `Log` is declared but never performed
+     ╭─[ accept/lint-unused-ability.sw:137:49 ]
+     │
+ 137 │ def nextWithLog (c: () → {Fail} Nat) (): {Fail, Log} Nat := c () + 1
+     │                                                 ─┬─  
+     │                                                  ╰─── nothing here performs `Log`
+     │ 
+     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+─────╯
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+     ╭─[ accept/lint-unused-ability.sw:140:40 ]
+     │
+ 140 │ def runsPure (f: Nat → Nat) (n: Nat): {Fail} Nat := f n
+     │                                        ──┬─  
+     │                                          ╰─── nothing here performs `Fail`
+     │ 
+     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+─────╯

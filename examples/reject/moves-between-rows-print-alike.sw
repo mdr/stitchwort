@@ -3,8 +3,10 @@
 -- in one on the other. The moves aren't printed, so both sides compute to `c
 -- ()`: the message says how each was moved (SW-8545). With a known call the
 -- two are equal: `onceKnown`, which checks. For a handler over a database it
--- names the library's law. A type mismatch over such a call says the same.
-import Std (Clock, Entropy, Fail, Nat, Sql)
+-- names the library's law, and for any other, where one side is moved once,
+-- `Effect.passesInto`, which proves it: `twoStepsProved` checks. A type mismatch
+-- over such a call says the same.
+import Std (Clock, Effect, Entropy, Fail, Nat, Sql)
 
 def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c ()
 
@@ -23,6 +25,9 @@ def plusOne (c: () → {Fail, Clock, Entropy} Nat) (): {Fail, Clock, Entropy} Na
 theorem onceKnown: clockThenBoth (withClock (() => Fail.fail "no")) () = both (() => Fail.fail "no") () := byComputing
 
 theorem twoSteps ∀ (c: () → {Fail} Nat): clockThenBoth (withClock c) () = both c () := byComputing
+
+theorem twoStepsProved ∀ (c: () → {Fail} Nat): clockThenBoth (withClock c) () = both c () :=
+  Effect.passesInto clockThenBoth cases
 
 theorem twoWays ∀ (c: () → {Fail} Nat): clockThenBoth (withClock c) () = entropyThenBoth (withEntropy c) () :=
   byComputing

@@ -353,6 +353,21 @@ fn a_helper_below_that_stops_reading_checks_what_writes_after_it_again() {
     assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
 }
 
+/// Whether `more` is left to its callers is kept beside it, for `B`'s hint
+/// (SW-8559).
+#[test]
+fn a_split_write_allowed_below_checks_what_runs_it_again() {
+    let split = format!("{SHELF}\ndef more (): {{Shelf}} () := stored (count () + 1)\n");
+    let allowed = split.replace("def more", "@[allow \"split-transaction\"]\ndef more");
+    let runs = "namespace B\n\nimport A (Shelf, more)\n\ndef twice (): {Shelf} () := more ()\n";
+    let s = after_edit(
+        "digest-split-allowed",
+        &[("src/A.sw", &split), ("src/B.sw", runs)],
+        &[("src/A.sw", &allowed)],
+    );
+    assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
+}
+
 #[test]
 fn an_edited_rule_set_below_checks_what_uses_it_again() {
     let base =

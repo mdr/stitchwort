@@ -1,0 +1,22 @@
+--| Chapter 15's way, a `match` on what each step comes to, on two of the
+--| handlers. `patchedKeeps` in `Billing.Proofs` proves the first with `Billing.Steps`.
+namespace Billing.GuideStyle
+
+import Billing.Invoicing (InvoicePatch, invoiceById, patchTo, patched, voidIt, voided, paidSoFar)
+import Billing.Model.State (Draft, Sent)
+import Billing.Rules (Keeps, leavesDraft, setKept, voidNotDraft)
+import Std (Bool, Nat, Sql)
+
+theorem patchedDirect ∀ (number: Nat) (patch: InvoicePatch): Keeps (patched number patch) :=
+  seen id lines agency way closed before =>
+    match found: (invoiceById number).first.means way agency with
+      | None => before
+      | Some invoice =>
+        match draft: invoice.state != Draft with
+          | True => before
+          | False =>
+            match saved: (patchTo invoice patch).apply agency with
+              | Err _ => before
+              | Ok after =>
+                setKept seen id lines agency after _ invoice.id before saved
+                  (old there _ => (byComputing, Inl byComputing, draft => draft, notDraft => notDraft))
