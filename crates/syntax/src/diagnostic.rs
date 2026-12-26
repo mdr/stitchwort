@@ -57,6 +57,9 @@ pub enum Kind {
     /// The same of a local definition, whose name the first label is at
     /// (SW-8168).
     LocalUnfinished,
+    /// All that is wrong is a goal left open, a `?`, here or in something
+    /// this uses.
+    OpenGoal,
     /// An item of a list, an `if` or a `match`, or a field of a record,
     /// needs a type with more abilities than those before it gave: the
     /// literal, which is checked again with one, takes this, so it is never

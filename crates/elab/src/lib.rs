@@ -4339,10 +4339,12 @@ impl Elaborator {
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
             e.checked_further(|e| {
-                e.rows_joined(|e| {
-                    e.propositions_retried(|e| {
-                        e.variables_retried(|e| {
-                            e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                e.rows_known(|e| {
+                    e.rows_joined(|e| {
+                        e.propositions_retried(|e| {
+                            e.variables_retried(|e| {
+                                e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                            })
                         })
                     })
                 })
@@ -4703,6 +4705,123 @@ impl Elaborator {
             Ok(second) => Ok(second),
             Err(_) => again(self),
         }
+    }
+
+    /// Runs `attempt`; if it fails and a row in the body that isn't written
+    /// was used before it was known, once more with it known (SW-8537). The
+    /// body may have failed only by comparing the program it made then with a
+    /// service whose rows are written, as a property given to
+    /// `Http.Routes.everyRespond` is. There are two such uses, each with its
+    /// own further attempt:
+    ///
+    /// - A computation was moved between two rows while the rest of them was
+    ///   unknown, which is another term than a move between those they turn
+    ///   out to be ([`effects::rows_moved_open`]). Each of those rows is
+    ///   given all its abilities from the start, as [`Self::rows_in_order`]
+    ///   gives them.
+    /// - A call in a place that has abilities performed only what a row of
+    ///   the code around it says, not known yet, and that row was settled as
+    ///   empty ([`effects::OuterRows`]). The call is run there instead, and
+    ///   the row is the place's. The first kind can follow from this.
+    ///
+    /// Outside the body's other retries, so a body one of them saves is as
+    /// it was, and one that checks keeps its terms. If no further attempt
+    /// checks, but for goals left open (`?`), the first is run again and its
+    /// error is the answer.
+    fn rows_known<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
+        use effects::OuterRows;
+        // Not inside another body's further attempt.
+        if !self.decl.row_seeds.borrow().is_empty() || self.decl.outer_rows.get() == OuterRows::Run
+        {
+            return attempt(self);
+        }
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let outer = self.decl.moved_open.replace(Some(Vec::new()));
+        let outer_rows = self.decl.outer_rows.replace(OuterRows::Plain);
+        let first = attempt(self);
+        let settled = self.decl.outer_rows.replace(OuterRows::Plain) == OuterRows::Settled;
+        let mut seeds = effects::rows_moved_open(self);
+        let first_error = match first {
+            Err(e)
+                if (settled || !seeds.is_empty())
+                    && !undo::fatal(&e)
+                    && e.kind != Kind::OpenGoal =>
+            {
+                e
+            }
+            first => {
+                *self.decl.moved_open.borrow_mut() = outer;
+                self.decl.outer_rows.set(outer_rows);
+                return first;
+            }
+        };
+        let mut again = |e: &mut Self| {
+            // Pending since `attempt`'s first `clear_metas`, so all its own.
+            e.drop_goals_since(0);
+            e.drop_local_types_since(0);
+            e.drop_steps_since(0);
+            e.drop_probe_pending();
+            e.unit.warnings.truncate(warnings);
+            (e.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+            (e.attempt.branch_errors.borrow_mut()).truncate(branch_errors);
+            e.decl.failed_mentioned.set(flags.0);
+            *e.decl.stuck_on_goal.borrow_mut() = flags.1.clone();
+            // Its own limits, as in [`Self::rows_in_order`].
+            let limits = e.kernel.machine.budget.limits();
+            let saved = e.kernel.machine.budget.start_attempt(limits);
+            let result = attempt(e);
+            let _ = e.kernel.machine.budget.restore_attempt(saved);
+            result
+        };
+        let telling = progress::retrying(self, &first_error);
+        // A goal left open is no failure of this kind: then what the body has
+        // is what is left to prove.
+        let answers = |result: &Result<T>| match result {
+            Ok(_) => true,
+            Err(e) => e.kind == Kind::OpenGoal,
+        };
+        let mut known = None;
+        for rows in [OuterRows::Plain, OuterRows::Run] {
+            if rows == OuterRows::Run {
+                if !settled {
+                    break;
+                }
+                self.decl.outer_rows.set(OuterRows::Run);
+                let fired = retries::fire(retries::Site::RowsKnown, None, &first_error);
+                let run = again(self);
+                fired.outcome(&run);
+                seeds = effects::rows_moved_open(self);
+                if answers(&run) {
+                    known = Some(run);
+                    break;
+                }
+            }
+            if seeds.is_empty() {
+                continue;
+            }
+            let fired = retries::fire(retries::Site::RowsKnown, None, &first_error);
+            effects::trace_seeds(self, &seeds);
+            *self.decl.row_seeds.borrow_mut() = std::mem::take(&mut seeds);
+            let seeded = again(self);
+            // As in [`Self::rows_in_order`].
+            let held = effects::seeded_rows_hold_their_seeds(self);
+            fired.outcome(&seeded);
+            self.decl.row_seeds.borrow_mut().clear();
+            if answers(&seeded) && held {
+                known = Some(seeded);
+                break;
+            }
+        }
+        drop(telling);
+        *self.decl.moved_open.borrow_mut() = outer;
+        self.decl.outer_rows.set(outer_rows);
+        known.unwrap_or_else(|| again(self))
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the

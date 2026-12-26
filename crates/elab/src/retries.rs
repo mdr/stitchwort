@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-five sites do:
+//! last, came out in a form to improve. Twenty-six sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -28,6 +28,7 @@
 //! | `match_nested` | a proof's `match` on several expressions, one of them not found, as `match`es nested in each other (`matching/one_by_one.rs`, SW-8587) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all (`rows_joined`, SW-8109, SW-7737) |
+//! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //!
@@ -81,11 +82,12 @@ pub(crate) enum Site {
     MatchNested,
     RowOrder,
     RowsJoined,
+    RowsKnown,
     CheckedFurther,
     LambdasHeld,
 }
 
-const N: usize = 25;
+const N: usize = 26;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -111,6 +113,7 @@ const NAMES: [&str; N] = [
     "match_nested",
     "row_order",
     "rows_joined",
+    "rows_known",
     "checked_further",
     "lambdas_held",
 ];

@@ -748,6 +748,9 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         proposition_waited: _,
         settled: _,
         row_seeds: _,
+        moved_open: _,
+        // The same all through an attempt at a body.
+        outer_rows: _,
         row_joins: _,
         preadmitted: _,
         owner: _,

@@ -122,6 +122,7 @@ impl Snapshot {
 
     /// Undoes everything done since the snapshot was taken.
     pub(crate) fn restore(self, cx: &mut Ctx) {
+        crate::effects::keep_moved_open(cx.e, self.attempt.metas());
         cx.e.restore_attempt(self.attempt);
         cx.e.drop_local_types_since(self.local_types);
         cx.e.drop_refs_since(self.refs);
