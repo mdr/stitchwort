@@ -130,8 +130,8 @@ use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::PlaceholderText;
 use stitchwort_core::value::{Elim, Head, apply_icit, force};
 use stitchwort_core::{Ev, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::{Diagnostic, Unavoidable};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result, Saved};
@@ -1886,7 +1886,11 @@ impl Elaborator {
                 self.attempt
                     .queue
                     .set(i, State::Failed, &self.attempt.store);
-                Err(self.through_frames(&item, e))
+                // It goes out through whatever is elaborated now, which may
+                // be in another context than the item.
+                Err(self
+                    .through_frames(&item, e)
+                    .with_unavoidable(Unavoidable::NOWHERE))
             }
         }
     }
@@ -2085,6 +2089,8 @@ impl Elaborator {
             .or_else(|| item.error.as_deref().cloned())
             .or_else(|| item.check.stuck_error(self, blocker))
             .expect("a check queued without its site's error makes its own")
+            // As an item's that fails ([`Self::resume_item`]).
+            .with_unavoidable(Unavoidable::NOWHERE)
     }
 
     /// A search pattern, the whole of what its elaboration made (`search.rs`):

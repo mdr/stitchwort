@@ -303,6 +303,19 @@ pub struct Unavoidable {
     pub levels: usize,
     /// How many of the unknowns' solutions, oldest first.
     pub solutions: usize,
+    /// The number of the receiver it is about: a later one was looked at
+    /// later.
+    pub receiver: usize,
+}
+
+impl Unavoidable {
+    /// Of an error that is to be taken as avoidable everywhere: no context
+    /// has all this.
+    pub const NOWHERE: Unavoidable = Unavoidable {
+        levels: usize::MAX,
+        solutions: usize::MAX,
+        receiver: 0,
+    };
 }
 
 /// It says nothing of what the error is, so it doesn't tell two apart.

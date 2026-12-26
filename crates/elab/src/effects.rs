@@ -6937,13 +6937,13 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
                 return Ok(Plain::Fails);
             }
             let snapshot = crate::undo::Snapshot::take(cx);
-            let solutions = snapshot.solutions();
+            let began = crate::unavoidable::Began::now(cx);
             let found = check(cx, expr, t);
             snapshot.restore(cx);
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
-                Err(e) if crate::unavoidable::unavoidable(cx, solutions, &e) => Err(e),
+                Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
                 Err(_) => Ok(Plain::Fails),
             };
         }
@@ -6951,6 +6951,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         None => None,
     };
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let plain = |cx: &mut Ctx| match &expected {
         Some(t) => Ok((crate::check::check_value(cx, expr, t, t)?, t.clone())),
         None => {
@@ -6971,7 +6972,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Running it is no way out.
-        Err(e) if crate::unavoidable::unavoidable(cx, snapshot.solutions(), &e) => Err(e),
+        Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -8021,13 +8022,14 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         return whole(cx, &mut places);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let queued = crate::queue::queued(cx);
     let found = whole(cx, &mut places);
     let types = places.asking.take().unwrap_or_default();
     if types.is_empty()
         || matches!(&found, Err(e) if crate::undo::fatal(e)
             || (cx.level() == level
-                && crate::unavoidable::unavoidable(cx, snapshot.solutions(), e)))
+                && crate::unavoidable::unavoidable(cx, began, e)))
     {
         return found;
     }

@@ -385,6 +385,7 @@ pub(crate) fn pure_first(
         return Ok(PureFirst::Run(None));
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let warned = cx.e.attempt.lambda_warnings.borrow().len();
     let first_new = cx.e.attempt.row_constraints.borrow().len();
     let queued = crate::queue::queued(cx);
@@ -447,10 +448,9 @@ pub(crate) fn pure_first(
             Err(e)
         }
         Err(e) => {
-            let solutions = snapshot.solutions();
             snapshot.restore(cx);
             // Nor is it run where that gives the same error (SW-8704).
-            if crate::unavoidable::unavoidable(cx, solutions, &e) {
+            if crate::unavoidable::unavoidable(cx, began, &e) {
                 return Err(e);
             }
             // The run elaborates the expression again, in its own context,

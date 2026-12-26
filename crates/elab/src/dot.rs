@@ -634,7 +634,7 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
     let before = crate::undo::Snapshot::take(cx);
     let receiver = crate::unavoidable::receiver(cx, recv)?;
     let (rterm, rty) = infer_receiver(cx, recv, field).map_err(|e| match &receiver {
-        Some(receiver) => receiver.failed(e),
+        Some(receiver) => receiver.failed(cx, recv, e),
         None => e,
     })?;
     let (rterm, rty) = insert(cx, rterm, rty)?;
@@ -644,7 +644,7 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
                 && !crate::undo::fatal(&e)
                 && lacks_member(cx, recv, field, &rterm, &rty)? =>
         {
-            return Err(receiver.lacks_member(cx, &rterm, &rty, e)?);
+            return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
         }
         done => done?,
     };
