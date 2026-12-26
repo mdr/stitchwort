@@ -90152,7 +90152,7 @@
     {
       "id": 8689,
       "title": "cases text, event then cases then … ends in E-MALFORMED, an unsolved metavariable",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90163,12 +90163,15 @@
       "body": "From SW-8683's lane: a nested bare cases in the tail of a cases that names what it splits, on a handler's proof. The message says it is a bug in the compiler. Repro: scratchpad keep-8683/malformed (named.sw, its log, the compiler's sha256).\n\nDone on lane/SW-8689 (ef73bc40ff), read by the orchestrator; in batch 81. Not the nesting: splitting a value whose type has parameters asked the kernel for the type, which refuses a term with an unknown (an [auto] argument found later). Its type is now the let's, or read off its head; else the unknown is named. A panic in a neighbour (cases on pick _) fixed too. Std's hashes identical; terms in AoC, the roguelike and tools/fmt could move, not checked. Model result: Opus, worked, 53 min with SW-8690 (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8a205b85fe",
+        "ef73bc40ff"
+      ]
     },
     {
       "id": 8690,
       "title": "A law that doesn't fit because the program was moved to a larger row: the error doesn't mention the move",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90179,7 +90182,10 @@
       "body": "From SW-8683's lane: Sql.Steps.ifElse stated with a clock that the handler doesn't use doesn't unify, as its if sits under a move of rows; the error shows two programs that look alike. A note should say that one was moved from which row to which, and that the law fits at the smaller row (keepsWithClock and its like carry the result over). Two failed probes.\n\nDone (af03c02a4a), in batch 81: a note says which abilities the program is written for, which it was moved to, and to prove the fact at its own.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8a205b85fe",
+        "af03c02a4a"
+      ]
     },
     {
       "id": 8691,
@@ -90218,7 +90224,7 @@
     {
       "id": 8693,
       "title": "A JSON codec written by hand is as good as a mark: null in an Option field, the log's line, and Json.unread",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90229,12 +90235,17 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.\n\nDone on lane/SW-8693 (f3b86fd86d, 16b50b634e), diff read by the orchestrator; in batch 81. A codec by hand over free JSON says so in its shape (Described.Shape.SByHand), so an option's null is its None; Json.Codec.viaExplained keeps the path and reason of an inner error; Json.unread names what it can't see into; json.text, json.digits, json.either and json.as stand before a new type. The codec laws keep their statements. Side effect: where a codec by hand sits in an Option, [null] from outside reads as its value null. What D4248 and D4249 would need is in the lane's report: flat keys must be distinct (keysApart); untagged forms must not overlap. Trial 11: 21 lines fewer. Model result: Opus, worked, 42 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "00b88a60ce",
+        "295f632e93",
+        "16b50b634e",
+        "f3b86fd86d"
+      ]
     },
     {
       "id": 8694,
       "title": "The HTTP client: a form body, waiting for a rate limit by a rule you give it, and a page whose one bad item doesn't lose the rest",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90245,7 +90256,17 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).\n\nDone on lane/SW-8694 (aca7a0ae03..b674b0841e), read by the orchestrator; in batch 81. Http.Form with .form as a path's hole, for calls and routes (Http.Form.readWrite proved: what is written reads back); Http.Client.waiting with rules (RateLimit.retryAfter, resetAt, after, or), its own total of 2 minutes, no wait under a second, a POST never repeated after anything but a 4xx; Json.Tried and Json.sift for a page's bad items. Trial 11's program: 745 lines to 692. Names provisional (the orchestrator's). Not done: growing waits; retryAfter doesn't cover a 503; an allWithin outside cuts a wait short and answers NotSent. Model result: Opus, worked, 38 min in all (est. 80); one change after review, the brief's fault (waits counted towards within).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "00b88a60ce",
+        "fefe4caeaf",
+        "b674b0841e",
+        "fd7d20d90f",
+        "f69c05a20b",
+        "9649c68fce",
+        "5c1f1e3a47",
+        "0dc52bf66a",
+        "aca7a0ae03"
+      ]
     },
     {
       "id": 8695,
@@ -90266,7 +90287,7 @@
     {
       "id": 8696,
       "title": "A constructor in a match is E-AMBIGUOUS between two imported types though the scrutinee's type is known",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90277,7 +90298,10 @@
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.\n\nNot built: D3615 (Matt, 15 Nov) decided it, one meaning per file whatever the type, and it stands. Done instead (4b4dd207ea, in batch 81): in a pattern the message names the one spelling the matched type calls for, the shortest that checks. Model result: Opus, worked, 23 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "afa5036562",
+        "4b4dd207ea"
+      ]
     },
     {
       "id": 8697,
@@ -90314,7 +90338,7 @@
     {
       "id": 8699,
       "title": "The compiler panics on a small valid-looking program: a variable at level 1 read back with 1 in scope, while wording a mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90325,12 +90349,15 @@
       "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.\n\nDone on lane/SW-8699 (e368e94852), read by the orchestrator; in batch 81. Only a message's wording: an unsolved instance is printed as its type, which was read back in another context than its own. No unknown was solved out of scope, the kernel is untouched, and the program is accepted (the comparison would have succeeded). A second place with the same fault mended (annotate the value). Model result: Opus, worked, 26 min with SW-8700 (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4c4b4b0b4e",
+        "e368e94852"
+      ]
     },
     {
       "id": 8700,
       "title": "The fuzzer stops at a panic: count it as a find for its case and go on; and early-answer test on the machine checks its program after its clock has started",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90341,7 +90368,10 @@
       "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.\n\nDone (c34214e6ee), in batch 81: fuzz:copies counts a panic as a find and goes on; the network and prompt tests check their program before their clock starts. fuzz:kernel, fuzz:syntax and fuzz:fmt still stop at a panic, with the case printed.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4c4b4b0b4e",
+        "c34214e6ee"
+      ]
     },
     {
       "id": 8701,
