@@ -1,5 +1,5 @@
 import Described.Data (DCase, DText)
-import Described.Shape (SOption, SRef)
+import Described.Shape (SWords, SOpenWords, SOption, SRef)
 
 -- `Json.Faithful`: a codec all of whose values are read back from their
 -- JSON, stated so that a type's proof is made of its fields' proofs. The
@@ -330,6 +330,35 @@ theorem Json.faithfulKeyVia ∀ [a b: Type] [auto inner: Json.Key b] (to: a → 
     (back: ∀ (x: a) => from (to x) = Ok x):
     Json.FaithfulKey a (Json.Key.via to from) :=
   { back = (x => rewrite faithful.back (to x), back x) }
+
+--| Whether a shape is one word: the form of a type marked `@[json]` whose
+--| constructors have no fields.
+def Json.isWord: (shape: Described.Shape) → Bool := matches
+  | SWords _ _
+  | SOpenWords _ _
+
+--| Data that fits a word's shape is text.
+theorem Json.wordIsText ∀ (scope: Described.Scope) (shape: Described.Shape) (data: Described.Data)
+    (words: Json.isWord shape) (fits: Json.fits scope shape data):
+    data = DText data.word :=
+  match shape, data with | SWords _ _ | SOpenWords _ _, DText _ => byComputing
+
+--| The key that `@[json]` gives a type of words ([`Json.Key.ofWords`]) is
+--| read back if the type is. `words` is `byComputing`. With `Currency`'s
+--| `faithful`, a map by it is read back too:
+--| `Json.faithfulMap (Json.faithfulKeyWords faithful byComputing) Json.faithfulSafeNat`.
+theorem Json.faithfulKeyWords ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (words: Json.isWord codec.described.shape):
+    Json.FaithfulKey a (Json.Key.ofWords codec) :=
+  {
+    back = (x =>
+      let text :=
+        Json.wordIsText Described.Scope.empty codec.described.shape
+          (codec.described.toData x)
+          words
+          (faithful.fits Described.Scope.empty x)
+      rewrite <- text, faithful.back x)
+  }
 
 --| A map keyed by numbers is read back from its JSON value.
 theorem Json.faithfulMapNumbersExample ∀ (map: Map SafeNat Bool): Json.decode (Json.encode map) = Ok map :=

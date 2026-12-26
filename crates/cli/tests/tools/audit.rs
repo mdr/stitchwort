@@ -1295,6 +1295,137 @@ fn json_lists_what_main_trusts() {
     );
 }
 
+/// A project's folder with `files` (path and text) under `src`.
+fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let dir = folder(name);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
+    for (path, text) in files {
+        std::fs::write(dir.join("src").join(path), text).unwrap();
+    }
+    dir
+}
+
+/// `audit` with `args` in `dir`: (exit code, stdout, stderr).
+fn audit_in(dir: &Path, args: &[&str]) -> (i32, String, String) {
+    let mut all = vec!["audit", "--no-search"];
+    all.extend(args);
+    let output = stitchwort(dir, &all);
+    (
+        output.status.code().unwrap_or(-1),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+/// SW-8650: a project's program is listed as a file's is, for its
+/// namespace, one above it, the whole project, or `main` named in full.
+#[test]
+fn a_project_s_program_is_listed_as_a_file_s_is() {
+    let desk = format!("namespace Shop.Desk\n\n{TOUCHES}");
+    let dir = project(
+        "trust-project",
+        &[
+            ("desk.sw", &desk),
+            ("sums.sw", "namespace Shop.Sums\n\ndef one: Nat := 1\n"),
+        ],
+    );
+    let (_, alone) = audit_file("trust-project-alone", TOUCHES, &["--no-search"]);
+    let expected = format!("Shop.Desk.main:\n{alone}");
+    let path = dir.join("src/desk.sw");
+    for target in [
+        &["Shop.Desk"][..],
+        &["Shop"],
+        &[],
+        &["Shop.Desk.main"],
+        &[path.to_str().unwrap()],
+        &["Shop.Desk", "Shop.Desk.main"],
+    ] {
+        let (code, out, err) = audit_in(&dir, target);
+        assert_eq!(code, 0, "{target:?}: {err}");
+        assert_eq!(out, expected, "{target:?}");
+    }
+    let (_, out, _) = audit_in(&dir, &["--trust", "Shop.Desk"]);
+    assert!(out.contains("reads the date and time"), "{out}");
+    let (code, out, _) = audit_in(&dir, &["--json", "Shop.Desk"]);
+    assert_eq!(code, 0, "{out}");
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json["trust"][0]["program"], "Shop.Desk.main");
+    assert!(
+        json["trust"][0]["file"]
+            .as_str()
+            .unwrap()
+            .ends_with("desk.sw")
+    );
+    assert_eq!(json["trust"][0]["operations"][1]["name"], "clock.now");
+    assert_eq!(json["unlisted_programs"], serde_json::json!([]));
+    // No program there: said, not left out.
+    let (code, out, err) = audit_in(&dir, &["Shop.Sums"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(!out.contains("trusts"), "{out}");
+    assert!(
+        err.contains(
+            "there is no `main` in `Shop.Sums`, so there is no program to list the trust of"
+        ),
+        "{err}"
+    );
+}
+
+/// Of several programs none is chosen: the note names them and how to ask.
+/// A namespace's own `main` comes before those under it.
+#[test]
+fn of_a_project_s_several_programs_one_is_asked_for() {
+    let print = |ns: &str| format!("namespace {ns}\n\ndef main(): {{IO}} () := IO.print \"x\"\n");
+    let (a, b) = (print("Shop.Desk"), print("Shop.Desk.Old"));
+    let dir = project("trust-several", &[("a.sw", &a), ("b.sw", &b)]);
+    let (code, out, err) = audit_in(&dir, &["Shop"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(!out.contains("trusts"), "{out}");
+    assert!(
+        err.contains(
+            "`Shop` has 2 programs (`Shop.Desk.main`, `Shop.Desk.Old.main`): name one, as in \
+             `stitchwort audit Shop.Desk.main`"
+        ),
+        "{err}"
+    );
+    let (_, out, _) = audit_in(&dir, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        json["unlisted_programs"],
+        serde_json::json!(["Shop.Desk.Old.main", "Shop.Desk.main"])
+    );
+    let (_, out, err) = audit_in(&dir, &["Shop.Desk"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(out.starts_with("Shop.Desk.main:\n"), "{out}");
+    assert!(!err.contains("programs"), "{err}");
+}
+
+/// A `main` that can't be run has no list, and the audit says why.
+#[test]
+fn a_main_that_can_t_be_run_is_said_to_have_no_list() {
+    let source = "namespace Shop\n\nimport Std (Clock)\n\n\
+        def main(): {Clock, IO} () := IO.print \"${(Clock.now ()).toMicros}\"\n";
+    let dir = project("trust-not-run", &[("a.sw", source)]);
+    let (code, _, err) = audit_in(&dir, &["Shop"]);
+    let (named, _, named_err) = audit_in(&dir, &["Shop.main"]);
+    let (missing, _, missing_err) = audit_in(&dir, &["Shop.mian"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, 0, "{err}");
+    let why = "`main` must have type `() -> {IO} ()`";
+    assert!(
+        err.contains(&format!("what `Shop.main` trusts isn't listed: {why}")),
+        "{err}"
+    );
+    assert_eq!(named, 1);
+    assert!(named_err.contains(why), "{named_err}");
+    assert_eq!(missing, 1);
+    assert!(
+        missing_err.contains("there's no theorem `Shop.mian`"),
+        "{missing_err}"
+    );
+}
+
 /// An instance of the program's own that says how the database treats a
 /// type, and a definition that asks the database itself, are named under the
 /// theorems that rest on them and for `main`; the library's own instances

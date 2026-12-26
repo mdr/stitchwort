@@ -148,9 +148,10 @@ test "a request's body and an answer" :=
     ∧ (routes.answer (Http.Test.postText "/next" "\"shut\"")).status.code == 400
 
 test "an OpenAPI document has the words as an enum" :=
-  (Http.OpenApi.schema (Json.shapeOf Status)).toText == "{\"type\":\"string\",\"enum\":[\"paid\",\"open\",\"Void\"]}"
+  (Http.OpenApi.schema (Json.shapeOf Status)).toText
+    == "{\"type\":\"string\",\"title\":\"Status\",\"enum\":[\"paid\",\"open\",\"Void\"]}"
     ∧ (Http.OpenApi.schema (Json.shapeOf (List Status))).toText
-      == "{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"paid\",\"open\",\"Void\"]}}"
+      == "{\"type\":\"array\",\"items\":{\"type\":\"string\",\"title\":\"Status\",\"enum\":[\"paid\",\"open\",\"Void\"]}}"
 
 -- A column's words come from a spelling, whatever JSON's are.
 @[json]

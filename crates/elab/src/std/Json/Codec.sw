@@ -171,8 +171,8 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SCount _ _, DInt number => Json.int number
   | SText, DText text => JText text
   | SFormatted _, DText text => JText text
-  | SWords _, DText text => JText text
-  | SOpenWords _, DText text => JText text
+  | SWords _ _, DText text => JText text
+  | SOpenWords _ _, DText text => JText text
   | SBool, DBool bool => JBool bool
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
@@ -333,8 +333,8 @@ def Json.expects: (shape: Described.Shape) → Text
   | SFormatted "date-time" => Json.momentForm
   | SFormatted "date" => Json.dayForm
   | SFormatted _ => "text"
-  | SWords words => Spelling.listed words
-  | SOpenWords _ => "text"
+  | SWords _ words => Spelling.listed words
+  | SOpenWords _ _ => "text"
   | SBool => "true or false"
   | SList _ => "a list"
   | SRef _ => "an object"
@@ -393,8 +393,8 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SCount unit _, json => Json.toCount unit json
   | SText, JText text => Ok (DText text)
   | SFormatted _, JText text => Ok (DText text)
-  | SWords _, JText text => Ok (DText text)
-  | SOpenWords _, JText text => Ok (DText text)
+  | SWords _ _, JText text => Ok (DText text)
+  | SOpenWords _ _, JText text => Ok (DText text)
   | SBool, JBool bool => Ok (DBool bool)
   | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
   | SOption _, JNull => Ok Json.noneData
@@ -564,7 +564,7 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SOption item => Json.refersTo name item
   | SNotNull item => Json.refersTo name item
   | SMap _ item => Json.refersTo name item
-  | SOpenWords _ => False
+  | SOpenWords _ _ => False
   | SCount _ _ => False
   | SRecord other fields => other != name && Json.refersToInFields name fields
   | SUnion other _ alts => other != name && Json.refersToInAlts name alts
@@ -587,8 +587,8 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
 --| The outline `text` of a shape, where something is written before or
 --| after it: in brackets if it begins with a name, or is a choice of words.
 def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
-  | SWords [_, _, .._] => "(${text})"
-  | SOpenWords [_, .._] => "(${text})"
+  | SWords _ [_, _, .._] => "(${text})"
+  | SOpenWords _ [_, .._] => "(${text})"
   | SNat (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SInt (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
@@ -611,8 +611,8 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SCount unit _ => "Int(${unit})"
   | SText => "Text"
   | SFormatted format => "Text(${format})"
-  | SWords words => words.map Json.quote |> .joinWith " | "
-  | SOpenWords words => words.map Json.quote ++ ["Text"] |> .joinWith " | "
+  | SWords _ words => words.map Json.quote |> .joinWith " | "
+  | SOpenWords _ words => words.map Json.quote ++ ["Text"] |> .joinWith " | "
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   -- In a list of one where it may itself be `null`, as it is written.
@@ -816,9 +816,40 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
   shape = SInt Quoted
 }
 
+--| The word that data is, and `""` for data that isn't text.
+def Described.Data.word: (data: Described.Data) → Text
+  | DText word => word
+  | _ => ""
+
+--| The key of a type that is a word in JSON: each value is written as the
+--| word that its codec gives, and read as the codec reads it. `@[json]` on a
+--| type whose constructors have no fields makes the type a map's key by this,
+--| so `Map Currency SafeNat` is an object such as `{"Gbp":1}`, its words
+--| styled by `@[json.names "…"]` and given one by one by `@[json.name "…"]`.
+--| An `instance` of [`Json.Key`] beside the type takes its place.
+--|
+--| Every key is read back if every value is ([`Json.faithfulKeyWords`]), and
+--| any other key is refused with the words there are: `the key "Usd" isn't
+--| "Gbp" or "Eur"`.
+--|
+--| A type with a constructor for unknown words (`@[json.other]`) has any
+--| text for a key. Don't build that constructor with a known word in it: a
+--| map that holds both has the same key twice in its JSON, and is refused
+--| when read.
+--|
+--| Only for a codec that writes text: with any other, every key is `""`.
+def Json.Key.ofWords (codec: Json.Codec a): Json.Key a := {
+  toText = value => (codec.described.toData value).word,
+  fromText = text =>
+    (codec.described.fromData (DText text)).mapError (_ =>
+      "the key \"${text.showingDirection}\" isn't ${Json.expects codec.described.shape}"),
+  shape = codec.described.shape
+}
+
 --| A map is a JSON object, its entries in key order, where its keys can be
---| written as text ([`Json.Key`]: text, numbers as their digits, and a type
---| with a [`Spelling`] by [`Spelling.jsonKey`]). A map
+--| written as text ([`Json.Key`]: text, numbers as their digits, a type
+--| marked `@[json]` that is a word, and one with a [`Spelling`] by
+--| [`Spelling.jsonKey`]). A map
 --| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
   { described = Described.map codec.described key.shape key.toText key.fromText [ord := o] }

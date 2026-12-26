@@ -46,7 +46,8 @@ use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+
+use stitchwort_syntax::{Diagnostic, Kind, RefusedAbility, Span};
 
 use crate::Global;
 use crate::bound_names::{self, Known, Stands};
@@ -1243,7 +1244,7 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         noted.changes += 1;
     }
     let name = ability_name(cx, label);
-    let error = cx
+    let mut error = cx
         .error(
             "E-ABILITY",
             format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
@@ -1258,12 +1259,16 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
     // fix there is the handler for the real disk.
     let order = &cx.e.tables.abilities[label.ability].order;
     if !order.outside_library && order.path == "Std.Files" {
-        error.with_note(
+        error = error.with_note(
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
-        )
-    } else {
-        error
+        );
     }
+    error.detail_mut().refused_ability = Some(RefusedAbility {
+        ability: order.path.clone(),
+        name,
+        advice: error.notes.len(),
+    });
+    error
 }
 
 /// A label as a row writes it, with the arguments it is known to have:
@@ -1434,6 +1439,7 @@ fn lambda_not_allowed(
         // so that advice goes.
         let mut e = e;
         e.notes.clear();
+        e.detail_mut().refused_ability = None;
         return Ok(e.with_note(format!(
             "this is inside a lambda passed to a parameter that takes a function in \
              `{allowed}`: the lambda may perform those and no others, whatever the enclosing \
@@ -3354,11 +3360,21 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)
             && !cx.e.scope.is_prelude(&name.text)
+            && cx.e.is_library_ability(&format!("Std.{}", name.text))
         {
-            d = d.with_note(format!(
-                "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
-                name.text
-            ));
+            d = d
+                .with_note(format!(
+                    "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
+                    name.text
+                ))
+                .with_import("Std", name.text.clone());
+        } else if found.is_none()
+            && let Some((note, import)) = cx.e.ability_elsewhere(&name.text)
+        {
+            d = d.with_note(note);
+            if let Some((namespace, item)) = import {
+                d = d.with_import(namespace, item);
+            }
         } else if found.is_none() && crate::scope::reserved_near(&name.text) == Some("Partial") {
             d = d.with_note("did you mean `Partial`?");
         }

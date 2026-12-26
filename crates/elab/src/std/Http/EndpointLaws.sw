@@ -140,16 +140,45 @@ theorem Http.Routes.takingFound ∀ [e: Effect.Effects]
     Http.Routes.taking onPath method = Some route :=
   rewrite found
 
+--| [`Http.Endpoint.callServed`] asking only that *this* answer reads back.
+--| For an answer that holds an `Instant` or a `Date`, whose JSON reads back
+--| for the years 1 to 9999 alone, so that [`Http.Endpoint.ReadsBack`] can't be
+--| proved: `back` is then from [`Http.Client.readsResponded`] and the type's
+--| own theorem about such a value.
+--|
+--| Proof idea: the endpoint's route is the first that takes the request, so
+--| the answer is what the endpoint writes, and [`Http.Endpoint.callReads`]
+--| says that the call reads just that.
+theorem Http.Endpoint.callServedOne ∀ [a b: Type] (endpoint: Http.Endpoint a b) (handler: a → b) (to: Http.Origin)
+    (holes: a) (before after: Http.Routes _)
+    [auto reachable: Http.Routes.hidden (before ++ [Http.Route.serving endpoint (given => handler given), ..after])
+      = []]
+    (arrives: Http.Endpoint.Arrives a b endpoint holes)
+    (passed: List.All
+      (other => Http.Route.Passes other (Http.Request.printed endpoint.method endpoint.path holes))
+      before)
+    (back: ∀ (asked: Text) => endpoint.read asked (endpoint.write (handler holes)) = Ok (handler holes)):
+    Http.Client.answeredBy
+      (Http.Routes.answer (before ++ [Http.Route.serving endpoint (given => handler given), ..after]))
+      (() => endpoint.call to holes)
+      = Ok (handler holes) :=
+  let request := Http.Request.printed endpoint.method endpoint.path holes
+  let route: Http.Route _ := Http.Route.serving endpoint (given => handler given)
+  let runs: route.run request = Fits (() => endpoint.write (handler holes)) := rewrite arrives.reads
+  let own: (route.method.name == request.method.name) = True :=
+    rewrite arrives.method then DecEq.refl endpoint.method.name
+  let taken :=
+    Http.Routes.takingFound _ request.method route
+      (Http.Routes.findPassed before after route request own (rewrite runs) passed)
+  rewrite Http.Endpoint.callReads endpoint to holes _ arrives.addressed, taken, runs then back _
+
 --| **A call gets back what the handler gave.** For a service whose routes
 --| have the endpoint's among them, called at any origin: if the request
 --| arrives ([`Http.Endpoint.Arrives`]), no route before the endpoint's takes
 --| it ([`Http.Route.Passes`]; `()` where it is the first), and the types'
 --| JSON reads back ([`Http.Endpoint.ReadsBack`]), the call is an `Ok` of the
 --| handler's own answer, a refusal with a type of its own included.
---|
---| Proof idea: the endpoint's route is the first that takes the request, so
---| the answer is what the endpoint writes, and [`Http.Endpoint.callReads`]
---| says that the call reads just that.
+--| Where only some answers read back, [`Http.Endpoint.callServedOne`].
 theorem Http.Endpoint.callServed ∀ [a b: Type] (endpoint: Http.Endpoint a b) (handler: a → b) (to: Http.Origin)
     (holes: a) (before after: Http.Routes _)
     [auto reachable: Http.Routes.hidden (before ++ [Http.Route.serving endpoint (given => handler given), ..after])
@@ -163,15 +192,8 @@ theorem Http.Endpoint.callServed ∀ [a b: Type] (endpoint: Http.Endpoint a b) (
       (Http.Routes.answer (before ++ [Http.Route.serving endpoint (given => handler given), ..after]))
       (() => endpoint.call to holes)
       = Ok (handler holes) :=
-  let request := Http.Request.printed endpoint.method endpoint.path holes
-  let route: Http.Route _ := Http.Route.serving endpoint (given => handler given)
-  let runs: route.run request = Fits (() => endpoint.write (handler holes)) := rewrite arrives.reads
-  let own: (route.method.name == request.method.name) = True :=
-    rewrite arrives.method then DecEq.refl endpoint.method.name
-  let taken :=
-    Http.Routes.takingFound _ request.method route
-      (Http.Routes.findPassed before after route request own (rewrite runs) passed)
-  rewrite Http.Endpoint.callReads endpoint to holes _ arrives.addressed, taken, runs then back _ (handler holes)
+  Http.Endpoint.callServedOne endpoint handler to holes before after arrives passed (asked =>
+    back asked (handler holes))
 
 @[json]
 type Http.Tests.Endpoint.Stock = { name: Text, note: Option Text }

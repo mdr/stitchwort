@@ -33,7 +33,9 @@ expression: output
     │ 
     │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back
     │ 
-    │ Note 2: `Colour`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │ Note 2: mark `Colour` with `@[json]` where it is declared, and each value is the name of its constructor, `"Red"`, or the word that `@[json.name "…"]` before the constructor gives
+    │ 
+    │ Note 3: for words that a column or a query parameter has too, write a `Spelling` instead (`import Std (Spelling)`):
     │           def Colour.spelling: Spelling Colour := Spelling.of (match | Red => "red" | Green => "green")
     │           instance Colour.jsonKey: Json.Key Colour := Colour.spelling.jsonKey
 ────╯

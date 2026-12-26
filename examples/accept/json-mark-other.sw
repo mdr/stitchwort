@@ -97,6 +97,6 @@ test "a type that names the key for its tag is an object" :=
 
 test "an OpenAPI document doesn't close the list" :=
   (Http.OpenApi.schema (Json.shapeOf Reason)).toText
-    == "{\"type\":\"string\",\"examples\":[\"completed\",\"not_planned\"]}"
+    == "{\"type\":\"string\",\"title\":\"Reason\",\"examples\":[\"completed\",\"not_planned\"]}"
     ∧ (JObject (Http.OpenApi.schemas (Json.shapeOf Lamp))).toText
       == "{\"Lamp\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"state\":{\"const\":\"On\"}},\"required\":[\"state\"]},{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"not\":{\"enum\":[\"On\"]}}},\"required\":[\"state\"]}]}}"

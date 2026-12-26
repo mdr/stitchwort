@@ -9,9 +9,9 @@ expression: output
     │                                       ──┬─  
     │                                         ╰─── `Role` doesn't convert
     │ 
-    │ Note 1: only marked types convert: mark `Role` with `@[json]` where it is declared, or give it an instance of `Json.Codec` by hand
+    │ Note 1: only marked types convert: mark `Role` with `@[json]` where it is declared, and each value is the name of its constructor, `"Owner"`, or the word that `@[json.name "…"]` before the constructor gives
     │ 
-    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │ Note 2: for words that a column or a query parameter has too, write a `Spelling` instead (`import Std (Spelling)`):
     │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
     │           instance Role.json: Json.Codec Role := Role.spelling.json
 ────╯
@@ -24,7 +24,9 @@ expression: output
     │ 
     │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back
     │ 
-    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │ Note 2: mark `Role` with `@[json]` where it is declared, and each value is the name of its constructor, `"Owner"`, or the word that `@[json.name "…"]` before the constructor gives
+    │ 
+    │ Note 3: for words that a column or a query parameter has too, write a `Spelling` instead (`import Std (Spelling)`):
     │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
     │           instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey
 ────╯

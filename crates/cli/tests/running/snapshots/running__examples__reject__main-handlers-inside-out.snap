@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Clock`, which isn't allowed here
+    ╭─[ reject/main-handlers-inside-out.sw:11:24 ]
+    │
+ 11 │ def main(): {IO} () := Client.overNet (() => Net.real (() => Clock.real (() => IO.print "${up ()}")))
+    │                        ──────────────────────────────────────┬──────────────────────────────────────  
+    │                                                              ╰──────────────────────────────────────── `Clock` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: `main` can have only `IO`, `Fail` and `Partial` in its type: handle `Clock` in it, with `Clock.real`
+    │ 
+    │ Note 2: `Client.overNet` itself uses `Net` and `Clock`, so `Net.real` and `Clock.real` go outside it (here `Net.real` and `Clock.real` are inside): `Net.real (() => Clock.real (() => Client.overNet (() => …)))`
+────╯

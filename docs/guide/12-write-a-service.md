@@ -69,7 +69,7 @@ Numbers need one decision each. A JSON number read by JavaScript is a float, exa
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
-**One of a few words.** `@[json]` on a type whose constructors all have no fields writes the constructor's name, `"Mechanic"`, or the word that `@[json.name "mechanic"]` before the constructor gives. That is all JSON needs. If a map's keys, a query parameter or a database column use the words too, say once what each value's word is, and leave the mark off ([examples/crew.sw](examples/crew.sw)):
+**One of a few words.** `@[json]` on a type whose constructors all have no fields writes the constructor's name, `"Mechanic"`, or the word that `@[json.name "mechanic"]` before the constructor gives. That is all JSON needs, a map's keys included: `Map Role SafeNat` is an object with the words as its keys, `{"Mechanic":3,"Owner":1}`. If a query parameter or a database column uses the words too, say once what each value's word is, and leave the mark off ([examples/crew.sw](examples/crew.sw)):
 
 <!-- snippet: crew.sw#role -->
 ```stitchwort
@@ -99,7 +99,7 @@ test "a role is its word in JSON, and another word is refused" :=
       == Err "role: expected \"owner\", \"mechanic\" or \"visitor\", found \"boss\""
 ```
 
-A map by role, `Map Role SafeNat`, is an object with the words as its keys, `{"mechanic":3,"owner":1}`, after one more line: `instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey`. An OpenAPI document then lists the words as the map's `propertyNames`.
+A map by role, `Map Role SafeNat`, needs one more line here, since the mark isn't there to give it: `instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey`. An OpenAPI document then lists the words as the map's `propertyNames`.
 
 The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
 
@@ -614,7 +614,7 @@ Two body types that share a short name but differ in content (an `Ask` in each o
 
 ## What it can touch
 
-Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
+Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main`, or a project's program, it also lists what the program trusts that no proof covers:
 
 <!-- output: audit quotes.sw --no-search -->
 ```
@@ -743,6 +743,8 @@ def commentsSoon (name: Text): {Client, Clock} Result (List Comment) (Unfinished
 The time limit is for each page, so ten pages may take ten times as long. `Client.allWithin` is one limit for all the calls inside it, whatever makes them. A call gets what is left, and when nothing is left it is `NotSent`.
 
 A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
+
+An older API may want a user name and a password, by HTTP Basic: `Client.signedInBasic tracker (Secret.of "ada") (password := password) (() => …)`. Some take their key as the user name, with no password: `Client.signedInBasic tracker key (() => …)`. Both are `Secret`s, and neither is ever printed.
 
 ### Headers
 
@@ -1072,7 +1074,7 @@ test "the parcel service against the address service's own routes" :=
   [asked "IV27 4AA", asked "XX1"] == ["zone 4", "not delivered to XX1"]
 ```
 
-If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back.
+If the handler gave a `Text` here, or the caller read `found.area`, neither would compile, and the message names the type or the field. `Http.Endpoint.callServed` is the general fact, proved in the library: a call to a service that serves the endpoint gets back what its handler gave, for types whose JSON reads back. An answer that holds a time has `Http.Endpoint.callServedOne`, since only the years 1 to 9999 read back.
 
 Two services are built and started at different times, though, and are only as equal as their builds. If the address service was built last week from an older definition, it still answers in the old shape, and the parcel service gets a `Misread` when it runs.
 

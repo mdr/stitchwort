@@ -255,6 +255,8 @@ type Decimal = { digits: Int, places: Nat }       -- 165.88 is { digits = 16588,
 
 Recommend one law with the condition as part of it, in place of a theorem per case: for a type and a property of its values, every value with the property is read back; `Json.IsFaithful` is that with the property "always". A marked type's property is the conjunction of its fields', which is decidable for all four rows. This is the sentence SW-8607's ticket asks for ("the unknown tag isn't one of the known"), and it would give types with dates a law for the first time. It needs a pilot before a design (as SW-7806 was for `IsFaithful`): about 45 minutes, not tried here. The alternative for `Other`, a proof field in the case (`Other (word: Text) (new: …)`, checked on reading as proof fields are today), makes the law unconditional but asks every program that builds an `Other` for a proof; not recommended as the default.
 
+*The pilot (SW-8619, 26 December): it works, and isn't worth adding until a program needs it; a proof field in the type does the job today. [json-read-back.md](json-read-back.md).*
+
 The other direction, that an outside answer read and written again is the same JSON, is false on purpose and shouldn't be stated: unknown keys are dropped, `null` and missing meet, and `+00:00` comes back as `Z` (run: [openbanking.sw](json-mapping/openbanking.sw)).
 
 ### 3.5 The order to build

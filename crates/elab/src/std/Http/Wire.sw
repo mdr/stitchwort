@@ -274,24 +274,44 @@ def Http.Wire.head (limits: Http.Limits) (line block: Bytes): {Throw Http.Refusa
 
 --| What reading a chunked body gives. `Wait` is where the reading stopped
 --| for want of bytes, so that it can go on from there and not from the
---| start: the limit left, the chunks read (newest first), the bytes not
---| yet read as a chunk, and how many of those bytes there must be before
---| anything more can be said.
+--| start: the limit left, the body read so far in a few pieces (newest
+--| first, [`Http.Wire.tidy`]), the bytes not yet read as a chunk, and how
+--| many of those bytes there must be before anything more can be said.
 type Http.Wire.Chunks =
   | Wait (left: Nat) (pieces: List Bytes) (bytes: Bytes) (need: Nat)
   | Whole (body: Bytes) (rest: Bytes)
   | Bad (refusal: Http.Refusal)
 
+--| `pieces` of a body (newest first) with `piece` after them, joined to
+--| those before it that are less than twice as long. A piece costs some 200
+--| bytes to keep however short it is, so one for each chunk would let a
+--| client that sends chunks of one byte have 200 times its body held. Kept
+--| like this, each piece is at least twice as long as the one after it
+--| ([`Http.Wire.Tidy`]): a body of 1 MiB is in at most 20 pieces, and how
+--| often a byte is copied grows only with the logarithm of the body's
+--| length.
+def Http.Wire.keep (piece: Bytes): (pieces: List Bytes) → List Bytes
+  | [] => [piece]
+  | [last, ..older] =>
+    if last.length < 2 * piece.length then Http.Wire.keep (last.append piece) older else [piece, last, ..older]
+
+--| The pieces of a body (newest first) as [`Http.Wire.keep`] keeps them.
+def Http.Wire.tidy (pieces: List Bytes): List Bytes := pieces.foldRight [] Http.Wire.keep
+
 --| A chunked body (RFC 9112 §7.1) after the chunks in `pieces` (newest
 --| first), with `left` bytes of the body limit unused: each chunk is its
 --| size in 1 to 8 hexadecimal digits, a line end, that many bytes and a
 --| line end; a chunk of size 0 and one more line end finish it. Chunk
---| extensions and trailers are refused. The chunks are pieces of the
---| input, joined once at the end. Reading on from a `Wait`, with more bytes
---| after its `bytes`, gives what reading the whole from the start gives
---| ([`Http.Wire.chunksResumed`]).
+--| extensions and trailers are refused. What is held is in proportion to
+--| the body, however short its chunks are ([`Http.Wire.keep`]). Reading on
+--| from a `Wait`, with more bytes after its `bytes`, gives what reading the
+--| whole from the start gives ([`Http.Wire.chunksResumed`]).
+def Http.Wire.chunks (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.Wire.Chunks :=
+  Http.Wire.chunksOnto left (Http.Wire.tidy pieces) bytes
+
+--| [`Http.Wire.chunks`] after `pieces` that are tidy already.
 @[tailrec]
-def Http.Wire.chunks (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.Wire.Chunks
+def Http.Wire.chunksOnto (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.Wire.Chunks
     decreasing bytes.length
 :=
   match found: (bytes.take 10).find 0 Http.Wire.crlf with
@@ -312,9 +332,9 @@ def Http.Wire.chunks (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.Wire.
             else Bad (Http.Wire.no 400 "the last chunk is followed by a line end: trailers aren't read")
           else if after.length < size + 2 then Wait left pieces bytes (at + size + 4)
           else if (after.drop size).startsWith Http.Wire.crlf then
-            Http.Wire.chunks
+            Http.Wire.chunksOnto
               (left - size)
-              [after.take size, ..pieces]
+              (Http.Wire.keep (after.take size) pieces)
               (after.drop (size + 2))
               [decreasing := arithmetic [
                 Bytes.lengthDrop bytes (at + 2),
@@ -379,8 +399,9 @@ def Http.read (bytes: Bytes) (limits: Http.Limits := Http.Limits.default): (Http
 --| Where a reader is in the request it is reading: looking for the end
 --| of the head (the request line's end, once found, and how far the bytes
 --| have been searched), counting a body of known length, reading chunks
---| (the limit left and the chunks so far, newest first), refusing, or
---| closed after a request that asked for the connection to close.
+--| (the limit left and the body so far, in a few pieces, newest first),
+--| refusing, or closed after a request that asked for the connection to
+--| close.
 type Http.Reader.Stage =
   | AtHead (line: Option Nat) (searched: Nat)
   | InLength (head: Http.Wire.Head) (count: Nat)
@@ -1169,6 +1190,18 @@ test "Http.read: bad chunks" :=
     "5\r\nabcde\r\n0\r\nTrailer: x\r\n\r\n", "zzzzzzzzzzzz"].map
     (body => Http.Tests.refused ("POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n" ++ body))
     == [0, 413, 413, 413, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400]
+test "Http.Reader: a body in many chunks of one byte is kept in few pieces, fed at once or a chunk at a time" :=
+  let start := Http.Reader.start.feed "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n".utf8
+  let kept := (reader: Http.Reader) =>
+    match reader.stage with
+      | InChunks _ _ done => done.map .length
+      | _ => []
+  let atOnce := (start.feed ("1\r\nx\r\n".repeat 2100).utf8).next.snd
+  let apart := (List.range 0 2100).foldLeft start (reader _ => (reader.feed "1\r\nx\r\n".utf8).next.snd)
+  kept atOnce == [4, 16, 32, 2048]
+    ∧ kept apart == [4, 16, 32, 2048]
+    ∧ Http.Tests.shown (atOnce.feed "3\r\nyzw\r\n0\r\n\r\n".utf8).next.fst
+      == "POST [] ? [host=a;transfer-encoding=chunked] ${"x".repeat 2100}yzw"
 test "Http.read: the limits, each with its status" :=
   let small: Http.Limits := { requestLine = 40, headers = 60, headerLines = 3, body = 10 }
   [

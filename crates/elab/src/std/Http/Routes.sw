@@ -207,7 +207,7 @@ def Http.Hole.spelled (name: Text) (spelling: Spelling a)
     anyText = False,
     read = spelling.read,
     show = spelling.word,
-    shape = SWords spelling.words
+    shape = SWords None spelling.words
   }
 
 --| One piece of a route's path, as data. A `Typed` piece keeps its reader's
@@ -522,12 +522,13 @@ def Http.Path.ofQueries (hole: Http.Hole a): Http.Path (List a) := {
   print = values request => { request | query = request.query ++ values.map (value => (hole.name, hole.show value)) }
 }
 
---| What a listing calls a body of this shape: the type's name for a record
---| or a union, and `JSON` for anything else.
+--| What a listing calls a body of this shape: the type's name for a record,
+--| a union or a marked type of words, and `JSON` for anything else.
 def Http.Hole.bodyKind: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
-  | SOpenWords _ => "JSON"
+  | SWords (Some name) _ => name
+  | SOpenWords (Some name) _ => name
   | SCount _ _ => "JSON"
   | _ => "JSON"
 

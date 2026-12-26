@@ -8,7 +8,7 @@
 
 import Std (List, Nat, Option)
 
-def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+def total (xs: List Nat): Nat := doubled (summed xs) + doubled nowhere
 
 def typed (x: Naat) (y: Texxt): Nat := measured x + total [1]
 

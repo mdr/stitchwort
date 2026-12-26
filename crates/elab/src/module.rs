@@ -311,6 +311,9 @@ pub(crate) struct ModuleState {
     /// each a placeholder made from the type's attributes (`marks::read`,
     /// `derive_mark.rs`).
     pub marked: HashMap<usize, MarkedItem>,
+    /// The items that make a marked type of words a map's key, each with the
+    /// type's name.
+    pub marked_keys: HashMap<usize, String>,
     /// The types whose mark is refused, each at its mark.
     pub refused_marks: Vec<ast::Name>,
 }
@@ -340,7 +343,9 @@ impl ModuleState {
     pub fn shown_name(&self, i: usize) -> String {
         match self.marked.get(&i) {
             Some(item) => item.marked.name().text.clone(),
-            None => self.items[i].name.clone(),
+            None => {
+                (self.marked_keys.get(&i)).map_or_else(|| self.items[i].name.clone(), String::clone)
+            }
         }
     }
 
@@ -2033,8 +2038,9 @@ impl Elaborator {
                     } => signature_head(ty),
                     _ => None,
                 },
-                shown: (self.unit.module.marked.contains_key(&i))
-                    .then(|| self.unit.module.shown_name(i)),
+                shown: (self.unit.module.marked.contains_key(&i)
+                    || self.unit.module.marked_keys.contains_key(&i))
+                .then(|| self.unit.module.shown_name(i)),
             };
             let log = &mut self.session.failed_decls;
             log.retain(|f| (&f.namespace, &f.name) != (&failed.namespace, &failed.name));
@@ -2234,7 +2240,7 @@ impl Elaborator {
                     });
                     items.push(Item {
                         decl,
-                        equations: &decls[..0],
+                        equations: &placeholder.equations,
                         position: position + 1 + n,
                     });
                 }
@@ -2382,6 +2388,41 @@ impl Elaborator {
             }
         }
         self.unit.module.file = None;
+        // A type of words with an instance of its own as a map's key keeps
+        // that one. An interface whose file isn't loaded yet is known by the
+        // file alone, so its name is compared too.
+        let last = |item: &Item| match item.decl {
+            Decl::Signature { ty, .. } => {
+                result_head(ty).and_then(|n| n.text.rsplit('.').next().map(str::to_string))
+            }
+            _ => None,
+        };
+        for (index, item) in items.iter().enumerate() {
+            let info = &self.unit.module.items[index];
+            let is_key = info.instance
+                && (marks[info.file].placeholders.iter())
+                    .any(|p| p.is_key() && std::ptr::eq(&p.signature, item.decl));
+            let written = |(other, own): (usize, &ItemInfo)| {
+                other != index
+                    && own.instance
+                    && own.interface == info.interface
+                    && own.head == info.head
+                    && last(&items[other]) == last(item)
+            };
+            if is_key
+                && info.head.is_some()
+                && !left_out.contains(&index)
+                && self.unit.module.items.iter().enumerate().any(written)
+            {
+                if let Some(name) = declared_names(item.decl).0
+                    && let Ok(key) = self.declaration_key(&name)
+                {
+                    self.scope.forget(&key);
+                    self.unit.module.names.remove(&key);
+                }
+                left_out.insert(index);
+            }
+        }
         self.declare_parse_failed(files);
         diagnostics.extend(import_errors);
         // A declaration whose own name is taken is left out.
@@ -3186,6 +3227,11 @@ impl Elaborator {
             else {
                 continue;
             };
+            if placeholder.is_key() {
+                let ty = placeholder.marked.name().text.clone();
+                self.unit.module.marked_keys.insert(i, ty);
+                continue;
+            }
             let declares = &files[file].module.decls[placeholder.ty];
             if let Some(ty) = items
                 .iter()
@@ -4387,10 +4433,20 @@ impl Elaborator {
             }
             decl @ Decl::Rules { .. } => self.rule_set(decl),
             decl @ Decl::Signature { .. } => {
+                // Nothing of a mark's instance is in the file.
+                let key = self.unit.module.marked_keys.contains_key(&index);
+                if key {
+                    self.flush_navigation();
+                }
+                let nav = if key { self.present.nav.take() } else { None };
                 let found = self.group(&[(index, decl, item.equations)], false);
+                if key {
+                    self.present.nav = nav;
+                }
                 diagnostics.extend(found.into_iter().map(|(i, d)| {
                     let d = self.explain_lifted(d);
                     let d = self.explain_not_read_back(items[i].decl, d);
+                    let d = self.explain_main_ability(items[i].decl, items[i].equations, d);
                     (
                         items[i].position,
                         self.name_misplaced_core_item(&items[i], d),

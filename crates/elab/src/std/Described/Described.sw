@@ -76,10 +76,10 @@ type Described.Shape =
   | SText
   -- Text in a known form, named as JSON Schema's `format` names it: "date-time", "date".
   | SFormatted (format: Text)
-  -- Text that is one of these words, and no other.
-  | SWords (words: List Text)
+  -- Text that is one of these words, and no other. `name` is the type's, where the words are its constructors'.
+  | SWords (name: Option Text) (words: List Text)
   -- Text that is one of these words, or any other: a list of words that may grow.
-  | SOpenWords (words: List Text)
+  | SOpenWords (name: Option Text) (words: List Text)
   | SBool
   | SList (item: Described.Shape)
   | SOption (item: Described.Shape)
@@ -247,7 +247,7 @@ def Described.Scope.empty: Described.Scope := { enclosing = [] }
 def Described.Scope.inside (scope: Described.Scope): (shape: Described.Shape) → Described.Scope
   | SRecord name fields => { enclosing = [(name, SRecord name fields), ..scope.enclosing] }
   | SUnion name tag alts => { enclosing = [(name, SUnion name tag alts), ..scope.enclosing] }
-  | SOpenWords _ => scope
+  | SOpenWords _ _ => scope
   | SCount _ _ => scope
   | _ => scope
 
