@@ -46,6 +46,7 @@ use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
+
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Global;
@@ -3353,11 +3354,21 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)
             && !cx.e.scope.is_prelude(&name.text)
+            && cx.e.is_library_ability(&format!("Std.{}", name.text))
         {
-            d = d.with_note(format!(
-                "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
-                name.text
-            ));
+            d = d
+                .with_note(format!(
+                    "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
+                    name.text
+                ))
+                .with_import("Std", name.text.clone());
+        } else if found.is_none()
+            && let Some((note, import)) = cx.e.ability_elsewhere(&name.text)
+        {
+            d = d.with_note(note);
+            if let Some((namespace, item)) = import {
+                d = d.with_import(namespace, item);
+            }
         } else if found.is_none() && crate::scope::reserved_near(&name.text) == Some("Partial") {
             d = d.with_note("did you mean `Partial`?");
         }

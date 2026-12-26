@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: `Diary` isn't an ability
+   ╭─[ ability-not-imported/src/desk.sw:3:14 ]
+   │
+ 3 │ def tell (): {Diary} () := ()
+   │              ─────┬────  
+   │                   ╰────── rows list abilities, declared with `ability`
+   │ 
+   │ Note: `Shop.Log` declares `Diary`: add `import Shop.Log (Diary)`
+───╯
+try: add `import Shop.Log (Diary)`
+[E-ABILITY] Error: `Entry` isn't an ability
+   ╭─[ ability-not-imported/src/desk.sw:5:15 ]
+   │
+ 5 │ def write (): {Entry} () := ()
+   │               ─────┬────  
+   │                    ╰────── rows list abilities, declared with `ability`
+───╯
