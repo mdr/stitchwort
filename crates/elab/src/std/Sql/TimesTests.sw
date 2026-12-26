@@ -135,6 +135,20 @@ test "Sql: the earliest and the latest, of moments and of days" :=
     ∧ (none.total (Sql.the (.began)).least).run Sql.Times.season == None
     ∧ (races.total (Sql.the (.began)).least).statement.text == "select min(\"began\") from \"races\""
 
+test "Sql: days and moments grouped by their month, and by their year, before 1970 too" :=
+  let races := Sql.Times.Races.table.all
+  let old := { id = 5, began = Instant.at (Date.of 1969 12 31) 23 0 0, closes = Some (Date.of 1968 2 29) }
+  let rows := [old, ..Sql.Times.season]
+  let months := races.groupBy (Sql.monthOf .began) Sql.count |> .ordered Sql.byKey.ascending
+  let years := races.groupBy (Sql.yearOf .closes) Sql.count |> .ordered Sql.byKey.ascending
+  (months.run rows).map (group => (group.key, group.total))
+    == [(Date.of 1969 12 1, 1), (Date.of 2024 2 1, 2), (Date.of 2024 3 1, 2)]
+    ∧ (years.run rows).map .key == [Some (Date.of 1968 1 1), Some (Date.of 2024 1 1), None]
+    ∧ months.statement.text.contains "group by date_trunc('month', (\"began\" at time zone 'UTC'))::date"
+    ∧ years.statement.text.contains "group by date_trunc('year', \"closes\"::timestamp)::date"
+    ∧ (races.whereThat ((Sql.monthOf .began).passes (Sql.is (Date.of 2024 3 1)))).statement.text.endsWith
+        "where date_trunc('month', (\"began\" at time zone 'UTC'))::date = $1"
+
 test "Sql: a bound on the latest moment of a group" :=
   let after := Instant.at (Date.of 2024 3 1) 9 0 0
   let late :=

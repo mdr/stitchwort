@@ -35,7 +35,8 @@ type Sql.Joined (left: Type) (right: Type) = { left: left, right: right }
 
 --| Something to choose rows from, as a `from` clause has it: a query, or
 --| two queries joined. `name` is for messages, `columns` are its columns
---| as its statement names them, `source` is what follows `from`, and
+--| as its statement names them, `source` is what follows `from`, up to the
+--| `where`, whose conditions are `conditions` ([`Sql.From.tail`]), and
 --| `read` makes a row of the cells a database sends for one. `naming` is
 --| how the statement writes the column of a field of the row, given the
 --| field's name: in quotes, or for a join with its side ([`Sql.sided`]).
@@ -46,22 +47,31 @@ type Sql.From (db: Type) (row: Type) = {
   source: List Sql.Piece,
   rows: db → List row,
   read: List Sql.Cell → Result row Sql.Unread,
-  naming: Text → Text := Sql.name
+  naming: Text → Text := Sql.name,
+  conditions: List (List Sql.Piece) := []
 }
 
---| A query's `where`, as pieces: nothing when it has no condition.
-def Sql.Query.filter (query: Sql.Query db row): List Sql.Piece := match query.conditions with
+--| A `where` that asks for all the conditions, as pieces: nothing when there
+--| is none.
+def Sql.wherePieces (conditions: List (List Sql.Piece)): List Sql.Piece := match conditions with
   | [] => []
   | [only] => [Raw " where ", ..only]
   | several => [Raw " where (", ..Sql.Piece.join several ") and ("] ++ [Raw ")"]
+
+--| A query's `where`, as pieces: nothing when it has no condition.
+def Sql.Query.filter (query: Sql.Query db row): List Sql.Piece := Sql.wherePieces query.conditions
+
+--| What follows `from`: the source and its `where`.
+def Sql.From.tail (from: Sql.From db row): List Sql.Piece := from.source ++ Sql.wherePieces from.conditions
 
 --| The query as something to choose from, total or sort.
 def Sql.Query.asFrom (query: Sql.Query db row): Sql.From db row := {
   name = query.table,
   columns = query.columns.map Sql.name,
-  source = query.chosenFrom ++ query.filter,
+  source = query.chosenFrom,
   rows = query.rows,
-  read = query.read
+  read = query.read,
+  conditions = query.conditions
 }
 
 --| The two sides of a join and its condition, as pieces. Each side is its
@@ -342,6 +352,78 @@ def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr 
 --| `.where (.placed) (Sql.atLeast start) |> .where (.placed) (Sql.lessThan next)`.
 def Sql.dayOf [auto dated: Sql.Dated a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).dayOf
 
+--| A type that has a day of the calendar, for its month and its year, and
+--| `b`, the type of a day of it: a day itself, a moment, whose day is UTC's,
+--| and an `Option` of either, where a null has none. `moved` is a day worked
+--| out from the value's, `onDay` the same value of another day, and `civil`
+--| the SQL of the value's day or time as a `timestamp`, which knows no time
+--| zone. That `civil` is the time `moved` starts from is the word of whoever
+--| writes an instance.
+@[audit.byWord]
+interface Sql.OnCalendar (a: Type) (b: Type) = {
+  moved: (Date → Date) → a → b,
+  onDay: a → b → a,
+  civil: (said: Text) → Text
+}
+
+instance Sql.OnCalendar.date: Sql.OnCalendar Date Date :=
+  { moved = to day => to day, onDay = _ day => day, civil = said => "${said}::timestamp" }
+
+instance Sql.OnCalendar.instant: Sql.OnCalendar Instant Date := {
+  moved = to moment => to moment.date,
+  onDay = Sql.Dated.instant.onDay,
+  civil = said => "(${said} at time zone 'UTC')"
+}
+
+instance Sql.OnCalendar.option [auto calendar: Sql.OnCalendar a b]: Sql.OnCalendar (Option a) (Option b) := {
+  moved = to value => value.map (calendar.moved to),
+  onDay = value day => value.flatMap (at => day.map (calendar.onDay at)),
+  civil = calendar.civil
+}
+
+--| The first day of a part of the calendar that the value is in, `part`
+--| being PostgreSQL's name for the part, which `date_trunc` cuts a time to.
+def Sql.Expr.startOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a) (part: Text) (first: Date → Date):
+    Sql.Expr row b :=
+  {
+    said = naming => "date_trunc('${part}', ${calendar.civil (expr.said naming)})::date",
+    column = {
+      name = "${part} in UTC",
+      get = calendar.moved first ∘ expr.column.get,
+      put = r day => expr.column.put r (calendar.onDay (expr.column.get r) day)
+    },
+    worked = True
+  }
+
+--| The month of a value that is no field as it is: see [`Sql.monthOf`].
+def Sql.Expr.monthOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a): Sql.Expr row b :=
+  expr.startOf "month" .firstOfMonth
+
+--| The year of a value that is no field as it is: see [`Sql.yearOf`].
+def Sql.Expr.yearOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a): Sql.Expr row b :=
+  expr.startOf "year" .firstOfYear
+
+--| The month that a column of days, or of moments, is in, as the month's
+--| first day: 1 December 2026 for the 24th. In a program it is
+--| `day.firstOfMonth`, or `instant.date.firstOfMonth`, a moment's month being
+--| UTC's as its day is ([`Sql.dayOf`]).
+--|
+--| It is a `Date` like any other: to group by (`.groupBy (Sql.monthOf .day)
+--| Sql.count`), with another key too ([`Sql.From.groupByAll`]), to order by,
+--| to choose, and to ask for (`.whereThat ((Sql.monthOf .day).passes
+--| (Sql.is (Date.of 2026 12 1)))`, always with a month's first day). A month
+--| with no rows makes no group.
+--|
+--| An index on the column doesn't serve a question about its month. The rows
+--| of one month are also those from its first day up to the next month's,
+--| which an index does serve:
+--| `.where .day (Sql.atLeast first) |> .where .day (Sql.lessThan next)`.
+def Sql.monthOf [auto calendar: Sql.OnCalendar a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).monthOf
+
+--| The year that a column of days, or of moments, is in, as its 1 January:
+--| `day.firstOfYear`. Otherwise as [`Sql.monthOf`].
+def Sql.yearOf [auto calendar: Sql.OnCalendar a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).yearOf
+
 --| The condition that the value passes a test, for a value that isn't a
 --| field as it is: `(Sql.dayOf (.placed)).passes (Sql.is day)`. A field's
 --| own is [`Sql.Test.on`].
@@ -427,7 +509,7 @@ def Sql.selectPieces (columns: List Text) (source: List Sql.Piece): List Sql.Pie
 
 --| Every column of every row.
 def Sql.From.listed (from: Sql.From db row): Sql.Rows db row :=
-  { pieces = Sql.selectPieces from.columns from.source, rows = from.rows, read = from.read }
+  { pieces = Sql.selectPieces from.columns from.tail, rows = from.rows, read = from.read }
 
 --| The answers a database may give: the rows in any order.
 def Sql.From.Allows (from: Sql.From db row) (state: db) (answer: List row): Prop := from.listed.Allows state answer
@@ -441,7 +523,7 @@ def Sql.From.statement (from: Sql.From db row): Sql.Statement := from.listed.sta
 --| Only the chosen values of each row, made into what the choice makes.
 --| Rows are not merged: two rows with the same values are two answers.
 def Sql.From.select (from: Sql.From db row) (choice: Sql.Choice row out): Sql.Rows db out := {
-  pieces = Sql.selectPieces (choice.columns from.naming) from.source,
+  pieces = Sql.selectPieces (choice.columns from.naming) from.tail,
   rows = state => (from.rows state).map choice.shape.again,
   read = choice.shape.whole from.name
 }
@@ -461,7 +543,7 @@ def Sql.Stored.only [auto stored: Sql.Stored a] (table column: Text): (cells: Li
 
 --| Whether there is any row: one answer, always. Sent as `select exists`.
 def Sql.From.any (from: Sql.From db row): Sql.One db Bool := {
-  pieces = [Raw "select exists (select 1 from ", ..from.source] ++ [Raw ")"],
+  pieces = [Raw "select exists (select 1 from ", ..from.tail] ++ [Raw ")"],
   value = state => !((from.rows state).isEmpty),
   read = Sql.Stored.only from.name "exists"
 }
@@ -469,33 +551,119 @@ def Sql.From.any (from: Sql.From db row): Sql.One db Bool := {
 --| Whether the query has any row.
 def Sql.Query.any (query: Sql.Query db row): Sql.One db Bool := query.asFrom.any
 
+--| A value of a column of an order, to go on after ([`Sql.Ordered.after`]):
+--| its place in the order, and the conditions that compare the column with
+--| it, each given the column's SQL. `level` is met by the rows level with
+--| it, `further` by those after it (`None` where there can be none, after a
+--| null that comes last), and `bound`, where one comparison says it, by both:
+--| an index on the column serves that one. `value` is what to send in a
+--| comparison of several columns at once, where it is no null and a column
+--| can hold it.
+@[audit.byWord]
+type Sql.Place = {
+  rank: (Int, List Int),
+  value: Option Sql.Value,
+  level: (subject: Text) → List Sql.Piece,
+  further: (subject: Text) → Option (List Sql.Piece),
+  bound: (subject: Text) → Option (List Sql.Piece)
+}
+
+--| How an order's column is gone on from: its SQL without the `desc`,
+--| whether it goes down, whether it may be null, the text a cursor keeps of
+--| a row's value (`None` for a null), and the value read back from such a
+--| text, which is `None` for a text that is no value of the column.
+@[audit.byWord]
+type Sql.Onward (row: Type) = {
+  subject: (naming: Text → Text) → Text,
+  down: Bool,
+  nullable: Bool,
+  text: row → Option Text,
+  read: Option Text → Option Sql.Place
+}
+
 --| One column of an order: its SQL, given how the statement writes a
 --| field's column ([`Sql.Expr`]'s `said`), and each row's place in it.
+--| `onward` is for paging ([`Sql.Ordered.after`]): the library's orders have
+--| it, and one made by hand without it can't be gone on from.
 @[audit.byWord]
 type Sql.Order (row: Type) = {
   said: (naming: Text → Text) → Text,
-  rank: row → (Int, List Int)
+  rank: row → (Int, List Int),
+  onward: Option (Sql.Onward row) := None
 }
 
 --| The order's SQL in a statement on one table.
 def Sql.Order.text (order: Sql.Order row): Text := order.said Sql.name
 
+--| A value's place in the order going up, or going `down`: the same place
+--| turned round.
+def Sql.Ranked.place [auto ranked: Sql.Ranked a] (down: Bool) (x: a): (Int, List Int) := match ranked.rank x with
+  | (group, place) => if down then (0 - group.toInt, place.map (n => 0 - n)) else (group.toInt, place)
+
+--| The place of a value among a column's, nulls last going up and first
+--| going down.
+def Sql.Place.of [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (down: Bool) (x: a): Sql.Place :=
+  let isNull := (stored.write x).isNull
+  let sendable := !isNull && stored.fits x
+  {
+    rank = Sql.Ranked.place down x,
+    value = if sendable then Some (stored.write x) else None,
+    level = subject =>
+      if isNull then [Raw "${subject} is null"]
+      else if sendable then [Raw "${subject} = ", Hole (stored.write x)]
+      else Sql.Test.settled subject False,
+    further = subject =>
+      match (isNull, down) with
+        | (True, True) => Some [Raw "${subject} is not null"]
+        | (True, False) => None
+        | (False, True) => Some ((Sql.lessThan x).pieces subject)
+        | (False, False) =>
+          Some ((Sql.moreThan x).pieces subject ++ [if stored.nullable => Raw " or ${subject} is null"]),
+    bound = subject =>
+      match (isNull, down) with
+        | (True, _) => None
+        | (False, True) => Some ((Sql.atMost x).pieces subject)
+        | (False, False) => if stored.nullable then None else Some ((Sql.atLeast x).pieces subject)
+  }
+
+--| How a column's order is gone on from.
+def Sql.Expr.onward [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a) (down: Bool):
+    Sql.Onward row :=
+  {
+    subject = expr.said,
+    down,
+    nullable = stored.nullable,
+    text = r => (stored.write (expr.column.get r)).sent,
+    read = text =>
+      match stored.read text with
+        | Ok x => Some (Sql.Place.of down x)
+        | Err _ => None
+  }
+
 --| Smallest first, nulls last.
-def Sql.Expr.ascending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row :=
-  { said = expr.said, rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (group.toInt, place) }
+def Sql.Expr.ascending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row :=
+  {
+    said = expr.said,
+    rank = r => Sql.Ranked.place False (expr.column.get r),
+    onward = Some (expr.onward (down := False))
+  }
 
 --| Greatest first, nulls first: the ascending order turned round, which
 --| is where PostgreSQL puts nulls under `desc`.
-def Sql.Expr.descending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row := {
-  said = naming => expr.said naming ++ " desc",
-  rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (0 - group.toInt, place.map (n => 0 - n))
-}
+def Sql.Expr.descending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row :=
+  {
+    said = naming => expr.said naming ++ " desc",
+    rank = r => Sql.Ranked.place True (expr.column.get r),
+    onward = Some (expr.onward (down := True))
+  }
 
 --| The column of a query on its own table, smallest first.
-def Sql.ascending [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order row := (Sql.the of).ascending
+def Sql.ascending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order row :=
+  (Sql.the of).ascending
 
 --| The column of a query on its own table, greatest first.
-def Sql.descending [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order row := (Sql.the of).descending
+def Sql.descending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order row :=
+  (Sql.the of).descending
 
 --| A text value of each row, to be ordered and compared by code point:
 --| `(Sql.byCodePoint (.owner)).ascending`, `.descending`, `.atLeast "m"`,
@@ -524,15 +692,20 @@ def Sql.descending [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order ro
 --| `text collate "C"`.
 type Sql.ByCodePoint (row: Type) (a: Type) = {
   expr: Sql.Expr row a,
-  worded: Sql.Worded a
+  worded: Sql.Worded a,
+  nullable: Bool -- whether the column may hold a null
 }
 
 --| The value, to order and compare by code point: see [`Sql.ByCodePoint`].
-def Sql.Expr.byCodePoint [auto worded: Sql.Worded a] (expr: Sql.Expr row a): Sql.ByCodePoint row a := { expr, worded }
+def Sql.Expr.byCodePoint [auto worded: Sql.Worded a] [auto stored: Sql.Stored a] (expr: Sql.Expr row a):
+    Sql.ByCodePoint row a :=
+  { expr, worded, nullable = stored.nullable }
 
 --| The column of a query on its own table, to order and compare by code
 --| point: see [`Sql.ByCodePoint`].
-def Sql.byCodePoint [auto worded: Sql.Worded a] (of: FieldOf row a): Sql.ByCodePoint row a := (Sql.the of).byCodePoint
+def Sql.byCodePoint [auto worded: Sql.Worded a] [auto stored: Sql.Stored a] (of: FieldOf row a):
+    Sql.ByCodePoint row a :=
+  (Sql.the of).byCodePoint
 
 --| The value's SQL with its order named, given how the statement writes a
 --| field's column.
@@ -542,17 +715,6 @@ def Sql.ByCodePoint.said (by: Sql.ByCodePoint row a) (naming: Text → Text): Te
 --| The value's SQL with its order named, in a statement on one table.
 def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.said Sql.name
 
---| First by code point first, nulls last.
-def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row :=
-  { Sql.Expr.ascending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | said = by.said }
-
---| Last by code point first, nulls first.
-def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.descending
-  [ranked := Sql.Worded.ranked [worded := by.worded]]
-  by.expr |
-  said = naming => by.said naming ++ " desc"
-}
-
 --| A text up to its first U+0000, and whether it had one. No column
 --| holds that character, so a comparison with a text that has it is
 --| settled by the part before: a column's text is past the whole text
@@ -561,13 +723,12 @@ def Sql.ByCodePoint.sendable (text: Text): (Text, Bool) :=
   let kept := text.toList.takeWhile (.toNat != 0)
   (Text.fromList kept, kept.length != text.length)
 
---| The comparison's SQL, `operator` being SQL's, and `above` whether it
---| asks for the texts past `x`. No column's text is an `x` with a U+0000,
---| so there `>=` and `>` ask the same, and so do `<=` and `<`.
-def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above: Bool) (x: a) (naming: Text → Text):
-    List Sql.Piece :=
-  let subject := by.said naming
-  match by.worded.words x with
+--| A comparison of `subject`, whose order is named, with a text or a null,
+--| `operator` being SQL's, and `above` whether it asks for the texts past
+--| it. No column's text is one with a U+0000, so there `>=` and `>` ask the
+--| same, and so do `<=` and `<`.
+def Sql.ByCodePoint.against (subject operator: Text) (above: Bool) (text: Option Text): List Sql.Piece :=
+  match text with
     | None => [Raw "${subject} ${operator} ", Hole Null]
     | Some text =>
       match Sql.ByCodePoint.sendable text with
@@ -575,6 +736,66 @@ def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above
         | (start, True) =>
           if above then [Raw "not (${subject} <= ", Hole (Words start), Raw ")"]
           else [Raw "${subject} <= ", Hole (Words start)]
+
+--| The comparison's SQL: [`Sql.ByCodePoint.against`] the value.
+def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above: Bool) (x: a) (naming: Text → Text):
+    List Sql.Piece :=
+  Sql.ByCodePoint.against (by.said naming) operator above (by.worded.words x)
+
+--| Where a text, or a null, comes by code point: [`Sql.Worded.ranked`]'s
+--| place, or that turned round going `down`.
+def Sql.ByCodePoint.place (down: Bool) (text: Option Text): (Int, List Int) :=
+  Sql.Ranked.place [ranked := Sql.Worded.ranked [a := Option Text]] down text
+
+--| How the order by code point is gone on from. A cursor keeps the text as
+--| it is.
+def Sql.ByCodePoint.onward (by: Sql.ByCodePoint row a) (down: Bool): Sql.Onward row := {
+  subject = by.said,
+  down,
+  nullable = by.nullable,
+  text = by.worded.words ∘ by.expr.column.get,
+  read = text =>
+    Some {
+      rank = Sql.ByCodePoint.place down text,
+      value = match text.map Sql.ByCodePoint.sendable with
+        | Some (whole, False) => Some (Words whole)
+        | _ => None,
+      level = subject =>
+        match text.map Sql.ByCodePoint.sendable with
+          | None => [Raw "${subject} is null"]
+          | Some (whole, False) => [Raw "${subject} = ", Hole (Words whole)]
+          | Some (_, True) => Sql.Test.settled subject False,
+      further = subject =>
+        match (text.isNone, down) with
+          | (True, True) => Some [Raw "${subject} is not null"]
+          | (True, False) => None
+          | (False, True) => Some (Sql.ByCodePoint.against subject "<" (above := False) text)
+          | (False, False) =>
+            Some
+              (Sql.ByCodePoint.against subject ">" (above := True) text
+                ++ [if by.nullable => Raw " or ${subject} is null"]),
+      bound = subject =>
+        match (text.isNone, down) with
+          | (True, _) => None
+          | (False, True) => Some (Sql.ByCodePoint.against subject "<=" (above := False) text)
+          | (False, False) =>
+            if by.nullable then None else Some (Sql.ByCodePoint.against subject ">=" (above := True) text)
+    }
+}
+
+--| First by code point first, nulls last.
+def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row := {
+  said = by.said,
+  rank = r => Sql.ByCodePoint.place False (by.worded.words (by.expr.column.get r)),
+  onward = Some (by.onward (down := False))
+}
+
+--| Last by code point first, nulls first.
+def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := {
+  said = naming => by.said naming ++ " desc",
+  rank = r => Sql.ByCodePoint.place True (by.worded.words (by.expr.column.get r)),
+  onward = Some (by.onward (down := True))
+}
 
 --| The text is `x` or after it by code point. Unknown when either is
 --| null.
@@ -626,7 +847,8 @@ def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition r
 --| SQL and `read` how a database's row is read). The order is of the
 --| whole rows, so it may use a value the answer leaves out. `naming` is
 --| how the statement writes the column of a field of `row`, as in
---| [`Sql.From`].
+--| [`Sql.From`]. `onwards` is how each column of the order is gone on from
+--| ([`Sql.Ordered.after`]).
 @[audit.byWord]
 type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   name: Text,
@@ -638,8 +860,14 @@ type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   count: Option Nat,
   shown: row → out,
   read: List Sql.Cell → Result out Sql.Unread,
-  naming: Text → Text := Sql.name
+  naming: Text → Text := Sql.name,
+  conditions: List (List Sql.Piece) := [],
+  onwards: List (Option (Sql.Onward row)) := []
 }
+
+--| What follows `from`: the source and its `where`.
+def Sql.Ordered.tail (ordered: Sql.Ordered db row out): List Sql.Piece :=
+  ordered.source ++ Sql.wherePieces ordered.conditions
 
 --| The rows in the given order.
 def Sql.From.ordered (from: Sql.From db row) (order: Sql.Order row): Sql.Ordered db row row := {
@@ -652,7 +880,9 @@ def Sql.From.ordered (from: Sql.From db row) (order: Sql.Order row): Sql.Ordered
   count = None,
   shown = r => r,
   read = from.read,
-  naming = from.naming
+  naming = from.naming,
+  conditions = from.conditions,
+  onwards = [order.onward]
 }
 
 --| The query's rows in the given order: `.ordered (Sql.descending (.grams))`.
@@ -661,13 +891,17 @@ def Sql.Query.ordered (query: Sql.Query db row) (order: Sql.Order row): Sql.Orde
 
 --| The query's rows by a field, smallest first, nulls last: `.orderBy
 --| (.grams)`. Any other order is [`Sql.Query.ordered`].
-def Sql.Query.orderBy [auto ranked: Sql.Ranked a] (query: Sql.Query db row) (of: FieldOf row a):
+def Sql.Query.orderBy [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a]
+    (query: Sql.Query db row) (of: FieldOf row a):
     Sql.Ordered db row row :=
   query.ordered (Sql.ascending of)
 
 --| Rows that the earlier orders leave tied, in this one.
-def Sql.Ordered.thenBy (ordered: Sql.Ordered db row out) (order: Sql.Order row): Sql.Ordered db row out :=
-  { ordered | by = ordered.by ++ [order.said ordered.naming], rank = r => ordered.rank r ++ [order.rank r] }
+def Sql.Ordered.thenBy (ordered: Sql.Ordered db row out) (order: Sql.Order row): Sql.Ordered db row out := { ordered |
+  by = ordered.by ++ [order.said ordered.naming],
+  rank = r => ordered.rank r ++ [order.rank r],
+  onwards = ordered.onwards ++ [order.onward]
+}
 
 --| At most the first `count` rows.
 def Sql.Ordered.limit (ordered: Sql.Ordered db row out) (count: Nat): Sql.Ordered db row out :=
@@ -684,7 +918,9 @@ def Sql.Ordered.select (ordered: Sql.Ordered db row any) (choice: Sql.Choice row
   count = ordered.count,
   shown = choice.shape.again,
   read = choice.shape.whole ordered.name,
-  naming = ordered.naming
+  naming = ordered.naming,
+  conditions = ordered.conditions,
+  onwards = ordered.onwards
 }
 
 --| Whether `first` may come before `second`.
@@ -725,15 +961,13 @@ def Sql.Ordered.limited (ordered: Sql.Ordered db row out): List Sql.Piece := mat
 --| ([`Sql.Ordered.limited`]).
 def Sql.Ordered.statement (ordered: Sql.Ordered db row out): Sql.Statement :=
   Sql.Statement.of
-    (Sql.selectPieces ordered.columns ordered.source
-      ++ [Raw " order by ${ordered.by.joinWith ", "}"]
-      ++ ordered.limited)
+    (Sql.selectPieces ordered.columns ordered.tail ++ [Raw " order by ${ordered.by.joinWith ", "}"] ++ ordered.limited)
 
 --| Whether there is any row, as [`Sql.Query.any`] says of a query: one
 --| answer, always. The order makes no difference to it and is not sent; a
 --| limit does when it is 0.
 def Sql.Ordered.any (ordered: Sql.Ordered db row out): Sql.One db Bool := {
-  pieces = [Raw "select exists (select 1 from ", ..ordered.source] ++ ordered.limited ++ [Raw ")"],
+  pieces = [Raw "select exists (select 1 from ", ..ordered.tail] ++ ordered.limited ++ [Raw ")"],
   value = state => !((ordered.cut (ordered.rows state)).isEmpty),
   read = Sql.Stored.only ordered.name "exists"
 }

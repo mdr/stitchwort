@@ -142,8 +142,8 @@ pub struct ByWord {
     pub interfaces: Vec<DataId>,
     /// The definitions whose calls pair a text with a meaning. One that the
     /// compiler made with a marked type, and that builds a value of it out
-    /// of what it is given, is here too: `Sql.Order.iso.from (text, rank)`
-    /// is `{ said = text, rank }`.
+    /// of what it is given, is here too: `Sql.Choice.iso.from (columns, shape)`
+    /// is `{ columns, shape }`.
     pub functions: Vec<DefId>,
     /// The operations that answer with a value of a marked type, each as its
     /// constructor: `Sql.ask`, which answers what a database sent, or the
