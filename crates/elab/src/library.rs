@@ -2367,16 +2367,12 @@ impl Elaborator {
         lib.state[f] = LoadState::Loaded;
         lib.order.push(f);
         // A library file with an open goal (`?`) doesn't check either, nor
-        // one with a function whose main value isn't first, nor one with a
-        // redundant arm, nor one with a line that does nothing: the library
-        // keeps the convention it asks of programs (D306). A broken doc
-        // link is only a warning: `check --std` reports it, but it doesn't
-        // take the library down for every program.
+        // one with a redundant arm, nor one with a line that does nothing. A
+        // lint or a broken doc link is only a warning: `check --std` reports
+        // it, and `warning_pins.tsv` keeps new ones out, but it doesn't take
+        // the library down for every program.
         let ok = !diagnostics.iter().any(|d| {
             matches!(d.severity, Severity::Error | Severity::Goal)
-                || (!self.options.library_lints
-                    && crate::lint::by_code(d.code)
-                        .is_some_and(|l| l.std_level() == crate::lint::Level::Error))
                 || d.code == crate::redundant::CODE
                 || d.code == crate::no_effect::CODE
         });
