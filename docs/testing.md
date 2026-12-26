@@ -463,7 +463,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_GIT_COMMIT` | The commit the binary reports; a build sets it (`dev/build-base`, the flake), else `unknown`. | commit | build | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_GLUE` | Glued evaluation while elaborating; `0` turns it off, for comparison. | on unless `0` | `check` | |
 | `STITCHWORT_GUARD` | Build-time: the stack guard size in bytes for the web crate (empty is the default). | bytes | web build | [Stack](#stack) |
-| `STITCHWORT_GUIDE_CHAPTER` | Limits the guide quoting test to chapters whose file name contains this text (`task guide:one CHAPTER=…`). | text | tests | [Snapshots](#snapshots-and-generated-text) |
+| `STITCHWORT_GUIDE_CHAPTER` | Limits the guide quoting test to chapters whose file name contains this text (`task guide:one CHAPTER=…`), and the guide examples test (`the_guide_examples_check_and_pass_their_tests`) to the example files those chapters quote. | text | tests | [Snapshots](#snapshots-and-generated-text) |
 | `STITCHWORT_GUIDE_EXAMPLE` | Limits the guide examples test (`the_guide_examples_check_and_pass_their_tests`) to the files of `docs/guide/examples` whose path contains this text, and fails if there is none (`task guide:example FILE=…`). | text | tests | [Features](#features) |
 | `STITCHWORT_GUIDE_UPDATE` | Rewrites the guide's checked example output instead of failing. | non-empty | tests | [Snapshots](#snapshots-and-generated-text) |
 | `STITCHWORT_JOBS` | How many workers `check` uses when `--jobs` isn't given (default `auto`, D3742), and how many clangs `build --optimize` runs at once. | count or `auto` | `check`, `build --optimize` | [Running tests in a lane](#running-tests-in-a-lane) |

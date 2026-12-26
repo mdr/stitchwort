@@ -27,13 +27,15 @@
 //! rewrites the quoted blocks from the files and the compiler instead of
 //! comparing them; review the diff. `STITCHWORT_GUIDE_CHAPTER` limits the
 //! quoting test to chapters whose file name contains it (`task guide:one`),
-//! and `STITCHWORT_GUIDE_EXAMPLE` the examples test to example files whose path
-//! contains it (`task guide:example`).
+//! and the examples test to the example files those chapters quote;
+//! `STITCHWORT_GUIDE_EXAMPLE` limits the examples test to example files whose
+//! path contains it (`task guide:example`).
 //!
 //! `dev/guide-refill` (`task guide:refill`) rewrites the blocks by the same
 //! rule with a compiler that is already built: change what a block must equal
 //! there too.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -376,8 +378,8 @@ fn chapter(path: &Path, outputs: &mut Vec<String>) -> Vec<String> {
     problems
 }
 
-#[test]
-fn the_guide_quotes_its_examples_and_the_compiler() {
+/// The chapters whose file name contains `filter`, or all of them, in order.
+fn chapters(filter: Option<&str>) -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = std::fs::read_dir(guide())
         .expect("docs/guide")
         .map(|e| e.expect("an entry").path())
@@ -385,25 +387,21 @@ fn the_guide_quotes_its_examples_and_the_compiler() {
         .collect();
     all.sort();
     assert!(all.len() >= 10, "{all:?}");
-    let filter = chapter_filter();
-    let chapters: Vec<PathBuf> = all
-        .into_iter()
-        .filter(|p| {
-            filter.as_ref().is_none_or(|f| {
-                p.file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .contains(f.as_str())
-            })
-        })
-        .collect();
-    if let Some(f) = &filter {
-        assert!(
-            !chapters.is_empty(),
-            "STITCHWORT_GUIDE_CHAPTER={f:?} matches no chapter in docs/guide"
-        );
-    }
+    let Some(part) = filter else {
+        return all;
+    };
+    all.retain(|p| p.file_name().unwrap().to_string_lossy().contains(part));
+    assert!(
+        !all.is_empty(),
+        "STITCHWORT_GUIDE_CHAPTER={part:?} matches no chapter in docs/guide"
+    );
+    all
+}
 
+#[test]
+fn the_guide_quotes_its_examples_and_the_compiler() {
+    let filter = chapter_filter();
+    let chapters = chapters(filter.as_deref());
     let mut outputs = Vec::new();
     let mut problems = Vec::new();
     for (found, seen) in side_by_side(2, &chapters, |path| {
@@ -627,27 +625,57 @@ fn example_problem(file: &str) -> Option<String> {
     }
 }
 
+/// The example files to check, but for the project's: all of them, or those
+/// that the chapters called `chapter` quote, or whose path contains
+/// `example`, or both.
+fn chosen_examples(chapter: Option<&str>, example: Option<&str>) -> Vec<String> {
+    let mut files = example_files();
+    files.retain(|f| !f.starts_with("project/"));
+    assert!(files.len() >= 10, "{files:?}");
+    if chapter.is_some() {
+        let quoted: BTreeSet<String> = (chapters(chapter).iter())
+            .flat_map(|path| {
+                let text = std::fs::read_to_string(path).expect("a chapter");
+                let specs = text.lines().filter_map(marker);
+                // `FILE#NAME`, `FILE@NAME`, or a command's arguments.
+                let words = specs.flat_map(|(_, spec)| spec.split([' ', '#', '@']));
+                words.map(str::to_string).collect::<Vec<_>>()
+            })
+            .collect();
+        files.retain(|f| quoted.contains(f));
+    }
+    if let Some(part) = example {
+        files.retain(|f| f.contains(part));
+        assert!(
+            !files.is_empty(),
+            "STITCHWORT_GUIDE_EXAMPLE={part:?} matches no file in docs/guide/examples \
+             (the project in `project/` has its own test), or none that the chapter in \
+             STITCHWORT_GUIDE_CHAPTER quotes"
+        );
+    }
+    files
+}
+
+#[test]
+fn a_chapter_chooses_the_examples_it_quotes() {
+    let all = chosen_examples(None, None);
+    let some = chosen_examples(Some("04-"), None);
+    assert!(!some.is_empty() && some.len() < all.len() / 2, "{some:?}");
+    assert!(some.iter().all(|f| all.contains(f)), "{some:?}");
+    let one = chosen_examples(Some("04-"), Some(&some[0]));
+    assert!(one.contains(&some[0]), "{one:?}");
+    // Every failing example is quoted by a chapter, as an `output`'s argument.
+    let quoted = chosen_examples(Some(".md"), None);
+    let failing = all.iter().filter(|f| f.starts_with("errors/"));
+    assert!(
+        failing.into_iter().all(|f| quoted.contains(f)),
+        "{quoted:?}"
+    );
+}
+
 #[test]
 fn the_guide_examples_check_and_pass_their_tests() {
-    let files: Vec<String> = example_files()
-        .into_iter()
-        .filter(|f| !f.starts_with("project/"))
-        .collect();
-    assert!(files.len() >= 10, "{files:?}");
-    let files: Vec<String> = match example_filter() {
-        None => files,
-        Some(part) => {
-            let named: Vec<String> = (files.into_iter())
-                .filter(|f| f.contains(part.as_str()))
-                .collect();
-            assert!(
-                !named.is_empty(),
-                "STITCHWORT_GUIDE_EXAMPLE={part:?} matches no file in docs/guide/examples \
-                 (the project in `project/` has its own test)"
-            );
-            named
-        }
-    };
+    let files = chosen_examples(chapter_filter().as_deref(), example_filter().as_deref());
     let problems: Vec<String> = (side_by_side(4, &files, |file| example_problem(file)))
         .into_iter()
         .flatten()
