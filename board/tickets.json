@@ -87319,7 +87319,7 @@
     {
       "id": 8537,
       "title": "everyRespond in a service that draws random bytes needs the row written in a let; without it the error is about _holds and _handler and doesn't point at the row",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87331,7 +87331,9 @@
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
-        "e14d41ac38"
+        "e14d41ac38",
+        "ca3ba66375",
+        "da21c75fce"
       ]
     },
     {
@@ -88872,7 +88874,7 @@
     {
       "id": 8622,
       "title": "ran is refused on wide tables where byComputing works, and the message is a mismatch of two long terms",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88883,7 +88885,11 @@
       "body": "From SW-8551: a loop of adds to a nine-column table, examples/accept/match-saved-add-in-loop.sw. The guide says to write byComputing; better that ran works.\n\nDone on lane/SW-8622 (533b41e15b), read by the orchestrator; for batch 77. Where comparing what a type computes to ran out, the matched expression is replaced as the type shows it, both sides still checked; so ran works on a nine-column table, and chapter 15 loses its workaround. No library hash moves (29,903). Model result: Opus, worked, 77 min (est. 60), with SW-8537.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "69037eb247",
+        "ca3ba66375",
+        "533b41e15b"
+      ]
     },
     {
       "id": 8623,
@@ -89082,7 +89088,7 @@
     {
       "id": 8633,
       "title": "stitchwort hash NAMESPACE prints the hashes and then says there is no such declaration",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89093,7 +89099,10 @@
       "body": "From SW-8600's lane: 'no declaration Probe.A' after the namespace's own hashes.\n\nDone on lane/SW-8654 (a4b68f44f3), for batch 77.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "020bed0e22",
+        "a4b68f44f3"
+      ]
     },
     {
       "id": 8634,
@@ -89217,7 +89226,7 @@
     {
       "id": 8641,
       "title": "dev/examples-mentioning with no argument runs tests for the word TEXT; an unknown name in EXAMPLES refuses the whole run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89228,7 +89237,10 @@
       "body": "From SW-8623's lane. A way to list the examples that use a std namespace would help std lanes.\n\nDone on lane/SW-8654 (b2a725f9da), for batch 77: known EXAMPLES names run, then the test fails naming the unknown; the script's usage said 'TEXT', which is what had been copied.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "020bed0e22",
+        "b2a725f9da"
+      ]
     },
     {
       "id": 8642,
@@ -89419,7 +89431,7 @@
     {
       "id": 8652,
       "title": "Net.connect written in a route's handler does reach the network, though the guide and Http.serve's doc say it doesn't",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89430,12 +89442,16 @@
       "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 17 (faults/connect-in-route.sw). First find out which was meant: SW-8649's lane mends the words only.\n\nOn lane/SW-8657 (55544c5f75), for batch 77. The behaviour is right and the words were wrong: a route's handler reaches the network only if main puts Net.real round the server, and audit then lists net.connect (what SW-7989 meant). A test pins it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a22d402478",
+        "906428304a",
+        "55544c5f75"
+      ]
     },
     {
       "id": 8653,
       "title": "nix build has been broken since 23 Dec: the flake's sources lack crates/rt/src/files.js",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89447,13 +89463,16 @@
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
-        "575aad9968"
+        "575aad9968",
+        "020bed0e22",
+        "536752b7c7",
+        "9a11ed789b"
       ]
     },
     {
       "id": 8654,
       "title": "Dependencies with open advisories: serde_json 1.0.154 (fixed in 1.0.157), url 2.5.8 (2.5.9), rustix 1.1.5 (a soundness warning)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89464,7 +89483,10 @@
       "body": "Found by SW-8629's lane in the RustSec database of 24 Dec 2026; not checked by the orchestrator. Look at each advisory, update, and see whether an automatic check of Cargo.lock is worth having.\n\nDone on lane/SW-8654 (6fbe86a843), read by the orchestrator; for batch 77. serde_json 1.0.157, url 2.5.9, rustix 1.1.6, form_urlencoded 1.2.3; none of the five advisories can happen in our programs (raw_value off, no bool keys, no origin(), no extended attributes). task audit:deps runs cargo audit by hand. Model result: Opus, worked, 26 min (est. 45), with SW-8653, SW-8633, SW-8641.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "020bed0e22",
+        "6fbe86a843"
+      ]
     },
     {
       "id": 8655,
@@ -89501,7 +89523,7 @@
     {
       "id": 8657,
       "title": "Our own service reads HTTP Basic: Http.Request.bearer is for Bearer only, notSignedIn asks for Bearer, and OpenAPI has only bearer and API-key schemes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89512,7 +89534,11 @@
       "body": "From SW-8644's lane. By hand today: the authorization header and Base64.decode. Compare secrets with Secret's own comparison.\n\nDone on lane/SW-8657 (906428304a), read by the orchestrator; for batch 77. request.basic gives Option Http.Login, both parts Secret; login.is compares; Http.notSignedInBasic (realm := …); OpenAPI's Basic; law Http.Request.basicReadsWithBasic: a service reads what the client signed, for every request, user and password that can be sent. Guide chapter 14. Model result: Opus, worked, 13 min (est. 60), with SW-8652 and SW-8646.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "69037eb247",
+        "a22d402478",
+        "906428304a"
+      ]
     },
     {
       "id": 8658,
