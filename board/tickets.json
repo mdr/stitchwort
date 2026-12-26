@@ -1,5 +1,5 @@
 {
-  "next": 8653,
+  "next": 8654,
   "tickets": [
     {
       "id": 47,
@@ -86255,7 +86255,7 @@
     {
       "id": 8478,
       "title": "schema --check gives 'a migration was added or changed' as the only reason a file differs; a newer library can be one too",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86266,7 +86266,9 @@
       "body": "Seen by Overmind checking batch 66 (SW-8409, SW-8427).\n\nDone on lane/SW-8597 (aa8b872bd7): --check names the migrations that differ, or says it is the layout, or shows the first line that differs.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "aa8b872bd7"
+      ]
     },
     {
       "id": 8479,
@@ -87528,7 +87530,7 @@
     {
       "id": 8551,
       "title": "Laws for each kind of step a handler takes (find, total, save, add, test, refuse, list, transaction) in the library, and chapter 15 on them, or a tactic that walks the handler",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87539,7 +87541,10 @@
       "body": "docs/reviews/eighth-database-trial.md findings 1 and 2; app/src/Billing/Steps.sw has eight, none about invoices. 337 of 727 proof lines only satisfied the checker, 144 of them walking through handlers. Decide after the cause of the ticket before this one is known.\n\nSW-8550's lane: not needed to get patched accepted in the guide's style. Write voided and paid that way first, then decide.\n\nDone on lane/SW-8551 (3529571d62, c84a8f2824), in batch-74: every handler proof measured in the invoice app can be written as chapter 15 says; replacedKeeps needed a compiler fix. No new laws or syntax. Model result: Opus, worked, 133 min for three tickets (est. 90 to 120).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "c84a8f2824",
+        "3529571d62"
+      ]
     },
     {
       "id": 8552,
@@ -88142,7 +88147,7 @@
     {
       "id": 8584,
       "title": "A lambda whose expected type isn't known yet is checked again later (lambda_late), and nested testing … (_ => …) steps repeat it at every level: paidKeeps takes 1,579M steps and 123 s with 84 retries",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88153,7 +88158,15 @@
       "body": "From SW-8550. voidedKeeps 236M steps, 19 retries; both in docs/reviews/eighth-database-trial/app. In paidKeeps 1,066M steps go on unifying and 495M on reading goals back.\n\nImproved on lane/SW-8551 (f0a49eefe2), not cured: a wrong rule about three tests and a write is refused in 29 s, was 65; with one test it is a little slower (3.0 s, was 2.0). Orchestrator's call: the last try the old way stays, so that nothing accepted is refused. The rest: the ticket after this one.\n\nOpus review (scratchpad review-8584/review.md): f0a49eefe2 refuses a true theorem that batch 73 accepts, reproduced by the orchestrator (p/g1.sw): a failure remembered inside a comparison of arguments answers for the same pair outside, where a further rule applies. In batch-74 only, not main. Batch 74 doesn't go into main before the mend (lane/SW-8584, started 26 Dec 14:55). 3529571d62 is fine.\n\nThe wrong refusal is mended (599e377ea6, 6319a3553e, in batch-74): every remembered answer is filed under the rules in force (Rules in unify/calls.rs). The speed gain stays: paidKeeps 1,579 to 53.7 million steps, voidedKeeps 236 to 43.2, sentKeeps 225 to 12.5; one wrong test is still slower than in batch 73 (17.8 to 23.5). The last try stays: examples/accept/lambda-held-for-a-later-lambda.sw needs it. Library hashes as in batch 73. Model result: Opus, needed fixes (one wrong refusal, found by review), 36 min for the mend (est. 35).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6319a3553e",
+        "599e377ea6",
+        "d8937758d4",
+        "dcb861a271",
+        "a03a499d87",
+        "47b34eff9e",
+        "f0a49eefe2"
+      ]
     },
     {
       "id": 8585,
@@ -88247,7 +88260,7 @@
     {
       "id": 8590,
       "title": "A definition's use analysis may be kept as done though the budget ran out part way (consume_group, crates/elab/src/consume.rs:741): could a later declaration then get too low an f.time, and prove a false bound?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88258,12 +88271,30 @@
       "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).\n\nFable's review (S/review-8590/review.md, to be kept in docs/reviews with the merge): the eight mends hold against about 130 probes. Two more false bounds, older than the branch, both reproduced by the orchestrator: a let made by set or push that a lifted match changes and that is used after it (constant bound, five copies of 30,000); a match on an Array by { toList } costs nothing. Back to the lane 26 Dec 14:33, with the class behind each.\n\nOvermind on 72d89b7f55: the four theorems it had confirmed on batch 73 are refused; its fuzzer (a9410f3bd3) runs with nothing excused; std, tools/fmt, roguelike and AoC against 6317dc96d0 follow by themselves.\n\nOvermind on fault A (72d89b7f55, 30,000 items): undercharged only when the let and the arm use two different natives (set then push: 8 against one copy; set then set: 60,009, right). More shapes from its fuzzer's lane passed on to the lane 26 Dec 14:4x. Fault B can't be seen by the fuzzer, since the machine counts no copy: it needs its own test.\n\nOvermind's fuzzer on 72d89b7f55, nothing excused: two seeds passed, 3,500 programs and 350 with changes that mean nothing; before the review's shape (a) was in the generator. Two larger seeds to go.\n\nOvermind, 20e169b442's generator on 72d89b7f55: fault 7 gone; five of 1,200 programs copy uncharged, all the review's (a), also with the array inside a pair or a record that the let makes (seed 0xa0b, KNOWN=none CASES=1200, cases 249, 655, 711, 729, 1018). Passed to the lane as tests.\n\nRound 2 done, 90245ade13, in batch-74: fault A (one body for every question, analysed_body), fault B (a match on toList costs size + 1), verdicts kept by owner, split_roots dear. No bound of ours lost; std hashes as in batch 72. 3,600 generated programs show no uncharged copy. A second review by Fable runs before batch 74 goes to main. Model result: Opus, needed fixes (two older faults found by review), 63 min for the round (est. 60).\n\nSecond review (Fable, 18 min): let it into main. 94 array shapes, none below the machine's count; 82 shapes on both compilers, nothing refused that was accepted. Its one find is about Text and older: a ticket of its own. docs/reviews/SW-8590-time-bounds-first.md and -second.md.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "90245ade13",
+        "a2a02ff64f",
+        "07ac9a36b0",
+        "732ac9bdd6",
+        "4a0b3fa75c",
+        "9b049c2aeb",
+        "af773058dc",
+        "d20d156c61",
+        "9e627a3b19",
+        "b76e2ba3b9",
+        "53882f5182",
+        "d4a20499f7",
+        "06b1a4bd79",
+        "87a1d3418d",
+        "dd8484d9eb",
+        "e4ce551ab9",
+        "2f1bf3fab3"
+      ]
     },
     {
       "id": 8591,
       "title": "task fuzz:copies: generated programs that change arrays, the machine's copies against f.time, never below",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88274,7 +88305,15 @@
       "body": "From SW-8590, whose three faults no test looked for. With Overmind, on batch-73, independently of the mend. Its first test is to find the three known ways.\n\nIn batch-74 (origin lane/SW-8590-fuzz, 20e169b442): task fuzz:copies. It found or confirmed the seven faults and the review's (a). On SW-8590's mend 72d89b7f55, nothing excused: 7,500 programs and 650 with changes that mean nothing, no uncharged copy, by the generator of a9410f3bd3; the newer one's runs follow. It can't make: recursion over data, where clauses, interfaces with laws, for with state, arrays the caller still holds. KNOWN_GAPS is to be emptied when SW-8590's mend is merged.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "90245ade13",
+        "20e169b442",
+        "a1136f764a",
+        "9b049c2aeb",
+        "a9410f3bd3",
+        "1f30ef7423",
+        "af773058dc"
+      ]
     },
     {
       "id": 8592,
@@ -88311,7 +88350,7 @@
     {
       "id": 8594,
       "title": "When a match made again as nested ones shows that a missing case is real, the message still says it may be impossible: the first error is the one kept",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88322,12 +88361,15 @@
       "body": "From SW-8587 (matching/one_by_one.rs).\n\nDone (d1f92d4a62).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "544e31c591",
+        "d1f92d4a62"
+      ]
     },
     {
       "id": 8595,
       "title": "arithmetic lists the same case fact several times when a comparison is in several sides of the goal (d ≤ c (case) twelve times)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88338,7 +88380,9 @@
       "body": "From SW-8588; examples/reject/arithmetic-goal-sides-splits.sw.\n\nDone (8bdfcc67fa).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8bdfcc67fa"
+      ]
     },
     {
       "id": 8596,
@@ -88359,7 +88403,7 @@
     {
       "id": 8597,
       "title": "Changing a column of a service that can't stop: tablesFit and the start both refuse a column the program no longer names; a leftOver list in the library, and a guide page with the releases in order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88370,12 +88414,16 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 3. The trial wrote theorem tablesFit: Schema.current.faults Tables.all = Tables.leftOver and (accepted := Tables.leftOver). A column left over must keep a default for the new program and may not become null for the old one. An old copy also answers 500 on rows it can't read (a new state).\n\nDone on lane/SW-8597 (23f02d77d6, 5b922ecb50), in batch-74: Customers.table.described |> .withLeftOver \"name\" Text; the schema theorem and the start ask that both versions can work; chapter 14, Changing a column of a service that can't stop (four releases, each pair run side by side on PostgreSQL 18.6 by the lane). Not for a column in the key or with a foreign key: there the service has to stop. The name is my provisional call. schema --check fails once for a file with a defaulted column until it is written again. Model result: Opus, worked, 32 min for five tickets (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5b922ecb50",
+        "23f02d77d6",
+        "aa8b872bd7"
+      ]
     },
     {
       "id": 8598,
       "title": "Two proved versions running side by side break a rule silently: an old copy took a payment of 10000 on an invoice with 9000 credited. Say it in chapters 14 and 15 and at the old copy's start",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88386,12 +88434,15 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 2. The theorem is about one version of the program. At its start an old copy could say that a table it doesn't know may take part in a rule. Best, later: the old version's requests among the theorem's.\n\nDone on lane/SW-8597 (23f02d77d6, 5b922ecb50): chapter 15, One version of the program; an old copy's start names tables and columns it doesn't know and words it lacks. For a theorem over two versions the lane sketched: a view from the new model to the old, each old write proved a write on the new model, then a serve that takes requests of either version.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5b922ecb50",
+        "23f02d77d6"
+      ]
     },
     {
       "id": 8599,
       "title": "A literal list of some of a type's cases in a query (Sql.isIn [Sent, Paid]) is never asked about when a case is added: a year's report would have lost its disputed invoices",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88402,12 +88453,14 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 4. The guide first: a function that matches on every state, and its values as the filter (State.counts in the trial's app). A lint is a second step: count its firings before proposing it.\n\nDone on lane/SW-8597 (5b922ecb50): chapter 14 shows a function over every case and its values as the filter. A literal list of cases stands in one query in docs, examples and the trials' apps (the one that went wrong): no lint.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5b922ecb50"
+      ]
     },
     {
       "id": 8600,
       "title": "A proof that repeats a handler's test breaks when the test is written another way (x == \"\" to x.isEmpty), and the message points at the proof's before, not at the test",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88418,7 +88471,9 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 5, with the whole message. Wanted: the handler tests X here, and the proof says Y.\n\nDone on lane/SW-8600 (86c784d230), in batch-74: \"the goal has `reason.trim.isEmpty` here, not `reason.trim == \"\"`\", at the argument. Wording only. Model result: Opus, worked, 55 min for five tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "86c784d230"
+      ]
     },
     {
       "id": 8601,
@@ -88439,7 +88494,7 @@
     {
       "id": 8602,
       "title": "fmt reformats the generated Schema.sw, and schema --check then blames a migration nobody changed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88450,7 +88505,9 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 7. schema should write the file as fmt leaves it. See SW-8478 for the same message's other false reason.\n\nDone on lane/SW-8597 (aa8b872bd7), with a test that fmt changes nothing.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "aa8b872bd7"
+      ]
     },
     {
       "id": 8603,
@@ -88471,7 +88528,7 @@
     {
       "id": 8604,
       "title": "check --only of a theorem in a file with a parse error elsewhere repeats that error for each and doesn't say whether the one asked for was checked",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88482,12 +88539,15 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 9.\n\nDone (8bf6adf8b4): a failed check --only ends with a line for each theorem named.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "544e31c591",
+        "8bf6adf8b4"
+      ]
     },
     {
       "id": 8605,
       "title": "Small documentation faults from the ninth trial: paths into crates/ that a reader with only the guide doesn't have; doc on a type made with a constructor shows no fields (Http.Route.Keeps.Kept)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88498,7 +88558,9 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, 'Wrong or misleading documentation'.\n\nDone (544e31c591).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "544e31c591"
+      ]
     },
     {
       "id": 8606,
@@ -88519,7 +88581,7 @@
     {
       "id": 8607,
       "title": "@[json] for outside JSON: a type of plain words as text (D4241), a catch-all for unknown tags and a number quoted or not (D4242)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88530,12 +88592,16 @@
       "body": "From SW-8593, docs/proposals/typed-http-client.md §4. Not before Matt's answers. The round-trip law must say what a catch-all needs: the unknown tag isn't one of the known.\n\nD4241, Matt, 26 Dec 2026: 'We might want the ability to explicitly add annotations to specify how it's serialized. Maybe the default should be that it's written and read as plain text. We might add other options later that let you, I don't know, render it as all caps or maybe you give it a tag. There might be a few ways that we can support a mapping because we ... have to support a wider range of potential protocols that people write JSON in that we want to map into a sort of stitchwort idiomatic library.' Built now: plain text as the default. The two marks of D4242 wait for SW-8610's paper.\n\nDone on lane/SW-8607 (cca781ebf3, b755eb1d4d, 5f3511213d), in batch-74: | Paid is \"Paid\", @[json.name \"paid\"] gives \"paid\", @[json.tag \"KEY\"] asks for the object. Messages list at most eight words. Model result: Opus, worked, 20 min (est. 45).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5f3511213d",
+        "b755eb1d4d",
+        "cca781ebf3"
+      ]
     },
     {
       "id": 8608,
       "title": "The HTTP client's first lane, no network: Http.Client, a refusal that keeps its body, signedIn, pages, answeredBy",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88546,7 +88612,11 @@
       "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.\n\nD4229 answered (Matt's words are on the endpoint's ticket); passed on to the lane: a call to an API that isn't ours is complete by itself.\n\nDone on lane/SW-8608 (1ac73beb03, 18c0d926bb, 95c5f72ea6), in batch-74, read by the orchestrator. Names are provisional: Client.call, callOrFail, callWhole, signedIn, pages, linkedPages, answeredBy, failing; Problem, Unanswered, Misread, Unfinished; Origin, Call. The five tasks take 85 lines with their tests, 131 in the paper. Not proved: that every call under signedIn carries the token (tests only). Small fault left for the network lane: describe can show an unquoted number from a body, and a 1xx counts as success. Model result: Opus, worked, 18 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "95c5f72ea6",
+        "18c0d926bb",
+        "1ac73beb03"
+      ]
     },
     {
       "id": 8609,
@@ -88775,7 +88845,7 @@
     {
       "id": 8623,
       "title": "@[json.names] for a whole type and @[json.other] for unknown words",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88786,7 +88856,13 @@
       "body": "D4244 and D4242, provisional yes. docs/proposals/json-mapping.md §3.2 (b) and (c). After SW-8607. About 75 min together.\n\nDone on lane/SW-8623 (d42b0670f1 json.names, 8f9d4b6d2c json.other, 03634932b2 and e190a1c8d3 hashes), in batch-74, read by the orchestrator. GitHub's Reason 14 lines to 8, Stripe's Status 18 to 10, no json.name on any field of either. New shape SOpenWords; 1,009 std hashes move (Described, Json, Http and users); the prelude snapshot is left for the batch. userIDs becomes user_i_ds: such a name wants a json.name. Model result: Opus, worked, 55 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4437f5ea12",
+        "e190a1c8d3",
+        "03634932b2",
+        "8f9d4b6d2c",
+        "d42b0670f1"
+      ]
     },
     {
       "id": 8624,
@@ -88807,7 +88883,7 @@
     {
       "id": 8625,
       "title": "The HTTP client over the real network (http://)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88818,7 +88894,18 @@
       "body": "docs/proposals/http-client.md §2, §6, §7.3 and §9; docs/proposals/typed-http-client.md §6 stage 4. After SW-8608. About 80 min in two lanes. https is D4228.\n\nDone on lane/SW-8625 (fcb36012f6..b2ed0b0ece), in batch-74: ResponseReader.sw, OverNet.sw, shop.sw, shop-orders.sw. Two services on loopback pass; one GET to example.com gave 200. The std Http, Json and Spelling tests pass merged (318), with the four examples. A fresh review is running: batch 74 doesn't go to main before it. Model result: Opus, worked, 28 min (est. 60).\n\nReviewed by a fresh Opus agent, 26 Dec: docs/reviews/SW-8625-http-client-network.md. No second request on the wire, no change of framing, no other host, no wrong body in 9,000 changed answers against a reader written from the RFC. To mend before batch 74 goes to main (SW-8638): a next-page link with + asks for something else; one ending in a slash stops the listing; chunk extensions MUST be ignored; an early answer is lost; a hand-made method can forge a log line; printing a Call shows query, x-api-key and body; two content-types; memory for one-byte chunks.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8231dd7616",
+        "c0c11e236e",
+        "d455b3c78a",
+        "b2ed0b0ece",
+        "ea483ca48b",
+        "75387f3587",
+        "28cb57456d",
+        "13c14327f3",
+        "63d10c2c68",
+        "fcb36012f6"
+      ]
     },
     {
       "id": 8626,
@@ -88855,7 +88942,7 @@
     {
       "id": 8628,
       "title": "Http.Endpoint: one definition of an API call for the service and its caller, and each side usable alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88866,7 +88953,11 @@
       "body": "D4229, Matt, 26 Dec 2026: 'yes, I'd like to support one unified definition of an API call from both client and server in Stitchwort, but the design should also support just the client or server definitions in the cases that there isn't a Stitchwort server/client on the other end (as is often the case)'. Design: docs/proposals/http-client.md §4, with the refusal's type in it (docs/proposals/typed-http-client.md §3). After SW-8608. About 40 min, and 45 for the law that a call against a fake of the same endpoint gets back what the fake answered.\n\nDone on lane/SW-8628 (a00a671111, 450b54ca41), in batch-74, read by the orchestrator, the statements one by one. Endpoint.on, .fixed, .noContent, .refusing; .call, .callOrFail; Route.serving. Each side stands alone (D4229), and Client.call and Route.on stay. Provisional: the nested Ok (Ok x) for a refusal with a type, and the names. The law Http.Endpoint.callServed is for pure handlers; not for ones that perform abilities, refuse or fail. An own service that uses 404 for a typed refusal can be confused with the library's 404: said in the docs, not enforced. The prelude hash snapshot moves. Model result: Opus, worked, 17 min (est. 45, and 45 for the law).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4437f5ea12",
+        "450b54ca41",
+        "a00a671111"
+      ]
     },
     {
       "id": 8629,
@@ -89015,7 +89106,7 @@
     {
       "id": 8638,
       "title": "The HTTP client: headers and mostBody on typed calls and endpoints, a default user-agent, and what the review finds",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89026,7 +89117,14 @@
       "body": "From SW-8625: Client.call and its neighbours can't set a header or mostBody, only a call made by hand can. Also a next-page link that ends in a slash is NotSent, a line end in a query's value is refused though it would be encoded, and the reader refuses some legal answers. Waits for the review of SW-8625.\n\nNow also mends the review's findings (docs/reviews/SW-8625-http-client-network.md). The orchestrator's calls: next-page links are sent as written; chunk extensions, trailers, a bare status code and headers that aren't UTF-8 are accepted from servers, while our own server stays strict (D4179); 100 header lines stay the limit.\n\nDone on lane/SW-8638 (5cda5bf187, d455b3c78a, c0c11e236e, 8231dd7616, 034db7f3ca), in batch-74, read by the orchestrator. (headers := …) and (mostBody := …) on typed calls, Client.withHeaders, signedIn (header := …), .slash, user-agent: stitchwort by default (the orchestrator's call; GitHub's docs say a request without one is rejected). The review's findings 1 to 3, 5, 6, 8, 9 mended; 4 in part: an early answer from a server that keeps the connection open arrives only at the limit. 9,000 changed answers against the RFC reader again: none read differently. Our server stays strict (D4179), with a test. Left out: a header as a hole of a path or an endpoint. Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4437f5ea12",
+        "034db7f3ca",
+        "8231dd7616",
+        "c0c11e236e",
+        "d455b3c78a",
+        "5cda5bf187"
+      ]
     },
     {
       "id": 8639,
@@ -89087,7 +89185,7 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "Found by the second review of SW-8590, reproduced by the orchestrator on batch 73: firstCs matches MkText [c, ..rest] 300 times on a text of 200,000 characters; check accepts firstCs.time (big 200000) 300 <= 1000 by byComputing, and the machine takes 1.5 s. Building with MkText cs is free too. Walk::tree (list_read) and Walk::cost in crates/elab/src/time.rs charge only Builtin::Array. By D3873 a time is what the runtimes charge. Charge length + 1 as for arrays; see SW-5566 for the natives' table. The comment on list_read says Text is covered, and it isn't.",
+      "body": "Found by the second review of SW-8590, reproduced by the orchestrator on batch 73: firstCs matches MkText [c, ..rest] 300 times on a text of 200,000 characters; check accepts firstCs.time (big 200000) 300 <= 1000 by byComputing, and the machine takes 1.5 s. Building with MkText cs is free too. Walk::tree (list_read) and Walk::cost in crates/elab/src/time.rs charge only Builtin::Array. By D3873 a time is what the runtimes charge. Charge length + 1 as for arrays; see SW-5566 for the natives' table. The comment on list_read says Text is covered, and it isn't.\n\nSW-8649's branch and batch-75 hold batch-74; its hash and message records are in 4437f5ea12.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89248,6 +89346,22 @@
       ],
       "epic": "microservice",
       "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 17 (faults/connect-in-route.sw). First find out which was meant: SW-8649's lane mends the words only.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8653,
+      "title": "nix build has been broken since 23 Dec: the flake's sources lack crates/rt/src/files.js",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8629's lane: include_str!(\"files.js\") in stitchwort-rt fails in the sandbox. Its branch adds the line to flake.nix; it notes docs/testing.md too, look at what reads it. Nothing in the verifier runs nix build: a cheap check that every include_str! file is in the flake's sources would have caught it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
