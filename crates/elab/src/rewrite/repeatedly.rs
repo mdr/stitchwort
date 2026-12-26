@@ -716,7 +716,7 @@ fn rewrite_repeatedly_once(
         keyword,
         repeatedly,
         at,
-        then,
+        end,
         ..
     } = expr
     else {
@@ -1026,7 +1026,7 @@ fn rewrite_repeatedly_once(
         .map(|(k, _)| k)
         .collect::<Vec<_>>();
     if !notes.is_empty() {
-        let extra = [Some(*keyword), *repeatedly, *at, *then]
+        let extra = [Some(*keyword), *repeatedly, *at, end.then()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();

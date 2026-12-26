@@ -555,8 +555,7 @@ impl<'a> Walk<'a> {
                 keyword,
                 repeatedly,
                 at,
-                then,
-                bracketed: _,
+                end,
                 span,
             } => {
                 self.tagged(what, *span, why);
@@ -574,8 +573,8 @@ impl<'a> Walk<'a> {
                 if let Some(at) = at {
                     self.span("Rewrite at", *at);
                 }
-                if let Some(then) = then {
-                    self.span("Rewrite then", *then);
+                if let Some(then) = end.then() {
+                    self.span("Rewrite then", then);
                 }
                 if let Some(body) = body {
                     self.expr(body);
