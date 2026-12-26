@@ -6489,7 +6489,7 @@ pub use core_entry::{CoreCapture, CoreKey, CoreReplay};
 pub use def_record::UNIT_PREFIX as DEF_RECORD_UNIT_PREFIX;
 pub use deferral::may_defer;
 #[doc(hidden)]
-pub use dump::{canonical_dump, canonical_dump_without_proofs};
+pub use dump::{canonical_dump, canonical_dump_by_name, canonical_dump_without_proofs};
 pub use proof_record::UNIT_PREFIX as PROOF_RECORD_UNIT_PREFIX;
 pub use shadow::UNIT_PREFIX as READ_LIST_UNIT_PREFIX;
 

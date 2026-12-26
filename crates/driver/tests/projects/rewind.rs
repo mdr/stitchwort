@@ -18,6 +18,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::os::unix::fs::MetadataExt;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -27,7 +30,9 @@ use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::audit;
 use stitchwort_driver::check_cache::{BundleRecorder, BundleStore, LibraryBundle};
-use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
+use stitchwort_driver::driver::{
+    Session, all_tier, par_map, test_std_cache_dir, tier_sample_by, with_stack,
+};
 use stitchwort_driver::live::{LiveProject, Place, Progress};
 use stitchwort_driver::nav::index_json;
 use stitchwort_driver::project::{DiskFiles, Target};
@@ -269,12 +274,58 @@ fn cancel_then_check(source: &Source, fresh: &Checked) {
 }
 
 pub(crate) fn assert_rewinding_changes_nothing(source: &Source) {
-    let fresh = fresh(source);
-    check_rewind_check(source, &fresh);
-    if matches!(source, Source::Project(..)) {
-        recheck_each_namespace(source, &fresh);
+    with_library_entries_kept(source, || {
+        let fresh = fresh(source);
+        check_rewind_check(source, &fresh);
+        if matches!(source, Source::Project(..)) {
+            recheck_each_namespace(source, &fresh);
+        }
+        cancel_then_check(source, &fresh);
+    });
+}
+
+/// Runs `checks`, which compare sessions by their definitions' numbers,
+/// and runs them again if they fail and the test std cache was written to
+/// meanwhile, by one of them or another test.
+///
+/// A library file checked from source makes a time function (`f.time`)
+/// where a declaration names it; an entry written once another file had
+/// made it has it made before the entry is replayed. So a session that
+/// checked a file and one that replayed it, or two that replayed an entry
+/// before and after it was rewritten, number the same definitions
+/// differently (SW-8580; that nothing else differs is
+/// `check_cache::library_entries_other_programs_wrote_change_only_the_order`).
+/// Sessions that read the same entries number them the same, so a failure
+/// with nothing written is one of the check, and is raised.
+pub(crate) fn with_library_entries_kept(source: &Source, checks: impl Fn()) {
+    const TRIES: usize = 5;
+    for attempt in 1.. {
+        let before = library_entries();
+        let Err(failure) = catch_unwind(AssertUnwindSafe(&checks)) else {
+            return;
+        };
+        if attempt == TRIES || library_entries() == before {
+            resume_unwind(failure);
+        }
+        eprintln!(
+            "{}: checked again, since the test std cache was written to",
+            source.name()
+        );
     }
-    cancel_then_check(source, &fresh);
+}
+
+/// The entries of the test std cache: each file's name and inode. A write
+/// renames a new file into place, where a read only sets the time.
+fn library_entries() -> BTreeMap<OsString, u64> {
+    let stack = stitchwort_core::Limits::for_stack(STACK).stack;
+    let Ok(entries) = std::fs::read_dir(test_std_cache_dir(stack).join("check")) else {
+        return BTreeMap::new();
+    };
+    entries
+        .flatten()
+        .filter(|e| !e.file_name().to_string_lossy().starts_with(".tmp-"))
+        .filter_map(|e| Some((e.file_name(), e.metadata().ok()?.ino())))
+        .collect()
 }
 
 /// The same checks as `assert_rewinding_changes_nothing`, run side by side:
@@ -344,6 +395,8 @@ const TIMES_OF_THE_CORES: [&str; 3] = [
 /// one with open goals
 /// (`goals/`, few; their tables are new), every one about counterexample
 /// searches ([`searches`]) and the ones of [`TIMES_OF_THE_CORES`].
+/// `EXAMPLES=a,b` takes instead every one whose name (`accept/method-cost.sw`,
+/// or a project's folder) contains one of its parts.
 pub(crate) fn examples() -> Vec<Source> {
     let mut files = Vec::new();
     for dir in ["accept", "extract", "reject", "soundness"] {
@@ -354,6 +407,15 @@ pub(crate) fn examples() -> Vec<Source> {
     let mut goals = example_files("goals");
     goals.extend(example_projects("goals"));
     assert!(!files.is_empty() && !projects.is_empty() && !goals.is_empty());
+    if let Some(only) = std::env::var("EXAMPLES").ok().filter(|e| !e.is_empty()) {
+        let wanted = |s: &Source| only.split(',').any(|part| s.name().contains(part.trim()));
+        let mut sources = files;
+        sources.extend(projects);
+        sources.extend(goals);
+        sources.retain(wanted);
+        assert!(!sources.is_empty(), "EXAMPLES={only} matches no example");
+        return sources;
+    }
     let of_the_cores = |s: &Source| TIMES_OF_THE_CORES.contains(&s.name());
     assert_eq!(
         files.iter().filter(|s| of_the_cores(s)).count(),

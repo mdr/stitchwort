@@ -33,6 +33,8 @@ thread_local! {
     /// Set while [`by_path`] runs: declarations are written by path and
     /// positions left out.
     static PATHS: std::cell::RefCell<Option<DeclPaths>> = const { std::cell::RefCell::new(None) };
+    /// Set while [`canonical_dump_by_name`] runs: positions are kept too.
+    static POSITIONS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Runs `f` with every dump written the same in every session that holds
@@ -67,6 +69,17 @@ pub(crate) fn by_path<R>(
 
 fn by_path_on() -> bool {
     PATHS.with(|p| p.borrow().is_some())
+}
+
+/// The definitions `ids`: their numbers, or under [`by_path`] their paths,
+/// in the paths' order.
+fn def_refs(ids: impl IntoIterator<Item = usize>) -> String {
+    if !by_path_on() {
+        return format!("{:?}", ids.into_iter().collect::<Vec<_>>());
+    }
+    let mut paths: Vec<String> = ids.into_iter().map(|id| def_ref(DefId(id))).collect();
+    paths.sort();
+    format!("{paths:?}")
 }
 
 /// Definition `id`: its number, or under [`by_path`] its path.
@@ -134,7 +147,7 @@ fn debug_ids(text: String) -> String {
 }
 
 fn span(out: &mut String, s: Span) {
-    if by_path_on() {
+    if by_path_on() && !POSITIONS.get() {
         return;
     }
     let _ = write!(out, "@{}:{}-{}", s.file.index(), s.start, s.end);
@@ -338,23 +351,94 @@ pub fn canonical_dump_without_proofs(e: &Elaborator) -> String {
     dump(e, false)
 }
 
+/// [`canonical_dump`] with every declaration named by its path, not its
+/// number, and the rows sorted: the same text for two sessions that hold
+/// the same, in whatever order they made it. For comparing a session that
+/// makes a time function when a declaration names it with one that makes it
+/// before replaying an entry that depends on it (`make_time_dependencies`).
+///
+/// Left out, being only numbers: how many declarations came before a data
+/// type, before the program and in each namespace.
+pub fn canonical_dump_by_name(e: &Elaborator) -> String {
+    struct Off;
+    impl Drop for Off {
+        fn drop(&mut self) {
+            POSITIONS.set(false);
+        }
+    }
+    POSITIONS.set(true);
+    let _off = Off;
+    let text = by_path(&e.session.paths, &e.kernel.env, || dump(e, true));
+    // A row starts at a line's start; the rest of it is indented.
+    let mut rows: Vec<String> = Vec::new();
+    for line in text.lines() {
+        match rows.last_mut() {
+            Some(row) if line.starts_with(' ') => {
+                row.push('\n');
+                row.push_str(line);
+            }
+            // `namespace A 51..60`, `prelude_defs 700`.
+            _ if line.starts_with("namespace ") => {
+                let words: Vec<&str> = line.splitn(3, ' ').take(2).collect();
+                rows.push(words.join(" "));
+            }
+            _ if line.starts_with("prelude_defs ") => {}
+            _ => rows.push(line.to_string()),
+        }
+    }
+    rows.sort();
+    rows.join("\n") + "\n"
+}
+
+/// `text`, rows of the kernel's bindings (`builtin Nat = data 3`) and
+/// `Debug` prints, with each declaration named as [`def_ref`] and
+/// [`data_ref`] name it.
+fn named(text: String) -> String {
+    if !by_path_on() {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in debug_ids(text).lines() {
+        let named = line.rsplit_once(" = ").and_then(|(what, bound)| {
+            let (kind, rest) = bound.split_once(' ')?;
+            let (id, rest) = rest.split_once(' ').unwrap_or((rest, ""));
+            let id: usize = id.parse().ok()?;
+            let path = match kind {
+                "def" => def_ref(DefId(id)),
+                "data" | "ctor" => data_ref(DataId(id)),
+                _ => return None,
+            };
+            Some(format!("{what} = {kind} {path} {rest}"))
+        });
+        out.push_str(named.as_deref().unwrap_or(line));
+        out.push('\n');
+    }
+    out
+}
+
 fn dump(e: &Elaborator, proofs: bool) -> String {
     let mut out = String::new();
     let g = &e.ev();
     declarations(g, &mut out, proofs);
     // Every binding, with every field of `Builtins`: a replay that skips,
     // repeats or leaves behind a native or Float registration shows here.
-    g.env.registry().dump(&mut out);
-    g.env.builtins().dump(&mut out);
+    let mut bound = String::new();
+    g.env.registry().dump(&mut bound);
+    g.env.builtins().dump(&mut bound);
+    out.push_str(&named(bound));
 
-    e.scope.dump(&mut out);
+    let mut scope = String::new();
+    e.scope.dump(&mut scope);
+    out.push_str(&named(scope));
 
     e.tables.dump(&mut out);
     let _ = writeln!(out, "module {:?}", e.unit.module_path);
     let _ = writeln!(out, "library {:?}", e.loaded_library_files());
     // What navigation recorded, which its index is made from.
+    let mut nav = String::new();
     e.present
-        .dump(&mut out, &|key| e.scope.get(key).map(|(g, _)| g));
+        .dump(&mut nav, &|key| e.scope.get(key).map(|(g, _)| g));
+    out.push_str(&named(nav));
     out
 }
 
@@ -376,7 +460,8 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
         let shown = |text: String| if hide { "-".to_string() } else { text };
         let _ = write!(
             out,
-            "def {i} {} {} {:?} arity {} group {} theorem {} stated {} instance {} fold {} export {} opaque {} tailrec {} unfolding {} ",
+            "def {} {} {} {:?} arity {} group {} theorem {} stated {} instance {} fold {} export {} opaque {} tailrec {} unfolding {} ",
+            def_ref(DefId(i)),
             def.name(),
             def.path(),
             def.state(),
@@ -388,12 +473,10 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
             } else {
                 def.arity().to_string()
             },
-            shown(format!(
-                "{:?}",
-                def.group()
-                    .as_ref()
-                    .map(|m| m.iter().map(|d| d.0).collect::<Vec<_>>())
-            )),
+            shown(match def.group() {
+                Some(m) => format!("Some({})", def_refs(m.iter().map(|d| d.0))),
+                None => "None".to_string(),
+            }),
             def.theorem(),
             shown(def.stated().to_string()),
             def.instance(),
@@ -401,10 +484,7 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
             def.export(),
             def.opaque(),
             def.tailrec(),
-            shown(format!(
-                "{:?}",
-                def.unfolding().iter().map(|d| d.0).collect::<Vec<_>>()
-            )),
+            shown(def_refs(def.unfolding().iter().map(|d| d.0))),
         );
         span(out, def.span());
         out.push_str("\n  ty ");
@@ -420,10 +500,7 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
         let _ = write!(
             out,
             "\n  transparent {} lift_leaf {} bare_lift_leaf {} recursive {} param_default {}",
-            shown(format!(
-                "{:?}",
-                transparent.iter().map(|d| d.0).collect::<Vec<_>>()
-            )),
+            shown(def_refs(transparent.iter().map(|d| d.0))),
             shown(lift_leaf.to_string()),
             shown(bare_lift_leaf.to_string()),
             shown(recursive.to_string()),
@@ -442,7 +519,8 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
     for (i, data) in g.env.datas().iter().enumerate() {
         let _ = write!(
             out,
-            "data {i} {} {} {:?} {:?} record {} eta {} no_eta {} auto {:?} proofs {:?} group {:?} before {} {} ",
+            "data {} {} {} {:?} {:?} record {} eta {} no_eta {} auto {:?} proofs {:?} group [{}] before {} ",
+            data_ref(DataId(i)),
             data.name(),
             data.path(),
             data.state(),
@@ -452,9 +530,14 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
             data.no_eta(),
             data.auto_params(),
             data.proof_params(),
-            data.group().iter().map(|d| d.0).collect::<Vec<_>>(),
-            data.defs_before(),
-            data.datas_before(),
+            (data.group().iter().map(|d| data_ref(*d)))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if by_path_on() {
+                "-".to_string()
+            } else {
+                format!("{} {}", data.defs_before(), data.datas_before())
+            },
         );
         span(out, data.span());
         for (x, t) in data.params().iter() {
