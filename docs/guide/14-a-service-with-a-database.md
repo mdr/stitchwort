@@ -386,20 +386,22 @@ A `Sql.Write` is one or more statements saved together or not at all: `.then` jo
 
 A `set`, `change` or `delete` that matches no row is saved all the same, having changed nothing, as in SQL. When there must be a row, write `setExisting`, `changeExisting` or `deleteExisting`, which are refused if there is none ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
+`table.insertOrChange row` adds the row, or puts it in the place of the one with its key: what a program writes that keeps a table in step with somebody else's list. It is one statement, so other tables may refer to the row all the while. Taking the row away and putting it back would be refused then. It doesn't say which of the two it did, and it isn't for a table whose key the database makes. [examples/accept/sql-insert-or-change.sw](../../examples/accept/sql-insert-or-change.sw) is a whole sync, with a proof that a row saved a second time changes nothing.
+
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
 **When a write is refused.** `write.save` answers `Ok`, or `Err` with a `Sql.Clash`. It is a value because the service should decide what to tell the caller:
 
 | Clash | Why | Answered to |
 |---|---|---|
-| `Taken table` | a row there has that key, or that value in a unique column | an insert, an add, a `set`, a `change` |
+| `Taken table` | a row there has that key, or that value in a unique column | an insert, an add, a `set`, a `change`; an `insertOrChange` only for another unique column |
 | `Missing table column target` | the column refers to a row of `target` that isn't there | an insert, an add, a `set`, a `change` |
 | `CantHold table column` | the database can't hold the value, such as a number too big for a `bigint` | an insert, an add, a `set`, a `change` |
-| `StillUsed table by column` | the table `by` still refers to the row | a delete, or a change of the key |
+| `StillUsed table by column` | the table `by` still refers to the row | a delete, or a change of the column referred to |
 | `CheckFails table check` | the row would break a rule of the table's ([below](#a-rule-about-one-row)) | an insert, an add, a `set`, a `change` |
 | `NoSuchRow table` | no row matched | `setExisting`, `deleteExisting`, `changeExisting` |
 
-Two more are mistakes in the program: `IsMade` (the write gives a number that the database makes, so use `add`) and `NotMade` (the table has no `.withMade`, so use `insert`).
+An `insertOrChange` is refused with `Missing`, `CantHold` and `CheckFails` as an insert is. Two more are mistakes in the program: `IsMade` (the write gives a number that the database makes, so use `add`) and `NotMade` (the table has no `.withMade`, so use `insert`).
 
 Import the ones you match on: `import Std.Sql.Clash (Taken)`.
 

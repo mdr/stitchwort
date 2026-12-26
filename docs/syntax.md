@@ -1323,6 +1323,10 @@ def parse (t: Text): Result Int Text := toResult (() => turn t)
     - A filter that may be absent: `.whereGiven .day Sql.atLeast ask.from`, no condition for `None`, and `.whereThatGiven (from => …) ask.from` for any `Sql.Condition`.
     - `.first`, `.any`, the last two of ordered rows too (`.orderBy (.opened) |> .thenBy (Sql.ascending (.id)) |> .first` is the oldest, sent with `limit 1`; of rows tied for the first place it is one, and nothing says which).
   - Writes: `table.insert row`, `table.set [Sql.to (.done) True] (.id) (Sql.is id)`, `table.change row`, `table.delete (.id) (Sql.is id)` (a field and a test, as `where`), joined by `.then`.
+  - `table.insertOrChange row` adds the row, or puts it in the place of the one with its key, in one statement (`on conflict (key) do update`; `examples/accept/sql-insert-or-change.sw`; SW-8716).
+    - Another row's value in another unique column is `Taken`, and a table `.withMade` refuses it with `IsMade`. It doesn't say whether the row was new.
+    - Laws: `table.insertOrChangeRow` (which rows are there after), `insertOrChangeSaves` and `insertOrChangeSucceeds` (when it is saved), `insertOrChangeTwice` (twice is once), `putAllInTwice` (so of a list), and `keeps.insertOrChange` as for the other writes.
+  - `first.then second` is saved when each is: `Sql.Write.thenSaves`, the other way from `Sql.Write.thenSaved`.
   - `set`, `change` and `delete` of no row are saved, having changed nothing, and `table.setExisting`, `table.changeExisting` and `table.deleteExisting`, with the same arguments, are refused then with `Err (NoSuchRow table)`, in one statement (`setExistingThat` and `deleteExistingThat` take a condition; `table.deleteExistingSaved` and its likes give the plain write's laws).
   - `table.add (id => row)` is a `Sql.Add`, answering the number made.
   - On the model: `query.run state`, `write.apply state`, `add.run gap state`.

@@ -655,6 +655,7 @@ The answers of the two are of different types, and the rule isn't about them, so
 - **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)). A program that may stand still meanwhile puts `Client.waiting` round its calls ([chapter 12](12-write-a-service.md#waiting-for-a-rate-limit)).
 - **A form for a body**, as many payment APIs want: `.form` on the path, in place of `.body T` ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **A list with one item that doesn't read**: `List (Json.Tried T)` keeps the others ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+- **A copy of their list in a table of yours**: `table.insertOrChange row` for each item, new or not ([chapter 14](14-a-service-with-a-database.md#writes-and-why-one-is-refused)). Don't save it with `written`, which fails. The values are theirs, and one the database can't hold, such as a number past `bigint`, would end every sync at that item. Ask `write.refused` first, or `match` on the answer, then log the item and go on.
 - **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 
 ## What isn't there
