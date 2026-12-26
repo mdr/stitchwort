@@ -698,7 +698,9 @@ pub const LINTS: &[Lint] = &[
         fix: None,
         doc: "`json.digits` or `json.text` on a field that holds the marked type itself, or one \
               that holds it in turn (`inside: List Folder` in `Folder`): it changes nothing, as \
-              that type's own fields say how their numbers are written",
+              that type's own fields say how their numbers are written. Also `json.as` or \
+              `json.either` on a field whose type has a `Json.Codec` by hand that doesn't ask \
+              for one of what it holds",
     },
     Lint {
         name: "conditional-item",

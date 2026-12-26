@@ -723,6 +723,8 @@ pub enum FieldKind {
     Given {
         whole: bool,
         codecs: Vec<(String, Span)>,
+        /// Whether the instance for the field's type uses none of them.
+        unused: bool,
     },
     /// Data, with a type of the group somewhere in its type.
     Holds(Held),
@@ -1652,6 +1654,7 @@ impl<'a> Gen<'a> {
                 FieldKind::Given {
                     whole: true,
                     codecs,
+                    ..
                 },
                 _,
             ) => self.field(named(&codecs[0]), "described"),

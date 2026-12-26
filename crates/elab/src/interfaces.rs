@@ -2823,6 +2823,22 @@ pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>>
     Ok(why)
 }
 
+/// Whether the instance of `goal` that [`findable`] says there is mentions
+/// one of the last `last` variables of `cx`: whether it uses them.
+pub(crate) fn uses_last(cx: &mut Ctx, goal: &Value, last: usize) -> Result<bool> {
+    let mut uses = false;
+    crate::check::only_tested(cx, |cx| {
+        crate::undo::transaction(cx, |cx| {
+            let meta = implicit_arg(cx, Icit::Auto, goal);
+            cx.e.solve_tree(&meta, true)?;
+            let found = cx.quote_folded(&cx.eval(&meta)?)?;
+            uses = (0..last).any(|ix| found.mentions(ix));
+            Ok(None::<()>)
+        })
+    })?;
+    Ok(uses)
+}
+
 /// What the instance of `interface` for `ty`'s head asks for, each an
 /// interface and the type it must have an instance for: `Json.Codec (Map k
 /// v)` asks for `Json.Key k` and `Json.Codec v`. `None` where no instance is
