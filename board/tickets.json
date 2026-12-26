@@ -73565,16 +73565,16 @@
     {
       "id": 7738,
       "title": "Http client under the same Net.real as a server: Net would be in the row twice; settle when the client is designed",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design"
       ],
       "epic": "microservice",
-      "body": "From SW-7710's report. Not now: the client is ordered later.\n\nAnswered by docs/proposals/http-client.md: Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Clock | e} a; route handlers never name Net.",
+      "body": "From SW-7710's report. Not now: the client is ordered later.\n\nAnswered by docs/proposals/http-client.md: Http.Client.overNet (prog: () → {Http.Client, Net, Clock | e} a): {Net, Clock | e} a; route handlers never name Net.\n\nSettled and built: Http.Client.overNet handles the client over Net, and route handlers never name Net (std Http/OverNet.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -89073,7 +89073,7 @@
     {
       "id": 8631,
       "title": "Warnings of a first match attempt (W-MATCH-NOT-FOUND) can survive beside the second's error",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89089,7 +89089,7 @@
     {
       "id": 8632,
       "title": "No 'try: add' for a missing case in a match written on one line, where fmt itself puts a one-arm match",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90136,7 +90136,7 @@
     {
       "id": 8688,
       "title": "After a value too large to write out at one call, the check stops and the file's other errors go unreported",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90378,7 +90378,7 @@
     {
       "id": 8703,
       "title": "json.text and its like on a field whose new type has a codec by hand: the note suggests a mark on the type, which would clash with its instance",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90410,7 +90410,7 @@
     {
       "id": 8705,
       "title": ".Rejected in a pattern says only 'expected a pattern', in an expression 'expected a name right after .': both could say to write Type.Rejected",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
