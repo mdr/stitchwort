@@ -1,5 +1,5 @@
 {
-  "next": 8581,
+  "next": 8584,
   "tickets": [
     {
       "id": 47,
@@ -87295,7 +87295,7 @@
     {
       "id": 8538,
       "title": "elaborate_namespace_untimed has a 15.5 KB stack frame under everything a file elaborates; check_type_defaulting, as_prop and silent::under take 2.8 KB for each nested or in a statement",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87311,7 +87311,7 @@
     {
       "id": 8539,
       "title": "task stack:peak on a cold cache names the library's parsing as the deepest point; and the nesting tests' limits can't be varied without an edit",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87897,7 +87897,7 @@
     {
       "id": 8575,
       "title": "The browser-stack test's margin moved by 10 KiB through inlining in code the lane didn't touch: hold check::infer's helpers out of line, and let an environment variable set the test's guard so that the margin can be measured",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87945,7 +87945,7 @@
     {
       "id": 8578,
       "title": "The sixth trial's app no longer checks: Theatre.Rules.cancelSound has a type mismatch (Rules.sw:308), with batch 71's compiler and before SW-8559's",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87953,7 +87953,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8559. docs/reviews/sixth-database-trial/app. A proof that was accepted and isn't: find which change did it, before mending the app. Also docs/reviews/SW-8230/desk lacks Desk.Schema.current, probably a generated file that isn't committed. A task that checks every review app would have told us.",
+      "body": "From SW-8559. docs/reviews/sixth-database-trial/app. A proof that was accepted and isn't: find which change did it, before mending the app. Also docs/reviews/SW-8230/desk lacks Desk.Schema.current, probably a generated file that isn't committed. A task that checks every review app would have told us.\n\nDone on lane/SW-8578 (6095f9cbf2, d7d14fe670, 820ef8201f, f19b530ed7), in batch-72: all 15 review apps check and pass; the sixth trial's break was SW-8486's deliberate change; the eighth's listedReads was refused because paging split Sql.Ordered's source in two fields, mended in the library; task check:trials. Model result: Opus, worked, 55 min (est. 45, plus 45 for listedReads).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87986,6 +87986,54 @@
       ],
       "epic": "diagnostics",
       "body": "SW-8523's long sweep, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache, on 7310089216: all in 2026, Day01 to Day10. First differing line: the cached run has a time function (Bool.ifThenElse.time) where the fresh one has Map.raw. Likely from make_time_dependencies (SW-5727), which makes them before a replay (read, not proven). The test stops at the first difference, so compare by name: accepted or not, errors, hashes, index; with one small namespace, Aoc.Year2026.Day05.Spec. If only numbers differ, the test compares by name; if more, find the cause. With Overmind.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8581,
+      "title": "STITCHWORT_TRACE_MATCH makes a proof fail that is accepted without it (listedReads, eighth trial): a trace must not change the result; and say the fallback search's steps, used and allowed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8582,
+      "title": "Checking the eighth trial's app prints whole error reports for proofs that are then accepted (paidKeeps, voidedKeeps, sentKeeps): they read like failures",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8583,
+      "title": "latestIsLast in examples/accept/sql-team-report.sw grew from 41,133 to 207,756 steps with paging: Sql.descendingFirst now asks for Sql.Stored too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8578, likely cause not proven. A proof about a descending order shouldn't unfold how its column is stored. listedReads has only 18% to spare of its search, so a wider table could be refused the same way; see also SW-8550.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
