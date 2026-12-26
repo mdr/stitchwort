@@ -88428,7 +88428,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89051,7 +89051,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.",
+      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89110,7 +89110,7 @@
     {
       "id": 8634,
       "title": "routes.answer isn't found on a local let list of routes, only on a def or with an annotation",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89118,7 +89118,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.",
+      "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.\n\nDone (04ccdc1942), in batch 80: dot notation waits only where choosing an alias would settle an unknown; Routes must be imported by name, and the error offers that import. The batch runs the server's completion tests.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89126,7 +89126,7 @@
     {
       "id": 8635,
       "title": "E-AUTO-FALSE at Endpoint.on marks the whole call, not the path that hides something",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89134,7 +89134,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.",
+      "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.\n\nDone on lane/SW-8669 (b8dde54a48), read by the orchestrator; in batch 80. A false condition is marked at the one argument it is about; about several, the whole call as before. Model result: Opus, worked, 25 min with SW-8634 and a look at SW-8630 and SW-8669 (est. 50); the orchestrator resolved its conflict with SW-8676's lane.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89756,7 +89756,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.\n\nWhat sql.names waits for is in docs/proposals/sql-mark.md (0f673b4842, in batch 80). Waits for D4224.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
