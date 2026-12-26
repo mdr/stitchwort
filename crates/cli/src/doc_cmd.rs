@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use serde::Serialize;
 use stitchwort_cli::project::{self, Analysis, DiskFiles, Target, analyse, project_sources};
 use stitchwort_driver::doc::{
-    Decls, Input, Kind, Matches, Resolution, Within, equation_owner, ext_owner, render_coverage,
+    Decls, Input, Kind, Matches, Resolution, Within, equation_owner, render_coverage,
     render_equation, render_matches, render_namespace, render_text,
 };
 use stitchwort_driver::driver::Session;
@@ -205,11 +205,12 @@ fn answer(
     program: Option<Program>,
 ) -> ExitCode {
     // A generated equation (`f.eq2`) has no entry of its own: it is looked
-    // for through the definition it is made for. A record's generated
-    // `T.ext` is looked for through its record the same way.
+    // for through the definition it is made for. What is made with a type
+    // (a record's `T.ext`, an enumeration's `T.after`) is looked for through
+    // the type the same way.
     let owner_resolution;
     let mut equation = None;
-    let mut record_ext = false;
+    let mut generated: Option<&str> = None;
     let mut resolution = resolution;
     if resolution.entries.is_empty() && resolution.namespaces.is_empty() {
         if let Some(owner) = equation_owner(args.name) {
@@ -221,12 +222,14 @@ fn answer(
                 owner_resolution = found;
                 resolution = &owner_resolution;
             }
-        } else if let Some(owner) = ext_owner(args.name) {
+        } else if let Some((owner, member)) = args.name.rsplit_once('.')
+            && stitchwort_elab::made_with_a_type(member)
+        {
             let found = decls.resolve(owner);
             if let [i] = found.entries[..]
-                && decls.is_record(i)
+                && decls.entry(i).kind == Kind::Type
             {
-                record_ext = true;
+                generated = Some(member);
                 owner_resolution = found;
                 resolution = &owner_resolution;
             }
@@ -303,8 +306,8 @@ fn answer(
     );
     let record = decls.is_record(index);
     let list_ext = record && !decls.is_std(index);
-    if (args.theorems > 0 || equation.is_some() || record_ext || list_ext)
-        && (checkable || record_ext || list_ext)
+    if (args.theorems > 0 || equation.is_some() || generated.is_some() || list_ext)
+        && (checkable || generated.is_some() || list_ext)
     {
         let mut extra = String::new();
         if let Some(names) = &dependents {
@@ -329,8 +332,8 @@ fn answer(
             Ok(scope) => scope,
             Err(code) => return code,
         };
-        if record_ext {
-            let Some(ext) = session.generated_ext(&entry.path) else {
+        if let Some(member) = generated {
+            let Some(made) = session.generated_member(&entry.path, member) else {
                 let matches = Matches {
                     version: 1,
                     matches: Vec::new(),
@@ -347,8 +350,8 @@ fn answer(
                 );
                 return ExitCode::FAILURE;
             };
-            let ext_report = decls.ext_report(index, &ext);
-            emit(args, || render_text(&ext_report, true), &ext_report, true);
+            let report = decls.generated_report(index, &made);
+            emit(args, || render_text(&report, true), &report, true);
             return ExitCode::SUCCESS;
         }
         if list_ext && let Some(ext) = session.generated_ext(&entry.path) {

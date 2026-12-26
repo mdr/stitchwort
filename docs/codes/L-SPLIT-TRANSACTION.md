@@ -2,6 +2,8 @@
 
 A warning: the definition reads something others use too (a database, say), and then writes it because of what it read, and nothing makes the two one step. Another request may come in between. Two that both read "the room is free" then both book it, each answered as if all were well. No test on a model shows this, since there one request has the database to itself. Put the read and the write in one transaction, `Sql.transaction (() => …)`.
 
+Where a call to another service has to come between the two, one transaction is impossible: a call can't be made inside one. Then read again in the transaction that writes, and write only if what was found still holds.
+
 It looks through the functions the definition calls, in any namespace. A write rests on a read when it is given something worked out from it, when the read chose the branch it is in, or when it comes after a check that may have stopped (`Throw`, `Fail`) because of what it read.
 
 Left alone: one write, or reads only; a write that does the same whatever was read; a transaction that reads for itself, whatever was read before it; a function given to one that runs it in the transaction that reads (`signedIn request (me => …)`); and a helper that its own namespace uses only inside a transaction.

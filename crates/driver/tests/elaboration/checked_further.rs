@@ -283,3 +283,20 @@ theorem t ∀ (x: Nat) (xs: List Nat) (low: Nat → Nat → Prop) (rel: Nat → 
     assert_eq!(errors, [""; 0]);
     assert_eq!(further, ["fired", "rescued"]);
 }
+
+/// A name that means nothing anywhere ends the tries at a declaration: no
+/// other way of checking it gives the name a meaning (SW-8667). One that is a
+/// constructor somewhere may get one.
+#[test]
+fn a_name_that_means_nothing_is_not_tried_again() {
+    let (errors, lines) = load_collecting(
+        Limits::default().work,
+        "def half (n: Nat): Option Nat := if n ≤ 4 then Some n else None\n\n\
+         def Fits (n: Nat): Prop := match half n with\n  | Some k => k ≤ 9\n  | None => True\n\n\
+         theorem fits ∀ (n: Nat): Fits n := match seen: half n with\n  \
+         | Some k => nowhere seen\n  | None => byComputing\n",
+    );
+    assert_eq!(errors, ["E-UNKNOWN-NAME"]);
+    let tried: Vec<&String> = lines.iter().filter(|l| l.contains(": fired")).collect();
+    assert_eq!(tried, [""; 0]);
+}

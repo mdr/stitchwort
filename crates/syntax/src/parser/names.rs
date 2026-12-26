@@ -175,6 +175,18 @@ impl<'t> Parser<'t> {
                             )
                             .into());
                     }
+                    // A tactic, say, looked for in `Std`. On a line of its own
+                    // it starts what follows an import left open.
+                    Some(tok) if tok.keyword().is_some() && !self.tokens[self.pos].line_start => {
+                        let word = tok.keyword().unwrap_or_default();
+                        return Err(self
+                            .unexpected("a name to import")
+                            .with_note(format!(
+                                "leave it out of the import: `{word}` is a keyword, which means \
+                                 the same in every file"
+                            ))
+                            .into());
+                    }
                     _ => {
                         let missing = self.unexpected("a name to import");
                         return Err(self.in_list_from(open, missing).into());

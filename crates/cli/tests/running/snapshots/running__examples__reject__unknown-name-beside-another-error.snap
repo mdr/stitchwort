@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/unknown-name-beside-another-error.sw:9:13 ]
+   │
+ 9 │   | None => "none"
+   │             ───┬──  
+   │                ╰──── expected `Nat`, but this has type `Text`
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `nowhere`
+    ╭─[ reject/unknown-name-beside-another-error.sw:12:17 ]
+    │
+ 12 │       | None => nowhere n
+    │                 ───┬───  
+    │                    ╰───── not in scope
+────╯
