@@ -1,5 +1,5 @@
 {
-  "next": 8584,
+  "next": 8590,
   "tickets": [
     {
       "id": 47,
@@ -87211,7 +87211,7 @@
     {
       "id": 8533,
       "title": "search refuses an unknown library name in a pattern (List.filterr) only after it has checked the library: say it before where no project or file is given",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87295,7 +87295,7 @@
     {
       "id": 8538,
       "title": "elaborate_namespace_untimed has a 15.5 KB stack frame under everything a file elaborates; check_type_defaulting, as_prop and silent::under take 2.8 KB for each nested or in a statement",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87303,7 +87303,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8517: these now set how deep a program may nest. Method: move bulky parts out of line, as SW-8517 did.",
+      "body": "From SW-8517: these now set how deep a program may nest. Method: move bulky parts out of line, as SW-8517 did.\n\nDone with SW-8575 (2fa0d87b31): elaborate_namespace_untimed 15.7 KB to under 1 KB; a level of ∨ 2,832 bytes to 592.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87311,7 +87311,7 @@
     {
       "id": 8539,
       "title": "task stack:peak on a cold cache names the library's parsing as the deepest point; and the nesting tests' limits can't be varied without an edit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87319,7 +87319,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.",
+      "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.\n\nDone with SW-8575 (9fdde350d0): STITCHWORT_NESTING_GUARD=find; stack:peak warms the cache and names the declaration.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87503,7 +87503,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87519,7 +87519,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md findings 1 and 2; app/src/Billing/Steps.sw has eight, none about invoices. 337 of 727 proof lines only satisfied the checker, 144 of them walking through handlers. Decide after the cause of the ticket before this one is known.",
+      "body": "docs/reviews/eighth-database-trial.md findings 1 and 2; app/src/Billing/Steps.sw has eight, none about invoices. 337 of 727 proof lines only satisfied the checker, 144 of them walking through handlers. Decide after the cause of the ticket before this one is known.\n\nSW-8550's lane: not needed to get patched accepted in the guide's style. Write voided and paid that way first, then decide.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87737,7 +87737,7 @@
     {
       "id": 8565,
       "title": "E-AUTO-FALSE prints the raw condition, (12.505 * (Nat.pow 10 2).toRat).isInteger is false: a library function's condition could carry words of its own",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87745,7 +87745,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8555; also Date.of 2026 2 30.",
+      "body": "From SW-8555; also Date.of 2026 2 30.\n\nDone on lane/SW-8569 (0a4af0bac9), in batch-73: a named predicate says it already (Date.isDay 2026 2 30 is false); the raw one was in the exact-decimals sketch. Guide chapter 10 says to name such a condition.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87801,7 +87801,7 @@
     {
       "id": 8569,
       "title": "An answer of bytes (a PDF, an image) still means building the response record by hand",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87809,7 +87809,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8557: Http.okText takes only text.",
+      "body": "From SW-8557: Http.okText takes only text.\n\nDone on lane/SW-8569 (1d336c8c93), in batch-73: Http.okBytes, Http.Response.ofBytes, .answersBytes. The document gives a binary answer no schema, as OpenAPI 3.1.0 has it (https://spec.openapis.org/oas/v3.1.0.html, Media Type Object, Considerations for File Uploads). Model result: Opus, worked, 13 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87817,7 +87817,7 @@
     {
       "id": 8570,
       "title": "(A = B) ∧ (C = D) under a let in a theorem's statement: the second half is taken as a Bool",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87865,7 +87865,7 @@
     {
       "id": 8573,
       "title": "Base64: a round-trip law and the URL-safe form",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87873,7 +87873,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-8553. RFC 4648 section 5.",
+      "body": "From SW-8553. RFC 4648 section 5.\n\nDone on lane/SW-8569 (5cf4aefd97), in batch-73: encodeUrl and decodeUrl without padding; decoding undoes encoding and only one text decodes to given bytes, proved for both forms.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87897,7 +87897,7 @@
     {
       "id": 8575,
       "title": "The browser-stack test's margin moved by 10 KiB through inlining in code the lane didn't touch: hold check::infer's helpers out of line, and let an environment variable set the test's guard so that the margin can be measured",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87905,7 +87905,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8535: nesting::..keep_16_kib_under_webkits_guard has 15 KiB to spare on batch-72 with SW-8535, 25 without. Each nested cases takes 32 bytes less, so the loss is elsewhere, probably in reading the statement's 40-deep or: check::infer was inlined differently (not proven). The comment in nesting.rs still says 151. Goes with SW-8538.",
+      "body": "From SW-8535: nesting::..keep_16_kib_under_webkits_guard has 15 KiB to spare on batch-72 with SW-8535, 25 without. Each nested cases takes 32 bytes less, so the loss is elsewhere, probably in reading the statement's 40-deep or: check::infer was inlined differently (not proven). The comment in nesting.rs still says 151. Goes with SW-8538.\n\nDone on lane/SW-8575 (2fa0d87b31, 9fdde350d0), in batch-73: the browser-stack test needs 138 KiB of 176. What set the margin was a library declaration, the derived Ord of Omega.Fact, checked from source under the same guard, not the test's program. Model result: Opus, worked, 57 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88017,7 +88017,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.",
+      "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.\n\nLikely the same as SW-8552 (an error held while a proof is tried another way, printed as if final), which lane/SW-8550 marks 'note: provisional'. Look again once it is merged.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88034,6 +88034,102 @@
       ],
       "epic": "microservice",
       "body": "From SW-8578, likely cause not proven. A proof about a descending order shouldn't unfold how its column is stored. listedReads has only 18% to spare of its search, so a wider table could be refused the same way; see also SW-8550.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8584,
+      "title": "A lambda whose expected type isn't known yet is checked again later (lambda_late), and nested testing … (_ => …) steps repeat it at every level: paidKeeps takes 1,579M steps and 123 s with 84 retries",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8550. voidedKeeps 236M steps, 19 retries; both in docs/reviews/eighth-database-trial/app. In paidKeeps 1,066M steps go on unifying and 495M on reading goals back.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8585,
+      "title": "check_early::an_error_said_early_is_in_the_report fails: the line '`even` depends on `odd`' isn't printed, by batch 71's compiler either",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8550. No batch check ran check_early::, so find which change dropped the line; and add check_early:: to the batches that touch when errors are said.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8586,
+      "title": "More stack frames under the library: load_libraries 8.0 KB under every library file; LibraryIndex::build 20.5 KB, with 1.9 KB a level for a pattern nested 92 deep; the kernel's own 2.3 KB for each nested ∨ now limits deep statements",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8575. Same method. The kernel's frame is a kernel change in form only, with the review that asks for.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8587,
+      "title": "match alphabet, pad: d == 61, one: c == 61 with leaves a hypothesis unrefined where the same matches nested in each other refine it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8573 (Base64.lastPaddedWritten, crates/elab/src/std/Base64/Base64.sw, has the nested form that works). In one try the if d == 61 was a dependent one. Reproduce small first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8588,
+      "title": "arithmetic doesn't prove six < 26 ∨ (26 ≤ six ∧ six < 52) ∨ … ∨ six = 63 from six < 64, and its counterexample, six = 26, satisfies the second part",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8573. Either a goal that is a disjunction isn't read whole, and then the message must say so, or the counterexample is wrong.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8589,
+      "title": "Ninth trial: a newcomer takes over somebody else's service (the invoices), changes it four times and says what each change cost, its proofs too",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "The eight before built new services. On batch 72's compiler; report to docs/reviews/ninth-database-trial.md.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
