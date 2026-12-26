@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `20 < 10` is false, so `small` can't be called
+   ╭─[ reject/auto-false-argument.sw:9:41 ]
+   │
+ 9 │ def second: Nat := small "a long label" 20
+   │                                         ─┬  
+   │                                          ╰── the condition that is false is about this
+───╯
+[E-AUTO-FALSE] Error: `30 < 10` is false, so `small` can't be called
+    ╭─[ reject/auto-false-argument.sw:11:31 ]
+    │
+ 11 │ def named: Nat := small (n := 30) (label := "first in the definition")
+    │                               ─┬  
+    │                                ╰── the condition that is false is about this
+────╯
+[E-AUTO-FALSE] Error: `3 ≤ 2` is false, so `ordered` can't be called
+    ╭─[ reject/auto-false-argument.sw:13:21 ]
+    │
+ 13 │ def several: Nat := ordered 3 2
+    │                     ─────┬─────  
+    │                          ╰─────── this needs a proof that can't exist
+────╯
+[E-AUTO-FALSE] Error: `40 < 10` is false, so `tiny` can't be called
+    ╭─[ reject/auto-false-argument.sw:17:19 ]
+    │
+ 17 │ def piped: Nat := 40 |> tiny
+    │                   ─┬  
+    │                    ╰── the condition that is false is about this
+────╯

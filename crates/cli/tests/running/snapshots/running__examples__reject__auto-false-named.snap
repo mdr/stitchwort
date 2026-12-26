@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `Decimal.holds 2 12.505` is false, so `Probe.Decimal.of` can't be called
-    ╭─[ reject/auto-false-named.sw:14:25 ]
+    ╭─[ reject/auto-false-named.sw:14:36 ]
     │
  14 │ def price: Decimal 2 := Decimal.of 12.505
-    │                         ────────┬────────  
-    │                                 ╰────────── this needs a proof that can't exist
+    │                                    ───┬──  
+    │                                       ╰──── the condition that is false is about this
 ────╯
 [E-AUTO-FALSE] Error: `Date.isDay 2026 2 30` is false, so `Date.of` can't be called
     ╭─[ reject/auto-false-named.sw:16:18 ]

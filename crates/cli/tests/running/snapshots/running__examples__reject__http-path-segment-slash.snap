@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `Http.Link.segmentFaults "v1/items/" = []` is false, so `Http.Path.from` can't be called
-   ╭─[ reject/http-path-segment-slash.sw:6:25 ]
+   ╭─[ reject/http-path-segment-slash.sw:6:35 ]
    │
  6 │ def items: FixedPath := Path.from "v1/items/"
-   │                         ──────────┬──────────  
-   │                                   ╰──────────── this needs a proof that can't exist
+   │                                   ─────┬─────  
+   │                                        ╰─────── the condition that is false is about this
    │ 
    │ Note: `Http.Link.segmentFaults "v1/items/"` is `["\"v1/items/\" has a slash in it: .at adds a segment, and .slash ends the address in a slash"]`
 ───╯

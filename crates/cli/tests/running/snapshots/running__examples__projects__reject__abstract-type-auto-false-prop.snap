@@ -13,11 +13,11 @@ expression: output
 ───╯
 try: write `_`
 [E-AUTO-FALSE] Error: `Dates.fine "2026-12-40"` is false, so `Dates.Date.checked` can't be called
-   ╭─[ abstract-type-auto-false-prop/src/uses.sw:5:18 ]
+   ╭─[ abstract-type-auto-false-prop/src/uses.sw:5:31 ]
    │
  5 │ def day: Date := Date.checked "2026-12-40"
-   │                  ────────────┬────────────  
-   │                              ╰────────────── this needs a proof that can't exist
+   │                               ──────┬─────  
+   │                                     ╰─────── the condition that is false is about this
    │ 
    │ Note: `Dates.fine "2026-12-40"` is `Some "the day is 01 to 31" = None`
 ───╯

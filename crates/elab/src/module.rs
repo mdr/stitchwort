@@ -4158,6 +4158,7 @@ impl Elaborator {
             let too_large = self.kernel.machine.budget.take_too_large();
             let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
             for (position, d) in &mut diagnostics[before..] {
+                d.mark_argument();
                 if crate::undo::fatal(d) && !d.is_certain() {
                     let notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
                     // Where, before any advice the error came with.

@@ -3,13 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `Client.headerFaults ([("host", "elsewhere"), ("x-api-key", "k")].map Pair.fst) = []` is false, so `Http.Client.call` can't be called
-    ╭─[ reject/http-header-of-the-clients.sw:9:5 ]
+    ╭─[ reject/http-header-of-the-clients.sw:14:19 ]
     │
-  9 │ ╭─▶     Client.call Get
-    ┆ ┆   
- 14 │ ├─▶       (headers := [("host", "elsewhere"), ("x-api-key", "k")])
-    │ │                                                                    
-    │ ╰──────────────────────────────────────────────────────────────────── this needs a proof that can't exist
-    │     
-    │     Note: `Client.headerFaults ([("host", "elsewhere"), ("x-api-key", "k")].map Pair.fst)` is `["the client writes host itself", "x-api-key holds a secret: Client.signedIn sends it, as a Secret"]`
+ 14 │       (headers := [("host", "elsewhere"), ("x-api-key", "k")])
+    │                   ─────────────────────┬─────────────────────  
+    │                                        ╰─────────────────────── the condition that is false is about this
+    │ 
+    │ Note: `Client.headerFaults ([("host", "elsewhere"), ("x-api-key", "k")].map Pair.fst)` is `["the client writes host itself", "x-api-key holds a secret: Client.signedIn sends it, as a Secret"]`
 ────╯

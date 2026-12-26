@@ -142,10 +142,25 @@ const EQUATION_STEPS: u64 = 4_000_000;
 #[derive(Clone, Debug)]
 pub enum Wanted {
     /// An argument of this call: "so `f` can't be called".
-    Call(String),
+    Call(Called),
     /// A proof field left out of a record literal: "so `field` can't be
     /// filled".
     Field(String),
+}
+
+/// The call an automatic argument is for, and which of its arguments it is.
+#[derive(Clone, Debug)]
+pub struct Called {
+    pub name: String,
+    pub to: stitchwort_core::DefId,
+    /// The parameter's place among all of the definition's.
+    pub place: usize,
+}
+
+impl std::fmt::Display for Called {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name)
+    }
 }
 
 /// An auto argument still to be proved: the metavariable standing for it, its
@@ -1434,6 +1449,14 @@ fn false_goal(
             "this needs a proof that can't exist",
         )
         .with_kind(Kind::FalseGoal);
+    if let Some(Wanted::Call(call)) = &cx.auto_call
+        && let Some(argument) = crate::check::argument_asked_of(cx, call)
+    {
+        error.detail_mut().false_of = Some(stitchwort_syntax::FalseOf {
+            call: cx.span,
+            argument,
+        });
+    }
     // What each side of an equation computed to, where that isn't what is
     // written: `problem "2026-13-01"` is `Some "the month is 01 to 12"`.
     // Not for a `Bool` test, `(1 <= xs.length) = True`: "is false" says it.

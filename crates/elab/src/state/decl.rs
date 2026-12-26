@@ -315,6 +315,10 @@ pub(crate) struct Decl {
     /// If the attempt fails, it is made once more with nothing settled
     /// (`Elaborator::settle_retried`), which reads them.
     pub(crate) settled: RefCell<Vec<Settled>>,
+    /// Where the arguments of calls are written, by the call, the definition
+    /// it calls and the parameter's place, for an error about one
+    /// (`check::argument_asked_of`).
+    pub(crate) arguments_at: RefCell<HashMap<(Span, DefId, usize), Span>>,
     /// Set while `check::settle_from_expected` may give type arguments: in
     /// a body's first attempt (`Elaborator::settle_retried`), which is
     /// retried without if it fails.
@@ -747,6 +751,7 @@ impl Decl {
             app_expected,
             written_expected,
             settled,
+            arguments_at,
             settling,
             decreasing,
             recursion,
@@ -859,6 +864,7 @@ impl Decl {
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),
             ("settled", settled.borrow().is_empty()),
+            ("arguments_at", arguments_at.borrow().is_empty()),
             ("settling", !settling.get()),
             ("decreasing", decreasing.borrow().is_none()),
             ("recursion", recursion.is_none()),
