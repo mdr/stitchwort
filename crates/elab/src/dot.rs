@@ -22,6 +22,7 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
+use crate::bound_names::{self, Known, Stands};
 use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert, note_origin};
 use crate::named::Slot;
 use crate::reads::Ask;
@@ -3212,6 +3213,16 @@ fn target_within(cx: &Ctx, recv: &Expr, field: &AstName, depth: usize) -> Result
     })
 }
 
+/// The type of `expr`'s value where it can be read off as a receiver's
+/// ([`receiver_type`]), for its heads only (`bound_names`' module doc).
+pub(crate) fn type_read_off(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+    Ok(match receiver_type(cx, expr, 8)? {
+        Some(Ty::Value(ty)) => Some(ty),
+        Some(Ty::Term(term, env)) => Some(stitchwort_core::value::eval(&cx.g(), &env, &term)?),
+        None => None,
+    })
+}
+
 /// The type of the receiver `recv`, when it can be read off without
 /// elaborating it: a variable's, a literal's (`" 4".toNatOrFail`), that of
 /// either side of `a ++ b` (`(s ++ "").toNatOrFail`), an annotation's
@@ -3325,7 +3336,18 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
     if shadow.contains(&name.text) {
         return Ok(None);
     }
-    let Some(name) = crate::bound_names::outside(cx, &name.text) else {
+    // A name bound inside the expression, before the `shadow` ones.
+    if let Stands::Bound(bound) = bound_names::stands_for(&name.text) {
+        bound_names::note_read(cx, &name.text);
+        if let Known::Written(ty) = &bound.known {
+            return annotation_type(cx, ty);
+        }
+        return Ok(match bound.ty {
+            Some(ty) if !bound_names::stands_in(cx, &ty)? => Some(Ty::Value(ty)),
+            _ => None,
+        });
+    }
+    let Some(name) = bound_names::outside(cx, &name.text) else {
         return Ok(None);
     };
     if cx.local(&name)?.is_some() {
@@ -3418,10 +3440,19 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
         return Ok(None);
     }
     let named = match head {
-        Expr::Var(name) => match crate::bound_names::outside(cx, &name.text) {
-            Some(name) => Some(name),
-            None => return Ok(None),
-        },
+        Expr::Var(name) => {
+            if let Stands::Bound(bound) = bound_names::stands_for(&name.text) {
+                bound_names::note_read(cx, &name.text);
+                let Some(ty) = bound.ty else {
+                    return Ok(None);
+                };
+                return Ok(match crate::effects::given(cx, ty, explicit)? {
+                    Some(ty) if !bound_names::stands_in(cx, &ty)? => Some(Ty::Value(ty)),
+                    _ => None,
+                });
+            }
+            bound_names::outside(cx, &name.text)
+        }
         _ => None,
     };
     let start = match &named {

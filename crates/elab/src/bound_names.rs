@@ -9,11 +9,23 @@
 //! globals: something there of the same name has nothing to do with it, and
 //! whether a global is there depends on what else has been loaded.
 
+//!
+//! **Types.** A name's type is read off without elaborating anything, where
+//! what it is bound to tells: a field of what an arm matches, the value of a
+//! `let` or a pipe, or a type written. Such a type is for its heads only: a
+//! parameter it doesn't tell is a variable at a level the context hasn't
+//! reached (a *stand-in*), which may be anything ([`stands_in`]).
+
 use std::cell::RefCell;
 
-use stitchwort_syntax::ast::{Expr, LocalDef, Pattern, Scrutinee};
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::{Head, force};
+use stitchwort_core::{DataId, Value};
+use stitchwort_syntax::ast::{Bracket, Decl, Expr, LocalDef, Name, Pattern, Scrutinee};
 
-use crate::check::Ctx;
+use crate::Global;
+use crate::check::{Ctx, Result};
+use crate::effects::{self, HeadType, ParamSlot};
 
 /// What is known of a bound name.
 #[derive(Clone)]
@@ -26,6 +38,8 @@ pub(crate) enum Known {
     /// A `let`'s value, of which nothing else is known. If it was a
     /// computation it has run, so the name alone performs nothing.
     Result,
+    /// The type written for it.
+    Written(Expr),
     /// A proof, which performs nothing.
     Proof,
     /// Nothing.
@@ -37,9 +51,17 @@ pub(crate) enum Known {
 /// judged in time doubling with its length.
 type Verdicts = Vec<(usize, bool)>;
 
+struct Binding {
+    name: String,
+    known: Known,
+    /// Its type, where it can be read off ([`type_of`]).
+    ty: Option<Value>,
+    verdicts: Verdicts,
+}
+
 thread_local! {
     /// The names gone past in the walk in progress, innermost last.
-    static NAMES: RefCell<Vec<(String, Known, Verdicts)>> = const { RefCell::new(Vec::new()) };
+    static NAMES: RefCell<Vec<Binding>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Forgets, when dropped, the names gone past since it was made, so that a
@@ -58,43 +80,210 @@ impl Drop for Mark {
     }
 }
 
-pub(crate) fn push(name: &str, known: Known) {
-    NAMES.with_borrow_mut(|names| names.push((name.to_string(), known, Vec::new())));
+pub(crate) fn push(name: &str, known: Known, ty: Option<Value>) {
+    NAMES.with_borrow_mut(|names| {
+        names.push(Binding {
+            name: name.to_string(),
+            known,
+            ty,
+            verdicts: Vec::new(),
+        })
+    });
 }
 
-/// Goes past `let name := value`.
-pub(crate) fn push_let(name: &str, value: &Expr) {
-    push(name, known_of(value));
+/// Goes past `let name: written := value`.
+pub(crate) fn push_let(cx: &Ctx, name: &str, written: Option<&Expr>, value: &Expr) -> Result<()> {
+    let (known, ty) = match written {
+        Some(written) => (Known::Written(written.clone()), None),
+        None => match known_of(value) {
+            known @ Known::Name(_) => (known, None),
+            known => (known, type_of(cx, value)?),
+        },
+    };
+    push(name, known, ty);
+    Ok(())
 }
 
-/// Goes past an arm's `patterns`.
-pub(crate) fn push_patterns(patterns: &[Pattern]) {
-    let mut names = Vec::new();
-    for pattern in patterns {
-        crate::autobind::pattern_vars(pattern, &mut names);
+/// Goes past an arm's `patterns`, which match values of `types`.
+pub(crate) fn push_patterns(cx: &Ctx, patterns: &[Pattern], types: &[Option<Value>]) -> Result<()> {
+    for (i, pattern) in patterns.iter().enumerate() {
+        push_pattern(cx, pattern, types.get(i).cloned().flatten())?;
     }
-    for name in names {
-        push(&name, Known::Unknown);
+    Ok(())
+}
+
+/// Goes past the variables of `pattern`, which matches a value of type `ty`
+/// if that is known: each has the type of the field it matches.
+fn push_pattern(cx: &Ctx, pattern: &Pattern, ty: Option<Value>) -> Result<()> {
+    let ty = match ty {
+        Some(ty) => Some(force(&cx.g(), ty)?),
+        None => None,
+    };
+    // The type's parameters, if it is of data type `d`.
+    let params = |d: DataId| match &ty {
+        Some(Value::Data(of, params)) if *of == d => Some(params.to_vec()),
+        _ => None,
+    };
+    let param = |b: Builtin, i: usize| {
+        (effects::data(cx, b).ok().and_then(params)).and_then(|p| p.get(i).cloned())
+    };
+    let fields = |d: DataId, c: usize| effects::ctor_slots(cx, d, c, params(d).as_deref());
+    // Depth: the pattern's own nesting, which the parser limits.
+    match pattern {
+        Pattern::Var(name) => push(&name.text, Known::Unknown, ty),
+        Pattern::TextRest(name) => push(&name.text, Known::Unknown, None),
+        Pattern::Prefix { rest, .. } => push_pattern(cx, rest, ty)?,
+        Pattern::Named(_, p, _) => push_pattern(cx, p, None)?,
+        // Each alternative binds the same names, where a type may differ.
+        Pattern::Or(alternatives, _) => {
+            for p in alternatives {
+                push_pattern(cx, p, None)?;
+            }
+        }
+        Pattern::Tuple(a, b, _) => {
+            push_pattern(cx, a, param(Builtin::Pair, 0))?;
+            push_pattern(cx, b, param(Builtin::Pair, 1))?;
+        }
+        Pattern::Cons(first, rest, _) => {
+            push_pattern(cx, first, param(Builtin::List, 0))?;
+            push_pattern(cx, rest, ty.clone())?;
+        }
+        Pattern::Ctor(name, args, _) => {
+            let slots = match cx.e.named(&name.text) {
+                Some((Global::Ctor(d, c), _)) => fields(*d, *c)?,
+                _ => Vec::new(),
+            };
+            let mut explicit = slots.into_iter().filter(|s| s.explicit);
+            for arg in args {
+                push_pattern(cx, arg, explicit.next().map(|s| s.ty))?;
+            }
+        }
+        Pattern::Record { fields: given, .. } => {
+            let slots = match &ty {
+                Some(Value::Data(d, _)) if cx.g().data(*d).ctors().len() == 1 => fields(*d, 0)?,
+                _ => Vec::new(),
+            };
+            push_fields(cx, given, &slots)?;
+        }
+        Pattern::CtorFields {
+            ctor,
+            fields: given,
+            ..
+        } => {
+            let slots = match cx.e.named(&ctor.text) {
+                Some((Global::Ctor(d, c), _)) => fields(*d, *c)?,
+                _ => Vec::new(),
+            };
+            push_fields(cx, given, &slots)?;
+        }
+        Pattern::Wildcard(_)
+        | Pattern::Absurd(_)
+        | Pattern::Num(..)
+        | Pattern::NegNum(..)
+        | Pattern::Char(..)
+        | Pattern::Text(..)
+        | Pattern::Nil(_) => {}
     }
+    Ok(())
+}
+
+fn push_fields(cx: &Ctx, given: &[(Name, Pattern)], slots: &[ParamSlot]) -> Result<()> {
+    for (name, pattern) in given {
+        let slot = slots.iter().find(|s| *s.name == *name.text);
+        push_pattern(cx, pattern, slot.map(|s| s.ty.clone()))?;
+    }
+    Ok(())
 }
 
 /// Goes past the equations a `match` names, `h` in `match h: x with`.
 pub(crate) fn push_equations(scrutinees: &[Scrutinee]) {
     for name in scrutinees.iter().filter_map(|s| s.name.as_ref()) {
-        push(&name.text, Known::Proof);
+        push(&name.text, Known::Proof, None);
     }
 }
 
 /// Goes past a block's local definitions.
 pub(crate) fn push_definitions(defs: &[LocalDef]) {
     for def in defs {
-        let (name, _, theorem, _) = crate::local::signature(def);
+        let (name, ty, theorem, _) = crate::local::signature(def);
+        // A call may leave out a parameter with a default, so its arguments
+        // don't say how far it reaches.
+        let defaulted = matches!(&def.signature,
+            Decl::Signature { defaults, .. } if defaults.iter().any(Option::is_some));
         let known = if theorem {
             Known::Proof
-        } else {
+        } else if defaulted {
             Known::Unknown
+        } else {
+            Known::Written(ty.clone())
         };
-        push(&name.text, known);
+        push(&name.text, known, None);
+    }
+}
+
+/// Whether `ty`, a type read off, is a stand-in for one that isn't known
+/// (the module doc).
+pub(crate) fn stands_in(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(matches!(
+        force(&cx.g(), ty.clone())?,
+        Value::Neutral(Head::Var(level, ..), _) if level >= cx.level()
+    ))
+}
+
+/// The type of `expr`'s value, what it returns if it performs, where that
+/// can be read off without elaborating it: a variable's, a call's by the
+/// type of its function, a pair's, or that of a receiver of dot notation.
+pub(crate) fn type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+    // Depth: brackets and pairs, whose nesting the parser limits, and the
+    // head of a call.
+    let mut explicit = 0;
+    let mut head = expr;
+    while let Expr::App(f, a) = head {
+        match &**a {
+            Expr::NamedArg(.., Bracket::Square) => {}
+            Expr::NamedArg(.., Bracket::Round) => return Ok(None),
+            _ => explicit += 1,
+        }
+        head = f;
+    }
+    let ty = match head {
+        Expr::Bracketed(inner, _) => type_of(cx, inner)?,
+        Expr::Var(name) => match stands_for(&name.text) {
+            Stands::Bound(bound) => {
+                note_read(cx, &name.text);
+                bound.ty
+            }
+            Stands::For(_) => match effects::head_type(cx, name) {
+                HeadType::Typed(ty) => Some(ty),
+                HeadType::Def(id) => Some(crate::kernel::def_ty(&cx.g(), id)?),
+                _ => None,
+            },
+        },
+        Expr::Field(recv, field, _) => {
+            if let Some(id) = crate::dot::helper(cx, recv, field) {
+                Some(crate::kernel::def_ty(&cx.g(), id)?)
+            } else if let Some(id) = crate::dot::target(cx, recv, field)? {
+                explicit += 1;
+                Some(crate::kernel::def_ty(&cx.g(), id)?)
+            } else {
+                None
+            }
+        }
+        Expr::Tuple(a, b, _) if explicit == 0 => {
+            let Ok(pair) = effects::data(cx, Builtin::Pair) else {
+                return Ok(None);
+            };
+            let part = |e: &Expr| -> Result<Value> {
+                let unknown = || Value::var_unmarked(cx.level());
+                Ok(type_of(cx, e)?.unwrap_or_else(unknown))
+            };
+            return Ok(Some(Value::Data(pair, vec![part(a)?, part(b)?].into())));
+        }
+        _ => None,
+    };
+    match ty {
+        Some(ty) => effects::given(cx, ty, explicit),
+        None => crate::dot::type_read_off(cx, expr),
     }
 }
 
@@ -126,9 +315,16 @@ pub(crate) enum Stands {
     /// A name from outside the expression: itself, or the one it was bound
     /// to.
     For(Option<String>),
-    /// What was bound, with its place in the list. The innermost binding
-    /// decides, through the names bound to names.
-    Bound(Known, usize),
+    /// What was bound inside it. The innermost binding decides, through the
+    /// names bound to names.
+    Bound(Bound),
+}
+
+pub(crate) struct Bound {
+    pub(crate) known: Known,
+    pub(crate) ty: Option<Value>,
+    /// Its place in the list.
+    pub(crate) at: usize,
 }
 
 /// Notes, for the memo, a read of a bound name that matters: it is asked
@@ -145,15 +341,21 @@ pub(crate) fn stands_for(name: &str) -> Stands {
         let mut below = names.len();
         loop {
             let wanted = current.as_deref().unwrap_or(name);
-            let Some(at) = names[..below].iter().rposition(|(n, ..)| n == wanted) else {
+            let Some(at) = names[..below].iter().rposition(|b| b.name == wanted) else {
                 return Stands::For(current);
             };
-            match &names[at].1 {
+            match &names[at].known {
                 Known::Name(target) => {
                     current = Some(target.clone());
                     below = at;
                 }
-                known => return Stands::Bound(known.clone(), at),
+                known => {
+                    return Stands::Bound(Bound {
+                        known: known.clone(),
+                        ty: names[at].ty.clone(),
+                        at,
+                    });
+                }
             }
         }
     })
@@ -180,13 +382,13 @@ pub(crate) fn outside<'a>(cx: &Ctx, name: &'a str) -> Option<std::borrow::Cow<'a
 ///
 /// A value's free names mean what they do where it is judged, except those
 /// bound since.
-pub(crate) fn verdict<E>(
+pub(crate) fn verdict(
     at: usize,
     explicit: usize,
-    judge: impl FnOnce() -> Result<bool, E>,
-) -> Result<bool, E> {
+    judge: impl FnOnce() -> Result<bool>,
+) -> Result<bool> {
     let known = NAMES.with_borrow(|names| {
-        (names[at].2.iter())
+        (names[at].verdicts.iter())
             .find(|(given, _)| *given == explicit)
             .map(|(_, performs)| *performs)
     });
@@ -197,6 +399,6 @@ pub(crate) fn verdict<E>(
     let performs = judge();
     NAMES.with_borrow_mut(|names| names.extend(since));
     let performs = performs?;
-    NAMES.with_borrow_mut(|names| names[at].2.push((explicit, performs)));
+    NAMES.with_borrow_mut(|names| names[at].verdicts.push((explicit, performs)));
     Ok(performs)
 }

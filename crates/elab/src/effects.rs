@@ -40,7 +40,7 @@ use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Elim, Head, Spine, apply, force};
+use stitchwort_core::value::{Elim, Head, Spine, apply, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
 use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
@@ -318,7 +318,7 @@ pub(crate) fn row_of_both(cx: &Ctx, level: usize, a: &Row, b: &Row) -> Result<Op
 
 // The prelude's machinery, by identity (the built-in registry)
 
-fn data(cx: &Ctx, b: Builtin) -> Result<DataId> {
+pub(crate) fn data(cx: &Ctx, b: Builtin) -> Result<DataId> {
     builtin_data(cx, b)
 }
 
@@ -3406,13 +3406,13 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
 }
 
 /// A parameter of a call's head, for [`param_types`].
-struct ParamSlot {
-    name: Name,
-    explicit: bool,
+pub(crate) struct ParamSlot {
+    pub(crate) name: Name,
+    pub(crate) explicit: bool,
     /// Its type, with the parameters before it as variables: only its head,
     /// and the heads of its arguments, are looked at, unless it is read
     /// with `level` in scope.
-    ty: Value,
+    pub(crate) ty: Value,
     /// How many variables are in scope in `ty`: the context's and one for
     /// each parameter before this one, which the context doesn't have. Read
     /// back with the context's own count, `ty` has variables out of scope.
@@ -3452,7 +3452,12 @@ fn pi_slots(cx: &Ctx, mut ty: Value) -> Result<Vec<ParamSlot>> {
 /// The fields of constructor `c` of `d`, as parameters. Their types are
 /// read with the data type's parameters (`params`, or unknown) and the
 /// earlier fields as variables: only their heads matter.
-fn ctor_slots(cx: &Ctx, d: DataId, c: usize, params: Option<&[Value]>) -> Result<Vec<ParamSlot>> {
+pub(crate) fn ctor_slots(
+    cx: &Ctx,
+    d: DataId,
+    c: usize,
+    params: Option<&[Value]>,
+) -> Result<Vec<ParamSlot>> {
     let g = cx.g();
     let level = cx.level();
     let data = g.data(d);
@@ -3957,12 +3962,16 @@ fn walk_from(
             // (docs/proposals/let.md §5). The rest is judged here without the
             // name in the context, and asked again once it is.
             Expr::Let {
-                name, value, body, ..
+                name,
+                ty,
+                value,
+                body,
+                ..
             } => {
                 if may_perform(cx, value)? {
                     return Ok(true);
                 }
-                bound_names::push_let(&name.text, value);
+                bound_names::push_let(cx, &name.text, ty.as_deref(), value)?;
                 // The rest of a block is asked about again, a `let` later,
                 // in a context with one more name: a different key, which
                 // finds this walk's answer for it only across inert
@@ -3992,7 +4001,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof);
+                    bound_names::push(&proof.text, Known::Proof, None);
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4013,7 +4022,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof);
+                    bound_names::push(&proof.text, Known::Proof, None);
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4068,13 +4077,14 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     Expr::Lam(names, body, _) => {
                         names.len() == 1 && {
                             let _names = bound_names::Mark::new();
-                            bound_names::push(&names[0].text, Known::Unknown);
+                            let ty = bound_names::type_of(cx, value)?;
+                            bound_names::push(&names[0].text, Known::Unknown, ty);
                             may_perform(cx, body)?
                         }
                     }
-                    Expr::TypedLam(name, Mode::Explicit, _, body, _) => {
+                    Expr::TypedLam(name, Mode::Explicit, ty, body, _) => {
                         let _names = bound_names::Mark::new();
-                        bound_names::push(&name.text, Known::Unknown);
+                        bound_names::push(&name.text, Known::Written((**ty).clone()), None);
                         may_perform(cx, body)?
                     }
                     f => call_performs(cx, f, 1, live)?,
@@ -4097,6 +4107,10 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
             if any(&mut scrutinees.iter().map(|s| &s.expr))? {
                 return Ok(true);
             }
+            let mut types = Vec::with_capacity(scrutinees.len());
+            for s in scrutinees {
+                types.push(bound_names::type_of(cx, &s.expr)?);
+            }
             let _names = bound_names::Mark::new();
             bound_names::push_equations(scrutinees);
             for alt in alts {
@@ -4104,7 +4118,7 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     continue;
                 };
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(&alt.patterns);
+                bound_names::push_patterns(cx, &alt.patterns, &types)?;
                 if may_perform(cx, body)? {
                     return Ok(true);
                 }
@@ -4193,24 +4207,9 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     // A function with parameter defaults reaches the defaulted parameters
     // too (docs/proposals/signature-defaults.md §6.1).
     if let Expr::Var(name) = head
-        && let Stands::Bound(known, at) = bound_names::stands_for(&name.text)
+        && let Stands::Bound(bound) = bound_names::stands_for(&name.text)
     {
-        let performs = match known {
-            Known::Proof => false,
-            Known::Unknown => unjudged(cx),
-            _ if explicit == 0 => false,
-            // Applied to these arguments.
-            Known::Value(value) => bound_names::verdict(at, explicit, || -> Result<bool> {
-                Ok(match lambda_performs(cx, &value, explicit, false)? {
-                    Some(performs) => performs,
-                    None if matches!(value, Expr::App(..)) => {
-                        call_performs(cx, &value, explicit, false)?
-                    }
-                    None => false,
-                })
-            })?,
-            Known::Name(_) | Known::Result => unjudged(cx),
-        };
+        let performs = bound_performs(cx, bound, explicit)?;
         // As a name alone that performs nothing, it reads as one bound to
         // data does once it is in the context.
         if explicit > 0 || performs {
@@ -4248,7 +4247,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
             (may_perform(cx, recv)? && !receiver_passed(cx, recv, field)?)
                 || dot_performs(cx, recv, field, &args, extra)?
         }
-        other => match lambda_performs(cx, other, explicit, live)? {
+        other => match lambda_performs(cx, other, &args, extra, live)? {
             // A lambda called in place, `(x => parse x) t`, runs its body.
             Some(performs) => performs,
             None => match bracketed_call(cx, other) {
@@ -4313,15 +4312,34 @@ fn body_performs(cx: &Ctx, body: &Expr, live: bool) -> Result<bool> {
     }
 }
 
-/// Whether `head`, a lambda, performs given `explicit` arguments; `None` if it
-/// isn't one, or they don't reach its body.
-fn lambda_performs(cx: &Ctx, head: &Expr, explicit: usize, live: bool) -> Result<Option<bool>> {
+/// Whether `head`, a lambda, performs given `args` and `extra` more explicit
+/// arguments; `None` if it isn't one, or they don't reach its body.
+fn lambda_performs(
+    cx: &Ctx,
+    head: &Expr,
+    args: &[&Expr],
+    extra: usize,
+    live: bool,
+) -> Result<Option<bool>> {
+    let explicit = extra
+        + (args.iter())
+            .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
+            .count();
     let Some((params, body)) = lambda_reached(head, explicit) else {
         return Ok(None);
     };
+    let in_order = extra == 0 && !args.iter().any(|a| matches!(a, Expr::NamedArg(..)));
+    let mut bindings = Vec::with_capacity(params.len());
+    for (i, (_, written)) in params.iter().enumerate() {
+        bindings.push(match (written, args.get(i)) {
+            (Some(ty), _) => (Known::Written((*ty).clone()), None),
+            (None, Some(arg)) if in_order => (Known::Unknown, bound_names::type_of(cx, arg)?),
+            (None, _) => (Known::Unknown, None),
+        });
+    }
     let _names = bound_names::Mark::new();
-    for name in &params {
-        bound_names::push(&name.text, Known::Unknown);
+    for ((name, _), (known, ty)) in params.iter().zip(bindings) {
+        bound_names::push(&name.text, known, ty);
     }
     // Arguments left over go to what the body returns.
     Ok(Some(
@@ -4336,8 +4354,11 @@ pub(crate) fn lambda_body_reached(head: &Expr, explicit: usize) -> Option<&Expr>
     lambda_reached(head, explicit).map(|(_, body)| body)
 }
 
+/// A lambda's parameter, with its type if that is written.
+type LambdaParam<'e> = (&'e AstName, Option<&'e Expr>);
+
 /// [`lambda_body_reached`], with the parameters.
-fn lambda_reached(head: &Expr, explicit: usize) -> Option<(Vec<&AstName>, &Expr)> {
+fn lambda_reached(head: &Expr, explicit: usize) -> Option<(Vec<LambdaParam<'_>>, &Expr)> {
     let mut e = head;
     while let Expr::Bracketed(inner, _) = e {
         e = inner;
@@ -4346,11 +4367,11 @@ fn lambda_reached(head: &Expr, explicit: usize) -> Option<(Vec<&AstName>, &Expr)
     loop {
         match e {
             Expr::Lam(names, body, _) if e.section_name().is_none() => {
-                params.extend(names);
+                params.extend(names.iter().map(|name| (name, None)));
                 e = body;
             }
-            Expr::TypedLam(name, Mode::Explicit, _, body, _) => {
-                params.push(name);
+            Expr::TypedLam(name, Mode::Explicit, ty, body, _) => {
+                params.push((name, Some(&**ty)));
                 e = body;
             }
             _ => break,
@@ -4394,7 +4415,7 @@ fn dot_performs(
     def_performs_after(cx, f, explicit + 1)
 }
 
-enum HeadType {
+pub(crate) enum HeadType {
     Op,
     Typed(Value),
     Def(DefId),
@@ -4463,7 +4484,7 @@ fn takes_function(cx: &Ctx, ty: &Value) -> bool {
     }
 }
 
-fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
+pub(crate) fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
     let Some(text) = bound_names::outside(cx, &name.text) else {
         return HeadType::Other;
     };
@@ -4612,9 +4633,13 @@ impl After {
     }
 }
 
-fn after(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<After> {
+fn after(cx: &Ctx, ty: Value, explicit: usize) -> Result<After> {
+    after_at(cx, cx.level(), ty, explicit)
+}
+
+/// [`after`] for a type with `level` variables in scope.
+fn after_at(cx: &Ctx, mut level: usize, mut ty: Value, mut explicit: usize) -> Result<After> {
     let g = cx.g();
-    let mut level = cx.level();
     loop {
         if let Some((row, _)) = comp_parts_at(cx, level, &ty)? {
             return Ok(if row.is_bare() && cx.e.decl.bare_rows_pure.get() {
@@ -4635,9 +4660,133 @@ fn after(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<After> {
                 level += 1;
             }
             Value::Data(..) | Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
-            Value::Neutral(Head::Meta(_), _) => return Ok(After::Open),
             _ if explicit > 0 => return Ok(After::Open),
             _ => return Ok(After::Value),
+        }
+    }
+}
+
+/// How many levels past the context's the variables of a type read off for a
+/// bound name are kept within, the stand-ins among them
+/// ([`crate::bound_names`]).
+const STAND_INS: usize = 256;
+
+/// The type of what a function of type `ty` returns given `explicit`
+/// arguments, or `ty` itself, with what it performs run; `None` if it doesn't
+/// say. The parameters gone past are stand-ins ([`crate::bound_names`]).
+pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Option<Value>> {
+    let g = cx.g();
+    let mut level = cx.level();
+    loop {
+        if let Some((_, result)) = comp_parts_at(cx, cx.level() + STAND_INS, &ty)? {
+            ty = result;
+            continue;
+        }
+        match force(&g, ty)? {
+            Value::Pi(_, icit, _, cod, binder) if icit.is_implicit() || explicit > 0 => {
+                if !icit.is_implicit() {
+                    explicit -= 1;
+                }
+                ty = cod.open(&g, level, binder)?;
+                level += 1;
+            }
+            end => return Ok((explicit == 0).then_some(end)),
+        }
+    }
+}
+
+/// Whether a call of a name bound inside the expression, given `explicit`
+/// arguments, performs, by what is known of it.
+fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Result<bool> {
+    let ty = match bound.known {
+        Known::Proof => return Ok(false),
+        Known::Written(ty) => return Ok(written_after(cx, &ty, explicit)?.performs(cx)),
+        Known::Value(_) | Known::Result if explicit == 0 => return Ok(false),
+        // Applied to these arguments.
+        Known::Value(value) => {
+            return bound_names::verdict(bound.at, explicit, || {
+                Ok(match lambda_performs(cx, &value, &[], explicit, false)? {
+                    Some(performs) => performs,
+                    None if matches!(value, Expr::App(..)) => {
+                        call_performs(cx, &value, explicit, false)?
+                    }
+                    None => false,
+                })
+            });
+        }
+        Known::Name(_) | Known::Result | Known::Unknown => bound.ty,
+    };
+    let Some(ty) = ty else {
+        return Ok(unjudged(cx));
+    };
+    Ok(
+        match after_at(cx, cx.level() + STAND_INS, ty.clone(), explicit)? {
+            // What it returns may be a computation where a stand-in is.
+            After::Value => match given(cx, ty, explicit)? {
+                Some(end) => bound_names::stands_in(cx, &end)? && unjudged(cx),
+                None => false,
+            },
+            after => after.performs(cx),
+        },
+    )
+}
+
+/// [`after`] for a type as written, which isn't elaborated.
+fn written_after(cx: &Ctx, ty: &Expr, mut explicit: usize) -> Result<After> {
+    let mut ty = ty;
+    loop {
+        ty = match ty {
+            Expr::Bracketed(inner, _) => inner,
+            Expr::Effect(row, _) => {
+                return Ok(if row.is_bare_tail() && cx.e.decl.bare_rows_pure.get() {
+                    After::Value
+                } else {
+                    After::Computation
+                });
+            }
+            Expr::Pi { implicit, cod, .. } => {
+                if !implicit {
+                    if explicit == 0 {
+                        return Ok(After::Value);
+                    }
+                    explicit -= 1;
+                }
+                cod
+            }
+            Expr::Type(..) | Expr::Prop(_) | Expr::Binary(..) => return Ok(After::Value),
+            Expr::App(..) | Expr::Var(_) => {
+                let mut head = ty;
+                while let Expr::App(f, _) = head {
+                    head = f;
+                }
+                let Expr::Var(name) = head else {
+                    return Ok(After::Open);
+                };
+                let Some(text) = bound_names::outside(cx, &name.text) else {
+                    return Ok(After::Open);
+                };
+                if cx.local(&text)?.is_some() {
+                    return Ok(After::Open);
+                }
+                // A type variable stands for no computation type by itself,
+                // but may for a function.
+                if cx.lookup(&text).is_some() {
+                    return Ok(match explicit {
+                        0 => After::Value,
+                        _ => After::Open,
+                    });
+                }
+                return Ok(match cx.e.named(&text) {
+                    Some((Global::Data(d), _)) if Ok(*d) != data(cx, Builtin::Comp) => After::Value,
+                    // A type's name (`type Step := () → {Ask} Nat`).
+                    Some((Global::Def(id), _)) if std::ptr::eq(head, ty) => {
+                        let named = eval(&cx.g(), &[], &Term::Def(*id))?;
+                        after(cx, named, explicit)?
+                    }
+                    _ => After::Open,
+                });
+            }
+            _ => return Ok(After::Open),
         }
     }
 }
@@ -5853,9 +6002,13 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
     match expr {
         Expr::Bracketed(inner, _) => branches_end_in_computed_call(cx, inner),
         Expr::Let {
-            name, value, body, ..
+            name,
+            ty,
+            value,
+            body,
+            ..
         } => {
-            bound_names::push_let(&name.text, value);
+            bound_names::push_let(cx, &name.text, ty.as_deref(), value)?;
             ends(body)
         }
         Expr::LocalDefs { defs, body, .. } => {
@@ -5869,7 +6022,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             ..
         } => {
             if let Some(proof) = binder {
-                bound_names::push(&proof.text, Known::Proof);
+                bound_names::push(&proof.text, Known::Proof, None);
             }
             Ok(ends(then)? || ends(otherwise)?)
         }
@@ -5879,7 +6032,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             bound_names::push_equations(scrutinees);
             for alt in alts {
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(&alt.patterns);
+                bound_names::push_patterns(cx, &alt.patterns, &[])?;
                 if let Some(body) = &alt.body
                     && ends(body)?
                 {
