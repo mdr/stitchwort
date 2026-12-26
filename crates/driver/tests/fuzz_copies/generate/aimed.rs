@@ -1,7 +1,7 @@
 //! Shapes made on purpose, which chance alone makes too seldom: each puts an
 //! array where the analysis has to follow it through something.
 
-use super::{Arr, Fun, Maker, Mode, Nat, Nested, Node, Param, Scope, Sig, Ty, Var};
+use super::{Arr, Fun, Maker, Mode, Nat, Node, Param, Scope, Sig, Ty, Var};
 use super::{fun, list, node, opt, own_name, pair, text};
 
 /// A small new array.
@@ -34,7 +34,9 @@ impl Maker {
     fn out_of_a_map(&mut self, scope: &mut Scope, d: usize) -> Node {
         let m = self.fresh("m");
         // What is read out of an array of arrays is a known cause: the same
-        // through an option instead.
+        // through an option
+        // instead, with nothing drawn differently, or the rest of the program
+        // would be another one and the cause look like this whatever it is.
         let nested = self.rng.chance(50) && !self.without.items_of_arrays;
         match self.rng.below(5) {
             0 => {
@@ -45,12 +47,19 @@ impl Maker {
             }
             1 if nested => {
                 let format = format!(
-                    "(match (Map.fromList [(1, @)]).get 1 with | Some {m} => {m}.getOr 0 {SMALL} \
-                     | None => {SMALL})"
+                    "(match (Map.fromList [(1, [@].toArray)]).get 1 with \
+                     | Some {m} => {m}.getOr 0 {SMALL} | None => {SMALL})"
                 );
-                node(Arr, &format, self.many(&[Nested], scope, d))
+                node(Arr, &format, self.many(&[Arr], scope, d))
             }
-            1 | 2 => {
+            1 => {
+                let format = format!(
+                    "(match (Map.fromList [(1, Some @)]).get 1 with | Some (Some {m}) => {m} \
+                     | other => {SMALL})"
+                );
+                node(Arr, &format, self.many(&[Arr], scope, d))
+            }
+            2 => {
                 let format = format!(
                     "(match (Map.fromList [(1, @)]).get 1 with | Some (Some {m}) => {m} \
                      | other => {SMALL})"
