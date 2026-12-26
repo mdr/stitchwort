@@ -15,9 +15,13 @@
 //! **Known causes.** A program can be made without any of the known causes
 //! of an uncharged copy ([`Without`]), its other choices the same.
 
+mod change;
+
 use std::fmt::Write as _;
 use std::rc::Rc;
 use std::slice::from_ref;
+
+pub use change::Change;
 
 /// xorshift64*, as in the other fuzzers.
 #[derive(Clone)]

@@ -29,6 +29,19 @@
 //! ([`Kind::Warned`]), even where this run copied nothing. Copies in the
 //! methods of an instance aren't compared so.
 //!
+//! **Changes that mean nothing** ([`Change`]) are a second property, of the
+//! time alone. An unrelated number added as a parameter or a `let`, a
+//! variable's name, or the order of a pair taken apart at once says nothing
+//! about who holds an array, so `f.time` must stay as it was, to the step.
+//! A call written in place or a `let` inside an expression may change it,
+//! by less than half an array unless a copy is charged in one of the two and
+//! not in the other. Where the times differ by more, the machine runs both
+//! programs: if either time is less than its copies, that is a find, and if
+//! not, the higher is loose and is only counted. A change that takes a time
+//! away or gives one is counted too: no bound is wrong, but the analysis
+//! depends on something it shouldn't. A cause that both programs share isn't
+//! seen here: the first property is for those.
+//!
 //! **What runs.** Programs are checked many to a file, each with names of
 //! its own; then, for each, `f.time` is made and worked out by the kernel's
 //! evaluator, and `f` is run on the machine in this process, from a `main`
@@ -47,7 +60,9 @@
 //! in it: it is shrunk with the known causes already taken out. One program
 //! in two is made without them from the start, so that they hide nothing.
 //!
-//! `FUZZ_CASES` and `FUZZ_SEED` (decimal or `0x…`) set another run,
+//! `FUZZ_CASES` and `FUZZ_SEED` (decimal or `0x…`) set another run, whose
+//! first case is `FUZZ_FROM`, `FUZZ_CHANGED` says how many of them are
+//! changed too,
 //! `FUZZ_KNOWN=none` counts every cause as new and makes every program with
 //! all of them, for a compiler that has them mended,
 //! `FUZZ_ONLY=n` runs case `n` alone and prints it, and `FUZZ_DUMP=1`
@@ -63,7 +78,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use generate::{PRELUDE, Program, Without, program};
+use generate::{Change, PRELUDE, Program, Without, program};
 use stitchwort_core::machine::TransparencyGuard;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::Value;
@@ -78,8 +93,13 @@ const STACK: usize = 256 << 20;
 const BATCH: usize = 24;
 /// Evaluation steps one operation may take: a program that needs more is
 /// left out.
-const WORK: u64 = 200_000_000;
+const WORK: u64 = 10_000_000;
+/// How deeply its calls may nest: over ten times what a walk of one of the
+/// arrays needs, and well within [`STACK`].
+const DEPTH: usize = 50_000;
 const CASES: usize = 96;
+/// How many of them are changed too, each in every way.
+const CHANGED_CASES: usize = 24;
 const SEED: u64 = 0xc0b1_e500_0000_8590;
 
 /// What was found out about one program.
@@ -320,7 +340,14 @@ fn number(session: &mut Session, call: &str) -> Result<u64, String> {
     let (term, _) = session.elab.infer_expr(&expr).map_err(why)?;
     let g = &session.elab.ev();
     let _sealed = unsealed(g);
-    let mut value = reference::eval(g, &[], &term).map_err(|e| format!("{e:?}"))?;
+    // This evaluator has no limits of its own, and a few nested `flatMap`s
+    // can ask for a list too long for any machine.
+    reference::set_budget(Some(WORK));
+    reference::set_depth_limit(Some(DEPTH));
+    let value = reference::eval(g, &[], &term);
+    reference::set_budget(None);
+    reference::set_depth_limit(None);
+    let mut value = value.map_err(|e| format!("{e:?}"))?;
     let mut n = 0;
     loop {
         match value {
@@ -342,6 +369,12 @@ fn number(session: &mut Session, call: &str) -> Result<u64, String> {
 /// Checks `programs` in one file, again without those that don't check, and
 /// measures each.
 fn measure(programs: &[Program]) -> Vec<Outcome> {
+    measure_with(programs, true)
+}
+
+/// [`measure`], or without `machine` only the times: nothing is run, and
+/// each has no copies.
+fn measure_with(programs: &[Program], machine: bool) -> Vec<Outcome> {
     let mut out: Vec<Option<Outcome>> = vec![None; programs.len()];
     let renamed: Vec<Program> = (programs.iter().enumerate())
         .map(|(i, p)| p.renamed(&format!("c{i}")))
@@ -356,7 +389,9 @@ fn measure(programs: &[Program]) -> Vec<Outcome> {
         for &i in &left {
             starts.push(source.len());
             source.push_str(&renamed[i].source());
-            source.push_str(&run_def(&renamed[i], &format!("runC{i}")));
+            if machine {
+                source.push_str(&run_def(&renamed[i], &format!("runC{i}")));
+            }
             source.push('\n');
         }
         let mut session = session();
@@ -366,7 +401,7 @@ fn measure(programs: &[Program]) -> Vec<Outcome> {
                 .map(|at| copies_warned(&session, &source, at[0], at[1]))
                 .collect();
             for (&i, warned) in left.iter().zip(&warned) {
-                out[i] = Some(measured(&mut session, &renamed[i], i, warned));
+                out[i] = Some(measured(&mut session, &renamed[i], i, warned, machine));
             }
             break;
         };
@@ -401,7 +436,13 @@ fn measure(programs: &[Program]) -> Vec<Outcome> {
     out.into_iter().flatten().collect()
 }
 
-fn measured(session: &mut Session, p: &Program, i: usize, warned: &[String]) -> Outcome {
+fn measured(
+    session: &mut Session,
+    p: &Program,
+    i: usize,
+    warned: &[String],
+    machine: bool,
+) -> Outcome {
     if let Err(d) = (session.elab).make_time_named(&format!("Copies.f{}'.time", p.prefix)) {
         let why = d
             .labels
@@ -409,7 +450,11 @@ fn measured(session: &mut Session, p: &Program, i: usize, warned: &[String]) -> 
             .map_or(d.message.clone(), |l| l.message.clone());
         return Outcome::Untimed(why);
     }
-    let warned = uncharged_warnings(session, warned);
+    let warned = if machine {
+        uncharged_warnings(session, warned)
+    } else {
+        0
+    };
     // What the expressions measured name. (`main_named`, below, forgets it.)
     session.elab.leave_namespace();
     let imports = "import Std (Array, Option)\nimport Copies (Box, Duo, Two)\n";
@@ -417,7 +462,7 @@ fn measured(session: &mut Session, p: &Program, i: usize, warned: &[String]) -> 
     assert!(said.iter().all(|d| !d.code.starts_with("E-")), "{said:?}");
     let array = "Array.replicate (x := 0)";
     let size = SIZE.to_string();
-    let answer = if p.fails {
+    let answer = if p.fails || !machine {
         None
     } else {
         match number(
@@ -435,6 +480,15 @@ fn measured(session: &mut Session, p: &Program, i: usize, warned: &[String]) -> 
         Ok(time) => time,
         Err(why) => return Outcome::Stopped(format!("time: {why}")),
     };
+    if !machine {
+        return Outcome::Ran(Ran {
+            time,
+            copies: 0,
+            items: 0,
+            agrees: true,
+            warned,
+        });
+    }
     let main = match session.main_named(&format!("Copies.runC{i}"), "copies") {
         Ok(main) => main,
         Err(d) => return Outcome::Stopped(d.message.clone()),
@@ -542,8 +596,117 @@ fn made(seed: u64, case: usize) -> Program {
     program(seed, case as u64, "c0", without)
 }
 
-/// Why `case`'s copies aren't charged.
-fn cause(seed: u64, case: usize, kind: Kind) -> Cause {
+/// Whether each of some programs shows a find; nothing for one that doesn't
+/// say, as it doesn't check or ran out.
+type Test<'a> = &'a dyn Fn(&[Program]) -> Vec<Option<bool>>;
+
+/// The programs that show a find of the kind. One without a time doesn't:
+/// it charges the copy, and then can't write down what it costs.
+fn shows(programs: &[Program], kind: Kind) -> Vec<Option<bool>> {
+    (measure(programs).iter())
+        .map(|outcome| match outcome {
+            Outcome::Ran(_) => Some(outcome.shows(kind)),
+            Outcome::Untimed(_) => Some(false),
+            Outcome::Unchecked(_) | Outcome::Stopped(_) => None,
+        })
+        .collect()
+}
+
+/// What a change that means nothing did to a program's time.
+#[derive(Clone, Copy, Debug)]
+enum Compared {
+    /// Nothing, or as little as it may.
+    Same,
+    /// The times differ, and the machine's copies are charged in the lower
+    /// one as well: the higher one is only loose.
+    Loose { before: u64, after: u64 },
+    /// The times differ, and the lower one is a false bound.
+    Wrong { before: Ran, after: Ran },
+    /// Only one of the two has a time: the first if `before`.
+    Lost { before: bool },
+    /// Neither has a time.
+    Untimed,
+    /// One doesn't check or ran out.
+    Neither,
+}
+
+/// Compares, for each of `asked`, the time of the program it numbers with
+/// its time once changed, at the place its last number picks; nothing for a
+/// change that can't be made. Those whose times differ are then run on the
+/// machine.
+fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<Compared>> {
+    let mut all = programs.to_vec();
+    let mut times = measure_with(&all, false);
+    // Where each changed program is in `all`. One that doesn't check isn't
+    // changed: a file with an error in it is checked again without it.
+    let places: Vec<Option<usize>> = (asked.iter())
+        .map(|&(i, change, at)| {
+            if matches!(times[i], Outcome::Unchecked(_)) {
+                return None;
+            }
+            all.push(programs[i].changed(change, at)?);
+            Some(all.len() - 1)
+        })
+        .collect();
+    times.extend(measure_with(&all[programs.len()..], false));
+    let mut differ = Vec::new();
+    let mut out: Vec<Option<Compared>> = (asked.iter().zip(&places).enumerate())
+        .map(|(n, (&(i, change, _), place))| {
+            let place = (*place)?;
+            let margin = if change.exact() { 0 } else { SIZE / 2 };
+            Some(match (&times[i], &times[place]) {
+                (Outcome::Ran(a), Outcome::Ran(b)) => {
+                    if a.time.abs_diff(b.time) > margin {
+                        differ.push((n, all[i].clone(), all[place].clone()));
+                    }
+                    Compared::Same
+                }
+                (Outcome::Ran(_), Outcome::Untimed(_)) => Compared::Lost { before: true },
+                (Outcome::Untimed(_), Outcome::Ran(_)) => Compared::Lost { before: false },
+                (Outcome::Untimed(_), Outcome::Untimed(_)) => Compared::Untimed,
+                (Outcome::Ran(_), Outcome::Unchecked(why)) => {
+                    eprintln!("{change:?} doesn't check: {why}");
+                    Compared::Neither
+                }
+                _ => Compared::Neither,
+            })
+        })
+        .collect();
+    let pairs: Vec<Program> = (differ.iter())
+        .flat_map(|(_, before, after)| [before.clone(), after.clone()])
+        .collect();
+    for ((n, ..), ran) in differ.iter().zip(measure(&pairs).chunks(2)) {
+        out[*n] = Some(match *ran {
+            [Outcome::Ran(before), Outcome::Ran(after)] => {
+                if before.undercharged() || after.undercharged() {
+                    Compared::Wrong { before, after }
+                } else {
+                    Compared::Loose {
+                        before: before.time,
+                        after: after.time,
+                    }
+                }
+            }
+            _ => Compared::Neither,
+        });
+    }
+    out
+}
+
+/// The programs whose time the change shows to be wrong.
+fn changes(programs: &[Program], change: Change, at: u64) -> Vec<Option<bool>> {
+    let asked: Vec<_> = (0..programs.len()).map(|i| (i, change, at)).collect();
+    (compare(programs, &asked).into_iter())
+        .map(|c| match c {
+            Some(Compared::Wrong { .. }) => Some(true),
+            Some(Compared::Neither) => None,
+            _ => Some(false),
+        })
+        .collect()
+}
+
+/// Why `case` shows a find: the known cause without which it doesn't.
+fn cause(seed: u64, case: usize, test: Test) -> Cause {
     if made(seed, case).without == without_known() {
         return Cause::New;
     }
@@ -554,26 +717,19 @@ fn cause(seed: u64, case: usize, kind: Kind) -> Cause {
     let programs: Vec<Program> = (tries.iter())
         .map(|(without, _)| program(seed, case as u64, "c0", *without))
         .collect();
-    // No time at all is mended too: it charges the copy, and then can't
-    // write down what it costs.
-    let mended = |outcome: &Outcome| match outcome {
-        Outcome::Ran(_) => !outcome.shows(kind),
-        Outcome::Untimed(_) => true,
-        Outcome::Unchecked(_) | Outcome::Stopped(_) => false,
-    };
-    (measure(&programs).iter().zip(tries))
-        .find(|(outcome, _)| mended(outcome))
+    (test(&programs).iter().zip(tries))
+        .find(|(shown, _)| **shown == Some(false))
         .map_or(Cause::New, |(_, (_, cause))| cause)
 }
 
 /// The smallest program found by making `p` smaller a step at a time while
-/// it still shows a find of the kind.
-fn shrink(p: &Program, kind: Kind) -> Program {
+/// it still shows the find.
+fn shrink(p: &Program, test: Test) -> Program {
     let mut p = p.clone();
     let started = Instant::now();
     'smaller: while started.elapsed().as_secs() < 240 {
         for some in p.smaller().chunks(BATCH) {
-            if let Some(at) = measure(some).iter().position(|o| o.shows(kind)) {
+            if let Some(at) = test(some).iter().position(|o| *o == Some(true)) {
                 p = some[at].clone();
                 continue 'smaller;
             }
@@ -610,10 +766,9 @@ struct Tally {
     finds: Vec<(usize, Kind, Cause, Ran)>,
 }
 
-/// Runs cases `from..to` of `seed` on the tests' threads.
-fn run(seed: u64, cases: &[usize], dump: bool) -> Tally {
+/// Runs the cases on the tests' threads, a batch at a time.
+fn in_batches(cases: &[usize], batch: &(dyn Fn(&[usize]) + Sync)) {
     let next = AtomicUsize::new(0);
-    let tally = Mutex::new(Tally::default());
     std::thread::scope(|threads| {
         for _ in 0..test_threads().min(cases.len().div_ceil(BATCH)) {
             threads.spawn(|| {
@@ -626,13 +781,12 @@ fn run(seed: u64, cases: &[usize], dump: bool) -> Tally {
                         if some.is_empty() {
                             break;
                         }
-                        batch(seed, some, dump, &tally);
+                        batch(some);
                     }
                 });
             });
         }
     });
-    tally.into_inner().unwrap()
 }
 
 fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
@@ -679,7 +833,7 @@ fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
             }
         }
         if let Some(kind) = ran.kind() {
-            let cause = cause(seed, case, kind);
+            let cause = cause(seed, case, &|some| shows(some, kind));
             eprintln!("case {case}: {kind:?}, {cause:?}, {ran:?}");
             let path = out_dir().join(format!("{kind:?}-{cause:?}-{seed:#x}-{case}.sw"));
             std::fs::write(path, whole(p)).expect("write a find");
@@ -763,18 +917,132 @@ fn the_known_gaps_are_still_there() {
     assert!(wrong.is_empty(), "{wrong}");
 }
 
+/// The seed and the cases to run, `count` of them unless `variable` says
+/// otherwise.
+fn asked(variable: &str, count: usize) -> (u64, Vec<usize>) {
+    let seed = env_number("FUZZ_SEED").unwrap_or(SEED);
+    let count = env_number(variable).map_or(count, |n| n as usize);
+    match env_number("FUZZ_ONLY").map(|n| n as usize) {
+        Some(case) => {
+            eprintln!("{}", whole(&made(seed, case)));
+            (seed, vec![case])
+        }
+        None => {
+            let from = env_number("FUZZ_FROM").unwrap_or(0) as usize;
+            (seed, (from..from + count).collect())
+        }
+    }
+}
+
+/// Shrinks a new find of `seed`'s, writes it down and says what it is.
+fn shrunk(seed: u64, case: usize, what: &str, test: Test) -> Program {
+    // Without the known causes if it still shows, which it does unless it no
+    // longer checks.
+    let bare = program(seed, case as u64, "c0", without_known());
+    let shows = test(std::slice::from_ref(&bare))[0] == Some(true);
+    let p = shrink(&if shows { bare } else { made(seed, case) }, test);
+    let path = out_dir().join(format!("shrunk-{what}-{seed:#x}-{case}.sw"));
+    std::fs::write(path, whole(&p)).expect("write a find");
+    p
+}
+
+/// A program and a changed one that means the same, whose times differ, the
+/// lower of them less than the machine copies.
+struct Changed {
+    case: usize,
+    change: Change,
+    cause: Cause,
+}
+
+/// After a [`Change`] that means nothing, a program's time is what it was,
+/// or neither of the two is less than the machine's copies.
+#[test]
+fn a_change_that_means_nothing_keeps_the_time() {
+    let (seed, cases) = asked("FUZZ_CHANGED", CHANGED_CASES);
+    // Where a change is made depends on the case alone.
+    let at = |case: usize| seed ^ (case as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let started = Instant::now();
+    let counts: Mutex<BTreeMap<(Change, &str), Vec<usize>>> = Mutex::default();
+    let finds: Mutex<Vec<Changed>> = Mutex::default();
+    in_batches(&cases, &|some| {
+        let programs: Vec<Program> = some.iter().map(|&c| made(seed, c)).collect();
+        let asked: Vec<(usize, Change, u64)> = (0..some.len())
+            .flat_map(|i| Change::ALL.map(|change| (i, change, at(some[i]))))
+            .collect();
+        for (&(i, change, place), compared) in asked.iter().zip(compare(&programs, &asked)) {
+            let case = some[i];
+            let Some(compared) = compared else { continue };
+            let what = match compared {
+                Compared::Same => "the same",
+                Compared::Loose { before, after } => {
+                    eprintln!("case {case}: {change:?}, loose, {before} then {after}");
+                    if before < after { "looser" } else { "tighter" }
+                }
+                Compared::Lost { before: true } => "no longer a time",
+                Compared::Lost { before: false } => "now a time",
+                Compared::Untimed => "no time before or after",
+                Compared::Neither => "doesn't check or ran out",
+                Compared::Wrong { before, after } => {
+                    let cause = cause(seed, case, &|some| changes(some, change, place));
+                    eprintln!("case {case}: {change:?}, {cause:?}, {before:?}, {after:?}");
+                    finds.lock().unwrap().push(Changed {
+                        case,
+                        change,
+                        cause,
+                    });
+                    "a wrong time"
+                }
+            };
+            (counts.lock().unwrap().entry((change, what)).or_default()).push(case);
+        }
+    });
+    let seconds = started.elapsed().as_secs_f64();
+    eprintln!(
+        "{} programs from seed {seed:#x}, each changed {} ways, in {seconds:.0} s ({:.0} a minute)",
+        cases.len(),
+        Change::ALL.len(),
+        cases.len() as f64 * 60.0 / seconds.max(0.001),
+    );
+    for ((change, what), mut cases) in counts.into_inner().unwrap() {
+        cases.sort_unstable();
+        let some = &cases[..cases.len().min(12)];
+        eprintln!("change {change:?}, {what}: {} {some:?}", cases.len());
+    }
+    let mut new = finds.into_inner().unwrap();
+    new.sort_by_key(|f| (f.change, f.case));
+    for f in &new {
+        eprintln!("a wrong time, {:?}, {:?}: {}", f.change, f.cause, f.case);
+    }
+    new.retain(|f| f.cause == Cause::New);
+    let texts: Vec<String> = stitchwort_driver::driver::par_map(
+        STACK,
+        &new[..new.len().min(6)],
+        |Changed { case, change, .. }| {
+            let place = at(*case);
+            let test = |some: &[Program]| changes(some, *change, place);
+            let p = shrunk(seed, *case, &format!("{change:?}"), &test);
+            let q = p.changed(*change, place).unwrap_or_else(|| p.clone());
+            let now = measure(&[p.clone(), q.clone()]);
+            let text = format!(
+                "case {case}, {change:?}, shrunk to {now:?}:\n{}\nchanged to\n{}",
+                p.source(),
+                q.source()
+            );
+            eprintln!("{text}");
+            text
+        },
+    );
+    assert!(new.is_empty(), "{}", texts.join("\n"));
+}
+
 #[test]
 fn no_copy_goes_uncharged() {
-    let seed = env_number("FUZZ_SEED").unwrap_or(SEED);
-    let count = env_number("FUZZ_CASES").map_or(CASES, |n| n as usize);
-    let only = env_number("FUZZ_ONLY").map(|n| n as usize);
+    let (seed, cases) = asked("FUZZ_CASES", CASES);
     let dump = std::env::var("FUZZ_DUMP").is_ok_and(|v| v == "1");
-    let cases: Vec<usize> = only.map_or_else(|| (0..count).collect(), |n| vec![n]);
-    if let Some(case) = only {
-        eprintln!("{}", whole(&made(seed, case)));
-    }
     let started = Instant::now();
-    let tally = run(seed, &cases, dump);
+    let tally = Mutex::new(Tally::default());
+    in_batches(&cases, &|some| batch(seed, some, dump, &tally));
+    let tally = tally.into_inner().unwrap();
     eprintln!(
         "{}",
         report(&tally, cases.len(), seed, started.elapsed().as_secs_f64())
@@ -788,13 +1056,9 @@ fn no_copy_goes_uncharged() {
         STACK,
         &new[..new.len().min(6)],
         |(case, kind, _, ran)| {
-            // Without the known causes if it still falls short, which it does
-            // unless it no longer checks.
-            let bare = program(seed, *case as u64, "c0", without_known());
-            let shows = measure(std::slice::from_ref(&bare))[0].shows(*kind);
-            let p = shrink(&if shows { bare } else { made(seed, *case) }, *kind);
-            let path = out_dir().join(format!("shrunk-{seed:#x}-{case}.sw"));
-            std::fs::write(path, whole(&p)).expect("write a find");
+            let p = shrunk(seed, *case, &format!("{kind:?}"), &|some| {
+                shows(some, *kind)
+            });
             let now = measure(std::slice::from_ref(&p));
             let text = format!(
                 "case {case}, {kind:?}, {ran:?}, shrunk to {now:?}:\n{}",
