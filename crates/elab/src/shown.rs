@@ -80,7 +80,7 @@ impl crate::Elaborator {
         if matches!(instance.ty().strip_loc(), Term::Pi(..)) {
             return hidden();
         }
-        let to_source = instance.body().and_then(|body| {
+        let to_source = instance.computing_body().and_then(|body| {
             // `Show` is `{ toText, toSource }`.
             match force(g, eval(g, &[], body).ok()?).ok()? {
                 Value::Ctor(_, 0, fields) if fields.len() == 2 => Some(fields[1].clone()),

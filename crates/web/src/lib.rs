@@ -1400,10 +1400,10 @@ mod tests {
             run(clock, "", 100_000),
             r#"{"ok":true,"output":"after 2020\n"}"#
         );
-        let unknown = "import Std (Host, IO)\ndef main(): {IO} () :=\n  IO.print \"before\"\n  IO.print \"${(IO.host (\"net.connect\", Host.Wire.Absent)).asNat}\"\n";
+        let unknown = "import Std (Host, IO)\ndef main(): {IO} () :=\n  IO.print \"before\"\n  IO.print \"${(IO.host (\"no.such\", Host.Wire.Absent)).asNat}\"\n";
         let out = run(unknown, "", 100_000);
         assert!(
-            out.contains("before") && out.contains("this runner can't perform `net.connect`"),
+            out.contains("before") && out.contains("this runner can't perform `no.such`"),
             "{out}"
         );
     }

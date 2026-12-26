@@ -1577,7 +1577,7 @@ impl Elaborator {
                 else {
                     return false;
                 };
-                let builds = def.body().is_some_and(|body| {
+                let builds = def.computing_body().is_some_and(|body| {
                     (body.subterms()).any(|(sub, _)| matches!(sub, Term::Ctor(d, ..) if d == made))
                 });
                 builds && crate::search::Item::Def(*id).made_with_a_type(g)

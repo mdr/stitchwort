@@ -1289,7 +1289,7 @@ impl Elaborator {
                         seen.push(*id);
                         let def = g.def(*id);
                         if !def.name().starts_with("Std.")
-                            && let Some(body) = def.body()
+                            && let Some(body) = def.computing_body()
                         {
                             pending.insert(0, Rc::clone(body));
                         }
