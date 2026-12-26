@@ -25,34 +25,104 @@ import Http.Reader.Looked (Waiting, Stopped, Headed)
 -- A file of its own, so that programs using `Http` don't check these
 -- proofs.
 
---| One step of [`Http.Wire.chunks`] over a whole chunk that isn't the
+-- The pieces a body is kept in
+
+--| Pieces of a body (newest first) as [`Http.Wire.keep`] keeps them: each
+--| at least twice as long as the one that came after it.
+def Http.Wire.Tidy: (pieces: List Bytes) → Prop
+  | [] => Unit
+  | [piece, ..older] => Http.Wire.After piece older ∧ Http.Wire.Tidy older
+
+--| The newest of `older` is at least twice as long as `piece`.
+def Http.Wire.After (piece: Bytes): (older: List Bytes) → Prop
+  | [] => Unit
+  | [last, .._] => 2 * piece.length ≤ last.length
+
+--| Tidy pieces with one more kept are tidy.
+theorem Http.Wire.keepTidy ∀ (piece: Bytes) (pieces: List Bytes)
+    (tidy: Http.Wire.Tidy pieces):
+    Http.Wire.Tidy (Http.Wire.keep piece pieces) :=
+  match pieces with
+    | [] => Both byComputing byComputing
+    | [last, ..older] =>
+      match short: last.length < 2 * piece.length with
+        | True => Http.Wire.keepTidy (last.append piece) older tidy.right
+        | False => Both (arithmetic) tidy
+
+--| Tidying leaves pieces tidy.
+theorem Http.Wire.tidyTidy ∀ (pieces: List Bytes): Http.Wire.Tidy (Http.Wire.tidy pieces) := match pieces with
+  | [] => byComputing
+  | [piece, ..older] => Http.Wire.keepTidy piece (Http.Wire.tidy older) (Http.Wire.tidyTidy older)
+
+--| Tidy pieces are left as they are.
+theorem Http.Wire.tidySame ∀ (pieces: List Bytes) (tidy: Http.Wire.Tidy pieces): Http.Wire.tidy pieces = pieces :=
+  match pieces with
+    | [] => byComputing
+    | [piece] => byComputing
+    | [piece, last, ..older] =>
+      let long: (last.length < 2 * piece.length) = False :=
+        Nat.leqFalseOfLess (2 * piece.length) (Succ last.length) (arithmetic [tidy.left])
+      rewrite Http.Wire.tidySame [last, ..older] tidy.right, long
+
+--| Keeping a piece keeps its bytes, after those before it: how the pieces
+--| are joined on the way changes nothing in the body.
+theorem Http.Wire.keepHolds ∀ (piece: Bytes) (pieces: List Bytes):
+    Http.Reader.join Bytes.empty (Http.Wire.keep piece pieces) = Http.Reader.join Bytes.empty [piece, ..pieces] :=
+  match pieces with
+    | [] => byComputing
+    | [last, ..older] =>
+      match short: last.length < 2 * piece.length with
+        | True =>
+          Eq.trans
+            (Http.Wire.keepHolds (last.append piece) older)
+            (Http.Reader.joinTwo Bytes.empty older last piece).flipped
+        | False => byComputing
+
+--| Tidied pieces hold the same body.
+theorem Http.Wire.tidyHolds ∀ (pieces: List Bytes):
+    Http.Reader.join Bytes.empty (Http.Wire.tidy pieces) = Http.Reader.join Bytes.empty pieces :=
+  match pieces with
+    | [] => byComputing
+    | [piece, ..older] =>
+      calc Http.Reader.join Bytes.empty (Http.Wire.tidy [piece, ..older])
+        _ = Http.Reader.join Bytes.empty [piece, ..Http.Wire.tidy older] :=
+          Http.Wire.keepHolds piece (Http.Wire.tidy older)
+        _ = (Http.Reader.join Bytes.empty (Http.Wire.tidy older)).append piece :=
+          Http.Reader.joinPiece Bytes.empty (Http.Wire.tidy older) piece
+        _ = (Http.Reader.join Bytes.empty older).append piece :=
+          Eq.cong (held => Bytes.append held piece) (Http.Wire.tidyHolds older)
+        _ = Http.Reader.join Bytes.empty [piece, ..older] := (Http.Reader.joinPiece Bytes.empty older piece).flipped
+
+-- Reading chunks on
+
+--| One step of [`Http.Wire.chunksOnto`] over a whole chunk that isn't the
 --| last.
-theorem Http.Wire.chunksOn ∀ (left: Nat) (pieces: List Bytes) (bytes: Bytes) (mark size: Nat)
+theorem Http.Wire.chunksOntoOn ∀ (left: Nat) (pieces: List Bytes) (bytes: Bytes) (mark size: Nat)
     (found: (bytes.take 10).find 0 Http.Wire.crlf = Some mark)
     (sized: (bytes.take mark).toNatHex (maxDigits := 8) = Some size)
     (within: (left < size) = False)
     (some: (size == 0) = False)
     (enough: size + 2 ≤ (bytes.drop (mark + 2)).length)
     (ended: ((bytes.drop (mark + 2)).drop size).startsWith Http.Wire.crlf = True):
-    Http.Wire.chunks left pieces bytes
-      = Http.Wire.chunks
+    Http.Wire.chunksOnto left pieces bytes
+      = Http.Wire.chunksOnto
         (left - size)
-        [(bytes.drop (mark + 2)).take size, ..pieces]
+        (Http.Wire.keep ((bytes.drop (mark + 2)).take size) pieces)
         ((bytes.drop (mark + 2)).drop (size + 2)) :=
   let whole: ((bytes.drop (mark + 2)).length < size + 2) = False :=
     Nat.leqFalseOfLess (size + 2) (Succ (bytes.drop (mark + 2)).length) (arithmetic)
-  rewrite Http.Wire.chunks.unfold left pieces bytes, found, sized, within, some, whole, ended
+  rewrite Http.Wire.chunksOnto.unfold left pieces bytes, found, sized, within, some, whole, ended
 
 --| Reading chunks on from where it paused, with more bytes, is reading
 --| the whole from the start: what [`Http.Reader`] relies on to read each
---| chunk once. By induction along [`Http.Wire.chunks`]: a pause hands back
+--| chunk once. By induction along [`Http.Wire.chunksOnto`]: a pause hands back
 --| the bytes it was given, and a step over a whole chunk is the same step
 --| with more bytes after.
-theorem Http.Wire.chunksResumed ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat) (read: List Bytes)
-    (rest: Bytes) (need: Nat):
-    Http.Wire.chunks left pieces bytes = Wait leftNow read rest need
-      → Http.Wire.chunks left pieces (bytes.append more) = Http.Wire.chunks leftNow read (rest.append more) :=
-  match induct (Http.Wire.chunks left pieces bytes) with
+theorem Http.Wire.chunksOntoResumed ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat)
+    (read: List Bytes) (rest: Bytes) (need: Nat):
+    Http.Wire.chunksOnto left pieces bytes = Wait leftNow read rest need
+      → Http.Wire.chunksOnto left pieces (bytes.append more) = Http.Wire.chunksOnto leftNow read (rest.append more) :=
+  match induct (Http.Wire.chunksOnto left pieces bytes) with
     | eqNoneIfTrue _ _ _ _ _ => waits => cases
     | eqNoneIfFalseIfTrue _ _ _ _ _ _ => waits => cases
     | eqNoneIfFalseIfFalse _ _ _ _ _ _ => waits => cases
@@ -80,7 +150,7 @@ theorem Http.Wire.chunksResumed ∀ (left: Nat) (pieces: List Bytes) (bytes more
       let endedMore: (((input.append more).drop (mark + 2)).drop size).startsWith Http.Wire.crlf = True :=
         rewrite afterMore, Bytes.dropAppendWithin after more size (arithmetic) then
           Bytes.startsWithAppendMore (after.drop size) Http.Wire.crlf more h4
-      rewrite Http.Wire.chunksOn room earlier
+      rewrite Http.Wire.chunksOntoOn room earlier
             (input.append more)
             mark
             size
@@ -133,15 +203,15 @@ theorem Http.Wire.waitInjective ∀ (left leftNow: Nat) (pieces read: List Bytes
 --| A pause's `need` is honest: with more bytes after the pause's, but
 --| still fewer than `need` in all, reading on pauses again in the same
 --| place. So [`Http.Reader`] needn't look until `need` bytes are there.
---| By induction along [`Http.Wire.chunks`]: a pause for a size line or the
+--| By induction along [`Http.Wire.chunksOnto`]: a pause for a size line or the
 --| last line end asks for one more byte, so nothing was added; a pause
 --| inside a chunk finds the same size line and the chunk still short.
-theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat) (read: List Bytes)
-    (rest: Bytes) (need: Nat):
-    Http.Wire.chunks left pieces bytes = Wait leftNow read rest need
+theorem Http.Wire.chunksOntoWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat)
+    (read: List Bytes) (rest: Bytes) (need: Nat):
+    Http.Wire.chunksOnto left pieces bytes = Wait leftNow read rest need
       → (rest.append more).length < need
-      → Http.Wire.chunks leftNow read (rest.append more) = Wait leftNow read (rest.append more) need :=
-  match induct (Http.Wire.chunks left pieces bytes) with
+      → Http.Wire.chunksOnto leftNow read (rest.append more) = Wait leftNow read (rest.append more) need :=
+  match induct (Http.Wire.chunksOnto left pieces bytes) with
     | eqNoneIfTrue room earlier input found h1 => waits =>
       short =>
         let same := Http.Wire.waitInjective room leftNow earlier read input rest (input.length + 1) need waits
@@ -158,7 +228,7 @@ theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: 
             <- same.samePieces,
             <- same.sameBytes,
             <- same.sameNeed,
-            Http.Wire.chunks.unfold room earlier input,
+            Http.Wire.chunksOnto.unfold room earlier input,
             found,
             h1
     | eqSomeSomeIfFalseIfTrueIfTrue room earlier input mark found size isSome h1 h2 h3 => waits =>
@@ -177,7 +247,7 @@ theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: 
             <- same.samePieces,
             <- same.sameBytes,
             <- same.sameNeed,
-            Http.Wire.chunks.unfold room earlier input,
+            Http.Wire.chunksOnto.unfold room earlier input,
             found,
             isSome,
             h1,
@@ -206,7 +276,7 @@ theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: 
             <- same.samePieces,
             <- same.sameBytes,
             <- same.sameNeed,
-            Http.Wire.chunks.unfold room earlier (input.append more),
+            Http.Wire.chunksOnto.unfold room earlier (input.append more),
             foundMore,
             sizedMore,
             h1,
@@ -221,6 +291,109 @@ theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: 
     | eqSomeSomeIfFalseIfTrueIfFalseIfFalse _ _ _ _ _ _ _ _ _ _ _ => waits => short => cases
     | eqSomeSomeIfFalseIfFalseIfFalseIfFalse room earlier input mark found size isSome h1 h2 h3 h4 => waits =>
       short => cases
+
+--| Where reading pauses after tidy pieces, it hands back tidy pieces. By
+--| induction along [`Http.Wire.chunksOnto`]: a pause hands back the pieces
+--| it has, and a step keeps one more ([`Http.Wire.keepTidy`]).
+theorem Http.Wire.chunksOntoTidy ∀ (left: Nat) (pieces: List Bytes) (bytes: Bytes) (leftNow: Nat) (read: List Bytes)
+    (rest: Bytes) (need: Nat):
+    Http.Wire.Tidy pieces
+      → Http.Wire.chunksOnto left pieces bytes = Wait leftNow read rest need
+      → Http.Wire.Tidy read :=
+  match induct (Http.Wire.chunksOnto left pieces bytes) with
+    | eqNoneIfTrue room earlier input found h1 => tidy =>
+      waits =>
+        rewrite <- (Http.Wire.waitInjective room leftNow earlier read input rest
+              (input.length + 1)
+              need
+              waits).samePieces then
+          tidy
+    | eqNoneIfFalseIfTrue _ _ _ _ _ _ => tidy => waits => cases
+    | eqNoneIfFalseIfFalse _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeNone _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeSomeIfTrue _ _ _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeSomeIfFalseIfTrueIfTrue room earlier input mark found size isSome h1 h2 h3 => tidy =>
+      waits =>
+        rewrite <- (Http.Wire.waitInjective room leftNow earlier read input rest
+              (input.length + 1)
+              need
+              waits).samePieces then
+          tidy
+    | eqSomeSomeIfFalseIfTrueIfFalseIfTrue _ _ _ _ _ _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeSomeIfFalseIfTrueIfFalseIfFalse _ _ _ _ _ _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeSomeIfFalseIfFalseIfTrue room earlier input mark found size isSome h1 h2 h3 => tidy =>
+      waits =>
+        rewrite <- (Http.Wire.waitInjective room leftNow earlier read input rest
+              (mark + size + 4)
+              need
+              waits).samePieces then
+          tidy
+    | eqSomeSomeIfFalseIfFalseIfFalseIfFalse _ _ _ _ _ _ _ _ _ _ _ => tidy => waits => cases
+    | eqSomeSomeIfFalseIfFalseIfFalseIfTrue room earlier input mark found size isSome h1 h2 h3 h4 ih => tidy =>
+      ih (Http.Wire.keepTidy ((input.drop (mark + 2)).take size) earlier tidy)
+
+--| One step of [`Http.Wire.chunks`] over a whole chunk that isn't the
+--| last.
+theorem Http.Wire.chunksOn ∀ (left: Nat) (pieces: List Bytes) (bytes: Bytes) (mark size: Nat)
+    (found: (bytes.take 10).find 0 Http.Wire.crlf = Some mark)
+    (sized: (bytes.take mark).toNatHex (maxDigits := 8) = Some size)
+    (within: (left < size) = False)
+    (some: (size == 0) = False)
+    (enough: size + 2 ≤ (bytes.drop (mark + 2)).length)
+    (ended: ((bytes.drop (mark + 2)).drop size).startsWith Http.Wire.crlf = True):
+    Http.Wire.chunks left pieces bytes
+      = Http.Wire.chunks
+        (left - size)
+        [(bytes.drop (mark + 2)).take size, ..pieces]
+        ((bytes.drop (mark + 2)).drop (size + 2)) :=
+  Http.Wire.chunksOntoOn left (Http.Wire.tidy pieces) bytes mark size found sized within some enough ended
+
+--| Reading chunks on from where it paused, with more bytes, is reading
+--| the whole from the start: what [`Http.Reader`] relies on to read each
+--| chunk once. The pieces a pause hands back
+--| are tidy, so they are read on from as they are.
+theorem Http.Wire.chunksResumed ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat) (read: List Bytes)
+    (rest: Bytes) (need: Nat):
+    Http.Wire.chunks left pieces bytes = Wait leftNow read rest need
+      → Http.Wire.chunks left pieces (bytes.append more) = Http.Wire.chunks leftNow read (rest.append more) :=
+  waits =>
+    let tidy :=
+      Http.Wire.chunksOntoTidy left
+        (Http.Wire.tidy pieces)
+        bytes
+        leftNow
+        read
+        rest
+        need
+        (Http.Wire.tidyTidy pieces)
+        waits
+    Eq.trans
+      (Http.Wire.chunksOntoResumed left (Http.Wire.tidy pieces) bytes more leftNow read rest need waits)
+      (Eq.cong (kept => Http.Wire.chunksOnto leftNow kept (rest.append more)) (Http.Wire.tidySame read tidy).flipped)
+
+--| A pause's `need` is honest: with more bytes after the pause's, but
+--| still fewer than `need` in all, reading on pauses again in the same
+--| place. So [`Http.Reader`] needn't look until `need` bytes are there.
+theorem Http.Wire.chunksWaits ∀ (left: Nat) (pieces: List Bytes) (bytes more: Bytes) (leftNow: Nat) (read: List Bytes)
+    (rest: Bytes) (need: Nat):
+    Http.Wire.chunks left pieces bytes = Wait leftNow read rest need
+      → (rest.append more).length < need
+      → Http.Wire.chunks leftNow read (rest.append more) = Wait leftNow read (rest.append more) need :=
+  waits =>
+    short =>
+      let tidy :=
+        Http.Wire.chunksOntoTidy left
+          (Http.Wire.tidy pieces)
+          bytes
+          leftNow
+          read
+          rest
+          need
+          (Http.Wire.tidyTidy pieces)
+          waits
+      Eq.trans
+        (Eq.cong (kept => Http.Wire.chunksOnto leftNow kept (rest.append more)) (Http.Wire.tidySame read tidy))
+        (Http.Wire.chunksOntoWaits left (Http.Wire.tidy pieces) bytes more leftNow read rest need waits short)
 
 -- The specification, taken apart the way the reader takes it
 
