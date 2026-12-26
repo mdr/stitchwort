@@ -385,7 +385,7 @@ way or finishes with the result blanked. `meaning` is built on it. **Defined:** 
 `blankPure` (Fmt/BlankProofs.sw:333); `meaningBlanksFirst` (Fmt/BlankProofs.sw:364).
 
 **Honest.** Std's `Parse.Honest total at`: a parser mark's offset and remaining input are consistent with the
-whole input. The lexer proofs need it to chain steps. **Defined:** `Parse.Honest` (crates/elab/src/std/Parse/Reads.sw:46).
+whole input. The lexer proofs need it to chain steps. **Defined:** `Parse.Honest` (crates/elab/src/std/Parse/Reads.sw:48).
 
 **Parser's walk (carried walk).** The proof that every parser function on slice 1's path gives a tree with the
 words of the items it read: `KeptTree` for each function from atoms up to a declaration. It lives in
