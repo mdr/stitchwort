@@ -305,7 +305,9 @@ def pairs: List Sql.Example.Pair :=
 -- `pairs` is not a state its own table allows (`b` is unique there): the
 -- hand comparison's rows, kept, in a table of the database without the
 -- constraint.
-def pairsTables: List Text := ["drop table if exists pairs, sub", "create table pairs (a bigint primary key, b bigint)",
+def pairsTables: List Text := ["drop table if exists pairs, sub, wide",
+  "create table wide (id bigint primary key, \"parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf\" bigint not null)",
+  "insert into wide values (1, 7), (2, 5), (3, 7)", "create table pairs (a bigint primary key, b bigint)",
   "create table sub (a bigint primary key, b bigint)",
   "insert into pairs values (1, null), (2, 1), (3, 1), (4, 9), (5, null)", "insert into sub select * from pairs"]
 
@@ -345,6 +347,61 @@ def fixedPairs: List Case :=
       (all.leftJoin all down
         |> .groupBy (Sql.ofLeft Sql.Example.a) (Sql.ifAny Sql.Example.a).counted
         |> .ordered Sql.byKey.ascending)
+  ]
+
+-- Names the library makes from a row's fields, past the 63 bytes that
+-- PostgreSQL keeps of one (SW-8506).
+
+--| A row whose own column's name fits in 63 bytes, being 59 long, and
+--| doesn't with `left.` before it.
+@[sql]
+type Wide = {
+  id: Nat,
+  parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf: Nat
+}
+
+def Wides.table: Sql.Table (List Wide) Wide := {
+  name = "wide",
+  shape = Sql.Columns.shape,
+  whole = Sql.Columns.whole,
+  key = Sql.unique .id,
+  rows = rows => rows,
+  put = state new => new,
+  stored = state new => byComputing
+}
+
+def wide: List Wide := [(1, 7), (2, 5), (3, 7)].map ((id, count) =>
+  { id, parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf = count })
+
+def longNames: List Case :=
+  let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) Sql.Example.longTotals
+  let sorted :=
+    groups.ordered (Sql.descending .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued)
+      |> .thenBy (Sql.descending .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedAll)
+      |> .thenBy Sql.byKey.ascending
+  let same: Sql.On Wide Wide := { left = Sql.field .id, right = Sql.field .id }
+  let joined := Wides.table.all.join Wides.table.all same
+  let count := Sql.the .left.parcelsCarriedByTheCouriersOfThisDepotInTheYearCountedAllOf
+  let a := Sql.the Sql.Example.a
+  [
+    ofOrdered "long names: two totals alike in 63 bytes" pairs sorted,
+    ofOrdered "long names: one of them chosen" pairs
+      (sorted.select
+        (Sql.Choice.of ((valued: Nat) => valued)
+          |> .with (Sql.the .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued))),
+    ofGroups "long names: bounded by one of them" pairs
+      (groups.having .total.parcelsThatWereCarriedByTheCouriersOfThisDepotInTheYearCountedValued (Sql.atLeast 1)),
+    ofOrdered "long names: seventeen keys" pairs
+      (Sql.Example.table.all.groupByAll
+        (a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, Sql.the Sql.Example.b, a)
+        Sql.count
+        |> .ordered
+            Sql.byKey.second.second.second.second.second.second.second.second.second.second.second.second.second.second.second.first.descending
+        |> .thenBy
+            Sql.byKey.second.second.second.second.second.second.second.second.second.second.second.second.second.second.second.second.descending),
+    ofRows "long names: a field of a join's side" wide
+      (joined.select (Sql.Choice.of ((count: Nat) => count) |> .with count)),
+    ofGroups "long names: a field of a join's side as a key" wide (joined.groupBy count Sql.count)
   ]
 
 -- Generated models, queries and writes
@@ -1963,6 +2020,7 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
   let fixed :=
     start.plainly pairsTables
       |> .readAll fixedPairs
+      |> .readAll longNames
       |> .plainly tables
       |> .fill big
       |> .holds "storing the fixed model" big

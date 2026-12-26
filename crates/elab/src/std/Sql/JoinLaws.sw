@@ -740,9 +740,9 @@ theorem Sql.On.foundNotAbsent ∀ (on: Sql.On a b) (fields: List (Sql.Field b)) 
 --| each of several totals.
 theorem Sql.From.groupReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
     (key: Sql.Expr row k) (total: Sql.Total row t) (r: row) (called: Text → Text) (x: t):
-    (from.groupBy key total).read [key.column.field.cell r, ..total.cells called x]
+    (from.groupBy key total).read [key.inAnswer.field.cell r, ..total.cells called x]
       = Ok { key = key.column.get r, total = x } :=
-  rewrite key.column.readWritten from.name r (total.cells called x), total.readBack from.name from.naming called x
+  rewrite key.inAnswer.readWritten from.name r (total.cells called x), total.readBack from.name from.naming called x
 
 --| A group's row is read back from groups in order too, where its key is
 --| called `key` and a total of one value `total`.
@@ -751,7 +751,7 @@ theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto storedKey: Sql.S
     (order: Sql.Order (Sql.Group k t)) (r: row) (x: t):
     let total := Sql.Total.one said of
     ((from.groupBy key total).ordered order).read [
-      { key.column.field.cell r | name = "key" },
+      { key.inAnswer.field.cell r | name = "key" },
       ..total.cells (_ => "total") x
     ]
       = Ok { key = key.column.get r, total = x } :=
@@ -772,7 +772,7 @@ theorem Sql.From.allGroupReadBack ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.
     [auto rest: Sql.GroupKey g row k] (from: Sql.From db row) (first: Sql.Expr row a) (others: g)
     (total: Sql.Total row t) (r: row) (called: Text → Text) (x: t):
     (from.groupByAll (first, others) total).read
-      ([first.column.field.cell r, ..(rest.keys others).shape.fields.map (.cell r)] ++ total.cells called x)
+      ([first.inAnswer.field.cell r, ..(rest.keys others).shape.fields.map (.cell r)] ++ total.cells called x)
       = Ok { key = (first.column.get r, (rest.keys others).shape.again r), total = x } :=
   let law := ((rest.keys others).after first).shape.law from.name r (total.cells called x)
   rewrite law, total.readBack from.name from.naming called x

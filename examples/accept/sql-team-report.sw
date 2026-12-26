@@ -82,13 +82,7 @@ theorem latestIsLast ∀ (book: Book) (shown other: Contact)
     shown ∈ book.contacts ∧ other.changed.sinceEpoch ≤ shown.changed.sinceEpoch :=
   let (there, before) :=
     Contacts.table.all.firstOfEachSound (Sql.the .team) [Sql.descending .changed, Sql.descending .id] book shown found
-  (
-    there,
-    Sql.descendingFirst shown other .changed
-      [Sql.descending .id] .sinceEpoch
-      (_ => byComputing)
-      (before other inBook sameTeam)
-  )
+  (there, Sql.descendingFirst shown other .changed .sinceEpoch (_ => byComputing) (before other inBook sameTeam))
 
 def day (n: Int): Instant := Instant.ofMicros (n * 86400000000)
 

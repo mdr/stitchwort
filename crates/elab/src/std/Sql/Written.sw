@@ -105,6 +105,22 @@ def Sql.Written.tokens (text: Text): List Sql.Written.Token :=
 --| arithmetic sign) is a fault.
 def Sql.Written.marks: List Text := ["(", ")", ",", ".", "*", "=", "<", ">", "<=", ">=", "<>", "!="]
 
+--| A word that PostgreSQL would take for another of the statement's
+--| ([`Sql.cutAlike`]), as a fault. A long name given by `with` could
+--| otherwise be read where a table of the schema is meant.
+def Sql.Written.cut (tokens: List Sql.Written.Token): Option Sql.Written.Fault :=
+  let words := tokens.filterMap (match some | Word _ text => text)
+  let (long, other) <- Sql.cutAlike words
+  tokens.findMap (match
+    | Word at text =>
+      if text == long then
+        Some {
+          at,
+          problem = "PostgreSQL cuts a name at 63 bytes, so ${long} and ${other} are one: write a shorter name"
+        }
+      else None
+    | _ => None)
+
 --| The first character that isn't read, as a fault.
 def Sql.Written.strange (tokens: List Sql.Written.Token): Option Sql.Written.Fault :=
   tokens.findMap (match
@@ -496,7 +512,7 @@ def Sql.Written.named: (fuel: Nat)
 def Sql.Written.read (text: Text): Result Sql.Written.Statement Sql.Written.Fault :=
   let tokens := Sql.Written.tokens text
   let fuel := tokens.length
-  match Sql.Written.strange tokens with
+  match (Sql.Written.strange tokens).orElse (Sql.Written.cut tokens) with
     | Some fault => Err fault
     | None =>
       let (named, afterNamed) <- match tokens with
@@ -1055,6 +1071,15 @@ test "Sql.Written: what a statement gives and takes is checked" :=
     "select a, b from pairs where a = $1 union select a, label from labels"].map
     (text => (Sql.Written.exampleFault text).isSome)
     == [True, True, True, True, True, True, True]
+
+test "Sql.Written: two names that PostgreSQL would take for one are refused, and one long name isn't" :=
+  let long := "low".repeat 21
+  Sql.Written.exampleFault "with ${long}x as (select a, b from pairs where a = $1) select a, b from ${long}x" == None
+    ∧ (Sql.Written.exampleFault
+      "with ${long} as (select a, b from pairs where a = $1), ${long}x as (select a, b from pairs) select a, b from ${long}").map
+      (.startsWith
+        "PostgreSQL cuts a name at 63 bytes, so ${long}x and ${long} are one: write a shorter name: at character 111")
+      == Some True
 
 test "Sql.Written: what isn't read is refused, never passed on" :=
   ["select * from pairs where a = $1", "select a, b from pairs where a = 1",

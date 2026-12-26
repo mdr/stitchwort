@@ -90,13 +90,6 @@ pub(crate) fn section(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Opt
     let Some(steps) = steps(body) else {
         return Err(not_a_read(expr, span));
     };
-    // Which record isn't known yet: the section waits for it, as one
-    // checked against a function from an unknown type does.
-    if let Some(term) = crate::dot::queue_section_with(cx, expr, &record, expected, |_, _| {
-        record_unknown(&steps, span)
-    })? {
-        return Ok(Some(term));
-    }
     let build = Build {
         span,
         param: &params[0],
@@ -111,6 +104,15 @@ pub(crate) fn section(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Opt
     let mut of = record;
     let mut found = None;
     for (i, name) in steps.iter().enumerate() {
+        // Which record this step reads isn't known yet: the whole section
+        // waits for it, as one checked against a function from an unknown
+        // type does. `.total.jobs` waits so when the type of `total` is
+        // the parameter of a record still being inferred.
+        if let Some(term) = crate::dot::queue_section_with(cx, expr, &of, expected, |_, _| {
+            record_unknown(&steps, i, span)
+        })? {
+            return Ok(Some(term));
+        }
         found = Some(find(cx, &of, name)?);
         let to = if i + 1 == steps.len() {
             holds.clone()
@@ -170,10 +172,31 @@ pub(crate) fn stamp(cx: &Ctx, expected: &Value) -> Result<Term> {
     )
 }
 
-/// A field section whose record nothing ever says.
-fn record_unknown(steps: &[&Name], span: Span) -> Diagnostic {
-    let written: Vec<&str> = steps.iter().map(|n| n.text.as_str()).collect();
-    let written = written.join(".");
+/// A field section of `steps` where nothing ever says which record the step
+/// at `unknown` reads: the section's own, or for a later step the record
+/// that the field before it holds.
+fn record_unknown(steps: &[&Name], unknown: usize, span: Span) -> Diagnostic {
+    let join = |steps: &[&Name]| {
+        let written: Vec<&str> = steps.iter().map(|n| n.text.as_str()).collect();
+        written.join(".")
+    };
+    if unknown > 0 {
+        let (before, step) = (join(&steps[..unknown]), &steps[unknown].text);
+        return Diagnostic::error(
+            "E-CANNOT-INFER",
+            format!("can't tell which record `.{step}` is a field of"),
+        )
+        .with_label(
+            steps[unknown].span,
+            format!("the type of the field `{before}` isn't known here"),
+        )
+        .with_kind(Kind::CannotInfer)
+        .with_note(format!(
+            "say what `{before}` holds where it is made: give that value a name and a type, or \
+             annotate the record written for it, as in `({{ grams }}: Weight)`"
+        ));
+    }
+    let written = join(steps);
     Diagnostic::error(
         "E-CANNOT-INFER",
         format!("can't tell which record `.{written}` is a field of"),
