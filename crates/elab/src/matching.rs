@@ -3002,10 +3002,12 @@ fn normal_for_longer(
     if steps <= crate::check::READ_STEPS {
         return Ok(None);
     }
+    let allowed = steps;
     let read = g.machine.budget.limited(&mut steps, || -> Result<_> {
         let value = cx.eval(&s.term)?;
         Ok(quote_at_most(&g, cx.level(), &value, cap)?)
     });
+    as_written::report_late("computed for longer", allowed, steps, exprs);
     match read {
         Ok(read) => Ok(read.flatten()),
         Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),

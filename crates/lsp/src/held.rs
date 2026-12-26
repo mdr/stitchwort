@@ -103,6 +103,7 @@ fn show(held: Held<'_>) {
                 declaration,
                 sources,
                 error,
+                ..
             } => step.found(declaration, sources, error),
             Held::Accepted { declaration, .. } => step.accepted(declaration),
         }

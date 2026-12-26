@@ -1640,7 +1640,7 @@ fn attempt_failed(
         // A case too large to split, or cases too costly to search, would
         // be as large and as costly on the second try.
         out_of_cases.set(!run.over_size.get() && !run.over_steps.get());
-        return Err(budget_error(cx, run));
+        return Err(budget_error(cx, run, expected));
     }
     // The first try's, which follows the goal as it is written. While `t` is
     // elaborated with its goal not all known, what is left open says nothing.
@@ -1751,7 +1751,39 @@ fn steps_note(cx: &Ctx, run: &Run) -> String {
     }
 }
 
-fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
+/// Whether `goal` mentions an ability row that nothing has solved yet: an
+/// unknown for a row, for a row's operations, or for how one row's are found
+/// among another's (a `SigMap`, an implicit argument of `Effect.passes`).
+/// Asked once a try has failed, so on the side: its steps aren't the
+/// proof's.
+fn unknown_row(cx: &Ctx, goal: &Value) -> bool {
+    let g = cx.g();
+    let registry = g.env.registry();
+    let of = |ty: &Value, which| matches!(force(&g, ty.clone()), Ok(Value::Data(d, _)) if registry.is_data(which, d));
+    let unknown = |m: usize| {
+        m != stitchwort_core::value::ELIDED
+            && g.meta_solution(m).is_none()
+            && !cx.metas().meta_frozen(m)
+    };
+    let look = || -> Result<bool> {
+        let goal = cx.quote_folded(goal)?;
+        let goal = cx.e.zonk_keeping(&goal, cx.level(), &|_| true)?;
+        Ok(goal.subterms().any(|(t, _)| match t.spine() {
+            (Term::Meta(m), _) if unknown(*m) => (cx.metas().meta_type(*m))
+                .is_some_and(|(ty, _)| of(&ty, Builtin::Row) || of(&ty, Builtin::SigMap)),
+            (Term::Data(d, args), _) if registry.is_data(Builtin::Comp, *d) => (args.first())
+                .is_some_and(|ops| matches!(ops.spine().0, Term::Meta(m) if unknown(*m))),
+            _ => false,
+        }))
+    };
+    g.machine
+        .budget
+        .aside(crate::assume::side_limits(), look)
+        .unwrap_or(false)
+}
+
+/// The error of a `cases` on `goal` that went over its budget.
+fn budget_error(cx: &Ctx, run: &Run, goal: &Value) -> Diagnostic {
     let atoms = run.atoms.borrow();
     let message = if run.over_steps.get() {
         format!(
@@ -1797,6 +1829,16 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
         if left.why.is_some() {
             return d;
         }
+    }
+    // Any row could stand there, so `cases` goes on splitting on what its
+    // operations are: where the steps went is no help.
+    if run.over_steps.get() && unknown_row(cx, goal) {
+        return d.with_note(
+            "the goal has an ability row that isn't known yet here, so `cases` splits on the \
+             operations of every row it could be. State what this `cases` proves as a theorem \
+             of its own, with the row written in its statement (`service: () → {Fail} a`), \
+             prove that by `cases`, and use the theorem here",
+        );
     }
     if run.over_steps.get() {
         d = d.with_note(steps_note(cx, run));
@@ -2067,7 +2109,7 @@ fn through_seal(
         },
         span: run.span,
     };
-    crate::trace::case_goes_past(|| cx.show(call));
+    crate::trace::case_goes_past(&cx.g(), || cx.show(call));
     run.past_seals.set(run.past_seals.get() + 1);
     run.reached.set(false);
     let result = crate::rewrite::rewrite_goal_once_only(cx, &rewrite, goal);
@@ -2076,7 +2118,10 @@ fn through_seal(
     cx.reset(mark);
     match result {
         // The rewrite leaves a goal too large to read to a later try.
-        Err(e) if crate::undo::recoverable(cx, &e) => Err(too_large_here(cx, run)),
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
+            Err(too_large_here(cx, run))
+        }
         Ok(term) => Ok(Some(
             wraps
                 .into_iter()
@@ -2084,8 +2129,9 @@ fn through_seal(
                 .fold(term, |term, wrap| wrap.around(term)),
         )),
         Err(e) if crate::undo::fatal(&e) || run.reached.get() => Err(e),
-        Err(_) => {
+        Err(e) => {
             snapshot.restore(cx);
+            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
             Ok(None)
         }
     }
