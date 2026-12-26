@@ -88193,7 +88193,7 @@
     {
       "id": 8590,
       "title": "A definition's use analysis may be kept as done though the budget ran out part way (consume_group, crates/elab/src/consume.rs:741): could a later declaration then get too low an f.time, and prove a false bound?",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88201,7 +88201,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
