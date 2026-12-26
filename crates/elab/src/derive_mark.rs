@@ -620,13 +620,12 @@ impl Elaborator {
         }
         if !holds_type(&mut cx, &value, &codec_of)? {
             let (own, held) = (cx.show(&codec_of), cx.show(&value));
-            let inside = new_type_over(&mut cx, &value, &[codec_of])?;
-            let note = inside.map(|(ty, base)| {
-                on_new_type(
+            let inside = new_type_over(&mut cx, interface, &value, &[codec_of])?;
+            let note = inside.map(|inside| {
+                new_type_note(
                     marked.mark,
                     &format!("{} {}", a.name.text, name.text),
-                    &ty,
-                    &base,
+                    &inside,
                 )
             });
             return Ok(Err(Box::new(
@@ -696,7 +695,7 @@ impl Elaborator {
         {
             return Ok(Err(Box::new(no_number(
                 &mut cx,
-                mark,
+                (mark, interface),
                 &chosen.name,
                 &field.asked(value),
                 field
@@ -715,8 +714,8 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            let note = new_type_over(&mut cx, &value, &wanted)?
-                .map(|(ty, base)| on_new_type(mark, &a.name.text, &ty, &base));
+            let note = new_type_over(&mut cx, interface, &value, &wanted)?
+                .map(|inside| new_type_note(mark, &a.name.text, &inside));
             return Ok(Err(Box::new(
                 Diagnostic::error(
                     "E-MARK-FIELD",
@@ -863,12 +862,28 @@ fn holds_type(cx: &mut Ctx, ty: &Value, wanted: &Value) -> Result<bool> {
     Ok(false)
 }
 
+/// A `new` type that a field holds, over a type that an attribute applies to.
+struct NewType {
+    /// Its name.
+    ty: String,
+    /// The type it is declared over.
+    base: String,
+    /// Whether it has an instance of the mark's interface written by hand,
+    /// which a mark on the type would be a second one beside.
+    by_hand: bool,
+}
+
 /// The first `new` type of the program's in `ty`, itself or among its
-/// arguments but a map's keys, whose value is or holds one of `wanted`: its
-/// name and the type it is declared over.
+/// arguments but a map's keys, whose value is or holds one of `wanted`.
+/// `interface` is the mark's.
 ///
 /// Depth: one frame for each type around it, as written.
-fn new_type_over(cx: &mut Ctx, ty: &Value, wanted: &[Value]) -> Result<Option<(String, String)>> {
+fn new_type_over(
+    cx: &mut Ctx,
+    interface: DataId,
+    ty: &Value,
+    wanted: &[Value],
+) -> Result<Option<NewType>> {
     let Value::Data(head, args) = force(&cx.g(), ty.clone())? else {
         return Ok(None);
     };
@@ -878,27 +893,40 @@ fn new_type_over(cx: &mut Ctx, ty: &Value, wanted: &[Value]) -> Result<Option<(S
     {
         for wanted in wanted {
             if holds_type(cx, &base, wanted)? {
-                return Ok(Some((cx.show(ty), cx.show(&base))));
+                return Ok(Some(NewType {
+                    ty: cx.show(ty),
+                    base: cx.show(&base),
+                    by_hand: cx.e.has_instance_by_hand(head, interface),
+                }));
             }
         }
     }
     let keys = usize::from(key == "Std.Map");
     for arg in args.iter().skip(keys) {
-        if let Some(found) = new_type_over(cx, arg, wanted)? {
+        if let Some(found) = new_type_over(cx, interface, arg, wanted)? {
             return Ok(Some(found));
         }
     }
     Ok(None)
 }
 
-/// Where an attribute that says how a value is written belongs, for a field
-/// that holds the `new` type `ty` over `base`: on that type.
-fn on_new_type(mark: &Mark, attribute: &str, ty: &str, base: &str) -> String {
-    format!(
-        "`{ty}` is a `new` type, which has one form wherever it is held, so it says itself how \
-         its value is written and read: `@[{}, {attribute}] type {ty} = new {base}`",
-        mark.name
-    )
+/// Where what `attribute` says belongs, for a field that holds the `new` type
+/// `inside`: on that type, or in the instance written for it.
+fn new_type_note(mark: &Mark, attribute: &str, inside: &NewType) -> String {
+    let NewType { ty, base, by_hand } = inside;
+    if *by_hand {
+        format!(
+            "`{ty}` is a `new` type, which has one form wherever it is held: the one that its \
+             instance of `{}` gives, so change it there",
+            mark.interface_shown()
+        )
+    } else {
+        format!(
+            "`{ty}` is a `new` type, which has one form wherever it is held, so it says itself \
+             how its value is written and read: `@[{}, {attribute}] type {ty} = new {base}`",
+            mark.name
+        )
+    }
 }
 
 /// The error for the attribute `chosen` on `field`, whose type has no number
@@ -906,7 +934,7 @@ fn on_new_type(mark: &Mark, attribute: &str, ty: &str, base: &str) -> String {
 /// has [`Mark::either`] too.
 fn no_number(
     cx: &mut Ctx,
-    mark: &Mark,
+    (mark, interface): (&Mark, DataId),
     chosen: &ast::Name,
     field: &AskedField,
     either: bool,
@@ -920,8 +948,8 @@ fn no_number(
     } else {
         chosen.text.clone()
     };
-    let note = new_type_over(cx, &field.value, &numbers)?
-        .map(|(ty, base)| on_new_type(mark, &attribute, &ty, &base));
+    let note = new_type_over(cx, interface, &field.value, &numbers)?
+        .map(|inside| new_type_note(mark, &attribute, &inside));
     Ok(mark_no_number(
         mark,
         chosen,
@@ -1068,7 +1096,13 @@ impl Elaborator {
             // leaves the attribute nothing to say.
             let goal = Value::Data(interface, vec![field.value.clone()].into());
             if interfaces::findable(&mut cx, &goal)?.is_none() {
-                errors.push(no_number(&mut cx, mark, chosen, &field, false)?);
+                errors.push(no_number(
+                    &mut cx,
+                    (mark, interface),
+                    chosen,
+                    &field,
+                    false,
+                )?);
             } else {
                 written.push(field);
             }

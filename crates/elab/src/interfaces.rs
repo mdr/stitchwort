@@ -3547,6 +3547,25 @@ impl Elaborator {
             .is_some_and(|(i, _)| self.item_declares_instance(*i, interface))
     }
 
+    /// [`Self::has_written_instance`], and it isn't one a mark on the type
+    /// gives.
+    pub(crate) fn has_instance_by_hand(&self, d: DataId, interface: DataId) -> bool {
+        let by_mark = |name: &str| crate::marks::Mark::of_instance(name).is_some();
+        if let Some(info) = self.tables.instances.get(&(interface, d)) {
+            return !by_mark(&info.name);
+        }
+        let key = self.data_key(d);
+        let module = &self.unit.module;
+        self.has_written_instance(d, interface)
+            && module.items.iter().any(|i| {
+                i.instance
+                    && i.interface == Some(Global::Data(interface))
+                    && matches!(i.head, Some(Global::Unchecked(item))
+                        if module.item_keys.get(&item).is_some_and(|k| **k == *key))
+                    && !by_mark(&i.name)
+            })
+    }
+
     /// Whether the module declares an instance of `interface` for the data
     /// type that `item` declares.
     pub(crate) fn item_declares_instance(&self, item: usize, interface: DataId) -> bool {
