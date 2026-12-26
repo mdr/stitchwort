@@ -32,7 +32,7 @@ For JSON there are two camps: readers written by hand as small functions (Elm, G
 **What suits Stitchwort.** We already chose 3 on top of 1, with 2 as an open question, and the survey says that was right: it is Unison's shape, with sttp's typed answer and tapir's shared description added. Our `@[json]` is in the second JSON camp but gives errors as good as the first's (`data[0].amount: expected a whole number in quotes, found 1250`, run today), and it is the only one surveyed where "what is written is read back" is a theorem, not a test. So: keep the design, and change four things for APIs that aren't ours:
 
 - a refusal must carry the other side's body, to be read as *their* error type, not only our own `code`;
-- a token on every call is a handler in front of the client (it works today, below), so no call can forget it;
+- a token on every call is a handler in front of the client (it works today, below), so no call can forget it (a token that isn't a legal header value must fail, which the sample doesn't do yet: §3);
 - https stops being a side lane: without it not one public API can be called;
 - `@[json]` needs three additions for outside JSON, the first of which blocks almost every real API: a type such as `Paid | Open` is written `{"tag":"paid"}`, and `"paid"` isn't read.
 
@@ -232,7 +232,7 @@ Read after the survey: the page, the full design, the probe (SW-7855), chapters 
 **Keep.**
 
 - *The ability with one operation*, `Http.Client.send`. It is Unison's `tryRequest` to the letter, reached independently, and sttp's "nothing is sent until a backend is given".
-- *The domain ability in front.* No other language surveyed can state "this handler asks about zones and does nothing else on the network"; ours does it in a type.
+- *The domain ability in front.* A type that says "this handler asks about zones and does nothing else on the network" is something of ours and of Unison's; I found it in none of the others.
 - *A sum for what went wrong*, which a `match` must cover. Elm's five cases are the nearest; sttp and servant leave connection failures out of the type. Ours also separates "not sent" from "sent, no answer", which only sttp's documentation, not its types, does.
 - *A time limit that can't be left out.*
 - *The fake is the other side's routes, in memory.* http4s's `Client.fromHttpApp` is the same trick and is how its users test.
@@ -243,7 +243,7 @@ Read after the survey: the page, the full design, the probe (SW-7855), chapters 
 1. *A refusal keeps the body.* `Refused (status) (code: Option Text)` reads the refusal as *our* `ApiError`. Somebody else's 422 has their shape, and task 2 needs it as a type. Make it `Refused (response: Http.Response)`, with `response.json Invalid` to read it (in [tasks.sw](typed-http-client/tasks.sw), `openIssue`), and keep a helper for our own `code`. With `Endpoint`, the refusal's type goes in the endpoint, as tapir's `E` and zio-http's `outError` do.
 2. *`Misread` says which call.* The JSON reader already says the field and what was there; the call should add the address, as `/repos/wort?fields=brief: owner: expected an object, found "ada"` (run today). Worth adding: the status, and the first 200 or so characters of the body, since "found `<`" usually means a proxy's HTML page.
 3. *An origin may have a path in front* (`https://api.example.com/v2`): `Http.Origin` is "No path" today.
-4. *A token is a handler*, not a header written at each call or a "header hole, later". `Client.signedIn` takes over `send`, adds the header and sends on; on a 401 it asks for a new token and sends once more. 12 lines, runs today, and a call inside it cannot go out unsigned. This is sttp's backend wrapper and http4s's middleware, and needed nothing new in the language.
+4. *A token is a handler*, not a header written at each call or a "header hole, later". `Client.signedIn` takes over `send`, adds the header and sends on; on a 401 it asks for a new token and sends once more. 12 lines, runs today, and no call inside it can forget the token. The sample has a hole that std's mustn't have: where the token isn't a legal header value (a stray line break from an environment variable), `signed` sends the request without it. That must be a failure, and a token must go only to the origin it was given for. This is sttp's backend wrapper and http4s's middleware, and needed nothing new in the language.
 5. *Paging is a library function*: follow the cursor or the `link` header, at most so many pages. It needs a reader for `link` headers.
 6. *https moves to the front* (below).
 
@@ -356,6 +356,8 @@ Stages 1 and 2 give Matt's question its answer in under two hours with no decisi
 - Ours: a decimal type with a codec (a grep only). Whether a theorem about "every `send` under a handler" goes through as easily as `any-answer.sw` suggests: not tried.
 
 ## 8. Questions for Matt
+
+*Orchestrator's note, 26 December:* on the decisions page, Q2 is D4241, and the two new marks of §4 (a case for unknown tags; a number quoted or not) are D4242, since a new mark is Matt's to decide. Q1 is sequencing and settled as recommended, an outside API first; Q3 waits until one real API has been called by hand. D4228 and D4229 are still open and now say what this survey adds. §3's "one reader, lenient about extra keys" is about JSON a program reads from elsewhere; whether a service refuses unknown fields in *requests* is D4236, also open.
 
 **Q1. Which comes first: an outside API, or our own services?**
 *Problem:* the December plan's first stage is plain `http://` between two of our own services, with https as a side lane. An outside API needs https before anything, and JSON fixes our own services never needed.
