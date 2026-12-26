@@ -1100,6 +1100,121 @@ fn a_stop_during_a_connect_that_hangs_in_a_built_executable() {
     connecting_at_a_stop("build", &|mode: &str| built(&dir, mode));
 }
 
+/// The bytes of `caller`'s request before its body.
+fn head_of(caller: &mut TcpStream) -> String {
+    let mut head = Vec::new();
+    let mut byte = [0];
+    while !head.ends_with(b"\r\n\r\n") {
+        caller.read_exact(&mut byte).expect("the request's head");
+        head.push(byte[0]);
+    }
+    String::from_utf8(head).expect("the request's head as text")
+}
+
+/// What `net/early.sw` says of a server that does `serve` with its call: a
+/// request of 16 MiB, whose head has been read.
+fn posting(how: &str, start: Start, serve: impl FnOnce(TcpStream) + Send + 'static) -> String {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+    let port = listener.local_addr().expect("its address").port();
+    let mut command = start("early");
+    command.arg(port.to_string());
+    let child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start the program");
+    listener.set_nonblocking(true).expect("not to wait");
+    let since = std::time::Instant::now();
+    let mut caller = loop {
+        match listener.accept() {
+            Ok((caller, _)) => break caller,
+            Err(_) if since.elapsed() < PATIENCE => std::thread::sleep(Duration::from_millis(20)),
+            Err(error) => panic!("{how}: nobody called: {error}"),
+        }
+    };
+    caller.set_nonblocking(false).expect("to wait");
+    caller
+        .set_read_timeout(Some(PATIENCE))
+        .expect("a read limit");
+    let head = head_of(&mut caller);
+    assert!(
+        head.contains("content-length: 16777216\r\n"),
+        "{how}: {head}"
+    );
+    let server = std::thread::spawn(move || serve(caller));
+    let ran = child.wait_with_output().expect("the program's end");
+    server.join().expect("the server");
+    assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
+    text(&ran.stdout).to_string()
+}
+
+/// Servers that answer before they have the whole request (RFC 9112 §9.5),
+/// and one that is only slow.
+fn answered_early(how: &str, start: Start) {
+    const REFUSED: &[u8] = b"HTTP/1.1 413 Too Large\r\ncontent-length: 2\r\n\r\nno";
+    const TAKEN: &[u8] = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi";
+    let body = 16 << 20;
+
+    // It reads no more and leaves the connection open, until the client,
+    // which has its answer, closes it.
+    let said = posting(how, start, |mut caller| {
+        caller.write_all(REFUSED).expect("write");
+        std::thread::sleep(Duration::from_secs(3));
+        let _ = to_the_end(&mut caller);
+    });
+    assert_eq!(said, "413 no\nin time\n", "{how}: left open");
+
+    // It closes at once: a reset, since the body is unread.
+    let said = posting(how, start, |mut caller| {
+        caller.write_all(REFUSED).expect("write");
+        std::thread::sleep(Duration::from_millis(300));
+    });
+    assert_eq!(said, "413 no\nin time\n", "{how}: closed");
+
+    // It is slow, and says nothing until it has the whole body.
+    let said = posting(how, start, move |mut caller| {
+        let mut left = body;
+        let mut buffer = vec![0; 1 << 20];
+        while left > 0 {
+            std::thread::sleep(Duration::from_millis(20));
+            left -= caller.read(&mut buffer).expect("the body");
+        }
+        caller.write_all(TAKEN).expect("write");
+    });
+    assert_eq!(said, "200 hi\nin time\n", "{how}: slow");
+
+    // It says yes from the head and then reads: it gets the whole body.
+    let said = posting(how, start, move |mut caller| {
+        caller.write_all(TAKEN).expect("write");
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(to_the_end(&mut caller).len(), body, "the whole body");
+    });
+    assert_eq!(said, "200 hi\nin time\n", "{how}: read on");
+}
+
+fn early_sources(name: &str) -> std::path::PathBuf {
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), include_str!("net/early.sw")).expect("write the source");
+    dir
+}
+
+#[test]
+fn an_answer_before_the_whole_request_on_the_machine() {
+    let dir = early_sources("net-early");
+    answered_early("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn an_answer_before_the_whole_request_in_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = early_sources("net-early-build");
+    build(&dir, &[]);
+    answered_early("build", &|mode: &str| built(&dir, mode));
+}
+
 #[cfg(feature = "native")]
 #[test]
 fn sockets_in_optimized_native_code() {

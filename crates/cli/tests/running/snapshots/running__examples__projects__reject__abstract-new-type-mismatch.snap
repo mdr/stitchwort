@@ -1,0 +1,65 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ abstract-new-type-mismatch/src/shop.sw:7:35 ]
+   │
+ 7 │ def shown (label: Label): Text := label
+   │                                   ──┬──  
+   │                                     ╰──── expected `Text`, but this has type `Label`
+   │ 
+   │ Note: a `Label` isn't a `Text`: take its value, `label.text`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ abstract-new-type-mismatch/src/shop.sw:9:33 ]
+   │
+ 9 │ def made (text: Text): Label := text
+   │                                 ──┬─  
+   │                                   ╰─── expected `Label`, but this has type `Text`
+   │ 
+   │ Note: a `Text` isn't a `Label`: wrap it, `Label.of text`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:11:23 ]
+    │
+ 11 │ def written: Label := "tea"
+    │                       ──┬──  
+    │                         ╰──── expected `Label`, but this has type `Text`
+    │ 
+    │ Note: a literal isn't a `Label` on its own: write `Label.of "tea"`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:13:40 ]
+    │
+ 13 │ def password (secret: Secret): Text := secret
+    │                                        ───┬──  
+    │                                           ╰──── expected `Text`, but this has type `Secret`
+    │ 
+    │ Note: a `Secret` isn't a `Text`: take its value, `secret.reveal`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:15:34 ]
+    │
+ 15 │ def kept (text: Text): Secret := text
+    │                                  ──┬─  
+    │                                    ╰─── expected `Secret`, but this has type `Text`
+    │ 
+    │ Note: a `Text` isn't a `Secret`: wrap it, `Secret.of text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:17:43 ]
+    │
+ 17 │ def items (boxed: Boxed Nat): List Nat := boxed
+    │                                           ──┬──  
+    │                                             ╰──── expected `List Nat`, but this has type `Boxed Nat`
+    │ 
+    │ Note: a `Boxed Nat` isn't a `List Nat`: take its value, `boxed.items`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ abstract-new-type-mismatch/src/shop.sw:19:43 ]
+    │
+ 19 │ def boxed (items: List Nat): Boxed Nat := items
+    │                                           ──┬──  
+    │                                             ╰──── expected `Boxed Nat`, but this has type `List Nat`
+────╯

@@ -45,16 +45,22 @@ import Net.Received (Arrived, Closed, TimedOut)
 --| a limit (32 KiB of headers on 100 lines, and the call's `mostBody`).
 --|
 --| **An answer before the whole request.** A server may refuse a long body
---| from the headers alone, with a 413 say, and read no more. When the request
---| can't be sent to its end, whatever has arrived by then is read, and if it
---| is a whole answer it is the answer. A server that leaves the connection
---| open is found out only at the time limit, since [`Net`] sends without
---| looking at what arrives.
+--| from the headers alone, with a 413 say, and read no more. So what arrives
+--| is read while the request is still being sent. From an answer's headers on,
+--| if its status is 300 or over, no more of the request is sent: the server
+--| has decided without the rest. With any other answer the sending goes on to
+--| its end, or to the time limit, since the server may be acting on what it
+--| still reads; the answer then stands, whatever became of the rest. When the
+--| request can't be sent to its end, whatever has arrived by then is read,
+--| and if it is a whole answer it is the answer. The connection is closed
+--| after every answer, so none is used again with part of a request on it.
 --|
 --| **Not over `https` yet.** A call to an `https` origin is a `BadCall`; it
 --| is never sent unprotected instead. Over `http` anybody on the way can read
 --| the request and the answer, and change them.
--- docs/proposals/http-client.md §2, §5, §6.
+-- docs/proposals/http-client.md §2, §5, §6. Watching for an answer while
+-- sending is RFC 9112 §9.5; going on after one that doesn't refuse is RFC 9110
+-- §7.5; the line at 300 is curl's (`http_on_response` in its lib/http.c).
 
 --| What stops the call from being written as a request, or `None`. Of these a
 --| typed call ([`Http.Client.call`]) can have an `https` origin, and a
@@ -149,6 +155,42 @@ def Http.Client.arrived (socket: Socket) (reader: Http.ResponseReader):
           | Ok Closed => reader.closed.toOption.map Ok
           | _ => None
 
+--| Whether what `reader` has read makes the rest of the request pointless:
+--| the headers of an answer that isn't a success, or what is no answer.
+def Http.Client.decided (reader: Http.ResponseReader): Bool := match reader.status with
+  | Some status => 300 ≤ status.code
+  | None => reader.finished.isSome
+
+--| Sends `request`, what is left of the call's bytes, and receives the
+--| answer, reading what arrives meanwhile (the notes above say when that
+--| ends the sending). `fuel` is as for [`Http.Client.receive`].
+@[tailrec]
+def Http.Client.sendAndReceive (socket: Socket) (within: Duration) (deadline: Nat)
+    (request: Bytes) (reader: Http.ResponseReader):
+    (fuel: Nat) → {Net, Clock} Result Http.Response Http.Unanswered
+  | 0 => Err (Unreadable "the answer had no end" reader.seen)
+  | Succ fuel =>
+    let left := Duration.ofMicros (deadline - (Clock.elapsed ()).toMicros)
+    match reader.finished with
+      | Some read =>
+        -- A success before the end: the server may still want the rest.
+        let _ := Net.send (socket, [request], left)
+        Http.Client.readBy reader read
+      | None =>
+        match Net.sendWatching (socket, [request], left) with
+          | Err error => (Http.Client.arrived socket reader fuel).getOr (Err (NoAnswer (Http.Client.why error)))
+          | Ok Net.Sent.Whole => Http.Client.receive socket within deadline reader fuel
+          | Ok (Net.Sent.Part taken) =>
+            let rest := request.drop taken
+            match Net.receive (socket, Duration.ofMicros 0) with
+              | Ok (Arrived bytes) =>
+                let read := reader.feed bytes
+                if Http.Client.decided read then Http.Client.receive socket within deadline read fuel
+                else Http.Client.sendAndReceive socket within deadline rest read fuel
+              | Ok Closed => reader.closed.mapError NoAnswer
+              | Ok TimedOut => Http.Client.sendAndReceive socket within deadline rest reader fuel
+              | Err error => Err (NoAnswer (Http.Client.why error))
+
 --| Sends the call on a connection of its own, and receives the answer.
 def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Http.Unanswered := match call.fault with
   | Some why => Err (BadCall why)
@@ -166,9 +208,7 @@ def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Ht
             let limits := { Http.Limits.default | body = call.mostBody }
             let reader := Http.ResponseReader.start call.request.method (limits := limits)
             let fuel := Http.ResponseReader.most limits
-            match Net.send (socket, [call.toBytes], Duration.ofMicros (deadline - now)) with
-              | Err error => (Http.Client.arrived socket reader fuel).getOr (Err (NoAnswer (Http.Client.why error)))
-              | Ok _ => Http.Client.receive socket within deadline reader fuel
+            Http.Client.sendAndReceive socket within deadline call.toBytes reader fuel
         Net.close socket
         answer
 
@@ -378,6 +418,36 @@ test "Http.Client.overNet: an answer that came before the whole request was sent
       lost,
       lost,
       lost
+    ]
+
+test "Http.Client.overNet: a server that takes only the headers: a refusal is the answer at once, and a success once the rest can't go" :=
+  let ran := (steps: List Net.Step) =>
+    let one :=
+      Http.Tests.OverNet.run
+        [steps]
+        { Http.Tests.OverNet.get | request = Http.Test.postText "/a" ("x".repeat 500) }
+        (faults := { Net.Faults.none | room = Some 300 })
+    (one.said, one.millis, one.peers.map (peer => (peer.heard.length, peer.open)))
+  let soon := Net.Step.Waits (Duration.ofMillis 40)
+  let says := (text: Text) => Net.Step.Says text.utf8
+  let took := [(300, False)]
+  [
+    ran [soon, says "HTTP/1.1 413 Too Large\r\ncontent-length: 2\r\n\r\nno"],
+    ran [soon, says "HTTP/1.1 413 Too Large\r\ncontent-length: 2\r\n\r\n", soon, says "no", Net.Step.HangsUp],
+    ran [says "HTTP/1.1 100 Continue\r\n\r\n", soon, says "HTTP/1.1 413 \r\n\r\nno", Net.Step.HangsUp],
+    ran [soon, says "<html>\r\n"],
+    ran [soon, Net.Step.HangsUp],
+    ran [soon, says "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi"],
+    ran []
+  ]
+    == [
+      ("413 no", 40, took),
+      ("413 no", 80, took),
+      ("413 no", 40, took),
+      ("None unreadable: the answer doesn't start with HTTP/1.1 or HTTP/1.0", 40, took),
+      ("no answer: the other side closed the connection without answering", 40, took),
+      ("200 hi", 5000, took),
+      ("no answer: the other side didn't take the request in time", 5000, took)
     ]
 
 test "Http.Client.overNet: an answer that came and can't be read, with its status: too long, packed, or its chunks broken" :=

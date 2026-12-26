@@ -841,11 +841,12 @@ sections above:
   value that isn't UTF-8 is read with U+FFFD, but for a length and an
   encoding; and a status line may end at its code. The server's reader
   refuses what it did (D4179).
-- An answer that comes before the whole request is sent is given if the
-  send then fails. If the server leaves the connection open and reads no
-  more, the call still waits for its limit: `Net` has no operation that
-  sends and says when something arrives, which is what RFC 9112 §9.5 asks
-  of a client with a long body.
+- What arrives is read while the request is still being sent (SW-8643), by
+  `Net.sendWatching` (net.md §9), as RFC 9112 §9.5 asks of a client with a
+  body. From a status of 300 or over, or what is no answer, no more is
+  sent; after a success the rest is, since a client "SHOULD continue
+  sending" unless told otherwise (RFC 9110 §7.5). The line at 300 is
+  curl's. If the send fails, a whole answer that had arrived is given.
 - Every interim answer but 101 is skipped, four at most; one that says it
   has a body is refused.
 - The body's limit is `Http.Call.mostBody`; the head's 32 KiB count the

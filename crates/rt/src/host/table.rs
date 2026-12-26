@@ -330,6 +330,13 @@ pub const TABLE: &[Operation] = &[
         waits: true,
     },
     Operation {
+        name: "net.sendWatching",
+        does: "sends bytes to a caller on a connection, stopping if the caller says something",
+        native: on_unix!(|state, argument| state.net.send_watching(argument)),
+        js: None,
+        waits: true,
+    },
+    Operation {
         name: "net.finish",
         does: "tells a caller it will send no more",
         native: on_unix!(|state, argument| state.net.finish(argument)),
@@ -572,6 +579,7 @@ mod tests {
                 "net.connect",
                 "net.receive",
                 "net.send",
+                "net.sendWatching",
             ]
         } else {
             &["clock.pause"]
