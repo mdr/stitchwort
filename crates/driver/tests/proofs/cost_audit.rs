@@ -4279,7 +4279,9 @@ fn a_failing_functions_time_counts_its_calls_up_to_the_failure() {
         let at = |session: &mut Session, call: &str| {
             time(session, &format!("CostAuditFail.allSmall.time {call}"))
         };
-        assert!(at(session, "[5, 0, 0, 0, 0, 0]") < at(session, "[0, 0, 0, 0, 0, 0]"));
+        // Sixteen elements, since the failure's message costs as much as twelve.
+        let zeros = ["0"; 15].join(", ");
+        assert!(at(session, &format!("[5, {zeros}]")) < at(session, &format!("[0, {zeros}]")));
         assert_eq!(
             at(session, "[0, 5, 0]"),
             at(session, "[0, 5, 0, 0, 0, 0, 0]")

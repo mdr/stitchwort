@@ -5918,6 +5918,8 @@ fn branches(
 }
 
 /// Whether `pattern` matches a value of any type, taking nothing apart.
+///
+/// Depth: one frame for each or-pattern nested in another, as written.
 fn matches_whole(pattern: &stitchwort_syntax::ast::Pattern) -> bool {
     use stitchwort_syntax::ast::Pattern;
     match pattern {
