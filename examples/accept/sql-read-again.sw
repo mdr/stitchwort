@@ -40,11 +40,10 @@ theorem twiceAlike ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (keyed: Jobs.table.
 --| job that is gone, or for another job.
 theorem twiceByCases ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (keyed: Jobs.table.Keyed shop):
     Sql.keepsAnswering Jobs.table.Keyed alike shop way (Sql.outcome (() => twice id)) :=
-  let (closed, same) := Sql.Closed.aroundIs
   let first := (jobById id).first.means way shop
   let second := (jobById id).first.means way.asked shop
   let again: second = first := Sql.Table.readAgain keyed byComputing
-  rewrite same then cases first, second then (keyed, byDecision)
+  cases first, second then (keyed, byDecision)
 
 --| The same with a write between, of another table.
 def noted (id: Nat): {Sql Shop, Fail, Throw Text} (Nat, Nat) := Sql.transaction (() =>

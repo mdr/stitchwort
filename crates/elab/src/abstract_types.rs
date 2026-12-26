@@ -214,6 +214,36 @@ impl Elaborator {
             .collect()
     }
 
+    /// Whether `id` is a theorem written in `home`, not one generated for a
+    /// definition there.
+    pub(crate) fn written_in(&self, id: DefId, home: &str) -> bool {
+        let def = self.kernel.def(id);
+        def.theorem()
+            && under(def.path(), home)
+            && !def.path().contains('%')
+            && !generated_equation(def.path())
+    }
+
+    /// Definition `id` of `home`, as written from outside it, quoted.
+    pub(crate) fn shown_outside(&self, id: DefId, home: &str) -> String {
+        format!("`{}`", in_home(self.kernel.def(id).path(), home))
+    }
+
+    /// Whether the file of the library or the project's namespace that
+    /// declares `a` declares `b` too: whoever can see one can see the other.
+    pub(crate) fn declared_together(&self, a: DefId, b: DefId) -> bool {
+        let namespace = |id: DefId| {
+            (self.tables.namespace_defs.iter())
+                .find(|(_, range)| range.contains(&id.0))
+                .map(|(namespace, _)| namespace)
+        };
+        let file = |id: DefId| {
+            let index = self.library_index()?;
+            index.owner_of_path(self.kernel.def(id).path())
+        };
+        namespace(a) == namespace(b) && file(a) == file(b)
+    }
+
     /// `E-ABSTRACT` at `span`, where sealed definition `id` of `home` is
     /// unfolded from outside it: by `unfolding`, or by its generated
     /// equations.

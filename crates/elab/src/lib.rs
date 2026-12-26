@@ -179,6 +179,7 @@ mod saturate;
 #[cfg(test)]
 mod scan_tests;
 mod scope;
+mod seals;
 pub mod search;
 mod set_operators;
 mod shared;

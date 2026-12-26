@@ -101,7 +101,7 @@ Each proof follows its handler. It takes what each step was answered, with `matc
 
 After the first read, or after an add, `way` needs a word more: see [Two reads, and a write between them](#two-reads-and-a-write-between-them).
 
-`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
+`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof that goes on with `let … else` or `match`; `cases` needs neither. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
 
 **For a longer handler use `match`**, and name what it learned: `match saved: … with | Ok after => … | Err _ => before`. With much to look through, `auto` can take seconds where a name takes none. And if a read is given the wrong `way`, only `match` lets you see which one it wants ([Two reads](#two-reads-and-a-write-between-them)).
 
@@ -671,7 +671,7 @@ def finishedBy (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
       | Err _ => Http.refuse Status.conflict "not_signed" "the job could not be signed")
 ```
 
-The rule is that every finished job says who did it. First comes a theorem about the write, as always. In the handler's proof, open the transaction, and then name with `let` each thing the handler decides: what its reads found and what its write gave.
+The rule is that every finished job says who did it. First comes a theorem about the write, as always. In the handler's proof, name with `let` each thing the handler decides: what its reads found and what its write gave. The two lines that open the transaction aren't needed here: `cases` does that itself.
 
 <!-- snippet: workshop-leaving.sw#outcomes -->
 ```stitchwort
@@ -691,12 +691,10 @@ theorem signedKeeps ∀ (shop after: Shop) (job mechanic: Nat) (before: shop.Sig
 --| The handler ends in four ways, and in each the rule is kept.
 theorem finishedByKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: shop.Signed):
     Sql.keeps Shop.Signed shop way (Sql.outcome (() => finishedBy job mechanic)) :=
-  let (closed, same) := Sql.Closed.aroundIs
-  rewrite same then
-    let known := (Jobs.table.all |> .whereIs .id job).any.value shop
-    let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
-    let saving := (signed job mechanic).apply shop
-    cases known, there, saving then byFacts [signedKeeps]
+  let known := (Jobs.table.all |> .whereIs .id job).any.value shop
+  let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
+  let saving := (signed job mechanic).apply shop
+  cases known, there, saving then byFacts [signedKeeps]
 ```
 
 `cases known, there, saving` makes one case for each way the handler can end. In each, what the case says is a fact that `byFacts` can use, so `signedKeeps` applies where the write was saved.

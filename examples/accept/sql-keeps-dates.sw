@@ -17,18 +17,18 @@ def endingFrom (day: Date): {Sql Shed, Fail, Throw Text} Bool :=
 
 theorem endingFromKeeps ∀ (rule: Shed → Prop) (shed: Shed) (way: Sql.Way) (day: Date) (before: rule shed):
     Sql.keeps rule shed way (Sql.outcome (() => endingFrom day)) :=
-  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+  cases
 
 def lentBetween (first last: Instant): {Sql Shed, Fail, Throw Text} Bool := Sql.transaction (() =>
   (Loans.table.all |> .where .lent (Sql.atLeast first) |> .where .lent (Sql.lessThan last)).any.fetch)
 
 theorem lentBetweenKeeps ∀ (rule: Shed → Prop) (shed: Shed) (way: Sql.Way) (first last: Instant) (before: rule shed):
     Sql.keeps rule shed way (Sql.outcome (() => lentBetween first last)) :=
-  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+  cases
 
 def lentOn (day: Date): {Sql Shed, Fail, Throw Text} Bool :=
   Sql.transaction (() => (Loans.table.all |> .whereThat ((Sql.dayOf (.lent)).passes (Sql.is day))).any.fetch)
 
 theorem lentOnKeeps ∀ (rule: Shed → Prop) (shed: Shed) (way: Sql.Way) (day: Date) (before: rule shed):
     Sql.keeps rule shed way (Sql.outcome (() => lentOn day)) :=
-  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+  cases

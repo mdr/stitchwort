@@ -595,6 +595,17 @@ fn rewrite_goal_once(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
     as_written_first(cx, expr, |cx| rewrite_goal_noted(cx, expr, expected))
 }
 
+/// A goal `rewrite` that a tactic wrote (`cases` at a sealed call), once: with
+/// none of the second ways of one that a proof wrote, which would each make
+/// the tactic's work after its `then` again.
+pub(crate) fn rewrite_goal_once_only(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    // The goal as written is the proof's, not this one.
+    let written = cx.written_goal.take();
+    let result = rewrite_goal_inner(cx, expr, goal);
+    cx.written_goal = written;
+    result
+}
+
 /// What the `rewrite`s being checked noted of the places their rules took
 /// ([`as_written_first`]), each by its rule's span.
 #[derive(Default)]
