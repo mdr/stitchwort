@@ -1,5 +1,5 @@
 import Described.Data (DList, DCase)
-import Described.Shape (SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef)
+import Described.Shape (SCount, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef)
 
 -- A map's keys are data, so whether two are written as one text can't be
 -- read off a shape (`Json.mapKeysApart`). That a shape has no map can, and
@@ -19,6 +19,7 @@ def Json.mapless (inside: List Text): (shape: Described.Shape) → Bool
   | SUnion name _ alts => Json.altsMapless [name, ..inside] alts
   | SRef name => Json.amongNames name inside
   | SOpenWords _ => True
+  | SCount _ _ => True
   | _ => True
 
 --| [`Json.mapless`] of each field's shape.

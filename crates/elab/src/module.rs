@@ -2777,7 +2777,13 @@ impl Elaborator {
                     }
                 }
             };
-            for (r, in_header) in decl_refs(item.decl, item.equations) {
+            // The codecs a mark's attributes name: its instance waits for them.
+            let marked = self.unit.module.marked.get(&index);
+            let marked = marked.map(|item| item.marked.clone());
+            let values = marked.iter().flat_map(|marked| marked.values());
+            let refs = (decl_refs(item.decl, item.equations).into_iter())
+                .chain(values.map(|name| (Ref::Name(name), false)));
+            for (r, in_header) in refs {
                 mentions_abort |= match &r {
                     Ref::Name(n) => n.text.rsplit('.').next() == Some("Abort"),
                     Ref::Dot(_, field, _) => field.starts_with("orAbort"),

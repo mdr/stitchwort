@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DList, DCase)
-import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
+import Described.Shape (SNat, SInt, SCount, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef, SAny)
 
 -- The text round trip's two conditions (`Json.parseToText`), read off a
 -- type's shape: `Json.shapeKeysApart` says no value of the shape is written
@@ -31,6 +31,7 @@ def Json.shapeKeysApart: (shape: Described.Shape) → Bool
   | SRecord _ fields => Json.namesApart fields && Json.fieldShapesKeysApart fields
   | SUnion _ tag alts => Json.altsKeysApart tag alts
   | SOpenWords _ => True
+  | SCount _ _ => True
   | SAny => False
   | _ => True
 
@@ -83,6 +84,7 @@ def Json.nestsWithin (depth: Nat): (shape: Described.Shape) → Bool
   | SRef _ => False
   | SAny => False
   | SOpenWords _ => True
+  | SCount _ _ => True
   | _ => True
 
 --| [`Json.nestsWithin`] of each field's shape.
@@ -120,6 +122,7 @@ def Json.mapKeysApart (scope: Described.Scope): (shape: Described.Shape) → (da
       | Some alt => Json.fieldsMapKeysApart (scope.inside (SUnion name tag alts)) alt.fields values
       | None => True
   | SOpenWords _, _ => True
+  | SCount _ _, _ => True
   | _, _ => True
 
 --| [`Json.mapKeysApart`] of each of a list's items.
@@ -159,8 +162,9 @@ theorem Json.depthOfData ∀ (scope: Described.Scope) (shape: Described.Shape) (
     (most: Nat) (nests: Json.nestsWithin most shape):
     Json.depth (Json.ofData scope shape data) ≤ most :=
   match shape, data with
-    | SNat Bounded | SNat Digits | SNat Quoted, DNat _ => byComputing
-    | SInt Bounded | SInt Digits | SInt Quoted, DInt _ => byComputing
+    | SNat (Bounded | Digits | Quoted | BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits), DNat _ => byComputing
+    | SInt (Bounded | Digits | Quoted | BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits), DInt _ => byComputing
+    | SCount _ _, DInt _ => byComputing
     | SList item, DList items =>
       match most with
         | Succ most =>
@@ -361,8 +365,9 @@ theorem Json.keysApartOfData ∀ (scope: Described.Scope) (shape: Described.Shap
     (known: Json.scopeKeysApart scope) (passes: Json.shapeKeysApart shape) (maps: Json.mapKeysApart scope shape data):
     Json.keysApart (Json.ofData scope shape data) :=
   match shape, data with
-    | SNat Bounded | SNat Digits | SNat Quoted, DNat _ => byComputing
-    | SInt Bounded | SInt Digits | SInt Quoted, DInt _ => byComputing
+    | SNat (Bounded | Digits | Quoted | BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits), DNat _ => byComputing
+    | SInt (Bounded | Digits | Quoted | BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits), DInt _ => byComputing
+    | SCount _ _, DInt _ => byComputing
     | SList item, DList items =>
       Json.keysApartOfDataItems scope
         (scope.resolve item)

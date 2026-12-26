@@ -1,8 +1,9 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
-import Described.Written (Bounded, Digits, Quoted)
+import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
 import Described.Shape (
   SNat,
   SInt,
+  SCount,
   SText,
   SFormatted,
   SWords,
@@ -27,9 +28,9 @@ import Json.Whole (Whole, Fraction)
 -- checked against it value by value, or proved to pass it for every value.
 
 --| Whether a number of this size is written as `written` says and read
---| back: a `Bounded` one must be within 2^53 − 1, the others are any size.
+--| back: one written as `Bounded` must be within 2^53 − 1, the others are any size.
 def Json.withinBound: (written: Described.Written) → (size: Nat) → Bool
-  | Bounded, size => Nat.leq size 9007199254740991
+  | Bounded | BoundedOrQuoted, size => Nat.leq size 9007199254740991
   | _, _ => True
 
 --| Whether none of the fields is written under the name `key`.
@@ -54,6 +55,7 @@ def Json.writtenBare (scope: Described.Scope): (shape: Described.Shape) → Bool
   | SAny => False
   | SRef name => Json.isObject (scope.resolve (SRef name))
   | SOpenWords _ => True
+  | SCount _ _ => True
   | _ => True
 
 --| Whether the shape is an option.
@@ -80,6 +82,7 @@ def Json.isOption: (shape: Described.Shape) → Bool := matches | SOption _
 def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Described.Data) → Bool
   | SNat written, DNat number => Json.withinBound written number
   | SInt written, DInt number => Json.withinBound written number.natAbs
+  | SCount _ _, DInt _ => True
   | SText, DText _ => True
   | SFormatted _, DText _ => True
   | SWords _, DText _ => True
@@ -289,7 +292,9 @@ theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt (OfNat number) bounded
     | Digits => byComputing
-    | Quoted => rewrite Text.toNatToText number, DecEq.refl number.toText
+    | BoundedOrQuoted => rewrite Json.wholeOfInt (OfNat number) bounded
+    | DigitsOrQuoted => byComputing
+    | Quoted | QuotedOrDigits => rewrite Text.toNatToText number, DecEq.refl number.toText
 
 --| An `Int` written as `written` says is read back.
 theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written)
@@ -298,7 +303,9 @@ theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt number bounded
     | Digits => byComputing
-    | Quoted => rewrite Text.toIntToText number, DecEq.refl number.toText
+    | BoundedOrQuoted => rewrite Json.wholeOfInt number bounded
+    | DigitsOrQuoted => byComputing
+    | Quoted | QuotedOrDigits => rewrite Text.toIntToText number, DecEq.refl number.toText
 
 --| JSON read as a value of the record or union a reference names is read
 --| as `Some` of it where an option of the reference is expected.
@@ -521,6 +528,7 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     | SBool, DBool _ => byComputing
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits
+    | SCount _ _, DInt _ => byComputing
     | SList item, DList items => rewrite Json.toItemsOfItems scope (scope.resolve item) 0 items fits
     | SMap _ item, DList entries => rewrite Json.toEntriesOfEntries scope (scope.resolve item) entries fits
     | SNotNull item, data => Json.toDataOfData scope item data fits
@@ -757,11 +765,45 @@ theorem Json.decodeEncodeFormatted ∀ [a: Type] (format expected: Text) (write:
 theorem Json.decodeEncodeInstant ∀ (instant: Instant)
     (inRange: 1 ≤ instant.date.year ∧ instant.date.year ≤ 9999):
     Json.decode (Json.encode instant) = Ok instant :=
-  Json.decodeEncodeFormatted "date-time" "a moment such as \"2026-12-24T14:08:01Z\"" Instant.text Instant.read instant
+  Json.decodeEncodeFormatted "date-time" Json.momentForm Instant.text Instant.read instant
     (Instant.readText instant inRange)
 
 --| A date in the years 1 to 9999 is read back from its JSON.
 theorem Json.decodeEncodeDate ∀ (date: Date)
     (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):
     Json.decode (Json.encode date) = Ok date :=
-  Json.decodeEncodeFormatted "date" "a day such as \"2026-12-24\"" Date.text Date.read date (Date.readText date inRange)
+  Json.decodeEncodeFormatted "date" Json.dayForm Date.text Date.read date (Date.readText date inRange)
+
+--| A value written as a count ([`Json.Codec.count`]) comes back as what its
+--| count stands for, which may be another value: a count leaves out the
+--| part of a unit.
+theorem Json.decodeEncodeCount ∀ [a: Type] (unit: Text) (format: Option Text) (count: a → Int)
+    (ofCount: Int → a) (x: a):
+    let codec := Json.Codec.count unit format count ofCount
+    Json.decode [codec := codec] (Json.encode [codec := codec] x) = Ok (ofCount (count x)) :=
+  byComputing
+
+--| A moment written in seconds comes back without the part of its second.
+theorem Json.decodeEncodeSeconds ∀ (instant: Instant):
+    Json.decode [codec := Json.seconds] (Json.encode [codec := Json.seconds] instant)
+      = Ok (Instant.ofSeconds instant.toSeconds) :=
+  byComputing
+
+--| A moment on a whole second is read back from its seconds.
+theorem Json.secondsReadBack ∀ (instant: Instant)
+    (whole: Instant.ofSeconds instant.toSeconds = instant):
+    Json.decode [codec := Json.seconds] (Json.encode [codec := Json.seconds] instant) = Ok instant :=
+  rewrite Json.decodeEncodeSeconds instant, whole
+
+--| A moment written in milliseconds comes back without the part of its
+--| millisecond.
+theorem Json.decodeEncodeMillis ∀ (instant: Instant):
+    Json.decode [codec := Json.millis] (Json.encode [codec := Json.millis] instant)
+      = Ok (Instant.ofMillis instant.toMillis) :=
+  byComputing
+
+--| A moment on a whole millisecond is read back from its milliseconds.
+theorem Json.millisReadBack ∀ (instant: Instant)
+    (whole: Instant.ofMillis instant.toMillis = instant):
+    Json.decode [codec := Json.millis] (Json.encode [codec := Json.millis] instant) = Ok instant :=
+  rewrite Json.decodeEncodeMillis instant, whole

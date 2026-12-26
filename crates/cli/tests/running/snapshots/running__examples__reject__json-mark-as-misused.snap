@@ -1,0 +1,75 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.as` can't be used on `title`: `Json.seconds` is for `Instant`, and the field's type is `Text`
+    ╭─[ reject/json-mark-as-misused.sw:10:13 ]
+    │
+ 10 │   @[json.as Json.seconds] title: Text,
+    │             ──────┬─────         ──┬─  
+    │                   ╰──────────────────── writes `Instant`
+    │                                    │   
+    │                                    ╰─── no `Instant` here
+    │ 
+    │ Note: the codec is for the field's own type, or for one it holds as a value, in a `List` or an `Option`, say; the keys of a map are always written as text
+────╯
+[E-MARK-FIELD] Error: `json.as` can't be used on `keyed`: `Json.seconds` is for `Instant`, and the field's type is `Map Text SafeNat`
+    ╭─[ reject/json-mark-as-misused.sw:11:13 ]
+    │
+ 11 │   @[json.as Json.seconds] keyed: Map Text SafeNat,
+    │             ──────┬─────         ────────┬───────  
+    │                   ╰──────────────────────────────── writes `Instant`
+    │                                          │         
+    │                                          ╰───────── no `Instant` here
+    │ 
+    │ Note: the codec is for the field's own type, or for one it holds as a value, in a `List` or an `Option`, say; the keys of a map are always written as text
+────╯
+[E-MARK-FIELD] Error: `json.as` can't be used on `at`: `later` isn't a `Json.Codec`
+    ╭─[ reject/json-mark-as-misused.sw:12:13 ]
+    │
+ 12 │   @[json.as later] at: Instant,
+    │             ──┬──  
+    │               ╰──── this is `Instant`
+    │ 
+    │ Note: `json.as` takes the name of a `Json.Codec`, such as `Json.seconds`, or one of your own
+────╯
+[E-MARK-FIELD] Error: `json.digits` can't be used on `both`: `json.as` says how the field is written already
+    ╭─[ reject/json-mark-as-misused.sw:13:24 ]
+    │
+ 13 │   @[json.as Json.text, json.digits] both: Nat,
+    │     ────────┬────────  ─────┬─────  
+    │             ╰─────────────────────── names the codec
+    │                             │       
+    │                             ╰─────── here
+────╯
+[E-MARK-FIELD] Error: `json.either` can't be used on `name`: its type is `Text`, which has no whole number to read
+    ╭─[ reject/json-mark-as-misused.sw:14:5 ]
+    │
+ 14 │   @[json.either] name: Text,
+    │     ─────┬─────        ──┬─  
+    │          ╰─────────────────── says how a number is read
+    │                          │   
+    │                          ╰─── no number it applies to
+    │ 
+    │ Note: `json.either` applies to a field whose type is `SafeNat`, `SafeInt`, `Nat` or `Int`, or holds one as a value (`List SafeNat`, `Option Int`); the keys of a map are always written as text
+────╯
+[E-MARK-FIELD] Error: `json.text` can't be used on `small`: its type is `SafeNat`, which has no `Nat` or `Int` to write
+    ╭─[ reject/json-mark-as-misused.sw:15:18 ]
+    │
+ 15 │   @[json.either, json.text] small: SafeNat,
+    │                  ────┬────         ───┬───  
+    │                      ╰────────────────────── says how a number is written
+    │                                       │     
+    │                                       ╰───── no number it applies to
+    │ 
+    │ Note: `json.text` applies to a field whose type is `Nat` or `Int`, or holds one as a value (`List Nat`, `Option Int`); the keys of a map are always written as text
+────╯
+[E-MARK-FIELD] Error: `Event` is marked `@[json]`, and its field `plain` holds a `Nat`, which has no `Json.Codec`
+    ╭─[ reject/json-mark-as-misused.sw:16:25 ]
+    │
+ 16 │   @[json.either] plain: List Nat,
+    │                         ────┬───  
+    │                             ╰───── `Nat` doesn't convert
+    │ 
+    │ Note: `Nat` can be any size, and most JSON readers keep a number as a float, which is exact only up to 2^53: use `SafeNat`, which stays inside that, or say how the field's numbers are written, with `@[json.text]` or `@[json.digits]` before its name
+────╯

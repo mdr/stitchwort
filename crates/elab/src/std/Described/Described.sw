@@ -1,6 +1,20 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded)
-import Described.Shape (SNat, SInt, SText, SFormatted, SOpenWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Described.Shape (
+  SNat,
+  SInt,
+  SCount,
+  SText,
+  SFormatted,
+  SOpenWords,
+  SBool,
+  SList,
+  SOption,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef
+)
 import Described.Step (InField, AtItem)
 
 --| `Described`: a description of a type, for libraries that read and write
@@ -42,13 +56,23 @@ type Described.Data =
 --| text. `Bounded` is a number within ±(2^53 − 1), which every reader that
 --| keeps 64-bit floats holds exactly (`SafeNat`, `SafeInt`); `Digits` is a
 --| number of any size, exact only for readers that keep every digit;
---| `Quoted` is a number of any size written as text.
-type Described.Written = | Bounded | Digits | Quoted
+--| `Quoted` is a number of any size written as text. The other three are
+--| written as the form they begin with, and read as a number or as text.
+type Described.Written =
+  | Bounded
+  | Digits
+  | Quoted
+  | BoundedOrQuoted
+  | DigitsOrQuoted
+  | QuotedOrDigits
 
 --| What the `Data` of a type looks like, with the names a format needs.
 type Described.Shape =
   | SNat (written: Described.Written)
   | SInt (written: Described.Written)
+  -- An `Int` of any size as a number that counts something, `unit`: "seconds since 1970". JSON Schema's name for the
+  -- form, "unixtime", if it has one, is `format`.
+  | SCount (unit: Text) (format: Option Text)
   | SText
   -- Text in a known form, named as JSON Schema's `format` names it: "date-time", "date".
   | SFormatted (format: Text)
@@ -187,6 +211,7 @@ def Described.Scope.inside (scope: Described.Scope): (shape: Described.Shape) �
   | SRecord name fields => { enclosing = [(name, SRecord name fields), ..scope.enclosing] }
   | SUnion name tag alts => { enclosing = [(name, SUnion name tag alts), ..scope.enclosing] }
   | SOpenWords _ => scope
+  | SCount _ _ => scope
   | _ => scope
 
 --| The shape itself, or for an `SRef` the nearest enclosing shape of that

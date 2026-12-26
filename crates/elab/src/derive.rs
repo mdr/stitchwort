@@ -2993,6 +2993,7 @@ impl Elaborator {
                     attrs.push(ast::Attribute {
                         name: n("reading"),
                         arg: None,
+                        value: None,
                         span,
                     });
                 }

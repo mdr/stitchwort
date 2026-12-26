@@ -1,4 +1,4 @@
-import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+import Std (Bool, Instant, Json, List, Nat, Option, Result, SafeNat, Text)
 
 @[json]
 type Weight = { grams: SafeNat, ok: 0 < grams.value ∧ grams.value ≤ 30000 }
@@ -23,6 +23,12 @@ type Event =
   | Collected (depot: Text)
   | Counted (@[json.text] parcels: Nat)
 
+@[json]
+type Scan = {
+  @[json.as Json.seconds] at: Instant,
+  @[json.either] shelf: SafeNat
+}
+
 def read (body: Text): Result Event Json.Error := Json.decodeText body
 
 test "written" :=
@@ -41,6 +47,10 @@ test "names in one style, and a word that isn't known" :=
 test "read, with the default and the proof found again" :=
   (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText
     == Ok "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250},\"fragile\":false}}"
+
+test "a time in seconds, and a number in quotes or not" :=
+  (Json.decodeText "{\"at\":1680800504,\"shelf\":\"12\"}": Result Scan Json.Error).map Json.encodeText
+    == Ok "{\"at\":1680800504,\"shelf\":12}"
 
 test "what is wrong, and where" :=
   ((read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":7,\"weight\":{\"grams\":250}}}").map Json.encodeText).mapError
