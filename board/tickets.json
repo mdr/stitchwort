@@ -1,5 +1,5 @@
 {
-  "next": 8628,
+  "next": 8629,
   "tickets": [
     {
       "id": 47,
@@ -88543,7 +88543,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.\n\nD4229 answered (Matt's words are on the endpoint's ticket); passed on to the lane: a call to an API that isn't ours is complete by itself.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88848,6 +88848,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8607: it needs a Json.Key today, for example from a Spelling. Outside APIs' maps by a word are read with a Text key meanwhile.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8628,
+      "title": "Http.Endpoint: one definition of an API call for the service and its caller, and each side usable alone",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4229, Matt, 26 Dec 2026: 'yes, I'd like to support one unified definition of an API call from both client and server in Stitchwort, but the design should also support just the client or server definitions in the cases that there isn't a Stitchwort server/client on the other end (as is often the case)'. Design: docs/proposals/http-client.md §4, with the refusal's type in it (docs/proposals/typed-http-client.md §3). After SW-8608. About 40 min, and 45 for the law that a call against a fake of the same endpoint gets back what the fake answered.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
