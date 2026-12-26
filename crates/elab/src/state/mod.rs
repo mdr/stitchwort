@@ -43,8 +43,8 @@ mod unit;
 
 pub(crate) use attempt::Mark as AttemptMark;
 pub(crate) use attempt::{Attempt, UntypedParameter};
-pub(crate) use caches::Caches;
 pub(crate) use caches::Mark as CachesMark;
+pub(crate) use caches::{Caches, TimeSkip};
 pub(crate) use decl::{
     AppExpected, ComputedMatch, Conjunction, ContextMentions, Decl, HolesRetry, LoggedHole,
     RepeatArm, Settled,
