@@ -704,7 +704,7 @@ fn parameter(g: &Ev, value: &Value) -> Option<Parameter> {
     let Value::Neutral(Head::Def(id), spine) = value else {
         return None;
     };
-    let name = match g.def(*id).body()?.peel_lams(spine.len()) {
+    let name = match g.def(*id).computing_body()?.peel_lams(spine.len()) {
         stitchwort_core::Term::Lam(name, ..) => name.clone(),
         _ => "x".into(),
     };

@@ -489,7 +489,7 @@ impl<'c, 'e> Search<'c, 'e> {
         let mut next = 0;
         while let Some(id) = called.get(next).copied() {
             next += 1;
-            if let Some(body) = g.def(id).body() {
+            if let Some(body) = g.def(id).computing_body() {
                 add(body, &mut called);
             }
         }
