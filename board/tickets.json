@@ -1,5 +1,5 @@
 {
-  "next": 8616,
+  "next": 8621,
   "tickets": [
     {
       "id": 47,
@@ -88255,7 +88255,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).\n\nFable's review (S/review-8590/review.md, to be kept in docs/reviews with the merge): the eight mends hold against about 130 probes. Two more false bounds, older than the branch, both reproduced by the orchestrator: a let made by set or push that a lifted match changes and that is used after it (constant bound, five copies of 30,000); a match on an Array by { toList } costs nothing. Back to the lane 26 Dec 14:33, with the class behind each.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88567,7 +88567,7 @@
     {
       "id": 8610,
       "title": "@[json]: names for a whole type (every key snake_case) said once, and a date as a number of seconds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88575,7 +88575,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.\n\nWidened by Matt's answer to D4241 (26 Dec 2026, his words on SW-8607): a paper on the ways other people's JSON is written and the annotations that map it to ordinary types; with D4242's two.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.\n\nWidened by Matt's answer to D4241 (26 Dec 2026, his words on SW-8607): a paper on the ways other people's JSON is written and the annotations that map it to ordinary types; with D4242's two.\n\nThe paper is in main: docs/proposals/json-mapping.md, with five programs that I ran. Matt's questions: D4244 (a naming style for a type), D4242 rewritten (a case that keeps an unknown word), D4245 (json.as and json.either). Order: names, other, as with seconds, either, Decimal. Model result: Fable, worked, 12 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88656,6 +88656,86 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8590; the same in batch 72.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8616,
+      "title": "A decimal type in std: digits and places, written in JSON as text or digits",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/json-mapping.md §3.2 (f): bank and payment APIs write \"165.88\"; std has only Rat and Json.Number, and no Json.Codec Float either, so a weather API's answer can't be read. Type Decimal = { digits: Int, places: Nat }; json.text or json.digits says how it is written. About 45 min.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8617,
+      "title": "A time's JSON error should say what was expected: 'expected a moment such as 2026-12-24T14:08:01Z', not 'expected text'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8610: closed_at: expected text, found 1303479228.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8618,
+      "title": "null in JSON for a field with a default: read it as the default?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8610: labels: expected a list, found null; Go writes an empty list as null. It makes our own services accept null there too, so it goes with D4236 (how strict a request is).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8619,
+      "title": "Pilot: a read-back law with a condition for JSON types (dates, seconds, a kept unknown word)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/json-mapping.md §3.4: one law for a type and a property of its values; IsFaithful is that with the property 'always'. Types with a date would get a law for the first time. About 45 min.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8620,
+      "title": "dev verdicts FILE NAME: print a definition's f.time, its copy verdicts and the machine's copies side by side",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the review of SW-8590: a lifted helper's body can't be seen as the analysis and the runtime read it, and there is no ready way to compare f.time with the machine. copy_model.rs holds the logic.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
