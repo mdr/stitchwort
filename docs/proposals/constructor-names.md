@@ -1,8 +1,8 @@
 # Proposal: constructors found by the type they build or match
 
 **Status:** decided, 15 November 2026 (SW-510): D3615, option (d), not (a)
-(at the end). Patterns alone are asked about again in the last section
-(SW-8696). Related: [namespaces.md](namespaces.md) §4.4 and §4.9, which
+(at the end). The last section looks at patterns alone
+(SW-8696); the decision stands. Related: [namespaces.md](namespaces.md) §4.4 and §4.9, which
 left this open ("can be added later", §8); SW-2716 (a constructor named like
 its type, in type positions); [toy-formatter.md](toy-formatter.md) §6 item
 3; `tools/toyfmt/NOTES.md` stage B friction 3 and 4; `games/rogue/NOTES.md`
@@ -287,7 +287,7 @@ where a file's constructor hides an imported one, goals printed qualified;
 plus the habit of organising code so a file rarely imports two clashing
 types. The `.C` shorthand may be revisited later (SW-3398).
 
-## Asked again for patterns only (SW-8696, 26 December 2026)
+## Patterns only, looked at again (SW-8696, 26 December 2026)
 
 A program that opens an issue in GitHub and one in Jira has a result type for
 each, `Opened = | Created … | Rejected …` and `Raised = | Made … | Rejected …`
@@ -333,6 +333,6 @@ Done meanwhile, within D3615: the error in a pattern names the one spelling
 the type calls for, and every proposal is the shortest that checks
 (`Opened.Rejected`, where it used to say `GitHub.Opened.Rejected`).
 
-**Question for Matt: keep D3615 for patterns too, or let the matched type
-choose there? [rec: keep it. The clash costs one word, and the error now says
-which.]**
+**D3615 is kept for patterns too** (the orchestrator, who found no reason in
+this to ask Matt again): the clash costs one word, and the error now says
+which.
