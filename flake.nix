@@ -108,6 +108,7 @@
               (lib.fileset.fileFilter (file: file.hasExt "snap") ./crates)
               (lib.fileset.fileFilter (file: file.hasExt "sw") ./crates) # the standard library, read from the source tree by the tests
               ./crates/elab/src/std/core/order.txt # the core's file list
+              ./crates/rt/src/files.js # the file operations under Node, which the runtime embeds
               ./web/index.html # the playground's examples are checked
               ./web/guide # so are the guide's (crates/web)
               ./docs/agent-guide.md # `stitchwort agent-guide` embeds it (crates/cli/src/agent_cmd.rs)
