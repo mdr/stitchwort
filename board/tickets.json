@@ -1,5 +1,5 @@
 {
-  "next": 8594,
+  "next": 8596,
   "tickets": [
     {
       "id": 47,
@@ -87721,7 +87721,7 @@
     {
       "id": 8562,
       "title": "cases on a goal whose ability row isn't known yet runs out its 20,000,000 steps splitting records: say early that the row is unknown",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87809,7 +87809,7 @@
     {
       "id": 8567,
       "title": "cases drops the error when its rewrite past a sealed call fails: a trace line with it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88049,7 +88049,7 @@
     {
       "id": 8581,
       "title": "STITCHWORT_TRACE_MATCH makes a proof fail that is accepted without it (listedReads, eighth trial): a trace must not change the result; and say the fallback search's steps, used and allowed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88065,7 +88065,7 @@
     {
       "id": 8582,
       "title": "Checking the eighth trial's app prints whole error reports for proofs that are then accepted (paidKeeps, voidedKeeps, sentKeeps): they read like failures",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88145,7 +88145,7 @@
     {
       "id": 8587,
       "title": "match alphabet, pad: d == 61, one: c == 61 with leaves a hypothesis unrefined where the same matches nested in each other refine it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88153,7 +88153,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8573 (Base64.lastPaddedWritten, crates/elab/src/std/Base64/Base64.sw, has the nested form that works). In one try the if d == 61 was a dependent one. Reproduce small first.",
+      "body": "From SW-8573 (Base64.lastPaddedWritten, crates/elab/src/std/Base64/Base64.sw, has the nested form that works). In one try the if d == 61 was a dependent one. Reproduce small first.\n\nDone on lane/SW-8587 (be7b76f152), in batch-73: a proof's match that fails with an expression not found is made again as nested matches (matching/one_by_one.rs), only in the second check. hash --std identical; the library's steps +10 in all, in Std.Instant.partsOf. Not done: a match that waited for an unknown isn't made again so; cases, byFacts and [auto] arguments don't split goals this way.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88161,7 +88161,7 @@
     {
       "id": 8588,
       "title": "arithmetic doesn't prove six < 26 ∨ (26 ≤ six ∧ six < 52) ∨ … ∨ six = 63 from six < 64, and its counterexample, six = 26, satisfies the second part",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88169,7 +88169,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8573. Either a goal that is a disjunction isn't read whole, and then the message must say so, or the counterexample is wrong.",
+      "body": "From SW-8573. Either a goal that is a disjunction isn't read whole, and then the message must say so, or the counterexample is wrong.\n\nDone on lane/SW-8587 (be7b76f152), in batch-73: a side made of several comparisons is split comparison by comparison (8 splits, only in the second check of what failed); values shown make every side it reads fail, and where a side was left out none are shown. Model result: Opus, worked, 30 min for two tickets (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88201,7 +88201,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88250,6 +88250,38 @@
       ],
       "epic": "microservice",
       "body": "Matt, 26 Dec 2026: start to pivot towards the HTTP client; a Fable paper lane reviewing the state of the art in functional languages and libraries for a type-safe HTTP client. Proofs of correctness where possible, but mostly type safety and the ease of mapping what will very likely be JSON responses back into types.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8594,
+      "title": "When a match made again as nested ones shows that a missing case is real, the message still says it may be impossible: the first error is the one kept",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8587 (matching/one_by_one.rs).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8595,
+      "title": "arithmetic lists the same case fact several times when a comparison is in several sides of the goal (d ≤ c (case) twelve times)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8588; examples/reject/arithmetic-goal-sides-splits.sw.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
