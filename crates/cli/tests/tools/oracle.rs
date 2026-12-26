@@ -37,8 +37,8 @@ fn scratch(name: &str) -> PathBuf {
 /// A `.read` that is needed (nothing else turns the test fact into `a = b`)
 /// and one that is redundant (the fact is already the proposition); a
 /// helper that is removable (the proof is accepted where the test fact is
-/// expected) and one that is needed (the equation is an argument of
-/// the receiver of `.flipped`, where nothing says what to build).
+/// expected) and one that is needed (the equation is the
+/// receiver of `.flipped`, where nothing says what to build).
 const FIXTURE: &str = "\
 namespace Laws
 
