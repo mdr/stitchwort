@@ -1,5 +1,5 @@
 {
-  "next": 8662,
+  "next": 8663,
   "tickets": [
     {
       "id": 47,
@@ -88551,7 +88551,7 @@
     {
       "id": 8603,
       "title": "In the library: the routes proved once for any rule (everyRequest), and Http.Route.onKeeps that knows what the path read (onKeepsRead); chapter 15 from the start in that form",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89070,7 +89070,7 @@
     {
       "id": 8633,
       "title": "stitchwort hash NAMESPACE prints the hashes and then says there is no such declaration",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89078,7 +89078,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8600's lane: 'no declaration Probe.A' after the namespace's own hashes.",
+      "body": "From SW-8600's lane: 'no declaration Probe.A' after the namespace's own hashes.\n\nDone on lane/SW-8654 (a4b68f44f3), for batch 77.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89118,7 +89118,7 @@
     {
       "id": 8636,
       "title": "Move Nat.toTextNot and Http.Hole.natIsSegment from EndpointLaws.sw to beside Nat.toText and Hole.natReadShow",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89173,7 +89173,7 @@
     {
       "id": 8639,
       "title": "The law that a printed response is read back by Http.readResponse",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89205,7 +89205,7 @@
     {
       "id": 8641,
       "title": "dev/examples-mentioning with no argument runs tests for the word TEXT; an unknown name in EXAMPLES refuses the whole run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89213,7 +89213,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8623's lane. A way to list the examples that use a std namespace would help std lanes.",
+      "body": "From SW-8623's lane. A way to list the examples that use a std namespace would help std lanes.\n\nDone on lane/SW-8654 (b2a725f9da), for batch 77: known EXAMPLES names run, then the test fails naming the unknown; the script's usage said 'TEXT', which is what had been copied.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89408,7 +89408,7 @@
     {
       "id": 8653,
       "title": "nix build has been broken since 23 Dec: the flake's sources lack crates/rt/src/files.js",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89416,7 +89416,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8629's lane: include_str!(\"files.js\") in stitchwort-rt fails in the sandbox. Its branch adds the line to flake.nix; it notes docs/testing.md too, look at what reads it. Nothing in the verifier runs nix build: a cheap check that every include_str! file is in the flake's sources would have caught it.\n\ndocs/testing.md was missing too (crates/cli/src/env_switches.rs). Both added to flake.nix; nix build of the default package running.\n\nnix build .#default passes on the Mac with both files in the flake's sources (17:00), and the built compiler runs. Still wanted: a cheap check that every include_str! file is in them.",
+      "body": "Found by SW-8629's lane: include_str!(\"files.js\") in stitchwort-rt fails in the sandbox. Its branch adds the line to flake.nix; it notes docs/testing.md too, look at what reads it. Nothing in the verifier runs nix build: a cheap check that every include_str! file is in the flake's sources would have caught it.\n\ndocs/testing.md was missing too (crates/cli/src/env_switches.rs). Both added to flake.nix; nix build of the default package running.\n\nnix build .#default passes on the Mac with both files in the flake's sources (17:00), and the built compiler runs. Still wanted: a cheap check that every include_str! file is in them.\n\nDone on lane/SW-8654 (536752b7c7), for batch 77: task test:flake-sources, 3 s, also in the quick tier; it found 56 more files that nix flake check needs, now listed.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
@@ -89426,7 +89426,7 @@
     {
       "id": 8654,
       "title": "Dependencies with open advisories: serde_json 1.0.154 (fixed in 1.0.157), url 2.5.8 (2.5.9), rustix 1.1.5 (a soundness warning)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89434,7 +89434,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8629's lane in the RustSec database of 24 Dec 2026; not checked by the orchestrator. Look at each advisory, update, and see whether an automatic check of Cargo.lock is worth having.",
+      "body": "Found by SW-8629's lane in the RustSec database of 24 Dec 2026; not checked by the orchestrator. Look at each advisory, update, and see whether an automatic check of Cargo.lock is worth having.\n\nDone on lane/SW-8654 (6fbe86a843), read by the orchestrator; for batch 77. serde_json 1.0.157, url 2.5.9, rustix 1.1.6, form_urlencoded 1.2.3; none of the five advisories can happen in our programs (raw_value off, no bool keys, no origin(), no extended attributes). task audit:deps runs cargo audit by hand. Model result: Opus, worked, 26 min (est. 45), with SW-8653, SW-8633, SW-8641.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89547,6 +89547,22 @@
       ],
       "epic": "microservice",
       "body": "",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8662,
+      "title": "Five crates in Cargo.lock were withdrawn from crates.io (serde, serde_core and serde_derive 1.0.229, clipboard-win 5.4.1, pin-project-lite 0.2.17); and run nix flake check once, on Overmind",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by task audit:deps (SW-8654). See why each was withdrawn before moving.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
