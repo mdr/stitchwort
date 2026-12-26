@@ -1,5 +1,5 @@
 {
-  "next": 8688,
+  "next": 8701,
   "tickets": [
     {
       "id": 47,
@@ -87266,7 +87266,7 @@
     {
       "id": 8534,
       "title": "docs/guide/examples/notes.sw is quoted by no chapter: use it or remove it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87277,7 +87277,9 @@
       "body": "From SW-8495.\n\nDone (a4dd5ec896), in batch 79: chapter 12 quotes its theorem.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a4dd5ec896"
+      ]
     },
     {
       "id": 8535,
@@ -88428,7 +88430,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88519,7 +88521,7 @@
     {
       "id": 8601,
       "title": "cases over a write splits on every table with a key, so one more table breaks proofs that have nothing to do with it (E-CASES-BUDGET); rule => cases runs out on the guide's own paging with a search",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88530,7 +88532,12 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 6. draftedKeeps; an explicit match | Missing _ _ _ => … | _ => … cured it and checks in 1 s.\n\nDone on lane/SW-8601 (8aff4c27a0, 335cb67839), read by the orchestrator; in batch 79. Where cases runs out at a goal with binders it makes one more try that goes under them first, in a step pool of its own; what was proved before keeps its term. The trial's rule with five tables added: refused after 354M steps, now accepted in 12.2M. A wrong proof can cost up to 40M steps more. Model result: Opus, worked, 110 min (est. 90), with the measurements for SW-8596.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a0947008fc",
+        "2eaa74d4fb",
+        "335cb67839",
+        "8aff4c27a0"
+      ]
     },
     {
       "id": 8602,
@@ -88553,7 +88560,7 @@
     {
       "id": 8603,
       "title": "In the library: the routes proved once for any rule (everyRequest), and Http.Route.onKeeps that knows what the path read (onKeepsRead); chapter 15 from the start in that form",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88564,7 +88571,10 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 8. Both are in the trial's app.\n\nDone on lane/SW-8603 (6db0e6d046), read by the orchestrator; for batch 78. Http.Routes.everyHandler: a rule for every request from one proof for all refusals and one line for each route (Route.handles, handlesRead, fixedHandles); onKeepsRead tells the handler's proof what the path read. A second rule about the workshop costs 5 lines, not a copy of 17, and chapter 15 has it. Model result: Opus, worked, 45 min (est. 80), with SW-8636 and SW-8639.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a069a1643d",
+        "6db0e6d046"
+      ]
     },
     {
       "id": 8604,
@@ -88606,7 +88616,7 @@
     {
       "id": 8606,
       "title": "Queries: no arithmetic between columns that the trial could find, so a list can't be sorted by total minus payments; it kept a proved column toPay instead",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88617,7 +88627,10 @@
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, step 4. Not checked whether the library can: look first.\n\nDone on lane/SW-8606 (4f27f095e8), read by the orchestrator; in batch 79. .plus, .minus, .orZero on Sql.Expr (std/Sql/Arithmetic.sw), an Int, or an Option Int for nulls; each side cast to bigint; past bigint the database answers with an error, never another number. 4,533 comparisons with PostgreSQL in each of two databases, no difference. No constants (values never go into the text). The trial's own case, two child tables, isn't solved. Model result: Opus, worked, 25 min (est. 60), with SW-8613 and SW-8534.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a389127c22",
+        "4f27f095e8"
+      ]
     },
     {
       "id": 8607,
@@ -88726,7 +88739,7 @@
     {
       "id": 8613,
       "title": "A column left over (.withLeftOver) can still be named in an SQL text, and that fails only once the column is dropped: check such texts against the schema without it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88737,7 +88750,11 @@
       "body": "From SW-8597. The guide warns of it.\n\nDone (94edad31ca), in batch 79: a text checked against Schema.current.asUsedBy Tables.all says that the column is left over. Not automatic.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a389127c22",
+        "4f27f095e8",
+        "94edad31ca"
+      ]
     },
     {
       "id": 8614,
@@ -88782,7 +88799,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/json-mapping.md §3.2 (f): bank and payment APIs write \"165.88\"; std has only Rat and Json.Number, and no Json.Codec Float either, so a weather API's answer can't be read. Type Decimal = { digits: Int, places: Nat }; json.text or json.digits says how it is written. About 45 min.\n\nStarted by mistake at 16:47 and stopped before anything was merged: the design of a decimal type is D4238 (docs/proposals/exact-decimals.md, SW-8555), open for Matt, and that paper tried this one (places in the value) and found that 'paid never exceeds the total' isn't provable by arithmetic, and that 1.0 and 1.00 differ. The JSON paper's sketch doesn't mention it. Waits for D4238; what this ticket adds to SW-8555: outside APIs write amounts as text, \"165.88\", with a varying number of decimals (Open Banking: up to 5).",
+      "body": "docs/proposals/json-mapping.md §3.2 (f): bank and payment APIs write \"165.88\"; std has only Rat and Json.Number, and no Json.Codec Float either, so a weather API's answer can't be read. Type Decimal = { digits: Int, places: Nat }; json.text or json.digits says how it is written. About 45 min.\n\nStarted by mistake at 16:47 and stopped before anything was merged: the design of a decimal type is D4238 (docs/proposals/exact-decimals.md, SW-8555), open for Matt, and that paper tried this one (places in the value) and found that 'paid never exceeds the total' isn't provable by arithmetic, and that 1.0 and 1.00 differ. The JSON paper's sketch doesn't mention it. Waits for D4238; what this ticket adds to SW-8555: outside APIs write amounts as text, \"165.88\", with a varying number of decimals (Open Banking: up to 5).\n\nAsked for again by the eleventh trial (finding 7): neither Float nor Rat has a Json.Codec; Jira's story points are 0.5. Waits for D4238.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89032,7 +89049,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4228, Matt, 26 Dec 2026: 'D4228 yes' (yes, starting with the measurement). docs/proposals/http-client.md §7.2. 45 min for figures: program size, build time, licences and engine (C or not), macOS and Linux, a container. It stops there if they are bad; Matt sees them before anything is built in. Then 1 to 2 h to build, with a review.\n\nMeasured on the Mac (lane/SW-8629, b810647735 and 24c791b6c5, not for merging; its scripts are dev/tls-measure). In a crate of its own, linked only where asked for: +1.3 KB in a program without https, +3.0 MB with aws-lc-rs (+1.4 MB with ring) in one that uses it, stitchwort +3.0 MB, clean build +41 s, start 16-20 ms against 10. Inside crates/rt every program grew 0.7 MB. Design: net.secure (handle, name, limit) turns a connected socket into a secured one; PostgreSQL calls the same after its SSLRequest and refuses bytes that came early. To settle in the build: the Mac's certificate check may outrun our limit (a thread, as for names); no certificates found should be told at the start; a cut without close_notify is an error. rustls deprecated ring in 0.23.48 (3 Dec 2026, checked). Waits for D4246 and for the Linux figures from Overmind. Model result: Opus, worked, 116 min (est. 45; half of it waiting for load).\n\nD4246 is on the decisions page.\n\nWhen https is built: undo Origin.fromEnv's refusal of https, Http.Call.secureFault, the message's http example, and the guide's words (SW-8649).",
+      "body": "D4228, Matt, 26 Dec 2026: 'D4228 yes' (yes, starting with the measurement). docs/proposals/http-client.md §7.2. 45 min for figures: program size, build time, licences and engine (C or not), macOS and Linux, a container. It stops there if they are bad; Matt sees them before anything is built in. Then 1 to 2 h to build, with a review.\n\nMeasured on the Mac (lane/SW-8629, b810647735 and 24c791b6c5, not for merging; its scripts are dev/tls-measure). In a crate of its own, linked only where asked for: +1.3 KB in a program without https, +3.0 MB with aws-lc-rs (+1.4 MB with ring) in one that uses it, stitchwort +3.0 MB, clean build +41 s, start 16-20 ms against 10. Inside crates/rt every program grew 0.7 MB. Design: net.secure (handle, name, limit) turns a connected socket into a secured one; PostgreSQL calls the same after its SSLRequest and refuses bytes that came early. To settle in the build: the Mac's certificate check may outrun our limit (a thread, as for names); no certificates found should be told at the start; a cut without close_notify is an error. rustls deprecated ring in 0.23.48 (3 Dec 2026, checked). Waits for D4246 and for the Linux figures from Overmind. Model result: Opus, worked, 116 min (est. 45; half of it waiting for load).\n\nD4246 is on the decisions page.\n\nWhen https is built: undo Origin.fromEnv's refusal of https, Http.Call.secureFault, the message's http example, and the guide's words (SW-8649).\n\nLinux (Overmind, x86-64 musl, 26 Dec 18:21-18:42, 24c791b6c5; relayed, not rerun): nothing without https; +3.59 MB with aws-lc-rs, +1.52 MB with ring, for hello and for http alike; the compiler +4.2 / +2.0 MB; the crates alone from clean 44 / 22 s. Static, and the system's store is found. For the build: (1) use_tls.o goes before the libraries in the link, as GNU ld reads in order; (2) with no CA bundle every connection fails with NoCertificates: say so at the start, name SSL_CERT_FILE and that a small image needs a bundle; (3) a local handshake took about 80 ms with aws and 3-8 ms with ring, one run each, unexplained: measure it properly. D4246 has the figures (version 2).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89048,7 +89065,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.",
+      "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.\n\nReproduced from Overmind's program (scratchpad keep-8630/a.sw): def t (r: Rec): {Ask} Nat := let x := Some ((if r.size == 1 then r.run else r.run) ()); wants x, with wants (o: Option Nat). E-TYPE-MISMATCH at x: expected Option Nat, but Option ({Ask} Nat). The call's function must be worked out (an if, or a lambda called in place) and the later use typed Option Nat; a match on x, or let x: Option Nat := …, is accepted. A call by name in the same place runs, so decide first whether this should too; if not, the message should say that the let keeps the computation and suggest the type.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89107,7 +89124,7 @@
     {
       "id": 8634,
       "title": "routes.answer isn't found on a local let list of routes, only on a def or with an annotation",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89115,7 +89132,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.",
+      "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.\n\nDone (04ccdc1942), in batch 80: dot notation waits only where choosing an alias would settle an unknown; Routes must be imported by name, and the error offers that import. The batch runs the server's completion tests.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89123,7 +89140,7 @@
     {
       "id": 8635,
       "title": "E-AUTO-FALSE at Endpoint.on marks the whole call, not the path that hides something",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89131,7 +89148,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.",
+      "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.\n\nDone on lane/SW-8669 (b8dde54a48), read by the orchestrator; in batch 80. A false condition is marked at the one argument it is about; about several, the whole call as before. Model result: Opus, worked, 25 min with SW-8634 and a look at SW-8630 and SW-8669 (est. 50); the orchestrator resolved its conflict with SW-8676's lane.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89139,7 +89156,7 @@
     {
       "id": 8636,
       "title": "Move Nat.toTextNot and Http.Hole.natIsSegment from EndpointLaws.sw to beside Nat.toText and Hole.natReadShow",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89150,7 +89167,9 @@
       "body": "General lemmas proved in SW-8628.\n\nDone on lane/SW-8603 (6df343cf6d), for batch 78.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6df343cf6d"
+      ]
     },
     {
       "id": 8637,
@@ -89194,7 +89213,7 @@
     {
       "id": 8639,
       "title": "The law that a printed response is read back by Http.readResponse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89205,7 +89224,10 @@
       "body": "Tested in SW-8625, not proved.\n\nDone on lane/SW-8603 (ba851d1ee0), for batch 78: Http.Response.readBack, for every response, method and limits that Http.Response.ReadsBack holds of; received says what arrives.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a069a1643d",
+        "ba851d1ee0"
+      ]
     },
     {
       "id": 8640,
@@ -89265,7 +89287,7 @@
     {
       "id": 8643,
       "title": "Net can't send and watch for an answer at once: an early 413 from a server that keeps the connection open arrives only at the call's limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89273,7 +89295,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).",
+      "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).\n\nDone on lane/SW-8643 (63d1a1ef53), read by the orchestrator; in batch 80. Net.sendWatching (host net.sendWatching): a send that, where it would wait for room, also stops when there is something to receive, and says how much went. The client stops on a status of 300 or over (RFC 9112 9.5, curl's line) and sends on after a success (RFC 9110 7.5). A 413 with the connection left open: 20.08 s to 0.13 s. A 200 before the end from a server that never reads the rest still waits for the limit. Linux: docs/reviews/SW-8643-linux.sh, for Overmind. Model result: Opus, worked, 29 min with SW-8687 (est. 90).\n\nLinux, Overmind at 63d1a1ef53: the three host tests and the built executable pass; the test on the machine failed once with a cold cache and passed three times after (SW-8700).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89336,7 +89358,7 @@
     {
       "id": 8647,
       "title": "A field attribute that a hand-written instance ignores says nothing: json.as or json.digits on a field whose type has its own Json.Codec",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89347,12 +89369,14 @@
       "body": "Reasoned by SW-8624's lane, not tested: try it first. Perhaps L-MARK-UNUSED should fire.\n\nDone (cd0017240d), for batch 78: L-MARK-UNUSED for json.as and json.either too.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "cd0017240d"
+      ]
     },
     {
       "id": 8648,
       "title": "The self-hosted formatter and a named argument in an attribute, @[json.as Json.seconds]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89363,7 +89387,9 @@
       "body": "SW-8624's lane read that tools/fmt refuses it, not run. Pin that it is refused, not printed differently. Taking it into a slice is Matt's (D3688).\n\nDone (465150e84a), for batch 78: pinned that tools/fmt refuses them.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "465150e84a"
+      ]
     },
     {
       "id": 8649,
@@ -89491,7 +89517,7 @@
     {
       "id": 8655,
       "title": "Http.Problem.isOutage: one library function for 'try again later' (NotSent, NoAnswer, a 5xx or 429), which each service writes in nine lines now",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89502,12 +89528,15 @@
       "body": "Proposed by SW-8649's lane: issue-tracker.sw, shop.sw and shop-orders.sw each have it. It decides what counts as an outage for everybody; see first what the next trial writes.\n\nDone on lane/SW-8668 (433f582d02), in batch 78: problem.isOutage (NotSent, NoAnswer, 408, 429, 5xx but 501 and 505), problem.retryAfter now (seconds or a date), Http.Date.read, and 202, 402, 410.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2474fa3455",
+        "433f582d02"
+      ]
     },
     {
       "id": 8656,
       "title": "E-MAIN-TYPE names a handler only for Files: use the lookup that a call in main has (main_abilities.rs); and the Files note is lost when main is run by its full name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89518,7 +89547,10 @@
       "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").\n\nDone (bc211fb443), for batch 78: E-MAIN-TYPE and E-RUN-TYPE name the handlers and their order. The same commit mends files.rs's the_advice_to_wrap_main_is_for_the_library_s_files, broken in main by SW-8651.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7597ee4b74",
+        "bc211fb443"
+      ]
     },
     {
       "id": 8657,
@@ -89543,7 +89575,7 @@
     {
       "id": 8658,
       "title": "Two interfaces from one library file that isn't loaded yet compare as equal in module.rs (Global::Pending), so an instance can be silently dropped",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89554,7 +89586,10 @@
       "body": "Met by SW-8627's lane, which compares the last part of the names as well, for its own case only. Find the other places that compare a Pending interface, with a program that shows each fault, or a comment on Global::Pending if there are none.\n\nDone (890be8f7d7), for batch 78, at the root: Global::Pending holds the name's place in the index, so two names of one unloaded file differ. import Std.Json (Key as MapKey) with an instance by hand was refused with E-INSTANCE-OVERLAP. SW-8627's workaround is gone. Cache format 64.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "4a6ae7d22c",
+        "890be8f7d7"
+      ]
     },
     {
       "id": 8659,
@@ -89575,7 +89610,7 @@
     {
       "id": 8660,
       "title": "Secret.same, a comparison that takes the same time whatever is right, and request.bearer giving a Secret as request.basic does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89586,7 +89621,11 @@
       "body": "Secret's doc tells each program to write Crypto.sameBytes a.reveal.utf8 b.reveal.utf8; bearer gives a plain Text, which a log or an error can print. From SW-8657's lane.\n\nDone on lane/SW-8660 (17e8bb67ed), read by the orchestrator; for batch 78. Secret.same with Secret.sameIff (a.same b = True iff a = b); request.bearer is an Option Secret; the bearer law is unchanged. Model result: Opus, worked, 72 min (est. 70), with SW-8656, SW-8658, SW-8647, SW-8648.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7597ee4b74",
+        "4a6ae7d22c",
+        "17e8bb67ed"
+      ]
     },
     {
       "id": 8661,
@@ -89623,7 +89662,7 @@
     {
       "id": 8663,
       "title": "An unknown plain word is offered any library function of that name, helpers included: missing gives 'the library has Std.Json.missing'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89634,12 +89673,14 @@
       "body": "scope.rs, the note 'the library has …: write it in full'. Json.missing makes a JSON error and is no help where a Nat is wanted. Ideas: leave out what the library marks as its own helper, or what can't have the type wanted there. Seen in batch 76; examples/reject/unknown-names-every.sw uses another word since.\n\nDone (ad6bb7dee6), in batch 79: where plain data is wanted, a library name that takes an argument isn't offered.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "ad6bb7dee6"
+      ]
     },
     {
       "id": 8664,
       "title": "An untyped let service := () => answer () in everyRespond's property: the error is about _holds and _handler, and could say to write the type on the let",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89650,12 +89691,15 @@
       "body": "From SW-8537's lane. With it: a test that a ? in such a rule shows its goal (checked by hand only; needs an example in examples/goals), and how much longer a body that fails takes to say so (up to four more attempts; none of 14 rejected examples was noticeably slower).\n\nDone (07c6677d15), in batch 79: a label and a note on the let, by a general rule. rows_known's retry costs little; the 45.8M steps of moved-rows-print-alike aren't from it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e072d0b39b",
+        "07c6677d15"
+      ]
     },
     {
       "id": 8665,
       "title": "A guide chapter that puts client and database together: save, mark, call with the saved key, settle, a worker, a webhook with its signature",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89666,12 +89710,18 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 1, 2 and 9. The trial's program is in the scratchpad's trial-10/src. Says too what one request at a time means once a handler makes a call, and an API that calls back before it answers.\n\nDone on lane/SW-8665 (5ae10d27d4, 1c6d97ce09), in batch 79: guide chapter 16, somebody else's API, with examples/bakery.sw, run for real with a worker killed between the charge and the answer: one charge. Its theorem: the worker leaves a paid order paid, whatever the API answers; the routes aren't proved. Model result: Opus, worked, 62 min (est. 110), with SW-8666.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a0947008fc",
+        "b19ab939c4",
+        "9d46a57289",
+        "1c6d97ce09",
+        "5ae10d27d4"
+      ]
     },
     {
       "id": 8666,
       "title": "A law for a program that calls another service between two transactions: whatever the API answers, each write keeps the rule",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89682,12 +89732,17 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 3 (faults/06). First see what examples/accept/sql-keeps.sw does with 'a call to another service in the gap'. Like Sql.StepsWithClock, under Client.answeredBy.\n\nDone on lane/SW-8665 (72045a0a7e, 0f552e262c, 8f84055fa3), statement read by the orchestrator; in batch 79. Sql.WorkerSteps and Sql.StepsCalling: each write keeps the rule whatever each call is answered or fails with (std/Sql/StepsCalling.sw); Http.Client.Answers, given, givenFrom; Effect.passesFirst. Http.Client only.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "b19ab939c4",
+        "8f84055fa3",
+        "0f552e262c",
+        "72045a0a7e"
+      ]
     },
     {
       "id": 8667,
       "title": "Two errors that blame the wrong thing: a record type that isn't imported (E-NOT-A-RECORD with a type from further down), and 'Taking already has after', a name nobody declared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89698,12 +89753,17 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6feeeaa846",
+        "5f2dba46a3",
+        "bb00cff413",
+        "fbfb18cc97"
+      ]
     },
     {
       "id": 8668,
       "title": "Sql.transaction in a worker, which has no caller to refuse: it needs Throw ApiError today",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89714,7 +89774,11 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 4 (faults/03).\n\nDone on lane/SW-8668 (0a63f4f16d), read by the orchestrator; in batch 78. A function that refuses nothing leaves the type open (Throw r), so Sql.transaction stays the one function; new: Throw.never with Throw.neverIs, and Sql.Steps.never. No existing statement changed. Limit: Sql.Steps.bind doesn't fit a function composed of {Sql, Fail} ones. Model result: Opus, worked, 25 min (est. 60), with SW-8655.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2474fa3455",
+        "433f582d02",
+        "0a63f4f16d"
+      ]
     },
     {
       "id": 8669,
@@ -89727,7 +89791,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.\n\nWhat sql.names waits for is in docs/proposals/sql-mark.md (0f673b4842, in batch 80). Waits for D4224.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89735,7 +89799,7 @@
     {
       "id": 8670,
       "title": "The split-transaction hint advises one transaction when there is a call between the two: say 'or check again in the second'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89746,12 +89810,15 @@
       "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 10. Small things there too: import Std (arithmetic) doesn't say it is a keyword; Failed in two enumerations is ambiguous when only one is imported by name; List has no distinct; no Http.Status.paymentRequired.\n\nDone (83be8db3d9), in batch 79: L-SPLIT-TRANSACTION says what to do where a call has to come between.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6feeeaa846",
+        "83be8db3d9"
+      ]
     },
     {
       "id": 8671,
       "title": "check --std panics on a library file with unresolved names: 'an item outlived its placeholder (invariant 1)', crates/elab/src/queue.rs:393",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89762,7 +89829,10 @@
       "body": "Found by SW-8639's lane, five times of five on Http/ResponseLaws.sw while some of its names were unresolved. Reproducer: scratchpad keep-8603/sw8639-panic.sw in place of that file (lane/SW-8603), then check --std. Not made smaller. A panic hides the real E-UNKNOWN-NAME.\n\nDone on lane/SW-8671 (453b0f8133), read by the orchestrator; in batch 79. Cause: a failed declaration's messages are worded with the unknowns set aside, but not the queue of waiting checks, so a trial undone meanwhile found items whose unknowns were gone. An ordinary three-line program did it: theorem same ∀ (a b: Text): (if a == b then 1 else 2) = 3 := let f := x => x.snd; byComputing. Now every table tied to the unknowns goes and comes back together. No way was found for it to lose a declaration or an error: it runs only after one failed. Model result: Opus, worked, 39 min (est. 75), with SW-8664 and SW-8663.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e072d0b39b",
+        "453b0f8133"
+      ]
     },
     {
       "id": 8672,
@@ -89783,7 +89853,7 @@
     {
       "id": 8673,
       "title": "import Std.Sql.Query (..) and Std.Sql.Ordered (..), then def Narrows.foo: accepted since SW-8658, where E-STD-NAMESPACE refused it, since that check looks only at names with one meaning",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89791,15 +89861,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.",
+      "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.\n\nDone (67dca2a8c6), in batch 79: an ambiguous library namespace is closed too (E-STD-NAMESPACE). One shared by a library type and the project's own is still the project's.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "67dca2a8c6"
+      ]
     },
     {
       "id": 8674,
       "title": "E-ABILITY for Sql.transaction in a function without Throw should name Throw r and Throw.never; or the compiler takes the undetermined refusal as Empty",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89807,15 +89879,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.",
+      "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.\n\nDone (fb7d491f52), in batch 79: names Throw r or Throw.never where nothing settles what is thrown.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "fb7d491f52"
+      ]
     },
     {
       "id": 8675,
       "title": "No law for a worker's loop that calls another service: collect is proved for one order, round over all of them isn't; and prove the bakery's routes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89826,12 +89900,17 @@
       "body": "From SW-8665. Guide chapter 16 says that both are missing. Sql.StepsCalling.bind and .noCalls are used by no example yet.\n\nDone on lane/SW-8675 (36b1c635cf, 351aea81c0), statements read by the orchestrator; in batch 79. The bakery's worker (roundKeepsPaid), its service with the webhook (everyRequest) and any mixture of the two, stopped anywhere (staysPaid, staysOrdered), keep a paid order paid; no change to the program. Library: map, filterMap, forEach, bind and noCalls for Sql.WorkerSteps and Sql.StepsCalling, Sql.keepsMap. Model result: Opus, worked, 27 min (est. 70).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "90206fcb1d",
+        "351aea81c0",
+        "36b1c635cf",
+        "b19ab939c4"
+      ]
     },
     {
       "id": 8676,
       "title": ".withHeader with a value worked out at run time ends in E-RESOURCE (a value was too large to write out), with no word of Http.Test.withHeader, which works",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89839,10 +89918,15 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8665: a webhook's signature in a test.",
+      "body": "From SW-8665: a webhook's signature in a test.\n\nDone on lane/SW-8676 (257cd921e3), read by the orchestrator; in batch 79. The error is at the call and says what to write instead; the code stays E-RESOURCE. New library-only attribute @[auto.help \"TEXT\"]: a note where an automatic argument of a call can't be settled. The orchestrator bumps the cache format for its table. Model result: Opus, worked, needed one fix (cache format), 27 min for the five (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a0947008fc",
+        "57663150d4",
+        "257cd921e3",
+        "e072d0b39b"
+      ]
     },
     {
       "id": 8677,
@@ -89863,7 +89947,7 @@
     {
       "id": 8678,
       "title": "Queries: totals over two child tables at once (an invoice's payments and its credit notes), to order and filter by",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89874,12 +89958,17 @@
       "body": "What the ninth trial needed (docs/reviews/ninth-database-trial.md, step 4). One join counts each payment once for every credit note. See guide chapter 14, 'Two columns together'.\n\nDone on lane/SW-8678 (a6301fd461), read by the orchestrator; in batch 79. Sql.WithTotals: a query whose rows are a record of the program's, the row and a field for each total of another table; one statement, with a subquery for each. Laws: rowsKept, found, readBack, Sql.Query.totalBeside. No existing statement changed. Agreement with PostgreSQL: 4,570 and 10,866 comparisons in each of two databases, nothing new. The ninth trial's list works with it (26 tests in a copy). Model result: Opus, worked, 35 min (est. 80), with SW-8680.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a0947008fc",
+        "fe7769cfdf",
+        "a6301fd461",
+        "a389127c22"
+      ]
     },
     {
       "id": 8679,
       "title": "Taking a Nat column from an optional one: the error names Sql.Addend Nat (Option Int) and not .orZero",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89887,15 +89976,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Done (83a0d5a3d1), in batch 79: the note names .orZero.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "83a0d5a3d1"
+      ]
     },
     {
       "id": 8680,
       "title": "agreement.sw: queryKinds has as many kinds as the default COUNT, so one more fails as 'never made': derive it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89906,12 +89997,15 @@
       "body": "Done (ff92bbf316), in batch 79: each kind is made at least once, however many there are; a COUNT far below 40 still fails, and the docs say so.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "fe7769cfdf",
+        "ff92bbf316"
+      ]
     },
     {
       "id": 8681,
       "title": "Elaborator test queue::tests::a_field_on_a_waiting_literal_keeps_the_literal fails: this needs the prelude's Effect.Comp",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89919,10 +90013,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Failed before SW-8671 too (a binary of 26 Dec 18:58). Our verifiers don't run the queue's tests: find the commit that broke it, and whether the test or the compiler is wrong.",
+      "body": "Failed before SW-8671 too (a binary of 26 Dec 18:58). Our verifiers don't run the queue's tests: find the commit that broke it, and whether the test or the compiler is wrong.\n\nDone (582bb24b13), in batch 79: the compiler was wrong, not the test: waits_for_value asked for Comp before it was loaded.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "582bb24b13"
+      ]
     },
     {
       "id": 8682,
@@ -89943,7 +90039,7 @@
     {
       "id": 8683,
       "title": "Laws that shorten a handler's proof: 'a write that keeps the rule, then the rest' and 'refuse, or go on'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89951,7 +90047,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.",
+      "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.\n\nDone on lane/SW-8683 (5fa0c3341f), read by the orchestrator; in batch 80. Sql.Write.Keeps, Sql.Add.Keeps, their .step, Sql.Steps.ifElse (and for the clock and calls). bakery.sw 660 to 594 lines, sql-nobody-to-refuse's proofs 27 to 13; workshop, signing-in and sql-keeps left as they are. No program and no theorem about a whole service changed. Checks slightly slower (bakery 3.3 to 3.8 s CPU). Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89975,7 +90071,7 @@
     {
       "id": 8685,
       "title": "docs/reviews/postgres-session-probe/session.sw lacks an arm for Described.Step.AtEntry, so the_review_services_and_programs_still_check fails",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89986,7 +90082,9 @@
       "body": "Found by SW-8601's lane; not from its change. Our verifiers don't run that test: add it to the ones for library changes.\n\nMended by the orchestrator on batch-79: the missing arm. The verifier's list has the test from batch 79 on.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "c6e051ff3f"
+      ]
     },
     {
       "id": 8686,
@@ -90007,7 +90105,7 @@
     {
       "id": 8687,
       "title": "A Secret given where a Text is wanted: the error suggests token.value, which E-ABSTRACT then refuses; it should name .reveal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90015,7 +90113,215 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.",
+      "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.\n\nDone (63b6fba17d), in batch 80: outside an abstract new type's home the note names the type's own functions, both ways (secret.reveal, Secret.of text).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8688,
+      "title": "After a value too large to write out at one call, the check stops and the file's other errors go unreported",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8689,
+      "title": "cases text, event then cases then … ends in E-MALFORMED, an unsolved metavariable",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8683's lane: a nested bare cases in the tail of a cases that names what it splits, on a handler's proof. The message says it is a bug in the compiler. Repro: scratchpad keep-8683/malformed (named.sw, its log, the compiler's sha256).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8690,
+      "title": "A law that doesn't fit because the program was moved to a larger row: the error doesn't mention the move",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8683's lane: Sql.Steps.ifElse stated with a clock that the handler doesn't use doesn't unify, as its if sits under a move of rows; the error shows two programs that look alike. A note should say that one was moved from which row to which, and that the law fits at the smaller row (keepsWithClock and its like carry the result over). Two failed probes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8691,
+      "title": "Six programs under docs/reviews that no test checked: two had stopped checking, mended, and all six are in the test",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8643's lane (serializable-rerun/rerun.sw); typed-database-probe/desk.sw had the same missing arm. Added to REVIEW_PROGRAMS: those two, serializable-rerun/model.sw, http-client-probe/quotes.sw, sql-over-postgres/taken.sw and words.sw.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8692,
+      "title": "Trial 11: a newcomer's client of real public APIs that somebody else designed, from their documents: awkward JSON, no Stitchwort server at the other end",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4229: the design must also support a client alone. D4241, D4242, D4244, D4245: which of the shapes met in real APIs read well with today's marks, and which need a hand-written codec. Compiler and guide: batch 79.\n\nDone: docs/reviews/SW-8692-trial-11-real-apis.md. Its three clients (Stripe, GitHub, Jira) are 335 lines, 62 of them mapping by hand; 15 tests. Filed SW-8693 to SW-8698; D4248 (json.flat) and D4249 (json.untagged) on the page. Model result: Opus, worked, 12 min (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8693,
+      "title": "A JSON codec written by hand is as good as a mark: null in an Option field, the log's line, and Json.unread",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8694,
+      "title": "The HTTP client: a form body, waiting for a rate limit by a rule you give it, and a page whose one bad item doesn't lose the rest",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 5, 8, 9. Form: application/x-www-form-urlencoded (Stripe, every OAuth token call), as a hole of a path beside the JSON body. Waiting: a handler round Client.send, so it works in the middle of linkedPages, with a rule from response to wait (GitHub's 403 with x-ratelimit-reset). Items: the good ones and the errors of the bad ones. All optional, nothing by default (D4181).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8695,
+      "title": "E-TERMINATION on content.map (.plain): its advice leads to a second E-TERMINATION, and neither names attach or decreasing by size",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 10. The answer is decreasing Node.size node and content.attach.map (part => Node.plain part.value), in the guide's chapter 7.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8696,
+      "title": "A constructor in a match is E-AMBIGUOUS between two imported types though the scrutinee's type is known",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8697,
+      "title": "stitchwort search 'Text → Text' was still running after two minutes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 12. With --in Std.Http another search took 6 s. On batch 79's compiler, load moderate.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8698,
+      "title": "Small findings of the eleventh trial: sw check src/A.sw beside src/B.sw doesn't say the path means a loose file; n + 1 in a tuple pattern lacks its note; json.as takes no generic codec with an argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8699,
+      "title": "The compiler panics on a small valid-looking program: a variable at level 1 read back with 1 in scope, while wording a mismatch",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind's fuzzer (seed 0x9e3779b9, case 1928, main c52c463ee0), confirmed on the Mac on batch 79. Program: scratchpad keep-8699/a.sw: def t (n: Nat): Nat := (if n > 2 then n else (Map.fromList [(1, n)]).getOr 1 n) |> ((z: Nat) => match (z, 2) with | (a, b) => a). crates/core/src/value.rs:6771. Backtrace, innermost first: quote_as_until, quote_unfolded_shown, pretty::value, Shown::unknown, Ctx::mismatch_worded, queue::Failure::error, queue::compare_waiting, compare::compare_named, inferred_against, fallback_inferred. Old: batches 71 and 73 too. With m a parameter, .size, or [n].getOr it is accepted. The program should probably be accepted, not only not panic.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8700,
+      "title": "The fuzzer stops at a panic: count it as a find for its case and go on; and early-answer test on the machine checks its program after its clock has started",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
