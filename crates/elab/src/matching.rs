@@ -4037,41 +4037,9 @@ fn unconfirmed_now(
     let Some(written) = as_written::unconfirmed(cx, &exprs, goal, base, skip, span)? else {
         return fail(cx, cause);
     };
-    let today = as_written::Today {
-        occurrences: &[],
-        copied: &[],
-        type_terms: &[],
-        goal_term: &Term::Refl,
-        goal_exact: true,
-        needs_goal: &std::cell::Cell::new(false),
-        goal_folded: None,
-        untouched: &[],
-    };
-    // The motive check has its own budget: a goal too large to read back
-    // can be as slow to compare, and today this `match` fails at once. More
-    // where every copy is known to be found: such a goal may hold the whole
-    // of a program, computed.
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let mut budget = match written.outcome {
-        as_written::Outcome::Complete => crate::rewrite::search_budget(cx),
-        _ => crate::rewrite::UNCONFIRMED_BUDGET,
-    };
-    let g = cx.g();
-    let bound = g.machine.budget.limited(&mut budget, || {
-        crate::undo::attempt(cx, |cx| {
-            let bound = bind_generalised(cx, &exprs, &today, Some(&written), base, None)?;
-            let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
-            Ok(checks.then_some(bound))
-        })
-    });
-    let bound = match bound {
-        Ok(Some(Some(Some(bound)))) => bound,
-        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => return Err(e),
-        _ => {
-            snapshot.restore(cx);
-            as_written::report(as_written::Outcome::Unchecked, span);
-            return fail(cx, cause);
-        }
+    let Some(bound) = bind_unconfirmed(cx, &exprs, &written, base, span)? else {
+        as_written::report(as_written::Outcome::Unchecked, span);
+        return fail(cx, cause);
     };
     crate::undo::recovered(cx);
     as_written::report(written.outcome, span);
@@ -4095,12 +4063,124 @@ fn unconfirmed_now(
         span,
         kind,
         base,
-        Box::new(bound),
+        bound,
         false,
         &normals,
         Vec::new(),
         true,
     )
+}
+
+/// The scrutinees bound as `written`, a generalisation the usual test had no
+/// part in, says, if its motive checks: `None`, with nothing bound, if not.
+///
+/// The motive check has its own budget: a goal too large to read back can be
+/// as slow to compare, and the `match` would otherwise fail at once. More
+/// where every copy is known to be found: such a goal may hold the whole of
+/// a program, computed. Where it runs out it is made once more with the
+/// motive's calls as written: one that steps at once (`mixing 64 token`) is
+/// otherwise computed to write the motive down, however large (SW-8518).
+#[inline(never)]
+fn bind_unconfirmed(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    written: &as_written::Written,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Box<Bound>>> {
+    let today = as_written::Today {
+        occurrences: &[],
+        copied: &[],
+        type_terms: &[],
+        goal_term: &Term::Refl,
+        goal_exact: true,
+        needs_goal: &std::cell::Cell::new(false),
+        goal_folded: None,
+        untouched: &[],
+    };
+    let budget = match written.outcome {
+        as_written::Outcome::Complete => crate::rewrite::search_budget(cx),
+        _ => crate::rewrite::UNCONFIRMED_BUDGET,
+    };
+    let bind = |cx: &mut Ctx| {
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let mut budget = budget;
+        let g = cx.g();
+        let bound = g.machine.budget.limited(&mut budget, || {
+            crate::undo::attempt(cx, |cx| {
+                let bound = bind_generalised(cx, exprs, &today, Some(written), base, None)?;
+                let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
+                Ok(checks.then_some(Box::new(bound)))
+            })
+        });
+        if !matches!(bound, Ok(Some(Some(Some(_))))) {
+            snapshot.restore(cx);
+        }
+        bound
+    };
+    let bound = match bind(cx) {
+        Ok(None) => crate::check::written_first(|| bind(cx)),
+        bound => bound,
+    };
+    match bound {
+        Ok(bound) => Ok(bound.flatten().flatten()),
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+/// [`generalised_split`] in a case whose goal and hypotheses are too large to
+/// read back unfolded: of what they compute to but for the calls that can't
+/// hold the scrutinee ([`as_written::computed`]), as a written `match` there
+/// is made ([`unconfirmed_now`]), if that has at most `most` nodes. `None`,
+/// before any alternative is checked, where that can't be done. A copy of the
+/// scrutinee can't be missed, so there is nothing to warn of (SW-8535).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+pub(crate) fn generalised_large_split(
+    cx: &mut Ctx,
+    term: Term,
+    ty: Value,
+    name: ast::Name,
+    skip: Skip,
+    alts: &[Alt],
+    span: stitchwort_syntax::Span,
+    goal: &Value,
+    most: u64,
+) -> Result<Option<Term>> {
+    let base = cx.level();
+    let mark = cx.mark();
+    let ready = (|| {
+        let exprs = one_scrutinee(cx, term, ty, span, Some(name), true)?;
+        let Some(written) = as_written::computed(cx, &exprs, goal, base, Some(skip), most)? else {
+            return Ok(None);
+        };
+        let bound = bind_unconfirmed(cx, &exprs, &written, base, span)?;
+        crate::undo::recovered(cx);
+        Ok(bound.map(|bound| (exprs, bound)))
+    })();
+    let result = match ready {
+        Ok(Some((exprs, bound))) => in_arms(
+            cx,
+            &[Column::Expr(0)],
+            &exprs,
+            alts,
+            &[],
+            span,
+            MatchKind::Match,
+            base,
+            bound,
+            false,
+            &[None],
+            Vec::new(),
+            true,
+        )
+        .map(Some),
+        Ok(None) => Ok(None),
+        Err(e) => Err(e),
+    };
+    cx.reset(mark);
+    result
 }
 
 /// A generalised `match`'s alternatives checked against its motive, and

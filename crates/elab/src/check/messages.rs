@@ -1965,6 +1965,27 @@ pub(super) fn quote_or_written_by_size(
 /// applies.
 pub(super) const FOLDED_NODES: u64 = 2_000_000;
 
+thread_local! {
+    /// Set within [`written_first`].
+    static WRITTEN_FIRST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `f`, in which [`quote_folded`] tries every call written as the call from
+/// the start, where that costs less, and not only after the [`READ_STEPS`]
+/// steps it gives to computing the calls that step at once. For a second try
+/// of something allowed fewer steps than that, which one such call used up
+/// (`mixing 64 token`, SW-8518).
+pub(crate) fn written_first<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            WRITTEN_FIRST.set(self.0);
+        }
+    }
+    let _restore = Restore(WRITTEN_FIRST.replace(true));
+    f()
+}
+
 /// `value::quote_folded`, or, where a call that steps at once computes a
 /// value too large to write out (`grow 30 (Leaf x)` in a hypothesis that
 /// is only along for the ride) or takes more than [`READ_STEPS`] steps or
@@ -1984,6 +2005,11 @@ pub(crate) fn quote_folded(
 ) -> std::result::Result<Term, ResourceError> {
     use stitchwort_core::value::quote_folded_at_most;
     let budget = &g.machine.budget;
+    if WRITTEN_FIRST.get() {
+        return quote_as_written_or(g, level, value, || {
+            quote_folded_at_most(g, level, value, FOLDED_NODES)
+        });
+    }
     // What a later report names as being unfolded, kept as it was if the
     // fallback succeeds.
     let ran_out_in = budget.take_ran_out_in();

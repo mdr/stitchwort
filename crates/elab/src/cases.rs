@@ -41,7 +41,9 @@
 //! all of these fail on a goal that waits for a call of a function sealed
 //! here, such as a transaction, and the function's home says what every such
 //! call is, they are made again, and go past such calls by that
-//! ([`through_seal`], SW-8487).
+//! ([`through_seal`], SW-8487). Where they fail and a case was too large to
+//! write out in full, as every case is of a handler that hashes a token, a
+//! last one splits such cases too ([`large_try`], SW-8535).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -277,6 +279,10 @@ enum Reads {
 struct Manner {
     reads: Reads,
     seals: Seals,
+    /// Whether a case whose goal and hypotheses are too large to write out in
+    /// full is split all the same, in what they compute to but for the calls
+    /// that can't hold what is split ([`split_large`], SW-8535).
+    large: bool,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -333,11 +339,13 @@ pub(crate) struct Wants {
     sealed: RefCell<Vec<DefId>>,
     /// [`Seals::InFull`]: a try stopped after [`BRIEFLY`].
     brief: Cell<bool>,
+    /// [`Manner::large`]: a case was too large to split, or to decide.
+    large: Cell<bool>,
 }
 
 impl Wants {
     fn add(&self, other: &Wants) {
-        self.add_seals(other);
+        self.add_later(other);
         for (mine, others) in [
             (&self.closing, &other.closing),
             (&self.inside, &other.inside),
@@ -347,10 +355,12 @@ impl Wants {
         }
     }
 
-    /// What `other` met of sealed calls.
-    fn add_seals(&self, other: &Wants) {
+    /// What `other` met that [`cases_start`]'s later rounds are for: sealed
+    /// calls, and cases too large.
+    fn add_later(&self, other: &Wants) {
         self.add_sealed(&other.sealed.borrow());
         self.brief.set(self.brief.get() || other.brief.get());
+        self.large.set(self.large.get() || other.large.get());
     }
 
     fn add_sealed(&self, ids: &[DefId]) {
@@ -419,6 +429,9 @@ pub(crate) struct Run {
     looked_for_seals: Cell<bool>,
     /// Whether a program was split as data ([`splits_past_a_seal`]).
     took_program_apart: Cell<bool>,
+    /// Set while a case's goal is decided ([`decide_case`]), and still where
+    /// the steps ran out in that.
+    deciding: Cell<bool>,
     /// `t`, for `cases then t`.
     body: Option<Box<Expr>>,
     /// The `cases` as written: the alternatives' bodies are `cases`s with
@@ -568,9 +581,10 @@ impl Run {
 /// Whether a way of proving that is tried only where every other fails has
 /// to wait here: inside `cases`' `t`, tried in each case, where a failure
 /// tells `cases` to go on splitting. It is then told that the first of its
-/// last tries, which all take such steps, is worth making.
+/// last tries, which all take such steps, is worth making. [`large_try`] is
+/// after them all, so nothing waits there.
 pub(crate) fn left_to_last_try(cx: &Ctx) -> bool {
-    let run = cx.cases.as_ref().filter(|run| run.last == Last::No);
+    let run = (cx.cases.as_ref()).filter(|run| run.last == Last::No && !run.manner.large);
     if let Some(run) = run {
         run.wants.closing.set(true);
     }
@@ -765,14 +779,112 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// a try that splits what a program tests whole ([`program_tries`]), what
 /// fails here takes nothing from the declaration's limits, and has as many
 /// steps, its own; what succeeds takes its steps as any proof does.
+///
+/// Where all of these fail and one of them met a case too large to split, or
+/// to decide, one more try is made ([`large_try`], SW-8535).
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let wants = Wants::default();
+    match sealed_tries(cx, expr, expected, &wants) {
+        Err(e) if !crate::undo::fatal(&e) && wants.large.get() => large_try(cx, expr, expected, e),
+        result => result,
+    }
+}
+
+/// The last try of a `cases` whose others failed with `error`, a case having
+/// been too large to write out in full. A handler that hashes a token it
+/// doesn't know makes every case so, though the hash has nothing to do with
+/// what the handler branches on. This one splits such a case
+/// ([`Manner::large`]).
+///
+/// It follows the program: it splits what that tests whole and goes past
+/// sealed calls, since the ways of looking inside take more cases, each of
+/// which costs much here. Like those tries, it isn't made for a goal with an
+/// unknown, and has steps of its own ([`crate::known_arms::Pool::Large`]).
+#[inline(never)]
+fn large_try(cx: &mut Ctx, expr: &Expr, expected: &Value, error: Diagnostic) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let pool = crate::known_arms::Pool::Large;
+    cx.e.decl.known_arms.change_pools(pool);
+    let left = cx.e.decl.known_arms.whole_left();
+    let before = budget.total_work();
+    let (large, steps) = budget.apart(|| {
+        if left == 0 || holds_unknown(cx, expected)? {
+            return Ok(None);
+        }
+        // `t` may be written for the goal with the sealed call in it.
+        let seals: &[Seals] = match body {
+            Some(_) => &[Seals::Briefly, Seals::Past],
+            None => &[Seals::Past],
+        };
+        let mut open = None;
+        for &seals in seals {
+            let errors = cx.e.attempt.branch_errors.borrow().len();
+            let unused = Cell::new(false);
+            let met = Wants::default();
+            let way = Way {
+                thrifty: false,
+                or_first: false,
+                last: Last::No,
+                manner: Manner {
+                    reads: Reads::Whole,
+                    seals,
+                    large: true,
+                },
+            };
+            let told = (&unused, &unused, &met);
+            match attempt(cx, targets, body, *span, expected, way, told) {
+                Err(e) if !crate::undo::fatal(&e) => {
+                    (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+                    // One that stopped early has nothing to say.
+                    if !met.brief.get() {
+                        open = Some(match open {
+                            Some(before) => later_error(before, Some(e)),
+                            None => e,
+                        });
+                    }
+                }
+                result => return result.map(Some),
+            }
+        }
+        open.map_or(Ok(None), Err)
+    });
+    let short = cut_short(left, cx.e.decl.known_arms.whole_left());
+    cx.e.decl.known_arms.change_pools(pool);
+    let large = match large {
+        Ok(Some(term)) => {
+            budget.take_in(steps)?;
+            return Ok(term);
+        }
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    crate::known_arms::leave_out(cx.e, before);
+    Err(match (left, short) {
+        (0, _) => error.with_note(no_last_try("didn't make", LARGE_CASES)),
+        (_, true) => error.with_note(no_last_try("cut short", LARGE_CASES)),
+        _ => later_error(error, large),
+    })
+}
+
+/// [`cases_start`]'s tries but the last. `wants` is told whether a case was
+/// too large.
+#[inline(never)]
+fn sealed_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Result<Term> {
     let g = cx.g();
     let budget = &g.machine.budget;
     let began = budget.total_work();
     let whole = cx.e.decl.known_arms.whole_left();
-    let wants = Wants::default();
-    let error = match program_tries(cx, expr, expected, Seals::Briefly, &wants) {
+    let error = match program_tries(cx, expr, expected, Seals::Briefly, wants) {
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
@@ -797,7 +909,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         let arms = &cx.e.decl.known_arms;
         arms.give_whole(whole - arms.whole_left());
     }
-    cx.e.decl.known_arms.change_pools();
+    let pool = crate::known_arms::Pool::PastSeals;
+    cx.e.decl.known_arms.change_pools(pool);
     let left = cx.e.decl.known_arms.whole_left();
     let before = budget.total_work();
     let (past, steps) = budget.apart(|| {
@@ -805,14 +918,16 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             return Ok(None);
         }
         let errors = cx.e.attempt.branch_errors.borrow().len();
-        let result = program_tries(cx, expr, expected, Seals::Past, &Wants::default());
+        let met = Wants::default();
+        let result = program_tries(cx, expr, expected, Seals::Past, &met);
+        wants.large.set(wants.large.get() || met.large.get());
         if result.is_err() {
             (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
         }
         result.map(Some)
     });
     let short = cut_short(left, cx.e.decl.known_arms.whole_left());
-    cx.e.decl.known_arms.change_pools();
+    cx.e.decl.known_arms.change_pools(pool);
     let past = match past {
         Ok(Some(term)) => {
             budget.take_in(steps)?;
@@ -825,10 +940,15 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     // What stopped early goes on as if neither it nor the last tries had been
     // made: with all the steps there were.
     let error = match brief {
-        true => match program_tries(cx, expr, expected, Seals::InFull, &Wants::default()) {
-            Err(e) if !crate::undo::fatal(&e) => e,
-            result => return result,
-        },
+        true => {
+            let met = Wants::default();
+            let result = program_tries(cx, expr, expected, Seals::InFull, &met);
+            wants.large.set(wants.large.get() || met.large.get());
+            match result {
+                Err(e) if !crate::undo::fatal(&e) => e,
+                result => return result,
+            }
+        }
         false => error,
     };
     // A case that one of the last tries left open says more than that another
@@ -917,6 +1037,7 @@ fn program_tries(
     let inside = Manner {
         reads: Reads::Inside,
         seals,
+        large: false,
     };
     let Expr::Cases {
         targets,
@@ -957,6 +1078,7 @@ fn program_tries(
             manner: Manner {
                 reads: Reads::Whole,
                 seals,
+                large: false,
             },
         };
         let errors = cx.e.attempt.branch_errors.borrow().len();
@@ -970,7 +1092,7 @@ fn program_tries(
             way,
             (&unused, &unused, &whole),
         );
-        wants.add_seals(&whole);
+        wants.add_later(&whole);
         if result.is_err() {
             (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
         }
@@ -998,10 +1120,11 @@ fn cut_short(before: u64, after: u64) -> bool {
     before < STEPS && after == 0
 }
 
-/// What a [`Reads::Whole`] try does, and one that goes [past](Seals::Past)
-/// sealed calls, for [`no_last_try`].
+/// What a [`Reads::Whole`] try does, one that goes [past](Seals::Past)
+/// sealed calls, and [`large_try`], for [`no_last_try`].
 const WHOLE_READS: &str = "splits what a program tests as the program itself does";
 const PAST_SEALS: &str = "goes past a call that is sealed here by what its home says it is";
+const LARGE_CASES: &str = "splits a case too large to write out in full";
 
 /// The note for a `cases` that `did` something with its last try, which
 /// `does` that, for want of steps, which those before it took.
@@ -1105,7 +1228,7 @@ fn all_tries(
             .into_iter()
             .chain(cx.cases.as_ref().map(|outer| &outer.wants))
         {
-            wants.add_seals(&met);
+            wants.add_later(&met);
         }
         match result {
             Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
@@ -1363,6 +1486,7 @@ fn attempt_once(
         manner,
     } = way;
     let name = match (thrifty, or_first, last) {
+        _ if manner.large => "what the program tests, whole, in cases of any size",
         _ if manner.reads == Reads::Whole => "what the program tests, whole",
         (true, ..) => "hypotheses first",
         (_, true, Last::No) => "`∨` first",
@@ -1387,6 +1511,7 @@ fn attempt_once(
         reached: Cell::new(false),
         looked_for_seals: Cell::new(false),
         took_program_apart: Cell::new(false),
+        deciding: Cell::new(false),
         thrifty,
         or_first,
         last,
@@ -1454,6 +1579,9 @@ fn attempt_once(
             run.count_steps(cx);
             run.over.set(true);
             run.over_steps.set(true);
+            run.wants
+                .large
+                .set(run.wants.large.get() || run.deciding.get());
             Err(Diagnostic::cases_budget("over budget"))
         }
         Err(e) => Err(e),
@@ -1884,6 +2012,8 @@ fn through_seal(
     run.laws_open.borrow_mut().truncate(opened);
     cx.reset(mark);
     match result {
+        // The rewrite leaves a goal too large to read to a later try.
+        Err(e) if crate::undo::recoverable(cx, &e) => Err(too_large_here(cx, run)),
         Ok(term) => Ok(Some(
             wraps
                 .into_iter()
@@ -2212,7 +2342,7 @@ fn node_splits(
     }
     // Only a case that would otherwise be open reaches the steps below, so
     // a proof that `cases` gave before them keeps its term.
-    let decided = by_decision(cx, goal)?;
+    let decided = decide_case(cx, run, goal)?;
     if let Decided::Yes(term) = decided {
         run.closed.borrow_mut().decision += 1;
         return Ok(term);
@@ -2779,7 +2909,7 @@ fn named_rest(
         run.closed.borrow_mut().omega += 1;
         return Ok(term);
     }
-    let decided = by_decision(cx, goal)?;
+    let decided = decide_case(cx, run, goal)?;
     if let Decided::Yes(term) = decided {
         run.closed.borrow_mut().decision += 1;
         return Ok(term);
@@ -2842,6 +2972,43 @@ enum Decided {
     No,
     /// No procedure was found, or running it got stuck.
     Unknown,
+}
+
+/// The error that ends a try at a case found too large to write out, by a
+/// [recoverable](crate::undo::recoverable) error, as at one too large to
+/// split: [`large_try`] may go on where this one can't.
+fn too_large_here(cx: &Ctx, run: &Run) -> Diagnostic {
+    crate::undo::recovered(cx);
+    run.wants.large.set(true);
+    run.over.set(true);
+    run.over_size.set(true);
+    *run.open_at.borrow_mut() = Some(path(cx, run.span, &[], true));
+    Diagnostic::cases_budget("over budget")
+}
+
+/// [`by_decision`] in a case of a `cases`. Where the goal is too large for
+/// that, which can take most of a try's steps to find out, the try ends as at
+/// a case too large to split, and [`large_try`], for which there is nothing to
+/// decide in such a case, may go on.
+#[inline(never)]
+fn decide_case(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Decided> {
+    if run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)? {
+        return Ok(Decided::Unknown);
+    }
+    run.deciding.set(true);
+    let decided = by_decision(cx, goal);
+    match decided {
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            run.deciding.set(false);
+            Err(too_large_here(cx, run))
+        }
+        // Left set where the steps ran out.
+        Err(e) => Err(e),
+        Ok(decided) => {
+            run.deciding.set(false);
+            Ok(decided)
+        }
+    }
 }
 
 /// The decision closer (docs/proposals/decide.md §6.1.2): the goal's
@@ -5846,7 +6013,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         if self.ctors(d).is_none() {
             return self.last_resort_atom(raw, d, numbers, false);
         }
-        if has_meta(self.cx, raw)? || self.is_known(raw)? && self.known_times(raw)? != 1 {
+        if self.may_have_meta(raw)? || self.is_known(raw)? && self.known_times(raw)? != 1 {
             return Ok(None);
         }
         Ok(Some(Atom {
@@ -5886,7 +6053,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                 .count();
             if chains >= 2
                 && !self.is_known(value)?
-                && !has_meta(cx, value)?
+                && !self.may_have_meta(value)?
                 && !self.split_field(term, *d)?
             {
                 return Ok(Some(Atom {
@@ -6004,7 +6171,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         for link in chain.links.iter().rev() {
             if self.ctors(link.d).is_some_and(|n| n >= 2)
                 && !self.is_known(&link.value)?
-                && !has_meta(self.cx, &link.value)?
+                && !self.may_have_meta(&link.value)?
             {
                 return Ok(true);
             }
@@ -6284,7 +6451,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                 return Ok(Some(atom));
             }
             match self.ctors(d) {
-                Some(n) if !self.is_known(&raw)? && !has_meta(self.cx, &raw)? => {
+                Some(n) if !self.is_known(&raw)? && !self.may_have_meta(&raw)? => {
                     let atom = Atom {
                         value: raw.clone(),
                         d,
@@ -6436,7 +6603,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     ) -> Result<Option<Atom>> {
         let cx = self.cx;
         let g = cx.g();
-        if has_meta(cx, raw)? {
+        if self.may_have_meta(raw)? {
             return Ok(None);
         }
         if let Some(numbers) = numbers {
@@ -6630,6 +6797,16 @@ impl<'a, 'e> Finder<'a, 'e> {
                 }
                 Ok(false)
             }
+        }
+    }
+
+    /// Whether `value` holds an unknown, or may ([`has_meta`]). One too large
+    /// to read back is told by its calls as written in [`large_try`], which is
+    /// for such values.
+    fn may_have_meta(&self, value: &Value) -> Result<bool> {
+        match self.run.manner.large {
+            true => Ok(!self.cx.written_without_unknowns(value)?),
+            false => has_meta(self.cx, value),
         }
     }
 
@@ -6978,10 +7155,14 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
     let (term, ty, name, alts) = case_phase(&cx.g(), "the split's match", || {
         split_match(cx, run, atom, goal, fallback)
     })?;
+    let large = run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)?;
     if brief {
         let g = cx.g();
         let mut steps = BRIEFLY;
         let split = g.machine.budget.limited(&mut steps, || {
+            if large {
+                return split_large(cx, run, term, ty, name, &alts, goal);
+            }
             crate::matching::generalised_split(
                 cx,
                 term,
@@ -7001,6 +7182,9 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
             Diagnostic::cases_budget("over budget")
         });
     }
+    if large {
+        return split_large(cx, run, term, ty, name, &alts, goal);
+    }
     crate::matching::generalised_split(
         cx,
         term,
@@ -7012,6 +7196,34 @@ fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: boo
         run.span,
         goal,
     )
+}
+
+/// The split of a case too large to write out in full, in what its goal and
+/// hypotheses compute to but for the calls that can't hold what is split
+/// ([`crate::matching::generalised_large_split`]). Where that is too large
+/// too, the try ends as it does at such a case otherwise.
+#[inline(never)]
+fn split_large(
+    cx: &mut Ctx,
+    run: &Run,
+    term: Term,
+    ty: Value,
+    name: ast::Name,
+    alts: &[Alt],
+    goal: &Value,
+) -> Result<Term> {
+    let split = crate::matching::generalised_large_split(
+        cx,
+        term,
+        ty,
+        name,
+        stale,
+        alts,
+        run.span,
+        goal,
+        SPLIT_READ_BACK_NODES,
+    )?;
+    split.ok_or_else(|| too_large_here(cx, run))
 }
 
 /// Whether splitting `atom` takes a program apart as data, for the first time
@@ -7089,9 +7301,13 @@ fn split_match(
     };
     run.cases.set(run.cases.get() + count - 1);
     let too_many = run.cases.get() > run.limit();
-    if too_many || case_phase(&g, "too large to split", || too_large_to_split(cx, goal))? {
+    let too_large = || too_large_to_split(cx, goal, SPLIT_READ_BACK_NODES);
+    if too_many || !run.manner.large && case_phase(&g, "too large to split", too_large)? {
         run.over.set(true);
         run.over_size.set(!too_many);
+        if !too_many {
+            run.wants.large.set(true);
+        }
         if too_many {
             *run.over_finite.borrow_mut() = finite_atoms(cx, run)?;
         }
@@ -7597,12 +7813,17 @@ fn disjunction_match(
 /// says "a million".
 const SPLIT_READ_BACK_NODES: u64 = 1_000_000;
 
+/// The most such nodes of a case that [`large_try`] splits as any other try
+/// does. Fewer than [`SPLIT_READ_BACK_NODES`], so that finding out in each
+/// case that there are more takes little of its steps.
+const LARGE_NODES: u64 = 100_000;
+
 /// Whether the goal and the hypotheses a split would read back in this case
-/// have more than [`SPLIT_READ_BACK_NODES`] nodes between them.
-fn too_large_to_split(cx: &Ctx, goal: &Value) -> Result<bool> {
+/// have more than `most` nodes between them.
+fn too_large_to_split(cx: &Ctx, goal: &Value, most: u64) -> Result<bool> {
     let g = cx.g();
     let level = cx.level();
-    let mut left = SPLIT_READ_BACK_NODES;
+    let mut left = most;
     let read = (0..level)
         .filter(|&l| !stale(cx, l))
         .map(|l| &cx.types[l])
@@ -7616,7 +7837,7 @@ fn too_large_to_split(cx: &Ctx, goal: &Value) -> Result<bool> {
         last = term.subterms().count() as u64;
         left = left.saturating_sub(last);
     }
-    crate::trace::case_size(last, SPLIT_READ_BACK_NODES - left);
+    crate::trace::case_size(last, most - left);
     Ok(false)
 }
 

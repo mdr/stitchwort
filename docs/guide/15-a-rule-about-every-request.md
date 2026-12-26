@@ -154,7 +154,7 @@ theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Sourc
         (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
-        (id => Sql.keepsWithEntropy (shownKeeps shop way request id before))
+        (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before))
         (error refused => before),
       Http.Route.fixedKeeps _ _ _ _ _ before,
       ()
@@ -190,6 +190,17 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: New
 ```
 
 `found` is what makes the new job's owner one the shop has, which `ownerFound` says.
+
+Its `shown` only reads, and takes no `match`. The proof is one line, that nothing in it writes:
+
+<!-- snippet: signing-in.sw#shown-reads -->
+```stitchwort
+--| Looking at a job only reads, whoever asks.
+theorem shownOnlyReads ∀ (request: Request) (id: Nat): Sql.OnlyReads (() => signedIn request (shown id)) := rule =>
+  cases then Sql.Steps.transaction cases
+```
+
+`(shownOnlyReads request id).keeps before` is then its proof in the service. [Handlers of other shapes](#handlers-of-other-shapes) has the line for each kind of handler that only reads.
 
 ## The service
 
