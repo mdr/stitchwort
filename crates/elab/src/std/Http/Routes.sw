@@ -1044,6 +1044,10 @@ theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
         (Text.toNatToText n)
     _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
+--| Every number can be a segment of an address.
+theorem Http.Hole.natIsSegment ∀ (n: Nat): Http.Link.isSegment n.toText = True :=
+  rewrite Nat.toTextNot n "" byComputing, Nat.toTextNot n "." byComputing, Nat.toTextNot n ".." byComputing
+
 --| A boolean hole reads back what it shows.
 theorem Http.Hole.boolReadShow ∀ (name: Text) (value: Bool):
     (Http.Hole.bool name).read ((Http.Hole.bool name).show value) = Some value :=
