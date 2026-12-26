@@ -185,8 +185,8 @@ fn step_phases_add_up_to_each_declarations_steps() {
 
     let on = run(true);
     let rows = phase_rows(&on);
-    let twice = rows.iter().find(|(name, _)| name == "Main.twice");
-    assert!(twice.is_some(), "Main.twice in\n{on}");
+    let twice = rows.iter().find(|(name, _)| name == "twice");
+    assert!(twice.is_some(), "twice in\n{on}");
     for (name, columns) in &rows {
         assert_eq!(columns.len(), 6, "{name}: {columns:?}");
         assert_eq!(

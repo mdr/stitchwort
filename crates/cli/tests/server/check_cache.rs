@@ -41,10 +41,12 @@ fn stitchwort(args: &[&str], env: &[(&str, &str)]) -> Output {
 /// Standard error without the cache's shadow counts line (`check cache
 /// shadow: …`), which the all tier's environment can turn on: it is a
 /// diagnostic with timings, not part of what `check` prints.
-fn without_shadow_line(stderr: &[u8]) -> String {
+fn without_own_notes(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr)
         .lines()
         .filter(|l| !l.starts_with("check cache shadow: "))
+        // Progress of a long test: a run that reads its result has none.
+        .filter(|l| !l.starts_with("note: still checking "))
         .map(|l| format!("{l}\n"))
         .collect()
 }
@@ -55,7 +57,7 @@ fn shown(output: &Output) -> String {
         "status {:?}\nstdout:\n{}\nstderr:\n{}",
         output.status.code(),
         String::from_utf8_lossy(&output.stdout),
-        without_shadow_line(&output.stderr)
+        without_own_notes(&output.stderr)
     )
 }
 
@@ -835,7 +837,7 @@ fn assert_skipping_unchanged(
     let without = plain_check(project, loading, false, false);
     let left_out = skipped(&with);
     // The debug lines aside.
-    let with_err: String = without_shadow_line(&with.stderr)
+    let with_err: String = without_own_notes(&with.stderr)
         .lines()
         .filter(|l| !l.starts_with("check cache: "))
         .map(|l| format!("{l}\n"))
@@ -1345,7 +1347,7 @@ fn check_with_std(
         "status {:?}\nstdout:\n{}\nstderr:\n{}",
         output.status.code(),
         String::from_utf8_lossy(&output.stdout),
-        without_shadow_line(&output.stderr)
+        without_own_notes(&output.stderr)
             .lines()
             .filter(|l| !l.starts_with("check cache: "))
             .map(|l| format!("{l}\n"))

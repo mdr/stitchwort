@@ -148,7 +148,7 @@ test "a two-digit number" := parsed """
   Register C: 3
 
   Program: 0,10
-  """ == Err "line 5, column 12: expected a 1-digit number, got '1'"
+  """ == Err "line 5, column 12: expected a 1-digit number, got a 2-digit number"
 test "no blank line" := parsed """
   Register A: 1
   Register B: 2
