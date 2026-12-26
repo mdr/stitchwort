@@ -9,10 +9,8 @@ property is read back", be worth having in the library?
 **The answer: it works, and isn't worth adding now.** No program in the
 repository would use it, and where the program owns the type, a proof field
 gives the law there already is, with nothing left for a caller to show.
-Nothing is built; everything below is checked in
-[law.sw](json-read-back/law.sw),
-[proof-field.sw](json-read-back/proof-field.sw) and
-[served.sw](json-read-back/served.sw).
+The law isn't built; it is checked in [law.sw](json-read-back/law.sw) and
+[proof-field.sw](json-read-back/proof-field.sw).
 
 ## What was tried
 
@@ -83,12 +81,11 @@ doesn't suit a type that a program fills with moments it can't check.
 
 ## What is left
 
-- **`Http.Endpoint.callServed` asks too much.** It wants *every* answer of the
-  endpoint's type read back, though its proof uses only the one that the
-  handler gave. So an endpoint that answers a time can't use it, with or
-  without the law. Asking for that one answer instead is a change of two
-  lines, and today's theorem follows from it; `served.sw` proves it, for an
-  order with a time. Worth a ticket.
+- **`Http.Endpoint.callServed` asked too much**, and has a sibling since:
+  it wants *every* answer of the endpoint's type read back, though its proof
+  used only the one that the handler gave. `Http.Endpoint.callServedOne` asks
+  for that one, so an endpoint can answer a time
+  ([endpoint-answers-a-time.sw](../../examples/accept/endpoint-answers-a-time.sw)).
 - **The proofs with a time as text are touchy.** `rewrite` runs out of
   resources for some orders of its rules, and in a union when the rule is
   `moment.back` itself. A `let` with the type `Instant.read at.text = Some at`
