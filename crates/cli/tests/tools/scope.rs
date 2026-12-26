@@ -150,7 +150,7 @@ fn a_module_name_takes_priority_over_a_type_variable_with_a_warning() {
     assert_eq!(warning.code, "W-MODULE-NAME");
     // Both sites: the use in the signature, and the definition.
     assert_eq!(warning.labels.len(), 2);
-    assert!(warning.notes[0].contains("[a: Type] ->"), "{warning:?}");
+    assert!(warning.notes[0].contains("`[a: Type]`"), "{warning:?}");
     // With an explicit binder, it's a type variable, and there's no warning.
     let explicit = "def size : [a : Type] -> List a -> Nat\n  \
                     | Nil => 0\n  \
@@ -159,17 +159,16 @@ fn a_module_name_takes_priority_over_a_type_variable_with_a_warning() {
     let (session, result) = load(explicit);
     result.unwrap();
     assert!(session.warnings.is_empty(), "{:#?}", session.warnings);
-    // If the signature then fails, its error says the same.
+    // If the signature then fails, its error says the same, at both sites.
     let (_, result) = load(&format!("{size}def a : Nat := 0\n"));
     let errors = result.unwrap_err();
     let error = errors
         .iter()
         .find(|d| d.severity == Severity::Error)
         .expect("an error");
-    assert!(
-        error.notes.iter().any(|n| n.contains("[a: Type] ->")),
-        "{errors:#?}"
-    );
+    assert_eq!(error.labels.len(), 2, "{errors:#?}");
+    let said = error.notes.iter().filter(|n| n.contains("`[a: Type]`"));
+    assert_eq!(said.count(), 1, "{errors:#?}");
 }
 
 #[test]

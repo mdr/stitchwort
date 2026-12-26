@@ -493,7 +493,7 @@ fn local_type(
     })();
     cx.reset(mark);
     cx.span = saved;
-    result
+    result.map_err(|d| cx.e.explain_shadowing(&auto.shadowing, d))
 }
 
 /// The admitted local definition `id` applied to its captures, and its
