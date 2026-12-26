@@ -1,5 +1,5 @@
 {
-  "next": 8685,
+  "next": 8687,
   "tickets": [
     {
       "id": 47,
@@ -88428,7 +88428,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -88436,7 +88436,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88519,7 +88519,7 @@
     {
       "id": 8601,
       "title": "cases over a write splits on every table with a key, so one more table breaks proofs that have nothing to do with it (E-CASES-BUDGET); rule => cases runs out on the guide's own paging with a search",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88527,7 +88527,7 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 6. draftedKeeps; an explicit match | Missing _ _ _ => … | _ => … cured it and checks in 1 s.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 6. draftedKeeps; an explicit match | Missing _ _ _ => … | _ => … cured it and checks in 1 s.\n\nDone on lane/SW-8601 (8aff4c27a0, 335cb67839), read by the orchestrator; in batch 79. Where cases runs out at a goal with binders it makes one more try that goes under them first, in a step pool of its own; what was proved before keeps its term. The trial's rule with five tables added: refused after 354M steps, now accepted in 12.2M. A wrong proof can cost up to 40M steps more. Model result: Opus, worked, 110 min (est. 90), with the measurements for SW-8596.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88858,7 +88858,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -88866,7 +88866,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.",
+      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89107,7 +89107,7 @@
     {
       "id": 8634,
       "title": "routes.answer isn't found on a local let list of routes, only on a def or with an annotation",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89123,7 +89123,7 @@
     {
       "id": 8635,
       "title": "E-AUTO-FALSE at Endpoint.on marks the whole call, not the path that hides something",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89719,7 +89719,7 @@
     {
       "id": 8669,
       "title": "@[sql.names \"snake_case\"], as json.names has it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89968,6 +89968,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8675, docs/guide/examples/bakery.sw (heardKeeps as guardedKeeps's argument).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8685,
+      "title": "docs/reviews/postgres-session-probe/session.sw lacks an arm for Described.Step.AtEntry, so the_review_services_and_programs_still_check fails",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8601's lane; not from its change. Our verifiers don't run that test: add it to the ones for library changes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8686,
+      "title": "A numeric goal under a ∀ (… .length > 0, with a record of seven lists) still ends in E-CASES-BUDGET: the hypotheses' lists are split before the goal's own test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
