@@ -1,5 +1,5 @@
 {
-  "next": 8674,
+  "next": 8675,
   "tickets": [
     {
       "id": 47,
@@ -87266,7 +87266,7 @@
     {
       "id": 8534,
       "title": "docs/guide/examples/notes.sw is quoted by no chapter: use it or remove it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88604,7 +88604,7 @@
     {
       "id": 8606,
       "title": "Queries: no arithmetic between columns that the trial could find, so a list can't be sorted by total minus payments; it kept a proved column toPay instead",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88724,7 +88724,7 @@
     {
       "id": 8613,
       "title": "A column left over (.withLeftOver) can still be named in an SQL text, and that fails only once the column is dropped: check such texts against the schema without it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89469,7 +89469,7 @@
     {
       "id": 8655,
       "title": "Http.Problem.isOutage: one library function for 'try again later' (NotSent, NoAnswer, a 5xx or 429), which each service writes in nine lines now",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89477,7 +89477,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Proposed by SW-8649's lane: issue-tracker.sw, shop.sw and shop-orders.sw each have it. It decides what counts as an outage for everybody; see first what the next trial writes.",
+      "body": "Proposed by SW-8649's lane: issue-tracker.sw, shop.sw and shop-orders.sw each have it. It decides what counts as an outage for everybody; see first what the next trial writes.\n\nDone on lane/SW-8668 (433f582d02), in batch 78: problem.isOutage (NotSent, NoAnswer, 408, 429, 5xx but 501 and 505), problem.retryAfter now (seconds or a date), Http.Date.read, and 202, 402, 410.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89677,7 +89677,7 @@
     {
       "id": 8668,
       "title": "Sql.transaction in a worker, which has no caller to refuse: it needs Throw ApiError today",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89685,7 +89685,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 4 (faults/03).",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 4 (faults/03).\n\nDone on lane/SW-8668 (0a63f4f16d), read by the orchestrator; in batch 78. A function that refuses nothing leaves the type open (Throw r), so Sql.transaction stays the one function; new: Throw.never with Throw.neverIs, and Sql.Steps.never. No existing statement changed. Limit: Sql.Steps.bind doesn't fit a function composed of {Sql, Fail} ones. Model result: Opus, worked, 25 min (est. 60), with SW-8655.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89766,6 +89766,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "So already for two names from different files. A def under a library type's namespace should be refused whichever of the ambiguous names is meant.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8674,
+      "title": "E-ABILITY for Sql.transaction in a function without Throw should name Throw r and Throw.never; or the compiler takes the undetermined refusal as Empty",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
