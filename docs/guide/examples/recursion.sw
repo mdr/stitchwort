@@ -157,6 +157,16 @@ def Packet.depth (packet: Packet): Nat
 test "depth" := Packet.depth (Packets [Number 1, Packets [Number 2, Packets [Number 3]], Packets []]) == 3
 -- end nested
 
+-- begin optional
+type Step = { cost: Nat, next: Option Step }
+
+def Step.total (step: Step): Nat := match step with
+  | { cost, next = Some rest } => cost + Step.total rest
+  | { cost, next = None } => cost
+
+test "steps" := Step.total { cost = 2, next = Some { cost = 3, next = None } } == 5
+-- end optional
+
 -- begin trees
 type Tree = | Leaf | Node (left: Tree) (value: Nat) (right: Tree)
 

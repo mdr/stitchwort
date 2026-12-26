@@ -931,6 +931,26 @@ pub(crate) fn decimal_waits_on(cx: &Ctx, m: usize) -> Result<bool> {
     Ok(false)
 }
 
+/// The unknowns that a waiting check's default solves, if nothing else does
+/// before it applies. Not a `match`'s, whose default is only for rows.
+pub(crate) fn with_default(cx: &Ctx) -> Result<Vec<usize>> {
+    let g = cx.g();
+    let q = &cx.e.attempt.queue;
+    let mut on = Vec::new();
+    for i in 0..q.len() {
+        if let Some(needs) = q.waiting(i)
+            && !matches!(
+                q.check(i).default_priority(),
+                None | Some(Priority::EmptyRow)
+            )
+            && let Some(m) = head_meta(&g, &needs)?
+        {
+            on.push(m);
+        }
+    }
+    Ok(on)
+}
+
 /// Whether an item queued since the queue had `before` items still waits.
 pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     let q = &cx.e.attempt.queue;

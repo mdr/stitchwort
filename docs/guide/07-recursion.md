@@ -285,9 +285,22 @@ def Packet.depth (packet: Packet): Nat
 test "depth" := Packet.depth (Packets [Number 1, Packets [Number 2, Packets [Number 3]], Packets []]) == 3
 ```
 
-The same holds for `Option` and pairs, and for containers you declare yourself. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
+What an `Option` holds needs no measure: a pattern can name it, so the call is on a part of the argument:
 
-Without the measure, or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`.
+<!-- snippet: recursion.sw#optional -->
+```stitchwort
+type Step = { cost: Nat, next: Option Step }
+
+def Step.total (step: Step): Nat := match step with
+  | { cost, next = Some rest } => cost + Step.total rest
+  | { cost, next = None } => cost
+
+test "steps" := Step.total { cost = 2, next = Some { cost = 3, next = None } } == 5
+```
+
+With `step.next.map (.total)` in its place the function is refused, and the message gives a `match` to write. What a pair holds, or a container you declare yourself, is named by a pattern in the same way. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
+
+For a list, without the measure or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`.
 
 ## Asking for a loop: `@[tailrec]`
 
