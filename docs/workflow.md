@@ -745,7 +745,8 @@ one cached read per extension (SW-4641). Set `STITCHWORT_RETRY_METRICS=1` and
 `check` prints, per declaration that retried, a line `retries NAME: SITE
 fires=N rescues=N fails=N; …` to stderr, and `retries total: …` at the end,
 for the retries of docs/proposals/error-retry-cost.md §2 (`pure_first`,
-`match_named`, `unfold_path`, `lambda_late`, `late_literals`) and the three
+`match_named`, `unfold_path`, `lambda_late`, `late_literals`), the last try of a
+call whose lambdas were put off to the outermost (`lambdas_held`), and the three
 that redo a whole body (`variables_body`, `settle_body`, `local_retries`;
 only results not read from the cache count, so a sweep uses `check
 --no-cache`): a fire is a

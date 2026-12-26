@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-three sites do:
+//! last, came out in a form to improve. Twenty-four sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -28,6 +28,7 @@
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all (`rows_joined`, SW-8109, SW-7737) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
+//! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -79,9 +80,10 @@ pub(crate) enum Site {
     RowOrder,
     RowsJoined,
     CheckedFurther,
+    LambdasHeld,
 }
 
-const N: usize = 23;
+const N: usize = 24;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -107,6 +109,7 @@ const NAMES: [&str; N] = [
     "row_order",
     "rows_joined",
     "checked_further",
+    "lambdas_held",
 ];
 
 #[derive(Clone, Copy, Default)]

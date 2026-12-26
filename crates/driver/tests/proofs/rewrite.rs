@@ -289,6 +289,22 @@ fn a_large_part_of_the_goal_is_typed_by_its_head() {
     );
 }
 
+/// Laws nested in lambdas take steps for each, not twice as many for each: this
+/// takes 51 million, and took over a thousand million (SW-8584).
+#[test]
+fn nested_laws_are_checked_in_steps_for_each() {
+    let example = include_str!("../../../../examples/accept/lambda-laws-nested.sw");
+    assert_eq!(codes(Some(80_000_000), example), Vec::<&str>::new());
+}
+
+/// A wrong rule is refused for what is wrong with it: in 215 million steps,
+/// where it took 311 million (SW-8584).
+#[test]
+fn a_wrong_rule_about_a_handler_is_refused_in_time() {
+    let example = include_str!("../../../../examples/reject/handler-rule-false.sw");
+    assert_eq!(codes(Some(250_000_000), example), ["E-TYPE-MISMATCH"]);
+}
+
 /// A goal about a list sorted as a request asks holds every order it may
 /// ask for, once for each field of `Sql.Ordered` that is read. The `match`
 /// here takes 341,000 steps; with one more field read for the statement it

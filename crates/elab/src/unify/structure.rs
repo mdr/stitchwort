@@ -934,12 +934,17 @@ pub(super) enum Arguments {
     Different,
 }
 
+/// Whether record eta is off here ([`NO_ETA`]).
+pub(super) fn without_eta() -> bool {
+    NO_ETA.with(|c| c.get())
+}
+
 /// Undoes the metavariable solutions made since the trail was `len` long.
 pub(crate) fn undo_since(g: &Unifier<'_>, len: usize) {
     let mut metas = g.store.metas.borrow_mut();
     let mut trail = g.store.meta_trail.borrow_mut();
     if trail.len() > len {
-        g.store.metas_taken_back();
+        g.store.undone_to_trail();
         g.attempt.forget_lossy_since(len);
     }
     while trail.len() > len {

@@ -58,7 +58,8 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
             t.popped(work.len());
         }
         // A pair of calls compared to the end without failing.
-        if let Task::Open(..) = task {
+        if let Task::Open(at, a, b) = task {
+            record_equal(g, at, (&a, &b), &work);
             continue;
         }
         g.machine.budget.step()?;
@@ -78,6 +79,12 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
                         }
                         record_different(g, &work);
                         return Ok(false);
+                    }
+                    Opened::Equal => {
+                        if let Some(t) = &traced {
+                            t.known_equal();
+                        }
+                        continue;
                     }
                     Opened::Aside => {
                         if let Some(t) = &mut traced {
@@ -163,6 +170,15 @@ impl RunTrace {
 
     #[cold]
     #[inline(never)]
+    fn known_equal(&self) {
+        crate::trace::resolved(
+            self.depth,
+            "equal (alike, or known from an earlier comparison)",
+        );
+    }
+
+    #[cold]
+    #[inline(never)]
     fn known_different(&self) {
         crate::trace::resolved(self.depth, "different (known from an earlier comparison)");
     }
@@ -227,6 +243,9 @@ pub(super) fn open_calls(
     work: &mut Vec<Task>,
 ) -> Result<Opened> {
     if let Some(at) = call_key(g, level, a, b)? {
+        if known_equal(g, &at, a, b)? {
+            return Ok(Opened::Equal);
+        }
         if known_different(g, &at, a, b)? {
             return Ok(Opened::Different);
         }
@@ -250,6 +269,8 @@ pub(super) fn open_calls(
 pub(super) enum Opened {
     /// Not known: to be compared.
     Compare,
+    /// Known to be equal, with nothing to solve.
+    Equal,
     /// Known to differ.
     Different,
     /// Known to have failed late: its parts are put aside again.
@@ -420,11 +441,11 @@ pub(super) enum Task {
 // the level, the mode, what has been solved and put aside, and the context
 // the outermost comparison set up (`Attempt::pending`, `solving_arguments`,
 // `awaited_helpers`; each entry point that sets them starts a record of its
-// own). What has been solved is told by the `meta_epoch` and the length of
-// the trail: within an epoch solutions are only added, and taking one back
-// starts a new epoch. A pair is recorded only if it failed with nothing
-// solved or put aside since its comparison started and nothing taken back,
-// so comparing it again from there would fail the same way and leave
+// own). What has been solved is told by the last solution on the trail
+// (`MetaStore::solved_state`), so a pair is found again once what was solved
+// since has been taken back. A pair is recorded only if it failed with
+// nothing solved or put aside since its comparison started, so comparing it
+// again from there would fail the same way and leave
 // nothing behind, which is what answering at once does. Only while no pair
 // may wait (`Attempt::waiting` empty, as everywhere but the outermost
 // comparison of `unify_waiting`): there a failing part can be set aside.
@@ -435,6 +456,16 @@ pub(super) enum Task {
 // comparison at once, as that failure did, rather than answering `false`
 // for the pair alone (which [`run`] could still put aside as blocked). The
 // record ends with the outermost comparison.
+//
+// Pairs found equal (SW-8584). A pair that unified with nothing solved or put
+// aside does so again, and leaves nothing behind, so it is recorded too, and
+// skipped when it is met again. The calls of a handler run under its
+// abilities each carry the row they are in, `Effect.rowOp …`, in several
+// arguments: compared by the arguments at every level and again in the
+// unfoldings, one such pair was compared 119,000 times in the proof of a wrong
+// rule about a handler of two tests, equal every time. Recorded apart outside
+// and inside a comparison of arguments, and not where record eta is off,
+// since the rules differ there.
 //
 // Pairs that failed late (SW-7990). A part that differs while one side is
 // stuck on an unknown is put aside (`Task::Later`) and fails only when the
