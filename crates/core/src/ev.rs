@@ -57,9 +57,10 @@ pub trait Shown {
     /// How an unsolved unknown `m` is shown in a message: `_n` for the
     /// parameter `n` it stands for, `_` when nothing is known of it. `None`
     /// leaves it as `?m`, for messages without these hints. `names` are the
-    /// variables in scope where it is printed, for a type that mentions
-    /// them (an instance argument's `Add a`).
-    fn unknown(&self, _m: usize, _names: &[Name]) -> Option<String> {
+    /// variables in scope where it is printed and `args` what it is applied
+    /// to there, for a type that mentions the variables it was made with
+    /// (an instance argument's `Add a`).
+    fn unknown(&self, _m: usize, _names: &[Name], _args: &[&crate::Term]) -> Option<String> {
         None
     }
 

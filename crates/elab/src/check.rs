@@ -950,8 +950,54 @@ mod tests {
         let Term::Meta(m) = *meta.spine().0 else {
             panic!("an unknown")
         };
-        cx.metas().set_meta_instance(m, Value::var_unmarked(0));
+        cx.metas()
+            .set_meta_instance(m, instance_type(Value::var_unmarked(0), 1));
         assert_eq!(cx.show(&cx.eval(&meta).expect("evaluates")), "b");
+    }
+
+    /// `ty`, a type made under `level` variables, all in its unknown's spine.
+    fn instance_type(ty: Value, level: usize) -> crate::state::InstanceType {
+        crate::state::InstanceType {
+            ty,
+            level,
+            scope: (0..level).collect(),
+        }
+    }
+
+    /// Printed in another context than it was made in, an instance's type
+    /// is about what its unknown is applied to there: made under `x` and
+    /// `h` as an instance of `h`, it is `b` applied to `a b` (SW-8699: it
+    /// panicked with fewer variables in scope, and named the wrong one with
+    /// others).
+    #[test]
+    fn an_unknown_instance_type_prints_by_its_arguments_in_another_context() {
+        let e = Elaborator::new();
+        let cx = |names: &[&str]| {
+            let levels = 0..names.len();
+            Ctx::from_parts(
+                &e,
+                levels.clone().map(Value::var_unmarked).collect(),
+                levels.map(|_| Value::Sort(Sort::Type(0))).collect(),
+                names.iter().map(|n| (*n).into()).collect(),
+                span(),
+            )
+        };
+        let meta = Term::Meta(cx(&[]).metas().new_meta(span()));
+        let Term::Meta(m) = meta else {
+            panic!("an unknown")
+        };
+        let two = cx(&["a", "b"]);
+        two.metas()
+            .set_meta_instance(m, instance_type(Value::var_unmarked(1), 2));
+        let applied = |x: Term, h: Term| Term::app(Term::app(Term::Meta(m), x), h);
+        let shown = |cx: &Ctx, t: Term| cx.show(&cx.eval(&t).expect("evaluates"));
+        let var = Term::Var;
+        assert_eq!(shown(&two, applied(var(1), var(0))), "b");
+        assert_eq!(shown(&two, applied(var(0), var(1))), "a");
+        assert_eq!(shown(&cx(&["c"]), applied(var(0), var(0))), "c");
+        // With nothing standing for the variable.
+        let bare = Term::app(Term::Meta(m), var(0));
+        assert_eq!(shown(&cx(&["c"]), bare), "…");
     }
 
     /// Elaborates `text`, a closed expression, with no library: the shown
