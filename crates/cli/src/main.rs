@@ -3335,7 +3335,7 @@ fn note_held_error(held: stitchwort_elab::progress::Held<'_>) {
     if first {
         eprintln!(
             "note: still checking `{declaration}`, for {} s so far: one way of checking it failed{}, \
-             and others are being tried",
+             and others are being tried (stop the check to see its error)",
             elapsed.as_secs().max(1),
             place_of(sources, error)
         );
