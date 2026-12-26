@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/spelling-open-hole.sw:12:91 ]
+    │
+ 12 │ def refunds: Path (Option Status) := Path.from "refunds" |> .query (Hole.spelled "status" Status.spelling)
+    │                                                                                           ───────┬───────  
+    │                                                                                                  ╰───────── expected `Spelling _`, but this has type `Spelling.Open Status`
+    │ 
+    │ Note: `Hole.openSpelled` takes a `Spelling.Open Status` as this argument
+────╯

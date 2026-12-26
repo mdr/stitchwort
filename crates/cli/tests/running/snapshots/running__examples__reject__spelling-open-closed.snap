@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Finite` instance for `Status`
+    ╭─[ reject/spelling-open-closed.sw:11:3 ]
+    │
+ 11 │ ╭─▶   Spelling.of (match
+    ┆ ┆   
+ 14 │ ├─▶     | Other word => word)
+    │ │                               
+    │ ╰─────────────────────────────── this needs `Finite Status`
+    │     
+    │     Note 1: `Finite` isn't derived for `Status`: the field `word` of `Other` has type `Text`, which has no `Finite` instance (when `Status` was declared)
+    │     
+    │     Note 2: an instance of `Finite` for `Status` can be declared in `Main`
+    │     
+    │     Note 3: `Other` can hold any word, so each value of `Status` can be written as one, by a `Spelling.Open` (`import Std (Json, Spelling)`):
+    │               def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+────╯
+[E-INSTANCE-NONE] Error: no `Sql.Stored` instance for `Status`
+    ╭─[ reject/spelling-open-closed.sw:16:35 ]
+    │
+ 16 │ def isPending: Sql.Test Status := Sql.is Pending
+    │                                   ───────┬──────  
+    │                                          ╰──────── this needs `Sql.Stored Status`
+    │ 
+    │ Note 1: an instance of `Sql.Stored` for `Status` can be declared in `Main`
+    │ 
+    │ Note 2: `Other` can hold any word, so each value of `Status` can be written as one, by a `Spelling.Open` (`import Std (Json, Spelling)`):
+    │           def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+    │           instance Status.stored: Sql.Stored Status := Status.spelling.stored
+────╯
+[E-INSTANCE-NONE] Error: no `Finite` instance for `Size`
+    ╭─[ reject/spelling-open-closed.sw:21:34 ]
+    │
+ 21 │ def Size.words: Spelling Size := Spelling.of (.grams)
+    │                                  ─────────┬─────────  
+    │                                           ╰─────────── this needs `Finite Size`
+    │ 
+    │ Note 1: `Finite` isn't derived for `Size`: its field `grams` has type `Text`, which has no `Finite` instance (when `Size` was declared)
+    │ 
+    │ Note 2: an instance of `Finite` for `Size` can be declared in `Main`
+────╯

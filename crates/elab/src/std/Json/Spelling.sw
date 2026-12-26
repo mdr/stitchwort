@@ -1,5 +1,5 @@
 import Described.Data (DText)
-import Described.Shape (SWords)
+import Described.Shape (SWords, SOpenWords)
 
 -- A type with a `Spelling` in JSON: a string, one of its words, or a key of
 -- an object.
@@ -87,6 +87,44 @@ theorem Spelling.jsonKeyReads ∀ [a: Type] (spelling: Spelling a) (text: Text):
           rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word)
   }
 
+--| The word of a value of a type that `@[json]` writes as words.
+def Json.word [auto codec: Json.Codec a] (x: a): Text := (codec.described.toData x).word
+
+--| The known values of a type that `@[json]` writes as words and that has a
+--| constructor for any other (`@[json.other]`), in the type's order. None for
+--| any other type.
+def Json.knownWords (a: Type) [auto codec: Json.Codec a]: List a := match codec.described.shape with
+  | SOpenWords _ words => words.filterMap (word => (codec.described.fromData (DText word)).toOption)
+  | _ => []
+
+--| The spelling of a type marked `@[json]` whose words may grow, with the
+--| words that it has in JSON. The first argument is the constructor marked
+--| `@[json.other]`, and the second is always `cases`:
+--|
+--|   import Std (Json, Spelling, Sql)
+--|
+--|   @[json, json.names "snake_case"]
+--|   type Status = | Pending | Succeeded | @[json.other] Other (word: Text)
+--|
+--|   def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+--|
+--|   instance Status.stored: Sql.Stored Status := Status.spelling.stored
+--|
+--|   test "a word" := Status.spelling.word Succeeded == "succeeded"
+--|
+--| So the type is a column ([`Spelling.Open.stored`]) and a query parameter
+--| ([`Http.Hole.openSpelled`]), and `Status.spelling.word` gives the word to
+--| show. It is a key of a map already, by its mark. `rest`, that a value
+--| that isn't known is an `other`, is what `cases` proves; for a type without
+--| `@[json.other]`, or one written as objects (`@[json.tag "…"]`), it can't,
+--| and [`Spelling.of`] or [`Spelling.Open.of`] takes the words from a function.
+def Json.openSpelling [a: Type] [auto codec: Json.Codec a] (other: Text → a)
+    (rest: ∀ (x: a) (unlisted: x ∉ Json.knownWords a) => x = other (Json.word x)) [auto same: DecEq a]
+    [auto kept: Spelling.Open.Keeps (text => Json.word (other text))]
+    [auto apart: Spelling.Open.faults Json.word (Json.knownWords a) = []]:
+    Spelling.Open a :=
+  Spelling.Open.of (Json.knownWords a) Json.word other rest
+
 type Json.Tests.Light = | Red | Amber | Green
 
 def Json.Tests.Light.spelling: Spelling Json.Tests.Light :=
@@ -128,3 +166,17 @@ test "Spelling.jsonKey: the outline says which keys a map has" :=
 --| A map by such a key is read back.
 theorem Json.Tests.Light.mapFaithful: Json.Faithful (Map Json.Tests.Light Text) Map.instJsonCodec :=
   Json.faithfulMap Json.Tests.Light.spelling.jsonFaithfulKey Json.faithfulText
+
+@[json, json.names "snake_case"]
+type Json.Tests.Delay =
+  | BadWeather
+  | NoDriver
+  | @[json.other] Other (word: Text)
+
+def Json.Tests.Delay.spelling: Spelling.Open Json.Tests.Delay := Json.openSpelling Json.Tests.Delay.Other cases
+
+test "Json.openSpelling: the words are the JSON's, and any other is kept" :=
+  let spelling := Json.Tests.Delay.spelling
+  spelling.words == ["bad_weather", "no_driver"]
+    ∧ ["no_driver", "strike"].map spelling.read == [Json.Tests.Delay.NoDriver, Json.Tests.Delay.Other "strike"]
+    ∧ [Json.Tests.Delay.NoDriver, Json.Tests.Delay.Other "strike"].map spelling.word == ["no_driver", "strike"]

@@ -235,8 +235,9 @@ pub(crate) const REGISTRY: &[Spec] = &[
         targets: &[Target::Interface],
         argument: "TEXT",
         doc: "beside `@[mark]`: for each interface that the type of a marked record's field may \
-              need, the library function that gives its instance from a `Spelling`, for the error \
-              about a field whose type's constructors have no fields",
+              need, the library function that gives its instance from a `Spelling`, and the one \
+              that gives it from a `Spelling.Open`, for the error about a field whose type's \
+              constructors have no fields, or one of them a text for any other word",
     },
     Spec {
         name: "json",
