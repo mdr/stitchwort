@@ -12,6 +12,7 @@ import Described.Shape (
   SList,
   SOption,
   SNotNull,
+  SByHand,
   SMap,
   SRecord,
   SUnion,
@@ -152,6 +153,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) â†’ List Text
   | SList item => Http.OpenApi.free bound item
   | SOption item => Http.OpenApi.free bound item
   | SNotNull item => Http.OpenApi.free bound item
+  | SByHand item => Http.OpenApi.free bound item
   | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
@@ -197,6 +199,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
   | SNotNull item => Http.OpenApi.types within item
+  | SByHand item => Http.OpenApi.types within item
   | SMap _ item => Http.OpenApi.types within item
   | _ => []
 
@@ -282,6 +285,7 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
     let schema := Http.OpenApi.schemaIn scope item
     if Json.nullable item then Http.OpenApi.onlyItem schema else schema
   | SNotNull item => Http.OpenApi.schemaIn scope item
+  | SByHand item => Http.OpenApi.schemaIn scope item
   | SMap keys item =>
     let names := match keys with
       | SText => []
@@ -362,6 +366,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) â
   | SList item => Http.OpenApi.entries scope item
   | SOption item => Http.OpenApi.entries scope item
   | SNotNull item => Http.OpenApi.entries scope item
+  | SByHand item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
   | SOpenWords _ _ => []
   | SCount _ _ => []

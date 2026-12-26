@@ -484,3 +484,107 @@ test "Json: a whole number is read in quotes or not, and an exponent in neither"
 
 test "Json.outline: a moment and a day say their form" :=
   Json.outline (List Instant) == "[Text(date-time)]" ∧ Json.outline Date == "Text(date)"
+
+--| A colour as three numbers, `null` where it is see-through: a codec by
+--| hand with a meaning for `null` of its own.
+type Json.Tests.Paint = | Clear | Grey (level: SafeNat)
+
+instance Json.Tests.Paint.json: Json.Codec Json.Tests.Paint :=
+  Json.Codec.viaExplained
+    (match
+      | Json.Tests.Paint.Clear => JNull
+      | Json.Tests.Paint.Grey level => JList [Json.encode level])
+    (match
+      | JNull => Ok Json.Tests.Paint.Clear
+      | json => (Json.decode json: Result (List SafeNat) Json.Error).flatMap (match
+        | [level] => Ok (Json.Tests.Paint.Grey level)
+        | _ => Json.mismatch "a list of one level" json))
+
+@[json]
+type Json.Tests.Wall = {
+  paint: Option Json.Tests.Paint,
+  trim: Option Json.Tests.Paint := None,
+  free: Option Json,
+  doors: List (Option Json.Tests.Paint) := []
+}
+
+def Json.Tests.wall (text: Text): Result Json.Tests.Wall Text := (Json.decodeText text).mapError (.message)
+
+test "Json: null in an Option is None whatever its codec, one by hand over Json too" :=
+  let none: Json.Tests.Wall := { paint = None, free = None }
+  let grey := Some (Json.Tests.Paint.Grey 5)
+  ["{}", "{\"paint\":null}", "{\"trim\":null}", "{\"paint\":[5],\"trim\":[5],\"doors\":[null,[5]]}"].map Json.Tests.wall
+    == [Ok none, Ok none, Ok none, Ok { none | paint = grey, trim = grey, doors = [None, grey] }]
+    ∧ Json.Tests.wall "{\"free\":null}" == Ok { none | free = Some JNull }
+
+test "Json: a value that its codec writes as null is in a list of one in an Option, and is read back" :=
+  let clear := Some Json.Tests.Paint.Clear
+  let wall: Json.Tests.Wall := { paint = clear, trim = clear, free = None, doors = [clear, None] }
+  Json.encodeText wall == "{\"paint\":[null],\"trim\":[null],\"doors\":[[null],null]}"
+    ∧ Json.decodeText (Json.encodeText wall) == Ok wall
+    ∧ ([JNull, JList [JNull], JList [JList [JNull]], JList [], JList [JNull, JNull]]: List Json).map (json =>
+      let codec: Json.Codec Json := Json.Codec.via id Ok
+      (Json.decode
+        [codec := Option.instJsonCodec [codec := codec]]
+        (Json.encode [codec := Option.instJsonCodec [codec := codec]] (Some json))
+        == Ok (Some json)))
+      == [True, True, True, True, True]
+
+--| Every paint is read back from its JSON, and so every option of one,
+--| though a codec by hand writes one of them as `null`.
+theorem Json.Tests.faithfulPaint: Json.Faithful Json.Tests.Paint Json.Tests.Paint.json :=
+  Json.faithfulViaExplained _ _ Json.faithfulJson (match
+    | Json.Tests.Paint.Clear => byComputing
+    | Json.Tests.Paint.Grey level =>
+      rewrite Json.Faithful.decodeEncode (Json.faithfulList Json.faithfulSafeNat) [level])
+
+theorem Json.Tests.faithfulPaints: Json.Faithful (Option Json.Tests.Paint) Option.instJsonCodec :=
+  Json.faithfulOption Json.Tests.faithfulPaint
+
+@[json]
+type Json.Tests.HasId = { id: Text }
+
+type Json.Tests.Buyer = { id: Text }
+
+instance Json.Tests.Buyer.json: Json.Codec Json.Tests.Buyer :=
+  Json.Codec.viaExplained (buyer => JText buyer.id) (match
+    | JText "" => Err (Json.Error.own "an id can't be empty")
+    | JText id =>
+      if id.startsWith "sk_" then Err (Json.Error.quoting id (read => "${read} is a key, not an id")) else Ok { id }
+    | json => (Json.decode json: Result Json.Tests.HasId Json.Error).map (found => { id = found.id }))
+
+@[json]
+type Json.Tests.Sale = {
+  buyer: Option Json.Tests.Buyer,
+  weight: Option (List Json.Tests.Buyer)
+}
+
+test "Json.Codec.viaExplained: a refusal keeps its path, and a log shows what the author says it may" :=
+  let refused := (text: Text) =>
+    match (Json.decodeText text: Result Json.Tests.Sale Json.Error) with
+      | Err error => (error.message, error.shown)
+      | Ok _ => ("", "")
+  ["{\"buyer\":{\"id\":7}}", "{\"buyer\":{\"name\":\"Bea\"}}", "{\"weight\":[\"a\",7]}", "{\"buyer\":\"\"}",
+        "{\"buyer\":\"sk_1\"}"].map refused
+    == [
+      ("buyer.id: expected text, found 7", "buyer.id: expected text, found ***"),
+      ("buyer: missing field \"id\"", "buyer: missing field \"id\""),
+      ("weight[1]: expected an object, found 7", "weight[1]: expected an object, found ***"),
+      ("buyer: an id can't be empty", "buyer: an id can't be empty"),
+      ("buyer: sk_1 is a key, not an id", "buyer: *** is a key, not an id")
+    ]
+
+test "Json.Codec.viaExplained: JSON in a text that isn't JSON says where, and Json.Error.hidden says nothing to a log" :=
+  let codec: Json.Codec Json.Tests.HasId := Json.Codec.viaExplained Json.encodeText (match
+    | "none" => Err (Json.Error.hidden "none was given")
+    | text => Json.decodeText text)
+  let refused := (text: Text) =>
+    match Json.decode [codec := codec] (JText text) with
+      | Err error => (error.message, error.shown)
+      | Ok _ => ("", "")
+  [refused "{\"id\":7}", refused "{\"id\" 7}", refused "none"]
+    == [
+      ("id: expected text, found 7", "id: expected text, found ***"),
+      ("line 1, column 7: expected ':', found '7'", "line 1, column 7: expected ':', found ***"),
+      ("none was given", "refused by the type's own check")
+    ]

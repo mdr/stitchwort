@@ -54,3 +54,54 @@ test "Json.unread: a type with constructors, inside itself, and what an unknown 
 test "Json.unread: a text that doesn't read as the type says why" :=
   Json.unread Json.Tests.Unread.Place "{\"town\":\"x\"}" == Err "missing field \"city\""
     ∧ (Json.unread Json.Tests.Unread.Place "{").isErr
+
+--| A customer as Stripe writes one: its id, or an object with the id in it.
+type Json.Tests.Unread.Customer = { id: Text }
+
+instance Json.Tests.Unread.Customer.json: Json.Codec Json.Tests.Unread.Customer :=
+  Json.Codec.viaExplained (customer => Json.JText customer.id) (match
+    | Json.JText id => Ok { id }
+    | json => (Json.decode json: Result Json.Tests.Unread.Place Json.Error).map (found => { id = found.city }))
+
+--| A place in an object of its own, which the type doesn't want.
+@[json]
+type Json.Tests.Unread.Wrapped = { object: Json.Tests.Unread.Place }
+
+def Json.Tests.Unread.unwrapped: Json.Codec Json.Tests.Unread.Place :=
+  Json.Codec.via (object => { object }: Json.Tests.Unread.Place → Json.Tests.Unread.Wrapped) (held => Ok held.object)
+
+--| How many entries a map of free-form JSON has.
+type Json.Tests.Unread.Count = { entries: Nat }
+
+instance Json.Tests.Unread.Count.json: Json.Codec Json.Tests.Unread.Count :=
+  Json.Codec.via (_ => Map.empty: Json.Tests.Unread.Count → Map Text Json) (entries => Ok { entries = entries.size })
+
+@[json]
+type Json.Tests.Unread.Charge = {
+  customer: Option Json.Tests.Unread.Customer,
+  payers: List Json.Tests.Unread.Customer := [],
+  @[json.as Json.Tests.Unread.unwrapped] place: Option Json.Tests.Unread.Place,
+  counted: Option Json.Tests.Unread.Count
+}
+
+test "Json.unread: says where a codec by hand hides what it reads, and sees through one over a record" :=
+  let read := Json.unread Json.Tests.Unread.Charge
+  let object := "{\"city\":\"c\",\"zip\":1}"
+  [
+    read "{\"customer\":\"c\",\"payers\":[\"d\"],\"counted\":{}}",
+    read "{\"customer\":null}",
+    read "{\"customer\":${object}}",
+    read "{\"payers\":[\"d\",${object},${object}]}",
+    read "{\"place\":{\"object\":${object},\"more\":1}}",
+    read "{\"counted\":{\"a\":{\"b\":1}}}",
+    Json.unread Json.Tests.Unread.Customer object
+  ]
+    == [
+      Ok [],
+      Ok [],
+      Ok ["customer (read by hand)"],
+      Ok ["payers[] (read by hand)"],
+      Ok ["place.object.zip", "place.more"],
+      Ok ["counted[] (read by hand)"],
+      Ok ["(read by hand)"]
+    ]

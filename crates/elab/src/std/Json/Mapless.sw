@@ -1,5 +1,5 @@
 import Described.Data (DList, DCase)
-import Described.Shape (SCount, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef)
+import Described.Shape (SCount, SOpenWords, SList, SOption, SNotNull, SByHand, SMap, SRecord, SUnion, SRef)
 
 -- A map's keys are data, so whether two are written as one text can't be
 -- read off a shape (`Json.mapKeysApart`). That a shape has no map can, and
@@ -14,6 +14,7 @@ def Json.mapless (inside: List Text): (shape: Described.Shape) → Bool
   | SList item => Json.mapless inside item
   | SOption item => Json.mapless inside item
   | SNotNull item => Json.mapless inside item
+  | SByHand item => Json.mapless inside item
   | SMap _ _ => False
   | SRecord name fields => Json.fieldsMapless [name, ..inside] fields
   | SUnion name _ alts => Json.altsMapless [name, ..inside] alts
@@ -66,7 +67,7 @@ theorem Json.maplessWithin ∀ (inner outer: List Text)
     (shape: Described.Shape) (mapless: Json.mapless inner shape):
     Json.mapless outer shape :=
   match shape with
-    | SList item | SOption item | SNotNull item => Json.maplessWithin inner outer within item mapless
+    | SList item | SOption item | SNotNull item | SByHand item => Json.maplessWithin inner outer within item mapless
     | SMap _ _ => cases
     | SRecord name fields =>
       Json.fieldsMaplessWithin
@@ -179,6 +180,7 @@ theorem Json.dataMapless ∀ (inside: List Text) (scope: Described.Scope) (shape
         known
         (Json.resolveMapless inside scope item known mapless)
     | SNotNull item, data => Json.dataMapless inside scope item data known mapless
+    | SByHand item, data => Json.dataMapless inside scope item data known mapless
     | SRecord name fields, DCase 0 values =>
       Json.fieldsDataMapless
         [name, ..inside]
