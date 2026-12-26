@@ -702,7 +702,7 @@ impl Reader<'_> {
 
 /// One part of a quoted term, an operand or an operation: the constructors
 /// of `Std.Omega.NTerm`, then those of `Std.Omega.ITerm`.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) enum Part {
     V(usize),
     Lit(BigUint),
@@ -726,13 +726,13 @@ pub(super) enum Part {
 /// a sum can be a chain of thousands of links (`sumTo 5000`), so the term is
 /// kept flat: as a tree, each walk over it and freeing it would take stack
 /// for every link.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) struct NTerm(pub(super) Vec<Part>);
 
 /// A quoted `Int` term over numbered atoms (`Std.Omega.ITerm`), as
 /// [`NTerm`]: an atom is an `Int` atom, and the `Nat` terms inside are over
 /// `Nat` atoms.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) struct ITerm(pub(super) Vec<Part>);
 
 const OPERAND: &str = "an operation comes after its operands";
@@ -891,7 +891,7 @@ impl ITerm {
 }
 
 /// The two sides of a fact or goal, quoted.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) enum Sides {
     Nat(NTerm, NTerm),
     Int(ITerm, ITerm),

@@ -9,7 +9,7 @@ expression: output
     │   ─────┬────  
     │        ╰────── this side of the goal doesn't follow by itself from the facts
     │ 
-    │ Note 1: facts: `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), `d ≤ c` (case), … and 2 more facts joined to the goal and 41 facts about other values, which share none with the goal directly or through another fact (left out for length: `--full-goals` lists them)
+    │ Note 1: facts: `a < b` (case), `d ≤ c` (case), `f ≤ e` (case), `h ≤ g` (case), `j ≤ i` (case)
     │ 
     │ Note 2: atoms: `c`, `d`, `a`, `b`, `f`, `e`, `h`, `g`, `j`, `i`
     │ 
