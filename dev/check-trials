@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# task check:trials: check and test every app that a trial left under
+# docs/reviews, one at a time. They stand in for other people's programs: one
+# that stops checking is what an upgrade would cost its author.
+#
+#   dev/check-trials [NAME...]    only the apps whose path contains a NAME
+#
+# COMPILER is the compiler (target/release/stitchwort); STITCHWORT_STD_DIR, if
+# set, is its library. Every app shares one check cache, .stitchwort/trials,
+# so the library is checked once and not once for each app.
+set -u
+root=$(cd "$(dirname "$0")/.." && pwd)
+compiler=${COMPILER:-$root/target/release/stitchwort}
+export STITCHWORT_JOBS=${STITCHWORT_JOBS:-2}
+[ -x "$compiler" ] || { echo "no compiler at $compiler: run task build" >&2; exit 2; }
+
+# What the compiler said of each app that failed, in full.
+logs=$root/.stitchwort/trials-logs
+mkdir -p "$logs"
+
+wanted() {
+  local app=$1 name
+  shift
+  [ $# -gt 0 ] || return 0
+  for name; do case "$app" in *"$name"*) return 0 ;; esac; done
+  return 1
+}
+
+sw() {
+  local verb=$1
+  shift
+  nice -n 15 "$compiler" "$verb" --cache-dir "$root/.stitchwort/trials" "$@"
+}
+
+failed=()
+ran=0
+
+# one APP FOLDER [FILE...]: a project's namespaces, or the files named, are
+# checked, and then their tests run if they have any.
+one() {
+  local app=$1 folder=$2 start=$SECONDS what="" sources=src log
+  log=$logs/${1//\//-}.log
+  shift 2
+  [ $# = 0 ] || sources="$*"
+  ran=$((ran + 1))
+  # shellcheck disable=SC2086 # file names of ours, without spaces
+  (
+    cd "$folder" || exit 1
+    sw check "$@" || exit 1
+    if grep -rqE --include='*.sw' '^test ' $sources; then
+      sw test "$@" || exit 2
+    fi
+  ) > "$log" 2>&1
+  case $? in
+    0) what=ok ;;
+    2) what="FAILED: its tests" ;;
+    *) what="FAILED: it doesn't check" ;;
+  esac
+  printf '%-52s %4d s  %s\n' "$app" $((SECONDS - start)) "$what"
+  if [ "$what" != ok ]; then
+    failed+=("$app")
+    tail -n 25 "$log" | sed 's/^/    /'
+    echo "    (all of it: $log)"
+  fi
+}
+
+cd "$root/docs/reviews" || exit 1
+
+# The probe folders hold programs that are meant to be refused, or odd.
+while IFS= read -r config; do
+  app=$(dirname "${config#./}")
+  wanted "$app" "$@" || continue
+  one "$app" "$app"
+  # A migrations command kept outside the sources, to run when they don't check.
+  if [ -f "$app/migrate.sw" ]; then one "$app/migrate.sw" "$app" migrate.sw; fi
+done < <(find . -name stitchwort.yaml -not -path '*-probes/*' | sort)
+
+for file in {service-newcomer-trial,second-service,third-service}/*.sw; do
+  if wanted "$file" "$@"; then one "$file" "$(dirname "$file")" "$(basename "$file")"; fi
+done
+
+if [ "$ran" = 0 ]; then
+  echo "no app under docs/reviews matches: $*" >&2
+  exit 2
+fi
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "${#failed[@]} of $ran failed: ${failed[*]}"
+  exit 1
+fi
+echo "all $ran check, and their tests pass"
