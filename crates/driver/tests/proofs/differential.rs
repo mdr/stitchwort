@@ -26,7 +26,7 @@ use stitchwort_syntax::{SourceMap, Span};
 // handlers lane D (2404ada2) a handler folds with `foldCompD` and forwards with
 // `callD`/`translateD`, one more layer of definitions per operation: in a
 // release build it needs between 80 and 96 MiB (it needed 56 to 64 before), so
-// 128 MiB. Debug builds use much more stack per frame.
+// 256 MiB. Debug builds use much more stack per frame.
 const STACK: usize = if cfg!(debug_assertions) { 512 } else { 256 } * 1024 * 1024;
 
 /// The normal form of `value`, as printed by the reference.
