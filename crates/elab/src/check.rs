@@ -248,6 +248,11 @@ pub struct Ctx<'e> {
     /// [`READ_STEPS`], for rewriting a goal along a named one's
     /// ([`Ctx::refined_again`]).
     pub(crate) unread_scrutinees: Vec<ArmScrutinee>,
+    /// Those that `unread_scrutinees` leaves out: the ones that the source
+    /// names, of a `match` refined as written because its goal is too large
+    /// to compute. Read only to carry a proof along the equation where both
+    /// sides are compared as written ([`Ctx::along_match_equation`]).
+    pub(crate) uncomputed_scrutinees: Vec<ArmScrutinee>,
     /// The propositions the scrutinees of the named `match`es whose
     /// alternatives are being checked state ([`Stated`]).
     pub(crate) stated: Vec<Stated>,
@@ -486,6 +491,7 @@ struct SavedContext {
     tree_start: usize,
     scrutinees: Vec<ArmScrutinee>,
     unread_scrutinees: Vec<ArmScrutinee>,
+    uncomputed_scrutinees: Vec<ArmScrutinee>,
     reify_display: Option<ReifyDisplay>,
     cases: Option<Rc<crate::cases::Run>>,
     silent: Option<Rc<crate::silent::Silent>>,
@@ -525,6 +531,7 @@ impl Saved {
             tree_start: c.tree_start,
             scrutinees: c.scrutinees.clone(),
             unread_scrutinees: c.unread_scrutinees.clone(),
+            uncomputed_scrutinees: c.uncomputed_scrutinees.clone(),
             // Read only as a `match`'s own branches are entered, never in a
             // check resumed inside one.
             stated: Vec::new(),
@@ -589,6 +596,8 @@ impl SavedContext {
             && cx.scrutinees.is_empty()
             && self.unread_scrutinees.is_empty()
             && cx.unread_scrutinees.is_empty()
+            && self.uncomputed_scrutinees.is_empty()
+            && cx.uncomputed_scrutinees.is_empty()
             && self.reify_display.is_none()
             && cx.reify_display.is_none()
             && self.kinds == cx.kinds.0

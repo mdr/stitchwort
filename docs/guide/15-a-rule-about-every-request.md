@@ -501,7 +501,7 @@ theorem placedKeeps ∀ (shop: Shop) (way: Sql.Way) (customer: Text) (asked: Lis
 Each arm is a pair, because this theorem promises something [about the answer](#about-the-answer) too: that the order has the lines asked for and no other. For the rule alone, leave out the right half of each pair. What `forEachAdded` is given, in order:
 
 1. **The column the database numbers, and the row** for one thing asked for, `lineOf order`. Then `_`, for the turn as the handler writes it.
-2. **One turn.** `now` is the shop as the turns before left it. If the line is refused, the whole transaction is undone, so the proof is the one for the shop at the start. If it is saved, `goesOn` is the rest, and wants to know that it was. Here that is `ran`. In a table with many columns the check may refuse `ran`, with a type mismatch between two long terms; write `byComputing` in its place, as [match-saved-add-in-loop.sw](../../examples/accept/match-saved-add-in-loop.sw) does.
+2. **One turn.** `now` is the shop as the turns before left it. If the line is refused, the whole transaction is undone, so the proof is the one for the shop at the start. If it is saved, `goesOn` is the rest, and wants to know that it was. Here that is `ran`.
 3. **The list, the shop and the `way`** that the loop begins with. One add came before it, so that is `way.next`.
 4. **What the handler does after the loop.** Here it answers `order`.
 5. **The end**, where all the lines were saved: `allowed` says so, and `linesKeep.addEach` asks for it.
