@@ -84,8 +84,7 @@ theorem Spelling.jsonKeyReads ∀ [a: Type] (spelling: Spelling a) (text: Text):
       match found: spelling.read text with
         | Some x =>
           let (_, among) := List.findSome spelling.values (x => spelling.word x == text) x found
-          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word
-        | None => cases)
+          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word)
   }
 
 type Json.Tests.Light = | Red | Amber | Green
