@@ -73,6 +73,10 @@ pub(crate) enum Question {
     /// type; without one, as itself or as a constructor of a type. What an
     /// unknown name's note offers to import.
     Declares(String),
+    /// Which record types the project's namespaces declare with exactly
+    /// these fields, sorted and joined by spaces: what the note on a record
+    /// literal of no known type offers to import.
+    Record(String),
 }
 
 impl Question {
@@ -89,6 +93,7 @@ impl Question {
             Question::Extends(_) => 9,
             Question::EndingOn(_) => 10,
             Question::Declares(_) => 11,
+            Question::Record(_) => 12,
         }
     }
 
@@ -103,7 +108,8 @@ impl Question {
             | Question::Uses(s)
             | Question::Extends(s)
             | Question::EndingOn(s)
-            | Question::Declares(s) => s,
+            | Question::Declares(s)
+            | Question::Record(s) => s,
             Question::Whole => "",
         }
     }
@@ -129,6 +135,7 @@ impl Question {
             9 => Question::Extends(text),
             10 => Question::EndingOn(text),
             11 => Question::Declares(text),
+            12 => Question::Record(text),
             _ => return None,
         })
     }
@@ -148,6 +155,9 @@ impl std::fmt::Display for Question {
             Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
             Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
             Question::Declares(n) => write!(f, "which project namespaces declare `{n}`"),
+            Question::Record(names) => {
+                write!(f, "which project records have the fields `{names}`")
+            }
         }
     }
 }
@@ -380,7 +390,8 @@ impl ProjectNames {
             | Question::Headed(_)
             | Question::Extends(_)
             | Question::EndingOn(_)
-            | Question::Declares(_) => {
+            | Question::Declares(_)
+            | Question::Record(_) => {
                 let found = found(t, question);
                 part(&(found.len() as u64).to_le_bytes());
                 for (ns, key) in &found {
@@ -446,6 +457,15 @@ impl ProjectNames {
                 (ns, declared)
             })
             .collect()
+    }
+
+    /// The record types project namespaces declare with exactly `fields`,
+    /// sorted and joined by spaces ([`Question::Record`]), as `(namespace,
+    /// key)`, sorted by key.
+    pub(crate) fn records_with(&self, fields: String) -> Vec<(String, String)> {
+        let question = Question::Record(fields);
+        self.record(|| question.clone());
+        found(&self.tables, &question)
     }
 
     /// Whether what project namespace `ns` declares as `name` is an ability,
@@ -544,7 +564,7 @@ impl<'a> DocLinkView<'a> {
 }
 
 /// The answer to [`Question::Ending`], [`Question::Headed`],
-/// [`Question::Extends`] or [`Question::Declares`], as `(namespace, key)` sorted by key; empty for
+/// [`Question::Extends`], [`Question::Declares`] or [`Question::Record`], as `(namespace, key)` sorted by key; empty for
 /// any other question.
 fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
     let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
@@ -611,6 +631,24 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
                     .filter(|(k, kind)| **kind == KeyKind::Constructor && last(k) == *name)
                     .map(|(k, _)| (ns.clone(), k.clone()))
                     .collect()
+            })
+            .collect(),
+        Question::Record(fields) => (t.declared.iter())
+            .flat_map(|(ns, keys)| {
+                // The fields of each type, which are its keys' last parts.
+                let mut of: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+                for (k, _) in keys.iter().filter(|(_, kind)| **kind == KeyKind::Field) {
+                    if let Some((ty, field)) = k.rsplit_once('.') {
+                        of.entry(ty).or_default().insert(field);
+                    }
+                }
+                (of.into_iter())
+                    .filter(|(ty, has)| {
+                        keys.get(*ty) == Some(&KeyKind::Type)
+                            && has.iter().copied().eq(fields.split(' '))
+                    })
+                    .map(|(ty, _)| (ns.clone(), ty.to_string()))
+                    .collect::<Vec<_>>()
             })
             .collect(),
         _ => Vec::new(),

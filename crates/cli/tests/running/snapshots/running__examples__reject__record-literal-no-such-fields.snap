@@ -9,7 +9,7 @@ expression: output
    │                                          ─────────┬────────  
    │                                                   ╰────────── nothing here says what type it should have
    │ 
-   │ Note 1: add a type annotation, as in `({ x = 0, y = 0 }: Point)`
+   │ Note 1: no record type in scope has exactly these fields
    │ 
-   │ Note 2: no record type in scope has exactly these fields
+   │ Note 2: add a type annotation, as in `({ x = 0, y = 0 }: Point)`
 ───╯

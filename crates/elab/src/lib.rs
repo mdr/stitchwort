@@ -2561,6 +2561,9 @@ impl Elaborator {
     /// also a waiting `match`'s, stuck on it at the end (`matching.rs`).
     pub(crate) fn unsolved_error(&self, m: usize) -> Diagnostic {
         let m = self.proof_hole_within(m).unwrap_or(m);
+        if let Some(error) = queue::waiting_for_its_type(self, m) {
+            return error;
+        }
         match m {
             m if self.attempt.local_metas.borrow().contains_key(&m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;

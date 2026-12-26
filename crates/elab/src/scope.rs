@@ -4089,7 +4089,7 @@ impl Elaborator {
     /// Whether `import ns (…)` in this file would import from project
     /// namespace `ns`: it makes no cycle, and the path doesn't mean
     /// something of this namespace's own.
-    fn brings(&self, ns: &str) -> bool {
+    pub(crate) fn brings(&self, ns: &str) -> bool {
         self.makes_no_cycle(ns)
             && import_target(&CheckingLevels(self, false), ns, self.root()).as_deref() == Some(ns)
     }

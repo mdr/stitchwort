@@ -982,7 +982,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             }
             continue;
         }
-        if attempt(cx, |cx| Ok(cx.unify(&ty, &goal)?.then_some(())))?.is_some() {
+        if attempt(cx, |cx| {
+            Ok((crate::queue::could_be(cx, &ty, &goal)? && cx.unify(&ty, &goal)?).then_some(()))
+        })?
+        .is_some()
+        {
             return Ok(Term::Var(cx.level() - 1 - level));
         }
     }

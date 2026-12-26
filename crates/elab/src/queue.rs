@@ -182,6 +182,20 @@ pub(crate) trait Check {
         false
     }
 
+    /// Whether what it makes may be a value of type `ty`, where the type it
+    /// waits on is an unknown: `false` only where resuming it at `ty` would
+    /// be an error ([`could_be`]).
+    fn fits(&self, _cx: &Ctx, _ty: &Value) -> Result<bool> {
+        Ok(true)
+    }
+
+    /// Whether the unknown it waits on is its value's own type, so that where
+    /// that is never known, its error says so better than one about an
+    /// unknown can ([`waiting_for_its_type`]): a record literal's.
+    fn waits_for_its_type(&self) -> bool {
+        false
+    }
+
     /// The source its placeholder stands for, shown in messages while the
     /// check waits (D2091): `r.items` for a waiting `.field`, the literal
     /// for a record literal. Asked once, when it is queued. A check with a
@@ -970,6 +984,41 @@ pub(crate) fn pending(cx: &Ctx) -> Result<HashSet<usize>> {
         }
     }
     Ok(pending)
+}
+
+/// Whether a variable of type `found`, an unknown, could be a proof of
+/// `goal`: not where that unknown is the type of a waiting check whose value
+/// can't be one ([`Check::fits`]), as a record literal can't be `m ≤ n`. A
+/// search that took it would give the literal a type nobody wrote.
+pub(crate) fn could_be(cx: &Ctx, found: &Value, goal: &Value) -> Result<bool> {
+    let g = cx.g();
+    let Some(m) = head_meta(&g, found)? else {
+        return Ok(true);
+    };
+    let q = &cx.e.attempt.queue;
+    for i in 0..q.len() {
+        if q.waiting(i).is_some()
+            && head_meta(&g, &q.item(i).ty)? == Some(m)
+            && !q.check(i).fits(cx, goal)?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The error of a waiting check that `m`, an unknown nothing has worked out,
+/// stands for or is the type of ([`Check::waits_for_its_type`]), if there is
+/// one.
+pub(crate) fn waiting_for_its_type(e: &Elaborator, m: usize) -> Option<Diagnostic> {
+    let q = &e.attempt.queue;
+    let i = (0..q.len()).find(|&i| {
+        q.check(i).waits_for_its_type()
+            && (q.waiting(i)).is_some_and(|ty| {
+                q.item(i).meta == m || matches!(head_meta(&e.ev(), &ty), Ok(Some(n)) if n == m)
+            })
+    })?;
+    Some(e.stuck_error(i, &q.item(i), Some(m)))
 }
 
 /// The unknowns a proof search treats as ones the declaration will still
