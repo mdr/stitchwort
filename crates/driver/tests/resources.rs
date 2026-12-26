@@ -927,6 +927,29 @@ fn running_out_of_steps_names_the_declaration_being_checked() {
     assert_eq!(resource.labels.len(), 1, "{resource:?}");
 }
 
+/// A declaration that ran out while it made time functions says nothing
+/// about them to the next one, which has limits of its own (SW-8542):
+/// `both` runs out of stack down a chain of callees whose times aren't made
+/// yet, before it gets to `simple.time`, and `alone` only needs that.
+#[test]
+fn running_out_while_making_a_time_function_is_not_kept_for_the_next_declaration() {
+    let mut source = String::from(
+        "import Std (Nat)\n\ndef simple (n: Nat): Nat := n + 1\n\n\
+         def c0 (n: Nat): Nat := n + 1\n",
+    );
+    for i in 1..=5000 {
+        source.push_str(&format!("def c{i} (n: Nat): Nat := c{} n\n", i - 1));
+    }
+    let made = "def alone: Nat := simple.time 1\n";
+    let both = "def both: Nat := c5000.time 1 + simple.time 1\n";
+    let errors = |last: &str| {
+        let mut session = Session::new();
+        codes(session.load("times.sw", &format!("{source}{last}")))
+    };
+    assert_eq!(errors(&format!("{made}{both}")), ["E-RESOURCE"]);
+    assert_eq!(errors(&format!("{both}{made}")), ["E-RESOURCE"]);
+}
+
 /// A declaration that checks for long is reported while it runs: when its
 /// steps pass the first count and each time they double, naming it and the
 /// definition being unfolded (SW-2009). The notes change nothing: the

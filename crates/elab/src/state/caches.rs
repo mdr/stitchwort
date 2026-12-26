@@ -60,9 +60,10 @@ pub(crate) struct Caches {
     pub(crate) performs: RefCell<HashMap<effects::PerformsKey, effects::After>>,
     /// Why `f.time` (`crate::time`) couldn't be made, for each final
     /// definition `f` it was tried for: the error where it is named. Keyed
-    /// by `f` and whether it is `f.failTime`, its time at a failing row. The
-    /// reason may be that the check was cancelled, so a rewind empties it.
-    pub(crate) time_skips: RefCell<HashMap<(DefId, bool), String>>,
+    /// by `f` and whether it is `f.failTime`, its time at a failing row. One
+    /// that only says the declaration had run out goes before the next
+    /// ([`Caches::forget_ran_out`]).
+    pub(crate) time_skips: RefCell<HashMap<(DefId, bool), TimeSkip>>,
     /// The dictionary methods each final definition's `f.time` takes the
     /// cost of, once found (`crate::time`, found again the same way).
     pub(crate) time_methods: RefCell<HashMap<(DefId, bool), Vec<crate::time::Method>>>,
@@ -86,6 +87,14 @@ pub(crate) struct Caches {
     /// every declaration on every read list each time one is checked.
     /// Fixed once the declaration is final, like `result_heads`.
     pub(crate) unhashed: RefCell<HashMap<HashKey, [u8; 32]>>,
+}
+
+/// Why a time function couldn't be made ([`Caches::time_skips`]).
+pub(crate) struct TimeSkip {
+    pub(crate) why: String,
+    /// The declaration being checked had run out (of steps or stack, or it
+    /// was cancelled): true of that declaration, and not of the definition.
+    pub(crate) ran_out: bool,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -131,6 +140,14 @@ impl Caches {
     pub(crate) fn forget_dot_calls(&mut self) {
         self.dot_heads.get_mut().clear();
         self.dot_failed.get_mut().clear();
+    }
+
+    /// Forgets what was only found because the declaration before had run
+    /// out: the next has limits of its own (SW-8542). Kept until then, so
+    /// that a body checked again for the time functions it lacks stops
+    /// asking.
+    pub(crate) fn forget_ran_out(&mut self) {
+        self.time_skips.get_mut().retain(|_, skip| !skip.ran_out);
     }
 
     pub(crate) fn mark(&self) -> Mark {
