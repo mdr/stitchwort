@@ -239,7 +239,7 @@ def named (part: Text): Sql.Ordered Book Customer Customer :=
 
 `named "JOSÉ"` finds `José Ñandú`. What is looked for means itself: a `%` or a `_` is only that character, and every name contains the empty text. Case is ignored in every script, one letter for one letter, so `STRASSE` doesn't find `Straße`. An accent counts: `jose` doesn't find `José`. It all means the same on every database, whatever its collation.
 
-A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of [Sql/Search.sw](../../crates/elab/src/std/Sql/Search.sw) says how to use an index.
+A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of the library's `Sql/Search.sw` says how to use an index (`stitchwort std-source Sql/Search.sw` prints it).
 
 **The children of some rows.** Don't ask once for each customer. Ask once for the phones of them all, with `Sql.isIn`, and share them out:
 
@@ -734,7 +734,7 @@ type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 
 A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type.
 
-`taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
+`taken` is a moment, an `Instant` (`stitchwort doc Instant`), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
 A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`). A type that is one of a few words has [a line of its own](#a-column-of-a-few-words).
 
@@ -1589,7 +1589,7 @@ That is an empty database. Where only some of the migrations have run, the list 
 
 Differences that can't change what a statement means are *notes*, which `notes := noted` prints: an extra table, say, or an extra column that may be null. A table of the schema that isn't in `Tables.all` is a note too, and so, in one line, are the checks.
 
-Some things a database can do have no place in the model, and are stops too: a trigger, say, or a table that inherits from one of the program's, since every read would give its rows too. Under each stop's first line stand the reason and what you can do. The top of [Sql/Verify.sw](../../crates/elab/src/std/Sql/Verify.sw) lists them all.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, or a table that inherits from one of the program's, since every read would give its rows too. Under each stop's first line stand the reason and what you can do. The top of the library's `Sql/Verify.sw` lists them all (`stitchwort std-source Sql/Verify.sw`).
 
 If you know that one does no harm, accept it. The report ends with the argument to paste into `Sql.overPostgres`, such as `(accepted := ["bookings: the trigger bookings_touch"])`, with those you accepted before. If it is about a narrower column, give `Sql.Migrate.command` the same argument, or `schema --check` goes on failing.
 

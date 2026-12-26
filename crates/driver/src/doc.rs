@@ -330,20 +330,33 @@ impl Decls {
                         record: *record && !*interface,
                     });
                     for ctor in ctors {
-                        let members: Vec<(&str, u32, Kind)> = if *record {
-                            (ctor.fields.iter())
-                                .map(|b| (b.name.text.as_str(), b.name.span.start, Kind::Field))
-                                .collect()
-                        } else {
-                            vec![(
-                                ctor.name.text.as_str(),
-                                ctor.name.span.start,
-                                Kind::Constructor,
-                            )]
-                        };
-                        for (member, at, kind) in members {
-                            self.add_member(file, text, &path, container, member, at, kind);
+                        if *record {
+                            for b in &ctor.fields {
+                                let (member, at) = (b.name.text.as_str(), b.name.span.start);
+                                self.add_member(
+                                    file,
+                                    text,
+                                    &path,
+                                    container,
+                                    member,
+                                    at,
+                                    Kind::Field,
+                                );
+                            }
+                            continue;
                         }
+                        let at = ctor.name.span.start;
+                        self.entries.push(Entry {
+                            path: format!("{path}.{}", ctor.name.text),
+                            kind: Kind::Constructor,
+                            file,
+                            name_at: at,
+                            start: at,
+                            header: constructor(text, tokens, &group, at),
+                            container: Some(container),
+                            function: false,
+                            record: false,
+                        });
                     }
                 }
                 Decl::Ability { name, ops, .. } => {
@@ -1007,6 +1020,49 @@ fn header(
     }
     let to = tokens[end.max(first + 1) - 1].span.end as usize;
     text[tokens[first].span.start as usize..to].to_string()
+}
+
+/// The longest constructor shown on one line.
+const CONSTRUCTOR_LINE: usize = 100;
+
+/// The constructor named at `at`, as written up to the next one or the end of
+/// its type: its name, its arguments and its result. On one line, however the
+/// file breaks it, or with a line for each argument if that is too long.
+fn constructor(text: &str, tokens: &[Token], group: &std::ops::Range<usize>, at: u32) -> String {
+    let first = tokens.partition_point(|t| t.span.start < at);
+    let mut depth = 0i32;
+    // Each argument, `(r: Nat)`, and before and after them the name and the
+    // result.
+    let mut parts: Vec<String> = Vec::new();
+    let mut last: Option<u32> = None;
+    for t in &tokens[first..group.end] {
+        let opens = matches!(t.tok, Tok::LParen | Tok::LBracket | Tok::LBrace);
+        // `@` begins the attributes of the next.
+        if depth == 0 && matches!(t.tok, Tok::Pipe | Tok::At | Tok::KwWith) {
+            break;
+        }
+        let spaced = last.is_some_and(|end| end < t.span.start);
+        if parts.is_empty() || (depth == 0 && opens && spaced) {
+            parts.push(String::new());
+        } else if spaced {
+            parts.last_mut().expect("one was pushed").push(' ');
+        }
+        parts
+            .last_mut()
+            .expect("one was pushed")
+            .push_str(&text[t.span.start as usize..t.span.end as usize]);
+        match t.tok {
+            Tok::RParen | Tok::RBracket | Tok::RBrace => depth -= 1,
+            _ if opens => depth += 1,
+            _ => {}
+        }
+        last = Some(t.span.end);
+    }
+    let line = parts.join(" ");
+    if line.chars().count() <= CONSTRUCTOR_LINE {
+        return line;
+    }
+    parts.join("\n    ")
 }
 
 /// The dotted names (`List.mapMap`, `xs.map`) written in `text`, outside its
@@ -1816,6 +1872,7 @@ pub fn render_text(r: &Report, show_theorems: bool) -> String {
         out.push_str("\nMembers:\n");
         for m in &r.members {
             let header = m.header.as_deref().unwrap_or(&m.name);
+            let header = header.replace('\n', "\n  ");
             let generated = if m.generated { "  (generated)" } else { "" };
             match &m.summary {
                 Some(s) => out.push_str(&format!("  {header}{generated}\n      {s}\n")),

@@ -84,6 +84,8 @@ theorem Http.Routes.takingSome ∀ (onPath: List (Http.Route e)) (method: Http.M
 --| whose method isn't the request's by [`Http.Route.skips`].
 type Http.Route.Keeps (e: Effect.Effects) (route: Http.Route e)
     (request: Http.Request) (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop): Prop =
+  --| `answers`: `holds` of the handler, where the request fits the route; `refuses`: of the refusal, where the
+  --| request's query or body doesn't read.
   | Kept
       (answers: ∀ (takes: route.takes request.method = True) (run: ()
     → {Throw Http.ApiError, Fail | e} Http.Response) (fits: route.run request = Fits run) => holds (() => run ()))

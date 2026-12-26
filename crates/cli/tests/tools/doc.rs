@@ -673,6 +673,20 @@ fn every_kind_of_declaration() {
         report["header"],
         "Call (o: op) (rest: res o → Comp op res a)"
     );
+    // One that shares its line too, and one that is broken over several, with
+    // a line for each argument.
+    let (_, report) = json(&["Option", "--theorems", "0"]);
+    let shown: Vec<&str> = (report["members"].as_array().unwrap().iter())
+        .map(|m| m["header"].as_str().unwrap())
+        .collect();
+    assert_eq!(shown, ["None", "Some (value: a)"]);
+    let (_, report) = json(&["Http.Route.Keeps.Kept", "--theorems", "0"]);
+    let header = report["header"].as_str().unwrap();
+    let lines: Vec<&str> = header.lines().collect();
+    assert_eq!(lines.len(), 3, "{header}");
+    assert_eq!(lines[0], "Kept");
+    assert!(lines[1].starts_with("    (answers: ∀ (takes: "), "{header}");
+    assert!(lines[2].starts_with("    (refuses: ∀ (takes: "), "{header}");
     // An instance has tests named after it.
     let (_, report) = json(&["List.decMem", "--theorems", "0"]);
     let examples = report["examples"].as_array().unwrap();

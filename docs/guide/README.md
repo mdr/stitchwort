@@ -31,6 +31,8 @@ To learn proving about programs hands-on in VS Code first, open the tutorial [tu
 
 ## The examples are checked
 
+This section is for people who change the guide or the compiler, in the compiler's repository; its paths are from there.
+
 Every piece of Stitchwort code in this guide is quoted from a file in [examples/](examples/), and every compiler message and program output is what the compiler printed for it. The test `crates/cli/tests/tools/guide.rs` checks that each example file type-checks and passes its tests (the files in `examples/errors/` must fail to check, and those in `examples/failing/` have failing tests), and that each quoted block still matches its file and the compiler's output. After changing an example or the compiler, regenerate the quoted blocks with
 
 ```sh
