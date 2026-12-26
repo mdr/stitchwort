@@ -932,6 +932,28 @@ def Http.Client.failing (how: Http.Unanswered) (prog: () → {Http.Client | e} a
     | return result => result
     | Http.Client.send _, resume => resume (Err how)
 
+--| What each call comes to: `answers 0 call` the first, `answers 1 call` the
+--| next, an answer or a failure. A theorem about every `answers: Client.Answers`
+--| is about whatever the other side does, a call that succeeds the second time
+--| included.
+def Http.Client.Answers: Type := (made: Nat) → (call: Http.Call) → Result Http.Response Http.Unanswered
+
+--| [`Http.Client.given`] for a program that has made `made` calls before.
+def Http.Client.givenFrom (answers: Http.Client.Answers) (made: Nat) (prog: () → {Http.Client | e} a): {e} a :=
+  let run: Nat → {e} a :=
+    handle prog() with
+      | return result => _ => result
+      | Http.Client.send call, resume => made => resume (answers made call) (made + 1)
+  run made
+
+--| Runs `prog` with its calls answered in turn, in memory, by
+--| [`Http.Client.Answers`]:
+--| `Client.given (made _ => if made == 0 then Err (NoAnswer "3 s") else Ok answer) (() => …)`
+--| is an API that is slow once. For theorems about any answers at all:
+--| [`Sql.StepsCalling`] is one for a program with a database.
+def Http.Client.given (answers: Http.Client.Answers) (prog: () → {Http.Client | e} a): {e} a :=
+  Http.Client.givenFrom answers 0 prog
+
 -- Tests
 
 def Http.Tests.Client.api: Http.Origin := Http.Origin.of "https://api.example.com/v2"
@@ -1502,3 +1524,10 @@ test "Http.Client.linkedPages: pages that are objects, with the items in a field
   match Http.Client.answeredBy respond read with
     | Ok items => items == ["a", "b", "c"]
     | Err _ => False
+
+test "Http.Client.given: each call gets its own answer, a failure or a response" :=
+  let answers: Http.Client.Answers := made _ =>
+    if made == 0 then Err (Http.Unanswered.NoAnswer "nothing in 5 s")
+    else Ok (Http.Response.ofText Http.Status.ok "application/json" "${made}")
+  Http.Client.given answers (() => List.range 0 3 |> .map (_ => (Http.Tests.Client.get "a").toOption))
+    == [None, Some 1, Some 2]
