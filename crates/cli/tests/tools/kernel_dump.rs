@@ -2,7 +2,10 @@
 //! declaration (crates/elab/src/kernel.rs). `STITCHWORT_BIG_READBACK`: every
 //! read-back over a node count, with a backtrace (crates/core/src/budget.rs).
 
+use std::path::Path;
 use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 #[test]
 fn dumps_the_named_declarations_type_and_value_once() {
@@ -467,6 +470,124 @@ fn traces_the_steps_of_each_case_only_when_asked() {
 
     assert!(!run(Some("NoSuchDeclaration")).contains("[cases]"));
     assert!(!run(None).contains("[cases]"));
+}
+
+/// Runs `check --timings=all` in `dir` with `env`, and gives the evaluation
+/// steps of `declaration` and standard error.
+fn steps_of(dir: &Path, args: &[&str], env: &[(&str, &str)], declaration: &str) -> (u64, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", FRESH, "--timings=all"])
+        .args(args)
+        .envs(env.iter().copied())
+        .current_dir(dir)
+        .fresh_output();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(out.status.success(), "check failed:\n{stderr}");
+    let text = format!("{}{stderr}", String::from_utf8_lossy(&out.stdout));
+    let steps = (text.lines())
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .find(|words| words.len() > 5 && words[0].ends_with(declaration))
+        .unwrap_or_else(|| panic!("no steps of {declaration}:\n{text}"))[4]
+        .parse()
+        .expect("a count of steps");
+    (steps, stderr)
+}
+
+/// What a trace prints is read back outside the steps of the check: a search
+/// has few of them, and a proof accepted without the trace failed with it
+/// (SW-8581). They may differ by 1%, as a value keeps what the trace unfolded
+/// it to; with what is printed counted, these differed by 2%, 4% and 83%.
+#[test]
+fn a_trace_is_not_counted_in_the_steps() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+    let decided = "rewrite-under-decided-ne-if.sw";
+    let cases = [
+        ("STITCHWORT_TRACE_MATCH", decided, "mkOk"),
+        ("STITCHWORT_TRACE_CASES", "cases-bool.sw", "orComm"),
+        ("STITCHWORT_TRACE_UNIFY", decided, "mkOk"),
+    ];
+    for (switch, file, declaration) in cases {
+        let run = |only: &str| steps_of(&examples, &[file], &[(switch, only)], declaration);
+        // The first run may find the library not cached yet, which changes
+        // the count.
+        run("NoSuchDeclaration");
+        let (without, _) = run("NoSuchDeclaration");
+        let (with, stderr) = run(declaration);
+        assert!(
+            stderr.contains("\n[") || stderr.starts_with('['),
+            "{switch} printed nothing:\n{stderr}"
+        );
+        assert!(
+            with.abs_diff(without) * 100 <= without,
+            "{switch}: {with} steps, {without} without"
+        );
+    }
+}
+
+/// `STITCHWORT_MATCH_METRICS` says how many steps the late search for a
+/// `match`'s scrutinee took and may take: where it runs out, the arms' errors
+/// don't say so (SW-8581).
+#[test]
+fn the_steps_of_the_late_search_are_printed() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", FRESH, "match-saved-write-of-wide-table.sw"])
+        .env("STITCHWORT_MATCH_METRICS", "1")
+        .current_dir(&examples)
+        .fresh_output();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    let line = (stderr.lines())
+        .find(|line| line.starts_with("match-late-search: "))
+        .unwrap_or_else(|| panic!("no steps of the late search:\n{stderr}"));
+    assert!(
+        line.contains(" steps of ") && line.contains(" allowed at="),
+        "{line}"
+    );
+}
+
+/// `STITCHWORT_TRACE_CASES` gives the error of a rewrite past a sealed call
+/// that failed, which `cases` drops (SW-8567): here the type of `badge`
+/// mentions the call, so the goal can't be rewritten without it.
+#[test]
+fn traces_why_a_rewrite_past_a_sealed_call_failed() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-past-seal-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).expect("create temp dir");
+    let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).expect("write");
+    write("stitchwort.yaml", "sources: [src]\n");
+    write(
+        "src/Rooms.sw",
+        "namespace Rooms\n\nimport Std (Eq, Nat)\n\n\
+         abstract type Pass = { number: Nat }\n\n\
+         def Pass.capped (most n: Nat): Nat := if n <= most then n else most\n\n\
+         theorem Pass.cappedIs ∀ (most n: Nat): \
+         Pass.capped most n = (if n <= most then n else most) := byComputing\n",
+    );
+    write(
+        "src/Visits.sw",
+        "namespace Visits\n\nimport Rooms (Pass)\nimport Std (Bool, Eq, Nat)\n\n\
+         def Badge: Nat → Type\n  | Zero => Nat\n  | Succ _ => Bool\n\n\
+         def worth: ∀ (n: Nat) => Badge n → Nat\n  | Zero, badge => badge\n  \
+         | Succ _, badge => if badge then 1 else 0\n\n\
+         theorem stuck ∀ (most n: Nat) (badge: Badge (Pass.capped most n)): \
+         worth (Pass.capped most n) badge = 2 := cases\n",
+    );
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", FRESH])
+        .env("STITCHWORT_TRACE_CASES", "stuck")
+        .current_dir(&dir)
+        .fresh_output();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains(
+            "[cases]   the rewrite past the sealed Pass.capped most n failed: E-REWRITE-MOTIVE: "
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("[cases]     the checker says: type mismatch"),
+        "{stderr}"
+    );
 }
 
 /// A chain `rewrite o0 then rewrite o1 then …` over `if`s inside one

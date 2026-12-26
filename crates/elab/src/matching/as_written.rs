@@ -202,6 +202,23 @@ pub(crate) fn report_transport(outcome: Outcome, span: stitchwort_syntax::Span) 
     report_as("transport-as-written", outcome, span);
 }
 
+/// Prints the steps that a late search ([`crate::unfold_path::late_enabled`])
+/// for `exprs` took, `left` of those `allowed` being over, when
+/// `STITCHWORT_MATCH_METRICS` is set: one that takes them all finds nothing,
+/// and the arms' errors don't say so.
+pub(super) fn report_late(what: &str, allowed: u64, left: u64, exprs: &[Scrut]) {
+    use stitchwort_core::budget::with_commas;
+    let Some(s) = exprs.first() else { return };
+    if crate::metrics::env_on("STITCHWORT_MATCH_METRICS") {
+        let line = format!(
+            "match-late-search: {what}: {} steps of {} allowed",
+            with_commas(allowed - left),
+            with_commas(allowed)
+        );
+        crate::metrics::trace("STITCHWORT_MATCH_METRICS", &line, s.span.start);
+    }
+}
+
 /// [`report_retried`], without the late search
 /// ([`crate::unfold_path::late_retried`]).
 pub(super) fn report_late_retried(span: stitchwort_syntax::Span) {
@@ -383,13 +400,17 @@ pub(super) fn unconfirmed(
     };
     let mut outcome = Outcome::Nothing;
     for &reading in readings {
-        let budget = match reading {
+        let mut left = match reading {
             Reading::OnPath => opened_budget(cx),
             Reading::Folded | Reading::Computed => search_budget(cx),
         };
-        let tried = hidden_copies::tried(cx, budget, |cx| {
+        let allowed = left;
+        let tried = hidden_copies::tried(cx, &mut left, |cx| {
             search(cx, exprs, None, goal, base, skip, reading)
         })?;
+        if reading == Reading::OnPath {
+            report_late("on the path, unconfirmed", allowed, left, exprs);
+        }
         let now = match tried {
             Some(Ok(mut written)) => {
                 if complete(cx, exprs, &written, base)? {
@@ -469,10 +490,12 @@ pub(super) fn past_calls(
     if !crate::unfold_path::late_enabled() {
         return Ok(None);
     }
-    let budget = opened_budget(cx);
-    let found = hidden_copies::tried(cx, budget, |cx| {
+    let mut left = opened_budget(cx);
+    let allowed = left;
+    let found = hidden_copies::tried(cx, &mut left, |cx| {
         search(cx, exprs, None, goal, base, None, Reading::OnPath)
     })?;
+    report_late("on the path", allowed, left, exprs);
     Ok(match found {
         Some(Ok(written)) => Some(Written {
             outcome: Outcome::Partial,
@@ -513,8 +536,7 @@ fn attempt<'e, T>(
     cx: &mut Ctx<'e>,
     f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<Option<T>> {
-    let budget = search_budget(cx);
-    hidden_copies::tried(cx, budget, f)
+    hidden_copies::tried(cx, &mut search_budget(cx), f)
 }
 
 /// What is known of the scrutinees for telling which calls hold no copy.

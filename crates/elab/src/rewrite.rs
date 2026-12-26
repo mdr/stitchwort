@@ -2989,7 +2989,8 @@ fn replace_occurrences_carrying(
     };
     let lhs = &equation.lhs;
     if tracing {
-        crate::trace::rewrite_line(&format!("  motive: {}", written(cx, &motive)));
+        let motive = crate::trace::aside(&g, || written(cx, &motive));
+        crate::trace::rewrite_line(&format!("  motive: {motive}"));
     }
     let checked = check_motive(
         cx,
@@ -4594,11 +4595,10 @@ fn trace_attempt(
         "attempt ({reading}, {compare}; {carrying}{calls}{proofs}{instances}) in {}",
         place.the()
     ));
-    crate::trace::rewrite_line(&format!(
-        "  rule: {} = {}",
-        written(cx, lhs_term),
-        shown(cx, &equation.rhs)
-    ));
+    let (lhs, rhs) = crate::trace::aside(&cx.g(), || {
+        (written(cx, lhs_term), shown(cx, &equation.rhs))
+    });
+    crate::trace::rewrite_line(&format!("  rule: {lhs} = {rhs}"));
 }
 
 /// `STITCHWORT_TRACE_REWRITE`: what [`check_motive`] said.

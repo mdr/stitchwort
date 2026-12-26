@@ -1206,7 +1206,7 @@ fn a_note_during_a_retry_names_the_error_being_retried() {
     assert!(
         notes
             .iter()
-            .any(|n| n.contains("re-checking after an error at retry.sw:")),
+            .any(|n| n.contains("trying other ways after one failed at retry.sw:")),
         "{notes:?}"
     );
 }
@@ -1247,6 +1247,7 @@ fn an_error_held_back_is_shown_while_other_ways_are_tried() {
                 declaration,
                 sources,
                 error,
+                ..
             } => {
                 let at = sources.place(error.primary_span().unwrap()).unwrap();
                 format!("{declaration} {at} {}", error.message)

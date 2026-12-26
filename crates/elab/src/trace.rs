@@ -13,6 +13,12 @@
 //! read once; with it unset every hook is a load of a cached flag, and
 //! nothing is formatted.
 //!
+//! What is printed is read back and written out by [`aside`], outside the
+//! steps of the check it is printed in, so that a trace doesn't make a proof
+//! run out. It can still change the count a little (0.2% more at most, and up
+//! to 5.5% fewer, in the examples measured): a value keeps what it was last unfolded to
+//! ([`stitchwort_core::value::Unfolding`]), and the trace unfolds some.
+//!
 //! The unifier's trace indents by nesting: a pair's parts, and a comparison
 //! nested inside another, are one level deeper than the pair that made them.
 
@@ -22,6 +28,25 @@ use std::sync::OnceLock;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::{Elim, Head, Shared, Spine};
 use stitchwort_core::{Ev, Name, Value, pretty};
+use stitchwort_syntax::Diagnostic;
+
+/// The steps one line of a trace may take to write; more, and what it shows
+/// is `…`. Two or three seconds, for the goals of a large proof.
+const LINE_STEPS: u64 = 100_000_000;
+
+/// Runs `f`, which reads back or writes out something for a trace, outside
+/// the budget of the check it is part of. A search has a limit of its own,
+/// often of a million steps: with what the trace shows counted in it, a
+/// proof accepted without the trace could fail with it (SW-8581).
+#[cold]
+#[inline(never)]
+pub(crate) fn aside<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
+    let limits = stitchwort_core::Limits {
+        work: LINE_STEPS,
+        ..stitchwort_core::Limits::default()
+    };
+    g.machine.budget.unseen(limits, f)
+}
 
 /// One switch: whether it is on, and the declaration filter, if it has one.
 struct Switch {
@@ -249,8 +274,8 @@ fn cases_attempt_edge(g: &Ev, name: Option<&str>) {
     });
 }
 
-/// A case begins, reached by the splits `path` (computed, and paid for as a
-/// phase of the case, only with the trace on). The one before it ends here:
+/// A case begins, reached by the splits `path` (computed only with the trace
+/// on, [`aside`]). The one before it ends here:
 /// an arm's goal is worked out as part of the case that was split.
 #[inline]
 pub(crate) fn case_begins(g: &Ev, path: impl FnOnce() -> Vec<String>) {
@@ -266,17 +291,14 @@ fn begin_case(g: &Ev, path: impl FnOnce() -> Vec<String>) {
         case.print(now);
         case.number += 1;
         case.began = now;
-        case.phase = "this trace";
+        case.phase = NO_PHASE;
     });
-    let path = path();
-    let now = steps(g);
+    let path = aside(g, path);
     CASE.with_borrow_mut(|case| {
         case.path = match path.is_empty() {
             true => "before any split".to_string(),
             false => path.join(", "),
         };
-        case.count(now);
-        case.phase = NO_PHASE;
     });
 }
 
@@ -294,10 +316,29 @@ pub(crate) fn case_splits(what: &str, inside: bool) {
 }
 
 /// The current case goes on past `call`, which is sealed there.
-pub(crate) fn case_goes_past(call: impl FnOnce() -> String) {
+pub(crate) fn case_goes_past(g: &Ev, call: impl FnOnce() -> String) {
     if cases_on() {
-        let outcome = format!("went past the sealed {}", call());
+        let outcome = format!("went past the sealed {}", aside(g, call));
         CASE.with_borrow_mut(|case| case.outcome = Some(outcome));
+    }
+}
+
+/// The rewrite past the sealed `call` failed with `error`, which `cases`
+/// drops: it goes on without the rewrite (SW-8567).
+pub(crate) fn case_stays_before(g: &Ev, call: impl FnOnce() -> String, error: &Diagnostic) {
+    if cases_on() {
+        let call = aside(g, call);
+        eprintln!(
+            "[cases]   the rewrite past the sealed {call} failed: {}: {}",
+            error.code, error.message
+        );
+        for label in &error.labels {
+            eprintln!("[cases]     {}", label.message);
+        }
+        for note in &error.notes {
+            eprintln!("[cases]     {note}");
+        }
+        CASE.with_borrow_mut(|case| case.outcome = None);
     }
 }
 
@@ -383,7 +424,7 @@ pub(crate) fn match_term(
     under: &[Name],
     term: &stitchwort_core::Term,
 ) -> String {
-    pretty::term(g, &scope(names, under), term)
+    aside(g, || pretty::term(g, &scope(names, under), term))
 }
 
 /// `value`, in the context `names`, as the unifier's trace shows values.
@@ -391,7 +432,7 @@ pub(crate) fn match_value(g: &Ev, names: &[Name], value: &Value) -> String {
     if outside(names.len(), value) {
         return "…".into();
     }
-    pretty::value(g, names, value)
+    aside(g, || pretty::value(g, names, value))
 }
 
 /// A line of the proof `match` trace. Indented under its attempt's header.
@@ -576,7 +617,7 @@ fn show(g: &Ev, level: usize, v: &Value) -> String {
     if outside(level, v) {
         return "…".into();
     }
-    pretty::value(g, &names(level), v)
+    aside(g, || pretty::value(g, &names(level), v))
 }
 
 fn line(depth: usize, text: &str) {

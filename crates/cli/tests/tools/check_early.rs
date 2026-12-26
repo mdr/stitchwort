@@ -243,16 +243,16 @@ const COUNT: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
                      | Succ n, sum => count n (sum + 1)\n\n";
 const BUSY: &str = "  let a := (byComputing: count 900000 0 = 900000)\n";
 
-/// The line that follows an error shown while its declaration is still
-/// tried in other ways.
-const HELD: &str = "which is still being checked: other ways of checking it are being tried";
+/// What a check says, once, of a declaration that takes long because one way
+/// of checking it failed and others are being tried.
+const TRYING: &str = "s so far: one way of checking it failed at ";
 
-/// An error met by a declaration that is then tried in other ways for long
-/// is shown whole while they are tried, once, with what it is; stopping the
-/// check then doesn't print it again (SW-8376).
+/// While a declaration that met an error is tried in other ways for long, a
+/// line says that it is still being checked, and nothing is printed as an
+/// error (SW-8582); a check that is stopped then prints it, once (SW-8376).
 #[cfg(unix)]
 #[test]
-fn an_error_held_back_is_printed_while_other_ways_are_tried() {
+fn an_error_held_back_is_printed_when_the_check_is_stopped() {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;
     use std::io::{BufRead, BufReader, Read};
@@ -275,25 +275,31 @@ fn an_error_held_back_is_printed_while_other_ways_are_tried() {
         .expect("spawn stitchwort");
     let mut stderr = BufReader::new(child.stderr.take().unwrap());
     let mut seen = String::new();
-    while !seen.contains(HELD) {
+    while !seen.contains(TRYING) {
         let read = stderr.read_line(&mut seen).expect("read stderr");
-        assert_ne!(read, 0, "the error wasn't shown early:\n{seen}");
+        assert_ne!(read, 0, "it never said that it tries other ways:\n{seen}");
     }
+    assert!(!seen.contains("Error"), "{seen}");
+    assert!(
+        seen.contains("note: still checking `Main.bad`, for "),
+        "{seen}"
+    );
     kill(Pid::from_raw(child.id() as i32), Signal::SIGTERM).expect("send SIGTERM");
     stderr.read_to_string(&mut seen).expect("read stderr");
     let status = child.wait().expect("wait for stitchwort");
     assert_eq!(status.code(), Some(3), "{seen}");
     assert_eq!(seen.matches("─[ held.sw:16:").count(), 1, "{seen}");
     assert!(
-        seen.contains("shown above, is in Main.bad, which was"),
+        seen.contains("this error is in Main.bad, which was being tried another way after it"),
         "{seen}"
     );
 }
 
-/// Where another way is accepted, a line says that the error shown no longer
-/// holds; `--json` says nothing of either (SW-8376).
+/// A check whose proofs are all accepted prints no error on the way there,
+/// however long the other ways take: only the line that says so, once, and
+/// not that with `--json` (SW-8582).
 #[test]
-fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
+fn an_accepted_declaration_never_prints_an_error() {
     let source = format!(
         "import Std (Char, Eq, Nat)\n\n{COUNT}\
          ability Src (t: Type) where\n  next: () → {{Src t}} t\n\n\
@@ -307,14 +313,18 @@ fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
     let out = stitchwort(&dir, &["check", FRESH, "back.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
-    assert_eq!(stderr.matches(HELD).count(), 1, "{stderr}");
-    let back = "note: `Main.anotherWay` is accepted: the error shown above at back.sw:";
-    assert_eq!(stderr.matches(back).count(), 1, "{stderr}");
+    let said = "note: still checking `Main.anotherWay`, for ";
+    assert_eq!(stderr.matches(said).count(), 1, "{stderr}");
+    assert_eq!(stderr.matches(TRYING).count(), 1, "{stderr}");
+    assert!(
+        !stderr.contains("Error") && !stderr.contains("(E-"),
+        "{stderr}"
+    );
 
     let out = stitchwort(&dir, &["test", FRESH, "--json", "back.sw"]);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{stderr}");
-    assert!(!stderr.contains(HELD) && !stderr.contains(back), "{stderr}");
+    assert!(!stderr.contains(TRYING), "{stderr}");
 }
 
 /// Every error a long check says it has found is in its report too, where
