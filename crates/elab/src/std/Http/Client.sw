@@ -765,11 +765,20 @@ def Http.Problem.unsigned (problem: Http.Problem): Http.Unanswered :=
 --| Runs `prog` with a token on every call it makes to `to`, as
 --| [`Http.Client.signedIn`] does, and gets the token itself, by `signIn`:
 --|
---|     def Account.token (account: Account) (): {Client} Result Token Problem :=
---|       (Client.call Post login Login.token account.form Granted).map (granted =>
---|         { secret = Secret.of granted.accessToken, lasts = Some (Duration.ofSeconds granted.expiresIn.toNat) })
+--|     import Std (Duration, Http, Result, SafeNat, Secret, Text)
+--|     import Std.Http (Client, Origin, Path, Problem)
+--|     import Std.Http.Method (Post)
 --|
---|     Client.signedInBy api account.token (() => …)
+--|     @[json]
+--|     type Granted = { token: Text, seconds: SafeNat }
+--|
+--|     --| Changes the key for a token.
+--|     def signIn (login: Origin) (key: Secret) (): {Client} Result Http.Token Problem :=
+--|       (Client.call Post login (Path.from "token" |> .form) [("key", key.reveal)] Granted).map (granted =>
+--|         { secret = Secret.of granted.token, lasts = Some (Duration.ofSeconds granted.seconds.toNat) })
+--|
+--| and then `Client.signedInBy api (signIn login key) (() => …)`. OAuth 2's
+--| client credentials are an example in the guide's chapter 12.
 --|
 --| It signs in at the first call and not before, and keeps the token for the
 --| calls after it. It signs in again:
@@ -784,7 +793,7 @@ def Http.Problem.unsigned (problem: Http.Problem): Http.Unanswered :=
 --| own problem in its words ([`Http.Problem.unsigned`]).
 --|
 --| **The token is kept for as long as `prog` runs.** Put this round the whole
---| program in `main`, `Client.signedInBy api account.token (() => Http.serveWith respond)`,
+--| program in `main`, `Client.signedInBy api (signIn login key) (() => Http.serveWith respond)`,
 --| and not round each request's calls, which would sign in for each request.
 --|
 --| `signIn` runs outside, so a call that it makes doesn't carry the token,
