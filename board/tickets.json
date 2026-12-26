@@ -1,5 +1,5 @@
 {
-  "next": 8532,
+  "next": 8535,
   "tickets": [
     {
       "id": 47,
@@ -85547,7 +85547,7 @@
     {
       "id": 8440,
       "title": "A row rule that reads the number the database makes is refused early when it fails for both the least and the greatest number: judge it only once the number is known",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85557,7 +85557,7 @@
       "epic": "microservice",
       "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -85694,7 +85694,7 @@
     {
       "id": 8448,
       "title": "search with a dot call in the pattern, (?xs.filter ?p), gives E-CANNOT-INFER, and only after 2 minutes of checking the library: check the query first",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85702,9 +85702,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8429.",
+      "body": "From SW-8429.\n\nDone on lane/SW-8448 (92bf194213), merged into batch-71. Model result: Opus, worked, 24 min for the three tickets (est. 50). A dot call on an unknown is refused before the library is checked, with the functions it might mean.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86050,7 +86050,7 @@
     {
       "id": 8467,
       "title": "A law through Entropy: Entropy.given (a handler that answers from any source) and Sql.keepsWithEntropy, as KeepsWithClock.sw has the clock",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86060,7 +86060,7 @@
       "epic": "microservice",
       "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86141,7 +86141,7 @@
     {
       "id": 8472,
       "title": "Trial 7's Rule.sw no longer checks: its proof matches on Sql.Made.refusal, which has a case more since SW-8279",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86151,7 +86151,7 @@
       "epic": "microservice",
       "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86540,7 +86540,7 @@
     {
       "id": 8495,
       "title": "guide::the_guide_examples_check_and_pass_their_tests runs every example with --no-cache and isn't narrowed by STITCHWORT_GUIDE_CHAPTER",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86548,9 +86548,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Three lanes lost about 10 min each on 25 Dec (SW-8473, SW-8441, SW-8445). See first whether SW-8484 mended it.",
+      "body": "Three lanes lost about 10 min each on 25 Dec (SW-8473, SW-8441, SW-8445). See first whether SW-8484 mended it.\n\nDone on lane/SW-8448 (b71f4b0ddd), in batch-71. SW-8484 had mended the --no-cache part; STITCHWORT_GUIDE_CHAPTER now narrows the test: 04- takes 1.4 s. Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86767,7 +86767,7 @@
     {
       "id": 8508,
       "title": "Json.Key.via: a key type that wraps another key keeps its shape (now described as any text)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86777,13 +86777,13 @@
       "epic": "microservice",
       "body": "From SW-8498.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
       "id": 8509,
       "title": "test --std reports the library as broken for a lint warning (L-RECEIVER-FIRST) that check --std passes in silence",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86791,9 +86791,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8463.",
+      "body": "From SW-8463.\n\nDone on lane/SW-8448 (aaffe2c6a8), in batch-71. The library's own level for receiver-first (error) is gone; the lint is still shown and pinned (warning_pins: run it with the batch). Model result: Opus, worked.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86917,7 +86917,7 @@
     {
       "id": 8517,
       "title": "arm64: 40 nested cases no longer fit 176 KiB of stack since batch 68 (SW-8396 or SW-8488), also with SW-8492's smaller frames",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86927,7 +86927,7 @@
       "epic": "elaborator-kernel",
       "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -87019,14 +87019,14 @@
     {
       "id": 8523,
       "title": "Read from the check cache, the editor's index has one entry more: a type on an imported name (Desk's import Kind.Size (width))",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.",
+      "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.\n\nFixed on lane/SW-8523 (7310089216, Overmind), for batch 71: an import of a name the module declares itself waits until the module is checked, then is noted. The index of --no-cache with several jobs had the entry already, since workers replay each other's entries; the fault showed with --jobs 1. The three long sweeps are running on it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87161,6 +87161,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8532,
+      "title": "The cache tests' fresh index is itself a replay between workers: assert_index_unchanged should make it with --jobs 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8523 (Overmind). crates/cli/tests/server/check_cache.rs: with several jobs a --no-cache check replays entries between its workers, so a difference between checking and replaying can't be seen. --jobs 1 for the fresh run makes the test slower; perhaps only for the small example projects.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8533,
+      "title": "search refuses an unknown library name in a pattern (List.filterr) only after it has checked the library: say it before where no project or file is given",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8448. Needs care with generated names, which the library's index may not have.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8534,
+      "title": "docs/guide/examples/notes.sw is quoted by no chapter: use it or remove it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8495.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
