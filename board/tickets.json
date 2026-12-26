@@ -1,5 +1,5 @@
 {
-  "next": 8687,
+  "next": 8688,
   "tickets": [
     {
       "id": 47,
@@ -89719,7 +89719,7 @@
     {
       "id": 8669,
       "title": "@[sql.names \"snake_case\"], as json.names has it",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -89727,7 +89727,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89863,7 +89863,7 @@
     {
       "id": 8678,
       "title": "Queries: totals over two child tables at once (an invoice's payments and its credit notes), to order and filter by",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89871,7 +89871,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "What the ninth trial needed (docs/reviews/ninth-database-trial.md, step 4). One join counts each payment once for every credit note. See guide chapter 14, 'Two columns together'.",
+      "body": "What the ninth trial needed (docs/reviews/ninth-database-trial.md, step 4). One join counts each payment once for every credit note. See guide chapter 14, 'Two columns together'.\n\nDone on lane/SW-8678 (a6301fd461), read by the orchestrator; in batch 79. Sql.WithTotals: a query whose rows are a record of the program's, the row and a field for each total of another table; one statement, with a subquery for each. Laws: rowsKept, found, readBack, Sql.Query.totalBeside. No existing statement changed. Agreement with PostgreSQL: 4,570 and 10,866 comparisons in each of two databases, nothing new. The ninth trial's list works with it (26 tests in a copy). Model result: Opus, worked, 35 min (est. 80), with SW-8680.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89895,7 +89895,7 @@
     {
       "id": 8680,
       "title": "agreement.sw: queryKinds has as many kinds as the default COUNT, so one more fails as 'never made': derive it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89903,7 +89903,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Done (ff92bbf316), in batch 79: each kind is made at least once, however many there are; a COUNT far below 40 still fails, and the docs say so.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89975,7 +89975,7 @@
     {
       "id": 8685,
       "title": "docs/reviews/postgres-session-probe/session.sw lacks an arm for Described.Step.AtEntry, so the_review_services_and_programs_still_check fails",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89983,7 +89983,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8601's lane; not from its change. Our verifiers don't run that test: add it to the ones for library changes.",
+      "body": "Found by SW-8601's lane; not from its change. Our verifiers don't run that test: add it to the ones for library changes.\n\nMended by the orchestrator on batch-79: the missing arm. The verifier's list has the test from batch 79 on.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90000,6 +90000,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8687,
+      "title": "A Secret given where a Text is wanted: the error suggests token.value, which E-ABSTRACT then refuses; it should name .reveal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
