@@ -2343,15 +2343,16 @@ def Run.ledger (run: Run) (name: Text) (state: Ledger): {Net, Clock, IO} Run :=
 --| `Sql.Add.Allows` allows: saved with a number no row had and the
 --| tables the model has with that number, or refused for a cause the
 --| model has with some number no row had. A refusal doesn't say which
---| number the database made, so the numbers tried are the small ones and
---| the model's own, `above`. Answers the model to go on from.
+--| number the database made, so the numbers tried are the small ones, the
+--| tags' own, which may be in the way of any number, and the model's own,
+--| `above`. Answers the model to go on from.
 def Run.add (run: Run) (state: Ledger) (kind: Option Text) (name: Text) (add: Sql.Add Ledger):
     {Net, Clock, IO} (Run, Ledger) :=
   let (ended, after) := match add.refused with
     | Some clash => (Declined clash, run.connection)
     | None => run.connection.transaction (tries := 3) (() => performAdd add)
   let refusals :=
-    ((1 ..= 60) ++ [add.above state]).filter (add.fresh state)
+    ((1 ..= 60) ++ state.tags.map .note ++ [add.above state]).filter (add.fresh state)
       |> .filterMap (key =>
         match add.apply key state with
           | Err clash => Some clash
