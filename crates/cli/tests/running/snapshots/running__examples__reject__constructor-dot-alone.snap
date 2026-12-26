@@ -1,0 +1,51 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `.Rejected` has no type before its `.`
+    ╭─[ reject/constructor-dot-alone.sw:11:5 ]
+    │
+ 11 │   | .Rejected => True
+    │     ────┬────  
+    │         ╰────── here
+    │ 
+    │ Note: write a constructor with its type, as in `Type.Rejected`, or by its name alone, `Rejected`, where that is in scope
+────╯
+[E-PARSE] Error: `.Rejected` has no type before its `.`
+    ╭─[ reject/constructor-dot-alone.sw:15:6 ]
+    │
+ 15 │   | [.Rejected] => True
+    │      ────┬────  
+    │          ╰────── here
+    │ 
+    │ Note: write a constructor with its type, as in `Type.Rejected`, or by its name alone, `Rejected`, where that is in scope
+────╯
+[E-PARSE] Error: `.Rejected` has no type before its `.`
+    ╭─[ reject/constructor-dot-alone.sw:18:33 ]
+    │
+ 18 │ def refuse (id: Nat): Opened := .Rejected
+    │                                 ────┬────  
+    │                                     ╰────── here
+    │ 
+    │ Note: write a constructor with its type, as in `Type.Rejected`, or by its name alone, `Rejected`, where that is in scope
+────╯
+[E-PARSE] Error: `.Rejected` has no type before its `.`
+    ╭─[ reject/constructor-dot-alone.sw:20:49 ]
+    │
+ 20 │ def refuseSome (id: Nat): Option Opened := Some .Rejected
+    │                                                 ────┬────  
+    │                                                     ╰────── here
+    │ 
+    │ Note 1: write a constructor with its type, as in `Type.Rejected`, or by its name alone, `Rejected`, where that is in scope
+    │ 
+    │ Note 2: for a function of the value before it, leave out the space: `….Rejected`
+────╯
+[E-PARSE] Error: `.Rejected` has no type before its `.`
+    ╭─[ reject/constructor-dot-alone.sw:22:42 ]
+    │
+ 22 │ def refuseAll (id: Nat): List Opened := [.Rejected, Opened.Rejected, Rejected]
+    │                                          ────┬────  
+    │                                              ╰────── here
+    │ 
+    │ Note: write a constructor with its type, as in `Type.Rejected`, or by its name alone, `Rejected`, where that is in scope
+────╯
