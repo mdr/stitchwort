@@ -1303,7 +1303,7 @@ pub(super) fn spread(cx: &mut Ctx, e: &Expr, expected: &Value, elem: &Value) -> 
         Err(error) if error.code == "E-TYPE-MISMATCH" => error,
         Err(error) => return Err(error),
     };
-    before.restore(cx);
+    let said = before.restore_saying(cx);
     let through = crate::undo::transaction(cx, |cx| match infer(cx, e) {
         Ok((term, ty)) => to_list_by_instance(cx, term, &ty, elem),
         Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -1323,6 +1323,7 @@ pub(super) fn spread(cx: &mut Ctx, e: &Expr, expected: &Value, elem: &Value) -> 
         None => None,
     };
     before.restore(cx);
+    said.again(cx);
     if let Some(note) = note {
         return Err(error.with_note(note));
     }

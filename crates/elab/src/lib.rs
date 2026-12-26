@@ -5003,16 +5003,28 @@ impl Elaborator {
     /// again: it may find it this time, and warns again if not. Those in
     /// what was admitted early, which isn't elaborated again, are kept.
     pub(crate) fn forget_not_found_since(&self, warned: usize) {
-        let mut warnings = self.attempt.lambda_warnings.borrow_mut();
-        let kept = warned.min(warnings.len());
-        let attempts = warnings.split_off(kept);
-        let preadmitted = self.decl.preadmitted.borrow();
-        warnings.extend(attempts.into_iter().filter(|w| {
-            w.code != "W-MATCH-NOT-FOUND"
-                || w.labels
-                    .first()
-                    .is_none_or(|l| !preadmitted.elaborated_again(l.span))
-        }));
+        let mut i = 0;
+        self.attempt.lambda_warnings.borrow_mut().retain(|w| {
+            i += 1;
+            i <= warned || !self.not_found_again(w)
+        });
+    }
+
+    /// The warnings that [`Self::forget_not_found_since`] drops.
+    pub(crate) fn not_found_since(&self, warned: usize) -> Vec<Diagnostic> {
+        let warnings = self.attempt.lambda_warnings.borrow();
+        (warnings.iter().skip(warned))
+            .filter(|w| self.not_found_again(w))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether `w` says that a `match` didn't find its expression, in code
+    /// that is elaborated again if the attempt is made again.
+    fn not_found_again(&self, w: &Diagnostic) -> bool {
+        w.code == "W-MATCH-NOT-FOUND"
+            && (w.labels.first())
+                .is_some_and(|l| self.decl.preadmitted.borrow().elaborated_again(l.span))
     }
 
     /// Keeps none of the helpers a whole run at a body declared, which began

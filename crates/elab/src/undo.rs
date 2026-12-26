@@ -34,9 +34,12 @@
 //! Warnings mostly aren't part of it: declaration-level code adds most of
 //! them (it needs `&mut Elaborator`, which a `Ctx` doesn't have), and those
 //! found while checking (`W-LAMBDA-SHADOW` and the like) stay true of the
-//! code whatever the attempt. The exception is `W-NO-EFFECT`, judged from
-//! the types the attempt knew: one found in an attempt undone is dropped,
-//! and found again if the code is checked again. Nor are resource
+//! code whatever the attempt. The exceptions say something about the attempt
+//! itself, such as `W-NO-EFFECT`, judged from the types it knew, and
+//! `W-MATCH-NOT-FOUND`, from its goal: one found in an attempt undone is
+//! dropped, and found again if the code is checked again. Where the error of
+//! the attempt is the one reported, so is the latter, which explains it
+//! ([`Snapshot::restore_saying`]). Nor are resource
 //! budgets: running out of resources is an error that stops elaboration,
 //! passed on without undoing anything, and what was used isn't refunded.
 //!
@@ -136,6 +139,49 @@ impl Snapshot {
         cx.reset(self.mark);
         cx.span = self.span;
     }
+
+    /// [`Self::restore`], for a caller that may report the error of the
+    /// attempt undone: with what the attempt said that explains it, to say
+    /// again if so.
+    pub(crate) fn restore_saying(self, cx: &mut Ctx) -> Said {
+        let said = Said(cx.e.not_found_since(self.attempt.warnings()));
+        self.restore(cx);
+        said
+    }
+}
+
+/// The warnings of an attempt undone that its error may be due to
+/// ([`Snapshot::restore_saying`]).
+#[must_use]
+pub(crate) struct Said(Vec<Diagnostic>);
+
+impl Said {
+    /// Notes them again, beside the attempt's error, which is reported. One
+    /// that is noted already, of a later try, isn't noted twice.
+    pub(crate) fn again(self, cx: &Ctx) {
+        let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
+        for warning in self.0 {
+            if !noted.iter().any(|w| same(w, &warning)) {
+                noted.push(warning);
+            }
+        }
+    }
+
+    /// Puts them in place of those that a later try noted for the same
+    /// `match`es, where this attempt had the goal as the program has it.
+    pub(crate) fn in_place(self, cx: &Ctx) {
+        let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
+        for warning in self.0 {
+            if let Some(later) = noted.iter_mut().find(|w| same(w, &warning)) {
+                *later = warning;
+            }
+        }
+    }
+}
+
+/// Whether two warnings are the same one about the same code.
+fn same(a: &Diagnostic, b: &Diagnostic) -> bool {
+    a.code == b.code && a.primary_span() == b.primary_span()
 }
 
 impl crate::Elaborator {
@@ -144,6 +190,7 @@ impl crate::Elaborator {
     /// metavariables dropped here, which printing would read: they are
     /// marked undone first.
     pub(crate) fn restore_attempt(&self, mark: AttemptMark) {
+        self.forget_not_found_since(mark.warnings());
         let before = mark.metas();
         for entry in self.decl.settled.borrow_mut().iter_mut() {
             entry.undone |= entry.metas > before;
@@ -223,7 +270,8 @@ pub(crate) fn transaction<T>(
             let made = (cx.e.decl.builds.borrow().made.get(snapshot.made..))
                 .map(<[_]>::to_vec)
                 .unwrap_or_default();
-            snapshot.restore(cx);
+            let said = snapshot.restore_saying(cx);
+            said.again(cx);
             cx.e.decl.builds.borrow_mut().made.extend(made);
         }
         Ok(None) => snapshot.restore(cx),
