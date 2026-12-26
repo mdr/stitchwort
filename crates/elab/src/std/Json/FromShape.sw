@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef, SAny)
 
 -- The text round trip's two conditions (`Json.parseToText`), read off a
 -- type's shape: `Json.shapeKeysApart` says no value of the shape is written
@@ -18,7 +18,8 @@ import Described.Shape (SNat, SInt, SList, SOption, SNotNull, SMap, SRecord, SUn
 --| ([`Json.mapKeysApart`]):
 --|
 --| - a record's fields, and each constructor's, are written under different
---|   names, and none of a constructor's under the union's `tag`;
+--|   names, and none of a constructor's under the union's `tag`, but for the
+--|   one field of the constructor that holds the tag;
 --| - there is no free-form JSON (`SAny`), whose objects may hold anything.
 --|
 --| A type may refer to itself: a reference names a shape already asked.
@@ -29,6 +30,7 @@ def Json.shapeKeysApart: (shape: Described.Shape) → Bool
   | SMap _ item => Json.shapeKeysApart item
   | SRecord _ fields => Json.namesApart fields && Json.fieldShapesKeysApart fields
   | SUnion _ tag alts => Json.altsKeysApart tag alts
+  | SOpenWords _ => True
   | SAny => False
   | _ => True
 
@@ -41,8 +43,11 @@ def Json.fieldShapesKeysApart: (fields: List Described.Field) → Bool
 --| the key `tag`.
 def Json.altsKeysApart (tag: Text): (alts: List Described.Alt) → Bool
   | [] => True
-  | [{ fields, .. }, ..rest] =>
-    Json.unnamed tag fields && Json.namesApart fields && Json.fieldShapesKeysApart fields && Json.altsKeysApart tag rest
+  | [{ tag = own, fields }, ..rest] =>
+    (Described.Alt.keepsTag { tag = own, fields } tag || Json.unnamed tag fields)
+      && Json.namesApart fields
+      && Json.fieldShapesKeysApart fields
+      && Json.altsKeysApart tag rest
 
 --| Whether arrays and objects nest at most `depth` deep in the JSON of
 --| every value of this shape. A list, a map, a record and a union are each
@@ -77,6 +82,7 @@ def Json.nestsWithin (depth: Nat): (shape: Described.Shape) → Bool
       | Succ depth => Json.altsNestWithin depth alts
   | SRef _ => False
   | SAny => False
+  | SOpenWords _ => True
   | _ => True
 
 --| [`Json.nestsWithin`] of each field's shape.
@@ -113,6 +119,7 @@ def Json.mapKeysApart (scope: Described.Scope): (shape: Described.Shape) → (da
     match alts.get index with
       | Some alt => Json.fieldsMapKeysApart (scope.inside (SUnion name tag alts)) alt.fields values
       | None => True
+  | SOpenWords _, _ => True
   | _, _ => True
 
 --| [`Json.mapKeysApart`] of each of a list's items.
@@ -178,12 +185,15 @@ theorem Json.depthOfData ∀ (scope: Described.Scope) (shape: Described.Shape) (
           match got: alts.get index with
             | None => byComputing
             | Some alt =>
-              Json.depthOfDataFields
-                (scope.inside (SUnion name tag alts))
-                alt.fields
-                values
-                most
-                (Json.altNestsWithin most alts index alt nests got)
+              let fields :=
+                Json.depthOfDataFields
+                  (scope.inside (SUnion name tag alts))
+                  alt.fields
+                  values
+                  most
+                  (Json.altNestsWithin most alts index alt nests got)
+              match keeps: alt.keepsTag tag with
+                | True | False => fields
     | SOption _, DCase 0 [] | DCase 0 [_, .._] | DCase 1 [] | DCase 1 [_, _, .._] | DCase (Succ (Succ _)) _ =>
       byComputing
     | SRecord _ _, DCase (Succ _) _ => byComputing
@@ -332,12 +342,14 @@ theorem Json.entriesWrittenKeys ∀ (scope: Described.Scope) (item: Described.Sh
 theorem Json.altKeysApart ∀ (tag: Text) (alts: List Described.Alt) (index: Nat)
     (alt: Described.Alt) (passes: Json.altsKeysApart tag alts)
     (got: alts.get index = Some alt):
-    Json.unnamed tag alt.fields ∧ Json.namesApart alt.fields ∧ Json.fieldShapesKeysApart alt.fields :=
+    (alt.keepsTag tag || Json.unnamed tag alt.fields)
+      ∧ Json.namesApart alt.fields
+      ∧ Json.fieldShapesKeysApart alt.fields :=
   match alts, index with
-    | [{ fields, .. }, ..rest], Zero =>
+    | [{ tag = own, fields }, ..rest], Zero =>
       let (untagged, names, shapes, _) := passes
-      rewrite <- Option.someInjective got then (untagged, names, shapes)
-    | [{ fields, .. }, ..rest], Succ index =>
+      rewrite <- Option.someInjective got then (untagged.read, names, shapes)
+    | [{ tag = own, fields }, ..rest], Succ index =>
       let (_, _, _, others) := passes
       Json.altKeysApart tag rest index alt others got
 
@@ -392,16 +404,23 @@ theorem Json.keysApartOfData ∀ (scope: Described.Scope) (shape: Described.Shap
         | Some alt =>
           let inside := scope.inside (SUnion name tag alts)
           let (untagged, names, shapes) := Json.altKeysApart tag alts index alt passes got
-          let distinct: List.Distinct [tag, ..(Json.ofFields inside alt.fields values).map (.fst)] := (
-            Json.unnamedNotWritten inside tag alt.fields values untagged,
-            Json.fieldsWrittenApart inside alt.fields values names
-          )
-          rewrite (List.isDistinctIff [tag, ..(Json.ofFields inside alt.fields values).map (.fst)]).backward
-                  distinct then
+          let apart := Json.fieldsWrittenApart inside alt.fields values names
+          let within :=
             Json.keysApartOfDataFields inside alt.fields values
               (Json.insideKeysApart scope (SUnion name tag alts) known passes)
               shapes
               maps
+          match keeps: alt.keepsTag tag with
+            | True => rewrite (List.isDistinctIff _).backward apart then within
+            | False =>
+              let free: Json.unnamed tag alt.fields := match untagged with
+                | Inl never => cases
+                | Inr free => free
+              let distinct: List.Distinct [tag, ..(Json.ofFields inside alt.fields values).map (.fst)] :=
+                (Json.unnamedNotWritten inside tag alt.fields values free, apart)
+              rewrite (List.isDistinctIff [tag, ..(Json.ofFields inside alt.fields values).map (.fst)]).backward
+                      distinct then
+                within
     | SOption _, DCase 0 [] | DCase 0 [_, .._] | DCase 1 [] | DCase 1 [_, _, .._] | DCase (Succ (Succ _)) _ =>
       byComputing
     | SRecord _ _, DCase (Succ _) _ => byComputing

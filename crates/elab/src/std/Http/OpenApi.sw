@@ -6,6 +6,7 @@ import Described.Shape (
   SText,
   SFormatted,
   SWords,
+  SOpenWords,
   SBool,
   SList,
   SOption,
@@ -124,6 +125,7 @@ def Http.OpenApi.short: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
   | SRef name => name
+  | SOpenWords _ => ""
   | _ => ""
 
 --| The names a shape refers to (`SRef`) that aren't among `bound` or the
@@ -136,6 +138,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
+  | SOpenWords _ => []
   | _ => []
 
 def Http.OpenApi.freeOfFields (bound: List Text): (fields: List Described.Field) → List Text
@@ -171,6 +174,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
     Http.OpenApi.Named.of within (SUnion name tag alts),
     ..Http.OpenApi.typesOfAlts [SUnion name tag alts, ..within] alts
   ]
+  | SOpenWords _ => []
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
   | SNotNull item => Http.OpenApi.types within item
@@ -236,6 +240,8 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
   | SText => JObject [("type", JText "string")]
   | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
   | SWords words => JObject [("type", JText "string"), ("enum", JList (words.map JText))]
+  -- No `enum`, which would promise that no other word comes.
+  | SOpenWords words => JObject [("type", JText "string"), ("examples", JList (words.map JText))]
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
@@ -297,9 +303,14 @@ def Http.OpenApi.object (scope: Http.OpenApi.Scope) (fields: List Described.Fiel
   ]
 
 --| One object for each constructor: its fields, and the tag that says
---| which it is.
+--| which it is. The constructor for unknown tags has any tag but the
+--| others', so that an object is of one of them only (`oneOf`).
 def Http.OpenApi.alts (scope: Http.OpenApi.Scope) (tag: Text) (alts: List Described.Alt): List Json :=
-  alts.map (alt => Http.OpenApi.object scope alt.fields [(tag, JObject [("const", JText alt.tag)])] [JText tag])
+  let known := alts.filter (alt => !(alt.keepsTag tag)) |> .map (alt => JText alt.tag)
+  let other := JObject [("type", JText "string"), ("not", JObject [("enum", JList known)])]
+  alts.map (alt =>
+    if alt.keepsTag tag then Http.OpenApi.object scope [] [(tag, other)] [JText tag]
+    else Http.OpenApi.object scope alt.fields [(tag, JObject [("const", JText alt.tag)])] [JText tag])
 
 --| The entries under `components` for a shape met in `scope`: one for each
 --| record and union in it, by its name there, outermost first. A type
@@ -321,6 +332,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
   | SOption item => Http.OpenApi.entries scope item
   | SNotNull item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
+  | SOpenWords _ => []
   | _ => []
 
 def Http.OpenApi.entriesOfFields (scope: Http.OpenApi.Scope): (fields: List Described.Field) → List (Text, Json)

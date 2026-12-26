@@ -259,6 +259,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
               is an object only with this, and text without it",
     },
     Spec {
+        name: "json.other",
+        targets: &[Target::Ctor],
+        argument: "",
+        doc: "on one constructor, whose one field is a `Text`, of a type marked `@[json]`: it \
+              holds any word or tag that no other constructor has, and is written as that; \
+              without it an unknown one is refused",
+    },
+    Spec {
         name: "json.text",
         targets: &[Target::Field],
         argument: "",

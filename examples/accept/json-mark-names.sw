@@ -2,7 +2,7 @@
 -- style: its fields' keys, its constructors' words or tags. `@[json.name "…"]`
 -- on one of them is written exactly as given.
 
-import Std (Http, Json, List, Option, Result, SafeNat, Text)
+import Std (Http, Json, Option, Result, SafeNat, Text)
 
 @[json, json.names "snake_case"]
 type Issue = {

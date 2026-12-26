@@ -53,7 +53,12 @@
 //!
 //! A type whose constructors all have no fields is words, unless it names
 //! the key for its tag: its shape is `SWords`, `to` gives each value's word
-//! and `from` looks a word up ([`Mark::read_word`]).
+//! and `from` looks a word up ([`Mark::read_word`]). One constructor may hold
+//! the words that aren't known, as its one field ([`Mark::other`]): the type
+//! is words still, `SOpenWords`. In a type written as objects that field has
+//! the tag's key for its name, which the format's functions know the
+//! constructor by (`Std.Described.Alt`), and the generated ones are as for
+//! any field.
 //!
 //! Types that hold each other are generated for together: a field that holds
 //! another of them calls that one's `to` and `from`, and a shape has the
@@ -99,6 +104,15 @@ pub struct Mark {
     /// constructors have no fields, from each of its words with the value it
     /// means and the data. In the interface's file, which is loaded for it.
     pub read_word: &'static str,
+    /// On a constructor with one field, a text: it holds a word or a tag that
+    /// no other constructor has.
+    pub other: &'static str,
+    /// [`Self::read_word`] for a type with such a constructor, which is its
+    /// first argument.
+    pub read_open_word: &'static str,
+    /// The library's law that every value of a type is read back, which a
+    /// type with such a constructor doesn't have.
+    pub read_back: &'static str,
     /// Field attributes that choose a named codec for a field of a type
     /// that has no instance: the attribute, the field's type, the codec.
     pub codecs: &'static [(&'static str, &'static str, &'static str)],
@@ -247,6 +261,9 @@ pub const MARKS: &[Mark] = &[Mark {
     tag: "json.tag",
     default_tag: "tag",
     read_word: "Std.Json.readWord",
+    other: "json.other",
+    read_open_word: "Std.Json.readOpenWord",
+    read_back: "Std.Json.IsFaithful",
     codecs: &[
         ("json.text", "Nat", "Std.Json.text"),
         ("json.text", "Int", "Std.Json.intText"),
@@ -323,6 +340,9 @@ pub fn declare(module: &Module) {
             tag: "",
             default_tag: "",
             read_word: "",
+            other: "",
+            read_open_word: "",
+            read_back: "",
             codecs: &[],
             key: KeyForm {
                 interface: "",
@@ -400,6 +420,7 @@ impl Mark {
                 || m.rename == name
                 || m.names == name
                 || m.tag == name
+                || m.other == name
                 || m.codecs.iter().any(|(a, ..)| *a == name)
         })
     }
@@ -491,6 +512,16 @@ pub struct Marked {
 }
 
 impl Marked {
+    /// The constructor that holds unknown words or tags, if the type has one.
+    pub fn other(&self) -> Option<&Name> {
+        let Decl::Data { ctors, .. } = &self.decl else {
+            return None;
+        };
+        (ctors.iter())
+            .find(|c| attr(&c.attrs, self.mark.other).is_some())
+            .map(|c| &c.name)
+    }
+
     /// The type's name, as its declaration writes it.
     pub fn name(&self) -> &Name {
         match &self.decl {
@@ -939,6 +970,8 @@ struct Form {
     tag_key: String,
     /// Whether a value is one word, its constructor's tag, and no object.
     words: bool,
+    /// The constructor that holds a word or tag no other has.
+    other: Option<usize>,
 }
 
 /// How a value that holds a type of the group becomes data.
@@ -1072,6 +1105,7 @@ impl<'a> Gen<'a> {
                 ));
             }
         }
+        other_misused(mark, name, ctors)?;
         Ok(Gen {
             group,
             mark,
@@ -1720,12 +1754,13 @@ impl<'a> Gen<'a> {
         let tag_key = attr(self.attrs, self.mark.tag)
             .and_then(|a| a.arg.as_ref())
             .map_or_else(|| self.mark.default_tag.to_string(), |(arg, _)| arg.clone());
+        let other = (ctors.iter()).position(|c| attr(&c.attrs, self.mark.other).is_some());
         // Each constructor's fields, and the names the format writes.
         let mut kinds: Vec<Vec<Kind>> = Vec::new();
         let mut tags: Vec<(String, &CtorDecl)> = Vec::new();
         for (c, ctor) in ctors.iter().enumerate() {
             let tag = self.written_name(&ctor.attrs, &ctor.name.text);
-            if union {
+            if union && other != Some(c) {
                 if let Some((_, first)) = tags.iter().find(|(t, _)| *t == tag) {
                     let (first, second) =
                         ((&first.name, &*first.attrs), (&ctor.name, &*ctor.attrs));
@@ -1762,13 +1797,13 @@ impl<'a> Gen<'a> {
                     ));
                 }
                 if !matches!(kind, Kind::Proof(_)) {
-                    let key = self.written_name(&field.attrs, &field.name.text);
+                    let key = self.key(other == Some(c), &tag_key, field);
                     if let Some((_, first)) = keys.iter().find(|(x, _)| *x == key) {
                         let (first, second) =
                             ((&first.name, &*first.attrs), (&field.name, &*field.attrs));
                         return Err(self.clash("fields", first, second, &key));
                     }
-                    if union && key == tag_key {
+                    if union && other != Some(c) && key == tag_key {
                         return Err(Box::new(
                             Diagnostic::error(
                                 "E-MARK-NAME-CLASH",
@@ -1801,14 +1836,31 @@ impl<'a> Gen<'a> {
         // A type that names the key asks for the object.
         let words = union
             && !ctors.is_empty()
-            && ctors.iter().all(|c| c.fields.is_empty())
+            && (ctors.iter().enumerate())
+                .all(|(c, ctor)| ctor.fields.is_empty() || other == Some(c))
             && attr(self.attrs, self.mark.tag).is_none();
+        let mut tags: Vec<String> = tags.into_iter().map(|(tag, _)| tag).collect();
+        if let Some(c) = other {
+            // Written nowhere.
+            tags.insert(c, ctors[c].name.text.clone());
+        }
         Ok(Form {
             kinds,
-            tags: tags.into_iter().map(|(tag, _)| tag).collect(),
+            tags,
             tag_key,
             words,
+            other,
         })
+    }
+
+    /// The name `field` has in the format: the tag's key in the constructor
+    /// that holds unknown tags (`holds_tag`), whose field is the tag.
+    fn key(&self, holds_tag: bool, tag_key: &str, field: &Binder) -> String {
+        if holds_tag {
+            tag_key.to_string()
+        } else {
+            self.written_name(&field.attrs, &field.name.text)
+        }
     }
 
     fn field_to_data(&self, kind: &Kind, value: Expr) -> Expr {
@@ -1931,14 +1983,16 @@ impl<'a> Gen<'a> {
                 if matches!(kind, Kind::Proof(_)) {
                     continue;
                 }
-                let key = self.written_name(&field.attrs, &field.name.text);
+                let key = self.key(form.other == Some(c), &form.tag_key, field);
                 let mut entries = vec![
                     (self.n("name"), self.str(&key)),
                     (self.n("shape"), shape_of(kind)),
                 ];
                 let fill = self.fill(kind, c, k);
+                // A tag is never left out.
                 if let Some(default) = self.default_of(c, k)
                     && fill != Fill::Unsaid
+                    && form.other != Some(c)
                 {
                     let default = match kind {
                         // At its type: `[]` says nothing of the parameters,
@@ -1973,8 +2027,15 @@ impl<'a> Gen<'a> {
             );
         }
         if form.words {
-            let words = form.tags.iter().map(|tag| self.str(tag)).collect();
-            return self.call("Std.Described.Shape.SWords", vec![self.list(words)]);
+            let words = (form.tags.iter().enumerate())
+                .filter(|(c, _)| form.other != Some(*c))
+                .map(|(_, tag)| self.str(tag))
+                .collect();
+            let shape = match form.other {
+                Some(_) => "Std.Described.Shape.SOpenWords",
+                None => "Std.Described.Shape.SWords",
+            };
+            return self.call(shape, vec![self.list(words)]);
         }
         let alts = (0..self.ctors.len())
             .map(|c| Expr::Record {
@@ -2065,7 +2126,9 @@ impl<'a> Gen<'a> {
                     patterns,
                     self.span,
                 );
-                let data = if form.words {
+                let data = if form.words && form.other == Some(c) {
+                    data.pop().expect("it has one field, a text")
+                } else if form.words {
                     self.call("Std.Described.Data.DText", vec![self.str(&form.tags[c])])
                 } else {
                     self.case(c, data)
@@ -2169,7 +2232,7 @@ impl<'a> Gen<'a> {
                         let read = if self.new_type {
                             read
                         } else {
-                            let key = self.written_name(&field.attrs, &field.name.text);
+                            let key = self.key(form.other == Some(c), &form.tag_key, field);
                             self.call("Std.Described.inField", vec![self.str(&key), read])
                         };
                         body = self.call(
@@ -2223,15 +2286,24 @@ impl<'a> Gen<'a> {
             self.equation(&from_name, vec![pattern], body);
         }
         if form.words {
-            let words = (ctors.iter().zip(&form.tags))
-                .map(|(ctor, tag)| {
+            let words = (ctors.iter().zip(&form.tags).enumerate())
+                .filter(|(c, _)| form.other != Some(*c))
+                .map(|(_, (ctor, tag))| {
                     let value = self.var(&format!("{}.{}", self.name.text, ctor.name.text));
                     self.call("Std.Pair.MkPair", vec![self.str(tag), value])
                 })
                 .collect();
             let data = self.n("%d");
-            let read = vec![self.list(words), Expr::Var(data.clone())];
-            let rhs = self.call(self.mark.read_word, read);
+            let mut read = vec![self.list(words), Expr::Var(data.clone())];
+            let function = match form.other {
+                Some(c) => {
+                    let other = format!("{}.{}", self.name.text, ctors[c].name.text);
+                    read.insert(0, self.var(&other));
+                    self.mark.read_open_word
+                }
+                None => self.mark.read_word,
+            };
+            let rhs = self.call(function, read);
             self.equation(&from_name, vec![Pattern::Var(data)], rhs);
         } else if !self.new_type {
             let rhs = self.call("Std.Described.notA", vec![self.str(&self.name.text)]);
@@ -2260,6 +2332,64 @@ impl<'a> Gen<'a> {
         };
         self.equation(&instance, Vec::new(), rhs);
     }
+}
+
+/// The error for a constructor that is to hold unknown words or tags and
+/// can't, as far as its declaration says. That its field is a text is asked
+/// of the checked type (`derive_mark.rs`).
+fn other_misused(mark: &Mark, ty: &Name, ctors: &[CtorDecl]) -> Res<()> {
+    let mut first: Option<&CtorDecl> = None;
+    for ctor in ctors {
+        let Some(a) = attr(&ctor.attrs, mark.other) else {
+            continue;
+        };
+        let refuse = |why: String, note: String| {
+            Diagnostic::error(
+                "E-MARK",
+                format!(
+                    "`{}` can't be used on `{}`: {why}",
+                    mark.other, ctor.name.text
+                ),
+            )
+            .with_label(a.span, "here")
+            .with_note(note)
+        };
+        if let Some(first) = first {
+            return Err(Box::new(
+                refuse(
+                    format!("`{}` of `{}` has it already", first.name.text, ty.text),
+                    "one constructor holds every word or tag that no other has".to_string(),
+                )
+                .with_label(first.name.span, "the first"),
+            ));
+        }
+        if ctor.fields.len() != 1 {
+            let count = match ctor.fields.len() {
+                0 => "no field".to_string(),
+                n => format!("{n} fields"),
+            };
+            return Err(Box::new(refuse(
+                format!("it has {count}"),
+                format!(
+                    "its one field, a `Text`, holds the word or tag that was read: `@[{}] {} \
+                     (word: Text)`",
+                    mark.other, ctor.name.text
+                ),
+            )));
+        }
+        let mut names = ctor.attrs.iter().chain(&ctor.fields[0].attrs);
+        if let Some(name) = names.find(|a| a.name.text == mark.rename) {
+            return Err(Box::new(
+                refuse(
+                    format!("`{}` is on it too", mark.rename),
+                    "it is written as the text it holds, so there is nothing to name".to_string(),
+                )
+                .with_label(name.span, "names nothing"),
+            ));
+        }
+        first = Some(ctor);
+    }
+    Ok(())
 }
 
 /// Whether a field's default uses the earlier field `name`: not where the

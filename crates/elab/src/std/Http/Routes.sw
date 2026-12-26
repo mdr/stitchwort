@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SText, SFormatted, SWords, SBool, SRecord, SUnion)
+import Described.Shape (SNat, SText, SFormatted, SWords, SOpenWords, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -501,6 +501,7 @@ def Http.Path.ofQueries (hole: Http.Hole a): Http.Path (List a) := {
 def Http.Hole.bodyKind: (shape: Described.Shape) → Text
   | SRecord name _ => name
   | SUnion name _ _ => name
+  | SOpenWords _ => "JSON"
   | _ => "JSON"
 
 --| A body that doesn't read as an `a` is refused with 400.

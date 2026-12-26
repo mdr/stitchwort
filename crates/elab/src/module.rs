@@ -4384,6 +4384,7 @@ impl Elaborator {
                 let found = self.group(&[(index, decl, item.equations)], false);
                 diagnostics.extend(found.into_iter().map(|(i, d)| {
                     let d = self.explain_lifted(d);
+                    let d = self.explain_not_read_back(items[i].decl, d);
                     (
                         items[i].position,
                         self.name_misplaced_core_item(&items[i], d),

@@ -6,6 +6,7 @@ import Described.Shape (
   SText,
   SFormatted,
   SWords,
+  SOpenWords,
   SBool,
   SList,
   SOption,
@@ -36,7 +37,9 @@ import Json.Whole (Whole, Fraction, TooBig)
 --   `"2026-12-24"`.
 -- - a type marked `@[json]` whose constructors all have no fields, and one
 --   whose author gives it its `Spelling`'s codec (`Spelling.json`): the
---   value's word, `"owner"`. Reading takes the words and no other text.
+--   value's word, `"owner"`. Reading takes the words and no other text,
+--   unless a constructor is marked `@[json.other]`: that one holds any other
+--   text, and is written as it.
 -- - a map with text keys: an object.
 -- - a record: an object of its fields. A field that is `None` is left out,
 --   unless the field has a default: a missing key then means the default,
@@ -46,6 +49,8 @@ import Json.Whole (Whole, Fraction, TooBig)
 -- - a union: an object of the constructor's fields and one more entry, the
 --   shape's `tag`, whose value is the constructor's tag. A type without a
 --   field in any constructor is one if it names that key, `@[json.tag "kind"]`.
+--   A constructor marked `@[json.other]` holds any tag that no other has: it
+--   is an object of that tag alone, and reading one drops its other entries.
 -- - an option outside a record: `null`, or the value. Where the value could
 --   itself be `null` (an option of an option, or of free-form JSON) `Some x`
 --   is the one-item list `[x]`, so that reading tells `Some None` from
@@ -162,6 +167,7 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SText, DText text => JText text
   | SFormatted _, DText text => JText text
   | SWords _, DText text => JText text
+  | SOpenWords _, DText text => JText text
   | SBool, DBool bool => JBool bool
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
@@ -173,7 +179,9 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SUnion name tag alts, DCase index values =>
     match alts.get index with
       | Some alt =>
-        JObject [(tag, JText alt.tag), ..Json.ofFields (scope.inside (SUnion name tag alts)) alt.fields values]
+        let entries := Json.ofFields (scope.inside (SUnion name tag alts)) alt.fields values
+        -- The constructor for unknown tags has its tag among its fields.
+        if alt.keepsTag tag then JObject entries else JObject [(tag, JText alt.tag), ..entries]
       | None => JNull
   | SAny, data => Json.ofAny data
   | _, _ => JNull
@@ -264,6 +272,7 @@ def Json.expects: (shape: Described.Shape) → Text
   | SText => "text"
   | SFormatted _ => "text"
   | SWords words => Spelling.listed words
+  | SOpenWords _ => "text"
   | SBool => "true or false"
   | SList _ => "a list"
   | SRef _ => "an object"
@@ -271,10 +280,24 @@ def Json.expects: (shape: Described.Shape) → Text
   | SOption _ => "a value or null"
   | _ => "an object"
 
---| The constructor with this tag, and its number.
-def Json.altNamed (tag: Text) (index: Nat): (alts: List Described.Alt) → Option (Nat, Described.Alt)
+--| The constructor written with this tag, under the union's tag key `key`,
+--| and its number.
+def Json.altNamed (key tag: Text) (index: Nat): (alts: List Described.Alt) → Option (Nat, Described.Alt)
   | [] => None
-  | [alt, ..rest] => if alt.tag == tag then Some (index, alt) else Json.altNamed tag (index + 1) rest
+  | [alt, ..rest] => if alt.writtenAs key tag then Some (index, alt) else Json.altNamed key tag (index + 1) rest
+
+--| The constructor for unknown tags, under the union's tag key `key`, and
+--| its number.
+def Json.altKeeping (key: Text) (index: Nat): (alts: List Described.Alt) → Option (Nat, Described.Alt)
+  | [] => None
+  | [alt, ..rest] => if alt.keepsTag key then Some (index, alt) else Json.altKeeping key (index + 1) rest
+
+--| The constructor that an object whose entry `key` is `tag` is read as,
+--| and its number: the one with this tag, or else the one for unknown tags.
+def Json.altFor (key tag: Text) (alts: List Described.Alt): Option (Nat, Described.Alt) :=
+  match Json.altNamed key tag 0 alts with
+    | Some found => Some found
+    | None => Json.altKeeping key 0 alts
 
 --| `None` as data, and `Some` of some data.
 def Json.noneData: Described.Data := DCase 0 []
@@ -308,6 +331,7 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SText, JText text => Ok (DText text)
   | SFormatted _, JText text => Ok (DText text)
   | SWords _, JText text => Ok (DText text)
+  | SOpenWords _, JText text => Ok (DText text)
   | SBool, JBool bool => Ok (DBool bool)
   | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
   | SOption _, JNull => Ok Json.noneData
@@ -340,15 +364,17 @@ def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: Li
       match entries.lookup tag with
         | None => Err (Mismatch [] "missing field ${Json.quote tag}")
         | Some (JText case) =>
-          match Json.altNamed case 0 alts with
+          match Json.altFor tag case alts with
             | None =>
               Err
                 (Mismatch
                   [AtKey tag]
                   "no case ${Json.quote case}: expected ${alts.map (alt => Json.quote alt.tag) |> .joinWith " or "}")
             | Some (index, alt) =>
-              (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
-                |> .map (Described.fieldsData index)
+              if alt.keepsTag tag then Ok (DCase index [DText case])
+              else
+                (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
+                  |> .map (Described.fieldsData index)
         | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
     | _ => Err (Mismatch [] "a reference to a shape that is no record or union")
 
@@ -449,6 +475,14 @@ def Json.readWord (words: List (Text, a)) (data: Described.Data): Result a Descr
       | None => Err (Json.notWord (words.map Pair.fst) text)
   | _ => Described.notA "one of ${Spelling.listed (words.map Pair.fst)}"
 
+--| [`Json.readWord`] for a list of words that may grow: a text that is
+--| none of them is the value `other` makes of it.
+@[noReceiver]
+def Json.readOpenWord (other: Text → a) (words: List (Text, a)) (data: Described.Data): Result a Described.Refusal :=
+  match data with
+    | DText text => Ok ((words.lookup text).getOrElse (other text))
+    | _ => Described.notA "text"
+
 -- The outline
 
 --| Whether a type inside the shape is written as `name`, meaning the type
@@ -460,6 +494,7 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SOption item => Json.refersTo name item
   | SNotNull item => Json.refersTo name item
   | SMap _ item => Json.refersTo name item
+  | SOpenWords _ => False
   | SRecord other fields => other != name && Json.refersToInFields name fields
   | SUnion other _ alts => other != name && Json.refersToInAlts name alts
   | _ => False
@@ -482,6 +517,7 @@ def Json.isNamed: (shape: Described.Shape) → Bool := matches
 --| after it: in brackets if it begins with a name, or is a choice of words.
 def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape with
   | SWords [_, _, .._] => "(${text})"
+  | SOpenWords [_, .._] => "(${text})"
   | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
   | _ => if Json.isNamed shape then "(${text})" else text
 
@@ -496,6 +532,7 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SText => "Text"
   | SFormatted format => "Text(${format})"
   | SWords words => words.map Json.quote |> .joinWith " | "
+  | SOpenWords words => words.map Json.quote ++ ["Text"] |> .joinWith " | "
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   -- In a list of one where it may itself be `null`, as it is written.
@@ -508,9 +545,9 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SRecord name fields =>
     let label := if Json.refersToInFields name fields then "${name} = " else ""
     "${label}{${Json.outlineOfFields fields |> .joinWith ", "}}"
-  | SUnion name _ alts =>
+  | SUnion name tag alts =>
     let label := if Json.refersToInAlts name alts then "${name} = " else ""
-    "${label}${Json.outlineOfAlts alts |> .joinWith " | "}"
+    "${label}${Json.outlineOfAlts tag alts |> .joinWith " | "}"
   | SRef name => name
   | SAny => "Json"
 
@@ -525,11 +562,12 @@ def Json.outlineOfFields: (fields: List Described.Field) → List Text
   | [{ name, shape, default = None }, ..rest] =>
     ["${name}: ${Json.bracketed shape (Json.outlineOf shape)}", ..Json.outlineOfFields rest]
 
-def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
+def Json.outlineOfAlts (key: Text): (alts: List Described.Alt) → List Text
   | [] => []
-  | [{ tag, fields = [] }, ..rest] => [tag, ..Json.outlineOfAlts rest]
+  | [{ tag, fields = [] }, ..rest] => [tag, ..Json.outlineOfAlts key rest]
   | [{ tag, fields }, ..rest] =>
-    ["${tag} {${Json.outlineOfFields fields |> .joinWith ", "}}", ..Json.outlineOfAlts rest]
+    let shown := if Described.Alt.keepsTag { tag, fields } key then "_" else tag
+    ["${shown} {${Json.outlineOfFields fields |> .joinWith ", "}}", ..Json.outlineOfAlts key rest]
 
 --| The JSON form of a type as one line of text, for a test that pins it:
 --|
@@ -543,7 +581,9 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| or `[T]?` where the item may itself be `null` and so is in a list of
 --| one; a map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
 --| keys are those; `"Nat"` is a number in quotes, and `"on" | "off"` one of
---| the words of a type without fields. A type inside itself is
+--| the words of a type without fields, to which `| Text` is added where
+--| any other text is kept (`@[json.other]`). In a union, `_ {kind: Text}`
+--| is the constructor that keeps any other tag. A type inside itself is
 --| its name, and the part of the outline that the name means begins with
 --| it: `Tree = Leaf {weight: SafeNat} | Node {children: [Tree]}`.
 def Json.outline (a: Type) [auto codec: Json.Codec a]: Text := Json.outlineOf codec.described.shape

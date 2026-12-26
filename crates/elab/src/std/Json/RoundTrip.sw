@@ -6,6 +6,7 @@ import Described.Shape (
   SText,
   SFormatted,
   SWords,
+  SOpenWords,
   SBool,
   SList,
   SOption,
@@ -52,6 +53,7 @@ def Json.writtenBare (scope: Described.Scope): (shape: Described.Shape) → Bool
   | SNotNull _ => False
   | SAny => False
   | SRef name => Json.isObject (scope.resolve (SRef name))
+  | SOpenWords _ => True
   | _ => True
 
 --| Whether the shape is an option.
@@ -66,7 +68,8 @@ def Json.isOption: (shape: Described.Shape) → Bool := matches | SOption _
 --| - a `Bounded` number is within ±(2^53 − 1);
 --| - a record's fields, and each constructor's, are written under different
 --|   names, and none under the union's `tag`;
---| - a union's constructor is the first with its tag;
+--| - a union's constructor is the first with its tag, and the one for
+--|   unknown tags holds a tag that no other constructor has;
 --| - free-form JSON (`SAny`) is data that [`Json.toAny`] makes;
 --| - the value of an option is written as something other than `null`,
 --|   unless it is itself an option or free-form JSON: a reference (`SRef`)
@@ -80,6 +83,7 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SText, DText _ => True
   | SFormatted _, DText _ => True
   | SWords _, DText _ => True
+  | SOpenWords _, DText _ => True
   | SBool, DBool _ => True
   | SList item, DList items => Json.fitsItems scope (scope.resolve item) items
   | SOption _, DCase 0 [] => True
@@ -93,10 +97,12 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SUnion name tag alts, DCase index values =>
     match alts.get index with
       | Some alt =>
-        Json.tagAt alt.tag alts index
-          && Json.unnamed tag alt.fields
-          && Json.namesApart alt.fields
-          && Json.fitsFields (scope.inside (SUnion name tag alts)) alt.fields values
+        if alt.keepsTag tag then Json.fitsKept tag alts index values
+        else
+          Json.tagAt tag alt.tag alts index
+            && Json.unnamed tag alt.fields
+            && Json.namesApart alt.fields
+            && Json.fitsFields (scope.inside (SUnion name tag alts)) alt.fields values
       | None => False
   | SAny, data => Json.toAny (Json.ofAny data) == data
   | _, _ => False
@@ -120,11 +126,21 @@ def Json.fitsFields (scope: Described.Scope): (fields: List Described.Field) →
     Json.fits scope (scope.resolve field.shape) value && Json.fitsFields scope fields values
   | _, _ => False
 
---| Whether the first of the constructors written with `tag` is number
---| `index`: reading the tag finds that constructor.
-def Json.tagAt (tag: Text): (alts: List Described.Alt) → (index: Nat) → Bool
-  | [alt, .._], Zero => alt.tag == tag
-  | [alt, ..rest], Succ index => !(alt.tag == tag) && Json.tagAt tag rest index
+--| Whether the values of constructor number `index`, which holds the
+--| union's tag, are one tag that is read as that constructor: one that no
+--| other has.
+def Json.fitsKept (key: Text) (alts: List Described.Alt) (index: Nat): (values: List Described.Data) → Bool := matches
+  | [DText tag] =>
+    match Json.altFor key tag alts with
+      | Some (found, alt) => found == index && alt.keepsTag key
+      | None => False
+
+--| Whether the first of the constructors written with `tag`, under the
+--| union's tag key `key`, is number `index`: reading the tag finds that
+--| constructor.
+def Json.tagAt (key tag: Text): (alts: List Described.Alt) → (index: Nat) → Bool
+  | [alt, .._], Zero => alt.writtenAs key tag
+  | [alt, ..rest], Succ index => !(alt.writtenAs key tag) && Json.tagAt key tag rest index
   | [], _ => False
 
 --| A number within ±(2^53 − 1), written with no exponent, is the whole
@@ -386,17 +402,17 @@ theorem Json.inOrderOmitted ∀ (found: List (Text, Described.Data)) (field: Des
 
 --| Reading a tag finds the first constructor written with it, counted from
 --| `from`.
-theorem Json.altNamedAt ∀ (tag: Text) (alts: List Described.Alt) (index from: Nat)
-    (alt: Described.Alt) (first: Json.tagAt tag alts index)
+theorem Json.altNamedAt ∀ (key tag: Text) (alts: List Described.Alt) (index from: Nat)
+    (alt: Described.Alt) (first: Json.tagAt key tag alts index)
     (got: alts.get index = Some alt):
-    Json.altNamed tag from alts = Some (from + index, alt) :=
+    Json.altNamed key tag from alts = Some (from + index, alt) :=
   match alts, index with
     | [head, ..rest], Zero => rewrite first, Option.someInjective got
     | [head, ..rest], Succ index =>
-      match e: head.tag == tag with
+      match e: head.writtenAs key tag with
         | False =>
           let step: Succ from + index = from + Succ index := arithmetic
-          rewrite <- step then Json.altNamedAt tag rest index (Succ from) alt first got
+          rewrite <- step then Json.altNamedAt key tag rest index (Succ from) alt first got
 
 --| Reading the entry of a field that is no option: its value, as read by
 --| the field's shape.
@@ -466,8 +482,24 @@ theorem Json.toFoundBare ∀ (scope: Described.Scope) (all: List Described.Field
     | SText, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SFormatted _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SWords _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
+    | SOpenWords _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SBool, JBool _, None | Some _ => rewrite finds, <- Result.okInjective read
     | _, JNull | JBool _ | JNumber _ | JText _ | JList _ | JObject _, None | Some _ => cases then (rewrite finds, read)
+
+--| The object written for a constructor that holds the union's tag is read
+--| as that constructor, with the tag, if no other has it.
+theorem Json.keptOfData ∀ (scope: Described.Scope) (name tag: Text) (alts: List Described.Alt) (index: Nat)
+    (alt: Described.Alt) (values: List Described.Data)
+    (keeps: alt.keepsTag tag) (fits: Json.fitsKept tag alts index values):
+    Json.toData scope
+      (SUnion name tag alts)
+      (JObject (Json.ofFields (scope.inside (SUnion name tag alts)) alt.fields values))
+      = Ok (DCase index values) :=
+  match alt, values with
+    | { tag = _, fields = [{ name = key, shape = SText, default = None }] }, [DText text] =>
+      match found: Json.altFor tag text alts with
+        | Some (place, other) =>
+          rewrite DecEq.sound keeps, List.lookupConsSame tag (JText text) [], found, fits.right, DecEq.sound fits.left
 
 --| Reading the JSON written for data gives the data back, where the data
 --| fits its shape ([`Json.fits`] lists what that asks). About JSON values:
@@ -485,6 +517,7 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     | SText, DText _ => byComputing
     | SFormatted _, DText _ => byComputing
     | SWords _, DText _ => byComputing
+    | SOpenWords _, DText _ => byComputing
     | SBool, DBool _ => byComputing
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits
@@ -524,15 +557,19 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     | SUnion name tag alts, DCase index values =>
       match got: alts.get index with
         | Some alt =>
-          let inside := scope.inside (SUnion name tag alts)
-          let entries := Json.ofFields inside alt.fields values
-          let (first, untagged, apart, fields) := fits
-          rewrite List.lookupConsSame tag (JText alt.tag) entries,
-              Json.altNamedAt alt.tag alts index 0 alt first got,
-              Json.unnamedFind tag alt.fields untagged,
-              Json.toFoundOfFields inside alt.fields alt.fields values apart (field mem => mem) fields,
-              Json.inOrderOfFound inside [] alt.fields values apart (field mem => byComputing) fields,
-              Json.fieldsDataOfFits inside index alt.fields values fields
+          match keeps: alt.keepsTag tag with
+            | True => Json.keptOfData scope name tag alts index alt values keeps fits
+            | False =>
+              let inside := scope.inside (SUnion name tag alts)
+              let entries := Json.ofFields inside alt.fields values
+              let (first, untagged, apart, fields) := fits
+              rewrite List.lookupConsSame tag (JText alt.tag) entries,
+                  Json.altNamedAt tag alt.tag alts index 0 alt first got,
+                  keeps,
+                  Json.unnamedFind tag alt.fields untagged,
+                  Json.toFoundOfFields inside alt.fields alt.fields values apart (field mem => mem) fields,
+                  Json.inOrderOfFound inside [] alt.fields values apart (field mem => byComputing) fields,
+                  Json.fieldsDataOfFits inside index alt.fields values fields
     | SAny, data => Eq.cong Ok (DecEq.sound fits)
 
 --| Reading the JSON written for a list's items gives the items back.
