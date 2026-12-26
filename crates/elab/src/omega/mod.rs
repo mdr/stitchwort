@@ -558,7 +558,7 @@ fn note_redundant_items(
 /// directly (not any goal by contradiction), and `None` if it isn't, if
 /// `arithmetic` can't prove it, or if its library isn't loaded.
 pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, search::LIMITS, |_| {}, &mut false)
+    prove_premise_within(cx, goal, span, search::LIMITS, |_| {}, &[], &mut false)
 }
 
 /// [`prove_premise`] for a premise of a `rewrite` rule left unknown
@@ -568,7 +568,7 @@ pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Op
 /// it was left would no longer close.
 pub(crate) fn prove_rule_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
     let set = |lib: &mut Lib| lib.arms = false;
-    prove_premise_within(cx, goal, span, search::LIMITS, set, &mut false)
+    prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut false)
 }
 
 /// The search limits of `arithmetic` for an `auto` argument: smaller than those
@@ -583,20 +583,31 @@ const AUTO_LIMITS: search::Limits = search::Limits {
 };
 
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as
-/// [`prove_premise`], within [`AUTO_LIMITS`]. `cut_short` is set where it
-/// gave up at one of them.
+/// [`prove_premise`], within [`AUTO_LIMITS`], and from `facts` too, proofs
+/// with their types. `cut_short` is set where it gave up at one of the
+/// limits.
 pub(crate) fn prove_for_auto(
     cx: &mut Ctx,
     goal: &Value,
     span: Span,
+    facts: Vec<(Term, Value)>,
     cut_short: &mut bool,
 ) -> Result<Option<Term>> {
+    let facts: Vec<Extra> = (facts.into_iter())
+        .map(|(term, ty)| Extra {
+            term,
+            ty,
+            name: "the size of a list's member".to_string(),
+            written: None,
+        })
+        .collect();
     prove_premise_within(
         cx,
         goal,
         span,
         AUTO_LIMITS,
         |lib| lib.auto_goal = Some(goal.clone()),
+        &facts,
         cut_short,
     )
 }
@@ -620,6 +631,7 @@ fn prove_premise_within(
     span: Span,
     limits: search::Limits,
     set: impl FnOnce(&mut Lib),
+    facts: &[Extra],
     cut_short: &mut bool,
 ) -> Result<Option<Term>> {
     // One that computes to `a = a`, such as `2 <= 2`.
@@ -661,7 +673,7 @@ fn prove_premise_within(
         return Ok(None);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    match prove_goal(cx, &lib, goal, &[], span) {
+    match prove_goal(cx, &lib, goal, facts, span) {
         Ok(proof) => Ok(Some(proof)),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {

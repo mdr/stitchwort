@@ -190,6 +190,7 @@ mod set_operators;
 mod shared;
 pub mod shown;
 mod silent;
+mod size_measure;
 mod state;
 mod subset;
 mod term_util;

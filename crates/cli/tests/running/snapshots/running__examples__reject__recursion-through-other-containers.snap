@@ -1,0 +1,92 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: `Node.total` is used here without all its arguments
+    ╭─[ reject/recursion-through-other-containers.sw:11:66 ]
+    │
+ 11 │ def Node.total (node: Node): Nat := node.value + (node.kids.map (.total)).sum
+    │                                                                  ───┬──  
+    │                                                                     ╰──── `Node.total` takes 1 argument; it's given none here
+    │ 
+    │ Note: `Node.total` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the array in a pattern and take the elements of its list with `attach`, which gives each with the proof that it is in the list: `match node with | { kids, .. } => … kids.toList.attach.map (part => Node.total part.value)`
+────╯
+[E-TERMINATION] Error: can't show that `Node.weighted` terminates
+    ╭─[ reject/recursion-through-other-containers.sw:14:55 ]
+    │
+ 14 │   node.value * depth + (node.kids.toList.map (part => Node.weighted part (depth + 1))).sum
+    │                                                       ───────────────┬──────────────  
+    │                                                                      ╰──────────────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: `Node.weighted` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the array in a pattern and take the elements of its list with `attach`, which gives each with the proof that it is in the list: `match node with | { kids, .. } => … kids.toList.attach.map (part => Node.weighted part.value …)`
+    │ 
+    │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 3: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[E-TERMINATION] Error: can't show that `Json.tally` terminates
+    ╭─[ reject/recursion-through-other-containers.sw:20:48 ]
+    │
+ 20 │   | Object fields => (fields.map ((_, part) => part.tally)).sum
+    │                                                ─────┬────  
+    │                                                     ╰────── this recursive call might not terminate: the 1st argument, `part`, isn't seen as smaller
+    │ 
+    │ Note 1: `Json.tally` calls itself on what is in the pairs of a list inside a `Json`, and nothing there says that they are smaller. What a pattern names is seen to be: give the list a function of its own beside `Json.tally`, `def Json.tallyOf (parts: List (Text, Json)): Nat := match parts with | [] => … | [(_, part), ..rest] => … Json.tally part … Json.tallyOf rest`; then name the parameter, `(json: Json)`, and call that one in place of the `map`, `match json with | Object fields => … Json.tallyOf fields`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `Json.deep` terminates
+    ╭─[ reject/recursion-through-other-containers.sw:24:44 ]
+    │
+ 24 │   | Object fields => (fields.map (field => Json.deep field.snd (depth + 1))).sum
+    │                                            ───────────────┬───────────────  
+    │                                                           ╰───────────────── this recursive call might not terminate: the 1st argument, `field.snd`, isn't seen as smaller than `json`
+    │ 
+    │ Note 1: `Json.deep` calls itself on what is in the pairs of a list inside a `Json`, and nothing there says that they are smaller. What a pattern names is seen to be: give the list a function of its own beside `Json.deep`, `def Json.deepOf (parts: List (Text, Json)) (depth: Nat): Nat := match parts with | [] => … | [(_, part), ..rest] => … Json.deep part depth … Json.deepOf rest depth`; then call that one in place of the `map`, `match json with | Object fields => … Json.deepOf fields …`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: `Page.count` is used here without all its arguments
+    ╭─[ reject/recursion-through-other-containers.sw:28:80 ]
+    │
+ 28 │ def Page.count (page: Page): Nat := page.value + (page.parts.getOr [] |> .map (.count)).sum
+    │                                                                                ───┬──  
+    │                                                                                   ╰──── `Page.count` takes 1 argument; it's given none here
+    │ 
+    │ Note: `Page.count` calls itself on the elements of a list inside a `Page`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Page.size page` after the result type; then name the option in a pattern and take the elements of the list with `attach`, which gives each with the proof that it is in the list: `match page with | { parts, .. } => … (match parts with | Some parts => … parts.attach.map (part => Page.count part.value) | None => …)`
+────╯
+[E-TERMINATION] Error: `File.bytes` is used here without all its arguments
+    ╭─[ reject/recursion-through-other-containers.sw:32:66 ]
+    │
+ 32 │ def File.bytes (file: File): Nat := file.size + (file.files.map (.bytes)).sum
+    │                                                                  ───┬──  
+    │                                                                     ╰──── `File.bytes` takes 1 argument; it's given none here
+    │ 
+    │ Note: `File.bytes` calls itself on the elements of a list inside a `File`, and nothing there says that they are smaller. What a pattern names is seen to be: give the list a function of its own beside `File.bytes`, `def File.bytesOf (parts: List File): Nat := match parts with | [] => … | [part, ..rest] => … File.bytes part … File.bytesOf rest`; then call that one in place of the `map`, `match file with | { files, .. } => … File.bytesOf files`. (The program has a `File.size` of its own, so there is no size of a `File` to give as a measure.)
+────╯
+[E-TERMINATION] Error: `Folder.weight` is used here without all its arguments
+    ╭─[ reject/recursion-through-other-containers.sw:36:79 ]
+    │
+ 36 │ def Folder.weight (folder: Folder): Nat := folder.size + (folder.folders.map (.weight)).sum
+    │                                                                               ───┬───  
+    │                                                                                  ╰───── `Folder.weight` takes 1 argument; it's given none here
+    │ 
+    │ Note: `Folder.weight` calls itself on the elements of an array inside a `Folder`, and nothing there says that they are smaller. What a pattern names is seen to be: give the list a function of its own beside `Folder.weight`, `def Folder.weightOf (parts: List Folder): Nat := match parts with | [] => … | [part, ..rest] => … Folder.weight part … Folder.weightOf rest`; then call that one in place of the `map`, `match folder with | { folders = { toList = parts }, .. } => … Folder.weightOf parts`. (The program has a `Folder.size` of its own, so there is no size of a `Folder` to give as a measure.)
+────╯
+[E-TERMINATION] Error: can't show that `Menu.price` terminates
+    ╭─[ reject/recursion-through-other-containers.sw:41:53 ]
+    │
+ 41 │   menu.size + (menu.items.getOr [] |> .map (item => Menu.price item extra)).sum
+    │                                                     ──────────┬──────────  
+    │                                                               ╰──────────── this recursive call might not terminate: the 2nd argument stays the same
+    │ 
+    │ Note 1: `Menu.price` calls itself on the elements of a list inside a `Menu`, and nothing there says that they are smaller. What a pattern names is seen to be: give the list a function of its own beside `Menu.price`, `def Menu.priceOf (parts: List Menu) (extra: Nat): Nat := match parts with | [] => … | [part, ..rest] => … Menu.price part extra … Menu.priceOf rest extra`; then call that one in place of the `map`, `match menu with | { items, .. } => … (match items with | Some parts => Menu.priceOf parts … | None => …)`. (The program has a `Menu.size` of its own, so there is no size of a `Menu` to give as a measure.)
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
