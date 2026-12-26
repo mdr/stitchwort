@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-SIGNATURE] Error: `sameLength`'s type mentions `a`, which is defined together with it
+   ╭─[ reject/type-variable-is-later-theorem.sw:5:30 ]
+   │
+ 5 │ theorem sameLength (xs: List a) (ys: List a): xs.length = xs.length := byComputing
+   │                              ┬  
+   │                              ╰── `a` is used here, in `sameLength`'s type
+   │ 
+ 7 │ theorem a (xs: List b): xs.length = xs.length := sameLength xs xs
+   │         ┬  
+   │         ╰── `a` is defined here
+   │ 
+   │ Note 1: `a` here is the declaration of that name, not a type variable: give one of them another name, or write `[a: Type]` before the parameters to make it a type variable
+   │ 
+   │ Note 2: they're checked together because `a` uses `sameLength`
+   │ 
+   │ Note 3: a definition's type can only mention definitions that are finished before it, and definitions that call each other are finished together; move what the type needs out of the cycle
+───╯

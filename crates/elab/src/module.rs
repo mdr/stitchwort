@@ -4146,7 +4146,16 @@ impl Elaborator {
                             let names = &self.unit.module.items;
                             default_uses(&names[i].name, &names[dep.item].name, dep.span)
                         } else {
-                            self.mutual_signature(i, dep.item, dep.span)
+                            let d = self.mutual_signature(i, dep.item, dep.span);
+                            match items[i].decl {
+                                Decl::Signature { ty, .. } => {
+                                    match crate::autobind::auto_bound(self, ty) {
+                                        Ok(auto) => self.explain_shadowing(&auto.shadowing, d),
+                                        Err(_) => d,
+                                    }
+                                }
+                                _ => d,
+                            }
                         };
                         diagnostics.push((items[i].position, d));
                         refused = true;

@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MODULE-NAME] Warning: `a` in this type is the declaration of that name in this module, not a type variable
+   ╭─[ reject/type-variable-is-def.sw:6:14 ]
+   │
+ 4 │ def a: Nat := 3
+   │     ┬  
+   │     ╰── `a` is defined here
+   │ 
+ 6 │ def same (x: a): a := x
+   │              ┬  
+   │              ╰── this is the module's `a`
+   │ 
+   │ Note: give one of them another name, or write `[a: Type]` before the parameters to make it a type variable
+───╯
+[E-NOT-A-TYPE] Error: expected a type
+   ╭─[ reject/type-variable-is-def.sw:6:14 ]
+   │
+ 4 │ def a: Nat := 3
+   │     ┬  
+   │     ╰── `a` is defined here
+   │ 
+ 6 │ def same (x: a): a := x
+   │              ┬  
+   │              ╰── this has type `Nat`, so it isn't a type
+   │ 
+   │ Note: `a` here is the declaration of that name, not a type variable: give one of them another name, or write `[a: Type]` before the parameters to make it a type variable
+───╯

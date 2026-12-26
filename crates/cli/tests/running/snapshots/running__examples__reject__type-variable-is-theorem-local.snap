@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: expected a type
+   ╭─[ reject/type-variable-is-theorem-local.sw:7:16 ]
+   │
+ 4 │ theorem a: 1 + 1 = 2 := byComputing
+   │         ┬  
+   │         ╰── `a` is defined here
+   │ 
+ 7 │   def same (x: a): a := x
+   │                ┬  
+   │                ╰── this has type `2 = 2`, so it isn't a type
+   │ 
+   │ Note: `a` here is the declaration of that name, not a type variable: give one of them another name, or write `[a: Type]` before the parameters to make it a type variable
+───╯

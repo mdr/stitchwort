@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-SIGNATURE] Error: `a`'s type mentions `a` itself
+   ╭─[ reject/type-variable-is-own-theorem.sw:4:21 ]
+   │
+ 4 │ theorem a (xs: List a): xs.length = xs.length := byComputing
+   │         ┬           ┬  
+   │         ╰────────────── `a` is defined here
+   │                     │  
+   │                     ╰── `a` is used here, in its own type
+   │ 
+   │ Note 1: `a` here is the declaration of that name, not a type variable: give one of them another name, or write `[a: Type]` before the parameters to make it a type variable
+   │ 
+   │ Note 2: a definition's type can only mention definitions that are finished
+───╯
