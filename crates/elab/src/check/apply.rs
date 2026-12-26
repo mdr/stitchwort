@@ -1100,10 +1100,10 @@ pub(super) fn later_may_settle_row(cx: &Ctx, later: &[Arg]) -> Result<bool> {
     for arg in later {
         match arg {
             Arg::Explicit(lambda @ (Expr::Lam(..) | Expr::TypedLam(..))) => {
-                match effects::lambda_body_reached(lambda, usize::MAX) {
-                    Some(body) if effects::may_perform(cx, body)? => settles = true,
-                    _ => return Ok(false),
+                if !effects::lambda_body_performs(cx, lambda)? {
+                    return Ok(false);
                 }
+                settles = true;
             }
             Arg::Explicit(_) | Arg::Piped(_) => settles = true,
             _ => {}

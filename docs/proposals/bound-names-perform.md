@@ -1,8 +1,9 @@
 # A bound name is judged by its own type
 
-**Status:** design note, 26 December 2026 (SW-8531; SW-8527 waits for it).
-Nothing is built. Read against `lane/SW-8527` at `ddce21d6b5`; line numbers
-are of that commit, in `crates/elab/src/effects.rs` unless a file is named.
+**Status:** built, 26 December 2026 (SW-8531, SW-8527); [§8](#8-as-built)
+says how it differs from what was proposed. The rest was read against
+`lane/SW-8527` at `ddce21d6b5`, before anything was built; line numbers are of
+that commit, in `crates/elab/src/effects.rs` unless a file is named.
 
 How claims are marked:
 
@@ -17,7 +18,9 @@ How claims are marked:
 Nothing. The proposal needs no kernel change and no new syntax, and I found
 no program accepted now that it would refuse. That last part is tried on 77
 programs and argued in [§3.4](#34-why-nothing-accepted-now-is-refused); it
-isn't proved for every program.
+isn't proved for every program. Whether a call left unrun in a place that
+takes any type should run there, or warn, is a question about the documented
+rule, not about names: D4240 (SW-8576).
 
 ## 1. The problem
 
@@ -178,6 +181,13 @@ expressions can change:
 - **Yes to no.** Only where every call has been judged and none performs. The
   expression is then checked exactly as the same program with a fresh name is
   today. This is the step that is argued and sampled, not proved.
+
+Accepted isn't the same as unchanged. A program that ran a call only by the
+accident of the name is still accepted, and no longer runs it: *yes to maybe*
+takes plain code that fits, and in a place that takes a value of any type a
+computation fits ([§8](#8-as-built)). That restores the documented rule
+(`docs/syntax.md`, SW-8056), which the same call under a fresh name always
+followed.
 
 **Tried on today's compiler.** A global function whose row is only a variable
 (`loose`) gets exactly the maybe answer now. Giving the bound name that name
@@ -354,28 +364,59 @@ fails (`further.rs`, SW-8340). So a program the first check accepts was
 checked as plain code throughout, whichever place asked. If both checks fail,
 the first's errors are shown, which are those of the same program under a
 fresh name. In the second check plain code is still tried first for a maybe,
-at an operation's argument, a line, the left of `&&` and `||`, a `let`'s
-value, a scrutinee, a pipe's step and a lambda's own row.
+at every place that would run it.
 
-**A call that was left unrun.** §3.4 missed a case: plain code can be
-*accepted* and mean something else. Where a value of any type will do, a call
-that can't be judged passes as the computation itself, and never runs:
+**The place decides whether it runs.** Plain code can be *accepted* and mean
+something else: where a value of any type will do, a call that can't be
+judged passes as the computation itself, and never runs. So whether such a
+call runs depends on the place it is written in, and on nothing else: not on
+the bound name, on the rest of the declaration, on which check accepts it, or
+on what is loaded.
+
+- A place that needs a value runs it: an operand, an interpolation, an
+  argument whose parameter has a known type that isn't a computation, a
+  scrutinee whose patterns take it apart. So does a line, a `let`'s value and
+  the end of a block, as before.
+- A place that takes any type leaves it as written: `let _ := …` and any
+  scrutinee matched only by names or `_`, an argument whose parameter's type
+  is open, a constructor's argument, an item of a list or a tuple.
+
+In the first check this needs no rule: the call is plain code, which fits in
+the second kind of place and is refused in the first, so a program that needs
+one run goes to the second check. There, `effects.rs` tells a plain value from
+a computation left as written (`Plain`), and runs the latter only for the
+first kind of place. Whether an open place takes any type can depend on what
+is beside it: the second argument of `same: a → a → a` must be a `Nat` if the
+first is, and that of `show` must have an instance. So a call, a constructor
+or a literal with a computation in an open place is elaborated once with an
+unknown value of an unknown type in each such place, and that is undone
+(`Places`): a type that something else settled needs a value.
+
+A type settled only outside the call is not seen, in either check: `let x :=
+Some (E)`, for a computed call `E`, keeps the computation, and `x` is refused
+later where an `Option Nat` is wanted. It was refused before too.
+
+A lambda's row, worked out before its parameters are known, asked about the
+body with the parameters out of scope, and so found a global of the same name
+(`fresh_function_type_in`). They are now in scope, with the types of the
+arguments where the lambda is called in place.
+
+The same call under two names shows what changed:
 
 ```
-let _ := (ask => ask()) (pick None r.run)
-konst 1 ((ask => ask()) (pick None r.run))
+def named (r: Rec): {Ask} Nat :=
+  let _ := (ask => ask()) (pick None r.run)
+  ask()
+
+def fresh (r: Rec): {Ask} Nat :=
+  let _ := (zork => zork()) (pick None r.run)
+  ask()
 ```
 
-Under the name `ask` these ran before, by the accident of the name. Under a
-fresh name they were accepted and did nothing, as the same call of a computed
-function does (`docs/syntax.md`, SW-8056). They now do nothing under every
-name, so a program that relied on the name no longer asks. Whether such calls
-should run is a question of its own.
-
-*Open:* that is what the first check does. The second, made when something
-else in the declaration can't be checked as plain code, still runs such a
-call: `let _ := (if c then f else g) ()` is left unrun alone, and is run if
-the next line is `1 + (if c then f else g) ()`.
+`named` asked twice, by the accident of the name, and `fresh` once. Both now
+ask once, as the same call of a computed function does (`docs/syntax.md`,
+SW-8056). A program that relied on the name no longer asks.
+`bound_performers.rs` holds a table of places and how often each asks.
 
 **A name used twice.** A name that several globals share, which only the
 types decide between, can't be judged either when it is given arguments.

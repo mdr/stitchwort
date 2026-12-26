@@ -925,6 +925,26 @@ pub(crate) fn literals_waiting_since(cx: &Ctx, before: usize) -> Result<Option<V
     Ok(Some(on))
 }
 
+/// Whether a number literal queued since the queue had `before` items waits
+/// for a type that `is` says yes to.
+pub(crate) fn literal_waits_for(
+    cx: &Ctx,
+    before: usize,
+    is: impl Fn(&Value) -> Result<bool>,
+) -> Result<bool> {
+    let q = &cx.e.attempt.queue;
+    for i in before..q.len() {
+        if !matches!(q.state(i), State::Done)
+            && q.check(i).literal().is_some()
+            && let Some(needs) = q.waiting(i)
+            && is(&needs)?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) fn pending(cx: &Ctx) -> Result<HashSet<usize>> {
     let g = cx.g();
     let q = &cx.e.attempt.queue;

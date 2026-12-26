@@ -69,6 +69,18 @@ def answer (prog: () → {Ask | e} a): {e} a :=
     | return x => x
     | ask(), k => k 3
 
+def konst (x: a) (y: b): a := x
+
+def konst2 (x: a) (y: b) (z: c): a := x
+
+def same (x y: a): a := x
+
+-- How often `prog` asks.
+def asked (prog: () → {Ask} a): Nat :=
+  handle prog() with
+    | return x => 0
+    | ask(), k => k 3 + 1
+
 ";
 
 /// What `NAME` is in turn: an operation, a definition that performs, one
@@ -281,6 +293,74 @@ const COMPUTED: &[&str] = &[
     "def TEST (c: Bool) (f g: Nat → Nat): {Ask} Nat := ask() + ((if c then f else g) 1)",
 ];
 
+/// Calls that ask once if they are run, and that can't be judged before they
+/// are elaborated: of a bound function whose type isn't read off, of one
+/// that an `if` gives, and of one that a function returns. The first is the
+/// only one with a `NAME`.
+const CALLS: [&str; 3] = [
+    "(NAME => NAME()) (pick None r.run)",
+    "(if r.size == 1 then r.run else r.run) ()",
+    "pick None r.run ()",
+];
+
+/// Bodies with one of [`CALLS`] for `CALL`, and how often each asks. Whether
+/// `CALL` runs depends only on the place it stands in: not on the name bound
+/// in it, nor on whether the declaration is accepted by its first check,
+/// which none is that has [`SECOND`] in it.
+const ASKS: &[(&str, usize)] = &[
+    // Places that take a value of any type: `CALL` stays as written.
+    ("let _ := CALL\n  ask()", 1),
+    ("let _ := if r.size == 1 then CALL else CALL\n  ask()", 1),
+    ("match CALL with | n => ask()", 1),
+    ("match ask(), CALL with | _, _ => 1", 1),
+    (
+        "match ask(), CALL with\n    | 0, _ => 1\n    | _, _ => 2",
+        1,
+    ),
+    ("konst (ask()) (CALL)", 1),
+    ("konst (ask()) (konst 1 (CALL))", 1),
+    ("konst (ask()) (Some (CALL))", 1),
+    ("konst (ask()) [CALL]", 1),
+    ("konst (ask()) (CALL, 2)", 1),
+    // The same beside a call that is run, in the same expression.
+    ("konst2 (ask()) (1 + CALL) (CALL)", 2),
+    ("konst2 (ask()) (CALL) (1 + CALL)", 2),
+    ("ask() + konst (1 + CALL) (CALL)", 2),
+    ("match CALL, 1 + CALL with | _, _ => ask()", 2),
+    // Lines, a `let`'s value, a tail.
+    ("CALL\n  ask()", 2),
+    ("let x := CALL\n  ask()", 2),
+    ("let _ := ask()\n  CALL", 2),
+    // Places that need a value.
+    ("ask() + CALL", 2),
+    ("add (ask()) (CALL)", 2),
+    ("if CALL == 3 then ask() else 2", 2),
+    ("(\"${CALL}\").length + ask()", 2),
+    ("match CALL with\n    | 0 => 1\n    | n => ask()", 2),
+    (
+        "match CALL, 1 with\n    | 0, _ => 1\n    | _, _ => ask()",
+        2,
+    ),
+    ("(CALL).max (ask())", 2),
+    // Places whose type something beside them says.
+    ("same (ask()) (CALL)", 2),
+    ("(CALL) |> konst (ask())", 2),
+    ("konst (ask()) \"${CALL}\"", 2),
+    ("konst (ask()) [1, CALL]", 2),
+    ("konst (ask()) (same 1 (CALL))", 2),
+];
+
+/// The same for the calls of a computed function only: at the end of a
+/// branch.
+const BRANCH_ASKS: &[(&str, usize)] = &[
+    ("let x := if r.size == 1 then CALL else CALL\n  ask()", 2),
+    ("let x: Nat := if r.size == 1 then CALL else 3\n  ask()", 2),
+];
+
+/// A line that asks once, and that a declaration's first check refuses: an
+/// operand that isn't taken to perform.
+const SECOND: &str = "let zz := 1 + (if r.size == 1 then r.run else r.run) ()";
+
 /// The codes of the errors in `text` after [`HEADER`].
 fn errors(text: &str) -> Vec<&'static str> {
     match Session::new().load("test.sw", &format!("{HEADER}{text}\n")) {
@@ -338,4 +418,93 @@ fn a_bound_receiver_has_a_method_that_performs() {
 #[test]
 fn a_computed_function_is_run_in_an_operand() {
     assert_accepted(COMPUTED, "zork");
+}
+
+/// The bodies of `table` with `call`, each alone and after [`SECOND`]: a
+/// function, and a theorem that says how often it asks.
+fn asking(table: &[(&str, usize)], call: &str) -> Vec<String> {
+    let mut programs = Vec::new();
+    for (body, asks) in table {
+        let body = body.replace("CALL", call);
+        for (before, asks) in [(String::new(), *asks), (format!("{SECOND}\n  "), asks + 1)] {
+            programs.push(format!(
+                "def TEST (r: Rec): {{Ask}} Nat :=\n  {before}{body}\n\n\
+                 theorem TESTAsks: asked (() => TEST gone) = {asks} := byComputing"
+            ));
+        }
+    }
+    programs
+}
+
+/// [`assert_accepted`] for [`asking`]'s programs.
+fn assert_asks(table: &[(&str, usize)], call: &str, name: &str) {
+    let programs = asking(table, call);
+    let programs: Vec<&str> = programs.iter().map(String::as_str).collect();
+    assert_accepted(&programs, name);
+}
+
+#[test]
+fn a_bound_call_runs_by_the_place_it_is_in_whatever_its_name() {
+    for name in NAMES {
+        assert_asks(ASKS, CALLS[0], name);
+    }
+}
+
+#[test]
+fn a_computed_call_runs_by_the_place_it_is_in() {
+    for call in &CALLS[1..] {
+        assert_asks(ASKS, call, "zork");
+        assert_asks(BRANCH_ASKS, call, "zork");
+    }
+}
+
+/// An unrun call of an ability the function doesn't have changes nothing for
+/// the one before it.
+#[test]
+fn an_unrun_call_that_could_not_run_leaves_the_others_unrun() {
+    assert_accepted(
+        &["def TEST (r: Rec): {Ask} Nat :=
+  let _ := (if r.size == 1 then r.run else r.run) ()
+  let _ := (if r.size == 1 then tell else tell) 1
+  ask()
+
+theorem TESTAsks: asked (() => TEST gone) = 1 := byComputing"],
+        "zork",
+    );
+}
+
+/// The second parameter's type is the first's, `a`, which the argument run
+/// first doesn't stand for.
+#[test]
+fn a_list_goes_to_a_parameter_whose_type_an_earlier_one_says() {
+    assert_accepted(
+        &[
+            "def TEST_to (x: a) (xs: List a): List a := [x, ..xs]
+def TEST: {Ask} List Nat := TEST_to (ask()) [ask()]
+theorem TESTAsks: asked (() => TEST) = 2 := byComputing",
+            "def TEST_to (x: a) (xs: List a): List a := [x, ..xs]
+def TEST (r: Rec): {Ask} List Nat := TEST_to (ask()) [1 + (if r.size == 1 then r.run else r.run) ()]
+theorem TESTAsks: asked (() => TEST gone) = 2 := byComputing",
+        ],
+        "zork",
+    );
+}
+
+/// A declaration whose second check is a tactic's, not a call's.
+#[test]
+fn a_call_stays_unrun_where_a_tactic_needs_the_second_check() {
+    assert_accepted(
+        &[
+            "def TEST (r: Rec) (n: Nat) (p: Nat → Bool) (h: ¬(p n = True))
+    (rule: p n = False → n ≤ 6): {Ask} Nat :=
+  let _ := (if r.size == 1 then r.run else r.run) ()
+  let small: n ≤ 6 := byFacts
+  ask()
+
+theorem TESTAsks ∀ (n: Nat) (p: Nat → Bool) (h: ¬(p n = True)) (rule: p n = False → n ≤ 6):
+    asked (() => TEST gone n p h rule) = 1 :=
+  byComputing",
+        ],
+        "zork",
+    );
 }

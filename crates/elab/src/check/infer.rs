@@ -371,6 +371,7 @@ pub(crate) fn pure_first(
     let snapshot = crate::undo::Snapshot::take(cx);
     let warned = cx.e.attempt.lambda_warnings.borrow().len();
     let first_new = cx.e.attempt.row_constraints.borrow().len();
+    let queued = crate::queue::queued(cx);
     // The row comparisons the expression put aside are retried before the
     // row is looked at: a callback whose type was blocked (`Answer ?flag`)
     // may have become a computation with abilities once later arguments were
@@ -381,6 +382,14 @@ pub(crate) fn pure_first(
         Ok(found)
     });
     match found {
+        // A call that can't be judged, left as written where it won't do.
+        Ok(_)
+            if effects::unsure_at(cx, expr, expected)?
+                && effects::computation_refused_later(cx, queued)? =>
+        {
+            snapshot.restore(cx);
+            Ok(PureFirst::Run(None))
+        }
         Ok((term, ty)) => {
             let effectful = match effects::comp_parts(cx, &ty)? {
                 Some(_) => effects::unknown_bare_value(cx, &ty)?.is_none(),
@@ -399,6 +408,12 @@ pub(crate) fn pure_first(
                     }
                     None => ty,
                 };
+                return Ok(PureFirst::Done((term, ty)));
+            }
+            // A call that can't be judged is left as written wherever that
+            // fits, as in a declaration's first check, where it isn't taken
+            // to perform (`effects::unjudged`).
+            if effects::unsure_at(cx, expr, expected)? {
                 return Ok(PureFirst::Done((term, ty)));
             }
             snapshot.restore(cx);
@@ -448,7 +463,8 @@ pub(super) fn run_after_plain(
 
 /// What [`pure_first`] found.
 pub(crate) enum PureFirst {
-    /// Elaborated as plain calls, with its type.
+    /// Elaborated as plain calls, with its type: a computation's only if
+    /// the expression can't be judged ([`effects::unsure`]).
     Done((Term, Value)),
     /// To be run in the empty row; the plain way's error, if it failed.
     Run(Option<Diagnostic>),
@@ -1391,35 +1407,44 @@ pub(super) fn infer_other_global_app(
 /// `(x1: ?a1) -> … -> (xn: ?an) -> ?b`, with each type a fresh
 /// metavariable, for parameters named `names`.
 pub(super) fn fresh_function_type(cx: &mut Ctx, names: &[Name]) -> Result<Term> {
-    Ok(fresh_function_type_in(cx, names, None)?.term)
+    fresh_function_type_in(cx, names, None)
 }
 
-/// A function type of unknowns, and whether its result is a computation.
-pub(super) struct FreshFunctionType {
-    term: Term,
-    result_performs: bool,
+/// Whether `body`, the body of a lambda with parameters `names`, is to be
+/// run ([`effects::to_run`]), with the parameters in scope: the first have
+/// the types `given`, the rest types nothing says yet.
+fn lambda_body_runs(cx: &mut Ctx, names: &[Name], given: &[Value], body: &Expr) -> Result<bool> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let runs = (|| {
+        for (i, name) in names.iter().enumerate() {
+            let ty = match given.get(i) {
+                Some(ty) => ty.clone(),
+                None => {
+                    let ty = cx.fresh_meta();
+                    cx.eval(&ty)?
+                }
+            };
+            cx.bind(name, ty);
+        }
+        effects::to_run(cx, body)
+    })();
+    snapshot.restore(cx);
+    runs
 }
 
-/// [`fresh_function_type`], for a lambda with body `body` if given: if the
-/// body may perform abilities (with the parameters in scope), the result
-/// is a computation in that row ([`inferred_comp`]).
+/// [`fresh_function_type`], whose result is a computation in `row`, if
+/// given ([`inferred_comp`]).
 pub(super) fn fresh_function_type_in(
     cx: &mut Ctx,
     names: &[Name],
-    body: Option<(&Expr, &InferredRow)>,
-) -> Result<FreshFunctionType> {
+    row: Option<&InferredRow>,
+) -> Result<Term> {
     let Some((name, rest)) = names.split_first() else {
         let result = cx.fresh_meta();
-        return Ok(match body {
-            Some((body, row)) if effects::to_run(cx, body)? => FreshFunctionType {
-                term: inferred_comp(cx, row, result)?,
-                result_performs: true,
-            },
-            _ => FreshFunctionType {
-                term: result,
-                result_performs: false,
-            },
-        });
+        return match row {
+            Some(row) => inferred_comp(cx, row, result),
+            None => Ok(result),
+        };
     };
     let dom = cx.fresh_meta();
     note_param_origin(cx, &dom, name, untyped_origin(name));
@@ -1434,19 +1459,15 @@ pub(super) fn fresh_function_type_in(
             .insert(m, crate::state::UntypedParameter::named(name));
     }
     cx.bind_hidden(name.clone(), dom_value);
-    let cod = fresh_function_type_in(cx, rest, body);
+    let cod = fresh_function_type_in(cx, rest, row);
     cx.reset(mark);
-    let cod = cod?;
-    Ok(FreshFunctionType {
-        term: Term::Pi(
-            name.clone(),
-            Icit::Explicit,
-            Rc::new(dom),
-            Rc::new(cod.term),
-            ProofMark::Unknown,
-        ),
-        result_performs: cod.result_performs,
-    })
+    Ok(Term::Pi(
+        name.clone(),
+        Icit::Explicit,
+        Rc::new(dom),
+        Rc::new(cod?),
+        ProofMark::Unknown,
+    ))
 }
 
 /// The row of a lambda's result, for its body to work out
@@ -1613,15 +1634,15 @@ fn infer_lambda_in(
     given: &[Value],
     row: &InferredRow,
 ) -> Result<(Term, Value)> {
-    let body = match lambda {
-        Expr::Lam(..) => Some((curried_lambda(lambda).1, row)),
-        _ => None,
+    let performs = match lambda {
+        Expr::Lam(..) => lambda_body_runs(cx, names, given, curried_lambda(lambda).1)?,
+        _ => false,
     };
-    let fresh = fresh_function_type_in(cx, &names[given.len()..], body)?;
+    let fresh = fresh_function_type_in(cx, &names[given.len()..], performs.then_some(row))?;
     let g = cx.g();
     let mut written = match given.len() {
-        0 => fresh.term,
-        n => fresh.term.shift(&g, n, 0)?,
+        0 => fresh,
+        n => fresh.shift(&g, n, 0)?,
     };
     for (i, (name, ty)) in names.iter().zip(given).enumerate().rev() {
         let dom = cx.quote_folded(ty)?.shift(&g, i, 0)?;
@@ -1635,7 +1656,7 @@ fn infer_lambda_in(
     }
     let ty = cx.eval(&written)?;
     let term = check(cx, lambda, &ty)?;
-    if fresh.result_performs {
+    if performs {
         settle_inferred_row(cx, row)?;
     }
     note_parameter_metas(cx, &ty)?;
@@ -1675,12 +1696,8 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
     let row = inferred_row(cx)?;
     let dom = cx.fresh_meta();
     note_param_origin(cx, &dom, &name, untyped_origin(&name));
-    let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
-    cx.bind_hidden(name.clone(), dom_value);
-    let performs = effects::to_run(cx, body);
-    cx.reset(mark);
-    let performs = performs?;
+    let performs = lambda_body_runs(cx, std::slice::from_ref(&name), &[dom_value], body)?;
     let result = cx.fresh_meta();
     let cod = match performs {
         true => inferred_comp(cx, &row, result)?,
