@@ -943,7 +943,7 @@ def Http.Client.givenFrom (answers: Http.Client.Answers) (made: Nat) (prog: () â
   let run: Nat â†’ {e} a :=
     handle prog() with
       | return result => _ => result
-      | Http.Client.send call, resume => made => resume (answers made call) (made + 1)
+      | Http.Client.send call, resume => before => resume (answers before call) (before + 1)
   run made
 
 --| Runs `prog` with its calls answered in turn, in memory, by
