@@ -122,6 +122,9 @@ pub struct MetaStore {
     /// How many of `meta_epoch`'s counts were only an undo to an earlier
     /// length of the trail ([`MetaStore::undone_to_trail`]).
     trail_undos: Cell<u64>,
+    /// The `meta_epoch` in which the last solution was made
+    /// ([`MetaStore::epoch_adds_nothing`]).
+    solved_in: Cell<u64>,
     /// How many fallbacks have been given ([`MetaStore::set_meta_fallback`]):
     /// they aren't on the trail.
     pub(crate) fallbacks_given: Cell<u64>,
@@ -194,6 +197,7 @@ impl Default for MetaStore {
             trail_stamps: Default::default(),
             stamps_given: Cell::new(0),
             trail_undos: Cell::new(0),
+            solved_in: Cell::new(0),
             fallbacks_given: Cell::new(0),
             frozen_metas: Default::default(),
             subject_log: Default::default(),
@@ -415,6 +419,15 @@ impl MetaStore {
         stamps.truncate(trail.len());
         stamps.push(self.stamps_given.get());
         trail.push((m, old));
+        self.solved_in.set(self.meta_epoch.get());
+    }
+
+    /// Whether nothing has been solved since the [`MetaStore::meta_epoch`]
+    /// began: then every call's kept unfolding that may be used now was
+    /// computed with exactly the solutions there are now. Otherwise one may
+    /// be stuck on an unknown solved since.
+    pub(crate) fn epoch_adds_nothing(&self) -> bool {
+        self.solved_in.get() != self.meta_epoch.get()
     }
 
     /// Records that the solutions made since some length of the trail have
@@ -477,6 +490,7 @@ impl MetaStore {
             print_labels,
             stamps_given: _,
             trail_undos: _,
+            solved_in: _,
             fallbacks_given: _,
             meta_epoch: _,
             label_subscripts: _,
@@ -560,6 +574,7 @@ impl MetaStore {
             trail_stamps: _,
             stamps_given: _,
             trail_undos: _,
+            solved_in: _,
             // Only grows.
             fallbacks_given: _,
             label_subscripts: _,
@@ -633,6 +648,7 @@ impl MetaStore {
             trail_stamps: _,
             stamps_given: _,
             trail_undos: _,
+            solved_in: _,
             fallbacks_given: _,
             label_subscripts: _,
         } = self;

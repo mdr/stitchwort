@@ -21,6 +21,125 @@ pub(crate) struct CallMemo {
     /// The pairs found equal with nothing solved ("Pairs found equal" in
     /// `run.rs`).
     equal: ShapeMemo<CallKey>,
+    /// The pairs that failed as the last of their run ("The last pair of a
+    /// run" in `run.rs`), and how many are filed where, so that nothing is
+    /// hashed where there are none.
+    last: ShapeMemo<LastKey>,
+    last_at: HashMap<LastKey, usize>,
+}
+
+/// What a [`LastPair`] is filed under besides its shapes: level, what had
+/// been solved and put aside, and the rules in force.
+type LastKey = (usize, Effects, Rules);
+
+/// The fewest evaluation steps a failed comparison takes to be recorded as a
+/// [`LastPair`]: more than filing it does. In this crate's tests, whose pairs
+/// are small, every one is.
+const WORTH_FILING: u64 = if cfg!(test) { 0 } else { 20_000 };
+
+/// How long a work list is looked through for other pairs ([`last_pair`]).
+const LAST_LOOK: usize = 64;
+
+#[cfg(test)]
+impl CallMemo {
+    /// How many pairs are recorded as failing as the last of their run.
+    pub(super) fn last_recorded(&self) -> usize {
+        self.last_at.values().sum()
+    }
+}
+
+/// A pair that was all its run had left to compare when it was met: if the
+/// run fails, comparing the pair alone from there does ("The last pair of a
+/// run" in `run.rs`).
+pub(super) struct LastPair {
+    key: LastKey,
+    a: Value,
+    b: Value,
+    /// The steps taken when it was met.
+    steps: u64,
+}
+
+/// What [`last_pair`] found.
+pub(super) enum Last {
+    /// Known to fail from here.
+    Fails,
+    /// To be recorded if the run fails.
+    Watched(LastPair),
+    /// Other pairs are left too, or the record doesn't apply here.
+    Not,
+}
+
+/// `a` against `b`, just taken off a list with `work` left on it, in a run
+/// whose failure is `undone` by its caller or not.
+#[inline(never)]
+pub(super) fn last_pair(
+    g: &Unifier<'_>,
+    level: usize,
+    (a, b): (&Value, &Value),
+    work: &[Task],
+    undone: bool,
+) -> Result<Last> {
+    if !g.attempt.solving_arguments.get()
+        || g.attempt.waiting.borrow().is_some()
+        || !g.store.epoch_adds_nothing()
+        || work.len() > LAST_LOOK
+        || !work
+            .iter()
+            .all(|task| matches!(task, Task::Open(..) | Task::Fill(..)))
+    {
+        return Ok(Last::Not);
+    }
+    let key = (level, effects(g), rules(g));
+    if undone && failed_before(g, key, a, b)? {
+        return Ok(Last::Fails);
+    }
+    Ok(Last::Watched(LastPair {
+        key,
+        a: a.clone(),
+        b: b.clone(),
+        steps: g.machine.budget.total_work(),
+    }))
+}
+
+/// Whether `a` against `b` is recorded under `key` ([`last_pair`]).
+fn failed_before(g: &Unifier<'_>, key: LastKey, a: &Value, b: &Value) -> Result<bool> {
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(memo) = memo.as_mut() else {
+        return Ok(false);
+    };
+    if !memo.last_at.contains_key(&key) {
+        return Ok(false);
+    }
+    let at = memo.last.file(&g.ev, key, a, b)?;
+    memo.last.contains(&g.ev, &at, a, b)
+}
+
+/// Records the `pairs` that were the last of a run, now that it has failed:
+/// those that took a while, and put no row constraint aside and gave no
+/// fallback since, neither of which their caller takes back.
+#[inline(never)]
+pub(super) fn record_last(g: &Unifier<'_>, pairs: &[LastPair]) -> Result<()> {
+    let (_, postponed, fallbacks) = effects(g);
+    let steps = g.machine.budget.total_work();
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(memo) = memo.as_mut() else {
+        return Ok(());
+    };
+    for LastPair {
+        key,
+        a,
+        b,
+        steps: from,
+    } in pairs
+    {
+        if steps - from < WORTH_FILING || (postponed, fallbacks) != (key.1.1, key.1.2) {
+            continue;
+        }
+        let at = memo.last.file(&g.ev, *key, a, b)?;
+        memo.last.insert(at, a, b);
+        *memo.last_at.entry(*key).or_default() += 1;
+    }
+    Ok(())
 }
 
 /// A pair put aside ([`Task::Later`]): its level and two sides.

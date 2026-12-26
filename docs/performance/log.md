@@ -179,6 +179,27 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 26 Dec 2026
+
+### SW-8596: a wrong rule about a handler is refused in steps that don't double with each test
+
+- **Problem:** two calls whose arguments differ were compared again by their
+  unfoldings, which hold the same arguments, from the same state, at every
+  level. The records of failed pairs skipped none of it, since each pair had
+  solved something before it failed.
+- **Change:** a pair that failed as the last of its run is recorded, and fails
+  at once where `same_arguments`, which undoes what was solved, meets it again
+  ("The last pair of a run" in `crates/elab/src/unify/run.rs`).
+- **Steps:** `handler-rule-false.sw` 216.3 M to 82.0 M; with three tests
+  582.1 M to 198.5 M; with one 14.64 M, unchanged; a trial's `settledByKeeps`
+  325.4 M to 304.8 M; the guide's bakery with a wrong write 312.9 M, unchanged.
+  The errors shown and the library's hashes are the same.
+- **Rejected:** comparing a part put aside again only when an unknown it is
+  stuck on is solved: counted first, 5% at most. Recording comparisons of 1,000
+  steps rather than 20,000: 7% more steps on one law of the bakery.
+- **Why it's safe, and what is left:**
+  [error-retry-cost.md](../proposals/error-retry-cost.md) §11.
+
 ## 24 Dec 2026
 
 ### SW-8091, SW-8215: `cases` reads a large goal far less often to choose a split (24 Dec 2026)

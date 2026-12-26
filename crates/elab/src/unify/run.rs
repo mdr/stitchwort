@@ -22,7 +22,18 @@ pub(super) fn run(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
     if g.attempt.call_memo.borrow().is_none() {
         return run_outermost(g, work);
     }
-    run_tasks(g, work)
+    run_tasks(g, work, false)
+}
+
+/// [`run`] for one pair, for a caller that takes back what was solved if it
+/// fails, and does nothing else about how it failed: a pair known to fail
+/// ("The last pair of a run" below) then fails at once.
+pub(super) fn run_undone(g: &Unifier<'_>, pair: Task) -> Result<bool> {
+    if g.attempt.call_memo.borrow().is_none() {
+        return run(g, vec![pair]);
+    }
+    let _phase = g.machine.budget.phase(Phase::Unify);
+    run_tasks(g, vec![pair], true)
 }
 
 /// [`run`] for the outermost comparison, which keeps the record of calls
@@ -31,16 +42,17 @@ pub(super) fn run(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
 #[inline(never)]
 pub(super) fn run_outermost(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
     let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
-    run_tasks(g, work)
+    run_tasks(g, work, false)
 }
 
 /// [`run`]'s work list, taken to the end or to the first pair that differs.
 ///
 /// Every level of a nested comparison stands on this frame (calls compared
 /// by their arguments), so what only the trace needs is boxed in
-/// [`RunTrace`] and its work is out of line.
+/// [`RunTrace`] and its work is out of line. `undone`: see [`run_undone`].
 #[inline]
-pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
+pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>, undone: bool) -> Result<bool> {
+    let mut last: Vec<LastPair> = Vec::new();
     // Only with the proof counters on: pairs of proofs whose tasks aren't
     // done (`close_proof_pairs`).
     let mut proof_pairs: Vec<(usize, usize)> = Vec::new();
@@ -71,6 +83,20 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
         // the rest are out of line, so that this frame stays small.
         let same = match task {
             Task::Values(level, a, b) => {
+                match last_pair(g, level, (&a, &b), &work, undone)? {
+                    Last::Fails => {
+                        if let Some(t) = &traced {
+                            t.known_different();
+                        }
+                        // The pairs of calls open here aren't recorded as
+                        // different: this one may have failed late, and
+                        // beside others it need not.
+                        record_last(g, &last)?;
+                        return Ok(false);
+                    }
+                    Last::Watched(pair) => last.push(pair),
+                    Last::Not => {}
+                }
                 match open_calls(g, level, (&a, &b), &mut work)? {
                     Opened::Compare => {}
                     Opened::Different => {
@@ -78,6 +104,7 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
                             t.known_different();
                         }
                         record_different(g, &work);
+                        record_last(g, &last)?;
                         return Ok(false);
                     }
                     Opened::Equal => {
@@ -118,6 +145,7 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
         }
         if !same {
             record_different(g, &work);
+            record_last(g, &last)?;
             return Ok(false);
         }
     }
@@ -490,3 +518,32 @@ pub(super) enum Task {
 // requires). They fail when that run ends if nothing has been solved,
 // and are compared afresh if something has, exactly as if the pair had
 // been compared again; the pairs open around them are recorded in turn.
+
+// The last pair of a run (SW-8596). A pair that solves something before it
+// fails is in none of the records above, since comparing it again would leave
+// those solutions behind. Where two calls' arguments are compared
+// ([`same_arguments`]) nobody sees them: the caller takes them back. So the
+// arguments of two stuck handlers failed, were taken back, and were compared
+// again from the same state in the calls' unfoldings, at every level: the
+// proof of a wrong rule about a handler of three tests took 582 million steps
+// to be refused, one comparison of 2.3 million being made fourteen times in
+// each of the larger ones.
+//
+// A pair met when nothing else is left on the list (but [`Task::Open`] and
+// [`Task::Fill`], which do nothing unless all above them succeeds) is
+// compared as if it were a run of its own: no other part can solve what one
+// of its parts waits for. So if the run fails, a run of that pair alone
+// fails, from the state the pair was met in. That is recorded, whichever way
+// it failed, late or at once, and whatever it solved. It is used where the
+// pair is again the last of its run and the run's caller undoes it
+// ([`run_undone`]): the run fails, as it would have.
+//
+// The same state is the same solutions, constraints put aside and rules
+// (`LastKey`), and one thing more. A call keeps its unfolding, and one
+// kept since before the latest solution may be stuck where one made now
+// computes (`MetaStore::meta_epoch`). So a pair is recorded, and a record
+// used, only while nothing has been solved since solutions were last taken
+// back (`MetaStore::epoch_adds_nothing`): then every unfolding kept is what
+// computing it now would give. That is so after every undo, which is where
+// the pairs met again are. What an undo doesn't take back, a constraint put
+// aside or a fallback given, keeps a pair out of the record.
