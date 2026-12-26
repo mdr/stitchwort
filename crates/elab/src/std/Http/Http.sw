@@ -478,18 +478,20 @@ def Http.Header.token68Char (char: Char): Bool := char.isAsciiAlphanumeric ∨ c
 --| case and have more than one space after it (RFC 9110 §11.1, §11.4).
 --| `None` with no such header or with two, for another scheme, and for a
 --| token with a character none has ([`Http.Header.token68Char`]), a space
---| among them.
+--| among them. It is a [`Std.Secret`], so printing it shows `***`.
 --|
---| It says what the caller sent, not that it is good: look the token up.
+--| It says what the caller sent, not that it is good: look the token up, by
+--| a hash of `token.reveal`, or compare it with the one there is
+--| ([`Std.Secret.same`]).
 --| [`Http.Request.notSignedIn`] is the refusal when it isn't there or isn't
 --| good.
-def Http.Request.bearer (request: Http.Request): Option Text :=
+def Http.Request.bearer (request: Http.Request): Option Std.Secret :=
   let [credentials] := request.headers.getAll "authorization" else None
   let (scheme, rest) <- credentials.splitOnce " "
   let token := rest.toList.dropWhile (== ' ')
   let padding := token.dropWhile Http.Header.token68Char
   if scheme.toAsciiLower == "bearer" ∧ padding.length < token.length ∧ padding.all (== '=') then
-    Some (Text.fromList token)
+    Some (Std.Secret.of (Text.fromList token))
   else None
 
 --| The refusal of a request that needs a caller who is known: 401, the code
@@ -967,13 +969,15 @@ test "Http: a masked header is still read and compared by its value" :=
 test "Http.Request.bearer: one token, after the scheme in any case, and nothing else" :=
   let signed := (value: Text) =>
     { Http.Test.get "/" | headers = { entries = (Http.Header.parse "Authorization" value).toList } }
-  ["Bearer mF_9.B5f-4.1JqM", "bearer abc", "BEARER   a+b/c~==", "Bearer a"].map (value => (signed value).bearer)
+  ["Bearer mF_9.B5f-4.1JqM", "bearer abc", "BEARER   a+b/c~==", "Bearer a"].map (value =>
+    (signed value).bearer.map .reveal)
     == [Some "mF_9.B5f-4.1JqM", Some "abc", Some "a+b/c~==", Some "a"]
     ∧ ["", "Bearer", "Bearer ", "Bearer ==", "Bearer a=b", "Bearer a b", "Bearer a, Bearer b", "Bearer \ta", "Bearer é",
       "Bearera", "Basic YTpi", "abc"].all
-      (value => (signed value).bearer == None)
-    ∧ ((signed "Bearer a").withHeader "authorization" "Bearer a").bearer == None
-    ∧ (Http.Test.get "/").bearer == None
+      (value => (signed value).bearer.isNone)
+    ∧ ((signed "Bearer a").withHeader "authorization" "Bearer a").bearer.isNone
+    ∧ (Http.Test.get "/").bearer.isNone
+    ∧ "${(signed "Bearer abc").bearer}" == "Some ***"
 
 test "Http.Request.notSignedIn: a 401 that asks for a token, and says when the one sent is no good" :=
   let refused := (request: Http.Request) =>

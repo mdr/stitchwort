@@ -103,7 +103,8 @@ def Tracker.fake: Http.Routes e := [
 -- begin tests
 --| Answers 401 unless the request carries the token `new`.
 def Tracker.guarded (request: Request): Response :=
-  if request.bearer == Some "new" then Tracker.fake.answer request else Http.Response.empty Status.unauthorized
+  if request.bearer.any (.same (Secret.of "new")) then Tracker.fake.answer request
+  else Http.Response.empty Status.unauthorized
 
 test "a repo, as our type" :=
   (Client.answeredBy Tracker.fake.answer (() => repo "wort")).map (.owner.login) |> .toOption == Some "ada"
