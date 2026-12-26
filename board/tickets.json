@@ -1,5 +1,5 @@
 {
-  "next": 8540,
+  "next": 8544,
   "tickets": [
     {
       "id": 47,
@@ -82741,9 +82741,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.\n\nModel result: Opus, worked, 36 min (est. 90). Built provisionally on D4226's recommendation (open). In batch 66. Compared with PostgreSQL: 2 x 2,954 generated writes, no difference; docs/reviews/SW-8279/.",
+      "body": "docs/proposals/database-constraints.md, way B, for checks only (D4226 to Matt). Exclusion constraints stay as they are: accepted by name, with the rule kept in a transaction and proved.\n\nD4226 on the decisions page, 24 Dec.\n\nModel result: Opus, worked, 36 min (est. 90). Built provisionally on D4226's recommendation (open). In batch 66. Compared with PostgreSQL: 2 x 2,954 generated writes, no difference; docs/reviews/SW-8279/.\n\nCorrection (26 Dec): of the nearly 6,000 generated writes said to agree with PostgreSQL, the generated adds (table.add) were never sent: all were refused on the model first. Inserts, updates and deletes were compared. Adds are compared since SW-8440.",
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
         "b4770e0e7a",
         "4fc3b9ebbe",
@@ -85547,7 +85547,7 @@
     {
       "id": 8440,
       "title": "A row rule that reads the number the database makes is refused early when it fails for both the least and the greatest number: judge it only once the number is known",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85555,7 +85555,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.",
+      "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.\n\nDone on lane/SW-8440 (b68da32859), in batch-71: .withCheck name rule (readsNumber := True) is judged once the database has made the number. Orchestrator's provisional call (database): the word is kept; judging every rule after the insert would use up numbers for ordinary bad rows and turn 422s into 500s. Found and mended there: the PostgreSQL comparison of generated adds had sent none since 24 Dec (SW-8009): Notes.table didn't declare its made column, so each was refused as NotMade first. Compared now: 0 differences on seeds 1 and 2. Model result: Opus, worked, 17 min for three tickets (est. 50).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -86141,7 +86141,7 @@
     {
       "id": 8472,
       "title": "Trial 7's Rule.sw no longer checks: its proof matches on Sql.Made.refusal, which has a case more since SW-8279",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86149,7 +86149,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.",
+      "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.\n\nDone on lane/SW-8440 (972f6fc328), in batch-71: contactsKeep replaces four proofs, 7 lines for 42; the app checks. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -86767,7 +86767,7 @@
     {
       "id": 8508,
       "title": "Json.Key.via: a key type that wraps another key keeps its shape (now described as any text)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86775,7 +86775,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8498.",
+      "body": "From SW-8498.\n\nDone on lane/SW-8440 (5a7135fda1), in batch-71: Json.Key.via, with the law Json.faithfulKeyVia. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -87120,15 +87120,15 @@
     {
       "id": 8529,
       "title": "After a cancelled check of the AoC project, the next check in the same session makes its definitions in another order than a fresh one (Int.neg.time)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "impact:medium"
+        "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.",
+      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.\n\nFixed on lane/SW-8529 (39bf18199b, Overmind), in batch-71. After a cancelled check the next in the same session could refuse a correct program with E-NO-TIME: why f.time couldn't be made was kept for the core's functions, and that reason could be that the check was cancelled. A rewind now empties them. Waits for the two AoC rewind tests, queued on Overmind.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87168,7 +87168,7 @@
     {
       "id": 8532,
       "title": "The cache tests' fresh index is itself a replay between workers: assert_index_unchanged should make it with --jobs 1",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87289,6 +87289,70 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8540,
+      "title": "The PostgreSQL comparison should fail when a kind of write or query it generates is never sent or never saved: adds were compared with nothing from 24 to 26 Dec and it stayed green",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8440. docs/reviews/postgres-conformance/agreement.sw: count, for each kind of generated operation, how many were sent, saved, and refused by each reason, print it, and fail when a kind has none sent or none saved. Look for other kinds in the same state.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8541,
+      "title": "The hint for a map key with no Json.Key suggests Json.Key.of, which loses the shape: suggest Json.Key.via",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8508. crates/elab/src/marks.rs, KeyForm make; changes the json-mark-map-key snapshot.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8542,
+      "title": "time_skips may keep a passing reason (out of steps) from one declaration and give it to a later one in the same check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8529 (Overmind), read, not tried. crates/elab/src/time.rs lines 332 and 428: whether a cancelled or resource error should be kept at all. Reproduce first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8543,
+      "title": "The rewind tests say whether each side was accepted and its first error, not only the first line that differs; and the examples sweep always takes time-bound-costs, time-bykey-lambda and method-cost",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8529 (Overmind): the refusal hid behind a number for a night, and the sweep had not found it in 2,757 of 3,512 examples.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
