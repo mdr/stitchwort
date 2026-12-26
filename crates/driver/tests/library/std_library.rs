@@ -1071,6 +1071,348 @@ fn a_core_reading_loaded_before_what_it_needs_is_named() {
 
 // --------------------------------------------------------------------- D58
 
+/// Every decision procedure that the library declares outside the core, the
+/// file that declares it, and a program that states a proposition it decides.
+/// One goes on this list only if no program can state the proposition without
+/// loading the file (`every_decision_procedure_is_loaded_with_the_propositions_it_decides`).
+const DECISION_PROCEDURES: &[(&str, &str, &str)] = &[
+    (
+        "Std.Nat.decPowSuccNotZero",
+        "Nat/Arith.sw",
+        "import Std (Nat)\ndef p (b e: Nat): Prop := Nat.pow (Succ b) e ≠ 0\n",
+    ),
+    (
+        "Std.List.decMem",
+        "List/Toolkit.sw",
+        "def p (x: Nat) (xs: List Nat): Prop := x ∈ xs\n",
+    ),
+    (
+        "Std.List.decSubset",
+        "List/Toolkit.sw",
+        "def p (xs ys: List Nat): Prop := xs ⊆ ys\n",
+    ),
+    (
+        "Std.List.decDistinct",
+        "List/Toolkit.sw",
+        "import Std (List)\ndef p (xs: List Nat): Prop := List.Distinct xs\n",
+    ),
+    (
+        "Std.List.decLeHead",
+        "List/Sort.sw",
+        "import Std (List)\ndef p (xs: List Nat): Prop := List.LeHead (a b => a <= b) 0 xs\n",
+    ),
+    (
+        "Std.List.decSorted",
+        "List/Sort.sw",
+        "import Std (List)\ndef p (xs: List Nat): Prop := List.Sorted (a b => a <= b) xs\n",
+    ),
+    (
+        "Std.NonEmptyList.decEq",
+        "NonEmptyList/Basics.sw",
+        "import Std (NonEmptyList)\ndef p (xs ys: NonEmptyList Nat): Prop := xs = ys\n",
+    ),
+    (
+        "Std.NonEmptyList.decMem",
+        "NonEmptyList/NonEmptyList.sw",
+        "import Std (NonEmptyList)\ndef p (x: Nat) (xs: NonEmptyList Nat): Prop := x ∈ xs\n",
+    ),
+    (
+        "Std.Float.decEq",
+        "Float/Float.sw",
+        "import Std (Float)\ndef p (x y: Float): Prop := x = y\n",
+    ),
+    (
+        "Std.Float.decLessEq",
+        "Float/Float.sw",
+        "import Std (Float)\ndef p (x y: Float): Prop := x <= y\n",
+    ),
+    (
+        "Std.Float.decLessThan",
+        "Float/Float.sw",
+        "import Std (Float)\ndef p (x y: Float): Prop := x < y\n",
+    ),
+    (
+        "Std.Map.decEq",
+        "Map/Map.sw",
+        "import Std (Map)\ndef p (m n: Map Nat Nat): Prop := m = n\n",
+    ),
+    (
+        "Std.Set.decEq",
+        "Set/Set.sw",
+        "import Std (Set)\ndef p (a b: Set Nat): Prop := a = b\n",
+    ),
+    (
+        "Std.Set.decSubset",
+        "Set/Spec.sw",
+        "import Std (Set)\ndef p (a b: Set Nat): Prop := a ⊆ b\n",
+    ),
+    (
+        "Std.BiMap.decEq",
+        "BiMap/BiMap.sw",
+        "import Std (BiMap)\ndef p (a b: BiMap Nat Nat): Prop := a = b\n",
+    ),
+    (
+        "Std.Bag.decEq",
+        "Bag/Bag.sw",
+        "import Std (Bag)\ndef p (a b: Bag Nat): Prop := a = b\n",
+    ),
+    (
+        "Std.Sql.Shape.decWhole",
+        "Sql/Sql.sw",
+        "import Std (Sql)\ndef p (again: Nat → Nat): Prop := Sql.Shape.Whole Nat again\n",
+    ),
+    (
+        "Std.Http.RecordPath.decWhole",
+        "Http/RecordPath.sw",
+        "import Std (Http)\ndef p (again: Nat → Nat): Prop := Http.RecordPath.Whole Nat again\n",
+    ),
+    (
+        "Std.Sql.Table.decAlikeBefore",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+    ),
+    (
+        "Std.Sql.Table.decAlikeBeforeTwo",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+    ),
+    (
+        "Std.Sql.Table.decAlikeLast",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+    ),
+    (
+        "Std.Sql.Table.decAlikeNone",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
+    ),
+    (
+        "Std.Sql.Table.decAlikeEach",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
+    ),
+    (
+        "Std.Sql.Table.decKeyAlikeFirst",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
+    ),
+    (
+        "Std.Sql.Table.decKeyAlikeLater",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
+    ),
+    (
+        "Std.Sql.Table.decAmongAll",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
+    ),
+    (
+        "Std.Sql.Table.decAmongKept",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
+    ),
+    (
+        "Std.Sql.Table.decFindsOne",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (state: Nat) (rows: List Nat): Prop := Sql.Table.FindsOne Nat Nat table state rows\n",
+    ),
+    (
+        "Std.Sql.Table.decSameByFact",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+    ),
+    (
+        "Std.Sql.Table.decSameKept",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+    ),
+    (
+        "Std.Sql.Table.decSameRows",
+        "Sql/FindsOne.sw",
+        "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+    ),
+    (
+        "Std.Sql.Table.decSame",
+        "Sql/Enforced.sw",
+        "import Std (Sql)\ndef p (x y: Nat): Prop := Sql.Table.Same Nat x y\n",
+    ),
+    (
+        "Std.Sql.Table.refersFirst",
+        "Sql/Enforced.sw",
+        "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
+    ),
+    (
+        "Std.Sql.Table.refersSecond",
+        "Sql/Enforced.sw",
+        "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
+    ),
+    (
+        "Std.Sql.Table.decNumbers",
+        "Sql/AddsLaws.sw",
+        "import Std (Sql)\ndef p (c: Sql.Column Nat Nat) (read: Nat → Nat → Nat) (put: Nat → List Nat → List Nat → Nat): Prop := Sql.Table.Numbers Nat Nat None c read put put (s => s)\n",
+    ),
+    (
+        "Std.Sql.decNarrows",
+        "Sql/Laws.sw",
+        "import Std (Sql)\ndef p (xs ys: List Nat): Prop := Sql.Narrows Nat xs ys\n",
+    ),
+    (
+        "Std.Float.decEqFrom",
+        "Float/Float.sw",
+        "import Std (Float)\ndef p (x y: Float): Prop := x = y\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsAll",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsThat",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsGiven",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsThatGiven",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsAny",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Query.decNarrowsNone",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (query: Sql.Query Nat Nat): Prop := Sql.Query.Narrows Nat Nat table query\n",
+    ),
+    (
+        "Std.Sql.Ordered.decNarrowsOrdered",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Narrows Nat Nat Nat table ordered\n",
+    ),
+    (
+        "Std.Sql.Ordered.decNarrowsThenBy",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Narrows Nat Nat Nat table ordered\n",
+    ),
+    (
+        "Std.Sql.Ordered.decNarrowsSelect",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Narrows Nat Nat Nat table ordered\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartNat",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (ranked: Sql.Ranked Nat): Prop := Sql.Ranked.Apart Nat ranked\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartInt",
+        "Sql/PagingKeys.sw",
+        "import Std (Sql)\ndef p (ranked: Sql.Ranked Int): Prop := Sql.Ranked.Apart Int ranked\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartSafeNat",
+        "Sql/PagingKeys.sw",
+        "import Std (SafeNat, Sql)\ndef p (ranked: Sql.Ranked SafeNat): Prop := Sql.Ranked.Apart SafeNat ranked\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartSafeInt",
+        "Sql/PagingKeys.sw",
+        "import Std (SafeInt, Sql)\ndef p (ranked: Sql.Ranked SafeInt): Prop := Sql.Ranked.Apart SafeInt ranked\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartInstant",
+        "Sql/PagingKeys.sw",
+        "import Std (Instant, Sql)\ndef p (ranked: Sql.Ranked Instant): Prop := Sql.Ranked.Apart Instant ranked\n",
+    ),
+    (
+        "Std.Sql.Ranked.decApartDate",
+        "Sql/PagingKeys.sw",
+        "import Std (Date, Sql)\ndef p (ranked: Sql.Ranked Date): Prop := Sql.Ranked.Apart Date ranked\n",
+    ),
+    (
+        "Std.Sql.Order.decTellsAscending",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (order: Sql.Order Nat) (of: FieldOf Nat Nat): Prop := Sql.Order.Tells Nat Nat order of\n",
+    ),
+    (
+        "Std.Sql.Order.decTellsDescending",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (order: Sql.Order Nat) (of: FieldOf Nat Nat): Prop := Sql.Order.Tells Nat Nat order of\n",
+    ),
+    (
+        "Std.Sql.Order.decTellsTextAscending",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (order: Sql.Order Nat) (of: FieldOf Nat Text): Prop := Sql.Order.Tells Nat Text order of\n",
+    ),
+    (
+        "Std.Sql.Order.decTellsTextDescending",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (order: Sql.Order Nat) (of: FieldOf Nat Text): Prop := Sql.Order.Tells Nat Text order of\n",
+    ),
+    (
+        "Std.Sql.Ordered.decTellsOrdered",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat) (of: FieldOf Nat Nat): Prop := Sql.Ordered.Tells Nat Nat Nat Nat ordered of\n",
+    ),
+    (
+        "Std.Sql.Ordered.decTellsEarlier",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat) (of: FieldOf Nat Nat): Prop := Sql.Ordered.Tells Nat Nat Nat Nat ordered of\n",
+    ),
+    (
+        "Std.Sql.Ordered.decTellsLast",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat) (of: FieldOf Nat Nat): Prop := Sql.Ordered.Tells Nat Nat Nat Nat ordered of\n",
+    ),
+    (
+        "Std.Sql.Ordered.decTellsSelect",
+        "Sql/PagingKeys.sw",
+        "import Std (FieldOf, Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat) (of: FieldOf Nat Nat): Prop := Sql.Ordered.Tells Nat Nat Nat Nat ordered of\n",
+    ),
+    (
+        "Std.Sql.Order.decResumesAscending",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (order: Sql.Order Nat): Prop := Sql.Order.Resumes Nat order\n",
+    ),
+    (
+        "Std.Sql.Order.decResumesDescending",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (order: Sql.Order Nat): Prop := Sql.Order.Resumes Nat order\n",
+    ),
+    (
+        "Std.Sql.Order.decResumesTextAscending",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (order: Sql.Order Nat): Prop := Sql.Order.Resumes Nat order\n",
+    ),
+    (
+        "Std.Sql.Order.decResumesTextDescending",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (order: Sql.Order Nat): Prop := Sql.Order.Resumes Nat order\n",
+    ),
+    (
+        "Std.Sql.Ordered.decResumesOrdered",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Resumes Nat Nat Nat ordered\n",
+    ),
+    (
+        "Std.Sql.Ordered.decResumesThenBy",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Resumes Nat Nat Nat ordered\n",
+    ),
+    (
+        "Std.Sql.Ordered.decResumesSelect",
+        "Sql/PagingLaws.sw",
+        "import Std (Sql)\ndef p (ordered: Sql.Ordered Nat Nat Nat): Prop := Sql.Ordered.Resumes Nat Nat Nat ordered\n",
+    ),
+];
+
 #[test]
 fn no_library_file_declares_a_decision_procedure() {
     with_stack(STACK, || {
@@ -1104,7 +1446,8 @@ fn no_library_file_declares_a_decision_procedure() {
         // (SW-8451), each deciding a proposition about its own file's type. So
         // do the `Sql.Table` ones and `Sql.decNarrows`, for the facts a table's
         // declaration is to give (Enforced.sw, AddsLaws.sw, Laws.sw) or a
-        // read finds (FindsOne.sw).
+        // read finds (FindsOne.sw), and those of PagingKeys.sw and PagingLaws.sw,
+        // for what the theorems about pages ask of a query and its order.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         // Sorted: they come in the order their files load, which moves
@@ -1120,47 +1463,10 @@ fn no_library_file_declares_a_decision_procedure() {
             })
             .collect();
         procedures.sort();
+        let mut allowed: Vec<&str> = DECISION_PROCEDURES.iter().map(|p| p.0).collect();
+        allowed.sort_unstable();
         assert_eq!(
-            procedures,
-            [
-                "Std.Bag.decEq",
-                "Std.BiMap.decEq",
-                "Std.Float.decEq",
-                "Std.Float.decEqFrom",
-                "Std.Float.decLessEq",
-                "Std.Float.decLessThan",
-                "Std.Http.RecordPath.decWhole",
-                "Std.List.decDistinct",
-                "Std.List.decLeHead",
-                "Std.List.decMem",
-                "Std.List.decSorted",
-                "Std.List.decSubset",
-                "Std.Map.decEq",
-                "Std.Nat.decPowSuccNotZero",
-                "Std.NonEmptyList.decEq",
-                "Std.NonEmptyList.decMem",
-                "Std.Set.decEq",
-                "Std.Set.decSubset",
-                "Std.Sql.Shape.decWhole",
-                "Std.Sql.Table.decAlikeBefore",
-                "Std.Sql.Table.decAlikeBeforeTwo",
-                "Std.Sql.Table.decAlikeEach",
-                "Std.Sql.Table.decAlikeLast",
-                "Std.Sql.Table.decAlikeNone",
-                "Std.Sql.Table.decAmongAll",
-                "Std.Sql.Table.decAmongKept",
-                "Std.Sql.Table.decFindsOne",
-                "Std.Sql.Table.decKeyAlikeFirst",
-                "Std.Sql.Table.decKeyAlikeLater",
-                "Std.Sql.Table.decNumbers",
-                "Std.Sql.Table.decSame",
-                "Std.Sql.Table.decSameByFact",
-                "Std.Sql.Table.decSameKept",
-                "Std.Sql.Table.decSameRows",
-                "Std.Sql.Table.refersFirst",
-                "Std.Sql.Table.refersSecond",
-                "Std.Sql.decNarrows"
-            ],
+            procedures, allowed,
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"
         );
@@ -1177,207 +1483,93 @@ fn no_library_file_declares_a_decision_procedure() {
     });
 }
 
-/// Every decision procedure that `instances_beside` exempts, with a program
-/// that states the proposition it decides and the file that declares it
-/// (SW-6158). A program that can state the proposition must load the file,
-/// or `byDecision` on it would work only where something else loaded the
-/// file (T2: what a program proves mustn't depend on what else loaded).
-/// Keep in step with the list in `no_library_file_declares_a_decision_procedure`.
+/// The library files each program has in reach, in one session: a program
+/// with a session of its own loads exactly those (`Elaborator::load_reach`),
+/// and `auto` tries only their instances whatever else is loaded. So the
+/// library is loaded once for them all, from the test cache where that has
+/// it: only the programs are what is tested (SW-8577). Each program's
+/// definition is called `p`.
+fn std_reached_by(programs: &[&str]) -> Vec<BTreeSet<String>> {
+    with_session(STACK, Session::for_stack, |session| {
+        session.use_test_std_cache();
+        programs
+            .iter()
+            .enumerate()
+            .map(|(i, program)| {
+                let program = program.replacen("def p ", &format!("def p{i} "), 1);
+                session
+                    .load("t.sw", &program)
+                    .unwrap_or_else(|e| panic!("{program}{}", messages(&e)));
+                session.elab.library_files_in_reach()
+            })
+            .collect()
+    })
+}
+
+/// A program that can state the proposition a decision procedure decides
+/// must load the file that declares the procedure, or `byDecision` on it
+/// would work only where something else loaded the file (T2: what a program
+/// proves mustn't depend on what else loaded; SW-6158).
 #[test]
 fn every_decision_procedure_is_loaded_with_the_propositions_it_decides() {
-    let cases: &[(&str, &str, &str)] = &[
-        (
-            "Std.Nat.decPowSuccNotZero",
-            "Nat/Arith.sw",
-            "import Std (Nat)\ndef p (b e: Nat): Prop := Nat.pow (Succ b) e ≠ 0\n",
-        ),
-        (
-            "Std.List.decMem",
-            "List/Toolkit.sw",
-            "def p (x: Nat) (xs: List Nat): Prop := x ∈ xs\n",
-        ),
-        (
-            "Std.List.decSubset",
-            "List/Toolkit.sw",
-            "def p (xs ys: List Nat): Prop := xs ⊆ ys\n",
-        ),
-        (
-            "Std.List.decDistinct",
-            "List/Toolkit.sw",
-            "import Std (List)\ndef p (xs: List Nat): Prop := List.Distinct xs\n",
-        ),
-        (
-            "Std.List.decLeHead",
-            "List/Sort.sw",
-            "import Std (List)\ndef p (xs: List Nat): Prop := List.LeHead (a b => a <= b) 0 xs\n",
-        ),
-        (
-            "Std.List.decSorted",
-            "List/Sort.sw",
-            "import Std (List)\ndef p (xs: List Nat): Prop := List.Sorted (a b => a <= b) xs\n",
-        ),
-        (
-            "Std.NonEmptyList.decEq",
-            "NonEmptyList/Basics.sw",
-            "import Std (NonEmptyList)\ndef p (xs ys: NonEmptyList Nat): Prop := xs = ys\n",
-        ),
-        (
-            "Std.NonEmptyList.decMem",
-            "NonEmptyList/NonEmptyList.sw",
-            "import Std (NonEmptyList)\ndef p (x: Nat) (xs: NonEmptyList Nat): Prop := x ∈ xs\n",
-        ),
-        (
-            "Std.Float.decEq",
-            "Float/Float.sw",
-            "import Std (Float)\ndef p (x y: Float): Prop := x = y\n",
-        ),
-        (
-            "Std.Float.decLessEq",
-            "Float/Float.sw",
-            "import Std (Float)\ndef p (x y: Float): Prop := x <= y\n",
-        ),
-        (
-            "Std.Float.decLessThan",
-            "Float/Float.sw",
-            "import Std (Float)\ndef p (x y: Float): Prop := x < y\n",
-        ),
-        (
-            "Std.Map.decEq",
-            "Map/Map.sw",
-            "import Std (Map)\ndef p (m n: Map Nat Nat): Prop := m = n\n",
-        ),
-        (
-            "Std.Set.decEq",
-            "Set/Set.sw",
-            "import Std (Set)\ndef p (a b: Set Nat): Prop := a = b\n",
-        ),
-        (
-            "Std.Set.decSubset",
-            "Set/Spec.sw",
-            "import Std (Set)\ndef p (a b: Set Nat): Prop := a ⊆ b\n",
-        ),
-        (
-            "Std.BiMap.decEq",
-            "BiMap/BiMap.sw",
-            "import Std (BiMap)\ndef p (a b: BiMap Nat Nat): Prop := a = b\n",
-        ),
-        (
-            "Std.Bag.decEq",
-            "Bag/Bag.sw",
-            "import Std (Bag)\ndef p (a b: Bag Nat): Prop := a = b\n",
-        ),
-        (
-            "Std.Sql.Shape.decWhole",
-            "Sql/Sql.sw",
-            "import Std (Sql)\ndef p (again: Nat → Nat): Prop := Sql.Shape.Whole Nat again\n",
-        ),
-        (
-            "Std.Http.RecordPath.decWhole",
-            "Http/RecordPath.sw",
-            "import Std (Http)\ndef p (again: Nat → Nat): Prop := Http.RecordPath.Whole Nat again\n",
-        ),
-        (
-            "Std.Sql.Table.decAlikeBefore",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
-        ),
-        (
-            "Std.Sql.Table.decAlikeBeforeTwo",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
-        ),
-        (
-            "Std.Sql.Table.decAlikeLast",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
-        ),
-        (
-            "Std.Sql.Table.decAlikeNone",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
-        ),
-        (
-            "Std.Sql.Table.decAlikeEach",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
-        ),
-        (
-            "Std.Sql.Table.decKeyAlikeFirst",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
-        ),
-        (
-            "Std.Sql.Table.decKeyAlikeLater",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
-        ),
-        (
-            "Std.Sql.Table.decAmongAll",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
-        ),
-        (
-            "Std.Sql.Table.decAmongKept",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
-        ),
-        (
-            "Std.Sql.Table.decFindsOne",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (state: Nat) (rows: List Nat): Prop := Sql.Table.FindsOne Nat Nat table state rows\n",
-        ),
-        (
-            "Std.Sql.Table.decSameByFact",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
-        ),
-        (
-            "Std.Sql.Table.decSameKept",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
-        ),
-        (
-            "Std.Sql.Table.decSameRows",
-            "Sql/FindsOne.sw",
-            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
-        ),
-        (
-            "Std.Sql.Table.decSame",
-            "Sql/Enforced.sw",
-            "import Std (Sql)\ndef p (x y: Nat): Prop := Sql.Table.Same Nat x y\n",
-        ),
-        (
-            "Std.Sql.Table.refersFirst",
-            "Sql/Enforced.sw",
-            "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
-        ),
-        (
-            "Std.Sql.Table.refersSecond",
-            "Sql/Enforced.sw",
-            "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
-        ),
-        (
-            "Std.Sql.Table.decNumbers",
-            "Sql/AddsLaws.sw",
-            "import Std (Sql)\ndef p (c: Sql.Column Nat Nat) (read: Nat → Nat → Nat) (put: Nat → List Nat → List Nat → Nat): Prop := Sql.Table.Numbers Nat Nat None c read put put (s => s)\n",
-        ),
-        (
-            "Std.Sql.decNarrows",
-            "Sql/Laws.sw",
-            "import Std (Sql)\ndef p (xs ys: List Nat): Prop := Sql.Narrows Nat xs ys\n",
-        ),
-    ];
+    let index = standard_index();
+    let programs: Vec<&str> = DECISION_PROCEDURES.iter().map(|p| p.2).collect();
     let mut missing = Vec::new();
-    for (procedure, file, program) in cases {
-        let loaded = std_loaded_by(program);
-        if !loaded.iter().any(|f| f == file) {
+    for ((procedure, file, program), reached) in
+        DECISION_PROCEDURES.iter().zip(std_reached_by(&programs))
+    {
+        let owner = index.owner(procedure).map(|f| index.files[f].path.as_str());
+        assert_eq!(owner, Some(*file), "the file that declares `{procedure}`");
+        if !reached.contains(*file) {
             missing.push(format!(
-                "`{procedure}` ({file}) isn't loaded by `{}`: loaded {loaded:?}",
+                "`{procedure}` ({file}) isn't loaded by `{}`: loaded {reached:?}",
                 program.trim()
             ));
         }
     }
     assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// `std_reached_by` says what a session of the program's own loads, also
+/// after programs that load more.
+#[test]
+fn a_programs_reach_is_what_it_loads_alone() {
+    let programs = [
+        "import Std (Float)\ndef p (x y: Float): Prop := x <= y\n",
+        "def p (xs: List Nat): List Nat := xs.sort\n",
+        "def p (x: Nat) (xs: List Nat): Prop := x ∈ xs\n",
+        "import Std (Nat)\ndef p (b e: Nat): Prop := Nat.pow (Succ b) e ≠ 0\n",
+        "def p (n: Nat): Nat := n\n",
+    ];
+    for (program, reached) in programs.iter().zip(std_reached_by(&programs)) {
+        let alone: BTreeSet<String> = std_loaded_by(program).into_iter().collect();
+        assert_eq!(reached, alone, "{program}");
+    }
+}
+
+/// A program that reads a query's rows, or pages of them, and proves nothing
+/// about pages doesn't load the theorems about them, with their instances.
+#[test]
+fn reading_pages_loads_no_theorem_about_them() {
+    let shop = "import Std (Sql)\n\
+        @[sql]\ntype Job = { id: Nat, owner: Text }\n\
+        type Shop = { jobs: List Job }\n\
+        def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)\n\
+        def jobsOf (owner: Text): Sql.Ordered Shop Job Job :=\n  \
+        Jobs.table.all |> .whereIs .owner owner |> .ordered (Sql.ascending .id)\n";
+    let rows = format!("{shop}def p (state: Shop): List Job := (jobsOf \"a\").run state\n");
+    let page = format!(
+        "{shop}def p (state: Shop) (cursor: Text): Option (List Job) :=\n  \
+         (jobsOf \"a\").after cursor |> .map (rest => (rest.limit 10).run state)\n"
+    );
+    // A session each: both declare the shop.
+    for (program, pages) in [(&rows, false), (&page, true)] {
+        let reached = &std_reached_by(&[program])[0];
+        assert_eq!(reached.contains("Sql/Paging.sw"), pages, "{reached:?}");
+        for theorems in ["Sql/PagingLaws.sw", "Sql/PagingKeys.sw"] {
+            assert!(!reached.contains(theorems), "{theorems} in {reached:?}");
+        }
+    }
 }
 
 // ------------------------------------------------------------------ natives

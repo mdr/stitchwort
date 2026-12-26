@@ -1707,6 +1707,19 @@ impl Elaborator {
         })
     }
 
+    /// The library files in the reach of the module checked last
+    /// (`set_library_reach`), by path: what it loads in a session of its
+    /// own, whatever this one had loaded.
+    #[doc(hidden)]
+    pub fn library_files_in_reach(&self) -> BTreeSet<String> {
+        match (&self.session.library, &self.unit.module.library_reach) {
+            (Some(lib), Some(reach)) => (reach.iter())
+                .map(|&f| lib.index.files[f].path.clone())
+                .collect(),
+            _ => BTreeSet::new(),
+        }
+    }
+
     /// Notes the library files a reference needs: the file that owns the
     /// library name it resolves to, and for dot notation the file of
     /// `T.field` where the receiver's written type is the data type `T`, or
