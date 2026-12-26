@@ -1,5 +1,5 @@
 {
-  "next": 8729,
+  "next": 8731,
   "tickets": [
     {
       "id": 47,
@@ -89180,7 +89180,7 @@
     {
       "id": 8637,
       "title": "A command that runs the examples in one library file's docs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90616,7 +90616,7 @@
     {
       "id": 8716,
       "title": "Sql: a write that inserts a row or replaces the one with its key, in one statement, with its laws",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90624,7 +90624,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 1. The one write a sync needs; typed-database.md expected it. The trial used delete then insert, refused once another table refers to the row, and most of its proof's 115 lines are about it. Provisional yes, the orchestrator's (Matt, 24 Dec: provisional database decisions).",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 1. The one write a sync needs; typed-database.md expected it. The trial used delete then insert, refused once another table refers to the row, and most of its proof's 115 lines are about it. Provisional yes, the orchestrator's (Matt, 24 Dec: provisional database decisions).\n\nDone (23d8b94235), its statements read one by one by the orchestrator, in batch 83. table.insertOrChange row: one insert … on conflict (key) do update. Laws: what it leaves, keeps every rule, when it is saved, twice is once (one row, and a list), references still found; Sql.Write.thenSaves for two joined writes (finding 7). 6,174 comparisons with PostgreSQL 18.6 in each of two locales, no new difference; 300 race rounds, none unexplained. Trial 12's proof 115 lines to 31. The name is the orchestrator's provisional call (the other: upsert). Model result: Opus, worked, 41 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90744,7 +90744,7 @@
     {
       "id": 8724,
       "title": "Small findings of trial 12: a codec by hand in chapters 12 to 16; a length for a SafeNat field; search upsert with several words, and --in Std.Sql finding nothing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90817,6 +90817,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8723's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8729,
+      "title": "insertOrChange writes a row that hasn't changed again at every sync: skip it with where … is distinct from …?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8716's lane. The statement gets about twice as long. Weigh against leaving it out of the list in the program.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8730,
+      "title": "A loop of writes where some items are refused has no ready law that twice is once; and .step in a loop, in a program whose row lacks Throw, says 'this is a function, but the expected type is Always …'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
