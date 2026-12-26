@@ -171,8 +171,10 @@ test "pages that name the next in a header" :=
   read.map (.map (.body)) |> .toOption == Some ["a", "b"]
 
 test "an old token is renewed and the call made again" :=
+  let old: Http.Token := { secret = Secret.of "old" }
   let signed := () =>
-    Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Client.signedInBy tracker (() => Ok { secret = Secret.of "new" }) (first := Some old) (() => repo "wort"))
   (Client.answeredBy Tracker.guarded signed).map (.stars.toNat) |> .toOption == Some 3
 
 test "every call has the version, and the one that opens an issue its key" :=

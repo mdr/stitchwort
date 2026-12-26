@@ -26,7 +26,7 @@ import Http.Unfinished (Broken, TooMany)
 --|
 --| What a call can come to is a sum, [`Http.Problem`], so a `match` says
 --| what is done with each. Nothing is tried twice, except a call refused
---| for an old token ([`Http.Client.signedIn`]), and one refused for a rate
+--| for an old token ([`Http.Client.signedInBy`]), and one refused for a rate
 --| limit where the program asks for that ([`Http.Client.waiting`]).
 --|
 --| `Http.Client` is an ability with one operation, so a function that calls
@@ -325,7 +325,8 @@ instance Http.Misread.instShow: Show Http.Misread := Show.fromText Http.Misread.
 --|   mistake on this side, in the program, its settings or what its own
 --|   caller gave it. It wasn't sent, and asking again gives the same.
 --| - `NotSent`: the network didn't reach the other side: it is down, or the
---|   way to it is. Nothing has happened there.
+--|   way to it is, or the one that gives the tokens
+--|   ([`Http.Client.signedInBy`]). Nothing has happened there.
 --| - `NoAnswer`: it was sent, and no whole answer came. The other side may
 --|   have acted on it.
 --| - `Refused`: an answer that isn't a 2xx, whole, so that its body can be
@@ -716,37 +717,105 @@ def Http.Client.sendSigned (call: Http.Call) (token: Std.Secret) (header: Text :
 --| Either prints as `***`. For a user and a password, or an API that takes
 --| its key as the user of HTTP Basic, [`Http.Client.signedInBasic`].
 --|
---| When the other side answers 401, `renew` is asked for a new token, and
---| the call is sent once more with it. That token is then used for the calls
---| after it. With no new token (`None`, which is what `renew` says unless it
---| is given) the 401 is the answer. `renew` runs outside, so a call that it
---| makes doesn't carry the old token. The second sending has the call's
---| time limit again.
+--| The token is the same for as long as `prog` runs, and a 401 is the call's
+--| answer. For one that has to be fetched, or that runs out,
+--| [`Http.Client.signedInBy`].
 --|
 --| Nothing here refuses to send a token over `http`, which anybody on the
 --| way can read: give it an `https` origin.
-def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret)
-    (renew: () → {Http.Client | e} Option Std.Secret := () => None) (header: Text := "authorization")
+def Http.Client.signedIn (to: Http.Origin) (token: Std.Secret) (header: Text := "authorization")
     [auto named: Http.Client.nameFault header = None] (prog: () → {Http.Client | e} a):
     {Http.Client | e} a :=
-  let go: Std.Secret → {Http.Client | e} a :=
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume =>
+      resume (if call.to != to then Http.Client.send call else Http.Client.sendSigned call token (header := header))
+
+--| A token that a sign-in gave, and how long it lasts from then on, where the
+--| API says: `{ secret = Secret.of answer.accessToken, lasts = Some (Duration.ofSeconds 3600) }`.
+--| It prints with the token as `***`.
+type Http.Token = { secret: Std.Secret, lasts: Option Duration := None }
+
+--| How long the token is used before another is fetched: all the time that it
+--| lasts but the end, a tenth of it and at most 30 seconds, so that none runs
+--| out on its way. `None` for one that doesn't say how long it lasts.
+def Http.Token.usedFor (token: Http.Token): Option Duration := token.lasts.map (lasts =>
+  let all := lasts.toMicros
+  Duration.ofMicros (all - Nat.min (all / 10) (Duration.ofSeconds 30).toMicros))
+
+--| A token in use, and the time of [`Clock.elapsed`] from which another is
+--| fetched before a call is sent.
+type Http.Token.Held = { secret: Std.Secret, until: Option Duration }
+
+--| The token, held since `at`. `None` for one that no header can carry: it
+--| isn't kept, so the next call signs in again.
+def Http.Token.heldSince (token: Http.Token) (at: Duration): Option Http.Token.Held :=
+  if Http.Header.carries token.secret.reveal then
+    Some { secret = token.secret, until = token.usedFor.map (time => Duration.ofMicros (at.toMicros + time.toMicros)) }
+  else None
+
+--| What a call comes to that has no token because signing in failed: nothing
+--| happened over there, and whether asking again may help is as for the
+--| sign-in ([`Http.Problem.isOutage`]). It has the sign-in's own line, which
+--| holds no secret.
+def Http.Problem.unsigned (problem: Http.Problem): Http.Unanswered :=
+  let why := "there is no token for it: ${problem}"
+  if problem.isOutage then Http.Unanswered.NotSent why else Http.Unanswered.BadCall why
+
+--| Runs `prog` with a token on every call it makes to `to`, as
+--| [`Http.Client.signedIn`] does, and gets the token itself, by `signIn`:
+--|
+--|     def Account.token (account: Account) (): {Client} Result Token Problem :=
+--|       (Client.call Post login Login.token account.form Granted).map (granted =>
+--|         { secret = Secret.of granted.accessToken, lasts = Some (Duration.ofSeconds granted.expiresIn.toNat) })
+--|
+--|     Client.signedInBy api account.token (() => …)
+--|
+--| It signs in at the first call and not before, and keeps the token for the
+--| calls after it. It signs in again:
+--|
+--| - before a call, when the time that the token lasts is nearly over
+--|   ([`Http.Token.usedFor`]), counted from before it was asked for;
+--| - when the other side answers 401. The call is then sent once more, with
+--|   its time limit again. A 401 to a token just fetched is the answer.
+--|
+--| So one call signs in once at most. If that fails, the call is a `NotSent`
+--| where asking again later may help, or else a `BadCall`, with the sign-in's
+--| own problem in its words ([`Http.Problem.unsigned`]).
+--|
+--| **The token is kept for as long as `prog` runs.** Put this round the whole
+--| program in `main`, `Client.signedInBy api account.token (() => Http.serveWith respond)`,
+--| and not round each request's calls, which would sign in for each request.
+--|
+--| `signIn` runs outside, so a call that it makes doesn't carry the token,
+--| and may go to the same origin. It may be a program with abilities of its
+--| own. `(first := some)` is a token to begin with, such as one saved from an
+--| earlier run, with the time it still has. `header` is as for `signedIn`.
+def Http.Client.signedInBy (to: Http.Origin) (signIn: () → {Http.Client, Clock | e} Result Http.Token Http.Problem)
+    (first: Option Http.Token := None) (header: Text := "authorization")
+    [auto named: Http.Client.nameFault header = None] (prog: () → {Http.Client, Clock | e} a):
+    {Http.Client, Clock | e} a :=
+  let go: Option Http.Token.Held → {Http.Client, Clock | e} a :=
     handle prog() with
       | return result => _ => result
       | Http.Client.send call, resume => held =>
         if call.to != to then resume (Http.Client.send call) held
         else
-          let first := Http.Client.sendSigned call held (header := header)
-          let expired := match first with
-            | Ok response => response.status == Http.Status.unauthorized
-            | Err _ => False
-          match if expired then renew() else None with
-            -- A new token that can't be sent isn't kept, so the next call asks again.
-            | Some fresh =>
-              resume
-                (Http.Client.sendSigned call fresh (header := header))
-                (if Http.Header.carries fresh.reveal then fresh else held)
-            | None => resume first held
-  go token
+          let now := Clock.elapsed ()
+          let inUse := held.filter (token => token.until.all (until => now < until))
+          let answer := inUse.map (token => Http.Client.sendSigned call token.secret (header := header))
+          let refused := match answer with
+            | Some (Ok response) => response.status == Http.Status.unauthorized
+            | _ => False
+          match if refused then None else answer with
+            | Some answer => resume answer held
+            | None =>
+              let asked := Clock.elapsed ()
+              match signIn() with
+                | Ok token =>
+                  resume (Http.Client.sendSigned call token.secret (header := header)) (token.heldSince asked)
+                | Err problem => resume (Err problem.unsigned) None
+  go (first.flatMap (.heldSince (Clock.elapsed ())))
 
 --| Why HTTP Basic can't carry this user and password (RFC 7617 §2), or
 --| `None`, in words that hold neither: a colon in the user would end it,
@@ -1285,48 +1354,95 @@ test "Http.Problem.code, refusedAs and refusedWith: our own services' code, and 
     ∧ read ours Http.Status.notFound == None
     ∧ theirs.flatMap (.refusedAs (List Text) |> .toOption) == Some ["name"]
 
---| What each call carried and where it went, under a sign-in whose first
---| token is `old` and whose API takes only `good`.
-def Http.Tests.Client.signed (good: Text) (renew: () → {Http.Client} Option Std.Secret) (prog: () → {Http.Client} a):
+--| What each call carried and where it went, under a sign-in by `signIn`
+--| that begins with the token `old`, or with none, for an API that takes only
+--| `good`.
+def Http.Tests.Client.signed (good: Text) (signIn: () → {Http.Client, Clock} Result Http.Token Http.Problem)
+    (first: Option Http.Token := Some { secret = Std.Secret.of "old" }) (prog: () → {Http.Client, Clock} a):
     (List (Text, Option Text), a) :=
   let respond := (request: Http.Request) =>
     if request.path == ["open"] ∨ request.bearer.any (.same (Std.Secret.of good)) then
       Http.okText "application/json" "7"
     else Http.Response.empty Http.Status.unauthorized
   let (calls, result) := Http.Tests.Client.watched respond (() =>
-    Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "old") (renew := renew) prog)
+    Clock.fixed (Instant.ofSeconds 0) (() => Http.Client.signedInBy Http.Tests.Client.api signIn (first := first) prog))
   (calls.map (call => ("${call.to}/${Text.join call.request.path '/'}", call.request.bearer.map .reveal)), result)
 
-test "Http.Client.signedIn: a 401 has the token renewed and the call sent once more, and later calls use the new one" :=
+--| A sign-in that calls another origin and gives this token, for this many seconds.
+def Http.Tests.Client.granted (token: Text) (seconds: Option Nat) (): {Http.Client} Result Http.Token Http.Problem :=
+  let asked := Http.Client.callWhole Post (Http.Origin.of "https://login.example.com") (Http.Path.from "open").path ()
+  asked.map (_ => { secret = Std.Secret.of token, lasts = seconds.map Duration.ofSeconds })
+
+test "Http.Client.signedInBy: with no token it signs in at the first call, and keeps the token" :=
   let twice := () => ((Http.Tests.Client.get "a").isOk, (Http.Tests.Client.get "b").isOk)
-  Http.Tests.Client.signed "new" (() => Some (Std.Secret.of "new")) twice
+  Http.Tests.Client.signed "new" (Http.Tests.Client.granted "new" None) (first := None) twice
     == (
       [
-        ("https://api.example.com/v2/items/a", Some "old"),
+        ("https://login.example.com/open", None),
         ("https://api.example.com/v2/items/a", Some "new"),
         ("https://api.example.com/v2/items/b", Some "new")
       ],
       (True, True)
     )
 
-test "Http.Client.signedIn: a renewal's own call has no token, and a token refused again is the answer" :=
-  let renew := () =>
-    let _ := Http.Client.callWhole Post (Http.Origin.of "https://login.example.com") (Http.Path.from "open").path ()
-    Some (Std.Secret.of "newer")
-  let (calls, answer) := Http.Tests.Client.signed "none" renew (() => Http.Tests.Client.get "a")
-  (calls, "${answer}")
+test "Http.Client.signedInBy: a program that makes no call doesn't sign in" :=
+  Http.Tests.Client.signed "new" (Http.Tests.Client.granted "new" None) (first := None) (() => 3) == ([], 3)
+
+test "Http.Client.signedInBy: a 401 has a token fetched and the call sent once more, and later calls use the new one" :=
+  let twice := () => ((Http.Tests.Client.get "a").isOk, (Http.Tests.Client.get "b").isOk)
+  Http.Tests.Client.signed "new" (Http.Tests.Client.granted "new" (Some 3600)) twice
     == (
       [
         ("https://api.example.com/v2/items/a", Some "old"),
         ("https://login.example.com/open", None),
-        ("https://api.example.com/v2/items/a", Some "newer")
+        ("https://api.example.com/v2/items/a", Some "new"),
+        ("https://api.example.com/v2/items/b", Some "new")
       ],
-      "Err (GET https://api.example.com/v2/items/a?key=***: refused, 401)"
+      (True, True)
     )
 
-test "Http.Client.signedIn: with no new token the 401 is the answer, after one call" :=
-  let (calls, answer) := Http.Tests.Client.signed "new" (() => None) (() => Http.Tests.Client.get "a")
-  (calls.length, answer.isErr) == (1, True)
+test "Http.Client.signedInBy: a token just fetched that is refused is the answer, after one sign-in" :=
+  let (calls, answer) :=
+    Http.Tests.Client.signed "none" (Http.Tests.Client.granted "newer" None) (() => Http.Tests.Client.get "a")
+  (calls.map (.snd), "${answer}")
+    == ([Some "old", None, Some "newer"], "Err (GET https://api.example.com/v2/items/a?key=***: refused, 401)")
+
+--| Which calls signed in, one call after each pause of so many seconds, with
+--| a token that lasts so many.
+def Http.Tests.Client.signsIn (lasts: Nat) (pauses: List Nat): List Bool :=
+  let calls :=
+    (Http.Tests.Client.signed "new" (Http.Tests.Client.granted "new" (Some lasts)) (first := None) (() =>
+      pauses.forEach (seconds =>
+        Clock.pause (Duration.ofSeconds seconds)
+        let _ := Http.Tests.Client.get "a"
+        ()))).fst
+  calls.map (.snd |> .isNone)
+
+test "Http.Client.signedInBy: a new token before the end of the old one, 30 seconds or a tenth of its time" :=
+  Http.Tests.Client.signsIn 3600 [5, 3569, 1, 1] == [True, False, False, True, False, False]
+    ∧ Http.Tests.Client.signsIn 10 [0, 8, 1] == [True, False, False, True, False]
+
+test "Http.Client.signedInBy: a token to begin with is used for the time it has left" :=
+  let saved: Http.Token := { secret = Std.Secret.of "new", lasts = Some (Duration.ofSeconds 100) }
+  let calls :=
+    (Http.Tests.Client.signed "new" (Http.Tests.Client.granted "new" None) (first := Some saved) (() =>
+      let _ := Http.Tests.Client.get "a"
+      Clock.pause (Duration.ofSeconds 90)
+      Http.Tests.Client.get "b")).fst
+  calls.map (.snd) == [Some "new", None, Some "new"]
+
+test "Http.Client.signedInBy: a sign-in that fails is what the call comes to, an outage only if the sign-in's is" :=
+  let answer := (status: Http.Status) =>
+    let signIn := () => Err (Refused (Http.Response.empty status) "POST https://login.example.com/open")
+    (Http.Tests.Client.signed "new" signIn (first := None) (() => Http.Tests.Client.get "a"))
+  let (none, down) := answer Http.Status.serviceUnavailable
+  let (_, wrong) := answer Http.Status.unauthorized
+  let isOutage := matches | Err problem if Http.Problem.isOutage problem
+  none == []
+    ∧ isOutage down
+    ∧ ¬isOutage wrong
+    ∧ "${wrong}"
+      == "Err (GET https://api.example.com/v2/items/a?key=***: can't be sent: there is no token for it: POST https://login.example.com/open: refused, 401)"
 
 test "Http.Client.signedIn: the token goes to no other origin, scheme, port or path in front" :=
   let elsewhere := () =>
@@ -1338,7 +1454,8 @@ test "Http.Client.signedIn: the token goes to no other origin, scheme, port or p
             let _ := Http.Client.callWhole Get to (Http.Path.from "open").path ()
             ()
           | None => ())
-  (Http.Tests.Client.signed "old" (() => None) elsewhere).fst.map (.snd) == [None, None, None, None]
+  (Http.Tests.Client.signed "old" (Http.Tests.Client.granted "new" None) elsewhere).fst.map (.snd)
+    == [None, None, None, None]
 
 test "Http.Client.signedIn: a token no header can carry is a failure, and nothing is sent" :=
   ["", "abc\n", "a b", "abc\r\nx-role: admin", "é"].all (token =>
@@ -1349,11 +1466,15 @@ test "Http.Client.signedIn: a token no header can carry is a failure, and nothin
         | Err (BadCall why _) => token == "" ∨ ¬why.contains token
         | _ => False))
 
-test "Http.Client.signedIn: a renewed token that can't be sent is a failure, and the next call renews again" :=
-  let twice := () =>
-    ("${Http.Tests.Client.get "a"}".contains "can't be sent", "${Http.Tests.Client.get "b"}".contains "can't be sent")
-  let (calls, answers) := Http.Tests.Client.signed "new" (() => Some (Std.Secret.of "new\n")) twice
-  (calls.map (.snd), answers) == ([Some "old", Some "old"], (True, True))
+test "Http.Client.signedInBy: a token that can't be sent is a failure without it, and the next call signs in again" :=
+  let twice := () => ("${Http.Tests.Client.get "a"}", "${Http.Tests.Client.get "b"}")
+  let (calls, (first, second)) :=
+    Http.Tests.Client.signed "new" (Http.Tests.Client.granted "n3w\n" None) (first := None) twice
+  calls.map (.snd) == [None, None]
+    ∧ [first, second].all (answer => answer.contains "can't be sent" ∧ ¬answer.contains "n3w")
+
+test "Http.Token: printed as ***" :=
+  ¬"${({ secret = Std.Secret.of "t0ken", lasts = Some (Duration.ofSeconds 5) }: Http.Token)}".contains "t0ken"
 
 test "Http.Request.withBearer: in place of the header there was, and printed as ***" :=
   let request := (Http.Test.get "/").withHeader "authorization" "Basic YTpi" |> .withHeader "x-a" "1"
@@ -1426,18 +1547,19 @@ test "Http.Client.withHeaders: a value that can't be sent is a failure, and noth
       "Err (GET https://api.example.com/v2/items/a?key=***: can't be sent: the value of the header x-version has a control character, such as a line end)"
     )
 
-test "Http.Client.signedIn: a key in a header of its own, printed as ***, renewed, and sent to no other origin" :=
+test "Http.Client.signedInBy: a key in a header of its own, printed as ***, fetched anew, and sent to no other origin" :=
   let respond := (request: Http.Request) =>
     if request.headers.get "x-acme" == Some "new" then Http.okText "application/json" "7"
     else Http.Response.empty Http.Status.unauthorized
   let (calls, answer) := Http.Tests.Client.watched respond (() =>
-    Http.Client.signedIn Http.Tests.Client.api
-      (Std.Secret.of "old")
-      (renew := () => Some (Std.Secret.of "new"))
-      (header := "X-Acme")
-      (() =>
-        let _ := Http.Client.callWhole Get (Http.Origin.of "https://other.example") (Http.Path.from "open").path ()
-        Http.Tests.Client.get "a"))
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Http.Client.signedInBy Http.Tests.Client.api
+        (() => Ok { secret = Std.Secret.of "new" })
+        (first := Some { secret = Std.Secret.of "old" })
+        (header := "X-Acme")
+        (() =>
+          let _ := Http.Client.callWhole Get (Http.Origin.of "https://other.example") (Http.Path.from "open").path ()
+          Http.Tests.Client.get "a")))
   (calls.map (.request.headers.get "x-acme"), answer.toOption) == ([None, Some "old", Some "new"], Some 7)
     ∧ calls.all (call => ¬"${call}".contains "old" ∧ ¬"${call}".contains "new")
 

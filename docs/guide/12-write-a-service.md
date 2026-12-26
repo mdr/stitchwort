@@ -804,9 +804,102 @@ def commentsTried (name: Text): {Client} Result (Json.Sifted Comment) (Unfinishe
 
 In a change that you send, a field left out and a field that is `null` often mean two things: leave the due date, or clear it. `Json.Patch Date` as the field's type has both, `LeftOut` and `Null`, beside `Value day`, and tells them apart in an answer too. An `Option` can't.
 
-A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
+A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. A token that you have to ask for, or that runs out, is [below](#signing-in-for-a-token). The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
 
 An older API may want a user name and a password, by HTTP Basic: `Client.signedInBasic tracker (Secret.of "ada") (password := password) (() => …)`. Some take their key as the user name, with no password: `Client.signedInBasic tracker key (() => …)`. Both are `Secret`s, and neither is ever printed.
+
+### Signing in for a token
+
+Many APIs give you an id and a secret, and want them changed for a token that lasts an hour or so. The usual way is OAuth 2's *client credentials* ([RFC 6749, section 4.4](https://www.rfc-editor.org/rfc/rfc6749#section-4.4)): a `POST` of a form, answered with the token and how many seconds it lasts. The example, [examples/token.sw](examples/token.sw), is a service that asks a carrier how many parcels wait at a depot:
+
+<!-- snippet: token.sw#account -->
+```stitchwort
+--| What the API's owner gave us: an id and a secret, and where they are changed for a token.
+type Account = { login: Origin, id: Secret, secret: Secret }
+
+--| The answer to a sign-in. How long the token lasts is in seconds, and may be left out.
+@[json, json.names "snake_case"]
+type Granted = { accessToken: Text, tokenType: Text, expiresIn: Option SafeNat }
+
+--| Changes the id and the secret for a token (RFC 6749, section 4.4).
+def Account.token (account: Account) (): {Client} Result Http.Token Problem :=
+  let granted <- Client.signedInBasic account.login account.id (password := account.secret) (() =>
+    Client.call Post account.login
+      (Path.from "oauth" |> .at "token" |> .form)
+      [("grant_type", "client_credentials")]
+      Granted)
+  if granted.tokenType.toAsciiLower == "bearer" then
+    Ok {
+      secret = Secret.of granted.accessToken,
+      lasts = granted.expiresIn.map (seconds => Duration.ofSeconds seconds.toNat)
+    }
+  else Err (Problem.BadCall "its token isn't a bearer token" "signing in")
+```
+
+`Client.signedInBy` takes that function in place of a token:
+
+<!-- snippet: token.sw@main -->
+```stitchwort
+def main (): {IO, Fail, Partial} () := Net.real (() =>
+  Clock.real (() =>
+    Env.real (() =>
+      let carrier := Origin.fromEnv "CARRIER_URL"
+      let account := Account.fromEnv ()
+      Client.overNet (() => Client.signedInBy carrier account.token (() => Http.serveWith (respond carrier))))))
+```
+
+It signs in at the first call, puts the token on every call to `carrier`, and keeps it. It signs in again shortly before the token's time is over, 30 seconds or a tenth of that time if that is less, and also when the carrier answers 401, whatever the clock says. That call is then sent once more. Where the API doesn't say how long a token lasts, leave out `lasts`, and only a 401 has it renewed.
+
+**Put it round the whole program**, as here round the server. The token lives as long as what is inside: put round the calls of one request, it would sign in for each request. In [chapter 16](16-somebody-elses-api.md#the-worker) it goes where the worker's `Client.signedIn` is.
+
+If signing in fails, the call isn't sent. What it comes to says why, `there is no token for it: POST http://…/oauth/token: refused, 401`, and `problem.isOutage` is true if it is of the sign-in: a login server that is down is worth another try, and a wrong secret isn't. Neither the secret nor the token is ever in the words.
+
+- **Where the id and the secret go.** The RFC has every such server take them by HTTP Basic, as above, and advises against the other way, `client_id` and `client_secret` in the form. Some APIs want that all the same: then leave out `signedInBasic` and add the two to the list. By the RFC they are written as a form writes them before they go into Basic, which matters only if yours have characters that a form escapes, such as `+`, `/` or `=`.
+- **The type of the token.** The RFC forbids using a token of a type that you don't know, so `Account.token` looks.
+- **A test on a stopped clock** sees the hour go by, with `Clock.pause`:
+
+<!-- snippet: token.sw#tests -->
+```stitchwort
+def carrier: Origin := Origin.of "http://carrier.internal/v1"
+
+def account: Account :=
+  { login = Origin.of "http://login.internal", id = Secret.of "s6BhdRkqt3", secret = Secret.of "gX1fBat3bV" }
+
+--| The carrier and its sign-in, as its manual shows them. Each request it gets is emitted, as a line.
+def Carrier.fake (request: Request): {Emit Text} Response :=
+  Emit.emit (Text.join request.path '/')
+  let ours := request.headers.get "authorization"
+  if request.path == ["oauth", "token"] then
+    -- The header is the RFC's own example.
+    if ours == Some "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
+      ∧ request.body.toText == Some "grant_type=client_credentials" then
+      Http.okText "application/json"
+          "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+    else Response.empty Status.unauthorized
+  else if ours == Some "Bearer 2YotnFZFEjr1zCsicMWpAA" then
+    Http.okText "application/json" "{\"name\":\"leith\",\"parcels\":12}"
+  else Response.empty Status.unauthorized
+
+--| Asks our service after each of these pauses, and gives the requests that the carrier got, and our answers.
+def asked (account: Account) (pauses: List Duration): (List Text, List Text) := Emit.toListIn (() =>
+  Client.answeredBy Carrier.fake (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Client.signedInBy carrier account.token (() =>
+        pauses.map (pause =>
+          Clock.pause pause
+          (Http.answer (respond carrier) (Http.Test.get "/waiting/leith")).body.toTextLossy)))))
+
+test "two requests, and one sign-in" :=
+  let atOnce := Duration.ofSeconds 0
+  asked account [atOnce, atOnce] == (["oauth/token", "depots/leith", "depots/leith"], ["12", "12"])
+
+test "an hour later the token is fetched again, before the call and not after a 401" :=
+  (asked account [Duration.ofSeconds 0, Duration.ofHours 1]).fst
+    == ["oauth/token", "depots/leith", "oauth/token", "depots/leith"]
+
+test "a wrong secret: no call to the carrier" :=
+  (asked { account | secret = Secret.of "wrong" } [Duration.ofSeconds 0]).fst == ["oauth/token"]
+```
 
 ### Headers
 
@@ -914,8 +1007,10 @@ test "pages that name the next in a header" :=
   read.map (.map (.body)) |> .toOption == Some ["a", "b"]
 
 test "an old token is renewed and the call made again" :=
+  let old: Http.Token := { secret = Secret.of "old" }
   let signed := () =>
-    Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Client.signedInBy tracker (() => Ok { secret = Secret.of "new" }) (first := Some old) (() => repo "wort"))
   (Client.answeredBy Tracker.guarded signed).map (.stars.toNat) |> .toOption == Some 3
 
 test "every call has the version, and the one that opens an issue its key" :=
@@ -1089,7 +1184,7 @@ Stop the parcel service and ask again: the answer is a 503, and the shop prints 
 What to know of a call that is sent:
 
 - **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows ([chapter 16](16-somebody-elses-api.md#why-the-route-doesnt-call) has a way round).
-- **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again, or [`Client.waiting`](#waiting-for-a-rate-limit) does after a refusal.
+- **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedInBy` gets a new token after a 401 and sends it again, or [`Client.waiting`](#waiting-for-a-rate-limit) does after a refusal.
 - **An answer can come before the whole request has gone.** A server that refuses a long body from its headers alone, with a 413 say, is heard at once: from a status of 300 or over, no more of the request is sent. After a success the rest is still sent.
 - **`NotSent` means that nothing can have arrived**, because the network didn't get there. If any of the request may have, it is `NoAnswer`.
 - **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`. A longer answer is a `Misread`.
