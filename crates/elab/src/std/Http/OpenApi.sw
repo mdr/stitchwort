@@ -44,7 +44,8 @@ import Http.OpenApi.Scheme (Bearer, ApiKey)
 --| - each path and query parameter, with the schema of its hole
 --|   (`Hole.nat` is a whole number from 0, `Hole.text` a string,
 --|   `Hole.date` and `Hole.instant` strings whose `format` is `date` and
---|   `date-time`);
+--|   `date-time`), and an array for a parameter given any number of times
+--|   (`.queryAll`);
 --| - each request body's schema, from its type's JSON shape, under
 --|   `components`: a record is an object, a union one object for each
 --|   constructor told apart by its tag, a `SafeNat` a whole number up to
@@ -56,8 +57,10 @@ import Http.OpenApi.Scheme (Bearer, ApiKey)
 --|
 --| It doesn't say what a handler answers, or which refusals a handler
 --| gives: a handler gives an [`Http.Response`], whose type has forgotten
---| what was written into it, so those are left out rather than guessed.
---| Nor does it know which operations need a token: say so with
+--| what was written into it, so those are left out rather than guessed. A
+--| route whose answer isn't JSON can say its content type
+--| ([`Http.Route.answers`]), and then has a 200 of that type. Nor does
+--| it know which operations need a token: say so with
 --| [`Http.OpenApi.securedBy`].
 --|
 --| Two types with one name and different contents (`Ask` in two
@@ -483,7 +486,9 @@ def Http.OpenApi.name (method: Http.Method) (route: Http.Route e): Text :=
 --| What is known of the routes `alike` (at least one; of one template,
 --| all listed under `method`, in the order they are tried) as one
 --| operation at the path written with `named`'s names: its parameters,
---| its body, and the library's own refusals, under the name `id`. Where
+--| its body, the content type of an answer that says it
+--| ([`Http.Route.answers`]), and the library's own refusals, under the name
+--| `id`. Where
 --| the routes differ, it
 --| says what any of them takes. `HEAD` is the `Get` routes' without a
 --| body in the answers.
@@ -521,6 +526,19 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
       ]
   let said := (description: Text) =>
     if method.name == "HEAD" then JObject [("description", JText description)] else Http.OpenApi.refusal description
+  let texts := (alike.filterMap (.contentType)).unique
+  let answered :=
+    if texts.isEmpty then []
+    else
+      let content := texts.map (text => (text, JObject [("schema", JObject [("type", JText "string")])]))
+      [
+        (
+          "200",
+          JObject
+            ([("description", JText "The answer.")]
+              ++ (if method.name == "HEAD" then [] else [("content", JObject content)]))
+        )
+      ]
   let unread :=
     if ¬bodies.isEmpty ∨ ¬queries.isEmpty then
       [("400", said "The body or the query doesn't read: the codes bad_body and bad_query.")]
@@ -529,7 +547,7 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
     ([("operationId", JText id)]
       ++ (if parameters.isEmpty then [] else [("parameters", JList parameters)])
       ++ body
-      ++ [("responses", JObject (unread ++ [("500", said "The service failed: the code internal.")]))])
+      ++ [("responses", JObject (answered ++ unread ++ [("500", said "The service failed: the code internal.")]))])
 
 --| The methods a route is listed under: its own, and `HEAD` for a `Get`
 --| route where no route of `routes` takes `HEAD` at its path.
@@ -1087,6 +1105,25 @@ def Http.Tests.OpenApi.jobs: Http.Routes e := [
   Http.Route.fixed Http.Method.Get (Http.Path.from "jobs") (() => Http.noContent),
   Http.Tests.OpenApi.taking "jobs" (SRecord "NewJob" [{ name = "bike", shape = SText }])
 ]
+
+test "OpenApi: a parameter given several times is an array, and an answer that isn't JSON says its content type" :=
+  let document := Http.OpenApi.document "Parcels" "1" [
+    Http.Route.on Http.Method.Get Http.Tests.Paths.stages (_ => Http.okText "text/csv; charset=utf-8" "a\r\n")
+      |> .answers "text/csv; charset=utf-8"
+  ]
+  let part := (method key: Text) =>
+    (Http.Tests.OpenApi.at document "/parcels" method).flatMap (.field key) |> .map (.toText)
+  let answer := (method: Text) =>
+    (Http.Tests.OpenApi.at document "/parcels" method).flatMap (.field "responses")
+      |> .flatMap (.field "200")
+      |> .map (.toText)
+  part "get" "parameters"
+    == Some
+        "[{\"name\":\"stage\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"booked\",\"delivered\"]}}},{\"name\":\"limit\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"integer\",\"minimum\":0}}]"
+    ∧ answer "get"
+      == Some
+          "{\"description\":\"The answer.\",\"content\":{\"text/csv; charset=utf-8\":{\"schema\":{\"type\":\"string\"}}}}"
+    ∧ answer "head" == Some "{\"description\":\"The answer.\"}"
 
 test "OpenApi: a document that says which operation needs a token, whole" :=
   let document :=

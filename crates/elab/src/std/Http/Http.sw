@@ -314,6 +314,24 @@ def Http.ok [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond
 --| 201, with `value` as JSON.
 def Http.created [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond Http.Status.created value
 
+--| A response with this status and `text` as its body, in UTF-8, marked with
+--| this content type: `Http.Response.ofText Status.ok "text/plain; charset=utf-8" "up"`.
+--| A content type that isn't fine for a header doesn't compile
+--| ([`Http.Header.fine`]). Say `charset=utf-8` in it, or a client may guess
+--| another. In `text/html`, text from outside must have been escaped.
+def Http.Response.ofText (status: Http.Status) (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (text: Text):
+    Http.Response :=
+  { status, headers = { entries = [Http.Header.of "content-type" contentType] }, body = text.utf8 }
+
+--| 200, with `text` as it is, not as JSON:
+--| `Http.okText "text/csv; charset=utf-8" (Csv.text rows)`
+--| ([`Http.Response.ofText`]).
+def Http.okText (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (text: Text):
+    Http.Response :=
+  Http.Response.ofText Http.Status.ok contentType text
+
 --| 204, with no body.
 def Http.noContent: Http.Response := Http.Response.empty Http.Status.noContent
 
@@ -742,6 +760,10 @@ test "Http: ok is 200, JSON, and marked so" :=
   let response := Http.ok ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask)
   (response.status.code, response.headers.get "Content-Type", Http.Tests.bodyText response)
     == (200, Some "application/json", "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
+test "Http: text that isn't JSON is sent as it is, with its content type" :=
+  let response := Http.okText "text/csv; charset=utf-8" "name\r\nZoë\r\n"
+  (response.status.code, response.headers.getAll "content-type", Http.Tests.bodyText response)
+    == (200, ["text/csv; charset=utf-8"], "name\r\nZoë\r\n")
 test "Http: withHeader adds after the others" :=
   ((Http.noContent.withHeader "cache-control" "no-store").withHeader "x-a" "1").headers.entries.map (.name)
     == ["cache-control", "x-a"]

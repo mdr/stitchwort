@@ -747,6 +747,8 @@ type Http.Route (e: Effect.Effects) = {
   shape: List Http.Segment,
   query: List Http.QueryHole,
   body: Option Described.Shape,
+  -- The content type of its 200, for a description of the service ([`Http.Route.answers`]).
+  contentType: Option Text := None,
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
@@ -775,6 +777,15 @@ def Http.Route.fixed (method: Http.Method)
     (path: Http.FixedPath) (handler: () → {Throw Http.ApiError, Fail | e} Http.Response):
     Http.Route e :=
   Http.Route.on method path.path handler
+
+--| The route, saying to a description of the service
+--| ([`Http.OpenApi.document`]) that what it answers with 200 is text of
+--| this content type:
+--| `Route.on Get Paths.export exported |> .answers "text/csv; charset=utf-8"`.
+--| For a route whose handler ends in [`Http.okText`]. It is the program's
+--| word: the answer's own header is what the handler gives it.
+def Http.Route.answers (route: Http.Route e) (contentType: Text): Http.Route e :=
+  { route | contentType = Some contentType }
 
 --| The route's address as a listing writes it: `/parcels/{id: ParcelId}`.
 def Http.Route.address (route: Http.Route e): Text := "/" ++ (route.shape.map Http.Segment.shown |> Text.join '/')
