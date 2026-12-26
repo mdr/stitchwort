@@ -908,7 +908,14 @@ type Tag = { note: Nat, word: Text }
 
 type Ledger = { notes: List Note, tags: List Tag }
 
-def Notes.table: Sql.Table Ledger Note := Sql.table .notes (key := .id) |> .withUnique .label
+--| No note's number is one more than a multiple of three. The rule holds for
+--| neither the least number nor the greatest, and only the program keeps it:
+--| the database makes such a number and it is used up.
+def Notes.table: Sql.Table Ledger Note :=
+  Sql.table .notes (key := .id)
+    |> .withMade .id
+    |> .withUnique .label
+    |> .withCheck "not_one_over" (note => note.id % 3 != 1) (readsNumber := True)
 
 def Tags.table: Sql.Table Ledger Tag := Sql.table .tags (key := .note)
 

@@ -88,6 +88,13 @@ def Sql.CheckText.Rule.code (rule: Sql.CheckText.Rule) (columns: List Sql.Schema
           | None => code
       Some (within left (within right "${left.code} ${sign} ${right.code}"))
 
+--| Whether the rule reads the column.
+def Sql.CheckText.Rule.names (rule: Sql.CheckText.Rule) (column: Text): Bool := match rule with
+  | OneOf one _ => one == column
+  | Together first rest => first.names column || rest.names column
+  | Compares one _ other => [one, other].any (matches
+    | Column name _ if name == column)
+
 --| What a program can say of a check of the table's, for its author to
 --| copy: the line that declares it under its own name with
 --| [`Sql.Table.withCheck`], or, for a check that lists words, that the
@@ -105,4 +112,6 @@ def Sql.Schema.Table.suggestion (table: Sql.Schema.Table) (name check: Text): Op
       else None
     | None =>
       let code <- rule.code table.columns
-      Some "${table.name}: |> .withCheck ${Show.quoteText name} (row => ${code})"
+      let numbered := table.columns.any (column => column.made && rule.names column.name)
+      let word := if numbered then " (readsNumber := True)" else ""
+      Some "${table.name}: |> .withCheck ${Show.quoteText name} (row => ${code})${word}"

@@ -8,51 +8,16 @@ import Book.Data (Addresses, Contacts, Members, People, Teams)
 import Book.Service (..)
 import Book.Wire (..)
 
---| After a saved write each row of the table points at rows that are there.
---| The library says this of the rows that point at the table, and not of the
---| table's own.
-theorem settlePresent ∀ (table: Sql.Table db row) (state after: db) (new: List row)
-    (done: table.settle state new = Ok after) (reference: Sql.Reference db row)
-    (listed: reference ∈ table.references):
-    new.all (reference.present after) = True :=
-  let same := table.settleIs state after new done
-  match table.uniques.find (unique => (unique.kept new).not) with
-    | None =>
-      match missing: table.references.find (reference => (new.all (reference.present (table.put state new))).not) with
-        | None =>
-          let present := List.findNoneFails _ _ missing reference listed
-          rewrite same then
-            match new.all (reference.present (table.put state new)) with
-              | True => byComputing
-
 --| Every contact is of a team there is.
 def Db.Homed (db: Db): Prop := ∀ (contact ∈ db.contacts) => ∃ (team ∈ db.teams) => team.id = contact.team
 
---| Contacts settled among the teams there are have their teams.
-theorem settledHomed ∀ (db after: Db) (new: List Contact)
-    (done: Contacts.table.settle db new = Ok after):
-    after.Homed :=
-  let present := settlePresent Contacts.table db after new done Db.contactTeam.out (Inl byComputing)
-  rewrite Contacts.table.settleIs db after new done at present then
-    rewrite Contacts.table.settleIs db after new done then
-      (contact member =>
-        let its := List.allMember _ _ present contact member
-        let (team, there, same) := (List.anyReads _ _).forward its
-        (team, there, arithmetic [same]))
-
--- What an add to the contacts is on the model.
-def numbered: Sql.Made Db Contact := { table = Contacts.table, column = Sql.column .id }
-
-theorem addHomed ∀ (db after: Db) (make: Nat → Contact)
-    (id: Nat) (done: (Contacts.table.add make).Allows db (Ok (id, after))):
-    after.Homed :=
-  let (_, saved) := done
-  match numbered.refusal (numbered.row make id) with | None => settledHomed db after _ saved
-
-theorem changeHomed ∀ (db after: Db) (row: Contact)
-    (done: (Contacts.table.change row).apply db = Ok after):
-    after.Homed :=
-  match Contacts.table.changeRefusal row with | None => settledHomed db after _ done
+--| Every write of the contacts keeps that, for the table's link to the teams is
+--| checked as each is saved.
+theorem contactsKeep: Contacts.table.Keeps Db.Homed := db new before settled =>
+  (contact member =>
+    let its := List.allMember _ _ settled.right.right.left.left contact member
+    let (team, there, same) := (List.anyReads _ _).forward its
+    (team, there, arithmetic [same]))
 
 -- The other tables' writes leave the contacts as they were, and no team goes.
 
@@ -145,7 +110,7 @@ theorem addContactAtSteps ∀ (at: Instant) (me: Person) (team: Nat) (new: NewCo
               | Ok (id, after) =>
                 rewrite ran then
                   (
-                    addHomed now after _ id (Sql.Add.onModelSaved _ way now after id ran),
+                    contactsKeep.add kept (Sql.Add.onModelSaved _ way now after id ran),
                     createdWithSteps (rowOf new team at id) new.addresses
                   )
               | Err (Taken _) => rewrite ran then .impossible
@@ -202,7 +167,7 @@ theorem editContactAtSteps ∀ (at: Instant) (me: Person) (id: Nat) (patch: Cont
                           { rowOf (patch.over old) old.team at id | made = old.made, version = old.version + 1 }
                         match ran: (Contacts.table.change row).apply now with
                           | Ok after => (
-                            changeHomed now after row ran,
+                            contactsKeep.change kept ran,
                             changedWithSteps row patch.addresses (patch.over old).addresses
                           )
                           | Err (Taken _) => .impossible
@@ -270,7 +235,7 @@ theorem importRowSteps ∀ (at: Instant) (team row: Nat) (new: NewContact):
       | Err _ => rewrite ran then .impossible
       | Ok (id, after) =>
         rewrite ran then
-          (addHomed now after _ id (Sql.Add.onModelSaved _ way now after id ran), rowSteps id new.addresses)
+          (contactsKeep.add kept (Sql.Add.onModelSaved _ way now after id ran), rowSteps id new.addresses)
 
 theorem importRowsSteps ∀ (at: Instant) (team: Nat) (faults: List RowFault) (rows: List (Nat, NewContact)):
     Sql.Steps Db.Homed (() => importRows at team faults rows) :=
