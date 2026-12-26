@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/cases-unknown-row.sw:25:34 ]
+    │
+ 25 │   rewrite Effect.passes answered cases then holds
+    │                                  ──┬──  
+    │                                    ╰──── this `cases`
+    │ 
+    │ Note: the goal has an ability row that isn't known yet here, so `cases` splits on the operations of every row it could be. State what this `cases` proves as a theorem of its own, with the row written in its statement (`service: () → {Fail} a`), prove that by `cases`, and use the theorem here
+────╯

@@ -74,7 +74,7 @@ pub mod probe {
 
     thread_local! {
         /// The declaration being checked on this thread, kept for the peak
-        /// report by `stitchwort_core::budget::set_current_declaration`.
+        /// reports by `stitchwort_core::budget::set_current_declaration`.
         static DECLARATION: RefCell<String> = const { RefCell::new(String::new()) };
     }
 
@@ -122,9 +122,9 @@ pub mod probe {
         });
     }
 
-    /// The deepest point so far in `deepest` mode: its position, and the
-    /// backtrace taken there.
-    static DEEPEST_TRACE: Mutex<Option<(usize, Backtrace)>> = Mutex::new(None);
+    /// The deepest point so far in `deepest` mode: its position, the
+    /// backtrace taken there, and the declaration being checked ("" if none).
+    static DEEPEST_TRACE: Mutex<Option<(usize, Backtrace, String)>> = Mutex::new(None);
 
     /// How far apart (in bytes) two backtraces are kept: a walk of a deep
     /// stack is slow, and a few hundred bytes of difference doesn't change
@@ -135,8 +135,11 @@ pub mod probe {
     #[inline(never)]
     fn keep_trace(here: usize) {
         let trace = Backtrace::force_capture();
+        let declaration = DECLARATION
+            .with(|d| d.try_borrow().map(|d| d.clone()))
+            .unwrap_or_default();
         if let Ok(mut deepest) = DEEPEST_TRACE.lock() {
-            *deepest = Some((here, trace));
+            *deepest = Some((here, trace, declaration));
         }
     }
 
@@ -161,8 +164,8 @@ pub mod probe {
 
     /// In `deepest` mode, prints the backtrace of the deepest point to
     /// standard error, for `dev/stack-peak`: a line `DEEPEST <bytes below the
-    /// stack's base>`, then each frame's symbol, innermost first, as `<index>
-    /// <name>`. (`Backtrace` offers only its text, so no addresses: the
+    /// stack's base>`, a line `IN <the declaration being checked>`, then each
+    /// frame's symbol, innermost first, as `<index> <name>`. (`Backtrace` offers only its text, so no addresses: the
     /// script finds each symbol by name.) Does nothing in other builds.
     pub fn report_deepest() {
         if !super::DEEPEST {
@@ -171,10 +174,11 @@ pub mod probe {
         let Ok(deepest) = DEEPEST_TRACE.lock() else {
             return;
         };
-        let Some((here, trace)) = deepest.as_ref() else {
+        let Some((here, trace, declaration)) = deepest.as_ref() else {
             return;
         };
         eprintln!("DEEPEST {}", HIGHEST.load(Relaxed).saturating_sub(*here));
+        eprintln!("IN {declaration}");
         // The debug form is `Backtrace [{ fn: "name" }, ...]`, with a file
         // and line after the name where the binary has them.
         let text = format!("{trace:?}");

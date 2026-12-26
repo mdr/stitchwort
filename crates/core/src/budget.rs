@@ -594,6 +594,9 @@ pub struct Budget {
     work_limit: Cell<u64>,
     /// The steps the operation may take: `u64::MAX` outside one.
     limit: Cell<u64>,
+    /// The limit [`Budget::tighten`] set, for the [`Budget::tentative`]
+    /// running, if it did.
+    tightened: Cell<Option<u64>>,
     /// The lowest stack address the operation may reach: 0 outside one.
     stack_floor: Cell<usize>,
     /// `usize::MAX` outside an operation.
@@ -672,6 +675,7 @@ impl Default for Budget {
             visits: Cell::new(0),
             work_limit: Cell::new(u64::MAX),
             limit: Cell::new(u64::MAX),
+            tightened: Cell::new(None),
             stack_floor: Cell::new(0),
             frame_limit: Cell::new(usize::MAX),
             limits: Cell::new(None),
@@ -1119,6 +1123,30 @@ impl Budget {
         result
     }
 
+    /// Runs `f`, which makes what a trace prints, so that the budget is as if
+    /// it hadn't run: as [`Budget::uncounted`], and with the
+    /// allowances, the peaks and what is noted of running out as they were
+    /// too. `f` has `limits` of its own, whatever the operation has left.
+    pub fn unseen<T>(&self, limits: Limits, f: impl FnOnce() -> T) -> T {
+        let read_words = self.read_words.take();
+        let read_words_out = self.read_words_out.take();
+        let tightened = self.tightened.get();
+        let too_large = self.too_large.get();
+        let timed_out = self.timed_out.get();
+        let deepest = self.take_deepest();
+        let peaks = self.take_peaks();
+        let result = self.uncounted(|| self.aside(limits, f));
+        self.read_words.set(read_words);
+        self.read_words_out.set(read_words_out);
+        self.tightened.set(tightened);
+        self.too_large.set(too_large);
+        self.timed_out.set(timed_out);
+        self.set_deepest(deepest);
+        self.peak_readback.set(peaks.readback);
+        self.peak_frames.set(peaks.frames);
+        result
+    }
+
     pub fn restore(&self, saved: Saved) {
         if step_phases() {
             flush_phase(self);
@@ -1413,6 +1441,58 @@ impl Budget {
         self.limit.set(outer);
         self.arm();
         result.map(Some)
+    }
+
+    /// Runs `f`, a way of doing something that has another way to fall back
+    /// to once it calls [`Budget::tighten`]: from there on it is allowed that
+    /// many more steps. `Ok(None)` if it then took more, or recursed too
+    /// deeply: the operation carries on, with the steps `f` took still
+    /// charged. Without that call this is `f`.
+    pub fn tentative<T, E>(
+        &self,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<Option<T>, E> {
+        if self.exhausted.get().is_some() {
+            return f().map(Some);
+        }
+        let outer = self.limit.get();
+        let around = self.tightened.replace(None);
+        let result = f();
+        let Some(cap) = self.tightened.replace(around) else {
+            return result.map(Some);
+        };
+        let ran_out = match self.exhausted.get() {
+            // Not where the limit is another's: a tightening inside
+            // [`Budget::limited`] ends with it.
+            Some(ResourceError::Work) => {
+                cap < outer && self.limit.get() == cap && self.work.get() > cap
+            }
+            Some(ResourceError::Depth) => true,
+            _ => false,
+        };
+        self.limit.set(outer);
+        if ran_out {
+            self.exhausted.set(None);
+            self.out_of_stack.set(false);
+            self.ran_out_in.set(None);
+        }
+        self.arm();
+        match ran_out {
+            true => Ok(None),
+            false => result.map(Some),
+        }
+    }
+
+    /// Allows the [`Budget::tentative`] around this at most `steps` more
+    /// steps, and at most half of what the operation has left.
+    pub fn tighten(&self, steps: u64) {
+        if self.exhausted.get().is_some() {
+            return;
+        }
+        let cap = self.work.get() + steps.min(self.work_left() / 2);
+        self.limit.set(cap);
+        self.tightened.set(Some(cap));
+        self.arm();
     }
 
     /// Runs `f` within `steps` steps and as much big-number work as takes
@@ -1876,6 +1956,33 @@ mod tests {
 
     use super::*;
 
+    /// Going over what [`Budget::tighten`] allows ends the attempt only, and
+    /// the operation carries on; without it an attempt has the operation's
+    /// limit, and one that runs out of that is out (SW-8550).
+    #[test]
+    fn a_tightened_attempt_that_runs_out_is_taken_back() {
+        let budget = Budget::default();
+        budget.limit.set(1000);
+        budget.arm();
+        let take = |steps: u64| (0..steps).try_for_each(|_| budget.step());
+        assert_eq!(budget.tentative(|| take(100)), Ok(Some(())));
+        let tightened = budget.tentative(|| {
+            budget.tighten(50);
+            take(60)
+        });
+        assert_eq!(tightened, Ok(None));
+        assert_eq!(budget.exhausted(), None);
+        // At most half of what is left.
+        let half = budget.tentative(|| {
+            budget.tighten(100_000);
+            take(600)
+        });
+        assert_eq!(half, Ok(None));
+        assert_eq!(take(100), Ok(()));
+        assert_eq!(budget.tentative(|| take(1000)), Err(ResourceError::Work));
+        assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+    }
+
     /// Each resource error becomes an `E-RESOURCE` diagnostic of its own
     /// kind, and the kind isn't in the `Debug` form (SW-1972).
     #[test]
@@ -2071,6 +2178,34 @@ mod tests {
 
     /// SW-8396: work done apart has the operation's own limits afresh, and
     /// whatever it runs out of, the operation has all it had.
+    /// What a trace prints may take any number of steps, or run out: the
+    /// attempt it is printed in has all it had (SW-8581).
+    #[test]
+    fn work_unseen_leaves_the_operation_as_it_was() {
+        let b = Budget::default();
+        let _operation = b.operation(Limits {
+            work: 100,
+            ..Limits::default()
+        });
+        let mut remaining = 20;
+        let result = b.limited(&mut remaining, || -> Result<()> {
+            steps(&b, 10)?;
+            let before = (b.clock(), b.work_left());
+            let within = Limits {
+                work: 50,
+                ..Limits::default()
+            };
+            assert_eq!(b.unseen(within, || steps(&b, 40)), Ok(()));
+            assert_eq!(b.unseen(within, || steps(&b, 60)), Err(ResourceError::Work));
+            assert_eq!((b.clock(), b.work_left()), before);
+            assert_eq!(b.exhausted(), None);
+            assert_eq!(b.take_ran_out_in(), None);
+            steps(&b, 10)
+        });
+        assert_eq!(result, Ok(Some(())));
+        assert_eq!(remaining, 0);
+    }
+
     #[test]
     fn work_done_apart_leaves_the_operation_all_it_had() {
         let b = Budget::default();

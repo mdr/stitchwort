@@ -37,6 +37,7 @@ use crate::{Row, check_tree_here};
 
 mod as_written;
 mod near;
+mod one_by_one;
 mod untouched;
 pub(crate) use as_written::{
     Outcome as AsWritten, note_kept as note_kept_as_written, report_transport, transport_target,
@@ -622,12 +623,20 @@ enum Apart {
 /// A `match` against `goal`. Made again without the partial unfold if it
 /// fails after keeping a result of it ([`crate::unfold_path::retried`]):
 /// its motive, or a `match` or `rewrite` inside it, can leave an arm a goal
-/// partly folded that fails where the goal unfolded didn't.
+/// partly folded that fails where the goal unfolded didn't. All of that
+/// again without the late search if it used that
+/// ([`crate::unfold_path::late_retried`]).
 fn check_match_retried(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
-    crate::unfold_path::retried(
+    crate::unfold_path::late_retried(
         cx,
-        |cx| check_match_once(cx, expr, goal),
-        || as_written::report_retried(parts(expr).2),
+        |cx| {
+            crate::unfold_path::retried(
+                cx,
+                |cx| check_match_once(cx, expr, goal),
+                || as_written::report_retried(parts(expr).2),
+            )
+        },
+        || as_written::report_late_retried(parts(expr).2),
     )
 }
 
@@ -820,6 +829,7 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
     let before = crate::undo::Snapshot::take(cx);
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
     // Whether an error is about this `match`, not one inside an alternative.
     let own = |e: &Diagnostic| e.primary_span() == Some(span);
     let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
@@ -859,6 +869,11 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
                 }
                 None => Err(e),
             }
+        }
+        Err(e) => {
+            cx.statement_arms = statement_arms;
+            cx.reset(mark);
+            return one_by_one::nested_or(cx, expr, goal, before, warned, e);
         }
         result => result,
     };
@@ -1697,6 +1712,7 @@ fn guard_bound(
             needs_goal: &std::cell::Cell::new(false),
             goal_folded: goal_folded.as_ref(),
             untouched: &read.untouched,
+            shown: false,
         };
         if proofs_taken {
             let bound = with_proofs_taken(cx, &exprs, &today, base, span)?;
@@ -1718,7 +1734,7 @@ fn guard_bound(
             .flatten();
             if let Some(bound) = kept {
                 as_written::report_guard(w.outcome, span);
-                as_written::note_kept(w.outcome);
+                w.count_kept(cx);
                 return Ok(Some((bound, normal)));
             }
             // A motive that doesn't check leaves what it bound in `cx`.
@@ -2620,6 +2636,7 @@ impl Targets {
             needs_goal,
             goal_folded: self.goal_folded.as_ref(),
             untouched: &self.untouched,
+            shown: false,
         }
     }
 }
@@ -2708,7 +2725,7 @@ fn generalised_read(
     // Which variables' types were read as written, too large unfolded.
     let (type_terms, shown): (Vec<Term>, Vec<bool>) = type_terms.into_iter().unzip();
     let untouched: Vec<bool> = (0..base).map(|l| read_before.untouched(l)).collect();
-    let (normals, unread) = case_phase(&g, "generalise: compute the scrutinee", || {
+    let (mut normals, unread, cut) = case_phase(&g, "generalise: compute the scrutinee", || {
         normals(cx, &exprs, &type_terms, &goal_term, base)
     })?;
     // The first version's limitations (§4.4).
@@ -2751,32 +2768,7 @@ fn generalised_read(
     // The variables to copy: those whose types mention a scrutinee, and
     // those whose types mention a copied one.
     let occurrences: Vec<Option<&Term>> = normals.iter().map(Option::as_ref).collect();
-    let mut copied: Vec<usize> = Vec::new();
-    // Again until nothing is added: a type can mention a variable bound
-    // after it (a split's equation, `c = MkChar code valid`, is bound before
-    // the fields it names), which is copied only on a later pass.
-    loop {
-        let before = copied.len();
-        for (l, ty) in type_terms.iter().enumerate() {
-            if copied.contains(&l) || skip.is_some_and(|skip| skip(cx, l)) || untouched[l] {
-                continue;
-            }
-            let free = free_levels(ty, base);
-            // A `let`-bound variable is copied too, as a plain hypothesis: in
-            // the alternatives its value is forgotten and only its (refined)
-            // type is known.
-            let unrefined = is_var(&cx.env[l], l) || cx.lets[l].is_some();
-            if unrefined
-                && (any_occurs(&occurrences, ty) || free.iter().any(|f| copied.contains(f)))
-            {
-                copied.push(l);
-            }
-        }
-        if copied.len() == before {
-            break;
-        }
-    }
-    copied.sort_unstable();
+    let mut copied = to_copy(cx, &occurrences, &type_terms, skip, &untouched, base);
     // A scrutinee's type can't mention a copied variable: its copy comes
     // after the scrutinee (§4.4's cycle).
     for s in &exprs {
@@ -2819,13 +2811,13 @@ fn generalised_read(
     {
         unfolded_goal!();
     }
-    let goal_folded = unrefined_goal(cx, &occurrences, &copied, goal, &goal_term, base)?;
+    let mut goal_folded = unrefined_goal(cx, &occurrences, &copied, goal, &goal_term, base)?;
     // The motive is then made from the goal's unfolded term.
     if mixed.is_some() && goal_folded.is_none() {
         unfolded_goal!();
     }
     let needs_goal = std::cell::Cell::new(false);
-    let written = loop {
+    let mut written = loop {
         let today = as_written::Today {
             occurrences: &occurrences,
             copied: &copied,
@@ -2835,6 +2827,7 @@ fn generalised_read(
             needs_goal: &needs_goal,
             goal_folded: goal_folded.as_ref(),
             untouched: &untouched,
+            shown: false,
         };
         let written = case_phase(&g, "as written: other", || {
             as_written::first(cx, &exprs, &today, goal, base, skip, span)
@@ -2844,6 +2837,35 @@ fn generalised_read(
         }
         unfolded_goal!();
     };
+    // A scrutinee too long to compute was looked for as it is written, in a
+    // goal and types that are computed, which can't show it so.
+    if written.is_none()
+        && skip.is_none()
+        && cut
+        && copied.is_empty()
+        && !any_occurs(&occurrences, &goal_term)
+    {
+        written = as_written::past_calls(cx, &exprs, goal, base)?;
+        // Or the goal is computed already, as an earlier `match` left it.
+        if written.is_none()
+            && let Some(normal) = normal_for_longer(cx, &exprs, &type_terms, &goal_term)?
+        {
+            let found = [Some(&normal)];
+            let refined = to_copy(cx, &found, &type_terms, skip, &untouched, base);
+            let of_type = free_levels(&exprs[0].ty_term, base);
+            if (!refined.is_empty() || any_occurs(&found, &goal_term))
+                && !of_type.iter().any(|l| refined.contains(l))
+            {
+                crate::unfold_path::note_late(cx);
+                copied = refined;
+                normals = vec![Some(normal)];
+                goal_folded = None;
+                if mixed.is_some() {
+                    unfolded_goal!();
+                }
+            }
+        }
+    }
     let not_found = if skip.is_none() {
         let found = not_found(
             cx,
@@ -2910,6 +2932,90 @@ fn generalised_read(
         not_found,
         chosen,
     })))
+}
+
+/// The variables to copy: those whose types mention one of `occurrences`, and
+/// those whose types mention a copied one, in order of level.
+fn to_copy(
+    cx: &Ctx,
+    occurrences: &[Option<&Term>],
+    type_terms: &[Term],
+    skip: Option<Skip>,
+    untouched: &[bool],
+    base: usize,
+) -> Vec<usize> {
+    let mut copied: Vec<usize> = Vec::new();
+    // Again until nothing is added: a type can mention a variable bound
+    // after it (a split's equation, `c = MkChar code valid`, is bound before
+    // the fields it names), which is copied only on a later pass.
+    loop {
+        let before = copied.len();
+        for (l, ty) in type_terms.iter().enumerate() {
+            if copied.contains(&l) || skip.is_some_and(|skip| skip(cx, l)) || untouched[l] {
+                continue;
+            }
+            let free = free_levels(ty, base);
+            // A `let`-bound variable is copied too, as a plain hypothesis: in
+            // the alternatives its value is forgotten and only its (refined)
+            // type is known.
+            let unrefined = is_var(&cx.env[l], l) || cx.lets[l].is_some();
+            if unrefined && (any_occurs(occurrences, ty) || free.iter().any(|f| copied.contains(f)))
+            {
+                copied.push(l);
+            }
+        }
+        if copied.len() == before {
+            break;
+        }
+    }
+    copied.sort_unstable();
+    copied
+}
+
+/// Steps [`normal_for_longer`] may take for each node of what the scrutinee
+/// is looked for in. A saved write of a wide table takes about 60 for each
+/// node it computes to (SW-8550).
+const LONGER_PER_NODE: u64 = 100;
+
+/// The normal form of the one scrutinee, which took too long for
+/// [`normals`], with steps by the size of the goal and the types: were it in
+/// one of them it would be no larger, so a small goal beside a long search
+/// allows no more than before. `None` where it isn't computed in those, or
+/// with the late search off: a `match` that this refines and that then fails
+/// is made again without it ([`crate::unfold_path::late_retried`]).
+fn normal_for_longer(
+    cx: &Ctx,
+    exprs: &[Scrut],
+    type_terms: &[Term],
+    goal: &Term,
+) -> Result<Option<Term>> {
+    let [s] = exprs else { return Ok(None) };
+    if !crate::unfold_path::late_enabled() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let cap = (type_terms.iter().chain([goal]))
+        .map(crate::search::size)
+        .max()
+        .unwrap_or(0) as u64;
+    let mut steps = cap.saturating_mul(LONGER_PER_NODE);
+    if steps <= crate::check::READ_STEPS {
+        return Ok(None);
+    }
+    let allowed = steps;
+    let read = g.machine.budget.limited(&mut steps, || -> Result<_> {
+        let value = cx.eval(&s.term)?;
+        Ok(quote_at_most(&g, cx.level(), &value, cap)?)
+    });
+    as_written::report_late("computed for longer", allowed, steps, exprs);
+    match read {
+        Ok(read) => Ok(read.flatten()),
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
+        Err(_) => {
+            crate::undo::recovered(cx);
+            Ok(None)
+        }
+    }
 }
 
 /// How [`generalised_bind`] bound the scrutinees.
@@ -3270,7 +3376,7 @@ fn bind_as_written(
     match &bound {
         Some(_) => {
             as_written::report(w.outcome, span);
-            as_written::note_kept(w.outcome);
+            w.count_kept(cx);
         }
         None => as_written::report(as_written::Outcome::Unchecked, span),
     }
@@ -4031,7 +4137,7 @@ fn equation_wanted_note(
 fn unconfirmed_now(
     cx: &mut Ctx,
     columns: Vec<Column>,
-    exprs: Vec<Scrut>,
+    mut exprs: Vec<Scrut>,
     alts: &[Alt],
     absurd: &[Vec<Pattern>],
     span: stitchwort_syntax::Span,
@@ -4048,12 +4154,13 @@ fn unconfirmed_now(
     // others.
     let noted = cx.g().machine.budget.take_too_large();
     let ran_out_in = cx.g().machine.budget.take_ran_out_in();
+    let argument_note = (crate::undo::fatal(&cause))
+        .then(|| number_argument_note(cx, &exprs))
+        .flatten();
     let fail = |cx: &Ctx, cause: Diagnostic| {
         cx.g().machine.budget.set_too_large(noted);
         cx.g().machine.budget.set_ran_out_in(ran_out_in);
-        let note = (crate::undo::fatal(&cause))
-            .then(|| number_argument_note(cx, &exprs))
-            .flatten();
+        let note = argument_note;
         Err(match note {
             Some(note) => cause.with_note(note),
             None => cause,
@@ -4062,12 +4169,20 @@ fn unconfirmed_now(
     let Some(written) = as_written::unconfirmed(cx, &exprs, goal, base, skip, span)? else {
         return fail(cx, cause);
     };
-    let Some(bound) = bind_unconfirmed(cx, &exprs, &written, base, span)? else {
+    // Where the motive so made is ill-formed, the usual ways of binding.
+    let bound = match bind_unconfirmed(cx, &exprs, &written, base, span)? {
+        None if skip.is_none() => unconfirmed_usual(cx, &mut exprs, &written, base, span)?,
+        bound => bound,
+    };
+    let Some(bound) = bound else {
         as_written::report(as_written::Outcome::Unchecked, span);
         return fail(cx, cause);
     };
     crate::undo::recovered(cx);
     as_written::report(written.outcome, span);
+    if written.late {
+        crate::unfold_path::note_late(cx);
+    }
     if warn {
         let at = exprs_span(&exprs, span);
         match written.outcome {
@@ -4096,6 +4211,64 @@ fn unconfirmed_now(
     )
 }
 
+/// [`unconfirmed_now`]'s binding where the motive made from `written` is
+/// ill-formed: the usual ways of binding ([`bind_usual`]), with the goal and
+/// the copied types as `written` found them in place of what they compute
+/// to. The test of an `if` needs them: the decision's proofs, which the
+/// branches hold, have to be carried along (a handler's `if invoice.state !=
+/// Draft`, SW-8550). `None`, with everything undone, where none of them
+/// gives a motive that checks now.
+#[inline(never)]
+fn unconfirmed_usual(
+    cx: &mut Ctx,
+    exprs: &mut Vec<Scrut>,
+    written: &as_written::Written,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Box<Bound>>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut named = exprs.clone();
+    let mut budget = as_written::opened_budget(cx);
+    let g = cx.g();
+    let bound = g.machine.budget.limited(&mut budget, || {
+        crate::undo::attempt(cx, |cx| {
+            let scrutinees = (named.iter())
+                .map(|s| cx.quote_folded(&cx.eval(&s.term)?))
+                .collect::<Result<Vec<_>>>()?;
+            let occurrences: Vec<Option<&Term>> = scrutinees.iter().map(Some).collect();
+            let copied: Vec<usize> = written.copied.iter().map(|(l, _)| *l).collect();
+            let mut type_terms = vec![Term::Refl; base];
+            for &l in &copied {
+                type_terms[l] = cx.quote_folded(&cx.types[l])?;
+            }
+            let today = as_written::Today {
+                occurrences: &occurrences,
+                copied: &copied,
+                type_terms: &type_terms,
+                goal_term: &written.target,
+                goal_exact: true,
+                needs_goal: &std::cell::Cell::new(false),
+                goal_folded: None,
+                untouched: &[],
+                shown: true,
+            };
+            let (bound, later) = bind_usual(cx, &mut named, &today, base, None, span)?;
+            Ok((!later).then_some(bound))
+        })
+    });
+    match bound {
+        Ok(Some(Some(Some(bound)))) => {
+            *exprs = named;
+            Ok(Some(Box::new(bound)))
+        }
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
+        _ => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+    }
+}
+
 /// The scrutinees bound as `written`, a generalisation the usual test had no
 /// part in, says, if its motive checks: `None`, with nothing bound, if not.
 ///
@@ -4122,6 +4295,7 @@ fn bind_unconfirmed(
         needs_goal: &std::cell::Cell::new(false),
         goal_folded: None,
         untouched: &[],
+        shown: true,
     };
     let budget = match written.outcome {
         as_written::Outcome::Complete => crate::rewrite::search_budget(cx),
@@ -4559,6 +4733,10 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
     // (SW-3742). The error is the one to report.
     let mut body = body;
     if !not_found.is_empty() && !matches!(kind, MatchKind::Let | MatchKind::ClauseArgument) {
+        if body.is_err() {
+            let column = one_by_one::column_of(columns, not_found[0].0);
+            cx.e.decl.unfound.set(column.map(|column| (span, column)));
+        }
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
         let used = body.as_ref().ok().map(|body| free_levels(body, depth));
@@ -4955,7 +5133,7 @@ fn bind_generalised_with(
             crate::trace::match_value(&g, &names, &motive)
         ));
     }
-    let as_given = written.is_none() && today.goal_folded.is_some();
+    let as_given = written.is_none() && (today.goal_folded.is_some() || today.shown);
     let mut copies: Vec<(usize, usize)> = copies.into_iter().chain(unused).collect();
     copies.sort_unstable();
     Ok(Bound {
@@ -4997,14 +5175,15 @@ fn bind_generalised_with(
 /// A single scrutinee that [`cannot_occur`] isn't computed at all, and is
 /// `None` too. Also returned, for each scrutinee: whether it was left
 /// uncomputed with free variables, so that its normal form might have been
-/// a variable, which [`not_found`] doesn't warn about.
+/// a variable, which [`not_found`] doesn't warn about. And last, whether one
+/// was read as written for want of steps.
 fn normals(
     cx: &Ctx,
     exprs: &[Scrut],
     type_terms: &[Term],
     goal: &Term,
     base: usize,
-) -> Result<(Vec<Option<Term>>, Vec<bool>)> {
+) -> Result<(Vec<Option<Term>>, Vec<bool>, bool)> {
     let g = cx.g();
     let cap = match exprs {
         [_] => (type_terms.iter())
@@ -5023,6 +5202,7 @@ fn normals(
             .chain(exprs.iter().map(|s| &s.ty_term))
     };
     let mut unread = vec![false; exprs.len()];
+    let cut = std::cell::Cell::new(false);
     let normals = (exprs.iter().zip(&mut unread))
         .map(|(s, unread)| match &s.normal {
             Some(normal) => Ok(Some(normal.clone())),
@@ -5036,13 +5216,16 @@ fn normals(
                     crate::check::within_read_steps(&g, || quote_at_most(&g, base, &value, cap))?;
                 Ok(match read {
                     Some(normal) => normal,
-                    None => Some(stitchwort_core::value::quote_as_written(&g, base, &value)?),
+                    None => {
+                        cut.set(true);
+                        Some(stitchwort_core::value::quote_as_written(&g, base, &value)?)
+                    }
                 })
             })()
             .map_err(|d| in_scrutinee(d, s.span)),
         })
         .collect::<Result<_>>()?;
-    Ok((normals, unread))
+    Ok((normals, unread, cut.get()))
 }
 
 /// Whether `s` has no free variables or unknowns (an unknown's solution

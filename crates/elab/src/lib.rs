@@ -2058,6 +2058,7 @@ impl Elaborator {
             self.caches.clear();
         } else {
             self.caches.forget_dot_calls();
+            self.caches.forget_ran_out();
         }
         (self.decl.failed_cases.get_mut()).begin(self.kernel.env.def_count());
         let was = self.kernel.machine.glue.replace(self.gluing());

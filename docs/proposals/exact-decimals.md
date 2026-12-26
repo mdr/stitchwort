@@ -101,7 +101,8 @@ and Python's rounding comes from an ambient context. `x.dividedBy y (to
 
 **Literals.** `Decimal.of 12.50` works today, with no compiler change: an
 `auto` proof that the number has at most two decimals, so `Decimal.of
-12.505` is refused when compiled, as `E-AUTO-FALSE` [ran]. The bare
+12.505` is refused when compiled, as `E-AUTO-FALSE`: "`Decimal.holds
+2 12.505` is false, so `Decimal.of` can't be called" [ran]. The bare
 `12.50` where a `Decimal 2` or `Numeric 12 2` is expected needs a rule in
 the compiler, of the kind `SafeNat` and `Fin n` already have
 (rat-literals.md §1: numerals have fixed rules, no interface), with its

@@ -125,6 +125,9 @@ pub(super) struct Today<'a> {
     /// The variables whose types the usual test left unread, since they
     /// can't hold a scrutinee ([`super::untouched`]): not read here either.
     pub(super) untouched: &'a [bool],
+    /// Whether `goal_term` is as written, since what it computes to is too
+    /// large: the motive made from it is then read back so too.
+    pub(super) shown: bool,
 }
 
 /// The generalisation as written: terms in the `match`'s context followed by
@@ -138,6 +141,12 @@ pub(super) struct Written {
     pub(super) found: Vec<bool>,
     /// [`Outcome::Kept`] or [`Outcome::Rescued`], for the count.
     pub(super) outcome: Outcome,
+    /// Whether it was found by the late search
+    /// ([`crate::unfold_path::late_retried`]).
+    pub(super) late: bool,
+    /// The goal it was found in, in the `match`'s context: read back
+    /// folded, with the calls on the path to it opened if they were.
+    pub(super) target: Term,
 }
 
 /// What an attempt came to, counted under `STITCHWORT_MATCH_METRICS`.
@@ -193,6 +202,33 @@ pub(crate) fn report_transport(outcome: Outcome, span: stitchwort_syntax::Span) 
     report_as("transport-as-written", outcome, span);
 }
 
+/// Prints the steps that a late search ([`crate::unfold_path::late_enabled`])
+/// for `exprs` took, `left` of those `allowed` being over, when
+/// `STITCHWORT_MATCH_METRICS` is set: one that takes them all finds nothing,
+/// and the arms' errors don't say so.
+pub(super) fn report_late(what: &str, allowed: u64, left: u64, exprs: &[Scrut]) {
+    use stitchwort_core::budget::with_commas;
+    let Some(s) = exprs.first() else { return };
+    if crate::metrics::env_on("STITCHWORT_MATCH_METRICS") {
+        let line = format!(
+            "match-late-search: {what}: {} steps of {} allowed",
+            with_commas(allowed - left),
+            with_commas(allowed)
+        );
+        crate::metrics::trace("STITCHWORT_MATCH_METRICS", &line, s.span.start);
+    }
+}
+
+/// [`report_retried`], without the late search
+/// ([`crate::unfold_path::late_retried`]).
+pub(super) fn report_late_retried(span: stitchwort_syntax::Span) {
+    crate::metrics::emit(
+        "STITCHWORT_MATCH_METRICS",
+        "match-retried: without-late-search",
+        span.start,
+    );
+}
+
 /// Prints that the `match` at `span` is made again without the partial
 /// unfold ([`crate::unfold_path::retried`]) when `STITCHWORT_MATCH_METRICS`
 /// is set.
@@ -207,9 +243,23 @@ pub(super) fn report_retried(span: stitchwort_syntax::Span) {
 /// Counts `outcome`, for a generalisation the caller kept, as a use of the
 /// partial unfold if it is one, so that the `match` or `rewrite` around it
 /// is retried without the step should it fail.
+///
+/// What the late search found is counted as its own ([`Written::count_kept`]).
 pub(crate) fn note_kept(outcome: Outcome) {
     if matches!(outcome, Outcome::Partial) {
         crate::unfold_path::note_kept();
+    }
+}
+
+impl Written {
+    /// Counts this, which the caller kept, as a use of the partial unfold or
+    /// of the late search, so that the `match` is made again without that
+    /// should it fail.
+    pub(super) fn count_kept(&self, cx: &Ctx) {
+        match self.late {
+            true => crate::unfold_path::note_late(cx),
+            false => note_kept(self.outcome),
+        }
     }
 }
 
@@ -343,13 +393,24 @@ pub(super) fn unconfirmed(
     // Computed but for what can't hold a scrutinee also where the search as
     // written ran out, on what something large beside the scrutinee computes
     // to.
-    let readings: &[Reading] = match written_match {
-        true => &[Reading::Folded, Reading::Computed],
-        false => &[Reading::Folded],
+    let readings: &[Reading] = match (written_match, crate::unfold_path::late_enabled()) {
+        (true, true) => &[Reading::Folded, Reading::OnPath, Reading::Computed],
+        (true, false) => &[Reading::Folded, Reading::Computed],
+        (false, _) => &[Reading::Folded],
     };
     let mut outcome = Outcome::Nothing;
     for &reading in readings {
-        let tried = attempt(cx, |cx| search(cx, exprs, None, goal, base, skip, reading))?;
+        let mut left = match reading {
+            Reading::OnPath => opened_budget(cx),
+            Reading::Folded | Reading::Computed => search_budget(cx),
+        };
+        let allowed = left;
+        let tried = hidden_copies::tried(cx, &mut left, |cx| {
+            search(cx, exprs, None, goal, base, skip, reading)
+        })?;
+        if reading == Reading::OnPath {
+            report_late("on the path, unconfirmed", allowed, left, exprs);
+        }
         let now = match tried {
             Some(Ok(mut written)) => {
                 if complete(cx, exprs, &written, base)? {
@@ -400,6 +461,50 @@ pub(super) fn unconfirmed(
     Ok(None)
 }
 
+/// The nodes from which a computed goal has the calls on the path to a
+/// scrutinee opened nearest first. A
+/// handler's goal after its first step can have over 500,000 (SW-8550).
+const NEAREST_FROM_NODES: usize = 200_000;
+
+/// The budget for opening the calls on the path to a scrutinee where the
+/// usual test has no answer, and for binding what a goal too large to compute
+/// shows: ten of [`search_budget`], about a second. Without them the `match`
+/// fails, or leaves the arms the whole goal, and the check of an arm then
+/// goes on for hundreds of times that (SW-8550).
+pub(super) fn opened_budget(cx: &Ctx) -> u64 {
+    search_budget(cx).saturating_mul(10)
+}
+
+/// The generalisation with the calls on the path to a scrutinee opened
+/// ([`Reading::OnPath`]), for one that takes too long to compute for the
+/// usual test, which found nothing: a saved write of a table with a few
+/// references is one (SW-8550). `None` where this finds nothing either, or
+/// where the `match` is made again because an arm failed
+/// ([`crate::unfold_path::late_retried`]).
+pub(super) fn past_calls(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    goal: &Value,
+    base: usize,
+) -> Result<Option<Written>> {
+    if !crate::unfold_path::late_enabled() {
+        return Ok(None);
+    }
+    let mut left = opened_budget(cx);
+    let allowed = left;
+    let found = hidden_copies::tried(cx, &mut left, |cx| {
+        search(cx, exprs, None, goal, base, None, Reading::OnPath)
+    })?;
+    report_late("on the path", allowed, left, exprs);
+    Ok(match found {
+        Some(Ok(written)) => Some(Written {
+            outcome: Outcome::Partial,
+            ..written
+        }),
+        _ => None,
+    })
+}
+
 /// The generalisation for a split `cases` makes in a case too large to read
 /// back unfolded: of what the goal and the hypotheses compute to but for the
 /// calls that can't hold the scrutinee ([`Reading::Computed`]), so that no
@@ -431,8 +536,7 @@ fn attempt<'e, T>(
     cx: &mut Ctx<'e>,
     f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<Option<T>> {
-    let budget = search_budget(cx);
-    hidden_copies::tried(cx, budget, f)
+    hidden_copies::tried(cx, &mut search_budget(cx), f)
 }
 
 /// What is known of the scrutinees for telling which calls hold no copy.
@@ -519,11 +623,14 @@ fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Re
 /// written where the usual test couldn't run: every arm has the goal as it
 /// is. [`Outcome::Unfound`], as a copy may be hidden in a call.
 fn unrefined(cx: &Ctx, exprs: &[Scrut], goal: &Value) -> Result<Written> {
+    let target = cx.quote_folded(goal)?;
     Ok(Written {
-        goal: cx.quote_folded(goal)?.shift(&cx.g(), exprs.len(), 0)?,
+        goal: target.shift(&cx.g(), exprs.len(), 0)?,
+        target,
         copied: Vec::new(),
         found: vec![false; exprs.len()],
         outcome: Outcome::Unfound,
+        late: false,
     })
 }
 
@@ -634,6 +741,7 @@ fn search<'e>(
             },
         )
         .collect::<Result<Vec<_>>>()?;
+    let mut late = false;
     if reading == Reading::OnPath {
         let keys: Vec<Key> = needles.iter().map(|n| n.key.clone()).collect();
         let level = cx.level();
@@ -645,16 +753,38 @@ fn search<'e>(
         let oracle =
             |cx: &mut Ctx<'e>, t: &Term, under: usize| is_needle(cx, &kcx, &needles, t, under);
         let mut opened = false;
+        let mut nearest = false;
+        // Nearest first only in a very large goal, or where the usual test has
+        // no answer: the arms' goals are otherwise computed in full, and a
+        // handler's next step can be too large for the `match` after this.
+        let large = crate::unfold_path::late_enabled()
+            && today.is_none_or(|today| crate::search::size(today.goal_term) >= NEAREST_FROM_NODES);
+        let open = |cx: &mut Ctx<'e>, t: &Term| match large {
+            true => crate::unfold_path::opened_nearest(
+                cx,
+                t,
+                &keys,
+                &relevant,
+                &oracle,
+                today.is_some(),
+            ),
+            false => Ok(
+                crate::unfold_path::opened(cx, t, &keys, &relevant, &oracle)?
+                    .map(|found| (found, false)),
+            ),
+        };
         let path = case_phase(&g, "as written: open the calls around it", || {
-            crate::unfold_path::opened(cx, &goal_written, &keys, &relevant, &oracle)
+            open(cx, &goal_written)
         })?;
-        if let Some(t) = path {
+        if let Some((t, near)) = path {
             goal_written = t;
+            nearest |= near;
             opened = true;
         }
         for ty in types_written.iter_mut().flatten() {
-            if let Some(t) = crate::unfold_path::opened(cx, ty, &keys, &relevant, &oracle)? {
+            if let Some((t, near)) = open(cx, ty)? {
                 *ty = t;
+                nearest |= near;
                 opened = true;
             }
         }
@@ -662,6 +792,7 @@ fn search<'e>(
         if !opened {
             return Ok(Err(Outcome::Nothing));
         }
+        late = nearest;
     }
     let is_let: Vec<bool> = (0..base).map(|l| cx.lets[l].is_some()).collect();
     let unrefined: Vec<bool> = (0..base)
@@ -678,9 +809,11 @@ fn search<'e>(
     };
     // Unfolded, or, without `today`, `Unfolded::TooLarge` where that is too
     // large to build. One already computed, but for calls that hold no
-    // scrutinee, isn't unfolded: every scrutinee found in it survives.
+    // scrutinee, isn't unfolded: every scrutinee found in it survives. Nor
+    // is one with calls opened, without `today`: it is too large, or the
+    // scrutinee is.
     let unfold = |finder: &Finder, t: &Term| -> Result<Unfolded> {
-        if reading == Reading::Computed {
+        if reading == Reading::Computed || (today.is_none() && reading == Reading::OnPath) {
             return Ok(Unfolded::TooLarge);
         }
         match finder.unfolded(t) {
@@ -786,6 +919,8 @@ fn search<'e>(
             copied,
             found,
             outcome: Outcome::Unconfirmed,
+            late: reading == Reading::OnPath,
+            target: goal_written,
         }));
     };
     // A goal with no hit, where the usual test found no occurrence either
@@ -856,6 +991,8 @@ fn search<'e>(
                 return Ok(Err(Outcome::Nothing));
             }
         },
+        late,
+        target: goal_written,
     }))
 }
 

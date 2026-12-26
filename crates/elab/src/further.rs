@@ -51,11 +51,14 @@
 //!
 //! **For another tactic**: ask [`Checks::allowed`] where it has failed and
 //! has more to try, and tell [`Checks::tried`] how that went, and
-//! [`Checks::ran_out`] if it was for want of steps. Three do: `byFacts`
+//! [`Checks::ran_out`] if it was for want of steps. Four do: `byFacts`
 //! searches further ([`crate::facts`]), `arithmetic` reads a type of one
-//! number as its number (`omega/one_field.rs`, SW-8311), and an `[auto]`
-//! argument asks the unnamed `match`es around it for their equations
-//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499).
+//! number as its number (`omega/one_field.rs`, SW-8311) and takes the sides
+//! of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
+//! asks the unnamed `match`es around it for their equations
+//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499), and a `match`
+//! on several expressions is made as nested ones (`matching/one_by_one.rs`,
+//! SW-8587).
 
 use std::cell::{Cell, RefCell};
 
