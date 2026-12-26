@@ -782,6 +782,31 @@ tasks:
     cmds:
       - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''binary(fuzz_elab)'' {{.CLI_ARGS}}'
 
+  fuzz:copies:
+    desc: 'Array copies that no time charges, release (task fuzz:copies CASES=4000 SEED=0x2 KNOWN=none)'
+    summary: |
+      Runs crates/driver/tests/fuzz_copies/ (SW-8590), whose module doc
+      states the inequality it checks: random programs that change arrays,
+      each one's `f.time` against the copies the machine makes. About 200 to
+      500 programs a minute on three threads. CHANGED=n takes n programs (24
+      by default, about 100 a minute) and changes each in ways that mean
+      nothing, which must leave its time alone. SEED is decimal or 0x...,
+      FROM=n starts at case n, ONLY=n runs case n alone and prints it, and
+      DUMP=1 writes every program out. KNOWN=none empties the list of known faults (KNOWN_GAPS), for a
+      compiler that has them mended: any uncharged copy fails then, and the
+      list's own programs must all be charged. Finds, shrunk, go to
+      target/fuzz-copies/. Builds only this test.
+    cmds:
+      - |
+        if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
+        if [ -n '{{.CHANGED}}' ]; then export FUZZ_CHANGED='{{.CHANGED}}'; fi
+        if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
+        if [ -n '{{.FROM}}' ]; then export FUZZ_FROM='{{.FROM}}'; fi
+        if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
+        if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
+        if [ -n '{{.KNOWN}}' ]; then export FUZZ_KNOWN='{{.KNOWN}}'; fi
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_copies --no-capture {{.CLI_ARGS}}
+
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
     summary: Runs crates/driver/tests/soundness_fuzz.rs (SW-687) on every corpus (examples, std, aoc, rogue; CORPUS narrows it). MUTANTS statement and proof mutants, VOID mutated soundness examples besides every generated Void attempt. A finding saves its program to target/soundness-fuzz/.
