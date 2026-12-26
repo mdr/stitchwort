@@ -327,21 +327,46 @@ fn sw_files(dir: &Path, names: &mut Vec<String>) {
     }
 }
 
-/// Fails when `EXAMPLES` is set and a part matches none of the names this
-/// binary checks: such a part runs no examples, silently, and a snapshot
-/// run writes nothing.
-fn check_examples_filter() {
-    let Ok(filter) = std::env::var("EXAMPLES") else {
-        return;
-    };
-    if let Some(message) = filter_error(&filter, &all_names()) {
-        panic!("{message}");
+/// `EXAMPLES` parts that match no example, beside parts that do. The test
+/// runs what the others name, then fails here for these, when it returns: a
+/// passing test's output isn't shown, so a warning alone would be missed.
+#[must_use = "the test fails for the unknown names when this is dropped"]
+struct UnknownNames(Option<String>);
+
+impl Drop for UnknownNames {
+    fn drop(&mut self) {
+        if let Some(message) = self.0.take()
+            && !std::thread::panicking()
+        {
+            panic!("{message}\nNothing else failed in this test.");
+        }
     }
 }
 
+/// Fails when `EXAMPLES` is set and a part matches none of the names this
+/// binary checks: such a part runs no examples, silently, and a snapshot
+/// run writes nothing. At once if no part matches, otherwise when the result
+/// is dropped, so keep it to the end of the test.
+fn check_examples_filter() -> UnknownNames {
+    let filter = std::env::var("EXAMPLES").unwrap_or_default();
+    let names = all_names();
+    let message = filter_error(&filter, &names);
+    if let Some(message) = &message {
+        let some_match = names.iter().any(|name| matches(&filter, name));
+        assert!(some_match, "{message}");
+        // Said now too: a failing example ends the test before the drop.
+        eprintln!("{message}");
+    }
+    UnknownNames(message)
+}
+
 /// The message to fail with when an `EXAMPLES` part matches none of `names`,
-/// or `None` when every non-empty part matches at least one.
+/// or `None` when every non-empty part matches at least one. A filter of
+/// commas and spaces alone would pick nothing, so it's an error too.
 fn filter_error(filter: &str, names: &[String]) -> Option<String> {
+    if !filter.is_empty() && filter.split(',').all(|part| part.trim().is_empty()) {
+        return Some(format!("EXAMPLES={filter:?} names no example"));
+    }
     let missing: Vec<&str> = filter
         .split(',')
         .map(str::trim)
@@ -491,7 +516,7 @@ fn prelude() {
 
 #[test]
 fn examples() {
-    check_examples_filter();
+    let _unknown = check_examples_filter();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut files: Vec<(&str, std::path::PathBuf)> = Vec::new();
     for dir in ["accept", "extract"] {
@@ -1095,7 +1120,7 @@ fn matches_admitted_early_keep_source_order() {
 /// files.
 #[test]
 fn projects() {
-    check_examples_filter();
+    let _unknown = check_examples_filter();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/projects/accept");
     let mut dirs: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -1150,7 +1175,7 @@ fn import_items_hash_as_full_names() {
 /// hash it has in the full check, and the target's declarations are all there.
 #[test]
 fn a_namespace_checked_alone_has_the_same_hashes() {
-    check_examples_filter();
+    let _unknown = check_examples_filter();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/projects/accept");
     let mut dirs: Vec<_> = std::fs::read_dir(&root)
         .unwrap()

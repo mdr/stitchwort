@@ -147,25 +147,55 @@ fn parts(filter: &str) -> impl Iterator<Item = &str> {
         .filter(|part| !part.is_empty())
 }
 
-/// Fails when `EXAMPLES` is set and one of its parts matches none of `names`.
+/// `EXAMPLES` parts that match no example, beside parts that do. The test
+/// runs what the others name, then fails here for these, when it returns: a
+/// passing test's output isn't shown, so a warning alone would be missed.
+#[must_use = "the test fails for the unknown names when this is dropped"]
+pub struct UnknownNames(Option<String>);
+
+impl Drop for UnknownNames {
+    fn drop(&mut self) {
+        if let Some(message) = self.0.take()
+            && !std::thread::panicking()
+        {
+            panic!("{message}\nNothing else failed in this test.");
+        }
+    }
+}
+
+/// Fails when `EXAMPLES` is set and one of its parts matches none of `names`:
+/// at once if no part matches, otherwise when the result is dropped, so keep
+/// it to the end of the test.
 ///
 /// `EXAMPLES` keeps the names containing a part, so a part that matches
 /// nothing runs no tests and passes silently: the nearest names turn a typo
 /// into a failure that says what it meant. `names` is every name the binary
 /// would check, so a part that only matches in another test's sweep still
 /// counts.
-pub fn check_examples_env(names: &[String], noun: &str) {
-    let Ok(filter) = std::env::var("EXAMPLES") else {
-        return;
-    };
-    if let Some(message) = filter_error(&filter, names, noun) {
-        panic!("{message}");
+pub fn check_examples_env(names: &[String], noun: &str) -> UnknownNames {
+    let filter = std::env::var("EXAMPLES").unwrap_or_default();
+    unknown_names(&filter, names, noun)
+}
+
+/// [`check_examples_env`] for the filter `filter`.
+pub fn unknown_names(filter: &str, names: &[String], noun: &str) -> UnknownNames {
+    let message = filter_error(filter, names, noun);
+    if let Some(message) = &message {
+        let some_match = parts(filter).any(|part| names.iter().any(|name| name.contains(part)));
+        assert!(some_match, "{message}");
+        // Said now too: a failing example ends the test before the drop.
+        eprintln!("{message}");
     }
+    UnknownNames(message)
 }
 
 /// The message to fail with when an `EXAMPLES` part matches none of `names`,
-/// or `None` when every non-empty part matches at least one.
+/// or `None` when every non-empty part matches at least one. A filter of
+/// commas and spaces alone would pick nothing, so it's an error too.
 pub fn filter_error(filter: &str, names: &[String], noun: &str) -> Option<String> {
+    if !filter.is_empty() && parts(filter).next().is_none() {
+        return Some(format!("EXAMPLES={filter:?} names no example"));
+    }
     let missing: Vec<&str> = parts(filter)
         .filter(|part| !names.iter().any(|name| name.contains(part)))
         .collect();
