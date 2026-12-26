@@ -2420,7 +2420,9 @@ fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> 
     }
     let marked = type_names(written, &mut cx.e.decl.type_names.borrow_mut());
     let states = crate::logic::branching_statement(cx, written);
-    let before = states.map(|_| crate::undo::Snapshot::take(cx));
+    // A `let` has no first arm for the rest to follow.
+    let has_arms = !matches!(written, Expr::Let { .. });
+    let before = (states.filter(|_| has_arms)).map(|_| crate::undo::Snapshot::take(cx));
     let mut inferred = infer(cx, expr);
     // An arm that nothing decides (`∀ (j: Nat) => …`) after one that made
     // the `match` a `Bool`: the arms are propositions then.

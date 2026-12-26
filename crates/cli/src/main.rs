@@ -3341,12 +3341,16 @@ fn print_held_error(held: stitchwort_elab::progress::Held<'_>) {
         } => {
             let sources = sources.to_source_map();
             if printed.insert(render(&sources, error, false)) {
+                // First what it is, so that nobody sets about an error that
+                // may not be one (SW-8552); in one write, as a check can be
+                // stopped at any time.
                 let shown = render(&sources, error, color_on_stderr());
-                eprintln!(
-                    "{shown}note: this error was found in `{declaration}`, which is still being \
-                     checked: other ways of checking it are being tried, and it is an error only \
-                     if they fail too"
+                let whole = format!(
+                    "note: provisional: what follows was found in `{declaration}`, which is \
+                     still being checked: other ways of checking it are being tried, and it is \
+                     an error only if they fail too\n{shown}"
                 );
+                let _ = std::io::stderr().write_all(whole.as_bytes());
             }
         }
         Held::Accepted {
@@ -7061,7 +7065,11 @@ fn search(
     if duplicates.is_none() {
         let mut sources = SourceMap::new();
         let stack = stitchwort_core::Limits::for_stack(STACK).stack;
-        if let Err(d) = stitchwort_driver::search::check_query(query, stack, &mut sources) {
+        let mut read = stitchwort_driver::search::check_query(query, stack, &mut sources);
+        if read.is_ok() && file.is_none() && found.is_none() {
+            read = stitchwort_driver::search::check_library_names(query, stack, &mut sources);
+        }
+        if let Err(d) = read {
             if let Some(log) = log {
                 let entry = stitchwort_cli::search_log::error_entry(query, &d, started);
                 stitchwort_cli::search_log::append(log, &entry);

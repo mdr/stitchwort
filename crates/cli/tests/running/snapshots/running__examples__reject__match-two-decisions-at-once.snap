@@ -2,29 +2,29 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _, None`
-| Some _, None => ?
-    ╭─[ reject/match-two-decisions-at-once.sw:29:3 ]
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `None, _`
+| None, _ => ?
+    ╭─[ reject/match-two-decisions-at-once.sw:30:81 ]
     │
- 29 │ ╭─▶   match half a, small b with
- 30 │ ├─▶     | Some x, Some y => arithmetic
-    │ │                                        
-    │ ╰──────────────────────────────────────── missing case: no alternative of this `match` matches `Some _, None`
+ 30 │ ╭─▶ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match small b, half a with
+ 31 │ ├─▶   | Some y, Some x => arithmetic
+    │ │                                      
+    │ ╰────────────────────────────────────── missing case: no alternative of this `match` matches `None, _`
     │
-    ├─[ reject/match-two-decisions-at-once.sw:29:3 ]
+    ├─[ reject/match-two-decisions-at-once.sw:30:81 ]
     │
- 29 │   match half a, small b with
-    │                 ───┬───  
-    │                    ╰───── not found: see the warning
+ 30 │ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match small b, half a with
+    │                                                                                       ───┬───  
+    │                                                                                          ╰───── not found: see the warning
     │ 
     │ Note: see to the warning below first: this `match` didn't find one of its expressions, so its hypotheses are unchanged and a case listed here may be impossible
 ────╯
 [W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
-    ╭─[ reject/match-two-decisions-at-once.sw:29:17 ]
+    ╭─[ reject/match-two-decisions-at-once.sw:30:87 ]
     │
- 29 │   match half a, small b with
-    │                 ───┬───  
-    │                    ╰───── looked for `small b`
+ 30 │ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match small b, half a with
+    │                                                                                       ───┬───  
+    │                                                                                          ╰───── looked for `small b`
     │ 
     │ Note 1: in the goal `0 < Succ total`
     │ 
@@ -35,11 +35,11 @@ expression: output
 [E-NONEXHAUSTIVE] Error: missing cases: no alternative of this `match` matches 2 patterns
 | None, _ => ?
 | Some _, None => ?
-    ╭─[ reject/match-two-decisions-at-once.sw:35:3 ]
+    ╭─[ reject/match-two-decisions-at-once.sw:35:73 ]
     │
- 35 │ ╭─▶   match half a, small b with
- 36 │ ├─▶     | Some x, Some y => byComputing
-    │ │                                         
-    │ ╰───────────────────────────────────────── missing cases: no alternative of this `match` matches 2 patterns
+ 35 │ ╭─▶ theorem allFound ∀ (a b: Nat): (half a, small b) = (half a, small b) := match half a, small b with
+ 36 │ ├─▶   | Some x, Some y => byComputing
+    │ │                                       
+    │ ╰─────────────────────────────────────── missing cases: no alternative of this `match` matches 2 patterns
 ────╯
 try: add `| None, z => ?`, `| Some value, None => ?`

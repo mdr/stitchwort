@@ -47,6 +47,12 @@
 //! further out is not opened again inside itself, so a recursive definition
 //! is opened once on each path, and at most [`MAX_TRIES`] calls are opened
 //! in all.
+//!
+//! Arguments first can use up all the tries where the target is a program
+//! part run: its rest is an argument, with every step still to come written
+//! in it, and the step it has come to is in the call around that. So a
+//! very large goal, or one the usual search can't look in, is walked nearest
+//! first ([`opened_nearest`], SW-8550).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -67,6 +73,110 @@ thread_local! {
     static OFF: Cell<bool> = const { Cell::new(false) };
     /// How many results of the step have been kept on this thread.
     static KEPT: Cell<u64> = const { Cell::new(0) };
+    /// Set while a `match` is made again without the late search.
+    static AGAIN: Cell<bool> = const { Cell::new(false) };
+    /// What the `match` being elaborated has done of the late search.
+    static LATE: Cell<Late> = const { Cell::new(Late::Off) };
+}
+
+/// The late search: a `match`'s further tries at finding its scrutinee,
+/// where the searches there were before SW-8550 leave every arm the goal
+/// unchanged ([`opened_nearest`], a scrutinee computed for longer). What it
+/// finds can leave an arm a goal that fails, or runs out, where the goal
+/// unchanged didn't, so the `match` is then made again without it
+/// ([`late_retried`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Late {
+    /// Not allowed: outside a `match`, or in one being made again.
+    Off,
+    /// Allowed, and not used yet by this `match`.
+    Allowed,
+    /// This `match`, or one it is in an arm of, kept a result of it. A
+    /// `match` in an arm of this one isn't made again for its own: this one
+    /// is, and then they do without it too.
+    Used,
+}
+
+/// The steps the arms of a `match` may take on what the late search found,
+/// before it is made again without: about 30 seconds. A handler's proof with
+/// a write to a table of ten columns takes a fifth of that (SW-8550).
+const LATE_STEPS: u64 = 1_000_000_000;
+
+/// Whether the late search may run.
+pub(crate) fn late_enabled() -> bool {
+    enabled() && LATE.get() != Late::Off
+}
+
+/// Which of the searches may run, for telling whether two attempts are the
+/// same.
+pub(crate) fn searches() -> (bool, bool) {
+    (enabled(), late_enabled())
+}
+
+/// Counts a result of the late search that the `match` kept.
+pub(crate) fn note_late(cx: &Ctx) {
+    if LATE.get() == Late::Allowed {
+        LATE.set(Late::Used);
+        cx.g().machine.budget.tighten(LATE_STEPS);
+    }
+}
+
+/// `once`, a `match`, and if it fails or runs out after it kept a result of
+/// the late search, `once` again from where it started without that search:
+/// a `match` that checked before there was one still checks. One more try
+/// however many `match`es are nested, by the outermost that used it. If
+/// both fail the first error stands, about the goal that shows more, unless
+/// the first ran out.
+pub(crate) fn late_retried<'e, T>(
+    cx: &mut Ctx<'e>,
+    mut once: impl FnMut(&mut Ctx<'e>) -> Result<T>,
+    retrying: impl FnOnce(),
+) -> Result<T> {
+    if LATE.get() == Late::Used || !enabled() || AGAIN.get() {
+        return once(cx);
+    }
+    let start = Box::new((crate::undo::Snapshot::take(cx), cx.written_goal.clone()));
+    let g = cx.g();
+    let (first, used) = {
+        let _outer = Restore(&LATE, LATE.replace(Late::Allowed));
+        let first = g.machine.budget.tentative(|| once(cx));
+        (first, LATE.get() == Late::Used)
+    };
+    let failed = match first {
+        Ok(Some(done)) => return Ok(done),
+        Ok(None) => None,
+        Err(e) if !used || g.machine.budget.exhausted().is_some() => return Err(e),
+        Err(e) => Some(e),
+    };
+    crate::undo::recovered(cx);
+    let (snapshot, written) = *start;
+    snapshot.restore(cx);
+    cx.written_goal = written;
+    retrying();
+    let _noted = (failed.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
+    let again = {
+        let _outer = Restore(&LATE, LATE.replace(Late::Off));
+        let _again = Restore(&AGAIN, AGAIN.replace(true));
+        once(cx)
+    };
+    match (again, failed) {
+        (Err(second), Some(first))
+            if !crate::undo::fatal(&second)
+                && !matches!(first.kind, stitchwort_syntax::Kind::Resource(_)) =>
+        {
+            Err(first)
+        }
+        (again, _) => again,
+    }
+}
+
+/// Puts a switch back, also where a panic passes ([`without`]).
+struct Restore<T: Copy + 'static>(&'static std::thread::LocalKey<Cell<T>>, T);
+
+impl<T: Copy> Drop for Restore<T> {
+    fn drop(&mut self) {
+        self.0.set(self.1);
+    }
 }
 
 /// Whether the step may run: not inside [`without`].
@@ -150,6 +260,9 @@ pub(crate) type Oracle<'o, 'e> = dyn Fn(&mut Ctx<'e>, &Term, usize) -> Result<bo
 /// path: each costs an unfolding, a read-back and a walk of it.
 const MAX_TRIES: usize = 64;
 
+/// How many calls [`opened_nearest`] opens one inside another, at most.
+const NEAREST: usize = 4;
+
 /// The type of the annotation that marks an occurrence during the walk:
 /// never a real unknown, and stripped before the term is returned.
 const OCCURRENCE: usize = usize::MAX - 1;
@@ -166,6 +279,49 @@ pub(crate) fn opened<'e>(
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
 ) -> Result<Option<Term>> {
+    Ok(opened_within(cx, target, keys, relevant, oracle, usize::MAX)?.0)
+}
+
+/// [`opened`] with calls opened at most one inside another, then two, up to
+/// [`NEAREST`], each with tries of its own, before any number: the occurrence
+/// in the fewest calls. Without a usual search to agree with, opening more
+/// can leave an arm to compare what a large call computes to. With one,
+/// `checked`, any number comes first, and the rest if that runs out of tries.
+/// Whether it was found by those, which are the late search, is given too.
+pub(crate) fn opened_nearest<'e>(
+    cx: &mut Ctx<'e>,
+    target: &Term,
+    keys: &[Key],
+    relevant: &[usize],
+    oracle: &Oracle<'_, 'e>,
+    checked: bool,
+) -> Result<Option<(Term, bool)>> {
+    if checked {
+        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, usize::MAX)?;
+        if found.is_some() || !ran_out {
+            return Ok(found.map(|t| (t, false)));
+        }
+    }
+    for deepest in (1..=NEAREST).chain([usize::MAX]) {
+        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, deepest)?;
+        // Deeper would run out too, before it came to more.
+        if found.is_some() || ran_out {
+            return Ok(found.map(|t| (t, true)));
+        }
+    }
+    Ok(None)
+}
+
+/// [`opened`] with calls opened at most `deepest` inside one another, and
+/// whether the tries ran out.
+fn opened_within<'e>(
+    cx: &mut Ctx<'e>,
+    target: &Term,
+    keys: &[Key],
+    relevant: &[usize],
+    oracle: &Oracle<'_, 'e>,
+    deepest: usize,
+) -> Result<(Option<Term>, bool)> {
     let level = cx.level();
     let mut is_relevant = vec![false; level];
     for &l in relevant {
@@ -174,7 +330,7 @@ pub(crate) fn opened<'e>(
         }
     }
     if !is_relevant.iter().any(|&r| r) {
-        return Ok(None);
+        return Ok((None, false));
     }
     let g = cx.g();
     let heads = keys
@@ -192,14 +348,16 @@ pub(crate) fn opened<'e>(
         relevant: is_relevant,
         oracle,
         level,
+        deepest,
         opening: RefCell::new(Vec::new()),
         opened: Cell::new(0),
         tries: Cell::new(0),
         error: RefCell::new(None),
     };
     let walked = walk.walk(target, 0)?;
+    let ran_out = walk.tries.get() >= MAX_TRIES;
     if walk.opened.get() == 0 {
-        return Ok(None);
+        return Ok((None, ran_out));
     }
     let stripped = replace_with(
         &g,
@@ -214,7 +372,7 @@ pub(crate) fn opened<'e>(
             .any(|(t, _)| matches!(t, Term::Meta(OCCURRENCE))),
         "an occurrence's mark survived the walk"
     );
-    Ok(Some(stripped))
+    Ok((Some(stripped), ran_out))
 }
 
 struct Walk<'c, 'e, 'k, 'o> {
@@ -229,7 +387,10 @@ struct Walk<'c, 'e, 'k, 'o> {
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
     level: usize,
-    /// The definitions whose calls are being opened, outermost first.
+    /// How many calls may be open one inside another.
+    deepest: usize,
+    /// The definitions whose calls are being opened, outermost first, two
+    /// for each call.
     opening: RefCell<Vec<DefId>>,
     /// Calls opened and kept open: on the path.
     opened: Cell<usize>,
@@ -308,6 +469,7 @@ impl Walk<'_, '_, '_, '_> {
         }
         if !mentions
             || self.tries.get() >= MAX_TRIES
+            || self.opening.borrow().len() / 2 >= self.deepest
             || self.opening.borrow().contains(&id)
             || !self.may_reach(id, &call)
         {

@@ -41,6 +41,14 @@ pub(super) struct Lib {
     /// Whether types that hold one number are read as it. `auto`, `cases` and
     /// `byFacts` leave it as it starts, not read.
     pub(super) one_field: std::cell::Cell<OneField>,
+    /// Whether a side of a goal `p ∨ q` is taken apart. `auto`, `cases` and
+    /// `byFacts` leave it as it starts, not.
+    pub(super) either: std::cell::Cell<Either>,
+    /// The splits left for taking sides apart ([`prove_apart`]).
+    pub(super) goal_splits: std::cell::Cell<usize>,
+    /// Whether what is being proved is one side of the goal alone, for a
+    /// failure's message.
+    pub(super) alone: std::cell::Cell<Alone>,
     pub(super) ordering: DataId,
     pub(super) ordering_dec_eq: DefId,
     pub(super) less: (DataId, usize),
@@ -501,6 +509,9 @@ impl Lib {
             auto_goal: None,
             arms: true,
             one_field: std::cell::Cell::new(OneField::Unmet),
+            either: std::cell::Cell::new(Either::Unmet),
+            goal_splits: std::cell::Cell::new(0),
+            alone: std::cell::Cell::new(Alone::No),
             ordering: builtin_data(cx, Builtin::Ordering)?,
             ordering_dec_eq: def("Std.Ordering.decEq")?,
             less: builtin_ctor(cx, Builtin::OrderingLess)?,

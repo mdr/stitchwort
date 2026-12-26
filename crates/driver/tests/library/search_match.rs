@@ -4,9 +4,12 @@
 //! theorem's variables (D2067), named holes under the pattern's binders,
 //! and the patterns refused.
 
+use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::driver::{Session, with_session};
-use stitchwort_driver::search::{Options, Report, Scope};
+use stitchwort_driver::search::{Options, Report, Scope, check_library_names};
+use stitchwort_elab::LibraryIndex;
 use stitchwort_elab::search::{Item, Mode, Opts, Side};
+use stitchwort_syntax::{Diagnostic, SourceMap, Span};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -138,6 +141,69 @@ fn a_dot_call_on_a_hole_names_the_functions_it_might_mean() {
             error.notes[0].contains("`List.filter ?xs`"),
             "{query}: {error:?}"
         );
+    }
+}
+
+/// A misspelt library name is refused by the library's index alone, with the
+/// error the loaded library gives (SW-8533).
+#[test]
+fn a_misspelt_library_name_is_refused_as_the_loaded_library_does() {
+    for query in [
+        "List.filterr ?p ?xs = _",
+        "Nat → Std.List.lenght _ = 0",
+        "List.filterr",
+    ] {
+        let early = check_library_names(query, STACK, &mut SourceMap::new()).expect_err("early");
+        let late = with_session(STACK, Session::for_stack, |session| {
+            (session.search(query, &Options::default(), &Scope::Project(Vec::new())))
+                .expect_err("late")
+        });
+        let said = |d: &Diagnostic| {
+            let labels: Vec<_> = (d.labels.iter())
+                .map(|l| (l.span.range(), l.message.clone()))
+                .collect();
+            (d.message.clone(), labels, d.notes.clone())
+        };
+        assert_eq!(said(&early), said(&late), "{query}");
+    }
+}
+
+/// No name the checked library has is refused by its index, those the
+/// compiler generates (constructors, fields, derived functions) included.
+#[test]
+fn no_name_of_the_library_is_taken_for_a_misspelling() {
+    let names = with_session(STACK, Session::for_stack, |session| {
+        crate::search_bench::load_library(session);
+        let g = session.elab.ev();
+        let mut names: Vec<String> = Vec::new();
+        for d in 0..g.env.defs().len() {
+            names.push(g.def(DefId(d)).path().to_string());
+        }
+        for d in 0..g.env.datas().len() {
+            let data = g.data(DataId(d));
+            names.push(data.path().to_string());
+            for ctor in data.ctors() {
+                names.push(format!("{}.{}", data.path(), ctor.name));
+            }
+        }
+        names
+    });
+    let index = LibraryIndex::standard(STACK).expect("the index");
+    let at = Span::new(SourceMap::new().add("<name>", ""), 0, 0);
+    let refused: Vec<&String> = (names.iter())
+        // One with a `%` can't be written.
+        .filter(|name| !name.contains('%') && index.misspelt(name, at).is_some())
+        .collect();
+    assert!(names.len() > 10_000, "{}", names.len());
+    assert_eq!(refused, Vec::<&String>::new());
+    // A dot call on a constructor, a longer name, and another language's.
+    for name in [
+        "Less.flippedd",
+        "List.filter.eqq",
+        "Nat.times",
+        "Nat.ofIntt",
+    ] {
+        assert!(index.misspelt(name, at).is_none(), "{name}");
     }
 }
 
