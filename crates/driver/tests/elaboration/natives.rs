@@ -232,7 +232,13 @@ fn as_prelude(source: &str) -> Vec<&'static str> {
     let mut diagnostics = elab.elaborate_module(&module);
     // The elaborator only proposes `L-FORALL-ARROW`; the text decides.
     stitchwort_elab::keep_written_arrows(&mut diagnostics, |_| Some(source));
-    diagnostics.into_iter().map(|d| d.code).collect()
+    // A doc's link to a library file outside the prelude names nothing yet:
+    // the driver keeps these until the whole library is there.
+    diagnostics
+        .into_iter()
+        .map(|d| d.code)
+        .filter(|code| *code != "W-DOC-LINK")
+        .collect()
 }
 
 #[test]

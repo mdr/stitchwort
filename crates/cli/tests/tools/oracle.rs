@@ -38,7 +38,7 @@ fn scratch(name: &str) -> PathBuf {
 /// and one that is redundant (the fact is already the proposition); a
 /// helper that is removable (the proof is accepted where the test fact is
 /// expected) and one that is needed (the equation is an argument of
-/// `Eq.flipped`, where nothing says what to build).
+/// the receiver of `.flipped`, where nothing says what to build).
 const FIXTURE: &str = "\
 namespace Laws
 
@@ -50,7 +50,7 @@ theorem redundant (a b: Nat) (h: Nat.leq a b = True): Nat.leq a b = True := h.re
 
 theorem removable (x: Bool) (h: x ≠ True): x = False := Bool.falseOfNotTrue x h
 
-theorem helperNeeded (x: Bool) (h: x ≠ True): False = x := Eq.flipped (Bool.falseOfNotTrue x h)
+theorem helperNeeded (x: Bool) (h: x ≠ True): False = x := (Bool.falseOfNotTrue x h).flipped
 ";
 
 fn verdicts(result: &Value) -> Vec<(u64, String)> {
