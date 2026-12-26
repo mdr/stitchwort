@@ -1,5 +1,5 @@
 {
-  "next": 8701,
+  "next": 8702,
   "tickets": [
     {
       "id": 47,
@@ -90322,6 +90322,22 @@
       ],
       "epic": "test-infra",
       "body": "From Overmind, 26 Dec. (1) seed 0x9e3779b9's other cases never ran and the summary was lost. (2) an_answer_before_the_whole_request_on_the_machine failed once on Linux with a cold cache (nobody called: EAGAIN, net.rs:1133), as run checks the library after PATIENCE begins; three reruns pass. Check the source before the clock starts.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8701,
+      "title": "The effects memo says 'performs nothing' where the walk without it says 'may perform': the shadow check over std fails in Http",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind on main c52c463ee0, 26 Dec; new since batch 73. effects.rs:4062, reached from performing_special. Program: scratchpad keep-8701/a.sw (a let start := …; let fed := start.feed …; fed.closed.map (.body)), with STITCHWORT_SHADOW_MEMO=1. A type on let fed removes it. Suspected, not shown: SW-8531 made a call of a bound name whose type can't be told 'may perform', while the memo (performs_memo.rs: unsolved_binding_type, pending_binding_holds) still reuses answers on the older rule. No program known to go wrong; the risk is a computation taken as plain by a remembered answer. SW-8531's pass on Http doesn't clear it: its std had no such test. The rest of Http and Sql are unchecked on main.\n\nGiven to Overmind at 21:26 on 26 Dec, as a build lane after its wide check (est. 75 min); confirmed on the Mac on batch 79 (effects.rs:4123 there).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
