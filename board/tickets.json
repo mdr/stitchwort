@@ -1,5 +1,5 @@
 {
-  "next": 8703,
+  "next": 8704,
   "tickets": [
     {
       "id": 47,
@@ -90201,7 +90201,7 @@
     {
       "id": 8693,
       "title": "A JSON codec written by hand is as good as a mark: null in an Option field, the log's line, and Json.unread",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90209,7 +90209,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, findings 1, 3, 4, 6. A codec by Json.Codec.via over Json gets the null of an Option field itself; Json.unread says Ok [] where it can't see inside; problem.describe says only 'refused by the type's own check'; json.either and json.text don't reach through a new type.\n\nDone on lane/SW-8693 (f3b86fd86d, 16b50b634e), diff read by the orchestrator; in batch 81. A codec by hand over free JSON says so in its shape (Described.Shape.SByHand), so an option's null is its None; Json.Codec.viaExplained keeps the path and reason of an inner error; Json.unread names what it can't see into; json.text, json.digits, json.either and json.as stand before a new type. The codec laws keep their statements. Side effect: where a codec by hand sits in an Option, [null] from outside reads as its value null. What D4248 and D4249 would need is in the lane's report: flat keys must be distinct (keysApart); untagged forms must not overlap. Trial 11: 21 lines fewer. Model result: Opus, worked, 42 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90354,6 +90354,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8699's lane, not looked into.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8703,
+      "title": "json.text and its like on a field whose new type has a codec by hand: the note suggests a mark on the type, which would clash with its instance",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8693's lane: it should say to change the instance.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
