@@ -73,6 +73,7 @@ def tabled (table: List Net.Exchange) (prog: () → {Net | e} a): {e} (a, Nat) :
         if waiting.length == 0 then resume (Ok Net.Received.TimedOut) waiting strange
         else resume (Ok (Net.Received.Arrived waiting)) Bytes.empty strange
       | Net.close _, resume => waiting strange => resume () waiting strange
+      | Net.sendWatching _, resume => waiting strange => resume (Err Net.Error.Stale) waiting (strange + 1)
       | Net.finishSending _, resume => waiting strange => resume () waiting strange
       | Net.askedToStop _, resume => waiting strange => resume False waiting strange
       | Net.stopListening _, resume => waiting strange => resume () waiting strange

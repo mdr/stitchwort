@@ -1308,6 +1308,8 @@ def Server.talking (prog: () → {Net, Clock, State Server | e} a): {Net, Clock,
     | Net.listen ask, resume => resume (Net.listen ask)
     | Net.accept listener, resume => resume (Net.accept listener)
     | Net.askedToStop _, resume => resume (Net.askedToStop ())
+    | Net.sendWatching (socket, pieces, limit), resume =>
+      if ¬mine socket then resume (Net.sendWatching (socket, pieces, limit)) else resume (Err Net.Error.Stale)
     | Net.finishSending socket, resume => resume (Net.finishSending socket)
     | Net.stopListening listener, resume => resume (Net.stopListening listener)
     | Net.connect ask, resume => resume (Net.connect ask)

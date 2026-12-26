@@ -131,7 +131,8 @@ pub fn answered(name: &str, answer: &Wire) -> String {
         // None of these succeeds with two texts: they answer handles, a
         // port, 0 or 1, and bytes.
         (
-            "net.listen" | "net.accept" | "net.connect" | "net.receive" | "net.send",
+            "net.listen" | "net.accept" | "net.connect" | "net.receive" | "net.send"
+            | "net.sendWatching",
             [Wire::Words(code), Wire::Words(message)],
         ) => (NET_KINDS.iter().find(|kind| *kind == code), Some(message)),
         _ => (None, None),

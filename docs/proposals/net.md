@@ -249,6 +249,19 @@ Where the code differs from the sections above:
   a caller already gone and a second finish are nothing; a `send`
   afterwards is `PeerGone`. In the fake the caller stays open with its
   steps readable, and its record says `finishedSending`.
+- **`Net.sendWatching`**, host row `net.sendWatching` (SW-8643): `send`, but
+  where it has to wait for room it also stops once there is something to
+  receive, and answers how many bytes went. An operation of its own, so
+  that `send` keeps its meaning for a server and for PostgreSQL, which
+  must send to the end whatever arrives. It looks only when it has to
+  wait, so a short message is one write and no `poll`, and a script whose
+  peer speaks first still hears the whole of it. In the fake,
+  `Net.Faults.room` is how many bytes a caller takes. With TLS under the
+  same functions, "something to receive" must be something for the
+  program: the host reads and handles the records that carry none (a
+  session ticket, a key update) and goes on sending, and bytes it has
+  already decrypted count without a `poll`. The count is then of the
+  program's bytes that the TLS layer took.
 - **A handle's number** has a third part above the slot and the count: a
   64-bit key the table draws at random. Without it the first listener is
   always 1024, and a number made up, or from another table, could be a
