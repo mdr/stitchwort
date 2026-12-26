@@ -1455,6 +1455,7 @@ theorem Fail.toResultThen ∀ (t: () -> {Fail} a) (k: a -> {Fail} b):
     | Call () rest
   ```
 - `reify` is a keyword only right after `match`; elsewhere it's an ordinary name. `match h: reify t` is refused: the equation would be between computations, whose type has no spelling.
+- **A handler that has nothing to handle.** `Effect.passes run cases` (`import Std (Effect)`) proves `run (() => service ()) () = service ()`, for any `service` whose row has none of the abilities `run` handles, if `run` hands every other operation on: no induction, whatever the abilities are. Write `run` as a `def` with its rows, `def ran (source: Entropy.Source) (service: () → {Entropy, Fail} a) (): {Fail} a := Entropy.given source service`, and the equation as a theorem of its own, `Effect.passes (ran source) cases`, to `rewrite` with. `Effect.passesInto` is the same where the statement's row has more in it than `service` performs. Neither is for a handler that keeps a count of what it hands on.
 - `examples/accept/reify-fail.sw` has the laws, `Fail.toResultMap` (by induction on the list, with a split on `f x` and then on the rest), and one-step splits of a user's `State` computation.
 
 ## `Text` helpers
