@@ -331,6 +331,26 @@ const ASKS: &[(&str, usize)] = &[
     ("CALL\n  ask()", 2),
     ("let x := CALL\n  ask()", 2),
     ("let _ := ask()\n  CALL", 2),
+    // The end of a branch of one of those.
+    ("let x := if r.size == 1 then CALL else CALL\n  ask()", 2),
+    ("let x := if r.size == 1 then CALL else 3\n  ask()", 2),
+    ("let x: Nat := if r.size == 1 then CALL else 3\n  ask()", 2),
+    // The end of a branch or a block in an argument that is run, because
+    // something else in it performs.
+    ("konst 1 (if ask() == 3 then CALL else 2)", 2),
+    ("konst 1 (if ask() == 0 then CALL else 2)", 1),
+    ("konst 1 (if ask() == 0 then 2 else CALL)", 2),
+    ("konst 1 (if ask() == 3 then CALL else CALL)", 2),
+    ("konst 1 (if r.size == 1 then CALL else ask())", 1),
+    ("konst 1 (match ask() with | 3 => CALL | n => n)", 2),
+    ("konst 1 (let y := ask(); CALL)", 2),
+    (
+        "konst 1 (let y := ask(); if r.size == 1 then CALL else y)",
+        2,
+    ),
+    ("konst 1 (add (ask()) 2 |> (n => CALL))", 2),
+    // One in which nothing else does stays as written.
+    ("konst (ask()) (if r.size == 1 then CALL else CALL)", 1),
     // Places that need a value.
     ("ask() + CALL", 2),
     ("add (ask()) (CALL)", 2),
@@ -348,13 +368,6 @@ const ASKS: &[(&str, usize)] = &[
     ("konst (ask()) \"${CALL}\"", 2),
     ("konst (ask()) [1, CALL]", 2),
     ("konst (ask()) (same 1 (CALL))", 2),
-];
-
-/// The same for the calls of a computed function only: at the end of a
-/// branch.
-const BRANCH_ASKS: &[(&str, usize)] = &[
-    ("let x := if r.size == 1 then CALL else CALL\n  ask()", 2),
-    ("let x: Nat := if r.size == 1 then CALL else 3\n  ask()", 2),
 ];
 
 /// A line that asks once, and that a declaration's first check refuses: an
@@ -420,11 +433,11 @@ fn a_computed_function_is_run_in_an_operand() {
     assert_accepted(COMPUTED, "zork");
 }
 
-/// The bodies of `table` with `call`, each alone and after [`SECOND`]: a
-/// function, and a theorem that says how often it asks.
-fn asking(table: &[(&str, usize)], call: &str) -> Vec<String> {
+/// [`ASKS`] for `call`, each body alone and after [`SECOND`]: a function, and
+/// a theorem that says how often it asks.
+fn asking(call: &str) -> Vec<String> {
     let mut programs = Vec::new();
-    for (body, asks) in table {
+    for (body, asks) in ASKS {
         let body = body.replace("CALL", call);
         for (before, asks) in [(String::new(), *asks), (format!("{SECOND}\n  "), asks + 1)] {
             programs.push(format!(
@@ -437,8 +450,8 @@ fn asking(table: &[(&str, usize)], call: &str) -> Vec<String> {
 }
 
 /// [`assert_accepted`] for [`asking`]'s programs.
-fn assert_asks(table: &[(&str, usize)], call: &str, name: &str) {
-    let programs = asking(table, call);
+fn assert_asks(call: &str, name: &str) {
+    let programs = asking(call);
     let programs: Vec<&str> = programs.iter().map(String::as_str).collect();
     assert_accepted(&programs, name);
 }
@@ -446,15 +459,14 @@ fn assert_asks(table: &[(&str, usize)], call: &str, name: &str) {
 #[test]
 fn a_bound_call_runs_by_the_place_it_is_in_whatever_its_name() {
     for name in NAMES {
-        assert_asks(ASKS, CALLS[0], name);
+        assert_asks(CALLS[0], name);
     }
 }
 
 #[test]
 fn a_computed_call_runs_by_the_place_it_is_in() {
     for call in &CALLS[1..] {
-        assert_asks(ASKS, call, "zork");
-        assert_asks(BRANCH_ASKS, call, "zork");
+        assert_asks(call, "zork");
     }
 }
 

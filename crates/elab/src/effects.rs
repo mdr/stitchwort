@@ -6218,11 +6218,14 @@ enum Reaches {
 /// elaborated, and that is undone: with the arguments, a call nested in a
 /// callback of another would be elaborated twice at each level. For a named
 /// function or a method nothing is: its type has been read, and didn't tell.
+/// Nor for a lambda, whose type says nothing without its arguments.
 fn computed_call_reaches(cx: &mut Ctx, expr: &Expr) -> Result<Reaches> {
     let Some((head, explicit)) = computed_head(cx, expr)? else {
         return Ok(Reaches::Value);
     };
-    if let Expr::Var(_) = head {
+    // What a lambda called in place gives may be its argument's to say:
+    // `(g => g()) f` runs `f`.
+    if let Expr::Var(_) | Expr::Lam(..) = head {
         return Ok(Reaches::Arguments);
     }
     if let Expr::Field(recv, field, _) = head
@@ -6289,9 +6292,15 @@ fn check_or_run_computed(
     if matches!(reaches, Reaches::Value) {
         return Ok((check(cx, expr, t)?, false));
     }
+    let in_place = matches!(computed_head(cx, expr)?, Some((Expr::Lam(..), _)));
     let ran = crate::undo::transaction(cx, |cx| {
-        let (term, found) = infer(cx, expr)?;
-        let (term, found) = insert(cx, term, found)?;
+        let inferred = infer(cx, expr).and_then(|(term, found)| insert(cx, term, found));
+        let (term, found) = match inferred {
+            // A lambda's body may need `t` to be checked at all, as the plain
+            // check below does with it.
+            Err(e) if in_place && !crate::undo::fatal(&e) => return Ok(None),
+            inferred => inferred?,
+        };
         let found = force(&cx.g(), found)?;
         let Some((from, result)) = comp_parts(cx, &found)? else {
             return Ok(None);
