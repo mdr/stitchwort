@@ -592,6 +592,17 @@ fn import_everything_is_read_with_its_dots() {
     assert!(e.message.contains("a name to import"), "{e:?}");
     let e = parse_error("import List\n");
     assert!(e.message.contains("`(` and the names to import"), "{e:?}");
+    // A keyword too (SW-8670), but not one that starts the next declaration.
+    let e = parse_error("import Std (arithmetic, Nat)\n");
+    assert!(
+        (e.notes.iter()).any(|n| n.contains("`arithmetic` is a keyword")),
+        "{e:?}"
+    );
+    let e = parse_error("import Std (Nat,\n\ndef one: Nat := 1\n");
+    assert!(
+        !(e.notes.iter()).any(|n| n.contains("is a keyword")),
+        "{e:?}"
+    );
     // The language's own, which a newcomer may look for in `Std` (SW-8019).
     for source in ["import Std (Prop)\n", "import Std (Nat, Type)\n"] {
         let e = parse_error(source);

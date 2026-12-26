@@ -25,7 +25,9 @@ expression: warnings
     │ 
     │ Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
     │ 
-    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+    │ Note 2: where something has to come between them that can't be inside `alone`, such as a call to another service, read again inside the `alone` that writes, and write only if what was found still holds
+    │ 
+    │ Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
 [L-SPLIT-TRANSACTION] Warning: `playedInIo` changes the shelf because of what it read there, and somebody else may change it in between
     ╭─[ accept/lint-split-own-marks.sw:69:23 ]
@@ -40,7 +42,9 @@ expression: warnings
     │     
     │     Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
     │     
-    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+    │     Note 2: where something has to come between them that can't be inside `alone`, such as a call to another service, read again inside the `alone` that writes, and write only if what was found still holds
+    │     
+    │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
 [L-SPLIT-TRANSACTION] Warning: `moreThanPlayed` changes the shelf because of what it read there, and somebody else may change it in between
     ╭─[ accept/lint-split-own-marks.sw:73:5 ]

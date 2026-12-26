@@ -2876,11 +2876,14 @@ impl Elaborator {
                 .collect();
             return Some(format!("did you mean {}?", or_list(&alike)));
         }
-        let functions: Vec<String> = (members.iter())
-            .filter(|m| self.is_written_function(key, m))
-            .map(|m| format!("`{m}`"))
-            .collect();
-        match &functions[..] {
+        let written = |function: bool| -> Vec<String> {
+            (members.iter())
+                .filter(|m| self.is_written(key, m, function))
+                .map(|m| format!("`{m}`"))
+                .collect()
+        };
+        let functions = written(true);
+        let note = match &functions[..] {
             [] => None,
             [one] => Some(format!("the one function in `{shown}` is {one}")),
             [init @ .., last] if init.len() < FUNCTIONS_LISTED => Some(format!(
@@ -2888,13 +2891,21 @@ impl Elaborator {
                 init.join(", ")
             )),
             _ => None,
-        }
+        }?;
+        Some(match &written(false)[..] {
+            [one] => format!("{note}, and its one constant is {one}"),
+            [init @ .., last] if init.len() < CONSTANTS_LISTED => format!(
+                "{note}, and its constants are {} and {last}",
+                init.join(", ")
+            ),
+            _ => note,
+        })
     }
 
-    /// Whether `key.member` is a function someone wrote: not a theorem, an
-    /// instance, a field, a constructor, or what a type's declaration
-    /// generates.
-    fn is_written_function(&self, key: &str, member: &str) -> bool {
+    /// Whether `key.member` is a function (or, without `function`, a
+    /// constant) someone wrote: not a theorem, an instance, a field, a
+    /// constructor, or what a type's declaration generates.
+    fn is_written(&self, key: &str, member: &str, function: bool) -> bool {
         let full = format!("{key}.{member}");
         let field = || {
             matches!(self.scope.get(key), Some((Global::Data(d), _))
@@ -2912,17 +2923,21 @@ impl Elaborator {
                 !self.is_proof_name(&full)
                     && !def.instance()
                     && owner != Some(def.span())
-                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..))
+                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..)) == function
                     && !field()
             }
             Some((Global::Pending(..), _)) => {
                 self.library_index()
-                    .is_some_and(|index| index.is_written_function(&full))
+                    .is_some_and(|index| index.is_written(&full, function))
                     && !field()
             }
             Some((Global::Unchecked(i), _)) => {
                 let item = &self.unit.module.items[i];
-                item.function && !item.theorem && !item.instance
+                item.function == function
+                    && item.kind == crate::module::Kind::Def
+                    && !item.synonym
+                    && !item.theorem
+                    && !item.instance
             }
             _ => false,
         }
@@ -5588,6 +5603,9 @@ pub fn near_miss(distance: usize, written: &str) -> bool {
 /// How many of a namespace's functions, less one, an error about an unknown
 /// one lists: a type's own few, and not `List`'s hundreds.
 const FUNCTIONS_LISTED: usize = 10;
+
+/// The same of its constants, which are listed beside its functions.
+const CONSTANTS_LISTED: usize = 20;
 
 /// The words of a camel-case name, in lower case: `len`, `of` and `append`
 /// for `lenOfAppend`.

@@ -653,9 +653,10 @@ impl LibraryIndex {
         })
     }
 
-    /// Whether `key` is a function someone wrote: declared with a function
-    /// type, and no theorem, instance or alias.
-    pub fn is_written_function(&self, key: &str) -> bool {
+    /// Whether `key` is a function (or, without `function`, a constant)
+    /// someone wrote: declared with a function type (or another), and no
+    /// theorem, instance or alias.
+    pub fn is_written(&self, key: &str, function: bool) -> bool {
         let Some(file) = self.owner(key).map(|f| &self.files[f]) else {
             return false;
         };
@@ -663,7 +664,7 @@ impl LibraryIndex {
             return false;
         };
         name.kind == PendingKind::Def
-            && name.function
+            && name.function == function
             && file.module().decls.iter().any(|decl| {
                 matches!(
                     decl,
@@ -715,7 +716,7 @@ impl LibraryIndex {
                 let path = key.strip_prefix("Std.")?;
                 let (namespace, name) = path.rsplit_once('.')?;
                 let takes_one = name == field
-                    && self.is_written_function(key)
+                    && self.is_written(key, true)
                     && (self.first_explicit_type(key))
                         .is_some_and(|head| last_part(head) == last_part(namespace));
                 takes_one.then_some((file != 0, path))
