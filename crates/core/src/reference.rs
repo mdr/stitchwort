@@ -1392,6 +1392,11 @@ fn eval_tree(
             let Some(body) = body else {
                 return Ok(None);
             };
+            if let [list] = &fields[..]
+                && body.mentions(0)
+            {
+                charge_array_copy(g, *d, list)?;
+            }
             let (scrutinee, first) = (env.len() - 1 - ix, env.len());
             bound.extend((0..fields.len()).map(|field| Bound {
                 d: *d,

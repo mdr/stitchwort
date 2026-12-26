@@ -521,6 +521,7 @@ impl Elaborator {
             span: std::cell::Cell::new(None),
             binders: Default::default(),
             untyped: Default::default(),
+            lists: Default::default(),
         };
         // First for the time functions it reaches that aren't made.
         let found = Discovery::default();
@@ -1677,6 +1678,7 @@ impl Elaborator {
             span: std::cell::Cell::new(Some(def.span())),
             binders: Default::default(),
             untyped: Default::default(),
+            lists: Default::default(),
         };
         walk.tree(&tree, 0)
     }
@@ -2404,6 +2406,9 @@ struct Walk<'a> {
     /// Set where a copy's charge was refused because a type wasn't known:
     /// [`Self::method_cost`] then works out its parameters' types.
     untyped: std::cell::Cell<bool>,
+    /// The depths of the lists that the `match`es above the term being
+    /// walked took out of arrays ([`Self::list_read`]).
+    lists: std::cell::RefCell<Vec<usize>>,
 }
 
 impl Walk<'_> {
@@ -2457,6 +2462,32 @@ impl Walk<'_> {
         Ok(out)
     }
 
+    /// Whether a `match` on a variable of `data` makes a list for its branch:
+    /// the runtimes store an array as a buffer, and `{ toList }` as a pattern
+    /// reads the list out as `array.toList` does (`lower.rs`, `ToList`), if
+    /// the branch uses it.
+    ///
+    /// Taking any other value apart makes nothing, and is free as the reads
+    /// of the fields it binds are: a data type's fields are where they are,
+    /// a `Nat`, an `Int`, a `Char`, a `Float` or a `Fin` is a number, tested
+    /// and lessened by one step, and a function's body has a fixed number of
+    /// `match`es on the way to a leaf, whose call is charged 1. A `Bytes` is
+    /// a buffer too, but nothing that takes one apart has a time
+    /// ([`Self::not_bytes`]); and a `Text`'s operations are charged by their
+    /// definitions on its characters, this one among them (SW-5566).
+    fn list_read(&self, data: DataId, body: &Term) -> bool {
+        self.e.kernel.env.registry().is_data(Builtin::Array, data) && body.mentions(0)
+    }
+
+    /// What reading out the lists of [`Self::lists`] costs, at depth `d`.
+    fn lists_cost(&self, d: usize) -> std::result::Result<Option<Term>, Why> {
+        let lists = self.lists.borrow().clone();
+        lists.into_iter().try_fold(None, |cost, at| {
+            let list = Term::Var(d - 1 - at);
+            Ok(self.plus(cost, Some(self.array_copy(&list, &list, d)?)))
+        })
+    }
+
     fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
         nesting(self.e)?;
         match term {
@@ -2477,7 +2508,15 @@ impl Walk<'_> {
                                 Some(body) => {
                                     let types = self.field_types(*ix, *data, c, d)?;
                                     let inner = d + b.names.len();
-                                    Some(Rc::new(self.under(d, types, || self.tree(body, inner))?))
+                                    let read = self.list_read(*data, body);
+                                    if read {
+                                        self.lists.borrow_mut().push(d);
+                                    }
+                                    let time = self.under(d, types, || self.tree(body, inner));
+                                    if read {
+                                        self.lists.borrow_mut().pop();
+                                    }
+                                    Some(Rc::new(time?))
                                 }
                                 None => None,
                             },
@@ -2501,7 +2540,10 @@ impl Walk<'_> {
                     Rc::new(self.tree(default, d)?),
                 ))
             }
-            leaf if self.m.wrapper => self.wrapper_leaf(leaf, d),
+            leaf if self.m.wrapper => {
+                let lists = self.lists_cost(d)?;
+                Ok(self.plus(lists, Some(self.wrapper_leaf(leaf, d)?)).unwrap())
+            }
             leaf => {
                 // The eta parameters, applied: the cost of the function
                 // value's call on them (`g ∘ h` applied is a call of `∘`).
@@ -2513,7 +2555,7 @@ impl Walk<'_> {
                         Term::App(Rc::new(f), Rc::new(x), *icit)
                     },
                 );
-                let cost = self.cost(&applied, d)?;
+                let cost = self.plus(self.lists_cost(d)?, self.cost(&applied, d)?);
                 Ok(if self.m.counted {
                     self.plus(Some(number(1)), cost).unwrap()
                 } else {
@@ -3150,7 +3192,6 @@ impl Walk<'_> {
         } else {
             (self.e.consume_verdicts(self.m.id, site, callee)).map_err(|e| e.to_string())?
         };
-        verdicts.retain(|v| v.owner == self.m.id);
         if self.e.consuming_native(callee).is_none() {
             let summary = self.e.consume_summary(callee).map_err(|e| e.to_string())?;
             for (param, path) in summary.consumes() {

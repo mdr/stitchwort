@@ -4599,10 +4599,13 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
 /// named function given some of its arguments, a definition without a
 /// parameter for the array, an instance's method, and a lambda applied where
 /// it is written. Three read an array out of another, whose items were taken
-/// as unshared because it is. In the last, a callback changes its second
-/// parameter, and the variable beside the array was read for the array. The bounds without a copy hold where
-/// the machine makes none: the array isn't used again, or a row is read once
-/// out of an array of arrays made here.
+/// as unshared because it is. In one, a callback changes its second
+/// parameter, and the variable beside the array was read for the array. Then
+/// a `let` that a change made is changed in a lifted `match`, whose kernel
+/// body makes the `let` again and whose run body is given the caller's. In
+/// the last four, a `match` reads an array's list out. The bounds without a
+/// copy hold where the machine makes none: the array isn't used again, a row
+/// is read once out of an array of arrays made here, or the list isn't read.
 #[test]
 fn a_time_bound_without_its_copy_is_refused() {
     let mut ring = String::from("type Held = { cells: Array Nat, n: Nat }\n\n");
@@ -4666,6 +4669,21 @@ fn a_time_bound_without_its_copy_is_refused() {
          (l.foldRight a (x y => y.set x 1)).size + a.size\n\n\
          def shared (a: Array Nat): Nat := over a [1, 2]\n"
             .to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  let r := match o with\n    | Some k => (b.push k).size\n    | None => 0\n  r + b.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  (match o with\n    | Some k => (b.push k).size\n    | None => 0) + b.size\n".to_string(),
+        "def pushSize (b: Array Nat) (k: Nat): Nat := (b.push k).size\n\ndef shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  let r := match o with\n    | Some k => pushSize b k\n    | None => 0\n  r + b.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  let r := match o with\n    | Some k => (b.push k).size\n    | None => 0\n  r + (b.push 9).size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.push 1\n  let r := match o with\n    | Some k => (b.set 0 k).size\n    | None => 0\n  r + (b.push 9).size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  let c := b.push 1\n  let r := match o with\n    | Some k => (c.push k).size\n    | None => 0\n  r + c.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := if a.size == 3 then a.set 0 5 else a.push 1\n  let r := match o with\n    | Some k => (b.push k).size\n    | None => 0\n  r + b.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  let r := match o with\n    | Some k => b.push k\n    | None => b\n  r.size + b.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  [1, 2, 3].foldLeft 0 (acc x => acc + (match o with\n    | Some _ => (b.push x).size\n    | None => 0))\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  [1, 2, 3, 4, 5].foldLeft 0 (acc x => acc + ((match o with\n    | Some _ => b\n    | None => Array.replicate 1 0).push x).size)\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let o := a.get 1\n  let b := a.set 0 5\n  def go (k: Nat): Nat := (b.push k).size\n  go 1 + b.size\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  match a with\n    | { toList } => toList.headOr 0\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  match a with\n    | { toList = [x, ..rest] } => x\n    | { toList = [] } => 0\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  match Some a with\n    | Some { toList = [x, ..rest] } => x\n    | _ => 0\n".to_string(),
+        "def shared (a: Array Nat): Nat :=\n  let { toList } := a\n  toList.headOr 0\n".to_string(),
     ];
     let names = [
         "def only (n: Nat): Nat := (reduced (Array.replicate (count := n) 0)).size",
@@ -4676,6 +4694,9 @@ fn a_time_bound_without_its_copy_is_refused() {
         "def only (n: Nat): Nat := (Array.replicate (count := n) 0 |> (m => setAt 0 m)).size",
         "def only (n: Nat): Nat :=\n  let rows := [Array.replicate (count := n) 0].toArray\n  \
          ((rows.getOr 0 (Array.replicate 1 0)).set 0 1).size",
+        "def kept (a: Array Nat) (o: Option Nat): Nat :=\n  let b := a.set 0 5\n  match o with\n    | Some k => (b.push k).size\n    | None => 0\n\ndef only (n: Nat): Nat := kept (Array.replicate (count := n) 0) (Some 1)",
+        "def kept (a: Array Nat) (o: Option Nat): Nat :=\n  let b := a.push 1\n  let c := match o with\n    | Some k => b.push k\n    | None => b\n  (c.push 2).size\n\ndef only (n: Nat): Nat := kept (Array.replicate (count := n) 0) (Some 1)",
+        "def unread (a: Array Nat): Nat := match a with\n  | { toList = _ } => a.size\n\ndef only (n: Nat): Nat := unread (Array.replicate (count := n) 0)",
     ];
     let time = "shared.time (Array.replicate (count := 3000) 0)";
     let errors = |program: &str, bound: String| {
@@ -4716,4 +4737,92 @@ fn a_time_bound_without_its_copy_is_refused() {
             "{program}"
         );
     }
+}
+
+/// Taking a value of each built-in type apart in a `match` costs what the
+/// runtimes do for it (SW-8590): nothing for a number, a character or a
+/// text, and for an array the list the branch reads, its length plus 1, as
+/// `a.toList` costs. The machine's count of array copies doesn't see that
+/// list, so only this guards it. A `Bytes` taken apart has no time.
+#[test]
+fn a_match_on_a_built_in_type_costs_what_the_runtimes_do() {
+    let codes = |source: &'static str| {
+        stitchwort_driver::driver::with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            session.use_test_std_cache();
+            (session.load("match.sw", source).err().into_iter().flatten())
+                .filter(|d| d.severity == stitchwort_syntax::Severity::Error)
+                .map(|d| d.code.to_string())
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(
+        codes(
+            r#"
+import Std (Array, Nat, Option, Int, Char, Float, Fin, Text, Vec)
+
+def nat (n: Nat): Nat := match n with
+  | Zero => 0
+  | Succ k => k
+
+def natLiteral (n: Nat): Nat := match n with
+  | 3000 => 1
+  | _ => 0
+
+def int (i: Int): Nat := match i with
+  | OfNat n => n
+  | NegSucc n => n
+
+def char (c: Char): Nat := match c with
+  | MkChar code _ => code
+
+def float (x: Float): Nat := match x with
+  | { bits, valid } => bits
+
+def fin (i: Fin 3): Nat := match i with
+  | FZero => 0
+  | FSucc _ => 1
+
+def array (a: Array Nat): Nat := match a with
+  | { toList } => 0
+
+def arrayList (a: Array Nat): Nat := match a with
+  | { toList = [x, ..rest] } => x
+  | { toList = [] } => 0
+
+def arrayListTwice (a b: Array Nat): Nat := match a, b with
+  | { toList = [x, ..rest] }, { toList = [y, ..more] } => x + y
+  | _, _ => 0
+
+def text (t: Text): Nat := match t with
+  | MkText [c, ..rest] => c.toNat
+  | MkText [] => 0
+
+theorem natIs: nat.time 3000 = 1 := byComputing
+theorem natLiteralIs: natLiteral.time 3000 = 1 := byComputing
+theorem intIs: int.time -3000 = 1 := byComputing
+theorem charIs: char.time 'a' = 1 := byComputing
+theorem floatIs: float.time 1.5 = 1 := byComputing
+theorem finIs: fin.time FZero = 1 := byComputing
+theorem arrayIs: array.time (Array.replicate 30 0) = 1 := byComputing
+theorem arrayListIs: arrayList.time (Array.replicate 30 0) = 32 := byComputing
+theorem arrayListTwiceIs: arrayListTwice.time (Array.replicate 30 0) (Array.replicate 50 0) = 84 := byComputing
+theorem textIs: text.time "abc" = 2 := byComputing
+"#
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        codes(
+            r#"
+import Std (Bytes, List)
+
+def bytes (b: Bytes): Nat := match b with
+  | { toList } => toList.length
+
+def cost (b: Bytes): Nat := bytes.time b
+"#
+        ),
+        ["E-NO-TIME"]
+    );
 }
