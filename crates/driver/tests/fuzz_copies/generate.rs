@@ -12,12 +12,12 @@
 //! most arrays are used once and change in place, at a high one most are
 //! used again.
 //!
-//! **Known causes.** A program can be written with its known causes taken
-//! out ([`Style`]), its other choices the same: every function given as a
-//! value written as a lambda, and rings and chains cut short.
+//! **Known causes.** A program can be made without any of the known causes
+//! of an uncharged copy ([`Without`]), its other choices the same.
 
 use std::fmt::Write as _;
 use std::rc::Rc;
+use std::slice::from_ref;
 
 /// xorshift64*, as in the other fuzzers.
 #[derive(Clone)]
@@ -83,12 +83,29 @@ pub enum Ty {
     Pair(Rc<Ty>, Rc<Ty>),
     /// `{ item: t, extra: Nat }`.
     Gen(Rc<Ty>),
+    /// An array after a field that is a proof.
+    Sure,
+    /// The program's own record of a `t` and an array, whose instance needs
+    /// one of `t`.
+    Par(Rc<Ty>),
     Fun(Vec<Ty>, Rc<Ty>),
 }
 
-use Ty::{Arr, Chain, Crate, Duo, Fun, Gen, Index, List, Nat, Nested, Opt, Own, Pair, Shape, Var};
+use Ty::{
+    Arr, Chain, Crate, Duo, Fun, Gen, Index, List, Nat, Nested, Opt, Own, Pair, Par, Shape, Sure,
+    Var,
+};
 
 impl Ty {
+    /// Whether there is an instance of `Bump` for it.
+    fn bumps(&self) -> bool {
+        match self {
+            Arr | Ty::Box | Own => true,
+            Gen(t) | Par(t) => t.bumps(),
+            _ => false,
+        }
+    }
+
     /// The type as an argument is written: in brackets unless one word.
     fn atom(&self, own: &str) -> String {
         let text = self.text(own);
@@ -111,6 +128,8 @@ impl Ty {
             Shape => "Shape".into(),
             Chain => "Chain".into(),
             Index => "Index 1".into(),
+            Sure => "Sure".into(),
+            Par(t) => format!("{} {}", own.replace("Own", "Par"), t.atom(own)),
             Own => own.into(),
             Var => "t".into(),
             Opt(t) => format!("Option {}", t.atom(own)),
@@ -134,7 +153,7 @@ impl Ty {
     fn has_var(&self) -> bool {
         match self {
             Var => true,
-            Opt(t) | List(t) | Gen(t) => t.has_var(),
+            Opt(t) | List(t) | Gen(t) | Par(t) => t.has_var(),
             Pair(a, b) => a.has_var() || b.has_var(),
             Fun(args, ret) => args.iter().any(Ty::has_var) || ret.has_var(),
             _ => false,
@@ -149,6 +168,7 @@ impl Ty {
             Opt(t) => Opt(rc(t)),
             List(t) => List(rc(t)),
             Gen(t) => Gen(rc(t)),
+            Par(t) => Par(rc(t)),
             Pair(a, b) => Pair(rc(a), rc(b)),
             Fun(args, ret) => Fun(args.iter().map(|a| a.at(to)).collect(), rc(ret)),
             other => other.clone(),
@@ -163,7 +183,9 @@ impl Ty {
         }
         match (self, wanted) {
             (Var, w) => Some(Some(w.clone())),
-            (Opt(t), Opt(w)) | (List(t), List(w)) | (Gen(t), Gen(w)) => t.matching(w),
+            (Opt(t), Opt(w)) | (List(t), List(w)) | (Gen(t), Gen(w)) | (Par(t), Par(w)) => {
+                t.matching(w)
+            }
             (Pair(a, b), Pair(x, y)) => match (a.matching(x)?, b.matching(y)?) {
                 (Some(l), Some(r)) => (l == r).then_some(Some(l)),
                 (l, r) => Some(l.or(r)),
@@ -205,32 +227,157 @@ pub struct Node {
     named: bool,
 }
 
-/// How a program is written.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Style {
-    /// Every function given as a value is a lambda, `x => g x` for `g`
-    /// (takes out the known cause of a named function's array).
-    pub lambdas: bool,
+/// Which known causes of an uncharged copy a program is made without.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Without {
+    /// No named, partly applied or composed function as a value: each is
+    /// written as a lambda, `x => g x` for `g`.
+    pub named_functions: bool,
+    /// No ring or chain of functions longer than [`SHORT`].
+    pub long_rings: bool,
+    /// No call in the methods of an instance.
+    pub calling_methods: bool,
+    /// No lambda applied where it is written, by a pipe or a composition:
+    /// each is a `let` of its parameter.
+    pub applied_lambdas: bool,
+    /// No item read out of an array of arrays: each read finds nothing.
+    pub items_of_arrays: bool,
 }
 
+impl Without {
+    pub const NOTHING: Without = Without {
+        named_functions: false,
+        long_rings: false,
+        calling_methods: false,
+        applied_lambdas: false,
+        items_of_arrays: false,
+    };
+
+    /// Without what either is without.
+    pub fn and(self, other: Without) -> Without {
+        Without {
+            named_functions: self.named_functions || other.named_functions,
+            long_rings: self.long_rings || other.long_rings,
+            calling_methods: self.calling_methods || other.calling_methods,
+            applied_lambdas: self.applied_lambdas || other.applied_lambdas,
+            items_of_arrays: self.items_of_arrays || other.items_of_arrays,
+        }
+    }
+}
+
+/// The longest ring or chain in a program made without long ones: shorter
+/// than any bound on them the analysis could have.
+const SHORT: usize = 3;
+
 impl Node {
-    fn write(&self, style: Style, own: &str, out: &mut String) {
+    /// The two functions of a composition, the first to run first.
+    fn composed(&self) -> Option<(&Node, &Node)> {
+        use Part::{Sub, Text};
+        match self.parts.as_slice() {
+            [Text(_), Sub(f), Text(by), Sub(g), Text(_)] if by == " >> " => Some((f, g)),
+            [Text(_), Sub(g), Text(by), Sub(f), Text(_)] if by == " << " => Some((f, g)),
+            _ => None,
+        }
+    }
+
+    /// The functions it applies to a value, the first to run first, and the
+    /// value, if it is a pipe or a composition applied.
+    fn applied(&self) -> Option<(Vec<&Node>, &Node)> {
+        use Part::{Sub, Text};
+        match self.parts.as_slice() {
+            [Text(_), Sub(x), Text(by), Sub(f), Text(_)] if by == " |> " => Some((vec![f], x)),
+            [Text(open), Sub(f), Text(by), Sub(x), Text(_)]
+                if open == "(" && by == " " && matches!(f.ty, Fun(..)) =>
+            {
+                Some((vec![f], x))
+            }
+            [Text(_), Sub(f), Text(by), Sub(g), Text(_), Sub(x), Text(_)] => match by.as_str() {
+                " >> " => Some((vec![f, g], x)),
+                " << " => Some((vec![g, f], x)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The function applied to `value`, with a `let` for a lambda's
+    /// parameter.
+    fn write_applied(&self, value: &str, without: Without, own: &str) -> String {
+        if let Some((f, g)) = self.composed() {
+            let first = f.write_applied(value, without, own);
+            return g.write_applied(&first, without, own);
+        }
+        let mut out = String::new();
+        if let [Part::Text(start), Part::Sub(body), Part::Text(_)] = self.parts.as_slice()
+            && let Some(x) = start
+                .strip_prefix("((")
+                .and_then(|s| s.strip_suffix(") => "))
+        {
+            let _ = write!(out, "(let {x} := {value}; ");
+            body.write(without, own, &mut out);
+        } else {
+            self.write_parts(without, own, &mut out);
+            // A section, `(.set 0 1)`, is a lambda too: `(x.set 0 1)`.
+            return match out.strip_prefix("(.") {
+                Some(rest) => format!("(({value}).{rest}"),
+                None => format!("({out} {value})"),
+            };
+        }
+        out.push(')');
+        out
+    }
+
+    fn write_parts(&self, without: Without, own: &str, out: &mut String) {
+        for part in &self.parts {
+            match part {
+                Part::Text(text) => out.push_str(text),
+                Part::Sub(node) => node.write(without, own, out),
+            }
+        }
+    }
+
+    fn write(&self, without: Without, own: &str, out: &mut String) {
+        if without.applied_lambdas
+            && let Some((functions, x)) = self.applied()
+        {
+            let mut value = String::new();
+            x.write(without, own, &mut value);
+            for f in functions {
+                value = f.write_applied(&value, without, own);
+            }
+            out.push_str(&value);
+            return;
+        }
+        if without.items_of_arrays
+            && let [Part::Text(_), Part::Sub(outer), Part::Text(read), rest @ ..] =
+                self.parts.as_slice()
+            && outer.ty == Nested
+            && read.starts_with(").get")
+        {
+            match rest.first() {
+                Some(Part::Sub(or)) => or.write(without, own, out),
+                _ => out.push_str("None"),
+            }
+            return;
+        }
         let eta = match &self.ty {
-            Fun(args, _) if style.lambdas && self.named => Some(args),
+            Fun(args, _) if without.named_functions && self.named => Some(args),
             _ => None,
         };
+        if let Some([arg]) = eta.map(Vec::as_slice)
+            && without.applied_lambdas
+        {
+            let applied = self.write_applied("q0", without, own);
+            let _ = write!(out, "((q0: {}) => {applied})", arg.text(own));
+            return;
+        }
         if let Some(args) = eta {
             out.push('(');
             for (i, a) in args.iter().enumerate() {
                 let _ = write!(out, "(q{i}: {}) => ", a.text(own));
             }
         }
-        for part in &self.parts {
-            match part {
-                Part::Text(text) => out.push_str(text),
-                Part::Sub(node) => node.write(style, own, out),
-            }
-        }
+        self.write_parts(without, own, out);
         if let Some(args) = eta {
             for i in 0..args.len() {
                 let _ = write!(out, " q{i}");
@@ -268,7 +415,7 @@ impl Node {
 
     /// Every way to make it smaller at one place: the place's expression
     /// replaced by one below it, or by a small one, of its type.
-    fn smaller(&self, own: &str, out: &mut Vec<Node>) {
+    fn smaller(&self, out: &mut Vec<Node>) {
         let mut below = Vec::new();
         self.same_type_below(&self.ty, &mut below);
         out.extend(below.into_iter().take(12).cloned());
@@ -289,7 +436,7 @@ impl Node {
         for (i, part) in self.parts.iter().enumerate() {
             let Part::Sub(sub) = part else { continue };
             let mut subs = Vec::new();
-            sub.smaller(own, &mut subs);
+            sub.smaller(&mut subs);
             out.extend(subs.into_iter().map(|n| {
                 let mut whole = self.clone();
                 whole.parts[i] = Part::Sub(n);
@@ -357,9 +504,16 @@ struct Sig {
     fails: bool,
     /// How many more calls of it may be written (a recursive one's).
     calls: usize,
+    /// Whether it needs an instance of `Bump` for its type parameter.
+    bumps: bool,
 }
 
 impl Sig {
+    /// Whether it can be used with `at` for its type parameter.
+    fn fits(&self, at: &Option<Ty>) -> bool {
+        !self.bumps || at.as_ref().unwrap_or(&Arr).bumps()
+    }
+
     /// How many parameters it has before those with defaults, which are the
     /// last.
     fn given(&self) -> usize {
@@ -386,19 +540,35 @@ pub struct Program {
     /// The prefix of its names.
     pub prefix: String,
     pub fails: bool,
+    pub without: Without,
 }
 
 impl Program {
+    /// A program written by hand: `source` defines `fc0'` with one
+    /// parameter, an array, and may use the prelude.
+    pub fn fixed(source: &str) -> Program {
+        Program {
+            defs: vec![Def {
+                name: "fc0'".into(),
+                body: text(Var, source),
+            }],
+            args: vec!["@".into()],
+            prefix: "c0".into(),
+            fails: false,
+            without: Without::NOTHING,
+        }
+    }
+
     fn own(&self) -> String {
         own_name(&self.prefix)
     }
 
     /// The definitions, as source.
-    pub fn source(&self, style: Style) -> String {
+    pub fn source(&self) -> String {
         let own = self.own();
         let mut out = String::new();
         for def in &self.defs {
-            def.body.write(style, &own, &mut out);
+            def.body.write(self.without, &own, &mut out);
             out.push('\n');
         }
         out
@@ -459,7 +629,7 @@ impl Program {
         let texts: Vec<String> = (self.defs.iter())
             .map(|d| {
                 let mut t = String::new();
-                d.body.write(Style::default(), &own, &mut t);
+                d.body.write(self.without, &own, &mut t);
                 t
             })
             .collect();
@@ -481,7 +651,7 @@ impl Program {
             for (j, part) in body.parts.iter().enumerate() {
                 let Part::Sub(sub) = part else { continue };
                 let mut subs = Vec::new();
-                sub.smaller(&own, &mut subs);
+                sub.smaller(&mut subs);
                 out.extend(subs.into_iter().map(|n| {
                     let mut p = self.clone();
                     p.defs[i].body.parts[j] = Part::Sub(n);
@@ -511,6 +681,8 @@ type Gen (t: Type) = { item: t, extra: Nat }
 type Index: Nat -> Type =
   | INil: Index 0
   | ICons (arr: Array Nat) (rest: Index n): Index (Succ n)
+type Sure = { sure: 1 = 1, arr: Array Nat }
+def shared: Array Nat := Array.replicate 1000 0
 type Ops = { change: Array Nat → Array Nat, read: Array Nat → Nat }
 
 interface Bump (t: Type) = {
@@ -521,9 +693,12 @@ interface Bump (t: Type) = {
 def again [t: Type] (a: Array t): Array t := match a.pop with
   | Some (rest, x) => rest.push x
   | None => a
-instance bumpArr: Bump (Array t) := { bump = again, weigh = a => a.size, bumpTwice = a => again (again a) }
-def pushBox (b: Box): Box := { b | arr = b.arr.push 1 }
-instance bumpBox: Bump Box := { bump = pushBox, weigh = b => b.arr.size, bumpTwice = pushBox >> pushBox }
+instance bumpArr: Bump (Array t) := { bump = a => again a, weigh = a => a.size, bumpTwice = a => again (again a) }
+instance bumpBox: Bump Box := {
+  bump = b => { b | arr = b.arr.push 1 },
+  weigh = b => b.arr.size,
+  bumpTwice = b => { b | arr = (b.arr.push 1).push b.tag }
+}
 instance bumpGen [t: Type] [auto inner: Bump t]: Bump (Gen t) := {
   bump = g => { g | item = Bump.bump g.item },
   weigh = g => Bump.weigh g.item + g.extra,
@@ -563,6 +738,7 @@ fn prelude_sigs() -> Vec<Sig> {
         ret,
         fails: false,
         calls: usize::MAX,
+        bumps: false,
     };
     let mut set_in = any("setIn", vec![("a", Arr), ("i", Nat), ("v", Nat)], Arr);
     set_in.params[1].mode = Mode::Default;
@@ -622,8 +798,10 @@ pub struct Maker {
     /// Whether the program may fail, and whether this place may.
     fails: bool,
     may_fail: bool,
-    /// Rings and chains are no longer than this.
-    longest: usize,
+    /// Whether this definition has an instance of `Bump` for its type
+    /// parameter.
+    bumps: bool,
+    without: Without,
 }
 
 /// The chance, in percent, of a shape no function with a time can have
@@ -631,9 +809,9 @@ pub struct Maker {
 /// time, too little to cost many programs theirs.
 const UNTIMED: usize = 1;
 
-/// The program of case `case` of `seed`, its names starting with `prefix`,
-/// with no ring or chain of functions longer than `longest`.
-pub fn program(seed: u64, case: u64, prefix: &str, longest: usize) -> Program {
+/// The program of case `case` of `seed`, its names marked with `prefix`.
+/// Made without a cause, it is the same program but for that.
+pub fn program(seed: u64, case: u64, prefix: &str, without: Without) -> Program {
     let mut rng = Rng::for_case(seed, case);
     let keep = *rng.pick(&[20, 60, 90, 97, 100]);
     let fails = rng.chance(12);
@@ -647,7 +825,8 @@ pub fn program(seed: u64, case: u64, prefix: &str, longest: usize) -> Program {
         names: 0,
         fails,
         may_fail: false,
-        longest,
+        bumps: false,
+        without,
     };
     maker.program()
 }
@@ -663,7 +842,7 @@ impl Maker {
         if !scope.is_empty() && self.rng.chance(12) {
             let name = scope[self.rng.below(scope.len())].name.clone();
             // A type parameter's value may be the only one there is.
-            if scope.iter().all(|l| l.name != name || l.ty != Var) {
+            if scope.iter().all(|l| l.name != name || !l.ty.has_var()) {
                 scope.retain(|l| l.name != name);
                 return name;
             }
@@ -684,7 +863,9 @@ impl Maker {
     /// A type for a parameter, a result or a `let`.
     fn a_type(&mut self) -> Ty {
         match self.rng.below(100) {
-            0..=29 => Arr,
+            0..=24 => Arr,
+            25..=26 => Sure,
+            27..=29 => Par(Rc::new(if self.rng.chance(50) { Arr } else { Ty::Box })),
             30..=41 => Ty::Box,
             42..=49 => Duo,
             50..=59 => opt(Arr),
@@ -697,8 +878,8 @@ impl Maker {
             87..=88 => Chain,
             89..=91 => Nested,
             92 => Index,
-            93..=94 => Own,
-            95 => opt(Ty::Box),
+            93..=95 => Own,
+            96 => opt(Ty::Box),
             _ => Nat,
         }
     }
@@ -719,6 +900,8 @@ impl Maker {
             Own => vec![(".data", Arr), (".other", Arr), (".count", Nat)],
             Pair(a, b) => vec![(".fst", (**a).clone()), (".snd", (**b).clone())],
             Gen(t) => vec![(".item", (**t).clone()), (".extra", Nat)],
+            Par(t) => vec![(".item", (**t).clone()), (".more", Arr)],
+            Sure => vec![(".arr", Arr)],
             _ => Vec::new(),
         }
     }
@@ -779,6 +962,9 @@ impl Maker {
             Arr => {
                 if depth > 0 {
                     self.array(scope, depth)
+                } else if n == 0 {
+                    // One every use shares.
+                    text(Arr, "shared")
                 } else {
                     text(Arr, "(Array.replicate 2 0)")
                 }
@@ -818,8 +1004,7 @@ impl Maker {
                 }
             }
             Index => node(Index, "(ICons @ INil)", self.many(&[Arr], scope, d)),
-            Var => (scope.iter().rev().find(|l| l.ty == Var))
-                .map(|l| text(Var, l.name.clone()))
+            Var => (self.variable(&Var, scope))
                 .expect("a polymorphic definition has a value of its type parameter"),
             Opt(t) => {
                 if self.rng.chance(12) {
@@ -844,6 +1029,15 @@ impl Maker {
                 let subs = self.many(&[(**t).clone(), Nat], scope, d);
                 let format = format!("({{ item = @, extra = @ }}: {})", ty.text(&own));
                 node(ty.clone(), &format, subs)
+            }
+            Par(t) => {
+                let subs = self.many(&[(**t).clone(), Arr], scope, d);
+                let format = format!("({{ item = @, more = @ }}: {})", ty.text(&own));
+                node(ty.clone(), &format, subs)
+            }
+            Sure => {
+                let subs = self.many(&[Arr], scope, d);
+                node(Sure, "({ sure = byComputing, arr = @ }: Sure)", subs)
             }
             Fun(args, ret) => self.lambda(args, ret, scope, d),
         }
@@ -898,7 +1092,8 @@ impl Maker {
             63..=71 => {
                 let mut then = scope.clone();
                 let rest = self.bind(&mut then, &Arr);
-                let last = self.bind(&mut then, &Nat);
+                let last = self.fresh("x");
+                self.add(&mut then, &last, &Nat);
                 let some = self.make(&Arr, &mut then, d);
                 let none = self.leaf(&Arr, scope);
                 let format =
@@ -938,6 +1133,10 @@ impl Maker {
             return self.leaf(ty, scope);
         }
         let d = depth - 1;
+        // Changes of arrays are what it is all for.
+        if *ty == Arr && self.rng.chance(30) {
+            return self.array(scope, depth);
+        }
         match self.rng.below(100) {
             0..=15 => self.leaf(ty, scope),
             16..=29 => self.let_in(ty, scope, d),
@@ -969,7 +1168,7 @@ impl Maker {
                     "(@ |> @)"
                 } else {
                     // The function composed with another, applied.
-                    let g = self.function(&[ty.clone()], ty, scope, d);
+                    let g = self.function(from_ref(ty), ty, scope, d);
                     let format = *self.rng.pick(&["((@ >> @) @)", "((@ << @) @)"]);
                     let two = if format.contains(">>") {
                         vec![f, g, x]
@@ -1019,8 +1218,15 @@ impl Maker {
     fn special(&mut self, ty: &Ty, scope: &mut Scope, d: usize) -> Option<Node> {
         Some(match ty {
             // A record with a field replaced.
-            Ty::Box | Duo | Own | Crate | Gen(_) => {
-                let record = self.variable(ty, scope)?;
+            Ty::Box | Duo | Own | Crate | Gen(_) | Par(_) | Sure => {
+                // A chain of updates, or one of a new record or a call's.
+                let record = if d > 0 && self.rng.chance(35) {
+                    self.special(ty, scope, d - 1)?
+                } else if d > 0 && self.rng.chance(20) {
+                    self.make(ty, scope, d - 1)
+                } else {
+                    self.variable(ty, scope)?
+                };
                 let fields: Vec<(&str, Ty)> = (Self::parts(ty).into_iter())
                     .filter(|(dots, _)| dots.matches('.').count() == 1)
                     .collect();
@@ -1028,7 +1234,7 @@ impl Maker {
                 let value = self.make(&field, scope, d);
                 let format = format!("{{ @ | {} = @ }}", &dots[1..]);
                 let made = node(ty.clone(), &format, vec![record, value]);
-                if matches!(ty, Ty::Box | Own | Gen(_)) && self.rng.chance(30) {
+                if ty.bumps() && self.rng.chance(30) {
                     let method = *self.rng.pick(&["Bump.bump", "Bump.bumpTwice", "bumpAny"]);
                     node(ty.clone(), &format!("({method} @)"), vec![made])
                 } else {
@@ -1048,6 +1254,9 @@ impl Maker {
                 if **t == Arr && matches!(ty, Opt(_)) && self.rng.chance(30) {
                     let outer = self.make(&Nested, scope, d);
                     return Some(node(ty.clone(), "((@).get 0)", vec![outer]));
+                }
+                if self.rng.chance(45) {
+                    return Some(self.stepped(ty, t, &from, scope, d));
                 }
                 let xs = self.make(&of, scope, d);
                 let f = self.function(&[from], t, scope, d);
@@ -1070,12 +1279,58 @@ impl Maker {
                     }
                 }
             }
-            Pair(a, b) if **b == Nat && matches!(**a, Arr | Ty::Box | Own) => {
+            Var if self.bumps => {
+                let x = self.make(&Var, scope, d);
+                node(Var, "(Bump.bump @)", vec![x])
+            }
+            Pair(a, b) if **b == Nat && a.bumps() => {
                 let x = self.make(a, scope, d);
                 node(ty.clone(), "(bumpAndWeigh @)", vec![x])
             }
             _ => return None,
         })
+    }
+
+    /// An option or list of `t`s made by a step for each `from` of another:
+    /// a `let x <- e`, a comprehension, an item with a condition, or the
+    /// library's `flatMap` and `filterMap`.
+    fn stepped(&mut self, ty: &Ty, t: &Ty, from: &Ty, scope: &mut Scope, d: usize) -> Node {
+        let mut inner = scope.clone();
+        if let Opt(_) = ty {
+            let xs = self.make(&opt(from.clone()), scope, d);
+            return if self.rng.chance(50) {
+                let x = self.bind(&mut inner, from);
+                let then = self.make(ty, &mut inner, d);
+                node(ty.clone(), &format!("(let {x} <- @; @)"), vec![xs, then])
+            } else {
+                let f = self.function(from_ref(from), ty, scope, d);
+                node(ty.clone(), "((@).flatMap @)", vec![xs, f])
+            };
+        }
+        match self.rng.below(4) {
+            0 => {
+                let first = self.make(t, scope, d);
+                let c = self.condition(scope, d);
+                let then = self.make(t, scope, d);
+                node(ty.clone(), "[@, if @ => @]", vec![first, c, then])
+            }
+            1 => {
+                let xs = self.make(&list(from.clone()), scope, d);
+                let x = self.bind(&mut inner, from);
+                let each = self.make(t, &mut inner, d);
+                node(ty.clone(), &format!("[for {x} in @ => @]"), vec![xs, each])
+            }
+            2 => {
+                let xs = self.make(&list(from.clone()), scope, d);
+                let f = self.function(from_ref(from), &opt(t.clone()), scope, d);
+                node(ty.clone(), "((@).filterMap @)", vec![xs, f])
+            }
+            _ => {
+                let xs = self.make(&list(from.clone()), scope, d);
+                let f = self.function(from_ref(from), ty, scope, d);
+                node(ty.clone(), "((@).flatMap @)", vec![xs, f])
+            }
+        }
     }
 
     fn condition(&mut self, scope: &mut Scope, d: usize) -> Node {
@@ -1151,7 +1406,10 @@ impl Maker {
     }
 
     fn match_on(&mut self, ty: &Ty, scope: &mut Scope, d: usize) -> Node {
-        let of = match self.rng.below(12) {
+        let of = match self.rng.below(15) {
+            12 => opt(Ty::Box),
+            13 => Crate,
+            14 => Sure,
             0..=2 => opt(Arr),
             3 => opt(pair(Arr, Nat)),
             4 => pair(Arr, Nat),
@@ -1166,13 +1424,15 @@ impl Maker {
         let on = if of == opt(pair(Arr, Nat)) {
             let a = self.make(&Arr, scope, d);
             node(of.clone(), "(@).pop", vec![a])
-        } else if matches!(of, Duo | Ty::Box) {
+        } else if matches!(of, Duo | Ty::Box | Crate | Sure) {
             let value = self.make(&of, scope, d);
             let format = format!("(@: {})", of.text(&own_name(&self.prefix)));
             node(of.clone(), &format, vec![value])
         } else {
             self.make(&of, scope, d)
         };
+        let two = of == opt(Arr) && self.rng.chance(25);
+        let other = two.then(|| self.make(&Arr, scope, d));
         let t = ty.clone();
         // Each arm in its own scope: a pattern, and what it binds.
         let arm = |this: &mut Self, pattern: &str, binds: &[Ty]| {
@@ -1185,7 +1445,26 @@ impl Maker {
             }
             (pattern, this.make(ty, &mut inner, d))
         };
+        // Two values matched at once.
+        if let Some(other) = other {
+            let (some, body) = arm(self, "_, Some _", &[Arr, Arr]);
+            let (none, last) = arm(self, "_, None", &[Arr]);
+            let format = format!("(match @, @ with | {some} => @ | {none} => @)");
+            return node(t, &format, vec![other, on, body, last]);
+        }
         let arms = match &of {
+            Crate => {
+                let nested = "{ box = { arr = _, tag = _ }, spare = _ }";
+                vec![arm(self, nested, &[Arr, Nat, opt(Arr)])]
+            }
+            Sure => vec![arm(self, "{ sure = same, arr = _ }", &[Arr])],
+            Opt(inner) if **inner == Ty::Box => vec![
+                arm(self, "Some { arr = _, tag = _ }", &[Arr, Nat]),
+                arm(self, "None", &[]),
+            ],
+            List(_) if self.rng.chance(40) => {
+                vec![arm(self, "[_, _]", &[Arr, Arr]), arm(self, "other", &[])]
+            }
             Opt(inner) => match &**inner {
                 Pair(..) => vec![
                     arm(self, "Some (_, _)", &[Arr, Nat]),
@@ -1211,7 +1490,9 @@ impl Maker {
             }
             _ => vec![arm(self, "{ arr = _, tag = _ }", &[Arr, Nat])],
         };
-        let mut format = "(match @ with".to_string();
+        // Sometimes with a proof of which arm it is.
+        let known = if self.rng.chance(12) { "why: " } else { "" };
+        let mut format = format!("(match {known}@ with");
         let mut subs = vec![on];
         for (pattern, body) in arms {
             let _ = write!(format, " | {pattern} => @");
@@ -1239,6 +1520,7 @@ impl Maker {
         let found: Vec<(usize, Option<Ty>)> = (self.sigs.iter().enumerate())
             .filter(|(_, s)| s.calls > 0 && (self.may_fail || !s.fails))
             .filter_map(|(i, s)| Some((i, s.ret.matching(ty)?)))
+            .filter(|(i, at)| self.sigs[*i].fits(at))
             .collect();
         // The program's own definitions more than the prelude's.
         let own: Vec<_> = (found.iter())
@@ -1284,7 +1566,13 @@ impl Maker {
                 Mode::Any => format.push_str(" @"),
             }
             let was = std::mem::replace(&mut self.may_fail, false);
-            subs.push(self.make(&p.ty.at(at), scope, d));
+            let ty = p.ty.at(at);
+            // Often a new record, option or list of what is in scope.
+            subs.push(if !matches!(ty, Nat | Arr | Var) && self.rng.chance(40) {
+                self.build(&ty, scope, d.min(1))
+            } else {
+                self.make(&ty, scope, d)
+            });
             self.may_fail = was;
         }
         format.push(')');
@@ -1335,7 +1623,7 @@ impl Maker {
                         if s.fails || s.calls != usize::MAX || given < args.len() {
                             continue;
                         }
-                        let Some(at) = s.ret.matching(ret) else {
+                        let Some(at) = s.ret.matching(ret).filter(|at| s.fits(at)) else {
                             continue;
                         };
                         let at = at.unwrap_or(Arr);
@@ -1451,6 +1739,9 @@ impl Maker {
         let mut out = format!("def {name}");
         if params.iter().any(|p| p.ty.has_var()) || ret.has_var() {
             out.push_str(" [t: Type]");
+            if self.bumps {
+                out.push_str(" [auto inner: Bump t]");
+            }
         }
         for p in params {
             let _ = write!(out, " ({}: {}", p.name, p.ty.text(&own));
@@ -1491,6 +1782,7 @@ impl Maker {
             ret: ret.clone(),
             fails,
             calls: usize::MAX,
+            bumps: self.bumps,
         });
     }
 
@@ -1533,12 +1825,56 @@ impl Maker {
         let fails = self.fails && !poly && self.rng.chance(50);
         self.budget = 14;
         self.may_fail = fails;
+        self.bumps = poly && self.rng.chance(50);
         let mut scope = Self::scope_of(&params);
         let body = self.make(&ret, &mut scope, 3);
         self.may_fail = false;
         let name = self.def_name();
         self.define(&name, &params, &ret, fails, body);
         self.sig(&name, &params, &ret, fails);
+        self.bumps = false;
+    }
+
+    /// A definition that calls itself by a measure it says, not by the shape
+    /// of its argument.
+    fn measured(&mut self) {
+        let mut tys = vec![self.a_type()];
+        if self.rng.chance(60) {
+            tys.push(self.a_type());
+        }
+        let params = self.params(&tys, false);
+        let ret = if self.rng.chance(60) {
+            tys[0].clone()
+        } else {
+            self.a_type()
+        };
+        let name = self.def_name();
+        let mut all = vec![Param {
+            name: "n".into(),
+            ty: Nat,
+            mode: Mode::Fixed("(n / 2)".into()),
+        }];
+        all.extend(params.iter().cloned());
+        self.budget = 10;
+        let mut scope = Self::scope_of(&params);
+        let base = self.make(&ret, &mut scope.clone(), 2);
+        let known = self.sigs.len();
+        self.sig(&name, &all, &ret, false);
+        let step = self.hand_on(known, &params, &ret, &mut scope, false);
+        self.sigs.truncate(known);
+        all[0].mode = Mode::Any;
+        let header = self.header(&name, &all, &ret, false);
+        let header = header.replacen(" :=\n", " decreasing n :=\n", 1);
+        self.defs.push(Def {
+            name: name.clone(),
+            body: node(
+                Var,
+                &format!("{header}if n == 0 then @ else @"),
+                vec![base, step],
+            ),
+        });
+        all[0].mode = Mode::Fuel(9);
+        self.sig(&name, &all, &ret, false);
     }
 
     /// `def g: A → B := e`, or `def g (i: Nat): A → B := e`: a definition
@@ -1561,7 +1897,7 @@ impl Maker {
             Vec::new()
         };
         let mut scope = Self::scope_of(&params);
-        let body = self.function(&[from.clone()], &ret, &mut scope, 2);
+        let body = self.function(from_ref(&from), &ret, &mut scope, 2);
         let name = self.def_name();
         let ty = fun(vec![from.clone()], ret.clone());
         self.define(&name, &params, &ty, false, body);
@@ -1581,10 +1917,17 @@ impl Maker {
         // The length is drawn the same whatever the longest allowed, and
         // each function has a generator of its own, so that a program with
         // its rings cut short is otherwise the same.
-        let length = long.min(self.longest);
+        let length = self.length(long);
         let mut tys = vec![self.a_type()];
         for _ in 0..self.rng.below(3) {
             tys.push(self.a_type());
+        }
+        // An array beside something else that may hold it.
+        if self.rng.chance(40) {
+            tys = vec![
+                Arr,
+                [Arr, Ty::Box, Duo, opt(Arr), Own][self.rng.below(5)].clone(),
+            ];
         }
         let params = self.params(&tys, false);
         let ret = if self.rng.chance(60) {
@@ -1613,6 +1956,7 @@ impl Maker {
                 ret: ret.clone(),
                 fails: false,
                 calls: 2,
+                bumps: false,
             });
             let depth = if i == 0 || !hands_on { 2 } else { 1 };
             let mut scope = Self::scope_of(&params);
@@ -1670,7 +2014,7 @@ impl Maker {
         }
         for p in params {
             format.push_str(" @");
-            subs.push(if self.rng.chance(if bare { 92 } else { 60 }) {
+            subs.push(if self.rng.chance(if bare { 98 } else { 60 }) {
                 text(p.ty.clone(), p.name.clone())
             } else {
                 self.make(&p.ty, scope, 1)
@@ -1683,7 +2027,7 @@ impl Maker {
     /// Functions each of which calls the one before.
     fn chain(&mut self) {
         let long = [2, 4, 9, 12, 20][self.rng.below(5)];
-        let length = long.min(self.longest);
+        let length = self.length(long);
         let mut tys = vec![self.a_type()];
         if self.rng.chance(40) {
             tys.push(self.a_type());
@@ -1743,6 +2087,13 @@ impl Maker {
         }];
         let _ = write!(format, ", bumpTwice = (s: {own}) => @");
         subs.push(self.make(&Own, &mut scope, 2));
+        if self.without.calling_methods {
+            subs = vec![
+                text(Own, "{ s | data = s.data.set 0 1 }"),
+                text(Nat, "s.data.size"),
+                text(Own, "{ s | other = (s.other.push 1).push s.data.size }"),
+            ];
+        }
         format.push_str(" }\n");
         self.defs.push(Def {
             name: own,
@@ -1750,11 +2101,49 @@ impl Maker {
         });
     }
 
+    /// The program's own record with a type parameter, whose instance needs
+    /// one of the parameter's.
+    fn own_parametric_type(&mut self) {
+        let par = own_name(&self.prefix).replace("Own", "Par");
+        let ty = Par(Rc::new(Var));
+        let scope = vec![Local {
+            name: "s".into(),
+            ty: ty.clone(),
+            gone: false,
+        }];
+        self.bumps = true;
+        self.budget = 10;
+        let bump = self.make(&ty, &mut scope.clone(), 3);
+        let weigh = self.make(&Nat, &mut scope.clone(), 2);
+        let twice = self.make(&ty, &mut scope.clone(), 2);
+        self.bumps = false;
+        let mut subs = vec![bump, weigh, twice];
+        if self.without.calling_methods {
+            subs = vec![
+                text(ty.clone(), "{ s | more = s.more.set 0 1 }"),
+                text(Nat, "s.more.size"),
+                text(ty, "{ s | more = (s.more.push 1).push 2 }"),
+            ];
+        }
+        let format = format!(
+            "type {par} (t: Type) = {{ item: t, more: Array Nat }}\n\n\
+             instance bump{par} [t: Type] [auto inner: Bump t]: Bump ({par} t) := {{\n  \
+             bump = (s: {par} t) => @,\n  weigh = (s: {par} t) => @,\n  \
+             bumpTwice = (s: {par} t) => @\n}}\n"
+        );
+        self.defs.push(Def {
+            name: par,
+            body: node(Var, &format, subs),
+        });
+    }
+
     fn program(mut self) -> Program {
         self.own_type();
+        self.own_parametric_type();
         for _ in 0..1 + self.rng.below(4) {
             match self.rng.below(100) {
-                0..=49 => self.plain(),
+                0..=39 => self.plain(),
+                40..=49 => self.measured(),
                 50..=61 => self.eta_reduced(),
                 62..=86 => self.ring(),
                 _ => self.chain(),
@@ -1781,7 +2170,14 @@ impl Maker {
         let d = self.rng.below(2);
         let first = self.make(&Nat, &mut scope, 4);
         let then = self.number(&mut scope, 2 + d);
-        let body = node(Nat, "(@ + @)", vec![first, then]);
+        // Half read an argument last, whatever used it before.
+        let last = match (&params[0].ty, self.rng.chance(50)) {
+            (Arr, true) => format!(" + {}.size", params[0].name),
+            (Ty::Box, true) => format!(" + {}.arr.size", params[0].name),
+            (Duo, true) => format!(" + {}.left.size", params[0].name),
+            _ => String::new(),
+        };
+        let body = node(Nat, &format!("(@ + @{last})"), vec![first, then]);
         let name = format!("f{}'", self.prefix);
         let fails = self.fails;
         self.define(&name, &params, &Nat, fails, body);
@@ -1790,6 +2186,16 @@ impl Maker {
             args: tys.iter().map(root_arg).collect(),
             prefix: self.prefix,
             fails,
+            without: self.without,
+        }
+    }
+
+    /// How long a ring or chain drawn as `long` is made.
+    fn length(&self, long: usize) -> usize {
+        if self.without.long_rings {
+            long.min(SHORT)
+        } else {
+            long
         }
     }
 

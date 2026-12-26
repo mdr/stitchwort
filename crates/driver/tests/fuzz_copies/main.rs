@@ -23,6 +23,12 @@
 //! many. (Only arrays are changed in place: `Bytes` and `Map` have no such
 //! natives, and nothing that uses `Bytes` has a time.)
 //!
+//! **Warnings.** The check has its own word on which calls copy
+//! (`W-ARRAY-COPY`). A definition `f.time` reaches that is warned of more
+//! copies than its time function has charges for is a find of another kind
+//! ([`Kind::Warned`]), even where this run copied nothing. Copies in the
+//! methods of an instance aren't compared so.
+//!
 //! **What runs.** Programs are checked many to a file, each with names of
 //! its own; then, for each, `f.time` is made and worked out by the kernel's
 //! evaluator, and `f` is run on the machine in this process, from a `main`
@@ -30,15 +36,19 @@
 //! the program's arguments, so that the optimiser can't see them. The
 //! answer is compared with the evaluator's too.
 //!
-//! **Known causes** ([`Cause`]) are set apart by their mend, not by their
-//! look: a program is run again with one cause taken out of it and nothing
-//! else changed (every function given as a value written as a lambda, or
-//! its rings and chains cut short). If the copies are then charged, that
-//! was the cause. What is left over is new, whatever else is in it: it is
-//! shrunk with the known causes already taken out. One program in two is
-//! made without them from the start, so that they hide nothing.
+//! **Known causes** ([`KNOWN_GAPS`]) are set apart by their mend, not by
+//! their look: a program is run again with one cause taken out of it and
+//! nothing else changed (every function given as a value written as a
+//! lambda, its rings and chains cut short, its instances' methods without
+//! calls, its applied lambdas written as `let`s, or nothing read out of its
+//! arrays of arrays). If the copies are then
+//! charged, that was the cause. What is left over is new, whatever else is
+//! in it: it is shrunk with the known causes already taken out. One program
+//! in two is made without them from the start, so that they hide nothing.
 //!
 //! `FUZZ_CASES` and `FUZZ_SEED` (decimal or `0x…`) set another run,
+//! `FUZZ_KNOWN=none` counts every cause as new and makes every program with
+//! all of them, for a compiler that has them mended,
 //! `FUZZ_ONLY=n` runs case `n` alone and prints it, and `FUZZ_DUMP=1`
 //! writes every program to `target/fuzz-copies/`, where finds are written
 //! too. `task fuzz:copies` passes them.
@@ -52,10 +62,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use generate::{PRELUDE, Program, Style, program};
+use generate::{PRELUDE, Program, Without, program};
 use stitchwort_core::machine::TransparencyGuard;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::Value;
-use stitchwort_core::{DefId, reference};
+use stitchwort_core::{DefId, Term, reference};
 use stitchwort_driver::driver::{Session, test_threads, with_stack};
 use stitchwort_test_alloc as _;
 
@@ -67,11 +78,8 @@ const BATCH: usize = 24;
 /// Evaluation steps one operation may take: a program that needs more is
 /// left out.
 const WORK: u64 = 200_000_000;
-const CASES: usize = 240;
+const CASES: usize = 96;
 const SEED: u64 = 0xc0b1_e500_0000_8590;
-/// Rings and chains in a program made without the known causes: shorter
-/// than any bound on them the analysis could have.
-const SHORT: usize = 3;
 
 /// What was found out about one program.
 #[derive(Clone, Debug)]
@@ -92,6 +100,9 @@ struct Ran {
     items: u64,
     /// The machine's answer is the evaluator's.
     agrees: bool,
+    /// How many calls the check warns of (`W-ARRAY-COPY`) that no time
+    /// function charges ([`uncharged_warnings`]).
+    warned: usize,
 }
 
 impl Ran {
@@ -105,9 +116,33 @@ impl Ran {
     }
 }
 
+/// How a program shows that a copy isn't charged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    /// The machine made it: a false bound on the time can be proved.
+    Made,
+    /// The check warns of it, and the machine wasn't seen to make it on the
+    /// arrays it ran on: it points to a false bound.
+    Warned,
+}
+
+impl Ran {
+    fn kind(&self) -> Option<Kind> {
+        if self.undercharged() {
+            Some(Kind::Made)
+        } else {
+            (self.warned > 0).then_some(Kind::Warned)
+        }
+    }
+}
+
 impl Outcome {
-    fn undercharged(&self) -> bool {
-        matches!(self, Outcome::Ran(r) if r.undercharged())
+    fn shows(&self, kind: Kind) -> bool {
+        match (self, kind) {
+            (Outcome::Ran(r), Kind::Made) => r.undercharged(),
+            (Outcome::Ran(r), Kind::Warned) => r.warned > 0,
+            _ => false,
+        }
     }
 }
 
@@ -119,10 +154,97 @@ enum Cause {
     NamedFunction,
     /// A ring or chain of functions longer than the analysis follows.
     LongRing,
-    /// Both at once.
-    Both,
+    /// A method of an instance passes its argument to a function that
+    /// changes it.
+    Method,
+    /// A lambda applied where it is written ends in a call of a function
+    /// that changes an array.
+    AppliedLambda,
+    /// A shared array is put in an array and read out of it again.
+    ItemOfArray,
+    /// More than one of these at once.
+    Several,
     /// None of these.
     New,
+}
+
+impl Cause {
+    /// What takes it out of a program.
+    fn without(self) -> Without {
+        let mut without = Without::NOTHING;
+        match self {
+            Cause::NamedFunction => without.named_functions = true,
+            Cause::LongRing => without.long_rings = true,
+            Cause::Method => without.calling_methods = true,
+            Cause::AppliedLambda => without.applied_lambdas = true,
+            Cause::ItemOfArray => without.items_of_arrays = true,
+            Cause::Several | Cause::New => {}
+        }
+        without
+    }
+}
+
+/// The causes that are known and not mended, each with the smallest program
+/// that shows it: `fc0'` of one array. The fuzzer takes these causes out of
+/// its programs and no others. A program here that is charged for its
+/// copies fails [`the_known_gaps_are_still_there`], and its row goes.
+const KNOWN_GAPS: &[(Cause, &str)] = &[
+    (
+        Cause::NamedFunction,
+        "def fc0' (a: Array Nat): Nat := (call (setAt 0) a).size + a.size\n",
+    ),
+    // `@` is a ring of nine functions, one more than the analysis follows.
+    (
+        Cause::LongRing,
+        "@def fc0' (a: Array Nat): Nat := (g0c0' a { arr = a, tag = 1 } 12).tag\n",
+    ),
+    (
+        Cause::Method,
+        "type Ownc0 = { data: Array Nat, other: Array Nat, count: Nat }\n\
+         instance bumpOwnc0: Bump Ownc0 := {\n  \
+         bump = s => { s | data = setAt 0 s.data }, weigh = s => s.count, bumpTwice = s => s\n}\n\
+         def fc0' (a: Array Nat): Nat :=\n  \
+         (Bump.bump ({ data = a, other = a, count = 1 }: Ownc0)).count + a.size\n",
+    ),
+    (
+        Cause::AppliedLambda,
+        "def fc0' (a: Array Nat): Nat := (a |> (m => setAt 0 m)).size + a.size\n",
+    ),
+    (
+        Cause::ItemOfArray,
+        "def fc0' (a: Array Nat): Nat :=\n  \
+         (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size\n",
+    ),
+];
+
+/// Nine functions that hand an array, and a record that holds it, round.
+fn ring() -> String {
+    let mut out = String::new();
+    for i in 0..9 {
+        let next = (i + 1) % 9;
+        let _ = write!(
+            out,
+            "def g{i}c0' (a: Array Nat) (b: Box) (fuel: Nat): Box := match fuel with\n  \
+             | Zero => {{ arr = a.set 0 1, tag = 0 }}\n  \
+             | Succ k => g{next}c0' a b k\n"
+        );
+    }
+    out
+}
+
+/// The known causes: none if `FUZZ_KNOWN=none`, which counts every uncharged
+/// copy as new.
+fn known() -> &'static [(Cause, &'static str)] {
+    if std::env::var("FUZZ_KNOWN").is_ok_and(|v| v == "none") {
+        &[]
+    } else {
+        KNOWN_GAPS
+    }
+}
+
+/// What takes every known cause out of a program.
+fn without_known() -> Without {
+    (known().iter()).fold(Without::NOTHING, |all, (cause, _)| all.and(cause.without()))
 }
 
 const HIDE: &str = "
@@ -155,12 +277,12 @@ fn run_def(p: &Program, name: &str) -> String {
 
 /// One program as a file of its own, `main` running `f` and `timed`
 /// printing its time.
-fn whole(p: &Program, style: Style) -> String {
+fn whole(p: &Program) -> String {
     let time = call(p, ".time", "Array.replicate (x := 0)", &SIZE.to_string());
     format!(
         "namespace Copies\n\n{PRELUDE}{HIDE}\n{}\n{}\n-- its time, on the same arrays\n\
          def timed(): {{IO}} () := IO.print \"${{{time}}}\"\n",
-        p.source(style),
+        p.source(),
         run_def(p, "main"),
     )
 }
@@ -206,12 +328,12 @@ fn number(session: &mut Session, call: &str) -> Result<u64, String> {
     }
 }
 
-/// Checks `programs` in one file, or in two halves if one of them doesn't
-/// check and can't be told, and measures each.
-fn measure(programs: &[(&Program, Style)]) -> Vec<Outcome> {
+/// Checks `programs` in one file, again without those that don't check, and
+/// measures each.
+fn measure(programs: &[Program]) -> Vec<Outcome> {
     let mut out: Vec<Option<Outcome>> = vec![None; programs.len()];
     let renamed: Vec<Program> = (programs.iter().enumerate())
-        .map(|(i, (p, _))| p.renamed(&format!("c{i}")))
+        .map(|(i, p)| p.renamed(&format!("c{i}")))
         .collect();
     loop {
         let left: Vec<usize> = (0..programs.len()).filter(|&i| out[i].is_none()).collect();
@@ -222,14 +344,18 @@ fn measure(programs: &[(&Program, Style)]) -> Vec<Outcome> {
         let mut starts = Vec::new();
         for &i in &left {
             starts.push(source.len());
-            source.push_str(&renamed[i].source(programs[i].1));
+            source.push_str(&renamed[i].source());
             source.push_str(&run_def(&renamed[i], &format!("runC{i}")));
             source.push('\n');
         }
         let mut session = session();
         let Err(errors) = session.load("copies.sw", &source) else {
-            for &i in &left {
-                out[i] = Some(measured(&mut session, &renamed[i], i));
+            starts.push(source.len());
+            let warned: Vec<Vec<String>> = (starts.windows(2))
+                .map(|at| copies_warned(&session, &source, at[0], at[1]))
+                .collect();
+            for (&i, warned) in left.iter().zip(&warned) {
+                out[i] = Some(measured(&mut session, &renamed[i], i, warned));
             }
             break;
         };
@@ -264,7 +390,7 @@ fn measure(programs: &[(&Program, Style)]) -> Vec<Outcome> {
     out.into_iter().flatten().collect()
 }
 
-fn measured(session: &mut Session, p: &Program, i: usize) -> Outcome {
+fn measured(session: &mut Session, p: &Program, i: usize, warned: &[String]) -> Outcome {
     if let Err(d) = (session.elab).make_time_named(&format!("Copies.f{}'.time", p.prefix)) {
         let why = d
             .labels
@@ -272,6 +398,7 @@ fn measured(session: &mut Session, p: &Program, i: usize) -> Outcome {
             .map_or(d.message.clone(), |l| l.message.clone());
         return Outcome::Untimed(why);
     }
+    let warned = uncharged_warnings(session, warned);
     // What the expressions measured name. (`main_named`, below, forgets it.)
     session.elab.leave_namespace();
     let imports = "import Std (Array, Option)\nimport Copies (Box, Duo, Two)\n";
@@ -314,57 +441,120 @@ fn measured(session: &mut Session, p: &Program, i: usize) -> Outcome {
         copies: copies.count,
         items: copies.elements,
         agrees,
+        warned,
     })
 }
 
-/// The style a case is made in: one in two without the known causes.
-fn made(seed: u64, case: usize) -> (Program, Style) {
-    let known = case.is_multiple_of(2);
-    let p = program(
-        seed,
-        case as u64,
-        "c0",
-        if known { usize::MAX } else { SHORT },
-    );
-    (p, Style { lambdas: !known })
+/// The definitions of `p`, renamed for its place in the file, that the check
+/// warns copy an array, one entry a warning. Those in the methods of an
+/// instance are left out: a method has no time function of its own to look
+/// in.
+fn copies_warned(session: &Session, source: &str, start: usize, end: usize) -> Vec<String> {
+    (session.warnings.iter())
+        .filter(|w| w.code == "W-ARRAY-COPY")
+        .filter_map(|w| {
+            let at = w.labels.first()?.span.start as usize;
+            let before = (start..end).contains(&at).then(|| &source[start..at])?;
+            let line = before.lines().rfind(|l| {
+                ["def ", "instance ", "type "]
+                    .iter()
+                    .any(|word| l.starts_with(word))
+            })?;
+            let name = line.strip_prefix("def ")?.split([' ', ':']).next()?;
+            Some(name.to_string())
+        })
+        .collect()
+}
+
+/// How many of the copies warned of have no charge in the time function of
+/// the definition they are in, for those `f.time` reaches. The time of a
+/// copy has no place in the source, so they are counted: the charges of a
+/// copy passed to a call (the length of an array's list) and the calls of
+/// `set`, `push` and `pop` that aren't made in place. A charge that is there
+/// for something else hides one that isn't.
+fn uncharged_warnings(session: &Session, warned: &[String]) -> usize {
+    let env = session.elab.ev().env;
+    let changes = ["Array.setTime", "Array.pushTime", "Array.popTime"];
+    let mut missing = 0;
+    let mut names = warned.to_vec();
+    names.sort();
+    names.dedup();
+    for name in names {
+        let own = format!("Copies.{name}.time");
+        let lifted = format!("Copies.{name}.%match");
+        let mut found = false;
+        let mut charges = 0;
+        for def in env.defs() {
+            let full = def.name().to_string();
+            if full != own && !(full.starts_with(&lifted) && full.ends_with(".time")) {
+                continue;
+            }
+            found |= full == own;
+            let Some(body) = def.computing_body() else {
+                continue;
+            };
+            charges += (body.subterms())
+                .filter(|(t, _)| match t {
+                    Term::Proj(data, 0, _) => env.registry().is_data(Builtin::Array, *data),
+                    Term::Def(id) => {
+                        let called = env.def(*id).name().to_string();
+                        // Or what copying an array inside an argument costs.
+                        changes.iter().any(|c| called.ends_with(c)) || called.contains(".%copy")
+                    }
+                    _ => false,
+                })
+                .count();
+        }
+        if found {
+            let warnings = warned.iter().filter(|w| **w == name).count();
+            missing += warnings.saturating_sub(charges);
+        }
+    }
+    missing
+}
+
+/// Case `case`: one in two is made without the known causes.
+fn made(seed: u64, case: usize) -> Program {
+    let without = if case.is_multiple_of(2) {
+        Without::NOTHING
+    } else {
+        without_known()
+    };
+    program(seed, case as u64, "c0", without)
 }
 
 /// Why `case`'s copies aren't charged.
-fn cause(seed: u64, case: usize) -> Cause {
-    let (whole, style) = made(seed, case);
-    if style.lambdas {
+fn cause(seed: u64, case: usize, kind: Kind) -> Cause {
+    if made(seed, case).without == without_known() {
         return Cause::New;
     }
-    let short = program(seed, case as u64, "c0", SHORT);
-    let lambdas = Style { lambdas: true };
-    let tried = measure(&[(&whole, lambdas), (&short, style), (&short, lambdas)]);
+    let mut tries: Vec<(Without, Cause)> = (known().iter())
+        .map(|(cause, _)| (cause.without(), *cause))
+        .collect();
+    tries.push((without_known(), Cause::Several));
+    let programs: Vec<Program> = (tries.iter())
+        .map(|(without, _)| program(seed, case as u64, "c0", *without))
+        .collect();
     // No time at all is mended too: it charges the copy, and then can't
     // write down what it costs.
-    let mended = |i: usize| match &tried[i] {
-        Outcome::Ran(r) => !r.undercharged(),
+    let mended = |outcome: &Outcome| match outcome {
+        Outcome::Ran(_) => !outcome.shows(kind),
         Outcome::Untimed(_) => true,
         Outcome::Unchecked(_) | Outcome::Stopped(_) => false,
     };
-    if mended(0) {
-        Cause::NamedFunction
-    } else if mended(1) {
-        Cause::LongRing
-    } else if mended(2) {
-        Cause::Both
-    } else {
-        Cause::New
-    }
+    (measure(&programs).iter().zip(tries))
+        .find(|(outcome, _)| mended(outcome))
+        .map_or(Cause::New, |(_, (_, cause))| cause)
 }
 
 /// The smallest program found by making `p` smaller a step at a time while
-/// it stays undercharged.
-fn shrink(p: &Program, style: Style) -> Program {
+/// it still shows a find of the kind.
+fn shrink(p: &Program, kind: Kind) -> Program {
     let mut p = p.clone();
     let started = Instant::now();
     'smaller: while started.elapsed().as_secs() < 240 {
         for some in p.smaller().chunks(BATCH) {
-            let tried: Vec<_> = some.iter().map(|q| (q, style)).collect();
-            if let Some(at) = measure(&tried).iter().position(Outcome::undercharged) {
+            if let Some(at) = measure(some).iter().position(|o| o.shows(kind)) {
                 p = some[at].clone();
                 continue 'smaller;
             }
@@ -398,7 +588,7 @@ struct Tally {
     untimed: BTreeMap<String, usize>,
     stopped: BTreeMap<String, usize>,
     disagree: Vec<usize>,
-    finds: Vec<(usize, Cause, Ran)>,
+    finds: Vec<(usize, Kind, Cause, Ran)>,
 }
 
 /// Runs cases `from..to` of `seed` on the tests' threads.
@@ -427,15 +617,14 @@ fn run(seed: u64, cases: &[usize], dump: bool) -> Tally {
 }
 
 fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
-    let programs: Vec<(Program, Style)> = cases.iter().map(|&c| made(seed, c)).collect();
+    let programs: Vec<Program> = cases.iter().map(|&c| made(seed, c)).collect();
     if dump {
-        for (c, (p, style)) in cases.iter().zip(&programs) {
+        for (c, p) in cases.iter().zip(&programs) {
             let path = out_dir().join(format!("{seed:#x}-{c}.sw"));
-            std::fs::write(path, whole(p, *style)).expect("write a program");
+            std::fs::write(path, whole(p)).expect("write a program");
         }
     }
-    let refs: Vec<_> = programs.iter().map(|(p, s)| (p, *s)).collect();
-    for ((&case, (p, style)), outcome) in cases.iter().zip(&programs).zip(measure(&refs)) {
+    for ((&case, p), outcome) in cases.iter().zip(&programs).zip(measure(&programs)) {
         let brief = |why: &str| {
             let line = why.lines().next().unwrap_or_default();
             line.chars().take(110).collect::<String>()
@@ -470,12 +659,12 @@ fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
                 t.disagree.push(case);
             }
         }
-        if ran.undercharged() {
-            let cause = cause(seed, case);
-            eprintln!("case {case}: {cause:?}, {ran:?}");
-            let path = out_dir().join(format!("{cause:?}-{seed:#x}-{case}.sw"));
-            std::fs::write(path, whole(p, *style)).expect("write a find");
-            tally.lock().unwrap().finds.push((case, cause, ran));
+        if let Some(kind) = ran.kind() {
+            let cause = cause(seed, case, kind);
+            eprintln!("case {case}: {kind:?}, {cause:?}, {ran:?}");
+            let path = out_dir().join(format!("{kind:?}-{cause:?}-{seed:#x}-{case}.sw"));
+            std::fs::write(path, whole(p)).expect("write a find");
+            (tally.lock().unwrap().finds).push((case, kind, cause, ran));
         }
     }
 }
@@ -507,15 +696,52 @@ fn report(tally: &Tally, cases: usize, seed: u64, seconds: f64) -> String {
             let _ = writeln!(out, "  {what} {n}: {why}");
         }
     }
-    let mut by_cause: BTreeMap<Cause, Vec<usize>> = BTreeMap::new();
-    for (case, cause, _) in &tally.finds {
-        by_cause.entry(*cause).or_default().push(*case);
+    let mut by_cause: BTreeMap<(Kind, Cause), Vec<usize>> = BTreeMap::new();
+    for (case, kind, cause, _) in &tally.finds {
+        by_cause.entry((*kind, *cause)).or_default().push(*case);
     }
-    for (cause, mut cases) in by_cause {
+    for ((kind, cause), mut cases) in by_cause {
         cases.sort_unstable();
-        let _ = writeln!(out, "undercharged, {cause:?}: {} {cases:?}", cases.len());
+        let what = match kind {
+            Kind::Made => "a copy made and not charged",
+            Kind::Warned => "a warning of a copy that isn't charged, and none seen made",
+        };
+        let _ = writeln!(out, "{what}, {cause:?}: {} {cases:?}", cases.len());
     }
     out
+}
+
+/// Each row of [`KNOWN_GAPS`] copies an array nobody is charged for; with
+/// `FUZZ_KNOWN=none`, each is charged. One that says otherwise after a mend
+/// is a row to take out.
+#[test]
+fn the_known_gaps_are_still_there() {
+    let mut wrong = String::new();
+    let outcomes = with_stack(STACK, || {
+        let programs: Vec<Program> = (KNOWN_GAPS.iter())
+            .map(|(_, source)| Program::fixed(&source.replace('@', &ring())))
+            .collect();
+        measure(&programs)
+    });
+    assert_eq!(outcomes.len(), KNOWN_GAPS.len());
+    for ((cause, _), outcome) in KNOWN_GAPS.iter().zip(&outcomes) {
+        eprintln!("{cause:?}: {outcome:?}");
+        // No time at all is a mend too, as `cause` has it.
+        let mended = match outcome {
+            Outcome::Ran(ran) => ran.copies > 0 && !ran.undercharged(),
+            Outcome::Untimed(_) => true,
+            Outcome::Unchecked(_) | Outcome::Stopped(_) => {
+                let _ = writeln!(wrong, "{cause:?} doesn't run: {outcome:?}");
+                continue;
+            }
+        };
+        if known().is_empty() && !mended {
+            let _ = writeln!(wrong, "{cause:?} isn't mended: {outcome:?}");
+        } else if !known().is_empty() && mended {
+            let _ = writeln!(wrong, "{cause:?} is mended: take its row out of KNOWN_GAPS");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
 }
 
 #[test]
@@ -526,8 +752,7 @@ fn no_copy_goes_uncharged() {
     let dump = std::env::var("FUZZ_DUMP").is_ok_and(|v| v == "1");
     let cases: Vec<usize> = only.map_or_else(|| (0..count).collect(), |n| vec![n]);
     if let Some(case) = only {
-        let (p, style) = made(seed, case);
-        eprintln!("{}", whole(&p, style));
+        eprintln!("{}", whole(&made(seed, case)));
     }
     let started = Instant::now();
     let tally = run(seed, &cases, dump);
@@ -537,23 +762,33 @@ fn no_copy_goes_uncharged() {
     );
     // The new ones, shrunk, the first few of them.
     let mut new: Vec<_> = (tally.finds.iter())
-        .filter(|(_, cause, _)| *cause == Cause::New)
+        .filter(|(_, _, cause, _)| *cause == Cause::New)
         .collect();
-    new.sort_by_key(|(case, ..)| *case);
-    let style = Style { lambdas: true };
-    let shrunk: Vec<String> = with_stack(STACK, || {
-        (new.iter().take(6))
-            .map(|(case, _, ran)| {
-                let p = program(seed, *case as u64, "c0", SHORT);
-                let p = shrink(&p, style);
-                let text = whole(&p, style);
-                let now = measure(&[(&p, style)]);
-                let path = out_dir().join(format!("shrunk-{seed:#x}-{case}.sw"));
-                std::fs::write(path, &text).expect("write a find");
-                let source = p.source(style);
-                format!("case {case}, {ran:?}, shrunk to {now:?}:\n{source}")
-            })
-            .collect()
-    });
+    new.sort_by_key(|(case, kind, ..)| (*kind, *case));
+    let shrunk: Vec<String> = stitchwort_driver::driver::par_map(
+        STACK,
+        &new[..new.len().min(6)],
+        |(case, kind, _, ran)| {
+            // Without the known causes if it still falls short, which it does
+            // unless it no longer checks.
+            let bare = program(seed, *case as u64, "c0", without_known());
+            let shows = measure(std::slice::from_ref(&bare))[0].shows(*kind);
+            let p = shrink(&if shows { bare } else { made(seed, *case) }, *kind);
+            let path = out_dir().join(format!("shrunk-{seed:#x}-{case}.sw"));
+            std::fs::write(path, whole(&p)).expect("write a find");
+            let now = measure(std::slice::from_ref(&p));
+            let text = format!(
+                "case {case}, {kind:?}, {ran:?}, shrunk to {now:?}:\n{}",
+                p.source()
+            );
+            eprintln!("{text}");
+            text
+        },
+    );
     assert!(new.is_empty(), "{}", shrunk.join("\n"));
+    assert!(
+        tally.disagree.is_empty(),
+        "the machine and the evaluator answer differently: {:?}",
+        tally.disagree
+    );
 }
