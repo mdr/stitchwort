@@ -1,5 +1,5 @@
 {
-  "next": 8593,
+  "next": 8594,
   "tickets": [
     {
       "id": 47,
@@ -74150,9 +74150,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Model result: Fable, worked, 13 min (est. 60). Two questions for Matt when the client's turn comes: TLS by the host's library when https is first needed (rec: yes); Http.Endpoint, one definition for both sides of an API (rec: yes). Its third, a row as a type's argument, is answered: D4186, no. SW-7738 is solved in it: the client's handler is typed as Net.real is.\n\n24 Dec night: brought up to date with what was built since, with a short page for Matt (Fable). No building before Matt has read it.\n\n6f9d802a8d, 8ba028ea54: brought up to date, docs/proposals/http-client-page.md for Matt; D4218, D4228 (https), D4229 (one definition for both sides). Lanes ready in §9. Model result: Fable, worked, 13 min (est. 60).\n\nD4218, Matt, 25 Dec 2026: \"Not yet o the http client, iterate on improving the microservice/db lib\". Not to be built until he says so.",
+      "body": "Model result: Fable, worked, 13 min (est. 60). Two questions for Matt when the client's turn comes: TLS by the host's library when https is first needed (rec: yes); Http.Endpoint, one definition for both sides of an API (rec: yes). Its third, a row as a type's argument, is answered: D4186, no. SW-7738 is solved in it: the client's handler is typed as Net.real is.\n\n24 Dec night: brought up to date with what was built since, with a short page for Matt (Fable). No building before Matt has read it.\n\n6f9d802a8d, 8ba028ea54: brought up to date, docs/proposals/http-client-page.md for Matt; D4218, D4228 (https), D4229 (one definition for both sides). Lanes ready in §9. Model result: Fable, worked, 13 min (est. 60).\n\nD4218, Matt, 25 Dec 2026: \"Not yet o the http client, iterate on improving the microservice/db lib\". Not to be built until he says so.\n\nMatt, 26 Dec 2026: 'I also want you to now start to pivot towards the HTTP client stuff', starting with a review of the state of the art. Building waits for his answers to that paper.",
       "created": "2026-12-23",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
         "20a5142c08"
       ]
@@ -87516,7 +87516,7 @@
     {
       "id": 8551,
       "title": "Laws for each kind of step a handler takes (find, total, save, add, test, refuse, list, transaction) in the library, and chapter 15 on them, or a tactic that walks the handler",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88081,7 +88081,7 @@
     {
       "id": 8583,
       "title": "latestIsLast in examples/accept/sql-team-report.sw grew from 41,133 to 207,756 steps with paging: Sql.descendingFirst now asks for Sql.Stored too",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88097,7 +88097,7 @@
     {
       "id": 8584,
       "title": "A lambda whose expected type isn't known yet is checked again later (lambda_late), and nested testing … (_ => …) steps repeat it at every level: paidKeeps takes 1,579M steps and 123 s with 84 retries",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88145,7 +88145,7 @@
     {
       "id": 8587,
       "title": "match alphabet, pad: d == 61, one: c == 61 with leaves a hypothesis unrefined where the same matches nested in each other refine it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88161,7 +88161,7 @@
     {
       "id": 8588,
       "title": "arithmetic doesn't prove six < 26 ∨ (26 ≤ six ∧ six < 52) ∨ … ∨ six = 63 from six < 64, and its counterexample, six = 26, satisfies the second part",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88201,7 +88201,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88234,6 +88234,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8585. search_bench.rs's loader is pub(crate) now. no_name_of_the_library_is_taken_for_a_misspelling takes 90 s cold, 3 s warm.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8593,
+      "title": "Paper: the state of the art in typed HTTP clients in functional languages (Unison, Scala, Haskell, Lean and near them), and what suits Stitchwort",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 26 Dec 2026: start to pivot towards the HTTP client; a Fable paper lane reviewing the state of the art in functional languages and libraries for a type-safe HTTP client. Proofs of correctness where possible, but mostly type safety and the ease of mapping what will very likely be JSON responses back into types.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
