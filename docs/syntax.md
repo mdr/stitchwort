@@ -2275,9 +2275,17 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
 - A bound is an ordinary theorem about it, exact (`= xs.length + 1`) or not
   (`≤`); a public bound hides its constants with `O`, below.
 - The count is calls, not seconds: it bounds running time up to the work
-  one call does. `Text.append` is still counted by its definition (a walk of
-  the left text) rather than what the runtime charges, until the text
-  natives get trusted times as `Array`'s have (SW-5566).
+  one call does.
+- **A text** is stored as a buffer, so taking its list of characters out
+  (`text.toList`, or a `match` with `MkText chars` whose arm uses `chars`)
+  and making a text of a list (`Text.fromList chars`, `MkText chars`) each
+  cost the number of characters plus 1, as for an array. A text written out
+  in full (`"abc"`) costs nothing, and neither does a `match` whose arm
+  doesn't use the list. `Text.isEmpty` and `Text.uncons` cost 1. The other
+  text operations are counted by their definitions, which read their texts
+  as lists: that is never below what the machine does, and for some it is
+  far above (`text.length`, `text.get i`, `text.take n` and `text.drop n`
+  cost the machine one step, and are charged the whole text; SW-5566).
 - **A function parameter** `f` gets a cost parameter, `fTime`, after all
   the original ones (stage 3): it takes `f`'s arguments and gives what one
   call of `f` costs, so a call `f x` costs `fTime x`. `twice (f: Nat → Nat)

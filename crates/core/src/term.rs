@@ -464,6 +464,34 @@ impl Term {
         term
     }
 
+    /// The text a list of characters written out in full is (`['a', 'b']`):
+    /// the runtimes make `MkText` of one when they compile it, not when it
+    /// runs, so it costs nothing in `f.time`. `None` for any other list.
+    pub fn literal_text(&self) -> Option<String> {
+        let mut text = String::new();
+        let mut list = self.strip_loc();
+        loop {
+            match list {
+                Term::Chars(rest) => {
+                    text.extend(rest.as_slice());
+                    return Some(text);
+                }
+                Term::Ctor(_, 0, args) if args.is_empty() => return Some(text),
+                Term::Ctor(_, 1, args) if args.len() == 2 => {
+                    let Term::Ctor(_, 0, fields) = args[0].strip_loc() else {
+                        return None;
+                    };
+                    let Term::Nat(code) = fields.first()?.strip_loc() else {
+                        return None;
+                    };
+                    text.push(u32::try_from(&**code).ok().and_then(char::from_u32)?);
+                    list = args[1].strip_loc();
+                }
+                _ => return None,
+            }
+        }
+    }
+
     /// Every sub-term the evaluator may evaluate is behind its own `Rc`, so it
     /// can hold on to it while evaluating (see `value.rs`).
     pub fn data(d: DataId, args: Vec<Term>) -> Term {

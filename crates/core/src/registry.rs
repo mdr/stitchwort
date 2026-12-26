@@ -685,6 +685,8 @@ pub const RUNTIME_NATIVE_DEFS: &[Builtin] = &[
     Builtin::ArrayPush,
     Builtin::ArrayPop,
     Builtin::ArrayReplicate,
+    Builtin::TextIsEmpty,
+    Builtin::TextUncons,
 ];
 
 /// The built-in data types with a JavaScript boundary form of their own

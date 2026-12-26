@@ -10,5 +10,5 @@ expression: output
    │   ────────────┬───────────  
    │               ╰───────────── why: only the standard library declares trusted times
    │ 
-   │ Note: `@[nativeTime "f"]` declares a definition the runtimes replace with a native (an `Array` operation) to cost what the native does; a program's own times are derived, or declared with a proof by `@[time "f"]` (docs/syntax.md, "Declared times")
+   │ Note: `@[nativeTime "f"]` declares a definition the runtimes replace with a native (an `Array` or `Text` operation) to cost what the native does; a program's own times are derived, or declared with a proof by `@[time "f"]` (docs/syntax.md, "Declared times")
 ───╯
