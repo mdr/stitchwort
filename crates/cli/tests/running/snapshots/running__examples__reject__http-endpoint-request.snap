@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `((Path.from "zones").hole (Hole.text "postcode")).request.hides = []` is false, so `Http.Endpoint.on` can't be called
+    ╭─[ reject/http-endpoint-request.sw:12:3 ]
+    │
+ 12 │   Endpoint.on Get (Path.from "zones" |> .hole (Hole.text "postcode") |> .request) Zone
+    │   ──────────────────────────────────────────┬─────────────────────────────────────────  
+    │                                             ╰─────────────────────────────────────────── this needs a proof that can't exist
+    │ 
+    │ Note: `((Path.from "zones").hole (Hole.text "postcode")).request.hides` is `["the path ends in .request, so its handler sees more of a request than a caller is told to send"]`
+────╯

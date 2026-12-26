@@ -474,7 +474,8 @@ Main.test "a type that names the key for its tag is an object" 7dc675ff3aab4e59a
 Main.test "a type with a field in any constructor is an object" 0a09fccd2c5d853343dee1173a2a54477cc0e8e57d6e74853682f7e4f7c63db7
 Main.test "one word, and a parameter that no field uses" 9e175e9a84ae2737521be3e96e36dce5ee5733436c557537ca7fb6e010bbf47d
 Main.test "a message shows eight of the words" 72e38c09a9081de3a99bb4d6b77f3ce14392a15b57e14aeef8db015afdeec9ef
-Main.routes c7a365136d82425b17cc89c77f26c7198f75c790c31c331adfd5df4a0873b35f
-Main.test "a request's body and an answer" 1595813a92e06617ec910f7379ac1bff104c831b3e9ddffacb955338ea2f2654
+Main.routes 865e660999fd131fcd9db18ef547f886c3792366d7010adda199af1382138812
+Main.routes.%proof1 18fa03fe12aa0a2ed3f3ca3f253232075bdee6f5ab9066849c548722451d6206
+Main.test "a request's body and an answer" a5199f8a3861c8251d67f94594f019c2e4ec4ce27370aee0c7267e51cf750686
 Main.test "an OpenAPI document has the words as an enum" f4e5a63a350584c9ee79905e4d6ae1fdf8a241d5ca81c1511f1ab8fb8becf7fe
 Main.test "the mark's word in JSON, and the spelling's elsewhere" 662c6862d99aafb5c8b022ce88c3b46a3b7a9b5a26a10896066eb8e5422b3a83

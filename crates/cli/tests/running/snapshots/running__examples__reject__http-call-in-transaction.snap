@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Http.Client`, which isn't allowed here
+    ╭─[ reject/http-call-in-transaction.sw:23:19 ]
+    │
+ 23 │       let zone := Client.callOrFail Get (Origin.of "http://addresses:8080") Addresses.zone quote.postcode SafeNat
+    │                   ───────────────────────────────────────────────┬───────────────────────────────────────────────  
+    │                                                                  ╰───────────────────────────────────────────────── `Http.Client` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: this is inside a lambda passed to a parameter that takes a function in `{Fail, Throw r, Sql db}`: the lambda may perform those and no others, whatever the enclosing function may; perform `Http.Client` before or after the call, or have the lambda return what to do
+────╯
