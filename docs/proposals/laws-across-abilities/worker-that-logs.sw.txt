@@ -1,0 +1,35 @@
+-- SW-8718, 26 December 2026, compiler of batch 81. `quietSteps` checks; `loopSteps` is E-TYPE-MISMATCH.
+import Std (Clock, Emit, Fail, Http, List, Nat, Option, Result, Sql, Text)
+import Std.Http (Client, Hole, Origin, Path, Problem)
+import Std.Http.Method (Get)
+
+@[sql]
+type Job = { id: Nat, advice: Text }
+
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+
+def noted (id: Nat) (answer: Result Text Problem): {Client, Clock, Sql Shop, Fail, Emit Text} () := match answer with
+  | Err problem => Emit.emit problem.describe
+  | Ok advice =>
+    match (Jobs.table.insert { id, advice }).save with
+      | Ok _ => Emit.emit "saved"
+      | Err _ => Fail.fail "there already"
+
+--| The log thrown away, by hand, with the library's law for workers.
+def quiet (id: Nat) (answer: Result Text Problem) (): {Client, Clock, Sql Shop, Fail} () :=
+  Emit.forEach (_ => ()) (() => noted id answer)
+
+theorem quietSteps ∀ (rule: Shop → Prop) (id: Nat) (answer: Result Text Problem)
+    (added: ∀ (advice: Text) => (Jobs.table.insert { id, advice }).Keeps rule):
+    Sql.WorkerSteps rule (() => quiet id answer ()) :=
+  answers made => match answer with
+    | Err _ => byComputing
+    | Ok advice => now kept => (added advice).step kept (saved := byComputing) (refused := _ => .impossible)
+
+--| A loop over it: the law for loops doesn't fit under the handler.
+theorem loopSteps ∀ (rule: Shop → Prop) (ids: List Nat) (answer: Result Text Problem)
+    (added: ∀ (id: Nat) (advice: Text) => (Jobs.table.insert { id, advice }).Keeps rule):
+    Sql.WorkerSteps rule (() => Emit.forEach (_ => ()) (() => ids.forEach (id => noted id answer))) :=
+  Sql.WorkerSteps.forEach (id => quietSteps rule id answer (added id))

@@ -1,0 +1,31 @@
+-- SW-8718, 26 December 2026, compiler of batch 81. `openCallFrom` checks; `logging` is E-UNSOLVED at `prog ()`.
+import Std (Clock, Effect, Emit, Fail, Http, List, Nat, Option, Result, Sql, Text)
+import Std.Effect (Effects)
+import Std.Effect.AlwaysTreeOf (AlwaysCall)
+import Std.Http (Client)
+
+--| Calls answered in a row with anything besides.
+def answering [e: Effects] (answers: Client.Answers) (made: Nat) (work: () → {Client, Clock, Sql db, Fail | e} a) ():
+    {Clock, Sql db, Fail | e} a :=
+  Client.givenFrom answers made work
+
+def OpenSteps [e: Effects] (rule: db → Prop) (prog: () → {Client, Clock, Sql db, Fail | e} a): Prop :=
+  ∀ (answers: Client.Answers) (made: Nat) => Sql.StepsWithClock [r := Std.Empty] [e := e] rule (() => answering [e := e] answers made prog ())
+
+theorem openCallFrom ∀ [e: Effects] (rule: db → Prop)
+    (call: () → {Client} b) (next: b → {Client, Clock, Sql db, Fail | e} a)
+    (tree: Effect.AlwaysTree (x => Unit) (call ()))
+    (after: ∀ (x: b) => OpenSteps [e := e] rule (() => next x)):
+    OpenSteps [e := e] rule (() => next (call ())) :=
+  answers made =>
+    match reify call with
+      | return x => after x answers made
+      | Http.Client.send asked, k =>
+        match tree with
+          | AlwaysCall later => openCallFrom rule (() => k (answers made asked)) next (later _) after answers (made + 1)
+
+--| A log is a row with one more.
+def logging (rule: db → Prop) (prog: () → {Client, Clock, Sql db, Fail, Emit Text} a): Prop :=
+  OpenSteps rule (() => prog ())
+
+theorem straight ∀ (rule: db → Prop): logging rule (() => (Emit.emit "a"; Emit.emit "b")) := byComputing

@@ -308,6 +308,12 @@ def Sql.workerOutcome (now: Instant) (answers: Http.Client.Answers) (work: () �
 --| another service and writes down what it answered, and can't refuse. Each of
 --| its writes keeps `rule`, from any state that keeps it, whatever the calls
 --| come to. The guide's chapter 16 proves one that takes payments.
+--|
+--| The row has to be this one. A worker that performs `Emit` for its log has no
+--| law for its loops, so let it return its lines, `{Http.Client, Clock, Sql db, Fail} List Text`,
+--| and print them outside. One without a loop can be followed with its log thrown
+--| away: `Sql.WorkerSteps rule (() => Emit.forEach (_ => ()) (() => work ()))`.
+-- (docs/proposals/laws-across-abilities.md §8)
 def Sql.WorkerSteps (rule: db → Prop) (prog: () → {Http.Client, Clock, Sql db, Fail} a): Prop :=
   ∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock [r := Empty] rule (() =>
     Sql.Stepping.worked answers made prog ())
