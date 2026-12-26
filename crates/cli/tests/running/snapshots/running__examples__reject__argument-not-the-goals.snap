@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: the goal has `reason.trim.isEmpty` here, not `reason.trim == ""`
+    ╭─[ reject/argument-not-the-goals.sw:22:12 ]
+    │
+ 22 │   testing (reason.trim == "") _ _ (_ => before) (_ => (byComputing: 3 ≤ 9))
+    │            ────────┬────────  
+    │                    ╰────────── the goal has `reason.trim.isEmpty` in place of this argument
+    │ 
+    │ Note: the call's other arguments can't be checked until this one fits the goal: write it as the goal has it, or `_` to take it from there
+────╯
+[E-TYPE-MISMATCH] Error: the goal has `reason.trim.isEmpty` here, not `reason.trim == ""`
+    ╭─[ reject/argument-not-the-goals.sw:32:14 ]
+    │
+ 32 │     testing (reason.trim == "") _ _ (_ => before) (_ => (byComputing: 3 ≤ 9)))
+    │              ────────┬────────  
+    │                      ╰────────── the goal has `reason.trim.isEmpty` in place of this argument
+    │ 
+    │ Note: the call's other arguments can't be checked until this one fits the goal: write it as the goal has it, or `_` to take it from there
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-not-the-goals.sw:36:41 ]
+    │
+ 36 │   testing reason.trim.isEmpty _ _ (_ => before) (_ => (byComputing: 3 ≤ 9))
+    │                                         ───┬──  
+    │                                            ╰──── expected `Keeps _rule _ifSo`, but this has type `Small 4`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           start = 10
+    │           reason = ""
+    │         `Small 4` holds
+    │         `Keeps Small (_ => handler start reason)` is false
+    │ 
+    │ Note 2: `_rule` is `testing`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │ 
+    │ Note 3: `_ifSo` is `testing`'s `_` for `ifSo`, not worked out
+    │ 
+    │ Note 4: `Keeps _rule _ifSo` is `_rule (_ifSo ())`
+────╯
