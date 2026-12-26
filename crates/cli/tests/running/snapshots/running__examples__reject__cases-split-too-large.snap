@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-CASES-BUDGET] Error: `cases` made a case too large to split: its goal and hypotheses, written out in full, have more than a million parts
-    ╭─[ reject/cases-split-too-large.sw:17:70 ]
+    ╭─[ reject/cases-split-too-large.sw:23:80 ]
     │
- 17 │ theorem pickGrown (b: Bool): pick b (grow 20 Leaf) = grow 20 Leaf := cases
-    │                                                                      ──┬──  
-    │                                                                        ╰──── this `cases`
+ 23 │ theorem pickGrown ∀ (b: Bool): pick b (grow 20 (seed b)) = grow 20 (seed b) := cases
+    │                                                                                ──┬──  
+    │                                                                                  ╰──── this `cases`
     │ 
     │ Note 1: it split on 1: `b`
     │ 

@@ -1534,7 +1534,9 @@ Each was run on the example named; the output is quoted, shortened.
   on the one field that matters.
   The same error comes sooner when a case grows too large to split: a
   goal and hypotheses that, written out in full, have more than a million
-  parts (`examples/reject/cases-split-too-large.sw`).
+  parts, where what is split is in the large part itself
+  (`examples/reject/cases-split-too-large.sw`). A large part that it isn't in,
+  such as the hash of a token, doesn't matter.
 - **`E-ARITHMETIC`**: the facts don't give the goal. "an integer model …
   satisfies the facts" names values for the atoms; often a fact is missing
   (pass it in `arithmetic […]`) or an atom hides arithmetic (`x % 2`, `x / 2`,
