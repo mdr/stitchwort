@@ -297,6 +297,13 @@ theorem Json.faithfulMapExample ∀ (map: Map Text Bool): Json.decode (Json.enco
 test "Json.Faithful: a map's JSON, and its text, are read back" :=
   let map: Map Text (List Bool) := [("b", [True]), ("a", []), ("", [False, True])].toMap
   Json.decode (Json.encode map) == Ok map ∧ Json.decodeText (Json.encodeText map) == Ok map
+--| A key made from a faithful one by [`Json.Key.via`] is read back if `from`
+--| takes back what `to` gives.
+theorem Json.faithfulKeyVia ∀ [a b: Type] [auto inner: Json.Key b] (to: a → b) (from: b → Result a Text)
+    (faithful: Json.FaithfulKey b inner)
+    (back: ∀ (x: a) => from (to x) = Ok x):
+    Json.FaithfulKey a (Json.Key.via to from) :=
+  { back = (x => rewrite faithful.back (to x), back x) }
 
 --| A map keyed by numbers is read back from its JSON value.
 theorem Json.faithfulMapNumbersExample ∀ (map: Map SafeNat Bool): Json.decode (Json.encode map) = Ok map :=
