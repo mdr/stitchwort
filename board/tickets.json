@@ -88815,7 +88815,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/http-client.md §2, §6, §7.3 and §9; docs/proposals/typed-http-client.md §6 stage 4. After SW-8608. About 80 min in two lanes. https is D4228.\n\nDone on lane/SW-8625 (fcb36012f6..b2ed0b0ece), in batch-74: ResponseReader.sw, OverNet.sw, shop.sw, shop-orders.sw. Two services on loopback pass; one GET to example.com gave 200. The std Http, Json and Spelling tests pass merged (318), with the four examples. A fresh review is running: batch 74 doesn't go to main before it. Model result: Opus, worked, 28 min (est. 60).",
+      "body": "docs/proposals/http-client.md §2, §6, §7.3 and §9; docs/proposals/typed-http-client.md §6 stage 4. After SW-8608. About 80 min in two lanes. https is D4228.\n\nDone on lane/SW-8625 (fcb36012f6..b2ed0b0ece), in batch-74: ResponseReader.sw, OverNet.sw, shop.sw, shop-orders.sw. Two services on loopback pass; one GET to example.com gave 200. The std Http, Json and Spelling tests pass merged (318), with the four examples. A fresh review is running: batch 74 doesn't go to main before it. Model result: Opus, worked, 28 min (est. 60).\n\nReviewed by a fresh Opus agent, 26 Dec: docs/reviews/SW-8625-http-client-network.md. No second request on the wire, no change of framing, no other host, no wrong body in 9,000 changed answers against a reader written from the RFC. To mend before batch 74 goes to main (SW-8638): a next-page link with + asks for something else; one ending in a slash stops the listing; chunk extensions MUST be ignored; an early answer is lost; a hand-made method can forge a log line; printing a Call shows query, x-api-key and body; two content-types; memory for one-byte chunks.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89015,7 +89015,7 @@
     {
       "id": 8638,
       "title": "The HTTP client: headers and mostBody on typed calls and endpoints, a default user-agent, and what the review finds",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89023,7 +89023,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8625: Client.call and its neighbours can't set a header or mostBody, only a call made by hand can. Also a next-page link that ends in a slash is NotSent, a line end in a query's value is refused though it would be encoded, and the reader refuses some legal answers. Waits for the review of SW-8625.",
+      "body": "From SW-8625: Client.call and its neighbours can't set a header or mostBody, only a call made by hand can. Also a next-page link that ends in a slash is NotSent, a line end in a query's value is refused though it would be encoded, and the reader refuses some legal answers. Waits for the review of SW-8625.\n\nNow also mends the review's findings (docs/reviews/SW-8625-http-client-network.md). The orchestrator's calls: next-page links are sent as written; chunk extensions, trailers, a bare status code and headers that aren't UTF-8 are accepted from servers, while our own server stays strict (D4179); 100 header lines stay the limit.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
