@@ -93,7 +93,18 @@ pub(crate) fn note_origin(
     if let Some((_, dom)) = implicit_ty
         && is_interface_type(cx, dom)
     {
-        cx.metas().set_meta_instance(*m, dom.clone());
+        let scope = (meta.spine().1.iter())
+            .filter_map(|a| match a.strip_loc() {
+                Term::Var(ix) => Some(cx.level() - 1 - ix),
+                _ => None,
+            })
+            .collect();
+        let made = crate::state::InstanceType {
+            ty: dom.clone(),
+            level: cx.level(),
+            scope,
+        };
+        cx.metas().set_meta_instance(*m, made);
     }
     if let (Some((Icit::Implicit, _)), Some(id)) = (implicit_ty, called(callee)) {
         cx.metas().set_meta_callee(*m, id);
@@ -878,7 +889,8 @@ fn wants_plain_value(cx: &Ctx, expected: &Value) -> bool {
 /// Notes, for each unknown at the head of `expected`, that it is part of the
 /// type of the value `term`: [`E-INSTANCE-UNKNOWN-TYPE`] then suggests
 /// annotating that value (`(Set.empty: Set _)`). The term is kept, not
-/// rendered, so a checked expression pays only a share and a copy; the text
+/// rendered, so a checked expression pays only a share, a copy and, the
+/// first time for its unknown, the names in scope; the text
 /// is made when the error is, at the end of the declaration.
 pub(super) fn note_value_subject(cx: &Ctx, term: &Term, expected: &Value) {
     let heads = head_unknowns(cx, expected);
@@ -886,7 +898,8 @@ pub(super) fn note_value_subject(cx: &Ctx, term: &Term, expected: &Value) {
         return;
     }
     for m in heads {
-        cx.metas().note_subject(m, term, expected);
+        cx.metas()
+            .note_subject(m, term, expected, || cx.shown_names(false).into());
     }
 }
 

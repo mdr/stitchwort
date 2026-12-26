@@ -15,9 +15,11 @@
 //! The `--native` tests need a `stitchwort` with the `native` feature, which
 //! the test tiers build.
 
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::{Mutex, PoisonError};
 
 #[cfg(unix)]
 use crate::pty;
@@ -89,6 +91,21 @@ pub(super) fn work_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("make the test's folder");
     dir
+}
+
+/// Checks `file` of `dir` with the cache `cache`, once in this process, so that a `run` of it
+/// started against a clock finds the library's cache filled: filling it
+/// takes minutes.
+pub(super) fn checked(dir: &Path, file: &str, cache: &str) {
+    static CHECKED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+    // Held while it checks: another test's check would do the same work.
+    let mut checked = CHECKED.lock().unwrap_or_else(PoisonError::into_inner);
+    if checked.insert(dir.join(file)) {
+        let mut command = crate::common::cli_with("check", &["--cache-dir", cache, file]);
+        command.current_dir(dir);
+        let ran = run_with_input(command, b"");
+        assert!(ran.status.success(), "check {file}: {}", text(&ran.stderr));
+    }
 }
 
 /// `stitchwort ARGS` in `dir`, linking with the test build's library.

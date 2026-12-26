@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: `json.text` can't be used on a record type
+   ╭─[ reject/json-text-on-record.sw:5:9 ]
+   │
+ 5 │ @[json, json.text]
+   │         ────┬────  
+   │             ╰────── on a record type
+   │ 
+   │ Note: `json.text` applies to a field or a `new` type: a `Nat` or `Int` field of a type marked `@[json]`, or each one inside the field's type (`List Nat`), is written as text, `"123"`, so no reader loses its digits
+───╯
+[E-MARK-FIELD] Error: `Parcel` is marked `@[json]`, and its field `grams` holds a `Nat`, which has no `Json.Codec`
+   ╭─[ reject/json-text-on-record.sw:6:24 ]
+   │
+ 6 │ type Parcel = { grams: Nat }
+   │                        ─┬─  
+   │                         ╰─── `Nat` doesn't convert
+   │ 
+   │ Note: `Nat` can be any size, and most JSON readers keep a number as a float, which is exact only up to 2^53: use `SafeNat`, which stays inside that, or say how the field's numbers are written, with `@[json.text]` or `@[json.digits]` before its name
+───╯

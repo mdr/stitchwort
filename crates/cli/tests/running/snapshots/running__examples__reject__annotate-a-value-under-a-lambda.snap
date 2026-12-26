@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-UNKNOWN-TYPE] Error: can't tell which type's `Ord` to use here
+    ╭─[ reject/annotate-a-value-under-a-lambda.sw:16:32 ]
+    │
+ 16 │ def dependent (n: Nat): Nat := useBoth n (x => Both.none x)
+    │                                ─────────────┬─────────────  
+    │                                             ╰─────────────── this needs `Ord _a`
+    │ 
+    │ Note: annotate the value, so its type is known: `(Both.none x: Both _ x)`, filling in what `_` stands for
+────╯
+[E-INSTANCE-UNKNOWN-TYPE] Error: can't tell which type's `Ord` to use here
+    ╭─[ reject/annotate-a-value-under-a-lambda.sw:18:28 ]
+    │
+ 18 │ def plain (m: Nat): Nat := useList m (x zs => zs)
+    │                            ──────────┬──────────  
+    │                                      ╰──────────── this needs `Ord _a`
+    │ 
+    │ Note: annotate the value, so its type is known: `(zs: List _)`, filling in what `_` stands for
+────╯

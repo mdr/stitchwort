@@ -1763,6 +1763,33 @@ impl<'e> Ctx<'e> {
         pretty::moves_apart_in(&self.g(), self.e, &self.shown_names(false), &x, &y)
     }
 
+    /// Where `a` and `b` first differ, as written or as computed, when that is
+    /// in a computation that only one of them moves to more abilities. Error
+    /// path only.
+    pub(super) fn moved_on_one_side(&self, a: &Value, b: &Value) -> Option<pretty::MovedOnOneSide> {
+        let names = self.shown_names(false);
+        let moved =
+            |x: &Term, y: &Term| pretty::moved_on_one_side_in(&self.g(), self.e, &names, x, y);
+        // As written first, and with only the types' own names unfolded: the
+        // program has its name there, and what it computes to may be too large
+        // to read back.
+        let folded = |a: &Value, b: &Value| {
+            let (left, right) = (NoteSide::new(a), NoteSide::new(b));
+            moved(self.shown_of(&left)?, self.shown_of(&right)?)
+        };
+        if let Some(found) = folded(a, b) {
+            return Some(found);
+        }
+        let g = self.g();
+        if let (Ok(a), Ok(b)) = (force(&g, a.clone()), force(&g, b.clone()))
+            && let Some(found) = folded(&a, &b)
+        {
+            return Some(found);
+        }
+        let (x, y) = self.read_for_difference(a, b)?;
+        moved(&x, &y)
+    }
+
     /// What `a` and `b` compute to, for comparing the two.
     fn read_for_difference(&self, a: &Value, b: &Value) -> Option<(Term, Term)> {
         let g = self.g();

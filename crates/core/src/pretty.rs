@@ -342,6 +342,36 @@ pub fn value(g: &Ev, names: &[Name], value: &Value) -> String {
     })
 }
 
+/// Prints `value`, made where `level` variables were in scope, in another
+/// context, whose variables are named by `names`: `args` are what stands
+/// there for the variables at the levels `scope`, in order. A variable
+/// nothing stands for is shown as `…`.
+pub fn value_from(
+    g: &Ev,
+    names: &[Name],
+    value: &Value,
+    level: usize,
+    scope: &[usize],
+    args: &[&Term],
+) -> String {
+    let elided = Term::Meta(crate::value::ELIDED);
+    let moved = || -> Result<Term> {
+        let mut term = quote_unfolded_shown(g, level, value)?;
+        // Its variables are the innermost of a context that begins with
+        // `names`, replaced from the last.
+        for l in (0..level).rev() {
+            let arg = scope.iter().position(|s| *s == l);
+            let arg = arg.and_then(|i| args.get(i)).copied().unwrap_or(&elided);
+            term = term.instantiate(g, &arg.shift(g, l, 0)?)?;
+        }
+        Ok(term)
+    };
+    with_operation(g, || match moved() {
+        Ok(t) => term(g, names, &t),
+        Err(_) => "…".into(),
+    })
+}
+
 /// How a definition's name reads in a message: the generated transparent
 /// copy `f.%body` (docs/proposals/opaque-definitions.md §6.3) is "the body
 /// of `f`", in parentheses so `(body of f) x` still reads as a call. A
@@ -787,6 +817,107 @@ pub fn moves_apart_in(
             to,
         })
     })
+}
+
+/// A computation that one of two terms has moved to a row with more
+/// abilities, where the other has one of the same form that isn't moved
+/// ([`moved_on_one_side_in`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovedOnOneSide {
+    /// The computation, printed.
+    pub call: String,
+    /// The rows it is moved from and to, printed.
+    pub from: String,
+    pub to: String,
+    /// Whether it is the first term that moves it.
+    pub in_first: bool,
+}
+
+/// The first place where `a` and `b` differ, if it is in a computation that
+/// only one of them moves to a row with more abilities, and the two are of one
+/// form but for that: `if b then c () else d ()` as it is, against the same
+/// `if` written for `{A}` and moved to `{A, B}`.
+pub fn moved_on_one_side_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    a: &Term,
+    b: &Term,
+) -> Option<MovedOnOneSide> {
+    with_operation(g, || {
+        let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut Path::new(names)) else {
+            return None;
+        };
+        let printer = Printer::new(g, Some(scope));
+        let last = CallPair {
+            left: found.left,
+            right: found.right,
+            names: found.names,
+            outermost: found.outermost,
+        };
+        // The innermost first: a computation around it may be the same `if`
+        // for another reason.
+        found
+            .calls
+            .into_iter()
+            .chain([last])
+            .rev()
+            .find_map(|pair| {
+                let (left, left_moves) = printer.moves(&pair.left);
+                let (right, right_moves) = printer.moves(&pair.right);
+                let in_first = !left_moves.is_empty();
+                let (call, other, moves) = match (in_first, right_moves.is_empty()) {
+                    (true, true) => (left, right, left_moves),
+                    (false, false) => (right, left, right_moves),
+                    _ => return None,
+                };
+                let ((from, _), (_, to)) = (moves.first()?, moves.last()?);
+                if row_abilities(g, from).len() >= row_abilities(g, to).len()
+                    || !same_form(g, call, other)
+                {
+                    return None;
+                }
+                let mut names = pair.names;
+                Some(MovedOnOneSide {
+                    from: printer.row(&mut names, from)?,
+                    to: printer.row(&mut names, to)?,
+                    call: term_within(
+                        g,
+                        Some(scope),
+                        &names,
+                        call,
+                        DIFFERENCE_LIMIT,
+                        Prec::Arrow,
+                        None,
+                    ),
+                    in_first,
+                })
+            })
+    })
+}
+
+/// Whether the computation `moved` is what `other` is: a call of the same
+/// function, or one whose body is (`keep asked n`, which is an `if`), or a
+/// value of the same constructor. Bodies are only looked at, not computed.
+fn same_form(g: &Ev, moved: &Term, other: &Term) -> bool {
+    const BODIES: usize = 16;
+    let other = bare(full_spine(bare(other)).0);
+    let mut moved = moved;
+    for _ in 0..BODIES {
+        moved = match bare(moved) {
+            Term::Lam(_, _, body, _) | Term::Let(_, _, _, body, _, _) => body,
+            term => match (bare(full_spine(term).0), other) {
+                (Term::Def(x), Term::Def(y)) if x == y => return true,
+                (Term::Ctor(d, c, _), Term::Ctor(e, k, _)) => return (d, c) == (e, k),
+                (Term::Def(x), _) => match g.def(*x).body() {
+                    Some(body) => body,
+                    None => return false,
+                },
+                _ => return false,
+            },
+        };
+    }
+    false
 }
 
 /// The types of the operations of the abilities in the row whose operation
@@ -2720,7 +2851,7 @@ impl<'g> Printer<'g> {
             Term::Meta(m) => (
                 self.g
                     .shown
-                    .unknown(*m, names)
+                    .unknown(*m, names, &[])
                     .unwrap_or_else(|| format!("?{m}")),
                 Prec::Atom,
             ),
@@ -2730,7 +2861,7 @@ impl<'g> Printer<'g> {
             // its name: those variables are not what the reader cares about.
             Term::App(..)
                 if let (Term::Meta(m), args) = term.spine()
-                    && let Some(name) = self.g.shown.unknown(*m, names) =>
+                    && let Some(name) = self.g.shown.unknown(*m, names, &args) =>
             {
                 // After a case split a context argument is the pattern that
                 // replaced its variable (`Succ k`, `0`), so the first
@@ -5764,6 +5895,14 @@ fn mismatch_within(g: &Ev, a: &Term, b: &Term, explicit_only: bool, path: &mut P
         }
         (Term::Lam(x, i, body, _), Term::Lam(_, j, other, _)) if i == j => {
             return under(path, std::slice::from_ref(x), body, other);
+        }
+        // `x => f x` is `f`.
+        (Term::Lam(x, i, body, _), other) | (other, Term::Lam(x, i, body, _)) => {
+            let Ok(function) = other.shift(g, 1, 0) else {
+                return here(path);
+            };
+            let applied = Term::app_icit(function, Term::Var(0), *i);
+            under(path, std::slice::from_ref(x), body, &applied)?.is_none()
         }
         (Term::Pi(x, i, s, t, _), Term::Pi(_, j, u, v, _)) if i == j => {
             if let Some(found) = first_mismatch(g, s, u, explicit_only, path)? {

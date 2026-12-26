@@ -704,7 +704,12 @@ mod tests {
         let Term::Meta(m) = *meta.spine().0 else {
             panic!("an unknown")
         };
-        cx.metas().set_meta_instance(m, Value::Sort(Sort::Type(0)));
+        let made = crate::state::InstanceType {
+            ty: Value::Sort(Sort::Type(0)),
+            level: 0,
+            scope: Vec::new().into(),
+        };
+        cx.metas().set_meta_instance(m, made);
         let value = cx.eval(&meta).expect("evaluates");
         assert_eq!(show(&e.ev(), 0, &value), format!("?{m}"));
     }

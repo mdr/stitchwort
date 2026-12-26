@@ -1893,14 +1893,15 @@ fn annotation_note(
     if matches!(ty, Value::Neutral(Head::Meta(_), _)) {
         return None;
     }
-    let what = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &subject.term);
+    let what = pretty::term_for_message_in(&g, cx.e, &subject.names, &subject.term);
     if what.is_empty() || what.contains('…') {
         return None;
     }
     let known = cx.metas().metas.borrow()[m].span;
     let overlaps = known.file == at.file && known.start <= at.end && at.start <= known.end;
     let thing = if overlaps { "value" } else { "parameter" };
-    let shown = underscore_unknowns(cx, &cx.show(&subject.ty));
+    let shown = pretty::value_for_message_in(&g, cx.e, &subject.names, &subject.ty);
+    let shown = underscore_unknowns(cx, &shown);
     let mut note = format!("annotate the {thing}, so its type is known: `({what}: {shown})`");
     if has_unsolved(cx, &subject.ty).unwrap_or(false) {
         note.push_str(", filling in what `_` stands for");

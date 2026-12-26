@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.orLookUp 9e3b6621a384ef230b623d99bebe0adff03dead13125e62f5b9c08398583d0f7
+Main.orLookUp.%match1 3921af33726bdddcccd71376906f395bfd5917b9e2690c6812ff747fd3115524
+Main.test "the number itself" 3b60575cf1d7c13c532bdebb20571f4a1b2ea3270a35ddcba9645f7bb3d0369b
+Main.test "looked up" d34a1360eaccbe6a35a3a3e6b733104bcd84876cf4244d230414de604d0c87d8

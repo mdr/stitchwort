@@ -1,6 +1,19 @@
 -- Chapter 12: calling somebody else's JSON API, a made-up issue tracker, and testing it with no network.
 import Std (Clock, Duration, Http, Instant, Json, List, Option, Result, SafeNat, Secret, Text, id)
-import Std.Http (Client, Hole, Origin, Path, Problem, Request, Response, Route, Status, Unanswered, Unfinished)
+import Std.Http (
+  Client,
+  Hole,
+  Origin,
+  Path,
+  Problem,
+  RateLimit,
+  Request,
+  Response,
+  Route,
+  Status,
+  Unanswered,
+  Unfinished
+)
 import Std.Http.Method (Get, Post)
 import Std.Http.Problem (Misread)
 
@@ -82,6 +95,34 @@ def Tracker.calling (prog: () → {Client | e} a): {Client | e} a :=
 def openOnce (name: Text) (draft: Draft) (key: Text): {Client} Result Issue Problem :=
   Client.call Post tracker Tracker.open (name, draft) Issue (headers := [("idempotency-key", key)])
 -- end headers
+
+-- begin form
+@[json]
+type Watcher = { id: SafeNat }
+
+def Tracker.watch: Path (Text, List (Text, Text)) :=
+  Path.from "repos" |> .hole (Hole.text "name") |> .at "watchers" |> .form
+
+--| Has the tracker write to `email` about a repo, for one of our teams.
+def watch (name email team: Text): {Client} Result Watcher Problem :=
+  Client.call Post tracker Tracker.watch (name, [("email", email), ("metadata[team]", team)]) Watcher
+-- end form
+
+-- begin limit
+--| The tracker's limit, from its manual: a `retry-after`, or else no calls left until a second of 1970's count.
+def Tracker.limit: RateLimit :=
+  RateLimit.retryAfter.or (RateLimit.resetAt (left := "x-ratelimit-remaining") (reset := "x-ratelimit-reset"))
+
+--| Every comment, waiting where the tracker says to.
+def commentsPatiently (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
+  Client.waiting tracker Tracker.limit (() => comments name)
+-- end limit
+
+-- begin tried
+--| Every comment that reads, and those that don't.
+def commentsTried (name: Text): {Client} Result (Json.Sifted Comment) (Unfinished (Json.Tried Comment)) :=
+  (Client.linkedPages (most := 10) tracker Tracker.comments name (List (Json.Tried Comment)) id).map Json.sift
+-- end tried
 
 -- begin fake
 --| The tracker as the tests have it: a few routes, on the paths the calls use.
@@ -177,6 +218,37 @@ test "a refusal as the manual shows it" :=
     | Ok (Rejected why) => why.errors == ["title"]
     | _ => False
 -- end manual
+
+-- begin limited
+test "a page refused for the limit is waited for, and the pages go on from there" :=
+  let none := (Response.empty Status.forbidden).withHeader "x-ratelimit-remaining" "0"
+  let answers: Client.Answers := count _ =>
+    match count with
+      | 0 =>
+        Ok
+          ((Http.okText "application/json" "[{\"id\":1,\"body\":\"a\"}]").withHeader "link"
+              "</v2/repos/wort/comments?page=2>; rel=next")
+      | 1 => Ok (none.withHeader "x-ratelimit-reset" "1030")
+      | _ => Ok (Http.okText "application/json" "[{\"id\":2,\"body\":\"b\"}]")
+  let (read, waited) := Clock.fixed (Instant.ofSeconds 1000) (() =>
+    let read := Client.given answers (() => commentsPatiently "wort")
+    (read, Clock.elapsed ()))
+  read.map (.map (.body)) |> .toOption == Some ["a", "b"] ∧ waited == Duration.ofSeconds 30
+-- end limited
+
+test "one comment with no body doesn't lose the others" :=
+  let page := (_: Request) =>
+    Http.okText "application/json" "[{\"id\":1,\"body\":\"a\"},{\"id\":2},{\"id\":3,\"body\":\"c\"}]"
+  match Client.answeredBy page (() => commentsTried "wort") with
+    | Ok { good, bad } => good.map (.body) == ["a", "c"] ∧ bad.map (.describe) == ["[1]: missing field \"body\""]
+    | Err _ => False
+
+test "a form, with the names as the tracker has them" :=
+  let taken := (request: Request) =>
+    if request.body.toText == Some "email=ada%40wort.example&metadata%5Bteam%5D=back+office" then
+      Http.created ({ id = 5 }: Watcher)
+    else Response.empty Status.badRequest
+  (Client.answeredBy taken (() => watch "wort" "ada@wort.example" "back office")).isOk
 
 -- begin down
 test "the tracker is down, and what a log is told of it" :=

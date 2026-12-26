@@ -8134,12 +8134,50 @@ fn finite_atoms(cx: &mut Ctx, run: &Run) -> Result<Option<Vec<String>>> {
 
 /// The type of the atom `term`, of data `d`: `d` itself if it has no
 /// parameters, and otherwise as the kernel infers it.
+///
+/// The kernel refuses a term with an unknown in it, such as the call of
+/// `let found := decode text` while its `[auto]` argument waits for the end
+/// of the declaration (SW-8689). Its type is then that of the `let` it is the
+/// value of, or read off its head; where neither is known, the error names
+/// the unknown.
 pub(crate) fn atom_type(cx: &Ctx, term: &Term, d: DataId) -> Result<Value> {
     let g = cx.g();
     if g.data(d).params().is_empty() {
         return Ok(Value::Data(d, Vec::new().into()));
     }
+    let unknown = term.subterms().find_map(|(t, _)| match t {
+        Term::Meta(m) => Some(*m),
+        _ => None,
+    });
+    if let Some(m) = unknown {
+        return match unfinished_type(cx, term, d)? {
+            Some(ty) => Ok(ty),
+            None => Err(cx.e.unsolved_error(m)),
+        };
+    }
     let mut kcx = crate::rewrite::kernel_context(cx)?;
     let (_, ty) = crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, term))?;
     Ok(ty)
+}
+
+/// [`atom_type`] of a `term` with an unknown in it, if it can be told.
+#[inline(never)]
+fn unfinished_type(cx: &Ctx, term: &Term, d: DataId) -> Result<Option<Value>> {
+    let g = cx.g();
+    let of_data = |ty: Value| -> Result<Option<Value>> {
+        let ty = force(&g, ty)?;
+        Ok(matches!(&ty, Value::Data(of, _) if *of == d).then_some(ty))
+    };
+    for level in (0..cx.level()).rev() {
+        if cx.lets[level].is_some()
+            && crate::matching::same(&cx.quote_folded(&cx.env[level])?, term)
+            && let Some(ty) = of_data(cx.types[level].clone())?
+        {
+            return Ok(Some(ty));
+        }
+    }
+    match crate::rewrite::type_off_head(cx, term)? {
+        Some(ty) => of_data(ty),
+        None => Ok(None),
+    }
 }

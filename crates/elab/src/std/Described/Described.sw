@@ -85,6 +85,8 @@ type Described.Shape =
   | SOption (item: Described.Shape)
   -- As `item`, an option, but for its `None`: no value has it, and the description's `fromData` refuses it.
   | SNotNull (item: Described.Shape)
+  -- As `item`, of which a function by hand makes the value: what it does with the free-form values in `item` isn't known.
+  | SByHand (item: Described.Shape)
   -- A map to `item` from keys written as text, in the form `keys` says: any text, some words, or a number's digits.
   | SMap (keys: Described.Shape) (item: Described.Shape)
   | SRecord (name: Text) (fields: List Described.Field)
@@ -143,6 +145,14 @@ type Described (a: Type) = {
 --| values alike, and give the other one back. It fits no shape (no list has
 --| both a number and a boolean among its items), so no value has it.
 def Described.leftOut (data: Described.Data): Described.Data := DList [DNat 0, DBool True, data]
+
+--| The default of an optional field that declares none, and whose codec is
+--| for the whole option: `none`, the data of its `None`, since that is what
+--| a key left out means. None is needed for an option's own shape
+--| (`SOption`), of which every reader knows it.
+def Described.noneLeftOut (shape: Described.Shape) (none: Described.Data): Option Described.Data := match shape with
+  | SOption _ => None
+  | _ => Some none
 
 --| Whether the data is [`Described.leftOut`] of some data.
 def Described.isLeftOut: (data: Described.Data) → Bool := matches | DList [DNat 0, DBool True, _]

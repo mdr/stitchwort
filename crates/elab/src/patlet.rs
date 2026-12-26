@@ -493,7 +493,7 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
         }
         Pattern::Ctor(n, args, span) => {
             let (data, accessors) = proof_ctor(cx, &n.text).expect("checked by `applies`");
-            cx.e.pattern_ctor_named(&n.text, n.span)?;
+            cx.e.pattern_ctor_named(&n.text, n.span, Some(&ty))?;
             // A test fact is taken apart by what its test reads as
             // (docs/proposals/bool-as-proposition.md §6.1), bound to a
             // hidden variable the accessors then project.

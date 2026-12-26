@@ -535,7 +535,9 @@ impl Elaborator {
                     );
                     continue;
                 }
-                let what = if written.len() > 1 {
+                let what = if marked.new_type().is_some() {
+                    format!("`{}`", marked.name().text)
+                } else if written.len() > 1 {
                     format!("`{}` of `{}`", field.name.text, ctor.name.text)
                 } else {
                     format!("`{}`", field.name.text)
@@ -607,14 +609,26 @@ impl Elaborator {
         };
         let codecs = vec![(name.text.clone(), name.span)];
         if crate::undo::unify(&mut cx, &codec_of, &value)? {
+            let option =
+                matches!(&value, Value::Data(held, _) if cx.e.data_key(*held) == "Std.Option");
             return Ok(Ok(FieldKind::Given {
                 whole: true,
+                option,
                 codecs,
                 unused: false,
             }));
         }
         if !holds_type(&mut cx, &value, &codec_of)? {
             let (own, held) = (cx.show(&codec_of), cx.show(&value));
+            let inside = new_type_over(&mut cx, &value, &[codec_of])?;
+            let note = inside.map(|(ty, base)| {
+                on_new_type(
+                    marked.mark,
+                    &format!("{} {}", a.name.text, name.text),
+                    &ty,
+                    &base,
+                )
+            });
             return Ok(Err(Box::new(
                 Diagnostic::error(
                     "E-MARK-FIELD",
@@ -626,10 +640,11 @@ impl Elaborator {
                 )
                 .with_label(name.span, format!("writes `{own}`"))
                 .with_label(label, format!("no `{own}` here"))
-                .with_note(
+                .with_note(note.unwrap_or_else(|| {
                     "the codec is for the field's own type, or for one it holds as a value, in a \
-                     `List` or an `Option`, say; the keys of a map are always written as text",
-                ),
+                     `List` or an `Option`, say; the keys of a map are always written as text"
+                        .to_string()
+                })),
             )));
         }
         let refused = cx.e.refused_types();
@@ -637,6 +652,7 @@ impl Elaborator {
         let asked = ask_with(cx, marked, interface, &refused, asked, vec![codec_of])?;
         Ok(asked.map(|used| FieldKind::Given {
             whole: false,
+            option: false,
             codecs,
             unused: !used,
         }))
@@ -678,18 +694,29 @@ impl Elaborator {
         if let Some(chosen) = chosen
             && !plain
         {
-            let ty = cx.show(&value);
-            let span = field.written.ty.span();
-            return Ok(Err(Box::new(mark_no_number(
+            return Ok(Err(Box::new(no_number(
+                &mut cx,
                 mark,
                 &chosen.name,
-                &field.what,
-                &ty,
-                span,
-            ))));
+                &field.asked(value),
+                field
+                    .written
+                    .attrs
+                    .iter()
+                    .any(|a| a.name.text == mark.either),
+            )?)));
         }
         if given.is_empty() && !plain {
             let ty = cx.show(&value);
+            let wanted: Vec<Value> = (mark.either_codecs.iter())
+                .filter(|(how, ..)| how.is_empty())
+                .filter_map(|(_, ty, _)| match cx.e.scope.get(&format!("Std.{ty}")) {
+                    Some((Global::Data(d), _)) => Some(Value::Data(d, Vec::new().into())),
+                    _ => None,
+                })
+                .collect();
+            let note = new_type_over(&mut cx, &value, &wanted)?
+                .map(|(ty, base)| on_new_type(mark, &a.name.text, &ty, &base));
             return Ok(Err(Box::new(
                 Diagnostic::error(
                     "E-MARK-FIELD",
@@ -701,12 +728,14 @@ impl Elaborator {
                 )
                 .with_label(a.span, "says how a number is read")
                 .with_label(field.written.ty.span(), "no number it applies to")
-                .with_note(format!(
-                    "`{}` applies to a field whose type is `SafeNat`, `SafeInt`, `Nat` or `Int`, \
-                     or holds one as a value (`List SafeNat`, `Option Int`); the keys of a map \
-                     are always written as text",
-                    a.name.text
-                )),
+                .with_note(note.unwrap_or_else(|| {
+                    format!(
+                        "`{}` applies to a field whose type is `SafeNat`, `SafeInt`, `Nat` or \
+                         `Int`, or holds one as a value (`List SafeNat`, `Option Int`); the keys \
+                         of a map are always written as text",
+                        a.name.text
+                    )
+                })),
             )));
         }
         let codecs = (given.iter())
@@ -717,6 +746,7 @@ impl Elaborator {
         {
             return Ok(Ok(FieldKind::Given {
                 whole: true,
+                option: false,
                 codecs,
                 unused: false,
             }));
@@ -727,6 +757,7 @@ impl Elaborator {
         let asked = ask_with(cx, marked, interface, &refused, asked, types)?;
         Ok(asked.map(|used| FieldKind::Given {
             whole: false,
+            option: false,
             codecs,
             unused: !used,
         }))
@@ -832,6 +863,75 @@ fn holds_type(cx: &mut Ctx, ty: &Value, wanted: &Value) -> Result<bool> {
     Ok(false)
 }
 
+/// The first `new` type of the program's in `ty`, itself or among its
+/// arguments but a map's keys, whose value is or holds one of `wanted`: its
+/// name and the type it is declared over.
+///
+/// Depth: one frame for each type around it, as written.
+fn new_type_over(cx: &mut Ctx, ty: &Value, wanted: &[Value]) -> Result<Option<(String, String)>> {
+    let Value::Data(head, args) = force(&cx.g(), ty.clone())? else {
+        return Ok(None);
+    };
+    let key = cx.e.data_key(head).to_string();
+    if !key.starts_with("Std.")
+        && let Some(base) = crate::new_types::base_of(cx, ty)?
+    {
+        for wanted in wanted {
+            if holds_type(cx, &base, wanted)? {
+                return Ok(Some((cx.show(ty), cx.show(&base))));
+            }
+        }
+    }
+    let keys = usize::from(key == "Std.Map");
+    for arg in args.iter().skip(keys) {
+        if let Some(found) = new_type_over(cx, arg, wanted)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
+/// Where an attribute that says how a value is written belongs, for a field
+/// that holds the `new` type `ty` over `base`: on that type.
+fn on_new_type(mark: &Mark, attribute: &str, ty: &str, base: &str) -> String {
+    format!(
+        "`{ty}` is a `new` type, which has one form wherever it is held, so it says itself how \
+         its value is written and read: `@[{}, {attribute}] type {ty} = new {base}`",
+        mark.name
+    )
+}
+
+/// The error for the attribute `chosen` on `field`, whose type has no number
+/// for it to write, or has it in a `new` type. `either` says that the field
+/// has [`Mark::either`] too.
+fn no_number(
+    cx: &mut Ctx,
+    mark: &Mark,
+    chosen: &ast::Name,
+    field: &AskedField,
+    either: bool,
+) -> Result<Diagnostic> {
+    let ty = cx.show(&field.value);
+    let numbers: Vec<Value> = (cx.e.mark_numbers(mark).into_iter())
+        .map(|(_, d)| Value::Data(d, Vec::new().into()))
+        .collect();
+    let attribute = if either {
+        format!("{}, {}", chosen.text, mark.either)
+    } else {
+        chosen.text.clone()
+    };
+    let note = new_type_over(cx, &field.value, &numbers)?
+        .map(|(ty, base)| on_new_type(mark, &attribute, &ty, &base));
+    Ok(mark_no_number(
+        mark,
+        chosen,
+        &field.what,
+        &ty,
+        field.span,
+        note,
+    ))
+}
+
 impl Elaborator {
     /// An error for each field of the marked type `d` that can't convert:
     /// a data field whose type has no instance of the mark's interface, or
@@ -888,7 +988,9 @@ impl Elaborator {
                     if !crate::records::described_field(ctor, k) {
                         continue;
                     }
-                    let what = if union {
+                    let what = if marked.new_type().is_some() {
+                        format!("`{}`", marked.name().text)
+                    } else if union {
                         format!("`{}` of `{}`", field.name.text, ctor.name)
                     } else {
                         format!("`{}`", field.name.text)
@@ -966,8 +1068,7 @@ impl Elaborator {
             // leaves the attribute nothing to say.
             let goal = Value::Data(interface, vec![field.value.clone()].into());
             if interfaces::findable(&mut cx, &goal)?.is_none() {
-                let ty = cx.show(&field.value);
-                errors.push(mark_no_number(mark, chosen, &field.what, &ty, span));
+                errors.push(no_number(&mut cx, mark, chosen, &field, false)?);
             } else {
                 written.push(field);
             }
@@ -1057,7 +1158,7 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
             let held = match kind {
                 FieldKind::Holds(held) => held,
                 FieldKind::Given { unused: true, .. } => {
-                    hints.extend(codec_unused(marked.mark, field));
+                    hints.extend(codec_unused(marked, field));
                     continue;
                 }
                 _ => continue,
@@ -1070,7 +1171,11 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
                 hints.push(
                     Diagnostic::hint(
                         MARK_UNUSED,
-                        format!("`{}` does nothing on `{}`", a.name.text, field.name.text),
+                        format!(
+                            "`{}` does nothing on `{}`",
+                            a.name.text,
+                            marked.field_shown(field)
+                        ),
                     )
                     .with_label(a.span, "changes nothing")
                     .with_label(
@@ -1092,14 +1197,19 @@ fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
 
 /// The hint for the attribute of `field` that gives a codec which the
 /// instance of its type, written by hand, has no use for.
-fn codec_unused(mark: &Mark, field: &ast::Binder) -> Option<Diagnostic> {
+fn codec_unused(marked: &Marked, field: &ast::Binder) -> Option<Diagnostic> {
+    let mark = marked.mark;
     let find = |name: &str| field.attrs.iter().find(|a| a.name.text == name);
     let a = find(mark.with_codec).or(find(mark.either))?;
     let interface = mark.interface_shown();
     Some(
         Diagnostic::hint(
             MARK_UNUSED,
-            format!("`{}` does nothing on `{}`", a.name.text, field.name.text),
+            format!(
+                "`{}` does nothing on `{}`",
+                a.name.text,
+                marked.field_shown(field)
+            ),
         )
         .with_label(a.span, "changes nothing")
         .with_label(
@@ -1215,15 +1325,7 @@ impl AskedField {
         // One that waits has an instance, only not yet.
         let words = words.filter(|_| problem != FieldProblem::Waits);
         let missing = cx.g().data(missing).name().to_string();
-        let error = mark_field_error(
-            mark,
-            &marked.name().text,
-            &self.what,
-            &shown,
-            &missing,
-            self.span,
-            problem,
-        );
+        let error = mark_field_error(marked, &self.what, &shown, &missing, self.span, problem);
         let error = match &unmarked {
             Some(first) if is_key => error.with_note(mark_gives_words(mark, &shown, first)),
             _ => error,

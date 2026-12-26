@@ -505,7 +505,12 @@ mod tests {
         let (newer, newer_value) = meta(&cx, &[]);
         cx.metas().set_meta_type(old, newer_value.clone(), 0);
         cx.metas().set_meta_type(typed, newer_value.clone(), 1);
-        cx.metas().set_meta_instance(old, newer_value);
+        let made = crate::state::InstanceType {
+            ty: newer_value,
+            level: 0,
+            scope: Vec::new().into(),
+        };
+        cx.metas().set_meta_instance(old, made);
         // Something made after, so the writes above aren't to the newest.
         let _ = meta(&cx, &[]);
         assert!(newer > typed);

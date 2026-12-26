@@ -1,5 +1,5 @@
 import Described.Data (DCase, DText)
-import Described.Shape (SWords, SOpenWords, SOption, SRef)
+import Described.Shape (SWords, SOpenWords, SOption, SNotNull, SByHand, SRef, SAny)
 
 -- `Json.Faithful`: a codec all of whose values are read back from their
 -- JSON, stated so that a type's proof is made of its fields' proofs. The
@@ -150,12 +150,32 @@ theorem Json.faithfulList ∀ [a: Type] [auto codec: Json.Codec a]
     back = (xs => Described.readItemsMap codec.described.toData codec.described.fromData 0 xs item.back)
   }
 
+--| A value whose shape is never `null` is written bare in an option.
+theorem Json.fittingBare ∀ (scope: Described.Scope) (shape: Described.Shape)
+    (data: Described.Data) (fits: Json.fits scope shape data)
+    (plain: Json.nullable shape = False):
+    Json.writtenBare scope shape :=
+  match shape with
+    | SByHand item =>
+      match own: Json.ownJson (SByHand item) with
+        | True => byComputing
+        | False =>
+          match item with
+            | SAny => cases
+            | _ => Json.fittingBare scope item data fits plain
+    | SRef _ | SOption _ | SNotNull _ | SAny => cases
+    | _ => byComputing
+
 --| A value that fits a shape which is no reference fits as an option's value.
 theorem Json.fitsSome ∀ (scope: Described.Scope) (shape: Described.Shape) (data: Described.Data)
     (whole: Json.isRef shape = False) (fits: Json.fits scope shape data):
     Json.fits scope (SOption shape) (DCase 1 [data]) :=
   match shape with
     | SRef _ => cases
+    | SByHand under =>
+      match nullable: Json.nullable (SByHand under) with
+        | True => fits
+        | False => (Json.fittingBare scope (SByHand under) data fits nullable, fits)
     | other => fits
 
 --| An option of a faithful codec's values is read back.

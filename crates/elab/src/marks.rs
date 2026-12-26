@@ -587,6 +587,22 @@ impl Marked {
             .filter_map(|a| a.value.as_ref())
     }
 
+    /// Where the type's word `new` is, if it is a `new` type.
+    pub fn new_type(&self) -> Option<Span> {
+        match &self.decl {
+            Decl::Data { new_type, .. } => new_type.map(|new| new.span),
+            _ => None,
+        }
+    }
+
+    /// `field` as a message names it: a `new` type's has no name, so the type.
+    pub fn field_shown<'b>(&'b self, field: &'b Binder) -> &'b str {
+        match self.new_type() {
+            Some(_) => &self.name().text,
+            None => &field.name.text,
+        }
+    }
+
     /// The constructor that holds unknown words or tags, if the type has one.
     pub fn other(&self) -> Option<&Name> {
         let Decl::Data { ctors, .. } = &self.decl else {
@@ -722,6 +738,9 @@ pub enum FieldKind {
     /// that the field's type holds.
     Given {
         whole: bool,
+        /// The one codec is for the field's own type, which is an `Option`:
+        /// a key left out is its `None`, whatever the codec's shape.
+        option: bool,
         codecs: Vec<(String, Span)>,
         /// Whether the instance for the field's type uses none of them.
         unused: bool,
@@ -959,7 +978,7 @@ pub fn read(module: &Module) -> Reading {
             if let Some(at) = attr(attrs, mark.name) {
                 let marked = Marked {
                     mark,
-                    decl: decl.clone(),
+                    decl: on_value(mark, decl.clone()),
                     at: at.span,
                     text: text.clone(),
                     base: *base,
@@ -1025,6 +1044,26 @@ pub fn read(module: &Module) -> Reading {
         }
     }
     reading
+}
+
+/// `decl` with the attributes that say how a field is written moved from a
+/// `new` type to its one field, whose name isn't written.
+fn on_value(mark: &Mark, mut decl: Decl) -> Decl {
+    if let Decl::Data {
+        attrs,
+        ctors,
+        new_type: Some(_),
+        ..
+    } = &mut decl
+    {
+        let (field, own) = std::mem::take(attrs).into_iter().partition(|a| {
+            let name = &a.name.text;
+            mark.chooses_codec(name) || mark.either == name || mark.with_codec == name
+        });
+        *attrs = own;
+        ctors[0].fields[0].attrs = field;
+    }
+    decl
 }
 
 type Res<T> = Result<T, Box<Diagnostic>>;
@@ -2016,16 +2055,29 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// The default of field `k` of constructor `c`, if it has one.
-    fn default_of(&self, c: usize, k: usize) -> Option<&'a Expr> {
-        self.ctors[c].defaults.get(k)?.as_ref()
+    /// The default of field `k` of constructor `c`, if it has one: the one
+    /// written, or the `None` of an option whose codec is for the whole of it.
+    fn default_of(&self, c: usize, k: usize) -> Option<Expr> {
+        if self.none_left_out(c, k) {
+            return Some(self.var("Std.Option.None"));
+        }
+        self.ctors[c].defaults.get(k)?.clone()
+    }
+
+    /// Whether field `k` of constructor `c` is an option that declares no
+    /// default, with a codec for the whole option.
+    fn none_left_out(&self, c: usize, k: usize) -> bool {
+        let kind = self.fields.get(c).and_then(|fields| fields.get(k));
+        !self.new_type
+            && matches!(kind, Some(FieldKind::Given { option: true, .. }))
+            && !matches!(self.ctors[c].defaults.get(k), Some(Some(_)))
     }
 
     /// What tells a reader the default of field `k` of constructor `c`.
     fn fill(&self, kind: &Kind, c: usize, k: usize) -> Fill {
         match (kind, self.default_of(c, k)) {
             (Kind::Recursive(field), Some(default)) => {
-                if self.empty(&field.held, default) {
+                if self.empty(&field.held, &default) {
                     Fill::Data
                 } else {
                     Fill::Itself
@@ -2147,7 +2199,7 @@ impl<'a> Gen<'a> {
                             Box::new(self.held_ty(&field.held)),
                             default.span(),
                         ),
-                        _ => default.clone(),
+                        _ => default,
                     };
                     let data = self.field_to_data(kind, default);
                     let data = if fill == Fill::Itself {
@@ -2155,7 +2207,12 @@ impl<'a> Gen<'a> {
                     } else {
                         data
                     };
-                    entries.push((self.n("default"), self.call("Std.Option.Some", vec![data])));
+                    let default = if self.none_left_out(c, k) {
+                        self.call("Std.Described.noneLeftOut", vec![shape_of(kind), data])
+                    } else {
+                        self.call("Std.Option.Some", vec![data])
+                    };
+                    entries.push((self.n("default"), default));
                 }
                 fields.push(Expr::Record {
                     base: None,
@@ -2408,7 +2465,7 @@ impl<'a> Gen<'a> {
                     body = Expr::Let {
                         name: given(self, k),
                         ty: Some(Box::new(ctor.fields[k].ty.clone())),
-                        value: Box::new(default.clone()),
+                        value: Box::new(default),
                         body: Box::new(body),
                         span: self.span,
                     };

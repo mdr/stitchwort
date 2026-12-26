@@ -26,7 +26,8 @@ import Http.Unfinished (Broken, TooMany)
 --|
 --| What a call can come to is a sum, [`Http.Problem`], so a `match` says
 --| what is done with each. Nothing is tried twice, except a call refused
---| for an old token ([`Http.Client.signedIn`]).
+--| for an old token ([`Http.Client.signedIn`]), and one refused for a rate
+--| limit where the program asks for that ([`Http.Client.waiting`]).
 --|
 --| `Http.Client` is an ability with one operation, so a function that calls
 --| out says so in its type, and a test answers it from memory:
@@ -401,14 +402,18 @@ def Http.Problem.isOutage: (problem: Http.Problem) → Bool
 --| The number is theirs and may be of any size: put a limit to it,
 --| `Ord.min wait (Duration.ofHours 1)`, before a program waits so long or
 --| saves the moment in a database. A 429 or a 503 often has one, and
---| [`Http.Problem.isOutage`] is true of many problems that have none.
+--| [`Http.Problem.isOutage`] is true of many problems that have none. To
+--| have the call sent again after the wait, [`Http.Client.waiting`].
 def Http.Problem.retryAfter (problem: Http.Problem) (now: Instant): Option Duration := match problem with
-  | Refused response _ =>
-    let asked <- response.headers.get "retry-after"
-    match asked.toNat with
-      | Some seconds => Some (Duration.ofSeconds seconds)
-      | None => (Http.Date.read asked now).map (.since now)
+  | Refused response _ => response.retryAfter now
   | _ => None
+
+--| [`Http.Problem.retryAfter`] of the response itself, whatever its status.
+def Http.Response.retryAfter (response: Http.Response) (now: Instant): Option Duration :=
+  let asked <- response.headers.get "retry-after"
+  match asked.toNat with
+    | Some seconds => Some (Duration.ofSeconds seconds)
+    | None => (Http.Date.read asked now).map (.since now)
 
 --| The `code` of a refusal written as our own services write them
 --| ([`Http.ApiError`]), or `None` for a body of another shape.
@@ -497,14 +502,27 @@ def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
           | Ok request => resume (Http.Client.send { call | request })
           | Err why => resume (Err (Http.Unanswered.BadCall why))
 
+--| Runs `prog` with each pause cut short at `deadline`, which is a time of
+--| [`Clock.elapsed`] in microseconds.
+def Http.Client.pausingUntil (deadline: Nat) (prog: () → {Clock | e} a): {Clock | e} a :=
+  handle prog() with
+    | return result => result
+    | Clock.now _, resume => resume (Clock.now ())
+    | Clock.elapsed _, resume => resume (Clock.elapsed ())
+    | Clock.pause length, resume =>
+      Clock.pause (Duration.ofMicros (Nat.min length.toMicros (deadline - (Clock.elapsed ()).toMicros)))
+      resume ()
+
 --| Runs `prog` with one limit of time for all its calls together, beside
 --| the one that each has: `Client.allWithin (Duration.ofSeconds 8) (() => Client.pages …)`.
 --| A call gets what is left of it if that is less than its own `within`, and
 --| with nothing left it is `NotSent`. The time starts when `prog` does, and
---| whatever `prog` does between its calls counts.
+--| whatever `prog` does between its calls counts. A [`Clock.pause`] inside
+--| ends when the time does, so that waiting ([`Http.Client.waiting`]) can't
+--| go past it either.
 def Http.Client.allWithin (total: Duration) (prog: () → {Http.Client, Clock | e} a): {Http.Client, Clock | e} a :=
   let deadline := (Clock.elapsed ()).toMicros + total.toMicros
-  handle prog() with
+  handle Http.Client.pausingUntil deadline prog with
     | return result => result
     | Http.Client.send call, resume =>
       let left := deadline - (Clock.elapsed ()).toMicros

@@ -494,6 +494,19 @@ Retrying a 503, with or without `retry-after`, is the author's (§5.2), as
 a plain loop round the call: `Clock.pause`, call again. No policy type is
 proposed until two services have written that loop.
 
+**Built (SW-8694, 26 December 2026)**, for rate limits only, in
+`std/Http/RateLimit.sw`: `Client.waiting origin rule (() => …)`, where a
+rule goes from an answer and the time now to how long to wait, if at all.
+The condition above was two programs with the loop. Trial 11's
+([review](../reviews/SW-8692-trial-11-real-apis.md)), a client of three real
+APIs, was such a second case: it wrote the loop, with a type for the
+rule, and as a handler, because a plain loop round the call can't wait in
+the middle of `Client.linkedPages`. The table above still holds for what
+the client does unasked. `Client.waiting` sends again only what was
+answered: after a 4xx any call, after a 5xx an idempotent one, after
+`NotSent` and `NoAnswer` none. And `within` stays each sending's, with a
+`total` of its own for a call with its waits.
+
 ### 6.3 The kept connection (later)
 
 Not in the first lanes. **Today it buys nothing between two Stitchwort

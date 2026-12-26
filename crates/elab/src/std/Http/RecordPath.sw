@@ -53,6 +53,7 @@ type Http.RecordPath (row: Type) (f: Type) = {
   shape: List Http.Segment,
   queryHoles: List Http.QueryHole,
   bodyKind: Option Described.Shape,
+  bodyIsForm: Bool := False,
   read: Http.Request → List Text → Http.Fit (f, List Text),
   refusesBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: read request segments
     = Refused error) => error.status = Http.Status.badRequest,
@@ -97,6 +98,7 @@ def Http.RecordPath.with (record: Http.RecordPath row (a → f)) (of: FieldOf ro
     shape = record.shape ++ path.shape,
     queryHoles = record.queryHoles ++ path.queryHoles,
     bodyKind = record.bodyKind.orElse path.bodyKind,
+    bodyIsForm = if record.bodyKind.isSome then record.bodyIsForm else path.bodyIsForm,
     read = Http.Path.readsJoined record.read path.read (make value => make value),
     refusesBadly = Http.Path.readsJoinedRefusesBadly record.read path.read
       (make value => make value)
@@ -151,6 +153,12 @@ def Http.RecordPath.body (record: Http.RecordPath row (a → f)) (of: FieldOf ro
     Http.RecordPath row f :=
   record.with of (Http.Path.ofBody a)
 
+--| The body as a form's fields ([`Http.FixedPath.form`]), into the field
+--| `of`, last: `|> .form .fields`.
+def Http.RecordPath.form (record: Http.RecordPath row (List (Text, Text) → f)) (of: FieldOf row (List (Text, Text))):
+    Http.RecordPath row f :=
+  record.with of Http.Path.ofForm
+
 --| The path of the record, once every field has its hole. `whole` is found
 --| by computing ([`Http.RecordPath.Whole`]).
 def Http.RecordPath.path (record: Http.RecordPath row row)
@@ -160,6 +168,7 @@ def Http.RecordPath.path (record: Http.RecordPath row row)
     shape = record.shape,
     queryHoles = record.queryHoles,
     bodyKind = record.bodyKind,
+    bodyIsForm = record.bodyIsForm,
     read = record.read,
     refusesBadly = record.refusesBadly,
     print = record.print,

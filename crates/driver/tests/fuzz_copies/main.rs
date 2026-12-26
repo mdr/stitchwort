@@ -44,6 +44,11 @@
 //! depends on something it shouldn't. A cause that both programs share isn't
 //! seen here: the first property is for those.
 //!
+//! **Panics.** A panic of the checker's, the evaluators' or the machine's is
+//! a find for the program that causes it ([`Outcome::Panicked`]): it is
+//! written down whole and shrunk, and the run goes on to the other cases and
+//! fails at its end.
+//!
 //! **What runs.** Programs are checked many to a file, each with names of
 //! its own; then, for each, `f.time` is made and worked out by the kernel's
 //! evaluator, and `f` is run on the machine in this process, from a `main`
@@ -75,6 +80,7 @@ mod generate;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -113,6 +119,8 @@ enum Outcome {
     Untimed(String),
     /// It ran out, or failed otherwise.
     Stopped(String),
+    /// Something panicked on it, and what it said.
+    Panicked(String),
     Ran(Ran),
 }
 
@@ -397,8 +405,37 @@ fn measure(programs: &[Program]) -> Vec<Outcome> {
 }
 
 /// [`measure`], or without `machine` only the times: nothing is run, and
-/// each has no copies.
+/// each has no copies. Where something panics, the programs are halved and
+/// measured again, down to the one that causes it.
 fn measure_with(programs: &[Program], machine: bool) -> Vec<Outcome> {
+    halving(programs, &|some| measure_file(some, machine))
+}
+
+/// `measure` of `programs`, or of each half of them if it panics.
+fn halving<P>(programs: &[P], measure: &dyn Fn(&[P]) -> Vec<Outcome>) -> Vec<Outcome> {
+    match catch_unwind(AssertUnwindSafe(|| measure(programs))) {
+        Ok(outcomes) => outcomes,
+        Err(panic) => {
+            // Set for the thread, by the evaluation the panic left.
+            reference::set_budget(None);
+            reference::set_depth_limit(None);
+            if programs.len() > 1 {
+                let (some, others) = programs.split_at(programs.len() / 2);
+                let mut outcomes = halving(some, measure);
+                outcomes.extend(halving(others, measure));
+                return outcomes;
+            }
+            let said = (panic.downcast_ref::<String>().cloned())
+                .or_else(|| panic.downcast_ref::<&str>().map(ToString::to_string));
+            vec![Outcome::Panicked(
+                said.unwrap_or_else(|| "<a panic without text>".into()),
+            )]
+        }
+    }
+}
+
+/// [`measure_with`], in one file.
+fn measure_file(programs: &[Program], machine: bool) -> Vec<Outcome> {
     let mut out: Vec<Option<Outcome>> = vec![None; programs.len()];
     let renamed: Vec<Program> = (programs.iter().enumerate())
         .map(|(i, p)| p.renamed(&format!("c{i}")))
@@ -631,13 +668,20 @@ fn shows(programs: &[Program], kind: Kind) -> Vec<Option<bool>> {
         .map(|outcome| match outcome {
             Outcome::Ran(_) => Some(outcome.shows(kind)),
             Outcome::Untimed(_) => Some(false),
-            Outcome::Unchecked(_) | Outcome::Stopped(_) => None,
+            Outcome::Unchecked(_) | Outcome::Stopped(_) | Outcome::Panicked(_) => None,
         })
         .collect()
 }
 
+/// The programs something panics on.
+fn panics(programs: &[Program]) -> Vec<Option<bool>> {
+    (measure(programs).iter())
+        .map(|outcome| Some(matches!(outcome, Outcome::Panicked(_))))
+        .collect()
+}
+
 /// What a change that means nothing did to a program's time.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 enum Compared {
     /// Nothing, or as little as it may.
     Same,
@@ -656,6 +700,8 @@ enum Compared {
     Untimed,
     /// One doesn't check or ran out.
     Neither,
+    /// Something panicked on one of them, this one, saying this.
+    Panicked { program: String, why: String },
 }
 
 /// Compares, for each of `asked`, the time of the program it numbers with
@@ -669,7 +715,8 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
     // changed: a file with an error in it is checked again without it.
     let places: Vec<Option<usize>> = (asked.iter())
         .map(|&(i, change, at)| {
-            if matches!(times[i], Outcome::Unchecked(_)) {
+            // Nor is one that panics, which `no_copy_goes_uncharged` reports.
+            if matches!(times[i], Outcome::Unchecked(_) | Outcome::Panicked(_)) {
                 return None;
             }
             all.push(programs[i].changed(change, at)?);
@@ -698,6 +745,7 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
                 (Outcome::Ran(_), Outcome::Untimed(_)) => Compared::Lost { before: true },
                 (Outcome::Untimed(_), Outcome::Ran(_)) => Compared::Lost { before: false },
                 (Outcome::Untimed(_), Outcome::Untimed(_)) => Compared::Untimed,
+                (_, Outcome::Panicked(why)) => panicked(&all[place], why),
                 (Outcome::Ran(_), Outcome::Unchecked(why)) => {
                     eprintln!("{change:?} doesn't check: {why}");
                     Compared::Neither
@@ -709,13 +757,19 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
     let pairs: Vec<Program> = (differ.iter())
         .flat_map(|(_, before, after)| [before.clone(), after.clone()])
         .collect();
-    for ((n, ..), ran) in differ.iter().zip(measure(&pairs).chunks(2)) {
+    for ((n, one, other), ran) in differ.iter().zip(measure(&pairs).chunks(2)) {
         let timed = |outcome: &Outcome| match outcome {
             Outcome::Ran(ran) => Some(*ran),
             _ => None,
         };
         let (before, after) = (timed(&ran[0]), timed(&ran[1]));
-        if [before, after].iter().flatten().any(Ran::undercharged) {
+        let panic = (ran.iter().zip([one, other])).find_map(|(outcome, p)| match outcome {
+            Outcome::Panicked(why) => Some(panicked(p, why)),
+            _ => None,
+        });
+        if panic.is_some() {
+            out[*n] = panic;
+        } else if [before, after].iter().flatten().any(Ran::undercharged) {
             out[*n] = Some(Compared::Wrong { before, after });
         } else if let (Some(before), Some(after)) = (before, after) {
             out[*n] = Some(Compared::Loose {
@@ -729,13 +783,20 @@ fn compare(programs: &[Program], asked: &[(usize, Change, u64)]) -> Vec<Option<C
     out
 }
 
+fn panicked(p: &Program, why: &str) -> Compared {
+    Compared::Panicked {
+        program: whole(p),
+        why: why.to_string(),
+    }
+}
+
 /// The programs whose time the change shows to be wrong.
 fn changes(programs: &[Program], change: Change, at: u64) -> Vec<Option<bool>> {
     let asked: Vec<_> = (0..programs.len()).map(|i| (i, change, at)).collect();
     (compare(programs, &asked).into_iter())
         .map(|c| match c {
             Some(Compared::Wrong { .. }) => Some(true),
-            Some(Compared::Neither) => None,
+            Some(Compared::Neither | Compared::Panicked { .. }) => None,
             _ => Some(false),
         })
         .collect()
@@ -803,6 +864,7 @@ struct Tally {
     stopped: BTreeMap<String, usize>,
     disagree: Vec<usize>,
     finds: Vec<(usize, Kind, Cause, Ran)>,
+    panicked: Vec<usize>,
     /// For each shape, what its programs are charged too much.
     loose: BTreeMap<&'static str, Loose>,
 }
@@ -888,6 +950,14 @@ fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
                 count(&mut tally.lock().unwrap().stopped, &why);
                 continue;
             }
+            Outcome::Panicked(why) => {
+                let program = whole(p);
+                eprintln!("case {case} panicked: {why}\n{program}");
+                let path = out_dir().join(format!("Panicked-{seed:#x}-{case}.sw"));
+                std::fs::write(path, program).expect("write a find");
+                tally.lock().unwrap().panicked.push(case);
+                continue;
+            }
             Outcome::Ran(ran) => ran,
         };
         {
@@ -957,6 +1027,11 @@ fn report(tally: &Tally, cases: usize, seed: u64, seconds: f64) -> String {
             over * 100 / loose.programs,
         );
     }
+    if !tally.panicked.is_empty() {
+        let mut cases = tally.panicked.clone();
+        cases.sort_unstable();
+        let _ = writeln!(out, "a panic: {} {cases:?}", cases.len());
+    }
     let mut by_cause: BTreeMap<(Kind, Cause), Vec<usize>> = BTreeMap::new();
     for (case, kind, cause, _) in &tally.finds {
         by_cause.entry((*kind, *cause)).or_default().push(*case);
@@ -989,7 +1064,7 @@ fn the_faults_found_are_mended() {
         let mended = match outcome {
             Outcome::Ran(ran) => ran.copies > 0 && !ran.undercharged(),
             Outcome::Untimed(_) => true,
-            Outcome::Unchecked(_) | Outcome::Stopped(_) => {
+            Outcome::Unchecked(_) | Outcome::Stopped(_) | Outcome::Panicked(_) => {
                 let _ = writeln!(wrong, "{cause:?} doesn't run: {outcome:?}");
                 continue;
             }
@@ -999,6 +1074,27 @@ fn the_faults_found_are_mended() {
         }
     }
     assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// A panic is the outcome of the program that causes it, and the others
+/// have theirs.
+#[test]
+fn a_panic_is_one_programs_outcome() {
+    let measure = |some: &[u32]| {
+        assert!(!some.contains(&3), "three");
+        some.iter()
+            .map(|n| Outcome::Stopped(n.to_string()))
+            .collect()
+    };
+    let outcomes = halving(&[1, 2, 3, 4, 5], &measure);
+    let said: Vec<String> = (outcomes.iter())
+        .map(|outcome| match outcome {
+            Outcome::Stopped(n) => n.clone(),
+            Outcome::Panicked(why) => format!("panicked: {why}"),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(said, ["1", "2", "panicked: three", "4", "5"]);
 }
 
 /// The seed and the cases to run, `count` of them unless `variable` says
@@ -1048,6 +1144,7 @@ fn a_change_that_means_nothing_keeps_the_time() {
     let started = Instant::now();
     let counts: Mutex<BTreeMap<(Change, &str), Vec<usize>>> = Mutex::default();
     let finds: Mutex<Vec<Changed>> = Mutex::default();
+    let panicking: Mutex<Vec<String>> = Mutex::default();
     in_batches(&cases, &|some| {
         let programs: Vec<Program> = some.iter().map(|&c| made(seed, c)).collect();
         let asked: Vec<(usize, Change, u64)> = (0..some.len())
@@ -1066,6 +1163,14 @@ fn a_change_that_means_nothing_keeps_the_time() {
                 Compared::Lost { before: false } => "now a time",
                 Compared::Untimed => "no time before or after",
                 Compared::Neither => "doesn't check or ran out",
+                Compared::Panicked { program, why } => {
+                    let text = format!("case {case}, {change:?}, panicked: {why}\n{program}");
+                    eprintln!("{text}");
+                    let path = out_dir().join(format!("Panicked-{change:?}-{seed:#x}-{case}.sw"));
+                    std::fs::write(path, program).expect("write a find");
+                    panicking.lock().unwrap().push(text);
+                    "a panic"
+                }
                 Compared::Wrong { before, after } => {
                     let cause = cause(seed, case, &|some| changes(some, change, place));
                     eprintln!("case {case}: {change:?}, {cause:?}, {before:?}, {after:?}");
@@ -1117,6 +1222,8 @@ fn a_change_that_means_nothing_keeps_the_time() {
         },
     );
     assert!(new.is_empty(), "{}", texts.join("\n"));
+    let panicking = panicking.into_inner().unwrap();
+    assert!(panicking.is_empty(), "{}", panicking.join("\n"));
 }
 
 #[test]
@@ -1136,7 +1243,7 @@ fn no_copy_goes_uncharged() {
         .filter(|(_, _, cause, _)| *cause == Cause::New)
         .collect();
     new.sort_by_key(|(case, kind, ..)| (*kind, *case));
-    let shrunk: Vec<String> = stitchwort_driver::driver::par_map(
+    let texts: Vec<String> = stitchwort_driver::driver::par_map(
         STACK,
         &new[..new.len().min(6)],
         |(case, kind, _, ran)| {
@@ -1152,7 +1259,17 @@ fn no_copy_goes_uncharged() {
             text
         },
     );
-    assert!(new.is_empty(), "{}", shrunk.join("\n"));
+    let mut panicking = tally.panicked.clone();
+    panicking.sort_unstable();
+    let smaller: Vec<String> =
+        stitchwort_driver::driver::par_map(STACK, &panicking[..panicking.len().min(6)], |case| {
+            let p = shrunk(seed, *case, "Panicked", &panics);
+            let text = format!("case {case} panics, shrunk to:\n{}", p.source());
+            eprintln!("{text}");
+            text
+        });
+    assert!(new.is_empty(), "{}", texts.join("\n"));
+    assert!(panicking.is_empty(), "{}", smaller.join("\n"));
     assert!(
         tally.disagree.is_empty(),
         "the machine and the evaluator answer differently: {:?}",

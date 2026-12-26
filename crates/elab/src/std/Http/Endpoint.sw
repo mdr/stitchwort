@@ -302,3 +302,10 @@ test "Http.OpenApi.document: an endpoint's route has its answers' statuses and s
         | _ => []
   [responses "/items/{name}" "put", responses "/items/{name}" "delete", responses "/items" "post"]
     == [["200", "400", "422", "500"], ["204", "500"], ["201", "500"]]
+
+test "Http.Endpoint: a form is sent by the call and read by the route" :=
+  let refund := Http.Endpoint.on Http.Method.Post (Http.Path.from "refunds" |> .form) Text
+  let routes: Http.Routes _ := [Http.Route.serving refund (fields => (fields.map (.fst)).joinWith ",")]
+  let api := Http.Origin.of "http://a.example"
+  (Http.Client.answeredBy routes.answer (() => refund.call api [("a", "1 & 2"), ("b[c]", "é"), ("a", "")])).toOption
+    == Some "a,b[c],a"

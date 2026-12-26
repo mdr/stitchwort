@@ -57,7 +57,9 @@ def Json.Patch.ofOption: (option: Option (Option a)) → Json.Patch a
 
 --| A field of this type is no key, `null` or the value's JSON.
 instance Json.Patch.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Json.Patch a) :=
-  Json.Codec.via Json.Patch.toOption (option => Ok (Json.Patch.ofOption option))
+  let options: Json.Codec (Json.Patch a) :=
+    Json.Codec.via Json.Patch.toOption (option => Ok (Json.Patch.ofOption option))
+  { described = { options.described | shape = SOption (SOption codec.described.shape) } }
 
 --| What a request to change a record says of a field that always has a
 --| value, such as a name: the key is left out, so the field stays as it is,
@@ -91,6 +93,24 @@ instance Json.Replace.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Json
   let options: Json.Codec (Json.Replace a) := Json.Codec.via Json.Replace.toOption Json.Replace.ofOption
   { described = { options.described | shape = SOption (SNotNull (SOption codec.described.shape)) } }
 
+--| A codec by hand has no bare reference for a shape if the one it is made
+--| from has none.
+theorem Json.byHandWhole ∀ (shape: Described.Shape)
+    (whole: Json.isRef shape = False):
+    Json.isRef (Json.byHand shape) = False :=
+  match free: Json.holdsFree shape with
+    | True => byComputing
+    | False => whole
+
+--| Data fits the shape of a codec by hand if it fits the one's it is made
+--| from.
+theorem Json.byHandFits ∀ (scope: Described.Scope) (shape: Described.Shape)
+    (data: Described.Data) (fits: Json.fits scope shape data):
+    Json.fits scope (Json.byHand shape) data :=
+  match free: Json.holdsFree shape with
+    | True => fits
+    | False => fits
+
 --| A codec made from a faithful one by [`Json.Codec.via`] is faithful if
 --| `from` takes back what `to` gives.
 theorem Json.faithfulVia ∀ [a b: Type] [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Text)
@@ -98,8 +118,21 @@ theorem Json.faithfulVia ∀ [a b: Type] [auto inner: Json.Codec b] (to: a → b
     (back: ∀ (x: a) => from (to x) = Ok x):
     Json.Faithful a (Json.Codec.via to from) :=
   {
-    whole = faithful.whole,
-    fits = (scope x => faithful.fits scope (to x)),
+    whole = Json.byHandWhole inner.described.shape faithful.whole,
+    fits = (scope x =>
+      Json.byHandFits scope inner.described.shape (inner.described.toData (to x)) (faithful.fits scope (to x))),
+    back = (x => rewrite faithful.back (to x), back x)
+  }
+
+--| [`Json.faithfulVia`] for [`Json.Codec.viaExplained`].
+theorem Json.faithfulViaExplained ∀ [a b: Type] [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Json.Error)
+    (faithful: Json.Faithful b inner)
+    (back: ∀ (x: a) => from (to x) = Ok x):
+    Json.Faithful a (Json.Codec.viaExplained to from) :=
+  {
+    whole = Json.byHandWhole inner.described.shape faithful.whole,
+    fits = (scope x =>
+      Json.byHandFits scope inner.described.shape (inner.described.toData (to x)) (faithful.fits scope (to x))),
     back = (x => rewrite faithful.back (to x), back x)
   }
 
@@ -107,10 +140,14 @@ theorem Json.faithfulVia ∀ [a b: Type] [auto inner: Json.Codec b] (to: a → b
 theorem Json.faithfulPatch ∀ [a: Type] [auto codec: Json.Codec a]
     (item: Json.Faithful a codec):
     Json.Faithful (Json.Patch a) Json.Patch.instJsonCodec :=
-  Json.faithfulVia Json.Patch.toOption
-    (option => Ok (Json.Patch.ofOption option))
-    (Json.faithfulOption (Json.faithfulOption item))
-    (match | LeftOut | Null | Value _ => byComputing)
+  let options := Json.faithfulOption (Json.faithfulOption item)
+  {
+    whole = byComputing,
+    fits = (scope patch => options.fits scope patch.toOption),
+    back = (match
+      | LeftOut | Null => byComputing
+      | Value x => rewrite item.back x)
+  }
 
 --| A change of a faithful codec's values is read back.
 theorem Json.faithfulReplace ∀ [a: Type] [auto codec: Json.Codec a]

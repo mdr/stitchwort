@@ -334,6 +334,21 @@ def Json.Error.under (error: Json.Error) (step: Json.Step): Json.Error := match 
   | Mismatch path problem => Mismatch [step, ..path] problem
   | other => other
 
+--| A refusal by a codec by hand, at the value it reads, in words that a log
+--| shows as they are. So `words` must quote nothing of the JSON:
+--| `Json.Error.own "a refund needs a charge or a payment"`.
+def Json.Error.own (words: Text): Json.Error := Mismatch [] (Described.Reason.own words)
+
+--| A refusal by a codec by hand in words that quote what it read: `say` is
+--| given `read` for [`Json.Error.message`], and `***` for
+--| [`Json.Error.shown`], which a log has. All else in the words is shown:
+--| `Json.Error.quoting code (code => "no currency has the code ${code}")`.
+def Json.Error.quoting (read: Text) (say: Text → Text): Json.Error := Mismatch [] (Described.Reason.quoting read say)
+
+--| A refusal by a codec by hand in words that a log doesn't show, since they
+--| may quote the JSON: what [`Json.Codec.via`] makes of its `Text`.
+def Json.Error.hidden (words: Text): Json.Error := Mismatch [] (Described.Reason.hidden words)
+
 test "Json: a value's text" :=
   (JObject [
     ("postcode", JText "IV27 4AA"),

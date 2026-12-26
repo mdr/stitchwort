@@ -1711,11 +1711,12 @@ pub(super) fn finish_application(
                 // is noise in, so length cannot tell them apart.
                 Some(first) => {
                     if first.code == "E-TYPE-MISMATCH" && !crate::numbers::all_unknown(cx, &ty)? {
-                        (*first).with_note(format!(
+                        let first = (*first).with_note(format!(
                             "the call's own type `{}` also does not match the expected type `{}`",
                             cx.show(&ty),
                             cx.show_expected(expected)
-                        ))
+                        ));
+                        cx.with_moved_note(first, expected, &ty)
                     } else {
                         *first
                     }

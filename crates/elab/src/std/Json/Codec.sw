@@ -12,6 +12,7 @@ import Described.Shape (
   SList,
   SOption,
   SNotNull,
+  SByHand,
   SMap,
   SRecord,
   SUnion,
@@ -20,7 +21,7 @@ import Described.Shape (
 )
 import Described.Step (InField, AtItem)
 import Json.Step (AtKey, AtIndex, AtEntry)
-import Json.Error (Mismatch)
+import Json.Error (Malformed, Mismatch)
 import Json.Whole (Whole, Fraction, TooBig)
 
 -- Conversion between JSON and a program's types, through their
@@ -62,6 +63,11 @@ import Json.Whole (Whole, Fraction, TooBig)
 --   `null` included, since its own `None` is the missing key. With a default
 --   as well, the missing key is taken too, and the field is written as an
 --   option outside a record: `null`, or `[x]`.
+-- - an option of a type whose codec is by hand over free-form JSON
+--   (`Json.Codec.via` with `Json` as the form underneath): `null` is `None`
+--   everywhere, as for any type. A codec that itself writes `null` for a
+--   value has it written `[null]` there, and `[null]` as `[[null]]`, so that
+--   the value is told from `None`; whatever else it writes is unchanged.
 -- - `Json`: itself.
 
 --| The promise that values of `a` can be written as JSON and read back: an
@@ -114,11 +120,39 @@ def Json.valueOf [auto codec: Json.Codec a] (data: Described.Data): Result a Des
 
 --| Whether JSON for this shape may be `null`: an option, or free-form JSON.
 --| Also so of an option whose `null` is refused (`SNotNull`), which is
---| written as an option is.
-def Json.nullable: (shape: Described.Shape) → Bool := matches
-  | SOption _
-  | SNotNull _
-  | SAny
+--| written as an option is. Not of JSON that a codec by hand reads
+--| (`SByHand SAny`): an option there keeps `null` for its own `None`
+--| ([`Json.asSome`]).
+def Json.nullable: (shape: Described.Shape) → Bool
+  | SOption _ => True
+  | SNotNull _ => True
+  | SAny => True
+  | SByHand SAny => False
+  | SByHand item => Json.nullable item
+  | _ => False
+
+--| Whether the shape is JSON that a codec by hand reads for itself.
+def Json.ownJson: (shape: Described.Shape) → Bool
+  | SByHand SAny => True
+  | SByHand item => Json.ownJson item
+  | _ => False
+
+--| Whether the JSON is `null`, or `null` in lists of one, `[null]` and
+--| `[[null]]`: the values whose place in an option is one list further in
+--| ([`Json.asSome`]).
+def Json.nullInLists: (json: Json) → Bool
+  | JNull => True
+  | JList [item] => Json.nullInLists item
+  | _ => False
+
+--| The JSON of `Some x` in an option that isn't a list of one, from `x`'s
+--| own, `json`. It is the same, unless a codec by hand wrote it
+--| (`SByHand SAny`): one may write `null` for a value, and `null` is the
+--| option's `None`. That value is then `[null]`, and so what the codec
+--| writes as `[null]` is `[[null]]`, and all other JSON is left as it is.
+@[noReceiver]
+def Json.asSome (item: Described.Shape) (json: Json): Json :=
+  if Json.ownJson item && Json.nullInLists json then JList [json] else json
 
 --| Free-form JSON as data: `null` is `DCase 0 []`, a number is `DCase 1` of
 --| its digits and exponent, an object is `DCase 2` of its entries, each
@@ -177,8 +211,10 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
   | SOption item, DCase 1 [value] =>
-    if Json.nullable item then JList [Json.ofData scope item value] else Json.ofData scope (scope.resolve item) value
+    if Json.nullable item then JList [Json.ofData scope item value]
+    else Json.asSome item (Json.ofData scope (scope.resolve item) value)
   | SNotNull item, data => Json.ofData scope item data
+  | SByHand item, data => Json.ofData scope item data
   | SMap _ item, DList entries => JObject (Json.ofEntries scope (scope.resolve item) entries)
   | SRecord name fields, DCase 0 values => JObject (Json.ofFields (scope.inside (SRecord name fields)) fields values)
   | SUnion name tag alts, DCase index values =>
@@ -224,7 +260,11 @@ def Json.ofFields (scope: Described.Scope):
       | SOption item, DCase 1 [inner] =>
         if Json.boxed field then
           [(field.name, JList [Json.ofData scope item inner]), ..Json.ofFields scope fields values]
-        else [(field.name, Json.ofData scope (scope.resolve item) inner), ..Json.ofFields scope fields values]
+        else
+          [
+            (field.name, Json.asSome item (Json.ofData scope (scope.resolve item) inner)),
+            ..Json.ofFields scope fields values
+          ]
       | shape, _ => [(field.name, Json.ofData scope (scope.resolve shape) value), ..Json.ofFields scope fields values]
   | _, _ => []
 
@@ -340,6 +380,7 @@ def Json.expects: (shape: Described.Shape) → Text
   | SRef _ => "an object"
   | SAny => "any JSON"
   | SOption _ => "a value or null"
+  | SByHand item => Json.expects item
   | _ => "an object"
 
 --| The constructor written with this tag, under the union's tag key `key`,
@@ -404,10 +445,24 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SOption (SNotNull _), json => Json.mismatch "null or a list of one item" json
   | SOption SAny, JList [value] => Ok (Json.someData (Json.toAny value))
   | SOption SAny, json => Json.mismatch "null or a list of one item" json
+  | SOption (SByHand item), json =>
+    if Json.nullable (SByHand item) then
+      match json with
+        | JList [value] => (Json.toData scope (SByHand item) value).map Json.someData
+        | _ => Json.mismatch "null or a list of one item" json
+    else
+      -- Undoes `Json.asSome`.
+      let read := match json with
+        | JList [inner] =>
+          if Json.ownJson (SByHand item) && Json.nullInLists inner then Json.toData scope item inner
+          else Json.toData scope item json
+        | _ => Json.toData scope item json
+      read.map Json.someData
   | SOption (SRef name), JObject entries => (Json.toObject scope (scope.resolve (SRef name)) entries).map Json.someData
   | SOption (SRef _), json => Json.mismatch "an object or null" json
   | SOption item, json => (Json.toData scope item json).map Json.someData
   | SNotNull item, json => Json.toData scope item json
+  | SByHand item, json => Json.toData scope item json
   | SMap _ item, JObject entries => (Json.toEntries scope (scope.resolve item) entries).map DList
   | SRecord name fields, JObject entries => Json.toObject scope (SRecord name fields) entries
   | SUnion name tag alts, JObject entries => Json.toObject scope (SUnion name tag alts) entries
@@ -478,6 +533,9 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
               | SOption (SOption item), _ => (Json.toData scope (SOption item) json).map Json.someData
               | SOption (SNotNull item), _ => (Json.toData scope (SNotNull item) json).map Json.someData
               | SOption SAny, _ => Ok (Json.someData (Json.toAny json))
+              | SOption (SByHand item), _ =>
+                if Json.nullable (SByHand item) then (Json.toData scope (SByHand item) json).map Json.someData
+                else Json.toData scope (SOption (SByHand item)) json
               | SOption _, JNull => Ok Json.noneData
               | SOption item, _ => (Json.toData scope (scope.resolve item) json).map Json.someData
               | shape, _ => Json.toData scope (scope.resolve shape) json
@@ -493,6 +551,23 @@ def Json.Step.of: (step: Described.Step) → Json.Step
   | InField name => AtKey name
   | AtItem index => AtIndex index
   | Described.Step.AtEntry key => AtEntry key
+
+--| A step into JSON as the step into data that [`Json.Step.of`] makes it
+--| from.
+def Json.Step.inData: (step: Json.Step) → Described.Step
+  | AtKey name => InField name
+  | AtIndex index => AtItem index
+  | AtEntry key => Described.Step.AtEntry key
+
+--| The error as a description's refusal, with its path and its reason: where
+--| a description reads JSON for itself. [`Json.decode`] makes the same error
+--| of it again, but for JSON text inside JSON that is `Malformed`, whose line
+--| and column are then in the words.
+def Json.Error.refusal (error: Json.Error): Described.Refusal := match error with
+  | Malformed line column { full, shown } =>
+    let at := (words: Text) => "line ${line}, column ${column}: ${words}"
+    Described.Refusal.of { full = at full, shown = at shown }
+  | Mismatch path problem => { path = path.map Json.Step.inData, problem }
 
 --| The value as JSON, by its type's codec.
 def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
@@ -513,19 +588,85 @@ def Json.encodeText [auto codec: Json.Codec a] (value: a): Text := (Json.encode 
 def Json.decodeText [auto codec: Json.Codec a] (text: Text): Result a Json.Error :=
   (Json.parse text).flatMap Json.decode
 
+--| Whether free-form JSON (`SAny`) is somewhere in the shape, where no codec
+--| by hand is said to read it already (`SByHand`).
+def Json.holdsFree: (shape: Described.Shape) → Bool
+  | SAny => True
+  | SList item => Json.holdsFree item
+  | SOption item => Json.holdsFree item
+  | SNotNull item => Json.holdsFree item
+  | SMap _ item => Json.holdsFree item
+  | SRecord _ fields => Json.fieldsHoldFree fields
+  | SUnion _ _ alts => Json.altsHoldFree alts
+  | _ => False
+
+--| [`Json.holdsFree`] of any field's shape.
+def Json.fieldsHoldFree: (fields: List Described.Field) → Bool
+  | [] => False
+  | [{ shape, .. }, ..rest] => Json.holdsFree shape || Json.fieldsHoldFree rest
+
+--| [`Json.holdsFree`] of any constructor's fields.
+def Json.altsHoldFree: (alts: List Described.Alt) → Bool
+  | [] => False
+  | [{ fields, .. }, ..rest] => Json.fieldsHoldFree fields || Json.altsHoldFree rest
+
+--| The shape of a codec by hand over one of this `shape`: the same, and
+--| said to be by hand (`SByHand`) if there is free-form JSON in it. What
+--| the hand reads of that JSON the shape can't tell, which
+--| [`Json.unread`] says, and an option's `null` is its `None`
+--| ([`Json.asSome`]).
+def Json.byHand (shape: Described.Shape): Described.Shape := if Json.holdsFree shape then SByHand shape else shape
+
 --| A codec for `a` from one for `b`: a value is written as `to` of it, and
 --| read by reading a `b` and giving it to `from`, which may refuse. `from
 --| (to x)` should be `Ok x`. "A timestamp is its text in JSON" is
 --| `Json.Codec.via Timestamp.toText Timestamp.parse`. The words of a
 --| refusal by `from` may quote the value, so [`Json.Error.message`] has
---| them and [`Json.Error.shown`] doesn't.
+--| them and [`Json.Error.shown`] doesn't: a log says only `refused by the
+--| type's own check`. With [`Json.Codec.viaExplained`] it says more.
 def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Text): Json.Codec a := {
   described = {
-    shape = inner.described.shape,
+    shape = Json.byHand inner.described.shape,
     toData = value => inner.described.toData (to value),
     fromData = data =>
       (inner.described.fromData data).flatMap (value =>
         (from value).mapError (why => Described.Refusal.of (Described.Reason.hidden why)))
+  }
+}
+
+--| [`Json.Codec.via`] for a `from` that refuses with a [`Json.Error`], whose
+--| words a log can show. What a [`Json.decode`] in it gives is passed on as
+--| it is, and keeps its path and its reason. For a refusal of its own there
+--| is `Json.mismatch "an amount such as \"10.99\"" json`, which says what was
+--| found to whoever sent it and not to a log, and
+--| [`Json.Error.own`], [`Json.Error.quoting`] and [`Json.Error.hidden`]. A
+--| customer that is its id, or an object with the id in it:
+--|
+--| ```stitchwort
+--|   import Std (Json, Option, Result, Text)
+--|
+--|   type CustomerId = new Text
+--|
+--|   @[json]
+--|   type HasId = { id: Text }
+--|
+--|   instance CustomerId.json: Json.Codec CustomerId :=
+--|     Json.Codec.viaExplained (customer => Json.JText customer.value) (match
+--|       | Json.JText id => Ok (CustomerId id)
+--|       | json => (Json.decode json: Result HasId Json.Error).map (found => CustomerId found.id))
+--|
+--|   @[json]
+--|   type Charge = { customer: Option CustomerId }
+--|
+--|   test "a log says what is wrong, and where" :=
+--|     (Json.decodeText "{\"customer\":{\"id\":7}}": Result Charge Json.Error).mapError (.shown)
+--|       == Err "customer.id: expected text, found ***"
+--| ```
+def Json.Codec.viaExplained [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Json.Error): Json.Codec a := {
+  described = {
+    shape = Json.byHand inner.described.shape,
+    toData = value => inner.described.toData (to value),
+    fromData = data => (inner.described.fromData data).flatMap (value => (from value).mapError Json.Error.refusal)
   }
 }
 
@@ -563,6 +704,7 @@ def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
   | SList item => Json.refersTo name item
   | SOption item => Json.refersTo name item
   | SNotNull item => Json.refersTo name item
+  | SByHand item => Json.refersTo name item
   | SMap _ item => Json.refersTo name item
   | SOpenWords _ _ => False
   | SCount _ _ => False
@@ -580,9 +722,11 @@ def Json.refersToInAlts (name: Text): (alts: List Described.Alt) → Bool
 
 --| Whether the outline gives a type its name, `Tree = …`: when something
 --| inside it is written as that name.
-def Json.isNamed: (shape: Described.Shape) → Bool := matches
+def Json.isNamed: (shape: Described.Shape) → Bool
   | SRecord name fields => Json.refersToInFields name fields
   | SUnion name _ alts => Json.refersToInAlts name alts
+  | SByHand item => Json.isNamed item
+  | _ => False
 
 --| The outline `text` of a shape, where something is written before or
 --| after it: in brackets if it begins with a name, or is a choice of words.
@@ -592,6 +736,7 @@ def Json.bracketed (shape: Described.Shape) (text: Text): Text := match shape wi
   | SNat (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SInt (BoundedOrQuoted | DigitsOrQuoted | QuotedOrDigits) => "(${text})"
   | SNotNull (SOption item) => if Json.nullable item then text else Json.bracketed item text
+  | SByHand item => Json.bracketed item text
   | _ => if Json.isNamed shape then "(${text})" else text
 
 --| A shape's JSON form as text; see [`Json.outline`].
@@ -621,6 +766,7 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   -- `null` is refused: the option's item, in the list of one it is written in where it may itself be `null`.
   | SNotNull (SOption item) => if Json.nullable item then "[${Json.outlineOf item}]" else Json.outlineOf item
   | SNotNull item => Json.outlineOf item
+  | SByHand item => Json.outlineOf item
   | SMap keys item => "{${Json.bracketed keys (Json.outlineOf keys)}: ${Json.bracketed item (Json.outlineOf item)}}"
   | SRecord name fields =>
     let label := if Json.refersToInFields name fields then "${name} = " else ""
@@ -713,8 +859,8 @@ instance Date.instJsonCodec: Json.Codec Date := Json.Codec.formatted "date" Json
 instance List.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (List a) :=
   { described = Described.list codec.described }
 
---| An option is `null` or the value; as a record's field, a missing key or
---| the value. The top of this file says how an option of an option is told
+--| An option is `null` or the value; as a record's field, a missing key,
+--| `null` or the value, also where the value's codec is by hand. The top of this file says how an option of an option is told
 --| apart.
 instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) :=
   { described = Described.option codec.described }

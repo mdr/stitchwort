@@ -548,7 +548,7 @@ test "with helpers" := (findAdult []).map .name |> .getOrElse "nobody" == "nobod
 
 ## Two types with one constructor name
 
-A constructor name means one thing in a file. If two types in the same file both have a constructor `Str`, a bare `Str` doesn't say which, even in a `match` on a `Doc` where you can see the type. It's an error, and the message offers the two spellings:
+A constructor name means one thing in a file. If two types in the same file both have a constructor `Str`, a bare `Str` doesn't say which, even in a `match` on a `Doc` where you can see the type. It's an error, and in a pattern the message says which spelling the type calls for:
 
 <!-- snippet: errors/constructor-clash.sw -->
 ```stitchwort
@@ -562,7 +562,7 @@ def Doc.width: Doc → Nat
 
 <!-- output: check errors/constructor-clash.sw -->
 ```text
-[E-AMBIGUOUS] Error: `Str` could mean `Doc.Str` or `Token.Str`
+[E-AMBIGUOUS] Error: `Str` could mean `Doc.Str` or `Token.Str`; this one matches a value of type `Doc`
    ╭─[ errors/constructor-clash.sw:5:5 ]
    │
  1 │ type Token = | Str (text: Text) | Name (text: Text)
@@ -574,7 +574,7 @@ def Doc.width: Doc → Nat
    │
  5 │   | Str text => text.length
    │     ─┬─
-   │      ╰─── write `Doc.Str` or `Token.Str`
+   │      ╰─── write `Doc.Str`
    │
    │ Note: a constructor name means one thing in a file: qualify it with its type, or rename one of them. Types that share constructor names are best kept in separate files, so that only code that uses both has to import both
 ───╯

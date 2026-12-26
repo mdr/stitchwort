@@ -451,7 +451,8 @@ fn is_steps_or_depth(kind: ErrorKind) -> bool {
 ///
 /// The name is in the message (`\`value\` could mean …`), and every use of
 /// one name in a file gives the same message: the same namespaces, written
-/// the same way.
+/// the same way. A constructor pattern's message also has the type it
+/// matches, so there is one error for each type, with the spelling for it.
 fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     let mut counts: HashMap<(FileId, String), usize> = HashMap::default();
     for key in diagnostics.iter().filter_map(one_for_the_file) {

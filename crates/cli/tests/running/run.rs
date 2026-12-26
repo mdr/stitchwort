@@ -257,10 +257,13 @@ fn a_computed_call_in_a_callback_or_a_branch_runs_as_a_named_one_does() {
 /// before every read, even though standard output is a pipe.
 #[test]
 fn the_prompt_appears_before_the_program_reads() {
+    // Before the clock below starts.
+    let adder = example("adder.sw");
+    super::build::checked(Path::new("."), &adder.to_string_lossy(), CACHE);
     let mut child = spawn(
         Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(["run", "--cache-dir", CACHE])
-            .arg(example("adder.sw"))
+            .arg(&adder)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null()),

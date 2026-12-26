@@ -30,6 +30,9 @@ pub(crate) enum Target {
     Field,
     /// A record type.
     Record,
+    /// A `new` type, for what a record's field can have: its one field has no
+    /// name to write it before. What a record can have, it can too.
+    NewType,
     Interface,
     /// A plain definition (not a theorem, instance, synonym or export).
     Definition,
@@ -50,6 +53,7 @@ impl Target {
             Target::Ctor => "a constructor",
             Target::Field => "a field",
             Target::Record => "a record",
+            Target::NewType => "a `new` type",
             Target::Interface => "an interface",
             Target::Definition => "a definition",
             Target::Export => "an exported definition",
@@ -275,7 +279,7 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: "json.text",
-        targets: &[Target::Field],
+        targets: &[Target::Field, Target::NewType],
         argument: "",
         doc: "a `Nat` or `Int` field of a type marked `@[json]`, or each one inside the \
               field's type (`List Nat`), is written as text, `\"123\"`, so no reader loses \
@@ -283,7 +287,7 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: "json.digits",
-        targets: &[Target::Field],
+        targets: &[Target::Field, Target::NewType],
         argument: "",
         doc: "a `Nat` or `Int` field of a type marked `@[json]`, or each one inside the \
               field's type (`List Nat`), is written as a JSON number with all its digits, \
@@ -291,7 +295,7 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: "json.as",
-        targets: &[Target::Field],
+        targets: &[Target::Field, Target::NewType],
         argument: "VALUE",
         doc: "the `Json.Codec` that a field of a type marked `@[json]` is written and read with, \
               by its name, such as `Json.seconds`: one for the field's type, or for a type it \
@@ -299,7 +303,7 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: "json.either",
-        targets: &[Target::Field],
+        targets: &[Target::Field, Target::NewType],
         argument: "",
         doc: "a whole number, or each one inside the field's type, is read as a number or in \
               quotes, `3` or `\"3\"`; it is written as without this, so a `Nat` or an `Int` \
@@ -416,6 +420,8 @@ enum Place<'a> {
     Target(Target),
     /// A record type: no tag, so only `js.unboxed` applies to it.
     Record,
+    /// A `new` type.
+    NewType,
     /// Something no attribute applies to: `"a theorem"`.
     Other(&'a str),
 }
@@ -538,18 +544,18 @@ pub(crate) fn mark_proof_error(mark: &crate::marks::Mark, ty: &str, d: &Diagnost
     )
 }
 
-/// The error for the field `field` (as a message names it) of the type
-/// `ty`, marked with `mark`: its type, written at `span`, needs an instance
-/// of `missing` for `wanted`, which has none.
+/// The error for the field `field` (as a message names it) of `marked`: its
+/// type, written at `span`, needs an instance of `missing` for `wanted`,
+/// which has none.
 pub(crate) fn mark_field_error(
-    mark: &crate::marks::Mark,
-    ty: &str,
+    marked: &crate::marks::Marked,
     field: &str,
     wanted: &str,
     missing: &str,
     span: Span,
     problem: FieldProblem,
 ) -> Diagnostic {
+    let (mark, ty) = (marked.mark, &marked.name().text);
     let interface = mark.interface_shown();
     let is_key = matches!(
         problem,
@@ -565,9 +571,14 @@ pub(crate) fn mark_field_error(
     let out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
-            "`{ty}` is marked `@[{}]`, and its field {field} {holds} `{wanted}`, which {} \
-             `{missing}`",
+            "`{ty}` is marked `@[{}]`, and {} `{wanted}`, which {} `{missing}`",
             mark.name,
+            // A `new` type's field has no name.
+            if marked.new_type().is_some() {
+                holds
+            } else {
+                format!("its field {field} {holds}")
+            },
             if problem == FieldProblem::Waits {
                 "needs this one's"
             } else {
@@ -594,8 +605,23 @@ pub(crate) fn mark_field_error(
             out.with_note(format!(
                 "`{number}` can be any size, and most JSON readers keep a number as a float, \
                  which is exact only up to 2^53: use `Safe{number}`, which stays inside that, or \
-                 say how the field's numbers are written, with {} before its name",
-                list.join(" or ")
+                 say how the {}",
+                if marked.new_type().is_some() {
+                    format!(
+                        "number is written, with {} before the type, beside the mark: `@[{}, {}] \
+                         type {ty}`",
+                        list.join(" or "),
+                        mark.name,
+                        (mark.codecs.iter())
+                            .find(|(_, ty, _)| *ty == number)
+                            .map_or("", |(attribute, ..)| attribute),
+                    )
+                } else {
+                    format!(
+                        "field's numbers are written, with {} before its name",
+                        list.join(" or ")
+                    )
+                }
             ))
         }
         FieldProblem::Key { write } => {
@@ -663,13 +689,15 @@ pub(crate) fn mark_gives_words(mark: &crate::marks::Mark, ty: &str, first: &str)
 }
 
 /// The error for the attribute `chosen` on the field `field`, whose type
-/// `ty`, written at `span`, has no number for it to write.
+/// `ty`, written at `span`, has no number for it to write. `note` says what to
+/// do instead, if it is known.
 pub(crate) fn mark_no_number(
     mark: &crate::marks::Mark,
     chosen: &stitchwort_syntax::ast::Name,
     field: &str,
     ty: &str,
     span: Span,
+    note: Option<String>,
 ) -> Diagnostic {
     let types: Vec<String> = (mark.numbers().iter())
         .map(|number| format!("`{number}`"))
@@ -684,11 +712,13 @@ pub(crate) fn mark_no_number(
     )
     .with_label(chosen.span, "says how a number is written")
     .with_label(span, "no number it applies to")
-    .with_note(format!(
-        "`{}` applies to a field whose type is {types}, or holds one as a value (`List Nat`, \
-         `Option Int`); the keys of a map are always written as text",
-        chosen.text
-    ))
+    .with_note(note.unwrap_or_else(|| {
+        format!(
+            "`{}` applies to a field whose type is {types}, or holds one as a value (`List Nat`, \
+             `Option Int`); the keys of a map are always written as text",
+            chosen.text
+        )
+    }))
 }
 
 /// Checks the attributes written at `place`: each known, allowed there, with
@@ -700,6 +730,9 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
         let allowed = match place {
             Place::Target(t) => spec.targets.contains(&t),
             Place::Record => spec.targets.contains(&Target::Record),
+            Place::NewType => {
+                spec.targets.contains(&Target::Record) || spec.targets.contains(&Target::NewType)
+            }
             Place::Other(_) => false,
         };
         if !allowed {
@@ -719,6 +752,7 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                     Some("a record has fields, and a string union has none"),
                 ),
                 Place::Record => ("a record type", None),
+                Place::NewType => ("a `new` type", None),
                 Place::Other(what) => (what, None),
             };
             let mut d = Diagnostic::error(
@@ -939,6 +973,7 @@ impl Elaborator {
             ctors,
             record,
             interface,
+            new_type,
             ..
         } = decl
         else {
@@ -996,7 +1031,9 @@ impl Elaborator {
             attrs.retain(|a| !is_mark(a));
             Ok(())
         };
-        let on_type = if *record {
+        let on_type = if new_type.is_some() {
+            Place::NewType
+        } else if *record {
             Place::Record
         } else {
             Place::Target(Target::DataType)

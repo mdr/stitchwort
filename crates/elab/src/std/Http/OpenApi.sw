@@ -12,6 +12,7 @@ import Described.Shape (
   SList,
   SOption,
   SNotNull,
+  SByHand,
   SMap,
   SRecord,
   SUnion,
@@ -152,6 +153,7 @@ def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
   | SList item => Http.OpenApi.free bound item
   | SOption item => Http.OpenApi.free bound item
   | SNotNull item => Http.OpenApi.free bound item
+  | SByHand item => Http.OpenApi.free bound item
   | SMap _ item => Http.OpenApi.free bound item
   | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
   | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
@@ -197,6 +199,7 @@ def Http.OpenApi.types (within: List Described.Shape): (shape: Described.Shape) 
   | SList item => Http.OpenApi.types within item
   | SOption item => Http.OpenApi.types within item
   | SNotNull item => Http.OpenApi.types within item
+  | SByHand item => Http.OpenApi.types within item
   | SMap _ item => Http.OpenApi.types within item
   | _ => []
 
@@ -282,6 +285,7 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
     let schema := Http.OpenApi.schemaIn scope item
     if Json.nullable item then Http.OpenApi.onlyItem schema else schema
   | SNotNull item => Http.OpenApi.schemaIn scope item
+  | SByHand item => Http.OpenApi.schemaIn scope item
   | SMap keys item =>
     let names := match keys with
       | SText => []
@@ -362,6 +366,7 @@ def Http.OpenApi.entries (scope: Http.OpenApi.Scope): (shape: Described.Shape) �
   | SList item => Http.OpenApi.entries scope item
   | SOption item => Http.OpenApi.entries scope item
   | SNotNull item => Http.OpenApi.entries scope item
+  | SByHand item => Http.OpenApi.entries scope item
   | SMap _ item => Http.OpenApi.entries scope item
   | SOpenWords _ _ => []
   | SCount _ _ => []
@@ -546,7 +551,11 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
         Http.OpenApi.parameter "query" False name
           (Http.OpenApi.anyOf
             (queries.filter (.name == name) |> .map (hole => Http.OpenApi.schemaIn scope hole.shape))))
-  let bodies := alike.filterMap (.body)
+  let bodies := alike.filter (.body.isSome)
+  let bodyOf := (isForm: Bool) (contentType: Text) =>
+    let shapes := bodies.filter (.bodyIsForm == isForm) |> .filterMap (.body)
+    if shapes.isEmpty then []
+    else [(contentType, JObject [("schema", Http.OpenApi.anyOf (shapes.map (Http.OpenApi.schemaIn scope)))])]
   let body :=
     if bodies.isEmpty then []
     else
@@ -555,15 +564,7 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
           "requestBody",
           JObject [
             ("required", JBool (alike.all (.body.isSome))),
-            (
-              "content",
-              JObject [
-                (
-                  "application/json",
-                  JObject [("schema", Http.OpenApi.anyOf (bodies.map (Http.OpenApi.schemaIn scope)))]
-                )
-              ]
-            )
+            ("content", JObject (bodyOf False "application/json" ++ bodyOf True "application/x-www-form-urlencoded"))
           ]
         )
       ]
@@ -1265,3 +1266,19 @@ test "OpenApi: a list known only when the program runs is taken with the proof o
     else None
   [["POST /jobs"], ["POST /jbos"]].map (secure (Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs))
     == [Some ["POST /jobs"], None]
+
+test "OpenApi: a form is a body of its own content type, beside a JSON one at the same address" :=
+  let refunds := Http.Path.from "refunds"
+  let routes: Http.Routes _ := [
+    Http.Route.on Http.Method.Post (refunds |> .form) (_ => Http.noContent),
+    Http.Route.on Http.Method.Put (refunds |> .form) (_ => Http.noContent),
+    Http.Route.on Http.Method.Put (refunds |> .body Text) (_ => Http.noContent)
+  ]
+  let document := Http.OpenApi.document "Refunds" "1" routes
+  let body := (method: Text) =>
+    ((Http.Tests.OpenApi.at document "/refunds" method).flatMap (.field "requestBody")).map (.toText)
+  let form :=
+    "\"application/x-www-form-urlencoded\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}}"
+  body "post" == Some "{\"required\":true,\"content\":{${form}}}"
+    ∧ body "put"
+      == Some "{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"type\":\"string\"}},${form}}}"
