@@ -90426,7 +90426,7 @@
     {
       "id": 8706,
       "title": "match (match Some (1: Nat) with | Some m => [2] | None => []) with | x => 0 is refused with E-MATCH-MOTIVE; with [a] for [2] it checks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90442,7 +90442,7 @@
     {
       "id": 8707,
       "title": "Recursion through an Option field gets the old advice, and the guide's chapter 7 says the same holds for Option, with no size lemma for it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
