@@ -471,7 +471,11 @@ as the same call on a parameter always was. A lambda with a written parameter
 around such a call was made as a computation, so its type said `CompIn Empty
 Bool`, which is `Bool` by computation, and a message could show it as `Text →
 {_} Bool`. Its body is now tried as plain calls first (`pure_in_bare_rows`),
-and one that performs nothing has its result's own type. That holds for a call
+and one that performs nothing has its result's own type. That counts only if it
+leaves the body's row and type decided. Otherwise the row would be taken as
+empty while a comparison put aside may still refuse it, and the error would no
+longer say that the row was defaulted
+(`examples/reject/row-stuck-callback.sw`). It holds for a call
 on a parameter too, which had the longer type before this change, so more of
 the library's hashes move (§6).
 
