@@ -77,6 +77,15 @@ def Sql.Total.one [auto stored: Sql.Stored a] (said: (naming: Text → Text) →
 --| [`Sql.Totals.total`] makes one [`Sql.Total`] of them. That is taken
 --| wherever a total is, so one statement answers all of them:
 --|
+--|   import Std (List, Nat, Option, Sql, Text)
+--|
+--|   @[sql]
+--|   type Contact = { id: Nat, team: Nat, email: Option Text }
+--|
+--|   type Db = { contacts: List Contact }
+--|
+--|   def Contacts.table: Sql.Table Db Contact := Sql.table .contacts (key := .id)
+--|
 --|   type TeamTotals = { contacts: Nat, withEmail: Nat }
 --|
 --|   def teamTotals: Sql.Total Contact TeamTotals :=
