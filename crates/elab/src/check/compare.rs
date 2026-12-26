@@ -30,7 +30,7 @@ pub(super) fn fallback_named(
     };
     match result {
         Ok(term) => Ok(term),
-        Err(e) => Err(fallback_notes(cx, expr, expected, e)),
+        Err(e) => Err(fallback_notes(cx, expr, (expected, named), e)),
     }
 }
 
@@ -77,7 +77,15 @@ fn fallback_with_holes(
 /// What [`fallback_named`] adds to its error.
 #[cold]
 #[inline(never)]
-fn fallback_notes(cx: &mut Ctx, expr: &Expr, expected: &Value, e: Diagnostic) -> Diagnostic {
+fn fallback_notes(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (expected, named): (&Value, &Value),
+    e: Diagnostic,
+) -> Diagnostic {
+    if let Some(mistaken) = super::written_argument::mistaken(cx, expr, named, &e) {
+        return mistaken;
+    }
     let e = crate::pipe::unrefined_note(cx, expr, expected, e);
     let e = crate::dot::with_other_method(cx, expr, e);
     let e = crate::field_value::step_left_out(cx, expr, e);
