@@ -2046,11 +2046,14 @@ impl RowNeeds {
     /// row also starts with the abilities the row made here ended with the
     /// first time ([`RowSeed`]). Either way the row is noted ([`RowBirth`]).
     pub(crate) fn row(&self, cx: &Ctx, tail: Value) -> Result<Option<Value>> {
-        let seed = seeded_abilities(cx, true);
+        let (seed, closed) = seeded_abilities(cx, true);
         let mut seeded = seed.clone();
         seeded.retain(|a| self.labels.iter().all(|l| l.ability != *a));
         let unknown = unknown_id(cx, &tail)?;
-        let row = self.row_with(cx, &seeded, tail.clone())?;
+        if closed {
+            cx.unify(&tail, &crate::rows::empty_row_in(cx)?)?;
+        }
+        let row = self.row_with(cx, &seeded, (!closed).then(|| tail.clone()))?;
         if let Some(unknown) = unknown {
             cx.e.attempt.row_births.borrow_mut().push(RowBirth {
                 unknown,
@@ -2059,13 +2062,14 @@ impl RowNeeds {
                 row: row.clone().unwrap_or(tail),
                 seeded: (!seed.is_empty()).then_some(seed),
                 beside: Vec::new(),
+                moved_open: None,
             });
         }
         Ok(row)
     }
 
     /// [`Self::row`], with the abilities `seeded` too.
-    fn row_with(&self, cx: &Ctx, seeded: &[usize], tail: Value) -> Result<Option<Value>> {
+    fn row_with(&self, cx: &Ctx, seeded: &[usize], tail: Option<Value>) -> Result<Option<Value>> {
         if self.labels.is_empty() && seeded.is_empty() {
             return Ok(None);
         }
@@ -2097,7 +2101,7 @@ impl RowNeeds {
             cx,
             &Row {
                 labels,
-                tail: Some(tail),
+                tail,
                 partial: false,
                 div: None,
             },
@@ -2124,6 +2128,9 @@ pub(crate) struct RowBirth {
     /// For a call's row argument, the abilities the call's own type names
     /// before it: `Fail` for the `e` of `Fail.toResult`'s `{Fail | e}`.
     beside: Vec<usize>,
+    /// How many abilities it had when a computation was moved between rows
+    /// that end as it did, in an unknown ([`note_moved_open`]).
+    moved_open: Option<usize>,
 }
 
 /// What a row starts with when its body is checked a second time: the
@@ -2136,6 +2143,13 @@ pub(crate) struct RowSeed {
     own: bool,
     nth: usize,
     abilities: Vec<usize>,
+    /// Whether those are all it has, so that no unknown follows them. Only
+    /// where `moved_open`: an unknown that comes to nothing makes a move
+    /// another term too.
+    closed: bool,
+    /// Whether it is given for a move made before the row was known
+    /// ([`RowBirth::moved_open`]), and not only for its order.
+    moved_open: bool,
 }
 
 /// The unknown `value` is, if it is one.
@@ -2148,17 +2162,18 @@ fn unknown_id(cx: &Ctx, value: &Value) -> Result<Option<usize>> {
 
 /// The abilities the row about to be made here starts with ([`RowSeed`]):
 /// none, but while a body is checked again to put its rows in order.
-fn seeded_abilities(cx: &Ctx, own: bool) -> Vec<usize> {
+/// With them, whether they are all it has ([`RowSeed::closed`]).
+fn seeded_abilities(cx: &Ctx, own: bool) -> (Vec<usize>, bool) {
     let seeds = cx.e.decl.row_seeds.borrow();
     let here = |span: Span, its_own: bool| span == cx.span && its_own == own;
     if !seeds.iter().any(|seed| here(seed.span, seed.own)) {
-        return Vec::new();
+        return (Vec::new(), false);
     }
     let births = cx.e.attempt.row_births.borrow();
     let nth = births.iter().filter(|b| here(b.span, b.own)).count();
     (seeds.iter())
         .find(|seed| here(seed.span, seed.own) && seed.nth == nth)
-        .map(|seed| seed.abilities.clone())
+        .map(|seed| (seed.abilities.clone(), seed.closed))
         .unwrap_or_default()
 }
 
@@ -2212,15 +2227,18 @@ pub(crate) fn seeded_rows_hold_their_seeds(e: &crate::Elaborator) -> bool {
 /// Notes `unknown`, just made for the row argument of a call
 /// ([`RowBirth`]). While the body around is checked again to put its rows
 /// in order, it is solved at once as the abilities it ended with the first
-/// time and a new unknown ([`RowSeed`]).
+/// time and a new unknown, or those alone ([`RowSeed`]).
 pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     let value = cx.eval(unknown)?;
     let Some(id) = unknown_id(cx, &value)? else {
         return Ok(());
     };
-    let seeded = seeded_abilities(cx, false);
+    let (seeded, closed) = seeded_abilities(cx, false);
     if !seeded.is_empty() {
-        let rest = cx.eval(&crate::rows::fresh_row(cx))?;
+        let rest = match closed {
+            true => None,
+            false => Some(cx.eval(&crate::rows::fresh_row(cx))?),
+        };
         if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
             cx.unify(&value, &row)?;
         }
@@ -2232,7 +2250,35 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
         row: value,
         seeded: (!seeded.is_empty()).then_some(seeded),
         beside: Vec::new(),
+        moved_open: None,
     });
+    Ok(())
+}
+
+/// Notes, on each row that ends in the unknown `tail`, that a computation is
+/// being moved between two rows with that tail. The move maps what the tail
+/// stands for as one ability. Should it come to stand for `{Sql Shop}`, the
+/// same move between rows known from the start maps `Sql Shop` by itself, and
+/// on a computation that isn't known the two don't convert (SW-8537).
+fn note_moved_open(cx: &Ctx, tail: &Value) -> Result<()> {
+    let Some(unknown) = unknown_id(cx, tail)? else {
+        return Ok(());
+    };
+    // A copy: reading a row may note what stands beside it (`note_beside`).
+    let rows: Vec<Value> = (cx.e.attempt.row_births.borrow().iter())
+        .map(|birth| birth.row.clone())
+        .collect();
+    for (i, row) in rows.iter().enumerate() {
+        let Ok(Some(row)) = decode_row_value(cx, row) else {
+            continue;
+        };
+        if let Some(t) = &row.tail
+            && unknown_id(cx, t)? == Some(unknown)
+            && let Some(birth) = cx.e.attempt.row_births.borrow_mut().get_mut(i)
+        {
+            birth.moved_open.get_or_insert(row.labels.len());
+        }
+    }
     Ok(())
 }
 
@@ -2254,6 +2300,14 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
 /// second check with it (SW-8287). Left alone, `e` is taken from the row
 /// around again, which is in order this time if it was given a seed.
 pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
+    seeds_for(e, 0, false)
+}
+
+/// The seeds for the rows that the unknowns from number `from` on stand for:
+/// those left out of order ([`rows_out_of_order`]), and with `moved_open`
+/// those that a computation was moved between before all their abilities were
+/// known ([`note_moved_open`]).
+fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSeed> {
     // A copy: reading a row may note what stands beside it (`note_beside`).
     let births = e.attempt.row_births.borrow().clone();
     let Some(first) = births.first() else {
@@ -2268,6 +2322,9 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
             *made += 1;
             *made - 1
         };
+        if birth.unknown < from {
+            continue;
+        }
         // A row that can't be read is one that isn't out of order.
         let Ok(Some(row)) = decode_row_value(&cx, &birth.row) else {
             continue;
@@ -2278,7 +2335,8 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
         }
         let mut sorted = abilities.clone();
         sorted.sort_by(|&a, &b| (e.tables.abilities[a].order).cmp(&e.tables.abilities[b].order));
-        if sorted == abilities || birth.beside.iter().any(|a| abilities.contains(a)) {
+        let grew = moved_open && birth.moved_open.is_some_and(|n| n < abilities.len());
+        if (sorted == abilities && !grew) || birth.beside.iter().any(|a| abilities.contains(a)) {
             continue;
         }
         seeds.push(RowSeed {
@@ -2286,9 +2344,48 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
             own: birth.own,
             nth,
             abilities: sorted,
+            closed: grew && row.tail.is_none(),
+            moved_open: grew,
         });
     }
     seeds
+}
+
+/// Keeps the seeds of the rows whose unknowns are numbered from `from` on,
+/// about to be undone, for [`rows_moved_open`]: a call that fails takes its
+/// rows with it, and with them why it failed. Only while a body is checked
+/// that can be checked again with them, and only if one of the rows had a
+/// computation moved while it was partly unknown.
+pub(crate) fn keep_moved_open(e: &crate::Elaborator, from: usize) {
+    if e.decl.moved_open.borrow().is_none() {
+        return;
+    }
+    let moved = (e.attempt.row_births.borrow().iter())
+        .any(|birth| birth.unknown >= from && birth.moved_open.is_some());
+    if !moved {
+        return;
+    }
+    let seeds = seeds_for(e, from, true);
+    let mut kept = e.decl.moved_open.borrow_mut();
+    let kept = kept.get_or_insert_default();
+    for seed in seeds {
+        // The last way the row was worked out is the one that stands.
+        kept.retain(|k| (k.span, k.own, k.nth) != (seed.span, seed.own, seed.nth));
+        kept.push(seed);
+    }
+}
+
+/// The seeds for the body just checked, which failed: those kept from what
+/// it undid ([`keep_moved_open`]) and those of the rows it left. Empty if no
+/// computation was moved between rows partly unknown.
+pub(crate) fn rows_moved_open(e: &crate::Elaborator) -> Vec<RowSeed> {
+    keep_moved_open(e, 0);
+    let seeds = (e.decl.moved_open.borrow_mut().as_mut()).map(std::mem::take);
+    let seeds = seeds.unwrap_or_default();
+    match seeds.iter().any(|seed| seed.moved_open) {
+        true => seeds,
+        false => Vec::new(),
+    }
 }
 
 /// Before a lambda's body is checked: what is noted from here on is its own.
@@ -2979,6 +3076,9 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                 Some(u) => cx.unify(t, u)?,
                 None => false,
             };
+            if same {
+                note_moved_open(cx, t)?;
+            }
             if !same && is_unknown(cx, t)? {
                 return Err(cx
                     .error(
@@ -6778,6 +6878,59 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
     }
 }
 
+/// What a call does, in a place that has abilities, whose own row is one that
+/// the code around it has yet to work out: that of `answer` in a property
+/// given to `Http.Routes.everyRespond`, in `Http.answer (_ => answer ())
+/// request` under `State.run`.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(crate) enum OuterRows {
+    /// It is a plain call, and the row is empty; none was met yet.
+    #[default]
+    Plain,
+    /// The same, and one was met.
+    Settled,
+    /// It is a step of the place's row, and the row is that one: where the
+    /// body is checked again for it (SW-8537).
+    Run,
+}
+
+/// Whether the call of type `ty`, whose arguments are checked, is run in the
+/// place's row and not settled as performing nothing ([`OuterRows`]).
+/// `before` is from before its arguments: a row made since is its own.
+fn runs_outer_row(cx: &Ctx, ty: &Value, before: &crate::undo::Snapshot) -> Result<bool> {
+    // Only while a body is checked that can be checked again.
+    if cx.e.decl.outer_rows.get() != OuterRows::Run && cx.e.decl.moved_open.borrow().is_none() {
+        return Ok(false);
+    }
+    let unknown = match comp_parts(cx, ty)? {
+        Some((row, _)) if unknown_bare(cx, &row)? => match &row.tail {
+            Some(tail) => unknown_id(cx, tail)?,
+            None => None,
+        },
+        _ => None,
+    };
+    let Some(unknown) = unknown else {
+        return Ok(false);
+    };
+    let solved = before.solved_since(cx);
+    let rows: Vec<Value> = (cx.e.attempt.row_births.borrow().iter())
+        .filter(|b| b.unknown < before.metas())
+        .filter(|b| b.unknown == unknown || solved.contains(&b.unknown))
+        .map(|b| b.row.clone())
+        .collect();
+    for row in rows {
+        if unknown_id(cx, &row)? != Some(unknown) {
+            continue;
+        }
+        if cx.e.decl.outer_rows.get() == OuterRows::Run {
+            return Ok(true);
+        }
+        cx.e.decl.outer_rows.set(OuterRows::Settled);
+        break;
+    }
+    Ok(false)
+}
+
 /// Whether `expr`, which [`may_perform`], performs nothing once elaborated
 /// as plain calls ([`plain_value_in_any_row`]), with everything undone: then
 /// it's elaborated where it stands as a pure expression is.
@@ -7184,7 +7337,10 @@ fn comp_app_at(
     // Left unknown, lifting the call into `row` would make it that row's
     // (SW-1564). A row the result's type mentions (`{e} (Nat → {e} Nat)`)
     // is left to the expected type.
-    let ty = if row.labels.is_empty() || row_in_result(cx, &ty)? {
+    let ty = if row.labels.is_empty()
+        || row_in_result(cx, &ty)?
+        || runs_outer_row(cx, &ty, &snapshot)?
+    {
         ty
     } else {
         settle_empty(cx, &ty)?;

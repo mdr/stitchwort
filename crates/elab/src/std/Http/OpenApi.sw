@@ -19,7 +19,7 @@ import Described.Shape (
   SAny
 )
 import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
-import Http.OpenApi.Scheme (Bearer, ApiKey)
+import Http.OpenApi.Scheme (Bearer, Basic, ApiKey)
 
 --| A description of a service for other tools, from its routes: an
 --| OpenAPI 3.1 document (https://spec.openapis.org/oas/v3.1.0.html), which
@@ -744,13 +744,16 @@ def Http.OpenApi.operations (document: Json): List Text := match document.field 
 --|
 --| - `Bearer`: a token in `authorization: Bearer TOKEN`, which
 --|   [`Http.Request.bearer`] reads.
+--| - `Basic`: a user name and a password by HTTP Basic, which
+--|   [`Http.Request.basic`] reads.
 --| - `ApiKey header`: a key by itself in the header of this name,
 --|   `ApiKey "x-api-key"`.
-type Http.OpenApi.Scheme = | Bearer | ApiKey (header: Text)
+type Http.OpenApi.Scheme = | Bearer | Basic | ApiKey (header: Text)
 
 --| The scheme as the document has it under `components`.
 def Http.OpenApi.Scheme.toJson: (scheme: Http.OpenApi.Scheme) → Json
   | Bearer => JObject [("type", JText "http"), ("scheme", JText "bearer")]
+  | Basic => JObject [("type", JText "http"), ("scheme", JText "basic")]
   | ApiKey header => JObject [("type", JText "apiKey"), ("name", JText header), ("in", JText "header")]
 
 --| An object with `value` under `key`: in the place of the value there, or
@@ -789,7 +792,7 @@ def Http.OpenApi.securityFaults (document: Json) (name: Text) (scheme: Http.Open
   ]
   let badHeader := match scheme with
     | ApiKey header => [if ¬Http.Header.fine header.toAsciiLower "" => "no header is called '${header}'"]
-    | Bearer => []
+    | Bearer | Basic => []
   unknown ++ badName ++ taken ++ badHeader
 
 --| One operation, under `method` in lower case, that the scheme `name`
@@ -1238,6 +1241,12 @@ test "OpenApi: an operation in the lists of two schemes takes either, and a sche
     ∧ ((document.field "components").flatMap (.field "securitySchemes")).map (.toText)
       == Some
           "{\"token\":{\"type\":\"http\",\"scheme\":\"bearer\"},\"robot\":{\"type\":\"apiKey\",\"name\":\"x-api-key\",\"in\":\"header\"}}"
+
+test "OpenApi: HTTP Basic is a scheme" :=
+  let document :=
+    Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs |> Http.OpenApi.securedBy "staff" Basic ["POST /jobs"]
+  (Http.OpenApi.schemeOf document "staff").map (.toText) == Some "{\"type\":\"http\",\"scheme\":\"basic\"}"
+    ∧ Http.OpenApi.secured document == ["POST /jobs"]
 
 test "OpenApi: what can't be said of a document is told, each in a sentence" :=
   let document :=

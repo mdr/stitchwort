@@ -249,11 +249,11 @@ theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: 
 
 The statement runs one request, `Http.answer (respond settings) request`, from a service that knows `desk`, on `disk`, and says the disk afterwards (`.fst` of what `Files.simulate` gives) is `disk`. Nothing is said of the address: it holds of `GET /tools/1`, of a tool that isn't there, and of an address the service doesn't have.
 
-`Http.Routes.everyRespond` is the law under chapter 12's `everyAnswer`. It is about what the routes do with a request, before `Http.answer` has made a response of a refusal, so its property is about `answer`, a thunk that still performs the routes' abilities. The property says what the service does with that answer. `service` is `respond`'s body again, with `answer ()` where the routes were, and the line after it is the theorem's statement with `service` in the place of `respond`. The type on `service` has to be written: it is `respond`'s, and it is how the compiler knows that the routes' answer is used here as `respond` uses it. The `_` is the list of routes: the service is unchanged, its routes still inside `respond`, and the compiler finds them there.
+`Http.Routes.everyRespond` is the law under chapter 12's `everyAnswer`. It is about what the routes do with a request, before `Http.answer` has made a response of a refusal, so its property is about `answer`, a thunk that still performs the routes' abilities. The property says what the service does with that answer. `service` is `respond`'s body again, with `answer ()` where the routes were, and the line after it is the theorem's statement with `service` in the place of `respond`. The type on the `let` has to be written: it is `respond`'s, and it is how the compiler knows that the routes' answer is used here as `respond` uses it. The `_` is the list of routes: the service is unchanged, its routes still inside `respond`, and the compiler finds them there.
 
 Then the proofs, as in chapter 12: the 404, the 405, and one for each route. Every one starts from `looking`. Rewriting with it tells the guard that the request is a `GET`, so the guard passes, and what is left computes. The two `Post` routes don't take a `GET`, which is `Http.Route.skips`. The one `Get` route reads the desk and either finds the tool or refuses, and `cases` tries both. Add a route that writes the file on a `GET`, and this theorem stops compiling.
 
-The law is `Http.Routes.everyRespond`, and its property has to be written one way. [examples/counting-rule.sw](examples/counting-rule.sw) is a service `respond` in `{Throw ApiError, Fail, State Nat}` whose `POST /count/3` adds to a count, and the rule that no request lowers it:
+The law is `Http.Routes.everyRespond`. [examples/counting-rule.sw](examples/counting-rule.sw) is a service `respond` in `{Throw ApiError, Fail, State Nat}` whose `POST /count/3` adds to a count, and the rule that no request lowers it:
 
 <!-- snippet: counting-rule.sw#rule -->
 ```
@@ -266,9 +266,7 @@ theorem bumpGrows ∀ (request: Request) (count by: Nat):
 theorem respondGrows ∀ (request: Request) (count: Nat):
     count ≤ (State.run count (() => Http.answer respond request)).fst :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Throw ApiError, Fail, State Nat} Response := () => answer ()
-      count ≤ (State.run count (() => Http.answer (_ => service ()) request)).fst)
+    (answer => count ≤ (State.run count (() => Http.answer (_ => answer ()) request)).fst)
     cases
     (allowed => cases)
     (
@@ -278,7 +276,7 @@ theorem respondGrows ∀ (request: Request) (count: Nat):
     )
 ```
 
-The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`: it says the routes perform the service's abilities. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused: nothing then says the routes perform `State`, the property is read as one about routes that perform nothing, and those can't be the routes of `respond`.
+The property is the theorem's statement with `(_ => answer ())` where it has `respond`. `answer ()` stands where `State.run` runs it, so the compiler reads there that the routes perform `State`, and `_` finds them inside `respond`. Where the service does more than answer with its routes, as a guard before them, a `let` can hold its body, with the service's own type written on it: a `let` stands in no such place, so its type is what says which abilities the routes perform. Without the type, the property is read as one about routes that perform nothing, and those can't be the routes of `respond`.
 
 Each route's proof is a fact about its handler: the first is the lemma `bumpGrows`, proved apart, about `bumpAnswer` answered as the service answers it. Its statement is the route's goal exactly, because the handler's row and the routes' row are the same list. A row keeps its abilities in an order: abilities that can only stop a computation (`Fail`, `Throw`, `Abort`, and any ability every one of whose operations returns `Empty`) come first, then the others, the library's before yours and by name, and a row with a tail (`{Throw ApiError, Fail | e}`, the routes' row) keeps the abilities it names before the tail. So `{Throw ApiError, Fail, State Nat}` is `Fail`, `Throw`, `State`, whichever way it is reached, and goals and messages print it in that order. Where two rows do hold the same abilities in different orders (a service that performs `Abort` too, say, which sorts before `Fail`), a computation is moved from one to the other; a lemma then may not fit, and the mismatch shows the moves as `(bumpAnswer by as {…})`. For a larger service, see [library-loans](../reviews/library-loans/src/Village/Rules.sw).
 

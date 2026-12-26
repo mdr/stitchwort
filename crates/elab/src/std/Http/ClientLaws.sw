@@ -1,7 +1,8 @@
 --| What is proved of [`Http.Client`]'s pieces, whatever is asked and
 --| whatever answers: a request signed with a token, or with a user and a
---| password, carries them, and reading a list in pages reads each page
---| once, in order, and stops.
+--| password, carries them, and a service reads that user and password from
+--| it; and reading a list in pages reads each page once, in order, and
+--| stops.
 --|
 --| Not here: that every call under [`Http.Client.signedIn`], or under
 --| [`Http.Client.signedInBasic`], carries them, for any program. It needs
@@ -64,6 +65,69 @@ theorem Http.Request.withBasicCarries ∀ (request signed: Http.Request) (user p
         | Some header, done =>
           let is := Http.Header.parseGives "authorization" (Http.Client.basic user password) header read
           rewrite <- Result.okInjective done, is.left, is.right
+
+--| The user that HTTP Basic can carry has no colon.
+theorem Http.Client.basicNoColon ∀ (user password: Std.Secret)
+    (fine: Http.Client.basicFault user password = None):
+    user.reveal.contains ":" = False :=
+  match user.reveal == "" ∧ password.reveal == "", user.reveal.contains ":", fine with
+    | True, _, fine => cases
+    | False, True, fine => cases
+    | False, False, _ => byComputing
+
+--| Without the headers of one name there is none of that name.
+theorem Http.Headers.othersUnsigned ∀ (headers: List Http.Header):
+    (headers.filter (.name != "authorization")).filter (.name == "authorization") = [] :=
+  match headers with
+    | [] => byComputing
+    | [header, ..rest] =>
+      match named: header.name == "authorization" with
+        | True => Http.Headers.othersUnsigned rest
+        | False => rewrite named, Http.Headers.othersUnsigned rest
+
+--| A service reads from a request signed by HTTP Basic the user and the
+--| password that signed it, for every two that can be sent, whatever
+--| `authorization` the request had before.
+--|
+--| The user has no colon, or the request wouldn't have been signed, so the
+--| first colon of what was encoded is the one between the two.
+theorem Http.Request.basicReadsWithBasic ∀ (request signed: Http.Request) (user password: Std.Secret)
+    (done: request.withBasic user password = Ok signed):
+    signed.basic = Some { user, password } :=
+  match fault: Http.Client.basicFault user password, done with
+    | Some _, done => cases
+    | None, done =>
+      match read: Http.Header.parse "authorization" (Http.Client.basic user password), done with
+        | None, done => cases
+        | Some header, done =>
+          let is := Http.Header.parseGives "authorization" (Http.Client.basic user password) header read
+          rewrite <- Result.okInjective done,
+              is.left,
+              is.right,
+              Http.Headers.othersUnsigned request.headers.entries then
+            let pair := "${user.reveal}:${password.reveal}"
+            let base64 := Base64.encode pair.utf8
+            let back := Base64.decodeEncode pair.utf8
+            let split: pair.splitOnce ":" = Some (user.reveal, password.reveal) :=
+              Text.splitOnceAtMark ':' user.reveal password.reveal (Http.Client.basicNoColon user password fault)
+            calc (Http.Client.basic user password).splitOnce " "
+              |> .flatMap
+                ((scheme, rest) =>
+                  if scheme.toAsciiLower == "basic" then
+                    Http.Login.read (Text.fromList (rest.toList.dropWhile (== ' ')))
+                  else None)
+              _ = Http.Login.read (Text.fromList (base64.toList.dropWhile (== ' '))) := byComputing
+              _ = Http.Login.read base64 :=
+                rewrite Base64.decodedNotSpaced base64 pair.utf8 back, Text.fromToList base64
+              _ = Some { user, password } :=
+                rewrite back,
+                    Bytes.utf8RoundTrip pair,
+                    split,
+                    Std.Secret.ofReveal user,
+                    Std.Secret.ofReveal password,
+                    fault,
+                    Std.Secret.ofReveal user,
+                    Std.Secret.ofReveal password
 
 --| An API that serves the list of pages `[first, ..rest]`, as an `ask` for
 --| [`Http.Client.pages`]: a cursor is where in the list it stands, the page there and

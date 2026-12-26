@@ -308,6 +308,30 @@ theorem Base64.readWrite ∀ (alphabet: Base64.Alphabet) (bytes: Bytes):
 theorem Base64.decodeEncode ∀ (bytes: Bytes): Base64.decode (Base64.encode bytes) = Some bytes :=
   Base64.readWrite Standard bytes
 
+--| Codes that start with a space's, 32, stand for no bytes.
+theorem Base64.decodeCodesSpace ∀ (codes: List Nat): Base64.decodeCodes Standard [32, ..codes] = None :=
+  match codes with
+    | [] | [_] | [_, _] => byComputing
+    | [b, c, d, ..rest] =>
+      match rest.isEmpty, d == 61, c == 61 with
+        | True | False, True | False, True | False => byComputing
+
+--| Text that decodes has no space at its start, so taking off those there
+--| might be leaves it as it is.
+theorem Base64.decodedNotSpaced ∀ (text: Text) (bytes: Bytes)
+    (read: Base64.decode text = Some bytes):
+    text.toList.dropWhile (== ' ') = text.toList :=
+  match text, read with
+    | MkText [], _ => byComputing
+    | MkText [c, ..cs], read =>
+      match space: c == ' ' with
+        | False => byComputing
+        | True =>
+          let spaced := Eq.cong (first => Base64.decode (MkText [first, ..cs])) (DecEq.sound space)
+          let none: Base64.decode (Text.fromList [' ', ..cs]) = None :=
+            rewrite Base64.decodeCodesSpace (Text.fromList cs).utf8.toNats
+          (Option.noneNotSome bytes (Eq.trans (Eq.trans spaced none).flipped read)).impossible
+
 --| Decoding what was encoded for a link gives the bytes back.
 theorem Base64.decodeUrlEncodeUrl ∀ (bytes: Bytes): Base64.decodeUrl (Base64.encodeUrl bytes) = Some bytes :=
   Base64.readWrite UrlSafe bytes

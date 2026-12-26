@@ -46,10 +46,10 @@ num-bigint = "0.5.1"
 object = { version = "0.40.0", default-features = false }
 num-integer = "0.1.47"
 num-traits = "0.2.19"
-rustix = { version = "1.1.5", features = ["termios"] }
+rustix = { version = "1.1.6", features = ["termios"] }
 rustyline = "18.0.1"
 serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
 smallvec = "1.16.3"
 # SHA-256, HMAC and a constant-time comparison for the runtime's `Crypto`

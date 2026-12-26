@@ -25,16 +25,17 @@ import Http.Fit (Fits, Refused, NoFit)
 --| `State`) is a function from the request, and its fact is stated round
 --| the handlers that run it. The law for it is
 --| [`Http.Routes.everyRespond`]. Its property says what the service does
---| with the routes' answer: a `let` of a thunk with the service's own type,
---| holding the service's body with `answer ()` where the routes were, and
---| then the fact about that thunk
---| ([`Http.Tests.countingGetChangesNothing`] has one). The type on the
---| `let` is needed: it is what says the routes perform the service's
---| abilities. For a service on a database [`Sql.outcome`] says it instead:
---| `(answer => Sql.keeps rule start way (Sql.outcome (() => answer ())))`.
---| So do [`Sql.outcomeAt`], [`Sql.outcomeFrom`] and [`Sql.outcomeAtFrom`],
---| for one that reads the clock, asks for random bytes, or both. A handler
---| put there by hand, `Sql.outcome (() => Entropy.given source …)`, doesn't.
+--| with the routes' answer: the fact, with the service's body in it and
+--| `answer ()` where the routes were, inside the handlers that run it.
+--| The abilities the routes perform are read from that place:
+--| `(answer => (State.run count (() => Http.answer (_ => answer ()) request)).fst = count)`,
+--| or for a service on a database
+--| `(answer => Sql.keeps rule start way (Sql.outcome (() => answer ())))`,
+--| with [`Sql.outcomeAt`], [`Sql.outcomeFrom`] or [`Sql.outcomeAtFrom`]
+--| for one that reads the clock, asks for random bytes, or both. A longer
+--| body can be a `let` of a thunk before the fact
+--| ([`Http.Tests.countingGetChangesNothing`] has one), with the service's
+--| own type written on it: no handler is round a `let` to say it.
 --|
 --| **Each route's goal** is about its handler as the service answers it,
 --| so a lemma about a handler stated apart (`… Http.answer (_ => add by)
@@ -314,13 +315,13 @@ theorem Http.Route.skips ∀ (route: Http.Route e)
 --| For a service `respond` declared with a written row, say
 --| `{Throw Http.ApiError, Fail, State Nat}`, and a theorem about
 --| `State.run count (() => Http.answer respond request)`, `holds` is
---| `answer =>`, then a `let service` of the type
---| `() → {Throw Http.ApiError, Fail, State Nat} Http.Response` that is
---| `() => answer ()`, then the theorem's statement with `(_ => service ())`
---| where it has `respond`. The type on the `let` is written out: it is
---| what says the routes perform the service's abilities. Without it
---| nothing does, `holds` is read as a property of routes that perform
---| none, and the routes (`_`) aren't found.
+--| `answer =>`, then the theorem's statement with `(_ => answer ())` where
+--| it has `respond`. A longer body than `answer ()` can be a `let service`
+--| before the statement, of the type
+--| `() → {Throw Http.ApiError, Fail, State Nat} Http.Response`. That type
+--| is written out: it is what says the routes perform the service's
+--| abilities. Without it nothing does, `holds` is read as a property of
+--| routes that perform none, and the routes (`_`) aren't found.
 --| [`Http.Tests.countingGetChangesNothing`] is one, checked.
 --|
 --| A `HEAD` answered by a `Get` route is covered by `Keeps`, which asks

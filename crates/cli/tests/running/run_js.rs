@@ -152,7 +152,7 @@ fn same_both_ways(path: &Path, input: &[u8], same_errors: bool) -> Output {
 fn examples_print_the_same_both_ways() {
     // This binary runs only `accept`, but a part naming any example or
     // project is a real selection (only one that names nothing is a mistake).
-    common::check_examples_env(
+    let _unknown = common::check_examples_env(
         &common::all_names(),
         "example file name (or project folder name)",
     );

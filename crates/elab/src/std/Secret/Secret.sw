@@ -52,6 +52,9 @@ def Secret.fromEnv (name: Text): {Env} Option Secret := (Env.get name).map Secre
 --| What went in comes out.
 theorem Secret.revealOf ∀ (text: Text): (Secret.of text).reveal = text := byComputing
 
+theorem Secret.ofReveal ∀ (secret: Secret): Secret.of secret.reveal = secret := match secret with
+  | Secret _ => byComputing
+
 type Secret.Tests.Config = { port: Nat, proxySecret: Secret }
 
 test "Secret: prints as the mask, alone and inside a record, an option and a list" :=

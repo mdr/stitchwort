@@ -487,6 +487,25 @@ def Text.splitOnce (text sep: Text): Option (Pair Text Text) := match sep.toList
 
 theorem Text.sameCharRefl ∀ (c: Char): Text.sameChar c c = True := Nat.equalRefl (Char.toNat c)
 
+--| [`Text.splitOnceLoop`] stops at the first mark: `chars` has none.
+theorem Text.splitOnceLoopAtMark ∀ (mark: Char) (passed chars after: List Char)
+    (absent: Text.containsChars [mark] chars = False):
+    Text.splitOnceLoop [mark] passed (chars ++ [mark, ..after])
+      = Some (Text.fromList (List.reverseOnto passed chars), Text.fromList after) :=
+  match chars with
+    | [] => rewrite Text.sameCharRefl mark
+    | [c, ..cs] =>
+      match same: Text.sameChar mark c, absent with
+        | True, absent => cases
+        | False, absent => Text.splitOnceLoopAtMark mark [c, ..passed] cs after absent
+
+--| Two texts with a character between them, which the first hasn't got,
+--| come apart as they were put together, whatever the second holds.
+theorem Text.splitOnceAtMark ∀ (mark: Char) (before after: Text)
+    (absent: before.contains (Text.fromList [mark]) = False):
+    (before ++ Text.fromList [mark] ++ after).splitOnce (Text.fromList [mark]) = Some (before, after) :=
+  match before, after with | MkText before, MkText after => Text.splitOnceLoopAtMark mark [] before after absent
+
 theorem Text.stripPrefixCharsAppend ∀ (t p: List Char): Text.stripPrefixChars p (List.append p t) = Some t :=
   List.stripPrefixByAppend Text.sameChar Text.sameCharRefl p t
 

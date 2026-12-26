@@ -4526,6 +4526,9 @@ struct Arms<'a> {
     /// How many of `Ctx::unread_scrutinees` were noted before this
     /// `match`'s.
     unread: usize,
+    /// How many of `Ctx::uncomputed_scrutinees` were noted before this
+    /// `match`'s.
+    uncomputed: usize,
     /// How many of `Ctx::stated` were noted before this `match`'s.
     stated: usize,
     /// What `arm_display::note_scrutinees` noted.
@@ -4560,6 +4563,7 @@ fn arms_checked(
     let body = crate::families::leave_reach(cx, reach, arms.as_written, &recheck, body);
     cx.scrutinees.truncate(arms.known);
     cx.unread_scrutinees.truncate(arms.unread);
+    cx.uncomputed_scrutinees.truncate(arms.uncomputed);
     cx.stated.truncate(arms.stated);
     body
 }
@@ -4642,8 +4646,19 @@ fn enter_arms<'a>(
                 (base, s.term.clone(), s.span, base + i, equation)
             }),
     );
+    let uncomputed = cx.uncomputed_scrutinees.len();
     let stated = cx.stated.len();
     for &(i, equation) in &equations {
+        let s = &exprs[i];
+        if as_written && normals[i].is_none() && !s.hidden_equation {
+            (cx.uncomputed_scrutinees).push((
+                base,
+                s.term.clone(),
+                s.span,
+                base + i,
+                Some(equation),
+            ));
+        }
         if let Some(prop) = &exprs[i].stated {
             cx.stated.push(crate::check::Stated {
                 prop: prop.clone(),
@@ -4690,6 +4705,7 @@ fn enter_arms<'a>(
         compiled,
         known,
         unread,
+        uncomputed,
         stated,
         shown,
         taken_before,
