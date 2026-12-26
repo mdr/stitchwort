@@ -87213,7 +87213,7 @@
     {
       "id": 8533,
       "title": "search refuses an unknown library name in a pattern (List.filterr) only after it has checked the library: say it before where no project or file is given",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87224,7 +87224,10 @@
       "body": "From SW-8448. Needs care with generated names, which the library's index may not have.\n\nDone on lane/SW-8585 (aa6184ce14): Nat.powr is refused in about a second with an empty cache, only where the library alone gives names a meaning and one is near.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "21a15f10a7",
+        "aa6184ce14"
+      ]
     },
     {
       "id": 8534,
@@ -87300,7 +87303,7 @@
     {
       "id": 8538,
       "title": "elaborate_namespace_untimed has a 15.5 KB stack frame under everything a file elaborates; check_type_defaulting, as_prop and silent::under take 2.8 KB for each nested or in a statement",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87311,12 +87314,14 @@
       "body": "From SW-8517: these now set how deep a program may nest. Method: move bulky parts out of line, as SW-8517 did.\n\nDone with SW-8575 (2fa0d87b31): elaborate_namespace_untimed 15.7 KB to under 1 KB; a level of ∨ 2,832 bytes to 592.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2fa0d87b31"
+      ]
     },
     {
       "id": 8539,
       "title": "task stack:peak on a cold cache names the library's parsing as the deepest point; and the nesting tests' limits can't be varied without an edit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87327,7 +87332,9 @@
       "body": "From SW-8517. Run it twice (docs/testing.md should say so) or warm the cache first; an environment variable for the limit would help stack work.\n\nDone with SW-8575 (9fdde350d0): STITCHWORT_NESTING_GUARD=find; stack:peak warms the cache and names the declaration.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "9fdde350d0"
+      ]
     },
     {
       "id": 8540,
@@ -87368,7 +87375,7 @@
     {
       "id": 8542,
       "title": "time_skips may keep a passing reason (out of steps) from one declaration and give it to a later one in the same check",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87379,7 +87386,9 @@
       "body": "From SW-8529 (Overmind), read, not tried. crates/elab/src/time.rs lines 332 and 428: whether a cancelled or resource error should be kept at all. Reproduce first.\n\nDone on lane/SW-8542 (6c2d1b1ebc), in batch-73. It could happen: after a declaration that ran out of stack while making time functions, a later correct one was refused with E-NO-TIME; the file always had the first one's E-RESOURCE already. Model result: Opus (Overmind), worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6c2d1b1ebc"
+      ]
     },
     {
       "id": 8543,
@@ -87500,7 +87509,7 @@
     {
       "id": 8550,
       "title": "A handler's proof in chapter 15's style stops working at full size: match saved: write.apply … no longer finds the write, and the check runs on until stopped",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87511,7 +87520,10 @@
       "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "f520babdbb",
+        "26127e6b83"
+      ]
     },
     {
       "id": 8551,
@@ -87532,7 +87544,7 @@
     {
       "id": 8552,
       "title": "Proofs of handlers are slow: paidKeeps takes 2.5 min, and errors are printed that later turn out not to hold",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87543,7 +87555,10 @@
       "body": "docs/reviews/eighth-database-trial.md finding 2. app/src/Billing/Proofs.sw. An error of a first attempt is printed in full, then 'is accepted: the error shown above no longer holds': say it once the declaration has failed, or say plainly that it is provisional.\n\nDone with SW-8550 (26127e6b83): the note comes first and says provisional.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "f520babdbb",
+        "26127e6b83"
+      ]
     },
     {
       "id": 8553,
@@ -87721,7 +87736,7 @@
     {
       "id": 8562,
       "title": "cases on a goal whose ability row isn't known yet runs out its 20,000,000 steps splitting records: say early that the row is unknown",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87732,7 +87747,9 @@
       "body": "From SW-8544: rewrite Effect.passes (…) cases in place.\n\nDone on lane/SW-8581 (3bc9bc0805): only the message after the steps ran out; examples/reject/cases-unknown-row.sw. With a concrete row the in-place form fails quickly with an ordinary E-CASES that doesn't mention the unknown row: may deserve the same note.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3bc9bc0805"
+      ]
     },
     {
       "id": 8563,
@@ -87773,7 +87790,7 @@
     {
       "id": 8565,
       "title": "E-AUTO-FALSE prints the raw condition, (12.505 * (Nat.pow 10 2).toRat).isInteger is false: a library function's condition could carry words of its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87784,7 +87801,9 @@
       "body": "From SW-8555; also Date.of 2026 2 30.\n\nDone on lane/SW-8569 (0a4af0bac9), in batch-73: a named predicate says it already (Date.isDay 2026 2 30 is false); the raw one was in the exact-decimals sketch. Guide chapter 10 says to name such a condition.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "0a4af0bac9"
+      ]
     },
     {
       "id": 8566,
@@ -87809,7 +87828,7 @@
     {
       "id": 8567,
       "title": "cases drops the error when its rewrite past a sealed call fails: a trace line with it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87820,7 +87839,9 @@
       "body": "From SW-8535: the trace says only 'went past', then 'not closed'; it cost the lane 10 minutes.\n\nDone on lane/SW-8581 (3bc9bc0805).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3bc9bc0805"
+      ]
     },
     {
       "id": 8568,
@@ -87841,7 +87862,7 @@
     {
       "id": 8569,
       "title": "An answer of bytes (a PDF, an image) still means building the response record by hand",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87852,12 +87873,16 @@
       "body": "From SW-8557: Http.okText takes only text.\n\nDone on lane/SW-8569 (1d336c8c93), in batch-73: Http.okBytes, Http.Response.ofBytes, .answersBytes. The document gives a binary answer no schema, as OpenAPI 3.1.0 has it (https://spec.openapis.org/oas/v3.1.0.html, Media Type Object, Considerations for File Uploads). Model result: Opus, worked, 13 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "1d748c1327",
+        "3e7d570332",
+        "1d336c8c93"
+      ]
     },
     {
       "id": 8570,
       "title": "(A = B) ∧ (C = D) under a let in a theorem's statement: the second half is taken as a Bool",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87868,7 +87893,11 @@
       "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.\n\nDone on lane/SW-8585 (d6eab5df2c): both halves are read as a Bool, as in a match (SW-8048); the failed proof now says so and gives the cure. Whether it should be read so at all is D4219, which now covers let.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "21a15f10a7",
+        "aa6184ce14",
+        "d6eab5df2c"
+      ]
     },
     {
       "id": 8571,
@@ -87913,7 +87942,7 @@
     {
       "id": 8573,
       "title": "Base64: a round-trip law and the URL-safe form",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87924,7 +87953,11 @@
       "body": "From SW-8553. RFC 4648 section 5.\n\nDone on lane/SW-8569 (5cf4aefd97), in batch-73: encodeUrl and decodeUrl without padding; decoding undoes encoding and only one text decodes to given bytes, proved for both forms.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "1d748c1327",
+        "1d336c8c93",
+        "5cf4aefd97"
+      ]
     },
     {
       "id": 8574,
@@ -87945,7 +87978,7 @@
     {
       "id": 8575,
       "title": "The browser-stack test's margin moved by 10 KiB through inlining in code the lane didn't touch: hold check::infer's helpers out of line, and let an environment variable set the test's guard so that the margin can be measured",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87956,7 +87989,11 @@
       "body": "From SW-8535: nesting::..keep_16_kib_under_webkits_guard has 15 KiB to spare on batch-72 with SW-8535, 25 without. Each nested cases takes 32 bytes less, so the loss is elsewhere, probably in reading the statement's 40-deep or: check::infer was inlined differently (not proven). The comment in nesting.rs still says 151. Goes with SW-8538.\n\nDone on lane/SW-8575 (2fa0d87b31, 9fdde350d0), in batch-73: the browser-stack test needs 138 KiB of 176. What set the margin was a library declaration, the derived Ord of Omega.Fact, checked from source under the same guard, not the test's program. Model result: Opus, worked, 57 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3e7d570332",
+        "9fdde350d0",
+        "2fa0d87b31"
+      ]
     },
     {
       "id": 8576,
@@ -88049,7 +88086,7 @@
     {
       "id": 8581,
       "title": "STITCHWORT_TRACE_MATCH makes a proof fail that is accepted without it (listedReads, eighth trial): a trace must not change the result; and say the fallback search's steps, used and allowed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88060,12 +88097,16 @@
       "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.\n\nSW-8578 measured that listedReads had 18% to spare of the second search's steps with a counter that was not committed; SW-8550's lane couldn't repeat it. Print the steps used and allowed.\n\nDone on lane/SW-8581 (3bc9bc0805), in batch-73: what a trace prints is read back outside the check's budget (Budget::unseen); listedReads is accepted with the traces on. A count can still move (0.2% more to 5.5% fewer in the examples measured), so a proof right at its limit could still flip: documented. STITCHWORT_MATCH_METRICS prints the late search's steps, used and allowed. Library hashes identical (28,164 lines). Model result: Opus, worked, 38 min for four tickets (est. 45).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "27ecd05a04",
+        "3bc9bc0805",
+        "7bd41be7bc"
+      ]
     },
     {
       "id": 8582,
       "title": "Checking the eighth trial's app prints whole error reports for proofs that are then accepted (paidKeeps, voidedKeeps, sentKeeps): they read like failures",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88076,7 +88117,11 @@
       "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.\n\nLikely the same as SW-8552 (an error held while a proof is tried another way, printed as if final), which lane/SW-8550 marks 'note: provisional'. Look again once it is merged.\n\nDone on lane/SW-8581 (3bc9bc0805, ba744bf870): batch 73 still printed five whole errors for the trial's app. Now one line a declaration says that another way is being tried and that stopping the check shows the error; errors only in the final report. The editor still shows a provisional warning.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "27ecd05a04",
+        "ba744bf870",
+        "3bc9bc0805"
+      ]
     },
     {
       "id": 8583,
@@ -88113,7 +88158,7 @@
     {
       "id": 8585,
       "title": "check_early::an_error_said_early_is_in_the_report fails: the line '`even` depends on `odd`' isn't printed, by batch 71's compiler either",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88124,7 +88169,10 @@
       "body": "From SW-8550. No batch check ran check_early::, so find which change dropped the line; and add check_early:: to the batches that touch when errors are said.\n\nDone on lane/SW-8585 (bad1c609a2), in batch-73: no error was lost. Since SW-8524 (046a49f068, read from its diff) a type mismatch that holds whatever a failed theorem becomes is said itself, where it only waited before; the test expected the old line. It now has a theorem that does wait. Model result: Opus, worked, 36 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "21a15f10a7",
+        "bad1c609a2"
+      ]
     },
     {
       "id": 8586,
@@ -88145,7 +88193,7 @@
     {
       "id": 8587,
       "title": "match alphabet, pad: d == 61, one: c == 61 with leaves a hypothesis unrefined where the same matches nested in each other refine it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88156,12 +88204,15 @@
       "body": "From SW-8573 (Base64.lastPaddedWritten, crates/elab/src/std/Base64/Base64.sw, has the nested form that works). In one try the if d == 61 was a dependent one. Reproduce small first.\n\nDone on lane/SW-8587 (be7b76f152), in batch-73: a proof's match that fails with an expression not found is made again as nested matches (matching/one_by_one.rs), only in the second check. hash --std identical; the library's steps +10 in all, in Std.Instant.partsOf. Not done: a match that waited for an unknown isn't made again so; cases, byFacts and [auto] arguments don't split goals this way.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7bd41be7bc",
+        "be7b76f152"
+      ]
     },
     {
       "id": 8588,
       "title": "arithmetic doesn't prove six < 26 ∨ (26 ≤ six ∧ six < 52) ∨ … ∨ six = 63 from six < 64, and its counterexample, six = 26, satisfies the second part",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88172,12 +88223,15 @@
       "body": "From SW-8573. Either a goal that is a disjunction isn't read whole, and then the message must say so, or the counterexample is wrong.\n\nDone on lane/SW-8587 (be7b76f152), in batch-73: a side made of several comparisons is split comparison by comparison (8 splits, only in the second check of what failed); values shown make every side it reads fail, and where a side was left out none are shown. Model result: Opus, worked, 30 min for two tickets (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7bd41be7bc",
+        "be7b76f152"
+      ]
     },
     {
       "id": 8589,
       "title": "Ninth trial: a newcomer takes over somebody else's service (the invoices), changes it four times and says what each change cost, its proofs too",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88241,7 +88295,7 @@
     {
       "id": 8593,
       "title": "Paper: the state of the art in typed HTTP clients in functional languages (Unison, Scala, Haskell, Lean and near them), and what suits Stitchwort",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88465,7 +88519,7 @@
     {
       "id": 8607,
       "title": "@[json] for outside JSON: a type of plain words as text (D4241), a catch-all for unknown tags and a number quoted or not (D4242)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88473,7 +88527,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §4. Not before Matt's answers. The round-trip law must say what a catch-all needs: the unknown tag isn't one of the known.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4. Not before Matt's answers. The round-trip law must say what a catch-all needs: the unknown tag isn't one of the known.\n\nD4241, Matt, 26 Dec 2026: 'We might want the ability to explicitly add annotations to specify how it's serialized. Maybe the default should be that it's written and read as plain text. We might add other options later that let you, I don't know, render it as all caps or maybe you give it a tag. There might be a few ways that we can support a mapping because we ... have to support a wider range of potential protocols that people write JSON in that we want to map into a sort of stitchwort idiomatic library.' Built now: plain text as the default. The two marks of D4242 wait for SW-8610's paper.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88513,7 +88567,7 @@
     {
       "id": 8610,
       "title": "@[json]: names for a whole type (every key snake_case) said once, and a date as a number of seconds",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88521,7 +88575,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.\n\nWidened by Matt's answer to D4241 (26 Dec 2026, his words on SW-8607): a paper on the ways other people's JSON is written and the annotations that map it to ordinary types; with D4242's two.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
