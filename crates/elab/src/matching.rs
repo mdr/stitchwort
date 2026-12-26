@@ -41,7 +41,7 @@ mod untouched;
 pub(crate) use as_written::{
     Outcome as AsWritten, note_kept as note_kept_as_written, report_transport, transport_target,
 };
-pub(crate) use untouched::holds_unknown;
+pub(crate) use untouched::{certainly, holds_unknown, mentions};
 
 fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKind) {
     let Expr::Match {
@@ -3260,7 +3260,12 @@ fn exprs_span(exprs: &[Scrut], span: stitchwort_syntax::Span) -> stitchwort_synt
 /// Adds `W-MATCH-UNCONFIRMED` for the `match` whose scrutinee is at `at`,
 /// once however often the `match` is elaborated.
 fn warn_unconfirmed(cx: &mut Ctx, at: stitchwort_syntax::Span) {
-    let warning = as_written::unconfirmed_warning(at);
+    warn_once(cx, at, as_written::unconfirmed_warning(at));
+}
+
+/// Adds `warning`, about the `match` whose scrutinee is at `at`, unless one
+/// of its code is noted there.
+fn warn_once(cx: &mut Ctx, at: stitchwort_syntax::Span, warning: Diagnostic) {
     let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
     let first = Some(at);
     if !(warnings.iter())
@@ -3985,8 +3990,10 @@ fn equation_wanted_note(
 /// test can't run and the `match` would fail with `E-RESOURCE`: the
 /// scrutinees found as written are abstracted without the checks against
 /// the usual test (`as_written`, stage 4 of goal-as-written.md, D2479), and
-/// `W-MATCH-UNCONFIRMED` says so. If nothing is found as written, or the
-/// motive doesn't check, `cause` is the error, as before.
+/// `W-MATCH-UNCONFIRMED` says so. If nothing is found as written, a written
+/// `match` leaves its arms the goal as it is, and the same warning says so
+/// unless there is nothing to find; for a split `cases` makes, or if the
+/// motive doesn't check, `cause` is the error.
 ///
 /// That is sound because nothing rests on those checks: the motive is
 /// type-checked now and the helper's type and its uses by the kernel. What
@@ -4041,9 +4048,14 @@ fn unconfirmed_now(
         untouched: &[],
     };
     // The motive check has its own budget: a goal too large to read back
-    // can be as slow to compare, and today this `match` fails at once.
+    // can be as slow to compare, and today this `match` fails at once. More
+    // where every copy is known to be found: such a goal may hold the whole
+    // of a program, computed.
     let snapshot = crate::undo::Snapshot::take(cx);
-    let mut budget = crate::rewrite::UNCONFIRMED_BUDGET;
+    let mut budget = match written.outcome {
+        as_written::Outcome::Complete => crate::rewrite::search_budget(cx),
+        _ => crate::rewrite::UNCONFIRMED_BUDGET,
+    };
     let g = cx.g();
     let bound = g.machine.budget.limited(&mut budget, || {
         crate::undo::attempt(cx, |cx| {
@@ -4064,7 +4076,14 @@ fn unconfirmed_now(
     crate::undo::recovered(cx);
     as_written::report(written.outcome, span);
     if warn {
-        warn_unconfirmed(cx, exprs_span(&exprs, span));
+        let at = exprs_span(&exprs, span);
+        match written.outcome {
+            as_written::Outcome::Complete | as_written::Outcome::Absent => {}
+            as_written::Outcome::Unfound => {
+                warn_once(cx, at, as_written::unfound_warning(at));
+            }
+            _ => warn_unconfirmed(cx, at),
+        }
     }
     let normals = vec![None; exprs.len()];
     in_arms(

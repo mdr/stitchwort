@@ -51,8 +51,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{eval, unfold_once};
-use stitchwort_core::{DefId, Icit, Term, Value};
+use stitchwort_core::{DefId, Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use crate::check::{Ctx, Result, quote_folded};
@@ -223,7 +224,7 @@ struct Walk<'c, 'e, 'k, 'o> {
     /// definition's call: only a call that can reach one is opened.
     heads: Option<Vec<DefId>>,
     /// Whether each definition met so far can reach one of [`Walk::heads`].
-    reaches: RefCell<stitchwort_core::collections::HashMap<DefId, bool>>,
+    reaches: RefCell<Reach>,
     /// By level, below `level`.
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
@@ -354,37 +355,11 @@ impl Walk<'_, '_, '_, '_> {
             Term::Def(d) => Some(*d),
             _ => None,
         }));
-        starts.into_iter().any(|start| self.reaches(start, heads))
-    }
-
-    /// Whether one of `heads` is `start` or mentioned in the body of a
-    /// definition reachable from it through the bodies' mentions.
-    fn reaches(&self, start: DefId, heads: &[DefId]) -> bool {
-        if let Some(&known) = self.reaches.borrow().get(&start) {
-            return known;
-        }
         let g = self.cx.borrow().g();
-        let mut seen = stitchwort_core::collections::HashSet::default();
-        let mut pending = vec![start];
-        let mut found = false;
-        while let Some(d) = pending.pop() {
-            if heads.contains(&d) || self.reaches.borrow().get(&d) == Some(&true) {
-                found = true;
-                break;
-            }
-            if !seen.insert(d) {
-                continue;
-            }
-            let def = g.def(d);
-            if let Some(body) = def.computing_body() {
-                pending.extend(body.subterms().filter_map(|(t, _)| match t {
-                    Term::Def(other) => Some(*other),
-                    _ => None,
-                }));
-            }
-        }
-        self.reaches.borrow_mut().insert(start, found);
-        found
+        let mut reach = self.reaches.borrow_mut();
+        starts
+            .into_iter()
+            .any(|start| reach.reaches(&g, start, heads))
     }
 
     /// Whether `t`, under `under` binders of the target, mentions a relevant
@@ -406,6 +381,52 @@ impl Walk<'_, '_, '_, '_> {
             t.for_each_child(|child, binders| pending.push((child, under + binders)));
         }
         false
+    }
+}
+
+/// Whether each definition met so far can reach one of some definitions,
+/// `heads`, the same ones each time it is asked.
+#[derive(Default)]
+pub(crate) struct Reach(HashMap<DefId, bool>);
+
+impl Reach {
+    /// Whether one of `heads` is `start` or mentioned in the body of a
+    /// definition reachable from it through the bodies' mentions.
+    fn reaches(&mut self, g: &Ev, start: DefId, heads: &[DefId]) -> bool {
+        if let Some(&known) = self.0.get(&start) {
+            return known;
+        }
+        let mut seen = HashSet::default();
+        let mut pending = vec![start];
+        let mut found = false;
+        while let Some(d) = pending.pop() {
+            if heads.contains(&d) || self.0.get(&d) == Some(&true) {
+                found = true;
+                break;
+            }
+            if !seen.insert(d) {
+                continue;
+            }
+            if let Some(body) = g.def(d).computing_body() {
+                pending.extend(body.subterms().filter_map(|(t, _)| match t {
+                    Term::Def(other) => Some(*other),
+                    _ => None,
+                }));
+            }
+        }
+        self.0.insert(start, found);
+        found
+    }
+
+    /// Whether `target` may unfold, at any depth, to a term with a call of
+    /// one of `heads` in it: always where it holds an unknown, whose
+    /// solution may.
+    pub(crate) fn may_hold(&mut self, g: &Ev, target: &Term, heads: &[DefId]) -> bool {
+        target.subterms().any(|(t, _)| match t {
+            Term::Def(d) => self.reaches(g, *d, heads),
+            Term::Meta(_) => true,
+            _ => false,
+        })
     }
 }
 

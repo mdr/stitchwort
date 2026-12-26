@@ -44,13 +44,10 @@ theorem Spelling.jsonFaithfulAsText ∀ [a: Type] (spelling: Spelling a): Json.F
   spelling.jsonFaithful.asText byComputing
 
 --| The key that writes a value as its word, so that a map keyed by the type
---| is an object with the words as its keys, `{"owner":3,"editor":1}`:
+--| is an object with the words as its keys, `{"owner":3,"editor":1}`. With
+--| `Role` and its spelling as at [`Spelling.json`]:
 --|
 --|   import Std (Json, Map, Nat, SafeNat, Spelling)
---|
---|   type Role = | Owner | Editor
---|
---|   def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | Editor => "editor")
 --|
 --|   instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey
 --|
@@ -87,8 +84,7 @@ theorem Spelling.jsonKeyReads ∀ [a: Type] (spelling: Spelling a) (text: Text):
       match found: spelling.read text with
         | Some x =>
           let (_, among) := List.findSome spelling.values (x => spelling.word x == text) x found
-          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word
-        | None => cases)
+          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word)
   }
 
 type Json.Tests.Light = | Red | Amber | Green

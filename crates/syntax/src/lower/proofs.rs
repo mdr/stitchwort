@@ -1,7 +1,7 @@
 //! Proofs: `calc`, `rewrite`, `arithmetic`, `algebra` and `cases`.
 
 use crate::Span;
-use crate::ast::{CalcRel, CalcStep, Decl, Expr, Facts, Name, RewriteRule, Walk};
+use crate::ast::{CalcRel, CalcStep, Decl, Expr, Facts, Name, RewriteEnd, RewriteRule, Walk};
 use crate::lexer::Tok;
 use crate::tree::{Element, Node, NodeKind};
 
@@ -120,10 +120,19 @@ impl<'f> Lower<'f> {
             None => None,
         };
         let last_rule = required(rules.last(), kind, "a rule")?.span;
-        let end = body
+        let last = body
             .as_deref()
             .or(target.as_deref())
             .map_or(last_rule, Expr::span);
+        // The brackets around it, if any, set `bracketed`.
+        let bracketed = false;
+        let end = match then {
+            Some(then) => RewriteEnd::Then {
+                keyword: then.span(),
+                bracketed,
+            },
+            None => RewriteEnd::WithoutThen { bracketed },
+        };
         Ok(Expr::Rewrite {
             rules,
             target,
@@ -131,10 +140,8 @@ impl<'f> Lower<'f> {
             keyword,
             repeatedly,
             at: at.map(|at| at.span()),
-            then: then.map(|then| then.span()),
-            // Set by the brackets around it, if any.
-            bracketed: false,
-            span: keyword.to(end),
+            end,
+            span: keyword.to(last),
         })
     }
 

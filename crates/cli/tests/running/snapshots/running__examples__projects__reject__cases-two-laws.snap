@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ cases-two-laws/src/visits.sw:7:3 ]
+   │
+ 7 │   cases
+   │   ──┬──  
+   │     ╰──── this `cases`
+   │ 
+   │ Note 1: goal: rule (Pass.capped most n)
+   │ 
+   │ Note 2: nothing proves `rule (Pass.capped most n)`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `large: rule most`
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 4: the goal waits for a call that is sealed here, and `Pass.cappedIs` and `Pass.cappedIsMin` each say what every such call is: `cases` doesn't choose; `rewrite` with one of them, `then cases`
+───╯

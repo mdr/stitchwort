@@ -69,6 +69,19 @@
 //! and by the kernel; what can go wrong is only a copy hidden inside a
 //! call left unrefined, which makes an arm fail with its own error.
 //!
+//! Where that finds nothing, a `match` in the source looks again in the goal
+//! and the types computed but for the calls that can't hold a scrutinee
+//! ([`Reading::Computed`], [`hidden_copies`]): a handler that hashes a token
+//! it doesn't know is too large only for what the hash would compute to
+//! (SW-8468), and `match found: (ownerBy token).first.means way shop` is
+//! about what running it comes to, which no call in the goal shows. A
+//! scrutinee found there neither leaves the arms the goal as it is
+//! ([`unrefined`]), as `let (closed, same) := Sql.Closed.aroundIs` does, and
+//! the caller warns of that too.
+//!
+//! No warning is given where the same reading of the result has no copy left
+//! in it ([`complete`]).
+//!
 //! Lean's rule (abstract what is visible, leave hidden copies) was not taken:
 //! `std`'s `Result.traverseCons` and `List.foldMaxMember` rely on the copy a
 //! `match` refines inside a definition (goal-as-written.md, option B; D2478).
@@ -77,11 +90,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
+use stitchwort_core::value::eval;
 use stitchwort_core::{Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use super::{Generalise, Scrut, Skip, free_levels, is_var, same};
 use crate::check::{Ctx, Result};
+use crate::hidden_copies::{self, Sought};
 use crate::kernel;
 use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound, search_budget};
@@ -145,6 +160,15 @@ pub(crate) enum Outcome {
     Unchecked,
     /// Found, with the usual test unable to run ([`unconfirmed`]).
     Unconfirmed,
+    /// As [`Outcome::Unconfirmed`], and no copy is hidden in a call
+    /// ([`complete`]).
+    Complete,
+    /// Found nothing, with the usual test unable to run, though a copy may
+    /// be hidden in a call ([`unrefined`]).
+    Unfound,
+    /// Found nothing, with the usual test unable to run, and there is
+    /// nothing to find ([`complete`]).
+    Absent,
 }
 
 /// Prints `outcome` for the `match` at `span` when
@@ -201,6 +225,9 @@ fn report_as(what: &str, outcome: Outcome, span: stitchwort_syntax::Span) {
         Outcome::Failed => "failed",
         Outcome::Unchecked => "unchecked",
         Outcome::Unconfirmed => "unconfirmed",
+        Outcome::Complete => "complete",
+        Outcome::Unfound => "unfound",
+        Outcome::Absent => "absent",
     };
     crate::metrics::emit(
         "STITCHWORT_MATCH_METRICS",
@@ -283,7 +310,7 @@ pub(super) fn first(
         match reading {
             Reading::Folded => outcome = now,
             // Counted as what the search as written came to.
-            Reading::OnPath => {}
+            Reading::OnPath | Reading::Computed => {}
         }
         // Only an occurrence not shown, or one shown with a copy hidden,
         // can be on a path through calls.
@@ -308,25 +335,165 @@ pub(super) fn unconfirmed(
     skip: Option<Skip>,
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Written>> {
-    let g = cx.g();
-    let snapshot = Snapshot::take(cx);
-    let mut remaining = search_budget(cx);
-    let tried = g.machine.budget.limited(&mut remaining, || {
-        search(cx, exprs, None, goal, base, skip, Reading::Folded)
-    });
-    snapshot.restore(cx);
-    let outcome = match tried {
-        Ok(Some(Ok(written))) => return Ok(Some(written)),
-        Ok(Some(Err(outcome))) => outcome,
-        Ok(None) => Outcome::Failed,
-        Err(e) if fatal(&e) && !recoverable(cx, &e) => return Err(e),
-        Err(_) => {
-            recovered(cx);
-            Outcome::Failed
-        }
+    // A split `cases` makes looks only at what is written, and is chosen to
+    // refine something: where it finds nothing the error stands, and `cases`
+    // goes on to its next way.
+    let written_match = skip.is_none();
+    // Computed but for what can't hold a scrutinee also where the search as
+    // written ran out, on what something large beside the scrutinee computes
+    // to.
+    let readings: &[Reading] = match written_match {
+        true => &[Reading::Folded, Reading::Computed],
+        false => &[Reading::Folded],
     };
+    let mut outcome = Outcome::Nothing;
+    for &reading in readings {
+        let tried = attempt(cx, |cx| search(cx, exprs, None, goal, base, skip, reading))?;
+        let now = match tried {
+            Some(Ok(mut written)) => {
+                if complete(cx, exprs, &written, base)? {
+                    written.outcome = Outcome::Complete;
+                }
+                return Ok(Some(written));
+            }
+            Some(Err(outcome)) => outcome,
+            None => Outcome::Failed,
+        };
+        if reading == Reading::Folded {
+            outcome = now;
+        }
+    }
+    if matches!(outcome, Outcome::Nothing)
+        && written_match
+        && let Some(mut written) = attempt(cx, |cx| unrefined(cx, exprs, goal))?
+    {
+        if complete(cx, exprs, &written, base)? {
+            written.outcome = Outcome::Absent;
+        }
+        return Ok(Some(written));
+    }
     report(outcome, span);
     Ok(None)
+}
+
+/// `f`, within [`search_budget`] and undone, as [`hidden_copies::tried`].
+fn attempt<'e, T>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<Option<T>> {
+    let budget = search_budget(cx);
+    hidden_copies::tried(cx, budget, f)
+}
+
+/// What is known of the scrutinees for telling which calls hold no copy.
+fn sought(cx: &Ctx, exprs: &[Scrut], base: usize) -> Result<Option<Sought>> {
+    let values = exprs.iter().map(|s| cx.eval(&s.term));
+    Sought::of(cx, &values.collect::<Result<Vec<_>>>()?, base)
+}
+
+/// The scrutinees as `read` reads them back; `None` if one has no head to
+/// look for.
+fn needles(
+    cx: &Ctx,
+    exprs: &[Scrut],
+    read: impl Fn(&Ctx, &Value) -> Result<Term>,
+) -> Result<Option<Vec<Needle>>> {
+    let mut needles = Vec::with_capacity(exprs.len());
+    for s in exprs {
+        let value = cx.eval(&s.term)?;
+        let written = read(cx, &value)?;
+        let Some(key) = key(&written, 0) else {
+            return Ok(None);
+        };
+        needles.push(Needle {
+            written,
+            value,
+            ty: s.ty.clone(),
+            key,
+        });
+    }
+    Ok(Some(needles))
+}
+
+/// Whether `written`, a generalisation of `exprs`, leaves no copy of any of
+/// them in the goal or a hypothesis, however far their calls are unfolded: the
+/// usual test's question, where it couldn't run ([`hidden_copies`]). `false`
+/// where that can't be told within the budget.
+fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Result<bool> {
+    let e = exprs.len();
+    let found = attempt(cx, |cx| {
+        let g = cx.g();
+        let Some(sought) = sought(cx, exprs, base)? else {
+            return Ok(true);
+        };
+        let Some(needles) = needles(cx, exprs, |cx, v| sought.read(cx, base, v))? else {
+            return Ok(true);
+        };
+        // The scrutinees' variables are after the context's.
+        let mut env = cx.env.clone();
+        env.extend((0..e).map(|i| Value::var_unmarked(base + i)));
+        let mut targets = vec![eval(&g, &env, &written.goal)?];
+        for (_, ty) in &written.copied {
+            targets.push(eval(&g, &env, ty)?);
+        }
+        let copied = |l: usize| written.copied.iter().any(|(c, _)| *c == l);
+        targets.extend(
+            (0..base)
+                .filter(|&l| !copied(l))
+                .map(|l| cx.types[l].clone()),
+        );
+        let kcx = RefCell::new(None);
+        for target in &targets {
+            let term = sought.read(cx, base + e, target)?;
+            for (t, under) in term.subterms() {
+                // An unknown may be filled in with a scrutinee.
+                if matches!(t, Term::Meta(_)) {
+                    return Ok(true);
+                }
+                // The scrutinees' variables count as binders of the term.
+                let under = under + e;
+                if key(t, under).is_some_and(|k| needles.iter().any(|n| n.key == k))
+                    && !mentions_bound(t, under)
+                    && is_needle(cx, &kcx, &needles, t, under)?
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    })?;
+    Ok(found == Some(false))
+}
+
+/// The generalisation that refines nothing, for scrutinees not found as
+/// written where the usual test couldn't run: every arm has the goal as it
+/// is. [`Outcome::Unfound`], as a copy may be hidden in a call.
+fn unrefined(cx: &Ctx, exprs: &[Scrut], goal: &Value) -> Result<Written> {
+    Ok(Written {
+        goal: cx.quote_folded(goal)?.shift(&cx.g(), exprs.len(), 0)?,
+        copied: Vec::new(),
+        found: vec![false; exprs.len()],
+        outcome: Outcome::Unfound,
+    })
+}
+
+/// `W-MATCH-UNCONFIRMED`, for a `match` generalised by [`unconfirmed`],
+/// whose (first) scrutinee is at `span` and wasn't found as written.
+pub(super) fn unfound_warning(span: stitchwort_syntax::Span) -> Diagnostic {
+    Diagnostic::warning(
+        "W-MATCH-UNCONFIRMED",
+        "this `match` didn't find its expression in the goal and hypotheses as they are \
+         written, and didn't check for copies of it hidden inside calls",
+    )
+    .with_label(span, "every arm has the goal and hypotheses unchanged")
+    .with_note(
+        "the goal or a hypothesis is too large once its calls are computed, so the usual \
+         search, over what they compute to, couldn't run",
+    )
+    .with_note(
+        "a copy left inside a call shows up as an error in an arm; the proof itself is \
+         checked in full",
+    )
 }
 
 /// `W-MATCH-UNCONFIRMED`, for a `match` generalised by [`unconfirmed`],
@@ -363,9 +530,12 @@ enum Reading {
     /// Back folded, then with the calls on the path to a scrutinee hidden
     /// inside them unfolded ([`crate::unfold_path`]).
     OnPath,
+    /// Back unfolded, but for the calls that can't hold a scrutinee
+    /// ([`hidden_copies`]): for a goal too large to read back unfolded.
+    Computed,
 }
 
-/// The readings to try in turn: [`Reading::OnPath`] only while the partial
+/// The readings [`first`] has to try in turn: [`Reading::OnPath`] only while the partial
 /// unfold is on ([`crate::unfold_path::enabled`]).
 fn readings() -> &'static [Reading] {
     match crate::unfold_path::enabled() {
@@ -386,31 +556,31 @@ fn search<'e>(
 ) -> Result<std::result::Result<Written, Outcome>> {
     let g = cx.g();
     let e = exprs.len();
-    let mut needles = Vec::new();
-    for s in exprs {
-        let value = cx.eval(&s.term)?;
-        let written = cx.quote_folded(&value)?;
-        let Some(key) = key(&written, 0) else {
-            return Ok(Err(Outcome::Nothing));
-        };
-        needles.push(Needle {
-            written,
-            value,
-            ty: s.ty.clone(),
-            key,
-        });
-    }
+    let sought = match reading {
+        Reading::Folded | Reading::OnPath => None,
+        Reading::Computed => match sought(cx, exprs, base)? {
+            None => return Ok(Err(Outcome::Nothing)),
+            sought => sought,
+        },
+    };
+    let read = |cx: &Ctx, value: &Value| match &sought {
+        Some(sought) => sought.read(cx, base, value),
+        None => cx.quote_folded(value),
+    };
+    let Some(needles) = needles(cx, exprs, read)? else {
+        return Ok(Err(Outcome::Nothing));
+    };
     // From the values as bound, not forced: forcing unfolds an outer call.
     let mut goal_written = match today.and_then(|today| today.goal_folded) {
         Some(folded) => folded.clone(),
-        None => case_phase(&g, "as written: read the goal", || cx.quote_folded(goal))?,
+        None => case_phase(&g, "as written: read the goal", || read(cx, goal))?,
     };
     let untouched = |l: usize| today.is_some_and(|t| t.untouched.get(l).copied().unwrap_or(false));
     let mut types_written = (0..base)
         .map(
             |l| match skip.is_some_and(|skip| skip(cx, l)) || untouched(l) {
                 true => Ok(None),
-                false => cx.quote_folded(&cx.types[l]).map(Some),
+                false => read(cx, &cx.types[l]).map(Some),
             },
         )
         .collect::<Result<Vec<_>>>()?;
@@ -457,8 +627,12 @@ fn search<'e>(
         kcx: RefCell::new(None),
     };
     // Unfolded, or, without `today`, `Unfolded::TooLarge` where that is too
-    // large to build.
+    // large to build. One already computed, but for calls that hold no
+    // scrutinee, isn't unfolded: every scrutinee found in it survives.
     let unfold = |finder: &Finder, t: &Term| -> Result<Unfolded> {
+        if reading == Reading::Computed {
+            return Ok(Unfolded::TooLarge);
+        }
         match finder.unfolded(t) {
             Ok(Some(t)) => Ok(Unfolded::Term(t)),
             Ok(None) => Ok(Unfolded::Misshapen),
@@ -627,7 +801,10 @@ fn search<'e>(
             // as it is: a rescue through opened calls would replace an
             // occurrence written differently, and the arms' goals would no
             // longer be the ones the `match` gave before.
-            (false, Reading::OnPath) => return Ok(Err(Outcome::Nothing)),
+            // The computed reading is only for where that test can't run.
+            (false, Reading::OnPath) | (_, Reading::Computed) => {
+                return Ok(Err(Outcome::Nothing));
+            }
         },
     }))
 }
@@ -868,8 +1045,10 @@ fn transport_search<'e>(
         (true, Reading::Folded) => Outcome::Kept,
         (true, Reading::OnPath) => Outcome::Partial,
         (false, Reading::Folded) => Outcome::Rescued,
-        // No rescue through opened calls, as in [`search`].
-        (false, Reading::OnPath) => return Ok(Err(Outcome::Nothing)),
+        // As in [`search`].
+        (false, Reading::OnPath) | (_, Reading::Computed) => {
+            return Ok(Err(Outcome::Nothing));
+        }
     };
     Ok(Ok((generalised, outcome)))
 }

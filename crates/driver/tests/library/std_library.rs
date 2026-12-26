@@ -1100,8 +1100,11 @@ fn no_library_file_declares_a_decision_procedure() {
         // List.Mem x ys`, declared beside `List.Mem` in std/List/Toolkit.sw
         // as `List.decMem` is; `Set.decSubset` (std/Set/Spec.sw),
         // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), and
-        // `Sql.Shape.decWhole` (SW-8113), each deciding a proposition about
-        // its own file's type.
+        // `Sql.Shape.decWhole` (SW-8113) and `Http.RecordPath.decWhole`
+        // (SW-8451), each deciding a proposition about its own file's type. So
+        // do the `Sql.Table` ones and `Sql.decNarrows`, for the facts a table's
+        // declaration is to give (Enforced.sw, AddsLaws.sw, Laws.sw) or a
+        // read finds (FindsOne.sw).
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         // Sorted: they come in the order their files load, which moves
@@ -1126,6 +1129,7 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.Float.decEqFrom",
                 "Std.Float.decLessEq",
                 "Std.Float.decLessThan",
+                "Std.Http.RecordPath.decWhole",
                 "Std.List.decDistinct",
                 "Std.List.decLeHead",
                 "Std.List.decMem",
@@ -1137,7 +1141,25 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.NonEmptyList.decMem",
                 "Std.Set.decEq",
                 "Std.Set.decSubset",
-                "Std.Sql.Shape.decWhole"
+                "Std.Sql.Shape.decWhole",
+                "Std.Sql.Table.decAlikeBefore",
+                "Std.Sql.Table.decAlikeBeforeTwo",
+                "Std.Sql.Table.decAlikeEach",
+                "Std.Sql.Table.decAlikeLast",
+                "Std.Sql.Table.decAlikeNone",
+                "Std.Sql.Table.decAmongAll",
+                "Std.Sql.Table.decAmongKept",
+                "Std.Sql.Table.decFindsOne",
+                "Std.Sql.Table.decKeyAlikeFirst",
+                "Std.Sql.Table.decKeyAlikeLater",
+                "Std.Sql.Table.decNumbers",
+                "Std.Sql.Table.decSame",
+                "Std.Sql.Table.decSameByFact",
+                "Std.Sql.Table.decSameKept",
+                "Std.Sql.Table.decSameRows",
+                "Std.Sql.Table.refersFirst",
+                "Std.Sql.Table.refersSecond",
+                "Std.Sql.decNarrows"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"
@@ -1248,6 +1270,101 @@ fn every_decision_procedure_is_loaded_with_the_propositions_it_decides() {
             "Std.Sql.Shape.decWhole",
             "Sql/Sql.sw",
             "import Std (Sql)\ndef p (again: Nat → Nat): Prop := Sql.Shape.Whole Nat again\n",
+        ),
+        (
+            "Std.Http.RecordPath.decWhole",
+            "Http/RecordPath.sw",
+            "import Std (Http)\ndef p (again: Nat → Nat): Prop := Http.RecordPath.Whole Nat again\n",
+        ),
+        (
+            "Std.Sql.Table.decAlikeBefore",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+        ),
+        (
+            "Std.Sql.Table.decAlikeBeforeTwo",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+        ),
+        (
+            "Std.Sql.Table.decAlikeLast",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
+        ),
+        (
+            "Std.Sql.Table.decAlikeNone",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
+        ),
+        (
+            "Std.Sql.Table.decAlikeEach",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (fields: List (Sql.Field Nat)): Prop := Sql.Table.AllAlike Nat rows fields\n",
+        ),
+        (
+            "Std.Sql.Table.decKeyAlikeFirst",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
+        ),
+        (
+            "Std.Sql.Table.decKeyAlikeLater",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (rows: List Nat) (keys: List (Sql.Unique Nat)): Prop := Sql.Table.KeyAlike Nat rows keys\n",
+        ),
+        (
+            "Std.Sql.Table.decAmongAll",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
+        ),
+        (
+            "Std.Sql.Table.decAmongKept",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (all rows: List Nat): Prop := Sql.Table.Among Nat all rows\n",
+        ),
+        (
+            "Std.Sql.Table.decFindsOne",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (table: Sql.Table Nat Nat) (state: Nat) (rows: List Nat): Prop := Sql.Table.FindsOne Nat Nat table state rows\n",
+        ),
+        (
+            "Std.Sql.Table.decSameByFact",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+        ),
+        (
+            "Std.Sql.Table.decSameKept",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+        ),
+        (
+            "Std.Sql.Table.decSameRows",
+            "Sql/FindsOne.sw",
+            "import Std (Sql)\ndef p (after before: List Nat): Prop := Sql.Table.SameRows Nat after before\n",
+        ),
+        (
+            "Std.Sql.Table.decSame",
+            "Sql/Enforced.sw",
+            "import Std (Sql)\ndef p (x y: Nat): Prop := Sql.Table.Same Nat x y\n",
+        ),
+        (
+            "Std.Sql.Table.refersFirst",
+            "Sql/Enforced.sw",
+            "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
+        ),
+        (
+            "Std.Sql.Table.refersSecond",
+            "Sql/Enforced.sw",
+            "import Std (Sql)\ndef p (r: Sql.Reference Nat Nat) (rs: List (Sql.Reference Nat Nat)): Prop := Sql.Table.Refers Nat Nat r rs\n",
+        ),
+        (
+            "Std.Sql.Table.decNumbers",
+            "Sql/AddsLaws.sw",
+            "import Std (Sql)\ndef p (c: Sql.Column Nat Nat) (read: Nat → Nat → Nat) (put: Nat → List Nat → List Nat → Nat): Prop := Sql.Table.Numbers Nat Nat None c read put put (s => s)\n",
+        ),
+        (
+            "Std.Sql.decNarrows",
+            "Sql/Laws.sw",
+            "import Std (Sql)\ndef p (xs ys: List Nat): Prop := Sql.Narrows Nat xs ys\n",
         ),
     ];
     let mut missing = Vec::new();

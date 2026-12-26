@@ -1,0 +1,39 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ reject/match-not-found-too-large-copy.sw:18:49 ]
+    │
+ 18 │ def listed (n: Nat) (rows: List Nat): Nat := if rows.contains (digest n) then 1 else 0
+    │                                                 ───────────┬───────────  
+    │                                                            ╰───────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[W-MATCH-UNCONFIRMED] Warning: this `match` didn't find its expression in the goal and hypotheses as they are written, and didn't check for copies of it hidden inside calls
+    ╭─[ reject/match-not-found-too-large-copy.sw:24:9 ]
+    │
+ 24 │   match isBig token with
+    │         ─────┬─────  
+    │              ╰─────── every arm has the goal and hypotheses unchanged
+    │ 
+    │ Note 1: the goal or a hypothesis is too large once its calls are computed, so the usual search, over what they compute to, couldn't run
+    │ 
+    │ Note 2: a copy left inside a call shows up as an error in an arm; the proof itself is checked in full
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-not-found-too-large-copy.sw:25:15 ]
+    │
+ 25 │     | True => big
+    │               ─┬─  
+    │                ╰─── expected `listed (kept token) rows < 2`, but this has type `listed token rows < 2`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-not-found-too-large-copy.sw:26:16 ]
+    │
+ 26 │     | False => small
+    │                ──┬──  
+    │                  ╰──── expected `listed (kept token) rows < 2`, but this has type `listed 0 rows < 2`
+────╯

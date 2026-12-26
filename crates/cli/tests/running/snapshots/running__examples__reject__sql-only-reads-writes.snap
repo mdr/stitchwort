@@ -5,17 +5,19 @@ expression: output
 [E-CASES-BUDGET] Error: a part of this proof stayed open, and then `cases` took more than 20,000,000 evaluation steps without closing every case
       ╭─[ reject/sql-only-reads-writes.sw:25:11 ]
       │
-   20 │ ╭─▶       match (Couriers.table.set [Sql.to .name name] .id (Sql.is id)).save with
+   25 │   rule => cases then Sql.Steps.transaction cases
+      │           ───────────────────┬───────────────┬──  
+      │                              ╰──────────────────── this `cases`
+      │                                              │    
+      │                                              ╰──── the open part is in this `cases`
+      │
+      ├─[ std/Sql/Ability.sw:_:_ ]
+      │
+    _ │ ╭─▶   match Fail.toResult (() => Throw.toResult body) with
       ┆ ┆   
-   22 │ ├─▶         | Err _ => Throw.throw "refused")
-      │ │                                               
-      │ ╰─────────────────────────────────────────────── this `match`
-      │ 
-   25 │       rule => cases then Sql.Steps.transaction cases
-      │               ───────────────────┬───────────────┬──  
-      │                                  ╰──────────────────── this `cases`
-      │                                                  │    
-      │                                                  ╰──── the open part is in this `cases`
+    _ │ ├─▶       Fail.fail why
+      │ │                         
+      │ ╰───────────────────────── this `match`
       │
       ├─[ std/Sql/Sql.sw:_:_ ]
       │
@@ -31,9 +33,9 @@ expression: output
       │     
       │     Note 3: it is in the case List.head (way.arrange (List.filter now✝.couriers (Sql.Condition.holds …))) = Some value✝¹, (match Sql.Table.setRefusal Couriers.table [Sql.to (.name) name] with …) = Ok { couriers = couriers✝ }, value✝ = { couriers = couriers✝ } (fallback)
       │     
-      │     Note 4: the goal is stuck inside `rename`, which performs `{Fail, Throw Text, Sql Depot}`: to split on what a call of it did, without going into it, write `match reify (() => rename id name) with` (with the call's own arguments), then `| return result => …` and a clause for each operation of `{Fail, Throw Text, Sql Depot}`, written as a handler's; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
+      │     Note 4: `cases` cut short its last try, which goes past a call that is sealed here by what its home says it is: all such tries in one proof share 40,000,000 evaluation steps, and earlier `cases` here that failed used them up; prove this part as a lemma of its own, which has its own steps
       │     
-      │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Sql.Table.setThat`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Sql.Table.setThat` finds some), rather than by computing into the definition
+      │     Note 5: `(match …)` is the `match` marked "this `match`" above, inside `Sql.transactionWith` and `Sql.Table.setThat`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.transactionWith` finds some), rather than by computing into the definition
       │     
       │     Note 6: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
 ──────╯

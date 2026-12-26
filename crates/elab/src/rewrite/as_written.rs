@@ -52,6 +52,7 @@ use super::{
     key, pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
+use crate::hidden_copies::{Sought, tried};
 use crate::lift::replace_with;
 use crate::matching::same;
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
@@ -278,6 +279,74 @@ pub(super) fn unconfirmed(
     Ok(None)
 }
 
+/// [`unconfirmed`] with the calls on the path to an occurrence unfolded, for
+/// a goal too large to read back unfolded that doesn't show the left side:
+/// `Sql.Closed.around` in a handler that hashes a token it doesn't know is
+/// inside `Sql.transaction` (SW-8468). `true` with the result if the caller
+/// should warn ([`unconfirmed_warning`]): a copy may still be hidden, or a
+/// rule with unknowns might have found another place ([`none_left`]).
+///
+/// Not counted as one of the step's results, as in [`on_path`].
+pub(super) fn too_large_on_path(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    equation: &Equation,
+    goal: &Value,
+    remaining: &mut u64,
+) -> Result<Option<(Replaced, bool)>> {
+    if !crate::unfold_path::enabled() {
+        return Ok(None);
+    }
+    for compare in [Compare::Bounded, Compare::Converting] {
+        let (kept, _) = attempt(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            None,
+            remaining,
+            Mode::TooLarge,
+            Reading::Folded,
+            compare,
+            true,
+        )?;
+        if let Some(replaced) = kept {
+            let motive = replaced.step.as_ref().map(|step| step.motive.clone());
+            let none_left = match motive {
+                Some(motive) => none_left(cx, equation, &motive)?,
+                None => false,
+            };
+            return Ok(Some((replaced, !none_left)));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether nothing in `motive`, however far its calls are unfolded, has the
+/// left side's head ([`crate::hidden_copies`]): then no copy of it is left,
+/// and for a rule with unknowns every place there was is one replaced, so
+/// the usual search couldn't have solved them otherwise. `false` where that
+/// can't be told.
+fn none_left(cx: &mut Ctx, equation: &Equation, motive: &Term) -> Result<bool> {
+    let budget = super::search_budget(cx);
+    let found = tried(cx, budget, |cx| {
+        let level = cx.level();
+        let Some(sought) = Sought::of(cx, std::slice::from_ref(&equation.lhs), level)? else {
+            return Ok(true);
+        };
+        let lhs = sought.read(cx, level, &equation.lhs)?;
+        let Some(head) = key(&lhs, 0) else {
+            return Ok(true);
+        };
+        let motive = sought.read(cx, level, &cx.eval(motive)?)?;
+        Ok((motive.subterms())
+            .any(|(t, under)| matches!(t, Term::Meta(_)) || key(t, under).as_ref() == Some(&head)))
+    })?;
+    Ok(found == Some(false))
+}
+
 /// The rewrite of the goal with the calls on the path to an occurrence
 /// unfolded, for when both that search ([`First::PathRanOut`]) and the usual
 /// one ran out of the budget, so that the `rewrite` would fail. What runs out
@@ -456,6 +525,9 @@ enum Mode {
     Rescue,
     /// The completeness check if it can finish ([`unconfirmed`]).
     Unconfirmed,
+    /// Neither: the goal is known to be too large for the completeness check
+    /// ([`too_large_on_path`]).
+    TooLarge,
 }
 
 /// What an attempt came to, counted under `STITCHWORT_REWRITE_METRICS`.
@@ -517,7 +589,7 @@ fn attempt(
         }
         // A rescue that runs out reading the goal back found nothing: the
         // error stays the `E-REWRITE-NOTHING` it was before the rescue.
-        Err(e) if mode == Mode::Rescue && recoverable(cx, &e) => {
+        Err(e) if matches!(mode, Mode::Rescue | Mode::TooLarge) && recoverable(cx, &e) => {
             snapshot.restore(cx);
             recovered(cx);
             (Outcome::Failed, None)
@@ -758,7 +830,10 @@ fn search_with(
             place,
             equation,
             goal,
-            Shape::Whole(&written),
+            match mode {
+                Mode::TooLarge => Shape::Opened(&written),
+                _ => Shape::Whole(&written),
+            },
             0,
             false,
             reading,
@@ -773,9 +848,14 @@ fn search_with(
         // doesn't cover them. The completeness check after this is bounded
         // by the size of what it reads back. Not for a place on a path
         // ([`on_path`]), where the usual search could read the goal back.
-        Mode::Unconfirmed if !on_path => {
+        Mode::TooLarge | Mode::Unconfirmed if mode == Mode::TooLarge || !on_path => {
             let g = cx.g();
-            let mut cap = super::UNCONFIRMED_BUDGET;
+            // A goal with its calls opened holds the program that was
+            // inside them, so its motive takes more to check.
+            let mut cap = match mode {
+                Mode::TooLarge => super::search_budget(cx),
+                _ => super::UNCONFIRMED_BUDGET,
+            };
             match g
                 .machine
                 .budget
@@ -838,6 +918,7 @@ fn search_with(
             }
         }
         Mode::Rescue => {}
+        Mode::TooLarge => outcome = Outcome::Unconfirmed,
         Mode::Unconfirmed => {
             // The check is cut short by its own budget, so the rest stays
             // for the premises.

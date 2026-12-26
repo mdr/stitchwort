@@ -970,7 +970,38 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 
 To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
 
-`.having (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test. For more than groups and a total of each, fetch the rows and count them in the handler, or write the SQL, if [the list of what a text may say](#sql-text) allows it.
+`.having .total (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test.
+
+A report often wants several totals of each group, and a row of it: how many jobs each owner has brought, how many of them were taken on, and the newest. The totals go into a record, each beside its field, and one statement answers them all. `firstOfEach` gives a row of each group, the first in the orders listed:
+
+<!-- snippet: workshop-mechanics.sw#report -->
+```stitchwort
+type Custom = { jobs: Nat, taken: Nat, last: Option Instant }
+
+--| How many jobs there are, how many of them somebody took on, and when the
+--| last of those was.
+def custom: Sql.Total Job Custom :=
+  Sql.Totals.of (jobs taken last => { jobs, taken, last })
+    |> .with .jobs Sql.count
+    |> .with .taken (Sql.the .taken).counted
+    |> .with .last (Sql.the .taken).greatest
+    |> .total
+
+--| The owners who have brought two jobs or more, the most first.
+def regulars: Sql.Ordered Shop (Sql.Group Text Custom) (Sql.Group Text Custom) :=
+  Jobs.table.all
+    |> .groupBy (Sql.the .owner) custom
+    |> .having .total.jobs (Sql.atLeast 2)
+    |> .ordered (Sql.descending .total.jobs)
+    |> .thenBy Sql.byKey.byCodePoint.ascending
+
+--| Each owner's newest job.
+def newest: Sql.Query Shop Job := Jobs.table.all |> .firstOfEach (Sql.the .owner) [Sql.descending .id]
+```
+
+A group's `total` is then the record, and `.total.jobs` is one of them, to bound or to order by. `(…).counted` counts the rows with a value in the column. A total that is a text is compared by code point: `.havingThat ((Sql.byCodePoint .total.name).lessThan (Some "m"))`.
+
+`newest` is a query like any other: narrow it further, join it, put it in order. Where the orders leave two rows level, the row's columns settle it, so the model and the database answer the same one. For what this can't say, fetch the rows and count them in the handler, or write the SQL, if [the list of what a text may say](#sql-text) allows it.
 
 These queries run on the model like any other. A group exists only if some row is in it, so `cy`, who has paid nothing, is not in the list with a 0:
 
@@ -1267,17 +1298,20 @@ def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiEr
 def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
 
 def respond (request: Request): {Entropy, Sql Shop, Fail, Throw ApiError} Response :=
-  Http.Routes.respond
-    [
-      Route.fixed Get (Path.from "health") (() => Http.ok "up"),
-      Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
-      Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
-      Route.on Get Paths.job (id => signedIn request (shown id))
-    ]
-    request
+  let routes := [
+    Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+    Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
+    Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
+    Route.on Get Paths.job (id => signedIn request (shown id))
+  ]
+  let description := Route.fixed Get (Path.from "openapi.json") (() =>
+    Http.ok
+      (Http.OpenApi.document "Workshop" "1" routes
+        |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs/{id}"]))
+  Http.Routes.respond [..routes, description] request
 ```
 
-The first two are open. The others hand `signedIn` a handler that takes the owner last, so `booked new` and `shown id` are still waiting for one. A handler that takes an owner can't be listed without one: that doesn't compile.
+The last lines describe the service to other tools; more of them [below](#saying-which-routes-need-a-token). Of the four routes the first two are open. The others hand `signedIn` a handler that takes the owner last, so `booked new` and `shown id` are still waiting for one. A handler that takes an owner can't be listed without one: that doesn't compile.
 
 <!-- snippet: signing-in.sw#handlers -->
 ```stitchwort
@@ -1340,6 +1374,50 @@ test "the token from signing up signs in, and only its hash is kept" :=
 
 To withdraw a token, give its row the hash of a new one. For several tokens each, or tokens that run out, make a table of tokens that refers to the owners. The connection isn't encrypted, and a token can be read on the way, so put a proxy that speaks TLS in front of the service.
 
+### Saying which routes need a token
+
+[Chapter 12](12-write-a-service.md#describing-the-service-to-other-tools) makes a description of a service from its routes. The routes here don't know which of them need a token: only their handlers do. So `respond` says it, in the description it answers `GET /openapi.json` with:
+
+<!-- snippet: signing-in.sw#described -->
+```stitchwort
+  let description := Route.fixed Get (Path.from "openapi.json") (() =>
+    Http.ok
+      (Http.OpenApi.document "Workshop" "1" routes
+        |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs/{id}"]))
+  Http.Routes.respond [..routes, description] request
+```
+
+`Http.OpenApi.securedBy` takes a name for the way of signing in, the way itself (`Bearer`, or `ApiKey "x-api-key"` for a key in a header of its own), and the operations that need it. The document then has the scheme, and each of these operations refers to it and lists a 401:
+
+```json
+"securitySchemes": { "token": { "type": "http", "scheme": "bearer" } }
+
+"security": [ { "token": [] } ]
+```
+
+`GET /jobs/{id}` stands for the `HEAD` beside it too. An operation the document hasn't, `POST /jbos`, doesn't compile, and the message says `the document has no operation POST /jbos`.
+
+But nothing compares the list with the handlers: leave `signedIn` out of a route, and the description still says that it needs a token. A test does that. It asks for each operation without a token, and those that answer 401 must be those the description says need one:
+
+<!-- snippet: signing-in.sw#described-test -->
+```stitchwort
+test "without a token, the operations the description says need one answer 401, and no others" :=
+  let described := (served [Http.Test.get "/openapi.json"]).snd.head
+  let description := (described.flatMap (answer => (answer.json Json).toOption)).orFail "no description"
+  let asks := [
+    ("GET /health", Http.Test.get "/health"),
+    ("HEAD /health", Http.Test.request Head "/health" Bytes.empty),
+    ("POST /owners", Http.Test.post "/owners" ({ name = "cy" }: NewOwner)),
+    ("POST /jobs", Http.Test.post "/jobs" ({ bike = "trike" }: NewJob)),
+    ("GET /jobs/{id}", Http.Test.get "/jobs/1"),
+    ("HEAD /jobs/{id}", Http.Test.request Head "/jobs/1" Bytes.empty)
+  ]
+  let refused := asks.filter (ask => (served [ask.snd]).snd.map .status.code == [401])
+  asks.map .fst == Http.OpenApi.operations description ∧ refused.map .fst == Http.OpenApi.secured description
+```
+
+The test compares the operations it asks for with the description's too, so a new route fails it until the route is in `asks`, and then until the description is right about it.
+
 ## SQL text
 
 The pipes cover selects of one table, joins of two, groups and totals. For a join of three tables, say, or a window function, write the SQL:
@@ -1382,7 +1460,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `order by`, with `asc`, `desc`, `nulls first` and `nulls last`, and `limit $n`;
 - `for update`, `for update skip locked`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll` and `having`. What neither can say, fetch the rows and work out.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll`, `having` and `firstOfEach`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 

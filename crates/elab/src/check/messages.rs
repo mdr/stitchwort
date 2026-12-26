@@ -1,4 +1,5 @@
 use super::*;
+use crate::case_path::{CasePath, computed_sides};
 use stitchwort_core::budget::read_words;
 use stitchwort_core::value::{quote_as_written, quote_as_written_or, quote_shown_within_words};
 
@@ -178,6 +179,18 @@ impl<'e> Ctx<'e> {
             Some(shown) => pretty::term_for_message_in(&g, self.e, &names, &shown),
             None => pretty::term_for_message_in(&g, self.e, &names, term),
         }
+    }
+
+    /// What `show` gives, shown in a message that names it only as something
+    /// in the source: the value an error is about, or a function to call. The
+    /// error is then no different once a definition with an error in it is
+    /// right, so showing it doesn't make the declaration wait for that one
+    /// ([`crate::auto::Marks`]), as showing a type or a goal stuck on it does.
+    pub(crate) fn only_named<T>(&self, show: impl FnOnce(&Self) -> T) -> T {
+        let marks = crate::auto::Marks::of(self.e);
+        let shown = show(self);
+        marks.put_back(self.e);
+        shown
     }
 
     /// [`Ctx::show_term`], with `Bool` facts written in full
@@ -639,7 +652,11 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
-        let d = match term.and_then(|t| self.wrapping_note(&self.show_term(t), expected, found)) {
+        let wrapping = term.and_then(|t| {
+            let shown = || self.only_named(|cx| cx.show_term(t));
+            self.wrapping_note(shown, expected, found)
+        });
+        let d = match wrapping {
             Some(note) => d.with_note(note),
             None => d,
         };
@@ -892,7 +909,7 @@ impl<'e> Ctx<'e> {
         let named = |term: &&Term| matches!(term.strip_loc(), Term::Var(_) | Term::Def(_));
         let name = term
             .filter(named)
-            .map(|term| self.show_term(term))
+            .map(|term| self.only_named(|cx| cx.show_term(term)))
             .filter(|shown| {
                 !shown.is_empty()
                     && shown
@@ -1278,10 +1295,11 @@ impl<'e> Ctx<'e> {
     /// Nat Text`. The constructor's one field is of a type that is a
     /// parameter, and that parameter is `found` here; none if two
     /// constructors fit. `shown` is the value, written into the note if it
-    /// is a name or a literal.
+    /// is a name or a literal (a definition with an error in it shows as `?`,
+    /// and isn't).
     pub(crate) fn wrapping_note(
         &self,
-        shown: &str,
+        shown: impl FnOnce() -> String,
         expected: &Value,
         found: &Value,
     ) -> Option<String> {
@@ -1313,9 +1331,10 @@ impl<'e> Ctx<'e> {
             }
         })?;
         let ctor = self.e.ctor_written(d, c);
+        let shown = shown();
         let one_word = shown.chars().count() <= HEADLINE_PART
-            && !shown.contains(|c: char| c.is_whitespace() || "…%_([{-".contains(c));
-        let value = if one_word { shown } else { "(…)" };
+            && !shown.contains(|c: char| c.is_whitespace() || "…?%_([{-".contains(c));
+        let value = if one_word { shown.as_str() } else { "(…)" };
         Some(format!(
             "to make `{}` of it, write `{ctor} {value}`",
             self.show(expected)
@@ -1584,21 +1603,42 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let (shown_a, shown_b) = (cx.show(a), cx.show(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.
+    let mut decision_test = false;
     let (normal_a, normal_b) = if cx.g().machine.glue.get() {
-        (cx.show_unfolded(a), cx.show_unfolded(b))
+        let (read_a, read_b) = (cx.read_unfolded(a), cx.read_unfolded(b));
+        decision_test =
+            (read_a.iter().chain(&read_b)).any(|t| pretty::has_decision_test(&cx.g(), t));
+        (
+            cx.show_computed(read_a.as_ref()),
+            cx.show_computed(read_b.as_ref()),
+        )
     } else {
         (shown_a.clone(), shown_b.clone())
     };
     // A side whose read was cut short ([`Ctx::within_note_work`]) is `…`,
     // which says nothing of what it computes to.
     let says = |shown: &str, normal: &str| shown != normal && normal != "…";
-    let computed = |sa: &str, sb: &str| match (says(sa, &normal_a), says(sb, &normal_b)) {
-        (true, true) => Some(format!(
-            "computing both sides gives `{normal_a}` and `{normal_b}`"
-        )),
-        (true, false) => Some(format!("computing the left side gives `{normal_a}`")),
-        (false, true) => Some(format!("computing the right side gives `{normal_b}`")),
-        (false, false) => None,
+    let computed = |sa: &str, sb: &str| {
+        // Each side computed: its normal form, how the label has it, and it.
+        let (left, right) = ((&*normal_a, sa, a), (&*normal_b, sb, b));
+        let (which, sides) = match (says(sa, &normal_a), says(sb, &normal_b)) {
+            (true, true) => ("both sides", vec![left, right]),
+            (true, false) => ("the left side", vec![left]),
+            (false, true) => ("the right side", vec![right]),
+            (false, false) => return None,
+        };
+        let before = format!("computing {which} gives ");
+        let shown = computed_sides(sides.iter().map(|s| s.0));
+        // Once this error is one of the declaration's, a decision's test in
+        // the note is written as the `a == b` it is.
+        Some(if decision_test {
+            let labelled = computed_sides(sides.iter().map(|s| s.1));
+            let values = sides.iter().map(|s| s.2.clone()).collect();
+            let path = CasePath::computed(cx, values, labelled, shown);
+            path.said(cx.e, &before, "")
+        } else {
+            format!("{before}{shown}")
+        })
     };
     let written = written_sides(cx, a, b);
     let (side_a, side_b) = written.unwrap_or_else(|| (shown_a.clone(), shown_b.clone()));

@@ -20,7 +20,7 @@
 -- and `-- serve PORT HTTP-PORT` is the service itself, listening.
 --
 -- docs/reviews/postgres-conformance/run.sh starts a throwaway server and
--- runs it; with no port it only says how it is run.
+-- runs it; with no port it only says how it is run. (run: network)
 import Std (
   Bool,
   Void,

@@ -58,7 +58,7 @@ use crate::kernel;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, apply, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Term, Value};
-use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteRule};
+use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteEnd, RewriteRule};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::calc::lemma;
@@ -351,14 +351,14 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
         body,
         keyword,
         at,
-        then,
+        end,
         span,
         ..
     } = expr
     else {
         unreachable!("only called on a rewrite with a target");
     };
-    let extra = [Some(*keyword), *at, *then]
+    let extra = [Some(*keyword), *at, end.then()]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>();
@@ -543,7 +543,7 @@ fn note_tuple_part(d: Diagnostic, expr: &Expr) -> Diagnostic {
         target: None,
         body: None,
         repeatedly: None,
-        bracketed: true,
+        end: RewriteEnd::WithoutThen { bracketed: true },
         ..
     } = expr
     else {
@@ -593,6 +593,17 @@ fn report_retried(span: Span) {
 /// warnings are dropped, and the unchecked copy may be why it failed.
 fn rewrite_goal_once(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     as_written_first(cx, expr, |cx| rewrite_goal_noted(cx, expr, expected))
+}
+
+/// A goal `rewrite` that a tactic wrote (`cases` at a sealed call), once: with
+/// none of the second ways of one that a proof wrote, which would each make
+/// the tactic's work after its `then` again.
+pub(crate) fn rewrite_goal_once_only(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    // The goal as written is the proof's, not this one.
+    let written = cx.written_goal.take();
+    let result = rewrite_goal_inner(cx, expr, goal);
+    cx.written_goal = written;
+    result
 }
 
 /// What the `rewrite`s being checked noted of the places their rules took
@@ -870,7 +881,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
         body,
         keyword,
         at,
-        then,
+        end,
         span,
         ..
     } = expr
@@ -889,7 +900,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
     if target.is_some() {
         return Ok(rewrite_at(cx, expr, Some(expected))?.0);
     }
-    let extra = [Some(*keyword), *at, *then]
+    let extra = [Some(*keyword), *at, end.then()]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>();
@@ -1210,7 +1221,7 @@ fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnos
     let Expr::Rewrite {
         rules,
         keyword,
-        then,
+        end: ending,
         target,
         ..
     } = expr
@@ -1221,7 +1232,7 @@ fn guard_refined_warning(expr: &Expr, index: usize, pointless: usize) -> Diagnos
     let (start, end) = if pointless == rules.len() {
         let last = rules.last().expect("a rule").span;
         let bare = target.as_ref().map_or(last.end, |t| t.span().end);
-        (keyword.start, then.map_or(bare, |t| t.end))
+        (keyword.start, ending.then().map_or(bare, |t| t.end))
     } else if let Some(next) = rules.get(index + 1) {
         (rule.start, next.span.start)
     } else {
@@ -2027,8 +2038,14 @@ fn rewrite_once(
         Err(e) if crate::undo::recoverable(cx, &e) => {
             let equation = elaborate_rule(cx, rule, place)?;
             let budget = *remaining;
+            // Looked for inside the goal's calls too, unless the caller goes
+            // by this rule's failure, as for [`as_written::on_path`].
+            let on_path = repeated.is_none()
+                && !cx.failure_skips_rule
+                && !cx.in_rule_proof
+                && !crate::cases::left_to_last_try(cx);
             return unconfirmed(
-                cx, rule, place, &equation, goal, budget, remaining, stats, e,
+                cx, rule, place, &equation, goal, on_path, budget, remaining, stats, e,
             );
         }
         Err(e) => return Err(e),
@@ -2139,7 +2156,7 @@ fn rewrite_once(
                     {
                         before.restore(cx);
                         return unconfirmed(
-                            cx, rule, place, &equation, goal, budget, remaining, stats, e,
+                            cx, rule, place, &equation, goal, false, budget, remaining, stats, e,
                         );
                     }
                     // The same with the calls on the path to it unfolded.
@@ -2286,8 +2303,10 @@ fn rewrite_once(
 /// The rewrite as written ([`as_written::unconfirmed`]), for when the
 /// usual search ran out with `cause` and so fails: its step, with
 /// `W-REWRITE-UNCONFIRMED` if a check couldn't be made, or `cause` if
-/// nothing is found as written or a hidden copy is. `budget` is what the
-/// search had before the usual search spent it.
+/// nothing is found as written or a hidden copy is. With `on_path`, for a
+/// goal too large to read back, the calls on the way to the left side are
+/// opened if it isn't shown ([`as_written::too_large_on_path`]). `budget` is
+/// what the search had before the usual search spent it.
 #[allow(clippy::too_many_arguments)]
 fn unconfirmed(
     cx: &mut Ctx,
@@ -2295,6 +2314,7 @@ fn unconfirmed(
     place: Place,
     equation: &Equation,
     goal: &Value,
+    on_path: bool,
     budget: u64,
     remaining: &mut u64,
     stats: &mut Stats,
@@ -2306,18 +2326,22 @@ fn unconfirmed(
     let noted = cx.g().machine.budget.take_too_large();
     let ran_out_in = cx.g().machine.budget.take_ran_out_in();
     let mut spare = budget;
-    let (replaced, warn) =
-        match as_written::unconfirmed(cx, rule, place, equation, goal, &mut spare) {
-            Ok(Some(found)) => found,
-            Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => {
-                return Err(e);
-            }
-            Ok(None) | Err(_) => {
-                cx.g().machine.budget.set_too_large(noted);
-                cx.g().machine.budget.set_ran_out_in(ran_out_in);
-                return Err(cause);
-            }
-        };
+    let mut found = as_written::unconfirmed(cx, rule, place, equation, goal, &mut spare);
+    if on_path && matches!(found, Ok(None)) {
+        spare = budget;
+        found = as_written::too_large_on_path(cx, rule, place, equation, goal, &mut spare);
+    }
+    let (replaced, warn) = match found {
+        Ok(Some(found)) => found,
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => {
+            return Err(e);
+        }
+        Ok(None) | Err(_) => {
+            cx.g().machine.budget.set_too_large(noted);
+            cx.g().machine.budget.set_ran_out_in(ran_out_in);
+            return Err(cause);
+        }
+    };
     *remaining = spare;
     crate::undo::recovered(cx);
     if warn {
@@ -2419,6 +2443,9 @@ fn replaced_by_match(cx: &Ctx, lhs: &Value, place: Place, error: Diagnostic) -> 
 #[derive(Clone, Copy)]
 enum Shape<'a> {
     Whole(&'a Term),
+    /// The whole of a goal too large to read back unfolded, with the calls
+    /// on the path to the left side opened ([`as_written::too_large_on_path`]).
+    Opened(&'a Term),
     Right {
         ty: &'a Term,
         left: &'a Term,
@@ -2718,7 +2745,7 @@ fn data_blocking_note(
     let lhs = reading.quote(cx, &equation.lhs)?;
     let changes = |a: &Term| crate::matching::occurs(&lhs, a);
     let targets: Vec<&Term> = match shape {
-        Shape::Whole(term) => vec![term],
+        Shape::Whole(term) | Shape::Opened(term) => vec![term],
         Shape::Right { ty, left, right } => vec![ty, left, right],
     };
     let found = crate::matching::ill_typed_argument(cx, targets, &changes, false)?;
@@ -2766,7 +2793,7 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Res
     }
     let carry = crate::carry::Carry::new(cx)?;
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     let with_calls = crate::carry::Carry::with_calls(cx)?;
@@ -2781,7 +2808,7 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Res
 fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
     let carry = crate::carry::Carry::new(cx)?;
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()))
@@ -2791,7 +2818,7 @@ fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
 /// ([`crate::carry::elim_helper`]).
 fn holds_if(cx: &Ctx, shape: Shape) -> bool {
     let searched = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     crate::carry::elim_helper(&cx.g())
@@ -2814,7 +2841,7 @@ fn if_step_barred(cx: &Ctx) -> bool {
 /// Whether the terms `shape` keeps in the motive hold an unknown.
 fn has_unknowns(shape: Shape) -> bool {
     let terms = match shape {
-        Shape::Whole(term) => vec![term],
+        Shape::Whole(term) | Shape::Opened(term) => vec![term],
         Shape::Right { ty, left, right } => vec![ty, left, right],
     };
     terms
@@ -2895,7 +2922,7 @@ fn replace_occurrences_carrying(
     // The goal with the occurrences replaced by `x`, under `x _ =>`.
     let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
     let searched_term = match shape {
-        Shape::Whole(term) => term,
+        Shape::Whole(term) | Shape::Opened(term) => term,
         Shape::Right { right, .. } => right,
     };
     let searched = replace_with(&g, searched_term, level, &moved, &|t, under| {
@@ -2934,7 +2961,7 @@ fn replace_occurrences_carrying(
         });
     }
     let body = match shape {
-        Shape::Whole(_) => searched,
+        Shape::Whole(_) | Shape::Opened(_) => searched,
         Shape::Right { ty, left, .. } => {
             let keep = |t: &Term| replace_with(&g, t, level, &moved, &|_, _| None);
             Term::Eq(
@@ -3019,7 +3046,9 @@ fn replace_occurrences_carrying(
     // `Nat.divFuel` step per `Succ` of the `+ 12345`, took 24 s).
     // Only when the new goal reads back the same either way: one that
     // computes further now would change what the body (and a later rule)
-    // is elaborated against, and so the hashes.
+    // is elaborated against, and so the hashes. A goal too large to read
+    // back takes the solutions without asking: no `rewrite` of it checked
+    // before it could be opened, so there is none to change.
     // The type of a hypothesis rewritten with an `if`'s branch kept holds the
     // proof the branch is given, made from the rule's own: `byComputing`
     // isn't one of `lhs = rhs`.
@@ -3031,8 +3060,9 @@ fn replace_occurrences_carrying(
     let mut next = goal_with(equation.rhs.clone())?;
     if open && found.conversions > 0 {
         let refreshed = goal_with(crate::interfaces::refresh(cx, &equation.rhs)?)?;
-        if same(&cx.quote_folded(&refreshed)?, &cx.quote_folded(&next)?)
-            && same(&cx.quote_unfolded(&refreshed)?, &cx.quote_unfolded(&next)?)
+        if matches!(shape, Shape::Opened(_))
+            || same(&cx.quote_folded(&refreshed)?, &cx.quote_folded(&next)?)
+                && same(&cx.quote_unfolded(&refreshed)?, &cx.quote_unfolded(&next)?)
         {
             next = refreshed;
         }

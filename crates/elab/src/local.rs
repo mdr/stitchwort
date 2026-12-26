@@ -493,7 +493,7 @@ fn local_type(
     })();
     cx.reset(mark);
     cx.span = saved;
-    result
+    result.map_err(|d| cx.e.explain_shadowing(&auto.shadowing, d))
 }
 
 /// The admitted local definition `id` applied to its captures, and its
@@ -611,11 +611,14 @@ impl Elaborator {
     /// them as final definitions. What was admitted, and what wasn't.
     pub(crate) fn preadmit(&mut self, owner: &str) -> Result<Preadmission> {
         // Auto arguments found so far fill in what they can; one that can't
-        // be proved is the failure being reported, or unrelated.
-        if let Err(d) = self.solve_obligations()
-            && crate::undo::fatal(&d)
-        {
-            return Err(d);
+        // be proved is the failure being reported, or unrelated. Its error
+        // isn't shown, so what it would wait for isn't noted.
+        let marks = crate::auto::Marks::of(self);
+        if let Err(d) = self.solve_obligations() {
+            if crate::undo::fatal(&d) {
+                return Err(d);
+            }
+            marks.put_back(self);
         }
         // So do the ability rows left open, as the end of the body would
         // set them: a lambda passed to a function generic in its row

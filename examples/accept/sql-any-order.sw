@@ -93,5 +93,4 @@ theorem sameTwiceAlike ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (keyed: Jobs.ta
       rewrite same then
         match found: (jobById id).first.means way shop with
           | None => (keyed, byComputing)
-          | Some job =>
-            rewrite Jobs.table.firstByKey .id id way.asked way shop keyed byComputing, found then (keyed, byComputing)
+          | Some job => rewrite Jobs.table.firstByKey (jobById id) way.asked way keyed, found then (keyed, byComputing)

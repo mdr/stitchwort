@@ -808,7 +808,8 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema)
         recordKept = record.rows == [[Some "true"]],
         reaching = reaching.rows,
         nullTaken,
-        declared
+        -- The database has cut a long name.
+        declared = declared.map ((table, check) => (table, Sql.cutName check))
       }
       if seen.unmade schema then (Ok { stops = [Sql.Verify.unmade], notes = (seen.against schema).notes }, last)
       else Sql.Verify.record (seen.against schema) (seen.unmet schema) schema accepted seen.recordKept last

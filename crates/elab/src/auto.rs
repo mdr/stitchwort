@@ -318,7 +318,7 @@ pub(crate) struct Marks {
 
 impl Marks {
     /// The marks now.
-    fn of(e: &Elaborator) -> Marks {
+    pub(crate) fn of(e: &Elaborator) -> Marks {
         Marks {
             failed_mentioned: e.decl.failed_mentioned.get(),
             stuck_on_goal: e.decl.stuck_on_goal.borrow().clone(),
@@ -817,9 +817,12 @@ impl Elaborator {
         if !self.settle(&cx, values, tried)? {
             return Ok(false);
         }
+        let marks = Marks::of(self);
         let failure = ob.prove_in(&mut cx, true)?;
         if failure.is_some() {
+            // The queue asks again, and reports it.
             crate::undo::recovered(&cx);
+            marks.put_back(self);
         }
         Ok(failure.is_none())
     }

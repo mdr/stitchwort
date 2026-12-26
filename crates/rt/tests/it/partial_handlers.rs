@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_rt::alloc_trace;
+use stitchwort_rt::direct::handlers::with_handlers;
 use stitchwort_rt::{Limits, Policy, RouteCounts, lower_main, run_main_counting};
 
 const STACK: usize = 256 * 1024 * 1024;
@@ -53,6 +54,11 @@ struct Run {
 /// Runs `main` of `source` on the machine, with the allocation trace if
 /// `trace`.
 fn run(source: &str, trace: bool) -> Run {
+    run_with(source, trace, true)
+}
+
+/// [`run`], with handler removal on or off.
+fn run_with(source: &str, trace: bool, removal: bool) -> Run {
     let source = source.to_string();
     with_stack(STACK, move || {
         let mut session = Session::for_stack(STACK);
@@ -61,12 +67,14 @@ fn run(source: &str, trace: bool) -> Run {
             .load("test.sw", &source)
             .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
         let main = session.main().expect("`main` has the right type");
-        let program = lower_main(
-            &session.elab.ev(),
-            session.elab.options.limits,
-            main.term(),
-            main.row,
-        )
+        let program = with_handlers(removal, || {
+            lower_main(
+                &session.elab.ev(),
+                session.elab.options.limits,
+                main.term(),
+                main.row,
+            )
+        })
         .expect("lowers");
         let mut output = Vec::new();
         if trace {
@@ -92,15 +100,18 @@ fn run(source: &str, trace: bool) -> Run {
     })
 }
 
+/// Runs `body` with handler removal off: it compiles these handlers away, and
+/// the frames counted here are those of a handler it declines.
+fn run_handled(body: &str) -> Run {
+    run_with(&program(body), false, false)
+}
+
 /// A million handled operations, a thousand at a time between ticks, in
 /// constant frames: each operation captures the few frames between it and
 /// the handler, and the state handler resumes once, so nothing is copied.
 #[test]
 fn a_million_handled_operations() {
-    let run = run(
-        &program("IO.print (Nat.toText (runCounter 0 (() => rounds 1000)).fst)"),
-        false,
-    );
+    let run = run_handled("IO.print (Nat.toText (runCounter 0 (() => rounds 1000)).fst)");
     assert_eq!(run.output, "1000000\n");
     // `bump`'s million `incr`s and the one `get`.
     assert_eq!(run.counts.captured, 1_000_001);
@@ -113,10 +124,7 @@ fn a_million_handled_operations() {
 /// handler.
 #[test]
 fn a_million_ticks_under_a_state_handler() {
-    let run = run(
-        &program("IO.print (Nat.toText (runCounter 0 (() => countUp 1000000)).fst)"),
-        false,
-    );
+    let run = run_handled("IO.print (Nat.toText (runCounter 0 (() => countUp 1000000)).fst)");
     assert_eq!(run.output, "1000000\n");
     assert_eq!(run.counts.captured, 1_000_001);
     assert_eq!(run.counts.copies, 0);

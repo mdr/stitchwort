@@ -171,8 +171,12 @@ fn examples_print_the_same_both_ways() {
         if !(source.contains("def main()") || source.contains("def main ()")) {
             return None;
         }
-        // These end in an unhandled `Fail` on purpose; see below.
-        if source.contains("(run: fails)") || source.contains("(run: random)") {
+        // The first two end in an unhandled `Fail` on purpose; see below. The
+        // last uses the network, which Node has no code for.
+        if ["(run: fails)", "(run: random)", "(run: network)"]
+            .iter()
+            .any(|mark| source.contains(mark))
+        {
             return None;
         }
         // A `main` returning an `ExitStatus` ends with a status of its own

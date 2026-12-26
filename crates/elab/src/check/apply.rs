@@ -2008,10 +2008,13 @@ pub(super) fn sibling_note(
         return e;
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let marks = crate::auto::Marks::of(cx.e);
     let found = infer(cx, arg)
         .and_then(|(term, ty)| insert(cx, term, ty))
         .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
     snapshot.restore(cx);
+    // An error met here isn't shown.
+    marks.put_back(cx.e);
     let Ok(found_ty @ Value::Data(found, _)) = found else {
         return e;
     };
@@ -2050,7 +2053,10 @@ pub(super) fn sibling_note(
     }
     // Named as the types beside them are, by what is imported here.
     let siblings: Vec<String> = (siblings.iter())
-        .filter_map(|other| Some(format!("`{}`", cx.show(&cx.eval(&Term::Def(*other)).ok()?))))
+        .filter_map(|other| {
+            let function = cx.eval(&Term::Def(*other)).ok()?;
+            Some(format!("`{}`", cx.only_named(|cx| cx.show(&function))))
+        })
         .collect();
     if siblings.is_empty() {
         return e;

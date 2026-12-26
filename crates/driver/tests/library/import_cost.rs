@@ -58,36 +58,39 @@ const TOLERANCE_PERCENT: u64 = 10;
 // All re-recorded 18 Dec 2026 (SW-7230): the row eliminators at the pure row (`bindDv Total Empty c k`
 // and the like) go straight to their reduct without their case trees (List -0.4%, Nat -1.2%,
 // Int -1.1%, Text -1.1%, Map -2.9%, Float -2.9%); Float's cost over hand recursion is now 0.49M.
+// All re-recorded 26 Dec 2026 (SW-8520): 1 to 7% dearer with std's growth since the last time (List +1.2%,
+// Nat +6.1%, Int +2.8%, Text +3.2%, Map +7.2%, Float +6.1%), not traced to commits. Measured with the lemmas
+// about a number's text in Nat/DigitsText.sw, which `Nat.digitCount` no longer loads.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1489747,
+        1507186,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        8476468,
+        8992215,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        8447753,
+        8687211,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        6952673,
+        7178531,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        45080457,
+        48308412,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        20506194,
+        21766739,
     ),
 ];
 

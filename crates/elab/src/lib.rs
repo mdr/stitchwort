@@ -82,6 +82,7 @@ mod equations;
 mod families;
 mod field_value;
 mod goals;
+mod hidden_copies;
 mod if_line;
 mod induct_match;
 mod interfaces;
@@ -178,6 +179,7 @@ mod saturate;
 #[cfg(test)]
 mod scan_tests;
 mod scope;
+mod seals;
 pub mod search;
 mod set_operators;
 mod shared;
@@ -5771,11 +5773,6 @@ impl Elaborator {
             let scope::Resolved::Found { span: defined, .. } = self.resolve(&used.text) else {
                 continue;
             };
-            let note = format!(
-                "to make `{0}` a type variable instead, bind it explicitly: start the type with \
-                 `[{0}: Type] ->`",
-                used.text
-            );
             self.unit.warnings.push(
                 Diagnostic::warning(
                     "W-MODULE-NAME",
@@ -5787,11 +5784,18 @@ impl Elaborator {
                 )
                 .with_label(used.span, format!("this is the module's `{}`", used.text))
                 .with_label(defined, format!("`{}` is defined here", used.text))
-                .with_note(note.clone()),
+                .with_note(autobind::shadowing_cure(&used.text)),
             );
-            notes.push(note);
+            notes.push(autobind::shadowing_note(&used.text));
         }
-        let with_notes = |d: Diagnostic| notes.iter().fold(d, |d, n| d.with_note(n.clone()));
+        let with_notes = |e: &Self, d: Diagnostic| {
+            let at = d.labels.first().map(|l| l.span);
+            let d = e.explain_shadowing(&auto.shadowing, d);
+            // The name the error is at has its note already.
+            (auto.shadowing.iter())
+                .filter(|n| Some(n.span) != at)
+                .fold(d, |d, n| d.with_note(autobind::shadowing_note(&n.text)))
+        };
         *self.decl.owner.borrow_mut() = vec![key.to_string()];
         self.attempt.local_keys.borrow_mut().clear();
         // A row variable used only as a row's tail, `{e}` or `{A | e}`, gets
@@ -5838,14 +5842,17 @@ impl Elaborator {
             Ok(term)
         })();
         self.decl.owner.borrow_mut().clear();
-        let ty = ty.map_err(with_notes)?;
+        let ty = ty.map_err(|d| with_notes(self, d))?;
         // A `match` in the signature is admitted before it (§2.2): it can't
         // refer to the definition, which isn't declared yet.
-        self.lift_signature(key, &ty).map_err(with_notes)?;
+        self.lift_signature(key, &ty)
+            .map_err(|d| with_notes(self, d))?;
         // (The unfinished term is dropped here, not kept alive while the
         // kernel checks the finished one.)
         let unfinished = ty;
-        let ty = self.finish(&unfinished, 0).map_err(with_notes)?;
+        let ty = self
+            .finish(&unfinished, 0)
+            .map_err(|d| with_notes(self, d))?;
         *self.decl.header_literals.borrow_mut() = numbers::header_literals(self);
         Ok((ty, notes))
     }

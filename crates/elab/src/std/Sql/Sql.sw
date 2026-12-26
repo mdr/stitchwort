@@ -537,6 +537,39 @@ def Sql.Statement.of (pieces: List Sql.Piece): Sql.Statement :=
 --| quoting and be read as SQL. A quoted name keeps its capitals.
 def Sql.name (name: Text): Text := "\"" ++ name.replace "\"" "\"\"" ++ "\""
 
+--| Whether PostgreSQL keeps the whole of a name. It cuts one that is
+--| longer than 63 bytes of UTF-8, with a notice and no error, and two names
+--| alike in their first 63 bytes are then one.
+def Sql.keepsName (name: Text): Bool := name.utf8Length ≤ 63
+
+--| The characters from the start of a text that fit in so many bytes of
+--| UTF-8.
+def Sql.fitting: (bytes: Nat) → (chars: List Char) → List Char
+  | _, [] => []
+  | bytes, [char, ..rest] =>
+    let size := (Char.utf8 char).length
+    if size ≤ bytes then [char, ..Sql.fitting (bytes - size) rest] else []
+
+--| A name as PostgreSQL keeps it: its first 63 bytes, or fewer so that no
+--| character is cut in two.
+def Sql.cutName (name: Text): Text := if Sql.keepsName name then name else Text.fromList (Sql.fitting 63 name.toList)
+
+--| Two different names that PostgreSQL would take for one, if there are any:
+--| at least one of them is cut ([`Sql.cutName`]).
+def Sql.cutAlike (names: List Text): Option (Text, Text) :=
+  names.filter (name => !(Sql.keepsName name))
+    |> .findMap (long =>
+      let kept := Sql.cutName long
+      names.find (other => other != long && Sql.cutName other == kept) |> .map (other => (long, other)))
+
+--| What an answer's column for the field `name` is called where the
+--| statement gives it a name: the field's, or for one that PostgreSQL would
+--| cut ([`Sql.keepsName`]) its start and three dots. No field is called so,
+--| so an `order by` a field never means the answer's column instead. Two
+--| columns of one answer may be called alike: they are read in order.
+def Sql.answerName (name: Text): Text :=
+  if Sql.keepsName name then name else Text.fromList (Sql.fitting 60 name.toList) ++ "..."
+
 --| Pieces joined by a separator.
 def Sql.Piece.join (parts: List (List Sql.Piece)) (separator: Text): List Sql.Piece := match parts with
   | [] => []
@@ -717,12 +750,17 @@ def Sql.Shape.with [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) 
   shape.withColumn (Sql.column of)
 
 --| A condition on a row. Its truth has three values, as SQL's has: `None`
---| is "unknown", which a comparison with a null gives.
+--| is "unknown", which a comparison with a null gives. `said` is its SQL,
+--| given how the statement it goes into writes a field's column, as
+--| [`Sql.Expr`]'s is.
 @[audit.byWord]
 type Sql.Condition (row: Type) = {
-  pieces: List Sql.Piece,
+  said: (naming: Text → Text) → List Sql.Piece,
   truth: row → Option Bool
 }
+
+--| The condition's SQL in a statement on one table.
+def Sql.Condition.pieces (condition: Sql.Condition row): List Sql.Piece := condition.said Sql.name
 
 --| Whether a row passes: only when the condition is true. A row for which
 --| it is unknown is dropped, as one for which it is false is.
@@ -748,7 +786,7 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --| `truth` says what the SQL of `pieces` does is your word: nothing
 --| compares them. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
---| take one of their total, `.having (Sql.atLeast 5)`, and
+--| take one of their total, `.having .total (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
 @[audit.byWord]
 type Sql.Test (a: Type) = {
@@ -759,7 +797,7 @@ type Sql.Test (a: Type) = {
 --| The test put on a field: the condition that the field's column passes
 --| it. Every condition on a column is made here.
 def Sql.Test.on (check: Sql.Test a) (of: FieldOf row a): Sql.Condition row :=
-  { pieces = check.pieces (Sql.name (Sql.column of).name), truth = check.truth ∘ of.get }
+  { said = naming => check.pieces (naming (Sql.column of).name), truth = check.truth ∘ of.get }
 
 --| What is sent in place of a comparison with a value no column can
 --| hold (a text with U+0000, a number outside `bigint`, a year after
@@ -847,8 +885,10 @@ def Sql.Test.not (check: Sql.Test a): Sql.Test a := {
 
 --| The opposite condition. Unknown stays unknown, so a row with a null
 --| can pass neither a condition nor its opposite.
-def Sql.Condition.not (condition: Sql.Condition row): Sql.Condition row :=
-  { pieces = [Raw "not (", ..condition.pieces] ++ [Raw ")"], truth = r => (condition.truth r).map (known => !known) }
+def Sql.Condition.not (condition: Sql.Condition row): Sql.Condition row := {
+  said = naming => [Raw "not (", ..condition.said naming] ++ [Raw ")"],
+  truth = r => (condition.truth r).map (known => !known)
+}
 
 --| Three-valued "and": false if either is false, else unknown if either
 --| is unknown.
@@ -868,13 +908,13 @@ def Sql.or3: (left: Option Bool) → (right: Option Bool) → Option Bool
 
 --| Both conditions.
 def Sql.Condition.and (left right: Sql.Condition row): Sql.Condition row := {
-  pieces = [Raw "(", ..left.pieces] ++ [Raw ") and (", ..right.pieces] ++ [Raw ")"],
+  said = naming => [Raw "(", ..left.said naming] ++ [Raw ") and (", ..right.said naming] ++ [Raw ")"],
   truth = r => Sql.and3 (left.truth r) (right.truth r)
 }
 
 --| Either condition.
 def Sql.Condition.or (left right: Sql.Condition row): Sql.Condition row := {
-  pieces = [Raw "(", ..left.pieces] ++ [Raw ") or (", ..right.pieces] ++ [Raw ")"],
+  said = naming => [Raw "(", ..left.said naming] ++ [Raw ") or (", ..right.said naming] ++ [Raw ")"],
   truth = r => Sql.or3 (left.truth r) (right.truth r)
 }
 
@@ -1253,9 +1293,16 @@ def Sql.Table.columns (table: Sql.Table db row): List (Sql.Field row) := table.s
 --| fault in words. A condition, an order or a change of the field
 --| (`.where (.bike) …`) names the column as the field, so a statement would
 --| ask for a column the table hasn't, or for another one. A column written
---| by hand doesn't say which field it is for, so it is a fault too. The
---| faults are among [`Sql.Table.faults`].
-def Sql.Table.misnamed (table: Sql.Table db row): List Text := table.columns.filterMap (field =>
+--| by hand doesn't say which field it is for, so it is a fault too, and so
+--| are two columns that PostgreSQL would take for one ([`Sql.cutAlike`]).
+--| The faults are among [`Sql.Table.faults`].
+def Sql.Table.misnamed (table: Sql.Table db row): List Text :=
+  table.miscalled
+    ++ (Sql.cutAlike (table.columns.map .name)).toList.map ((one, other) =>
+      "the columns ${table.name}.${one} and ${table.name}.${other} are one to PostgreSQL, which cuts a name at 63 bytes: give one of them a shorter name")
+
+--| The faults of [`Sql.Table.misnamed`] that one column has by itself.
+def Sql.Table.miscalled (table: Sql.Table db row): List Text := table.columns.filterMap (field =>
   match field.path with
     | None =>
       Some
@@ -1325,19 +1372,32 @@ theorem Sql.Table.settleIs ∀ (table: Sql.Table db row) (state after: db) (new:
 --| [`Sql.Query.Allows`]. `tests` is what each condition asks of a row, in
 --| the order of `conditions`; `rows` doesn't read it, and the laws about a
 --| query that found nothing do ([`Sql.Query.noneFound`]).
+--|
+--| `source` is what its rows are chosen from where that isn't the whole
+--| table: a query of its own under the table's name
+--| ([`Sql.Query.firstOfEach`]), whose rows the `conditions` narrow further.
 @[audit.byWord]
 type Sql.Query (db: Type) (row: Type) = {
   table: Text,
-  columns: List Text,
+  fields: List (Sql.Field row),
+  source: Option (List Sql.Piece) := None,
   conditions: List (List Sql.Piece),
   tests: db → List (row → Bool) := (state => []),
   rows: db → List row,
   read: List Sql.Cell → Result row Sql.Unread
 }
 
+--| The names of the columns a query answers, in order.
+def Sql.Query.columns (query: Sql.Query db row): List Text := query.fields.map .name
+
+--| What a query's rows are chosen from, as it follows `from`.
+def Sql.Query.chosenFrom (query: Sql.Query db row): List Sql.Piece := match query.source with
+  | None => [Raw (Sql.name query.table)]
+  | Some pieces => pieces
+
 --| Every row of the table.
 def Sql.Table.all (table: Sql.Table db row): Sql.Query db row :=
-  { table = table.name, columns = table.columns.map .name, conditions = [], rows = table.rows, read = table.read }
+  { table = table.name, fields = table.columns, conditions = [], rows = table.rows, read = table.read }
 
 --| The rows the condition is true of.
 def Sql.Query.whereThat (query: Sql.Query db row) (condition: Sql.Condition row): Sql.Query db row := { query |
@@ -1381,7 +1441,7 @@ def Sql.Query.answer (query: Sql.Query db row) (heading: List (Text, Nat)) (rows
 
 --| The pieces of `select … from … where …`.
 def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
-  let head := [Raw "select ${(query.columns.map Sql.name).joinWith ", "} from ${Sql.name query.table}"]
+  let head := [Raw "select ${(query.columns.map Sql.name).joinWith ", "} from ", ..query.chosenFrom]
   match query.conditions with
     | [] => head
     | [only] => head ++ [Raw " where ", ..only]
@@ -1533,16 +1593,15 @@ def Sql.Field.allSame (fields: List (Sql.Field row)) (new r: row): Option Bool :
 --| key's columns equals `new`'s value. Unknown when a value is null, so a
 --| null clashes with nothing.
 def Sql.Unique.shares (unique: Sql.Unique row) (new: row): Sql.Condition row := {
-  pieces = Sql.Piece.join
-    (unique.fields.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
-    " and ",
+  said = naming =>
+    Sql.Piece.join (unique.fields.map (field => [Raw (naming field.name ++ " = "), Hole (field.write new)])) " and ",
   truth = Sql.Field.allSame unique.fields new
 }
 
 --| Whether a row shares one of the keys with `new`: the "or" of each
 --| key's [`Sql.Unique.shares`].
 def Sql.Unique.anyShares: (uniques: List (Sql.Unique row)) → (new: row) → Sql.Condition row
-  | [], _ => { pieces = [Raw "false"], truth = r => Some False }
+  | [], _ => { said = _ => [Raw "false"], truth = r => Some False }
   | [only], new => only.shares new
   | [first, second, ..rest], new => (first.shares new).or (Sql.Unique.anyShares [second, ..rest] new)
 
@@ -1557,8 +1616,10 @@ def Sql.Table.clashing (table: Sql.Table db row) (new: row): Sql.Query db row :=
 
 --| The opposite of "true": passes the rows the condition is false or
 --| unknown of. It is the rows a `where` leaves out.
-def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
-  { pieces = [Raw "(", ..condition.pieces] ++ [Raw ") is not true"], truth = r => Some (!(condition.holds r)) }
+def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row := {
+  said = naming => [Raw "(", ..condition.said naming] ++ [Raw ") is not true"],
+  truth = r => Some (!(condition.holds r))
+}
 
 --| The first column whose value in the row a database can't hold, as the
 --| refusal: a text with the character U+0000, a number outside `bigint`,
@@ -1702,7 +1763,8 @@ def Sql.Table.sharing (table: Sql.Table db row) (new: row) (made: Option Text): 
         Raw "${Sql.name field.name} = (select currval(pg_get_serial_sequence(",
         Hole (Words (Sql.name table.name)),
         Raw ", ",
-        Hole (Words field.name),
+        -- Of the two arguments PostgreSQL cuts a long one only where it is the table's name.
+        Hole (Words (Sql.cutName field.name)),
         Raw ")::regclass))"
       ]
     else [Raw "${Sql.name field.name} = ", Hole (field.write new)]

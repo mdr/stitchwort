@@ -69,4 +69,4 @@ SqlTableWhole.branchingInFull 4011f35f66930d8694bc3a701cdce21ea39ce0b6c41034b7e6
 SqlTableWhole.test "the columns are the row's" 0cb2c75cb34baee8a2dafb55f0db0f288358b443211d366ef07f965cdc9c83fe
 SqlTableWhole.renamed d0aa6546a89749da6d56431ebe4f2ddee86980e37b1e9b324ff2f8c79c55924c
 SqlTableWhole.renamed.%proof1 4d9af6f5228701084bb4ff6bdae09cb3d81aecc72dd125da857f1687ea28e0e8
-SqlTableWhole.test "a column called otherwise than its field is a fault, which a table without one has none of" cd63bbce7e95cb5e6500e6c6b9b893d3f369a7f942bc5dc7fafb25df9c8653e7
+SqlTableWhole.test "a column called otherwise than its field is a fault, which a table without one has none of" c2f0c4539119c4aa8f7614eb6f9dbfe13d71207dfb3d7087b81f83509f47911e

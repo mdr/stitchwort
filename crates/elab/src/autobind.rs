@@ -98,6 +98,45 @@ impl crate::queue::ErrorFrame for AutoFrame {
     }
 }
 
+/// How to have a type variable `name` where a declaration has that name.
+pub(crate) fn shadowing_cure(name: &str) -> String {
+    format!(
+        "give one of them another name, or write `[{name}: Type]` before the parameters to make \
+         it a type variable"
+    )
+}
+
+/// What an error in a signature says of `name`, which would have been bound
+/// automatically if it weren't declared.
+pub(crate) fn shadowing_note(name: &str) -> String {
+    format!(
+        "`{name}` here is the declaration of that name, not a type variable: {}",
+        shadowing_cure(name)
+    )
+}
+
+impl Elaborator {
+    /// `d`, an error in a signature with the names `shadowing`
+    /// ([`AutoBound::shadowing`]): if it is at one of them, it points to the
+    /// declaration too, and says first what the name means.
+    pub(crate) fn explain_shadowing(&self, shadowing: &[Name], mut d: Diagnostic) -> Diagnostic {
+        let Some(at) = d.labels.first().map(|l| l.span) else {
+            return d;
+        };
+        let Some(name) = shadowing.iter().find(|n| n.span == at) else {
+            return d;
+        };
+        let Resolved::Found { span: defined, .. } = self.resolve(&name.text) else {
+            return d;
+        };
+        if d.labels.iter().all(|l| l.span != defined) {
+            d = d.with_label(defined, format!("`{}` is defined here", name.text));
+        }
+        d.notes.insert(0, shadowing_note(&name.text));
+        d
+    }
+}
+
 pub fn auto_bound(e: &Elaborator, ty: &Expr) -> Result<AutoBound> {
     auto_bound_in(e, ty, Vec::new())
 }

@@ -26,8 +26,8 @@ use stitchwort_syntax::{SourceMap, Span};
 // handlers lane D (2404ada2) a handler folds with `foldCompD` and forwards with
 // `callD`/`translateD`, one more layer of definitions per operation: in a
 // release build it needs between 80 and 96 MiB (it needed 56 to 64 before), so
-// 128 MiB. Debug builds use much more stack per frame.
-const STACK: usize = if cfg!(debug_assertions) { 512 } else { 128 } * 1024 * 1024;
+// 256 MiB. Debug builds use much more stack per frame.
+const STACK: usize = if cfg!(debug_assertions) { 512 } else { 256 } * 1024 * 1024;
 
 /// The normal form of `value`, as printed by the reference.
 fn normal(g: &stitchwort_core::Ev, level: usize, value: &Value) -> String {
@@ -157,7 +157,8 @@ fn place<'a>(g: &stitchwort_core::Ev, example: &'a str, ids: &[DefId]) -> &'a st
 /// How deeply the reference evaluator may nest on the sweep's thread: what
 /// [`STACK`] holds with room to spare. The release limit is above the deepest
 /// comparison that must run (io.sw's 5,000 prints reach 30,029, in 80 to
-/// 96 MiB of the 128); the debug one is a guess at a quarter of it, as debug
+/// 96 MiB; decreasing-lex-triple.sw nests with bigger frames, and overflowed
+/// 128 MiB on arm64 before the limit); the debug one is a guess at a quarter of it, as debug
 /// frames are several times bigger, and skips io.sw's test. Measured with
 /// `STITCHWORT_DIFFERENTIAL_DEPTH` (which overrides it) and
 /// `reference::take_max_depth`; a comparison past it is skipped like one past

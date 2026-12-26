@@ -101,7 +101,7 @@ Each proof follows its handler. It takes what each step was answered, with `matc
 
 After the first read, or after an add, `way` needs a word more: see [Two reads, and a write between them](#two-reads-and-a-write-between-them).
 
-`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
+`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof that goes on with `let … else` or `match`; `cases` needs neither. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
 
 **For a longer handler use `match`**, and name what it learned: `match saved: … with | Ok after => … | Err _ => before`. With much to look through, `auto` can take seconds where a name takes none. And if a read is given the wrong `way`, only `match` lets you see which one it wants ([Two reads](#two-reads-and-a-write-between-them)).
 
@@ -125,7 +125,33 @@ theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: New
     | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
 ```
 
-The hash is an argument too, and has to be: with `Crypto.sha256Hex token` written in the handler, the proof would work SHA-256 out and stop with `E-RESOURCE`. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+The hash is an argument too, so the theorem holds whatever the hash is. It could as well be written in the handler, `Crypto.sha256Hex token`: a proof leaves the hash of a token it doesn't know as it is written. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+
+**A handler that asks who is calling** has one `match` for each thing `signedIn` looks at, and then its own. This is chapter 14's `booked`:
+
+<!-- snippet: signing-in.sw#booked-keeps -->
+```stitchwort
+--| Booking a job keeps the rule, whoever asks: a request with no token, or
+--| with one that finds nobody, changes nothing.
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: NewJob) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (booked new))) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match bearer: request.bearer with
+      | None => before
+      | Some token =>
+        match found: (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner =>
+            match ran: (bookJob new.bike owner.id).onModel way shop with
+              | Err _ => before
+              | Ok (id, after) =>
+                bookHomed shop after new owner id before
+                  (ownerFound shop way token owner found)
+                  (Sql.Add.onModelSaved _ way shop after id ran)
+```
+
+`found` is what makes the new job's owner one the shop has, which `ownerFound` says.
 
 ## The service
 
@@ -216,7 +242,7 @@ To use such a fact, take its part and ask:
 | a line's order is there | `Lines.table.pointsAt Shop.orderOf .order .id sound.linked there` |
 | a booking keeps the table's rule | `Bookings.table.rowKeeps "ends_after_start" sound.checked there` |
 
-[sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. A row read twice by its key is the same row, if nothing was written to its table in between. Below `match found:` of the first read, `rewrite Sql.Table.readAgain keyed found then …` puts what it found in place of the second ([sql-read-again.sw](../../examples/accept/sql-read-again.sw), which also has the fact given to `cases`).
+[sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. A row read twice by its key is the same row, if nothing was written to its table in between. Below `match found:` of the first read, `rewrite Sql.Table.readAgain keyed found then …` puts what it found in place of the second ([sql-read-again.sw](../../examples/accept/sql-read-again.sw), which also has the fact given to `cases`). It is written the same for a read by a `.withUnique` column, or by all the columns of a `.withUniqueAll` ([sql-read-again-unique.sw](../../examples/accept/sql-read-again-unique.sw)).
 
 A rule that is a record can have just one of the parts as a field, `keyed: Jobs.table.Keyed shop`, as `Tallied` has [below](#two-reads-and-a-write-between-them). After a write, `Sql.Table.addKeyed done` or `Sql.Table.setKeyed done` proves it. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
 
@@ -645,7 +671,7 @@ def finishedBy (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
       | Err _ => Http.refuse Status.conflict "not_signed" "the job could not be signed")
 ```
 
-The rule is that every finished job says who did it. First comes a theorem about the write, as always. In the handler's proof, open the transaction, and then name with `let` each thing the handler decides: what its reads found and what its write gave.
+The rule is that every finished job says who did it. First comes a theorem about the write, as always. In the handler's proof, name with `let` each thing the handler decides: what its reads found and what its write gave. The two lines that open the transaction aren't needed here: `cases` does that itself.
 
 <!-- snippet: workshop-leaving.sw#outcomes -->
 ```stitchwort
@@ -665,12 +691,10 @@ theorem signedKeeps ∀ (shop after: Shop) (job mechanic: Nat) (before: shop.Sig
 --| The handler ends in four ways, and in each the rule is kept.
 theorem finishedByKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: shop.Signed):
     Sql.keeps Shop.Signed shop way (Sql.outcome (() => finishedBy job mechanic)) :=
-  let (closed, same) := Sql.Closed.aroundIs
-  rewrite same then
-    let known := (Jobs.table.all |> .whereIs .id job).any.value shop
-    let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
-    let saving := (signed job mechanic).apply shop
-    cases known, there, saving then byFacts [signedKeeps]
+  let known := (Jobs.table.all |> .whereIs .id job).any.value shop
+  let there := (Mechanics.table.all |> .whereIs .id mechanic).any.value shop
+  let saving := (signed job mechanic).apply shop
+  cases known, there, saving then byFacts [signedKeeps]
 ```
 
 `cases known, there, saving` makes one case for each way the handler can end. In each, what the case says is a fact that `byFacts` can use, so `signedKeeps` applies where the write was saved.

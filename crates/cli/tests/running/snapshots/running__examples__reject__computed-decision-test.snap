@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/computed-decision-test.sw:9:61 ]
+   │
+ 9 │ theorem sameLists ∀ (xs ys: List Nat): (xs == ys) = True := byComputing
+   │                                                             ─────┬─────  
+   │                                                                  ╰─────── `xs == ys` and `True` aren't equal
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           xs = []
+   │           ys = [0]
+   │         `xs == ys` is false at those values:
+   │           left:  False
+   │           right: True
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/computed-decision-test.sw:11:108 ]
+    │
+ 11 │ theorem sameLibraries ∀ (a b: Library): (a.loans == b.loans && a.best == b.best) = (b.loans == a.loans) := byComputing
+    │                                                                                                            ─────┬─────  
+    │                                                                                                                 ╰─────── `a.loans == b.loans && a.best == b.best` and `b.loans == a.loans` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = { loans = [], best = None }
+    │           b = { loans = [], best = Some (0, "") }
+    │         `(a.loans == b.loans && a.best == b.best) = (b.loans == a.loans)` is false at those values:
+    │           left:  False
+    │           right: True
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/computed-decision-test.sw:13:91 ]
+    │
+ 13 │ theorem sameFirst ∀ (m: Nat) (xs: List Nat): ([Succ m, ..xs] == [Succ m, ..xs]) = True := byComputing
+    │                                                                                           ─────┬─────  
+    │                                                                                                ╰─────── `(x => x == [Succ m, ..xs]) [Succ m, ..xs]` and `True` aren't equal
+    │ 
+    │ Note 1: computing the left side gives `m.equal m && xs == xs`
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

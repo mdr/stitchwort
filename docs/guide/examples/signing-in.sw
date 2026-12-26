@@ -2,9 +2,10 @@
 -- it books bicycles in and sees their own jobs and nobody else's. Chapter 15:
 -- the rule kept by a handler that makes a token. Only the tables these need
 -- are here.
-import Std (Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
+import Std (Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
-import Std.Http.Method (Get, Post)
+import Std.Http.Method (Get, Head, Post)
+import Std.Http.OpenApi.Scheme (Bearer)
 import Std.Sql.Way (Kept)
 
 -- begin records
@@ -82,14 +83,19 @@ def shown (id: Nat) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
 def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
 
 def respond (request: Request): {Entropy, Sql Shop, Fail, Throw ApiError} Response :=
-  Http.Routes.respond
-    [
-      Route.fixed Get (Path.from "health") (() => Http.ok "up"),
-      Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
-      Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
-      Route.on Get Paths.job (id => signedIn request (shown id))
-    ]
-    request
+  let routes := [
+    Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+    Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
+    Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
+    Route.on Get Paths.job (id => signedIn request (shown id))
+  ]
+  -- begin described
+  let description := Route.fixed Get (Path.from "openapi.json") (() =>
+    Http.ok
+      (Http.OpenApi.document "Workshop" "1" routes
+        |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs/{id}"]))
+  Http.Routes.respond [..routes, description] request
+-- end described
 -- end routes
 
 -- begin tests
@@ -125,6 +131,22 @@ test "the token from signing up signs in, and only its hash is kept" :=
     ∧ !(after.owners.map .tokenHash).contains token
 -- end tests
 
+-- begin described-test
+test "without a token, the operations the description says need one answer 401, and no others" :=
+  let described := (served [Http.Test.get "/openapi.json"]).snd.head
+  let description := (described.flatMap (answer => (answer.json Json).toOption)).orFail "no description"
+  let asks := [
+    ("GET /health", Http.Test.get "/health"),
+    ("HEAD /health", Http.Test.request Head "/health" Bytes.empty),
+    ("POST /owners", Http.Test.post "/owners" ({ name = "cy" }: NewOwner)),
+    ("POST /jobs", Http.Test.post "/jobs" ({ bike = "trike" }: NewJob)),
+    ("GET /jobs/{id}", Http.Test.get "/jobs/1"),
+    ("HEAD /jobs/{id}", Http.Test.request Head "/jobs/1" Bytes.empty)
+  ]
+  let refused := asks.filter (ask => (served [ask.snd]).snd.map .status.code == [401])
+  asks.map .fst == Http.OpenApi.operations description ∧ refused.map .fst == Http.OpenApi.secured description
+-- end described-test
+
 --| Every job is for an owner there is.
 def Shop.Homed (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => ∃ (owner ∈ shop.owners) => owner.id = job.owner
 
@@ -142,3 +164,42 @@ theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: New
     | Err _ => before
     | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
 -- end sign-up-keeps
+
+--| The write `booked` makes, named for the proof.
+def bookJob (bike: Text) (owner: Nat): Sql.Add Shop := Jobs.table.add (id => { id, bike, owner })
+
+theorem bookHomed ∀ (shop after: Shop) (new: NewJob) (owner: Owner) (id: Nat) (before: shop.Homed)
+    (there: owner ∈ shop.owners) (done: (bookJob new.bike owner.id).Allows shop (Ok (id, after))):
+    after.Homed :=
+  rewrite (bookJob new.bike owner.id).savedIs shop id after done then
+    (job member =>
+      match member with
+        | Inl isNew => Witness owner (there, rewrite <- isNew)
+        | Inr old => before job old)
+
+--| The owner a token finds is one the shop has.
+theorem ownerFound ∀ (shop: Shop) (way: Sql.Way) (token: Text) (owner: Owner)
+    (found: (ownerBy token).first.means way shop = Some owner):
+    owner ∈ shop.owners :=
+  (Owners.table.all.firstWhereIs .tokenHash (Crypto.sha256Hex token) way shop owner found).left
+
+-- begin booked-keeps
+--| Booking a job keeps the rule, whoever asks: a request with no token, or
+--| with one that finds nobody, changes nothing.
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: NewJob) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (booked new))) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match bearer: request.bearer with
+      | None => before
+      | Some token =>
+        match found: (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner =>
+            match ran: (bookJob new.bike owner.id).onModel way shop with
+              | Err _ => before
+              | Ok (id, after) =>
+                bookHomed shop after new owner id before
+                  (ownerFound shop way token owner found)
+                  (Sql.Add.onModelSaved _ way shop after id ran)
+-- end booked-keeps

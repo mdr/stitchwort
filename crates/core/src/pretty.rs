@@ -199,6 +199,7 @@ pub fn term_bounded_in(
             Prec::Arrow,
             None,
             false,
+            false,
         )
     })
 }
@@ -853,6 +854,42 @@ pub fn term_for_message_in(g: &Ev, scope: &dyn NameScope, names: &[Name], term_:
     })
 }
 
+/// [`term_for_message_in`], for what a term computes to, its calls unfolded:
+/// the proofs in a decision are left out.
+pub fn computed_for_message_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    term_: &Term,
+) -> String {
+    with_operation(g, || {
+        term_within_as(
+            g,
+            Some(scope),
+            false,
+            names,
+            term_,
+            MESSAGE_LIMIT,
+            Prec::Arrow,
+            Some(&[]),
+            false,
+            true,
+        )
+    })
+}
+
+/// Whether the test of a decision that is still a call is in `term`: it may
+/// be written `a == b` once that is worked out ([`NameScope::reported`]).
+pub fn has_decision_test(g: &Ev, term: &Term) -> bool {
+    let Some(decidable) = g.env.registry().data(Builtin::Decidable) else {
+        return false;
+    };
+    term.subterms().any(|(t, _)| {
+        matches!(t, Term::Proj(d, 0, decision) if *d == decidable
+            && matches!(explicit_spine(decision).0, Term::Def(_)))
+    })
+}
+
 /// [`term_for_message_in`], with `Bool` facts written in full form
 /// ([`value_for_message_full_bool_in`]).
 pub fn term_for_message_full_bool_in(
@@ -872,6 +909,7 @@ pub fn term_for_message_full_bool_in(
             Prec::Arrow,
             Some(&[]),
             true,
+            false,
         )
     })
 }
@@ -1070,6 +1108,7 @@ fn value_within_as(
         prec,
         goal,
         full_bool_equations,
+        false,
     )
 }
 
@@ -1085,12 +1124,15 @@ fn term_within(
     prec: Prec,
     goal: Option<&[bool]>,
 ) -> String {
-    term_within_as(g, scope, false, names, term_, limit, prec, goal, false)
+    term_within_as(
+        g, scope, false, names, term_, limit, prec, goal, false, false,
+    )
 }
 
 /// [`term_within`]; with `plain_fallback`, a name the scope can't write
 /// shorter is written as without a scope (`Effect.Effects`), not from the
-/// root (`Std.Effect.Effects`).
+/// root (`Std.Effect.Effects`); with `computed`, a decision's proofs are left
+/// out ([`Printer::computed`]).
 #[allow(clippy::too_many_arguments)]
 fn term_within_as(
     g: &Ev,
@@ -1102,10 +1144,12 @@ fn term_within_as(
     prec: Prec,
     goal: Option<&[bool]>,
     full_bool_equations: bool,
+    computed: bool,
 ) -> String {
     note_failed_mention(g, names.len(), term_);
     let printer = || {
         let printer = Printer::new(g, scope);
+        printer.computed.set(computed);
         printer.plain_fallback.set(plain_fallback);
         printer.full_bool_equations.set(full_bool_equations);
         printer.equations.set(goal.is_some());
@@ -1405,6 +1449,11 @@ struct Printer<'g> {
     /// Write a `Bool` fact `e = True` in full rather than as the proposition
     /// `e`, so both sides of a mismatch show the same form (SW-7179).
     full_bool_equations: Cell<bool>,
+    /// Write a decision's record with its test alone, `{ holds = t, sound =
+    /// …, complete = … }`: in what a term computes to, where the proofs are
+    /// the insides of a definition the reader called
+    /// ([`computed_for_message_in`]).
+    computed: Cell<bool>,
     /// What decides an equation by `==`, where there is no `scope` to say
     /// ([`term_deciding`]).
     decider: RefCell<Option<&'g dyn NameScope>>,
@@ -1456,6 +1505,7 @@ impl<'g> Printer<'g> {
             scope,
             plain_fallback: Cell::new(false),
             full_bool_equations: Cell::new(false),
+            computed: Cell::new(false),
             decider: RefCell::new(None),
             shown: RefCell::new(None),
             predicates: RefCell::new(Vec::new()),
@@ -2343,11 +2393,19 @@ impl<'g> Printer<'g> {
         if let Some(update) = self.record_update(names, d, args) {
             return (update, Prec::Atom);
         }
+        let proofs_left_out =
+            self.computed.get() && self.g.env.registry().data(Builtin::Decidable) == Some(d);
         let fields: Vec<String> = self.g.data(d).ctors[0]
             .fields
             .iter()
             .zip(args)
-            .map(|((f, _), a)| format!("{f} = {}", self.print_part(names, a, Prec::Arrow)))
+            .enumerate()
+            .map(|(i, ((f, _), a))| {
+                if i > 0 && proofs_left_out {
+                    return format!("{f} = …");
+                }
+                format!("{f} = {}", self.print_part(names, a, Prec::Arrow))
+            })
             .collect();
         if fields.is_empty() {
             return ("{}".into(), Prec::Atom);

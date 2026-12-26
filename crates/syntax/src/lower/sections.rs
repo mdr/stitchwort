@@ -263,16 +263,16 @@ pub(super) fn section_dot(element: Element<'_>) -> Option<Leaf<'_>> {
 }
 
 /// `arg` applied to the method section `expr`: inside its lambda. Out of
-/// line, so that [`Lower::section_apply`]'s frame holds only the argument.
+/// line, so that [`Lower::section_apply`]'s frame holds no expression.
 #[inline(never)]
-fn section_attach(expr: &mut Expr, arg: Expr) {
+fn section_attach(expr: &mut Expr, arg: Box<Expr>) {
     if let Expr::Lam(_, body, span) = expr {
         *span = span.to(arg.span());
         let f = std::mem::replace(&mut **body, Expr::Hole(Span::NOWHERE));
-        **body = Expr::App(Box::new(f), Box::new(arg));
+        **body = Expr::App(Box::new(f), arg);
     } else {
         let f = std::mem::replace(expr, Expr::Hole(Span::NOWHERE));
-        *expr = Expr::App(Box::new(f), Box::new(arg));
+        *expr = Expr::App(Box::new(f), arg);
     }
 }
 
@@ -285,10 +285,7 @@ impl<'f> Lower<'f> {
     pub(super) fn method_section(&self, node: Node<'f>) -> Lowering<Expr> {
         let dot = required(section_dot(Element::Node(node)), node.kind(), "its `.`")?;
         if node.kind() == NodeKind::FieldAccess {
-            let body = self.section_body(node, dot)?;
-            let span = dot.span().to(body.span());
-            let param = param(SECTION, dot.span());
-            return Ok(Expr::Lam(vec![param], Box::new(body), span));
+            return self.bare_section(node, dot);
         }
         let mut parts = node.children();
         let head = required(parts.next(), NodeKind::App, "its function")?;
@@ -297,6 +294,16 @@ impl<'f> Lower<'f> {
             self.section_apply(&mut expr, arg)?;
         }
         Ok(*expr)
+    }
+
+    /// A method section without arguments, `.f` or `.f.g()`. Out of line,
+    /// so that [`Self::method_section`]'s frame doesn't hold its parts.
+    #[inline(never)]
+    fn bare_section(&self, node: Node<'f>, dot: Leaf<'f>) -> Lowering<Expr> {
+        let body = self.section_body(node, dot)?;
+        let span = dot.span().to(body.span());
+        let param = param(SECTION, dot.span());
+        Ok(Expr::Lam(vec![param], Box::new(body), span))
     }
 
     /// The section at the head of a call, boxed and in a frame of its own,

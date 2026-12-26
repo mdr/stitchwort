@@ -1081,6 +1081,45 @@ fn check_summarises_errors_and_what_waits_for_them() {
     );
 }
 
+/// A user's own mistake is reported while the definition it uses has an
+/// error, also where the message or its notes name that definition: `bool`,
+/// `option` and `run` are wrong whatever `double`, `seven` and `next` turn
+/// out to be (SW-8524). So is `both`, whose other argument asks for a proof
+/// about `double` that is searched for after the mistake is found. What must
+/// compute one of them waits for it: `five`, `cast`, whose types show it, and
+/// `small`'s call alone, `asks`.
+#[test]
+fn a_user_s_own_mistake_is_reported_beside_what_waits_for_the_error() {
+    let dir = source_project(
+        "own-mistakes",
+        "namespace A\n\nimport Std (auto)\nimport Std.Effect (Comp, NoOp, NoRes)\n\n\
+         def double (n: Nat): Nat := \"oops\"\n\n\
+         def seven: Nat := \"seven\"\n\n\
+         def next (n: Nat): Comp NoOp NoRes Nat := \"next\"\n\n\
+         def bool (n: Nat): Bool := double (double n)\n\n\
+         def option: Option Nat := seven\n\n\
+         def apply (k: Nat → Nat): Nat := k 1\n\n\
+         def run: Nat := apply next\n\n\
+         def small (n: Nat) [auto fits: n ≤ 3] (b: Bool): Nat := n\n\n\
+         def both: Nat := small (double 1) 7\n\n\
+         def asks: Nat := small (double 1) True\n\n\
+         theorem five: double 2 = 5 := byComputing\n\n\
+         theorem cast (h: double 2 = 6): double 2 = 5 := h\n",
+        "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
+    );
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stderr.contains("write `Some (…)`"), "{stderr}");
+    assert!(stderr.contains("7 errors: "), "{stderr}");
+    let waiting: Vec<&str> = (stderr.lines())
+        .skip_while(|l| *l != "3 declarations can't be checked until an error is fixed:")
+        .skip(1)
+        .take(3)
+        .filter_map(|l| l.split_whitespace().next())
+        .collect();
+    assert_eq!(waiting, ["A.asks", "A.cast", "A.five"], "{stderr}");
+}
+
 /// A false statement cast along: `J` on an erased proof takes its base,
 /// which makes `7` a `Bool` here.
 const CAST: &str = r#"theorem natIsBool: Nat = Bool := PROOF

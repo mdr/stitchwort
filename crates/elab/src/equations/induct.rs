@@ -800,22 +800,17 @@ impl HelperWalk<'_> {
             let v = unmark(g, self.d, &v.shift(g, at - vat, 0)?)?;
             let premise = Term::Var(at - 1 - split.premise);
             // `pattern = e`, from the premise `e = pattern`.
-            let back = Term::J(
-                Rc::new(lam2(Term::Eq(
+            let back = Term::transport(
+                lam2(Term::Eq(
                     None,
                     Rc::new(Term::Var(1)),
                     Rc::new(v.shift(g, 2, 0)?),
-                ))),
-                Rc::new(Term::Refl),
-                Rc::new(premise),
+                )),
+                Term::Refl,
+                premise,
                 ProofMark::Unknown,
             );
-            proof = Term::J(
-                Rc::new(lam2(motive)),
-                Rc::new(proof),
-                Rc::new(back),
-                ProofMark::Unknown,
-            );
+            proof = Term::transport(lam2(motive), proof, back, ProofMark::Unknown);
         }
         Ok(proof)
     }

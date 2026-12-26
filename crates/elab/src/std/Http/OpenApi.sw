@@ -17,6 +17,7 @@ import Described.Shape (
   SAny
 )
 import Described.Written (Bounded, Digits, Quoted)
+import Http.OpenApi.Scheme (Bearer, ApiKey)
 
 --| A description of a service for other tools, from its routes: an
 --| OpenAPI 3.1 document (https://spec.openapis.org/oas/v3.1.0.html), which
@@ -56,6 +57,8 @@ import Described.Written (Bounded, Digits, Quoted)
 --| It doesn't say what a handler answers, or which refusals a handler
 --| gives: a handler gives an [`Http.Response`], whose type has forgotten
 --| what was written into it, so those are left out rather than guessed.
+--| Nor does it know which operations need a token: say so with
+--| [`Http.OpenApi.securedBy`].
 --|
 --| Two types with one name and different contents (`Ask` in two
 --| namespaces) get an entry each under `components`: the first met keeps
@@ -652,6 +655,150 @@ def Http.OpenApi.operations (document: Json): List Text := match document.field 
       | _ => [])
   | _ => []
 
+-- Which operations need a key
+
+--| How a caller shows who they are: a Security Scheme Object of OpenAPI's
+--| (3.1.0, §4.8.27).
+--|
+--| - `Bearer`: a token in `authorization: Bearer TOKEN`, which
+--|   [`Http.Request.bearer`] reads.
+--| - `ApiKey header`: a key by itself in the header of this name,
+--|   `ApiKey "x-api-key"`.
+type Http.OpenApi.Scheme = | Bearer | ApiKey (header: Text)
+
+--| The scheme as the document has it under `components`.
+def Http.OpenApi.Scheme.toJson: (scheme: Http.OpenApi.Scheme) → Json
+  | Bearer => JObject [("type", JText "http"), ("scheme", JText "bearer")]
+  | ApiKey header => JObject [("type", JText "apiKey"), ("name", JText header), ("in", JText "header")]
+
+--| An object with `value` under `key`: in the place of the value there, or
+--| after the other entries. What isn't an object becomes one of this entry.
+def Http.OpenApi.withField (json: Json) (key: Text) (value: Json): Json := match json with
+  | JObject fields =>
+    if fields.any (.fst == key) then JObject (fields.map (entry => if entry.fst == key then (key, value) else entry))
+    else JObject (fields ++ [(key, value)])
+  | _ => JObject [(key, value)]
+
+--| The security scheme called `name` in a document.
+def Http.OpenApi.schemeOf (document: Json) (name: Text): Option Json :=
+  (document.field "components").flatMap (.field "securitySchemes") |> .flatMap (.field name)
+
+--| What is wrong with a call of [`Http.OpenApi.securedBy`], each in a
+--| sentence; empty when it can be made. An operation is wrong if the
+--| document hasn't it as [`Http.OpenApi.operations`] writes it, `name` if it
+--| has a character that OpenAPI allows in no such name (3.1.0, Components
+--| Object) or is another scheme's already, and an `ApiKey`'s header if no
+--| header can have that name.
+def Http.OpenApi.securityFaults (document: Json) (name: Text) (scheme: Http.OpenApi.Scheme) (operations: List Text):
+    List Text :=
+  let known := Http.OpenApi.operations document
+  let unknown :=
+    operations.filter (operation => operation ∉ known)
+      |> .map (operation => "the document has no operation ${operation}")
+  let badName := [
+    if name == ""
+      ∨ ¬name.all (char =>
+        char.isAsciiAlphanumeric
+          ∨ char ∈ ['.', '-', '_']) => "a scheme's name is letters, digits, '.', '-' and '_', and '${name}' isn't"
+  ]
+  let taken := [
+    if (Http.OpenApi.schemeOf document name).any (other =>
+      other != scheme.toJson) => "the document has another scheme called ${name}"
+  ]
+  let badHeader := match scheme with
+    | ApiKey header => [if ¬Http.Header.fine header.toAsciiLower "" => "no header is called '${header}'"]
+    | Bearer => []
+  unknown ++ badName ++ taken ++ badHeader
+
+--| One operation, under `method` in lower case, that the scheme `name`
+--| lets a caller do: `name` among the alternatives of its `security`, and
+--| a 401 among its responses, in the order of their statuses, unless it has
+--| one.
+def Http.OpenApi.secureOperation (name method: Text) (operation: Json): Json :=
+  let alternatives := match operation.field "security" with
+    | Some (JList before) => before
+    | _ => []
+  let this := JObject [(name, JList [])]
+  let responses := match operation.field "responses" with
+    | Some (JObject before) => before
+    | _ => []
+  let description := "The request has no key to sign it in, or one that is no good."
+  let refused :=
+    if method == "head" then JObject [("description", JText description)] else Http.OpenApi.refusal description
+  let answered := if responses.any (.fst == "401") then responses else (responses ++ [("401", refused)]).sortOn (.fst)
+  Http.OpenApi.withField
+    (Http.OpenApi.withField operation "security"
+      (JList (if this ∈ alternatives then alternatives else alternatives ++ [this])))
+    "responses"
+    (JObject answered)
+
+--| The document, saying too that a caller needs a key for each of
+--| `operations`, and how it is shown. `name` is the document's own word for
+--| the scheme:
+--|
+--|     Http.OpenApi.document "Workshop" "1" routes
+--|       |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs/{id}"]
+--|
+--| It adds the scheme under `components.securitySchemes`, and to each
+--| operation its `security` and a 401 with the body every refusal has
+--| ([`Http.ApiError`]). `document` is one of [`Http.OpenApi.document`]'s.
+--|
+--| An operation is written as [`Http.OpenApi.operations`] writes it. One the
+--| document hasn't, `POST /jbos`, doesn't compile, and the message says
+--| which ([`Http.OpenApi.securityFaults`]). For a document or a list known
+--| only when the program runs, give the proof that a test of
+--| `securityFaults` makes.
+--|
+--| `GET /jobs/{id}` stands for `HEAD /jobs/{id}` too: the document lists
+--| that beside every `GET`, and it is the same route, unless the service has
+--| a `Head` route of its own there, which is marked all the same.
+--| `HEAD /jobs/{id}` stands for itself alone.
+--|
+--| Call it again for a second scheme. An operation in both lists takes
+--| either key: "Only one of the security requirement objects need to be
+--| satisfied to authorize a request" (3.1.0, Operation Object). That one
+--| needs both keys can't be said here. Another call with the same name and
+--| the same scheme adds its operations to the first's.
+--|
+--| **This is the program's word.** A handler asks for a token, or doesn't,
+--| and its route doesn't know. A test holds the two together, asking each
+--| operation without a token: those that answer 401 are
+--| [`Http.OpenApi.secured`] of the document (the guide's chapter 14, "Signing
+--| in").
+def Http.OpenApi.securedBy (document: Json) (name: Text) (scheme: Http.OpenApi.Scheme) (operations: List Text)
+    [auto fits: Http.OpenApi.securityFaults document name scheme operations = []]:
+    Json :=
+  let secureItem := (address: Text) (item: Json) =>
+    match item with
+      | JObject methods =>
+        JObject
+          (methods.map ((method, operation) =>
+            let listed :=
+              "${method.toAsciiUpper} ${address}" ∈ operations ∨ (method == "head" ∧ "GET ${address}" ∈ operations)
+            (method, if listed then Http.OpenApi.secureOperation name method operation else operation)))
+      | other => other
+  let paths := match document.field "paths" with
+    | Some (JObject paths) => JObject (paths.map ((address, item) => (address, secureItem address item)))
+    | other => other.getOrElse (JObject [])
+  let components := (document.field "components").getOrElse (JObject [])
+  let schemes := (components.field "securitySchemes").getOrElse (JObject [])
+  Http.OpenApi.withField
+    (Http.OpenApi.withField document "paths" paths)
+    "components"
+    (Http.OpenApi.withField components "securitySchemes" (Http.OpenApi.withField schemes name scheme.toJson))
+
+--| Those of a document's operations that say a caller needs a key, as
+--| [`Http.OpenApi.operations`] writes them and in its order.
+def Http.OpenApi.secured (document: Json): List Text := match document.field "paths" with
+  | Some (JObject paths) => paths.flatMap ((address, item) =>
+    match item with
+      | JObject operations => operations.filterMap ((method, operation) =>
+        match operation.field "security" with
+          | Some (JList [_, .._]) => Some "${method.toAsciiUpper} ${address}"
+          | _ => None)
+      | _ => [])
+  | _ => []
+
 --| A union that holds itself, for the tests.
 def Http.Tests.OpenApi.tree: Described.Shape := SUnion "Tree" "kind" [
   { tag = "Leaf", fields = [] },
@@ -918,3 +1065,63 @@ test "OpenApi: no two operations have one id, and an id that was unique is kept"
     ["get", "head"].filterMap (method =>
       (Http.Tests.OpenApi.at document address method).flatMap (.field "operationId")))
     == ["getAb", "headAb", "getAb3", "headAb3", "getAb2", "headAb2", "getAb4", "headAb4"].map JText
+
+--| Two routes at `/jobs`, for the tests of security: anybody may read, and
+--| writing needs a token.
+def Http.Tests.OpenApi.jobs: Http.Routes e := [
+  Http.Route.fixed Http.Method.Get (Http.Path.from "jobs") (() => Http.noContent),
+  Http.Tests.OpenApi.taking "jobs" (SRecord "NewJob" [{ name = "bike", shape = SText }])
+]
+
+test "OpenApi: a document that says which operation needs a token, whole" :=
+  let document :=
+    Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs"]
+  document.toText
+    == "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"Workshop\",\"version\":\"1\"},\"paths\":{\"/jobs\":{\"get\":{\"operationId\":\"getJobs\",\"responses\":{\"500\":{\"description\":\"The service failed: the code internal.\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/ApiError\"}}}}}},\"head\":{\"operationId\":\"headJobs\",\"responses\":{\"500\":{\"description\":\"The service failed: the code internal.\"}}},\"post\":{\"operationId\":\"postJobs\",\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/NewJob\"}}}},\"responses\":{\"400\":{\"description\":\"The body or the query doesn't read: the codes bad_body and bad_query.\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/ApiError\"}}}},\"401\":{\"description\":\"The request has no key to sign it in, or one that is no good.\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/ApiError\"}}}},\"500\":{\"description\":\"The service failed: the code internal.\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/ApiError\"}}}}},\"security\":[{\"token\":[]}]}}},\"components\":{\"schemas\":{\"ApiError\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"details\":{}},\"required\":[\"code\",\"message\"]},\"NewJob\":{\"type\":\"object\",\"properties\":{\"bike\":{\"type\":\"string\"}},\"required\":[\"bike\"]}},\"securitySchemes\":{\"token\":{\"type\":\"http\",\"scheme\":\"bearer\"}}}}"
+
+test "OpenApi: a listed GET stands for the HEAD beside it, a listed HEAD for itself, and nothing else changes" :=
+  let plain := Http.OpenApi.document "Parcels" "1" Http.Tests.parcelRoutes
+  let got := plain |> Http.OpenApi.securedBy "token" Bearer ["GET /parcels/{id}", "POST /quotes"]
+  let headed := plain |> Http.OpenApi.securedBy "token" Bearer ["HEAD /parcels/{id}"]
+  Http.OpenApi.secured got == ["POST /quotes", "GET /parcels/{id}", "HEAD /parcels/{id}"]
+    ∧ Http.OpenApi.secured headed == ["HEAD /parcels/{id}"]
+    ∧ Http.OpenApi.secured plain == []
+    ∧ [got, headed].all (document => Http.OpenApi.operations document == Http.OpenApi.operations plain)
+    ∧ Http.Tests.OpenApi.at got "/parcels/{id}" "delete" == Http.Tests.OpenApi.at plain "/parcels/{id}" "delete"
+    ∧ Http.Tests.OpenApi.statuses (Http.Tests.OpenApi.at got "/quotes" "post") == ["400", "401", "500"]
+    ∧ ((Http.Tests.OpenApi.at got "/parcels/{id}" "head").flatMap (.field "responses")
+      |> .flatMap (.field "401")
+      |> .map (.toText))
+      == Some "{\"description\":\"The request has no key to sign it in, or one that is no good.\"}"
+
+test "OpenApi: an operation in the lists of two schemes takes either, and a scheme named again adds to its list" :=
+  let document :=
+    Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs
+      |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs"]
+      |> Http.OpenApi.securedBy "robot" (ApiKey "x-api-key") ["POST /jobs"]
+      |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs", "GET /jobs"]
+  let security := (method: Text) =>
+    (Http.Tests.OpenApi.at document "/jobs" method).flatMap (.field "security") |> .map (.toText)
+  ["post", "get", "head"].map security
+    == [Some "[{\"token\":[]},{\"robot\":[]}]", Some "[{\"token\":[]}]", Some "[{\"token\":[]}]"]
+    ∧ ((document.field "components").flatMap (.field "securitySchemes")).map (.toText)
+      == Some
+          "{\"token\":{\"type\":\"http\",\"scheme\":\"bearer\"},\"robot\":{\"type\":\"apiKey\",\"name\":\"x-api-key\",\"in\":\"header\"}}"
+
+test "OpenApi: what can't be said of a document is told, each in a sentence" :=
+  let document :=
+    Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs |> Http.OpenApi.securedBy "token" Bearer ["POST /jobs"]
+  Http.OpenApi.securityFaults document "token" Bearer ["POST /jobs", "HEAD /jobs"] == []
+    ∧ Http.OpenApi.securityFaults document "token" (ApiKey "x key") ["POST /jbos", "post /jobs"]
+      == ["the document has no operation POST /jbos", "the document has no operation post /jobs",
+        "the document has another scheme called token", "no header is called 'x key'"]
+    ∧ Http.OpenApi.securityFaults document "my token" Bearer []
+      == ["a scheme's name is letters, digits, '.', '-' and '_', and 'my token' isn't"]
+
+test "OpenApi: a list known only when the program runs is taken with the proof of its test" :=
+  let secure := (document: Json) (operations: List Text) =>
+    if fits: Http.OpenApi.securityFaults document "token" Bearer operations = [] then
+      Some (Http.OpenApi.secured (Http.OpenApi.securedBy document "token" Bearer operations [fits := fits]))
+    else None
+  [["POST /jobs"], ["POST /jbos"]].map (secure (Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs))
+    == [Some ["POST /jobs"], None]
