@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/statement-let-read-as-bool.sw:14:8 ]
+    │
+ 14 │   Both byComputing byComputing
+    │        ─────┬─────  
+    │             ╰─────── `(finish id).id == id` and `True` aren't equal
+    │ 
+    │ Note 1: what follows the `let` in this theorem's statement was read as a `Bool`, as `p ∧ q` is where `p` and `q` can be decided, so each `=` in it is the test `==`, and the statement says that the test gives `True`. To state the equations themselves, say that the statement is a proposition: `(let … := …; …: Prop)`
+    │ 
+    │ Note 2: computing the left side gives `id.equal id`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/statement-let-read-as-bool.sw:23:8 ]
+    │
+ 23 │   Both byComputing byComputing
+    │        ─────┬─────  
+    │             ╰─────── `id == id` and `True` aren't equal
+    │ 
+    │ Note 1: what follows the `let` in this theorem's statement was read as a `Bool`, as `p ∧ q` is where `p` and `q` can be decided, so each `=` in it is the test `==`, and the statement says that the test gives `True`. To state the equations themselves, say that the statement is a proposition: `(let … := …; …: Prop)`
+    │ 
+    │ Note 2: computing the left side gives `id.equal id`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
