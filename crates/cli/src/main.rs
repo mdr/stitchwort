@@ -3536,6 +3536,28 @@ fn report_goals(session: &Session, reported: &[Diagnostic]) {
     }
 }
 
+/// For a `check --only` that found errors: a line for each theorem `asked`
+/// for, since the errors may all be elsewhere (SW-8604). None if each has an
+/// error of its own, which the report shows, or if nothing was checked (a name
+/// that is no theorem, say), which it says too.
+#[inline(never)]
+fn report_only_verdicts(session: &Session, asked: &[String], reported: &[Diagnostic]) {
+    use stitchwort_driver::only_verdicts::Verdict;
+    if asked.is_empty() || reported.iter().all(|d| d.severity != Severity::Error) {
+        return;
+    }
+    let verdicts = session.only_verdicts(asked);
+    if [Verdict::Failed, Verdict::NotChecked]
+        .iter()
+        .any(|only| verdicts.iter().all(|(_, v)| v == only))
+    {
+        return;
+    }
+    for (theorem, verdict) in verdicts {
+        eprintln!("{}", verdict.line(&theorem));
+    }
+}
+
 // ---- Projects ----------------------------------------------------------
 
 struct Project {
@@ -3972,7 +3994,7 @@ fn report_library_warnings(session: &Session, named: &[String]) {
 fn plan_only_in_files(
     paths: &[String],
     only: &[String],
-) -> Option<Vec<stitchwort_elab::project::TheoremPlan>> {
+) -> Option<Vec<stitchwort_driver::only_files::FilePlan>> {
     let std = stitchwort_elab::std_text();
     let std_root = (std.dir.as_ref()).and_then(|dir| std::fs::canonicalize(dir).ok());
     let mut files = Vec::new();
@@ -4067,10 +4089,11 @@ fn check(
             // Each file gets its own session.
             let mut session = new_session(index.is_some());
             let library = session.sources.len();
-            let plan = plans.get_mut(i);
-            let count = plan.map(|plan| {
-                session.elab.options.skip_theorems = std::mem::take(&mut plan.skip);
-                (plan.checked, plan.total)
+            let plan = plans.get_mut(i).map(std::mem::take);
+            let (count, asked) = plan.map_or((None, Vec::new()), |planned| {
+                let stitchwort_driver::only_files::FilePlan { plan, asked } = planned;
+                session.elab.options.skip_theorems = plan.skip;
+                (Some((plan.checked, plan.total)), asked)
             });
             if expand {
                 session.elab.record_expansions();
@@ -4088,6 +4111,7 @@ fn check(
             );
             let goals = goals_open(&reported);
             report_goals(&session, &reported);
+            report_only_verdicts(&session, &asked, &reported);
             if let Some(diagnostic) = stopped_early(&reported) {
                 report_stopped_early_diagnostic(diagnostic);
                 stopped = true;
@@ -4262,6 +4286,7 @@ fn check(
     );
     let goals = goals_open(&reported);
     report_goals(&session, &reported);
+    report_only_verdicts(&session, only, &reported);
     let stopped = if let Some(diagnostic) = stopped_early(&reported) {
         report_stopped_early_diagnostic(diagnostic);
         true
