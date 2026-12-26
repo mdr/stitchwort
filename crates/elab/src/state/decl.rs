@@ -360,6 +360,10 @@ pub(crate) struct Decl {
     /// Which check of the declaration's part this is, and the tactics with
     /// more to try.
     pub(crate) further: crate::further::Checks,
+    /// The last `match` whose arms failed with an expression of it not
+    /// found, and that expression's place among what it matches
+    /// (`matching/one_by_one.rs`).
+    pub(crate) unfound: Cell<Option<(Span, usize)>>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -716,6 +720,7 @@ impl Decl {
             row_seeds,
             row_joins,
             further,
+            unfound,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -822,6 +827,7 @@ impl Decl {
             ("row_seeds", row_seeds.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),
+            ("unfound", unfound.get().is_none()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),

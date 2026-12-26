@@ -772,6 +772,8 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         guard_nodes: _,
         arounds: _,
         read_backs: _,
+        // Set and taken by one `match`, as it fails.
+        unfound: _,
         // For messages, warnings, the editor and what is made once the
         // declaration has checked.
         written_expected: _,
