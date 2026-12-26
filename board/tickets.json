@@ -1,5 +1,5 @@
 {
-  "next": 8657,
+  "next": 8660,
   "tickets": [
     {
       "id": 47,
@@ -88781,7 +88781,7 @@
     {
       "id": 8619,
       "title": "Pilot: a read-back law with a condition for JSON types (dates, seconds, a kept unknown word)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88789,7 +88789,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/json-mapping.md §3.4: one law for a type and a property of its values; IsFaithful is that with the property 'always'. Types with a date would get a law for the first time. About 45 min.",
+      "body": "docs/proposals/json-mapping.md §3.4: one law for a type and a property of its values; IsFaithful is that with the property 'always'. Types with a date would get a law for the first time. About 45 min.\n\nVerdict of the pilot: a law with a condition works (docs/proposals/json-read-back.md, law.sw) and isn't worth adding, since nothing in the repo would use it; proof fields in the type give IsFaithful with nothing left to show. Its find is built, by the orchestrator: Http.Endpoint.callServedOne asks only that the handler's own answer reads back, so an endpoint can answer a time; callServed is unchanged and follows from it; examples/accept/endpoint-answers-a-time.sw. On lane/SW-8619, for batch 76. Model result: Opus, worked, 10 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88910,7 +88910,7 @@
     {
       "id": 8626,
       "title": "An unmarked field type's error offers a Spelling where @[json] alone gives the word; and a route's description shows a type of words as JSON, not its name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88918,7 +88918,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8607, findings 3 and 4.",
+      "body": "From SW-8607, findings 3 and 4.\n\nDone on lane/SW-8644 (09f97e0ca2), for batch 76. The error offers @[json] first and a Spelling second; a route's listing says Currency, not JSON, and OpenAPI has the type's name as title.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88926,7 +88926,7 @@
     {
       "id": 8627,
       "title": "A marked type of plain words as a map's key in JSON",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88934,7 +88934,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8607: it needs a Json.Key today, for example from a Spelling. Outside APIs' maps by a word are read with a Text key meanwhile.",
+      "body": "From SW-8607: it needs a Json.Key today, for example from a Spelling. Outside APIs' maps by a word are read with a Text key meanwhile.\n\nDone on lane/SW-8644 (ff0de7ad45, aabe00d2fa), for batch 76. A marked type of plain words is a map's key, with json.name, json.names and json.other; a type's own Json.Key wins; the map's law needed no new condition.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89026,7 +89026,7 @@
     {
       "id": 8633,
       "title": "stitchwort hash NAMESPACE prints the hashes and then says there is no such declaration",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89161,7 +89161,7 @@
     {
       "id": 8641,
       "title": "dev/examples-mentioning with no argument runs tests for the word TEXT; an unknown name in EXAMPLES refuses the whole run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89209,7 +89209,7 @@
     {
       "id": 8644,
       "title": "Basic sign-in on typed calls: signedIn always sends authorization as Bearer",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89217,7 +89217,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8638's lane.",
+      "body": "From SW-8638's lane.\n\nDone on lane/SW-8644 (20fe8e0b9f), read by the orchestrator; for batch 76. Client.signedInBasic origin user (password := …) (() => …), user and password both Secret (an API key goes as the user), to its own origin only; a colon in the user, a control character or both empty is a BadCall that holds neither. Law: Http.Request.withBasicCarries. Model result: Opus, worked, 40 min (est. 50), with SW-8626 and SW-8627.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89241,7 +89241,7 @@
     {
       "id": 8646,
       "title": "An endpoint whose service reads a typed header, such as an idempotency key",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89337,7 +89337,7 @@
     {
       "id": 8652,
       "title": "Net.connect written in a route's handler does reach the network, though the guide and Http.serve's doc say it doesn't",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89353,7 +89353,7 @@
     {
       "id": 8653,
       "title": "nix build has been broken since 23 Dec: the flake's sources lack crates/rt/src/files.js",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89371,7 +89371,7 @@
     {
       "id": 8654,
       "title": "Dependencies with open advisories: serde_json 1.0.154 (fixed in 1.0.157), url 2.5.8 (2.5.9), rustix 1.1.5 (a soundness warning)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89412,6 +89412,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8651's lane; the second from reading only: run.rs, main_called calls fits_with_files(\"main\").",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8657,
+      "title": "Our own service reads HTTP Basic: Http.Request.bearer is for Bearer only, notSignedIn asks for Bearer, and OpenAPI has only bearer and API-key schemes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8644's lane. By hand today: the authorization header and Base64.decode. Compare secrets with Secret's own comparison.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8658,
+      "title": "Two interfaces from one library file that isn't loaded yet compare as equal in module.rs (Global::Pending), so an instance can be silently dropped",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Met by SW-8627's lane, which compares the last part of the names as well, for its own case only. Find the other places that compare a Pending interface, with a program that shows each fault, or a comment on Global::Pending if there are none.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8659,
+      "title": "rewrite with Instant's text law: E-RESOURCE for some orders of the rules in a record's read-back proof, and in a union when given moment.back itself",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
