@@ -1,5 +1,5 @@
 {
-  "next": 8660,
+  "next": 8662,
   "tickets": [
     {
       "id": 47,
@@ -89289,7 +89289,7 @@
     {
       "id": 8646,
       "title": "An endpoint whose service reads a typed header, such as an idempotency key",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -89297,7 +89297,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Left out of SW-8638: printing a path can't fail, and a header's value can be one that no header can hold. Needs a design.",
+      "body": "Left out of SW-8638: printing a path can't fail, and a header's value can be one that no header can hold. Needs a design.\n\nDesign on lane/SW-8657 (cc1878c3c8): docs/proposals/endpoint-headers.md, a header as a hole of the path. Held for Matt, not on the page, until a service of ours needs it: build it so (rec yes), and text that can't be sent refused by its type (rec) or at the call. Before it: (headers := …) silently replaces a header that the path wrote.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89305,7 +89305,7 @@
     {
       "id": 8647,
       "title": "A field attribute that a hand-written instance ignores says nothing: json.as or json.digits on a field whose type has its own Json.Codec",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89321,7 +89321,7 @@
     {
       "id": 8648,
       "title": "The self-hosted formatter and a named argument in an attribute, @[json.as Json.seconds]",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89392,7 +89392,7 @@
     {
       "id": 8652,
       "title": "Net.connect written in a route's handler does reach the network, though the guide and Http.serve's doc say it doesn't",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89400,7 +89400,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 17 (faults/connect-in-route.sw). First find out which was meant: SW-8649's lane mends the words only.",
+      "body": "docs/reviews/SW-8649-trial-9-http-client.md, item 17 (faults/connect-in-route.sw). First find out which was meant: SW-8649's lane mends the words only.\n\nOn lane/SW-8657 (55544c5f75), for batch 77. The behaviour is right and the words were wrong: a route's handler reaches the network only if main puts Net.real round the server, and audit then lists net.connect (what SW-7989 meant). A test pins it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89458,7 +89458,7 @@
     {
       "id": 8656,
       "title": "E-MAIN-TYPE names a handler only for Files: use the lookup that a call in main has (main_abilities.rs); and the Files note is lost when main is run by its full name",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89474,7 +89474,7 @@
     {
       "id": 8657,
       "title": "Our own service reads HTTP Basic: Http.Request.bearer is for Bearer only, notSignedIn asks for Bearer, and OpenAPI has only bearer and API-key schemes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89482,7 +89482,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8644's lane. By hand today: the authorization header and Base64.decode. Compare secrets with Secret's own comparison.",
+      "body": "From SW-8644's lane. By hand today: the authorization header and Base64.decode. Compare secrets with Secret's own comparison.\n\nDone on lane/SW-8657 (906428304a), read by the orchestrator; for batch 77. request.basic gives Option Http.Login, both parts Secret; login.is compares; Http.notSignedInBasic (realm := …); OpenAPI's Basic; law Http.Request.basicReadsWithBasic: a service reads what the client signed, for every request, user and password that can be sent. Guide chapter 14. Model result: Opus, worked, 13 min (est. 60), with SW-8652 and SW-8646.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89490,7 +89490,7 @@
     {
       "id": 8658,
       "title": "Two interfaces from one library file that isn't loaded yet compare as equal in module.rs (Global::Pending), so an instance can be silently dropped",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89515,6 +89515,38 @@
       ],
       "epic": "proof-automation",
       "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8660,
+      "title": "Secret.same, a comparison that takes the same time whatever is right, and request.bearer giving a Secret as request.basic does",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Secret's doc tells each program to write Crypto.sameBytes a.reveal.utf8 b.reveal.utf8; bearer gives a plain Text, which a log or an error can print. From SW-8657's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8661,
+      "title": "Tenth newcomer trial: one service that calls two outside APIs, keeps its own data in a database and is called itself",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
