@@ -40,8 +40,9 @@
 //! their look: a program is run again with one cause taken out of it and
 //! nothing else changed (every function given as a value written as a
 //! lambda, its rings and chains cut short, its instances' methods without
-//! calls, its applied lambdas written as `let`s, or nothing read out of its
-//! arrays of arrays). If the copies are then
+//! calls, its applied lambdas written as `let`s, nothing read out of its
+//! arrays of arrays, or its lambdas' later parameters hidden by new
+//! values). If the copies are then
 //! charged, that was the cause. What is left over is new, whatever else is
 //! in it: it is shrunk with the known causes already taken out. One program
 //! in two is made without them from the start, so that they hide nothing.
@@ -162,6 +163,9 @@ enum Cause {
     AppliedLambda,
     /// A shared array is put in an array and read out of it again.
     ItemOfArray,
+    /// A lambda changes an array that is a parameter after its first, where
+    /// a variable of another type is in scope after the array it is given.
+    LaterParameter,
     /// More than one of these at once.
     Several,
     /// None of these.
@@ -178,6 +182,7 @@ impl Cause {
             Cause::Method => without.calling_methods = true,
             Cause::AppliedLambda => without.applied_lambdas = true,
             Cause::ItemOfArray => without.items_of_arrays = true,
+            Cause::LaterParameter => without.later_parameters = true,
             Cause::Several | Cause::New => {}
         }
         without
@@ -214,6 +219,12 @@ const KNOWN_GAPS: &[(Cause, &str)] = &[
         Cause::ItemOfArray,
         "def fc0' (a: Array Nat): Nat :=\n  \
          (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size\n",
+    ),
+    (
+        Cause::LaterParameter,
+        "def g1c0' (a: Array Nat) (l: List Nat): Nat :=\n  \
+         (l.foldRight a (x y => y.set x 1)).size + a.size\n\
+         def fc0' (a: Array Nat): Nat := g1c0' a [1, 2]\n",
     ),
 ];
 

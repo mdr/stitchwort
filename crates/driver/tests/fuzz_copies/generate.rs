@@ -106,6 +106,35 @@ impl Ty {
         }
     }
 
+    /// A small new value of the type, if there is one of it to write down.
+    fn small(&self) -> Option<String> {
+        let empty = "Array.replicate 2 0";
+        Some(match self {
+            Nat | Var | Fun(..) => return None,
+            Arr => format!("({empty})"),
+            Nested => format!("[{empty}].toArray"),
+            Ty::Box => format!("{{ arr = {empty}, tag = 0 }}"),
+            Duo => format!("{{ left = {empty}, right = {empty} }}"),
+            Crate => format!("{{ box = {{ arr = {empty}, tag = 0 }}, spare = None }}"),
+            Shape => "Zilch".into(),
+            Chain => "End".into(),
+            Index => format!("ICons ({empty}) INil"),
+            Own => format!("{{ data = {empty}, other = {empty}, count = 0 }}"),
+            Sure => format!("{{ sure = byComputing, arr = {empty} }}"),
+            Opt(_) => "None".into(),
+            List(_) => "[]".into(),
+            Pair(a, b) => {
+                let or_zero = |t: &Ty| match t {
+                    Nat => Some("0".to_string()),
+                    t => t.small(),
+                };
+                format!("({}, {})", or_zero(a)?, or_zero(b)?)
+            }
+            Gen(t) => format!("{{ item = {}, extra = 0 }}", t.small()?),
+            Par(t) => format!("{{ item = {}, more = {empty} }}", t.small()?),
+        })
+    }
+
     /// The type as an argument is written: in brackets unless one word.
     fn atom(&self, own: &str) -> String {
         let text = self.text(own);
@@ -242,6 +271,9 @@ pub struct Without {
     pub applied_lambdas: bool,
     /// No item read out of an array of arrays: each read finds nothing.
     pub items_of_arrays: bool,
+    /// No use of a parameter of a lambda after its first: each such
+    /// parameter is hidden by a new, small value.
+    pub later_parameters: bool,
 }
 
 impl Without {
@@ -251,6 +283,7 @@ impl Without {
         calling_methods: false,
         applied_lambdas: false,
         items_of_arrays: false,
+        later_parameters: false,
     };
 
     /// Without what either is without.
@@ -261,6 +294,7 @@ impl Without {
             calling_methods: self.calling_methods || other.calling_methods,
             applied_lambdas: self.applied_lambdas || other.applied_lambdas,
             items_of_arrays: self.items_of_arrays || other.items_of_arrays,
+            later_parameters: self.later_parameters || other.later_parameters,
         }
     }
 }
@@ -371,18 +405,47 @@ impl Node {
             let _ = write!(out, "((q0: {}) => {applied})", arg.text(own));
             return;
         }
+        // A lambda's later parameters, each hidden by a new value.
+        let hidden = |names: &[String], args: &[Ty], out: &mut String| {
+            for (name, ty) in names.iter().zip(args).skip(1) {
+                if let Some(small) = ty.small() {
+                    let _ = write!(out, "let {name}: {} := {small}; ", ty.text(own));
+                }
+            }
+        };
         if let Some(args) = eta {
             out.push('(');
             for (i, a) in args.iter().enumerate() {
                 let _ = write!(out, "(q{i}: {}) => ", a.text(own));
             }
+            if without.later_parameters {
+                out.push('(');
+                let names: Vec<String> = (0..args.len()).map(|i| format!("q{i}")).collect();
+                hidden(&names, args, out);
+            }
         }
-        self.write_parts(without, own, out);
+        if without.later_parameters
+            && let Fun(args, _) = &self.ty
+            && let [Part::Text(start), Part::Sub(body), Part::Text(end)] = self.parts.as_slice()
+            && let Some(binders) = start.strip_prefix("((").filter(|s| s.ends_with(") => "))
+        {
+            let names: Vec<String> = (binders.split(") => ("))
+                .filter_map(|b| Some(b.split_once(':')?.0.to_string()))
+                .collect();
+            out.push_str(start);
+            out.push('(');
+            hidden(&names, args, out);
+            body.write(without, own, out);
+            out.push(')');
+            out.push_str(end);
+        } else {
+            self.write_parts(without, own, out);
+        }
         if let Some(args) = eta {
             for i in 0..args.len() {
                 let _ = write!(out, " q{i}");
             }
-            out.push(')');
+            out.push_str(if without.later_parameters { "))" } else { ")" });
         }
     }
 
