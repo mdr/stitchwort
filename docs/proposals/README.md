@@ -73,7 +73,7 @@ status line now says the wrong thing; the details are in
 
 | Note | What it's about | Status | Tickets |
 |---|---|---|---|
-| [bound-names-perform.md](bound-names-perform.md) | A function bound by a `match` arm, a `let` or a lambda is judged to perform by its own type, not by a global of the same name; a call that can't be judged is tried as plain code, then run | proposed: implementation choice, no decision needed | SW-8531, SW-8527 |
+| [bound-names-perform.md](bound-names-perform.md) | A function bound by a `match` arm, a `let` or a lambda is judged to perform by its own type, not by a global of the same name; a call that can't be judged is tried as plain code, then run | built | SW-8531, SW-8527 |
 | [elaborator-state.md](elaborator-state.md) | The elaborator's state, split by lifetime | built, steps 0-6c: `crates/elab/src/state/`; D2283-D2287 decided | SW-1137, SW-1144-SW-1176 |
 | [globals-split.md](globals-split.md) | Splitting `Globals` into kernel, facts and machine | built, 8a-8f: `crates/core/src/env.rs`; `Globals` is gone | SW-1174, SW-1186-SW-1191 |
 | [postponement.md](postponement.md) | One postponement queue in the elaborator | in progress: stages 1-3, 4.0-4.3, 5, 6, 7 built (`crates/elab/src/queue.rs`); follow-ups open | SW-817, SW-987, SW-988, SW-1010; open SW-929, SW-1008, SW-1009 |

@@ -1,8 +1,10 @@
 # A bound name is judged by its own type
 
-**Status:** design note, 26 December 2026 (SW-8531; SW-8527 waits for it).
-Nothing is built. Read against `lane/SW-8527` at `ddce21d6b5`; line numbers
-are of that commit, in `crates/elab/src/effects.rs` unless a file is named.
+**Status:** built, 26 December 2026 (SW-8531, SW-8527), with the four
+recommendations of §7. [§8](#8-as-built) says what was built and where it
+differs. Sections 1 to 5 describe the state before: they were read against
+`lane/SW-8527` at `ddce21d6b5`, and line numbers are of that commit, in
+`crates/elab/src/effects.rs` unless a file is named.
 
 How claims are marked:
 
@@ -289,7 +291,20 @@ changes is what an answer depends on:
   `FailuresLaws` and `Totals`. Those in proofs and pure code don't move.
 - **Calls of a computed function in an operand** (rule 2), and method calls on
   a bound receiver, for the same reason. Not counted.
-- **AoC and the roguelike**: not looked at.
+- **AoC**: a text search of 813 files finds 28 places where a bound name that
+  is also an operation's is called, by file and name: `read` (14), `at` (7),
+  `next` (3), `key` (3) and `span` (1). All but one are in files of proofs or
+  tests: 2018 day 3 (`Sweep`); 2020 days 3 to 7, 11, 12, 17, 18 and 20; 2021
+  days 11 and 16; 2024 days 10 and 23; 2026 days 1, 3, 4, 6 and 9. The one is
+  `at` in `Year2026/Day04/Periodicity/Periodicity.sw`.
+- **The roguelike**: none.
+- **`tools/fmt`**: 36 in 197 files (`read`, `close`, `at`, `next` and a few
+  more), nearly all in proofs and tests; `Fmt/Rules.sw` binds `note`.
+- **`examples/accept`**: 38 in 1336 files.
+
+The searches read text, so they may miss some. A name found moves its
+declaration's hash only if the operation's file was loaded, the operation was
+in scope under that name, and the accident changed the term.
 
 ## 7. Questions left
 
@@ -315,3 +330,42 @@ changes is what an answer depends on:
    operation's file is loaded or not; both `turnSound`s with one hash lazy and
    eager; and the rolling check of the library, the examples and AoC before
    SW-8531 is closed.
+
+## 8. As built
+
+The names are in `bound_names.rs`: one list for the walk, which also
+replaces `ALIASES`. Types are read as §3.1 says. The rest differs in three
+ways.
+
+**Plain first is a whole check, not a step at each place.** §3.2 has every
+place that runs a yes try a maybe as plain code first. Instead a call that
+can't be judged is a *no* in the first check of a declaration, which notes
+that it met one, and a *maybe* in the second, which is made only if the first
+fails (`further.rs`, SW-8340). So a program the first check accepts was
+checked as plain code throughout, whichever place asked. If both checks fail,
+the first's errors are shown, which are those of the same program under a
+fresh name. In the second check plain code is still tried first for a maybe,
+at an operation's argument, a line, the left of `&&` and `||`, a `let`'s
+value, a scrutinee, a pipe's step and a lambda's own row.
+
+**A call that was left unrun.** §3.4 missed a case: plain code can be
+*accepted* and mean something else. Where a value of any type will do, a call
+that can't be judged passes as the computation itself, and never runs:
+
+```
+let _ := (ask => ask()) (pick None r.run)
+konst 1 ((ask => ask()) (pick None r.run))
+```
+
+Under the name `ask` these ran before; under a fresh name they were accepted
+and silently did nothing, and so was `let _ := (if c then f else g) ()`, with
+no bound name at all. So a check that passes having left such a call unrun is
+made again with that call a *yes*, and what that gives stands. If it fails,
+the first result does: the row may not allow the ability. This looks at the
+arguments of calls whose parameter's type isn't known yet, and at scrutinees
+that no pattern takes apart and no equation names, and only in code that is
+itself a computation. The parts of a list, a tuple or a record literal aren't
+looked at: `[ask()].length` leaves its call unrun under every name, as before.
+
+**A name used twice.** A name that several globals share, which only the
+types decide between, can't be judged either when it is given arguments.

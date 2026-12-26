@@ -69,6 +69,7 @@ pub(crate) struct Snapshot {
     steps: usize,
     lint_facts: usize,
     step_lines: usize,
+    unrun: usize,
     /// How many builds the attempt had made ([`crate::build::Builds::made`]).
     made: usize,
     deferred: bool,
@@ -87,6 +88,7 @@ impl Snapshot {
             steps: cx.e.pending_steps(),
             lint_facts: cx.e.pending_lint_facts(),
             step_lines: cx.e.decl.step_lines.borrow().len(),
+            unrun: cx.e.decl.further.unrun_noted(),
             made: cx.e.decl.builds.borrow().made.len(),
             deferred: cx.e.decl.preadmitted.borrow().deferred.get(),
             probe_pending: cx.e.probe_pending(),
@@ -128,6 +130,7 @@ impl Snapshot {
         cx.e.drop_steps_since(self.steps);
         cx.e.drop_lint_facts_since(self.lint_facts);
         cx.e.decl.step_lines.borrow_mut().truncate(self.step_lines);
+        cx.e.decl.further.drop_unrun_since(self.unrun);
         cx.e.decl.builds.borrow_mut().made.truncate(self.made);
         cx.e.decl.preadmitted.borrow().deferred.set(self.deferred);
         cx.e.restore_probe_pending(self.probe_pending);

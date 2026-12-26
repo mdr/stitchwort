@@ -1873,6 +1873,8 @@ pub(super) fn check_arg(cx: &mut Ctx, head: &Term, value: &Expr, dom: &Value) ->
     };
     let saved = std::mem::replace(&mut cx.statement, written.map(Rc::new));
     let saved_arms = std::mem::replace(&mut cx.statement_arms, false);
+    let any_type =
+        cx.e.decl.further.notes_unrun() && matches!(expected, Value::Neutral(Head::Meta(_), _));
     let result = crate::queue::framed(
         cx,
         |cx| check(cx, value, &expected),
@@ -1884,6 +1886,9 @@ pub(super) fn check_arg(cx: &mut Ctx, head: &Term, value: &Expr, dom: &Value) ->
     );
     cx.statement = saved;
     cx.statement_arms = saved_arms;
+    if any_type && result.is_ok() {
+        effects::note_unrun(cx, value, &expected)?;
+    }
     result
 }
 

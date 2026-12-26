@@ -60,9 +60,17 @@
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
 //! takes it to perform nothing (docs/proposals/bound-names-perform.md).
+//!
+//! **A call that was left unrun.** Where any type will do (`const 1 (…)`,
+//! `let _ := …`), code checks with such a call as a plain value though it is
+//! a computation, which then never runs. A check that passes having met one
+//! ([`Checks::left_unrun`]) is made again with that call taken to perform,
+//! and stands as it was if that fails: the code may have meant the
+//! computation itself.
 
 use std::cell::{Cell, RefCell};
 
+use stitchwort_core::budget::Limits;
 use stitchwort_core::globals::KernelMark;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
@@ -108,9 +116,15 @@ pub(crate) struct Checks {
     /// How many further tries, or looks at whether there is more to try, ran
     /// out of steps.
     ran_out: Cell<u64>,
-    /// Whether the first check took a call the effects pre-pass can't judge
-    /// to perform nothing.
+    /// Whether a call was met that the effects pre-pass can't judge. The
+    /// first check took it to perform nothing.
     unjudged: Cell<bool>,
+    /// The expressions with a call that can't be judged that this check left
+    /// as computations never run.
+    unrun: RefCell<Vec<Span>>,
+    /// The ones the check before left, which this one takes to perform.
+    /// `None` once that has failed: `unrun` is then no longer noted.
+    performing: RefCell<Option<Vec<Span>>>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
@@ -142,17 +156,72 @@ impl Checks {
         self.failing.set(0);
         self.tries.take();
         self.unjudged.set(false);
+        self.unrun.take();
+    }
+
+    /// Whether expressions left unrun are noted ([`Checks::left_unrun`]).
+    pub(crate) fn notes_unrun(&self) -> bool {
+        self.check.get() != Check::Outside && self.performing.borrow().is_some()
+    }
+
+    /// Notes that the expression at `at`, whose call can't be judged, is a
+    /// computation that this check passes on as a value.
+    pub(crate) fn left_unrun(&self, at: Span) {
+        self.unrun.borrow_mut().push(at);
+    }
+
+    /// How many are noted, for an attempt that may be undone, and back to
+    /// that many.
+    pub(crate) fn unrun_noted(&self) -> usize {
+        self.unrun.borrow().len()
+    }
+
+    pub(crate) fn drop_unrun_since(&self, noted: usize) {
+        self.unrun.borrow_mut().truncate(noted);
+    }
+
+    /// Whether the expression at `at` performs, as the check before found.
+    pub(crate) fn performs(&self, at: Span) -> bool {
+        (self.performing.borrow().as_ref()).is_some_and(|known| known.contains(&at))
+    }
+
+    /// How many expressions are known to perform: it grows from one check to
+    /// the next, and is what tells them apart.
+    pub(crate) fn performing(&self) -> usize {
+        self.performing.borrow().as_ref().map_or(0, Vec::len)
+    }
+
+    /// Takes what this check left unrun as performing in the next. Whether
+    /// there was any that wasn't taken so already.
+    fn run_unrun(&self) -> bool {
+        let unrun = self.unrun.take();
+        let mut performing = self.performing.borrow_mut();
+        let Some(known) = performing.as_mut() else {
+            return false;
+        };
+        let before = known.len();
+        for at in unrun {
+            if !known.contains(&at) {
+                known.push(at);
+            }
+        }
+        known.len() > before
+    }
+
+    /// Whether `ask` meets a call that can't be judged. The notes for the
+    /// second check stay as they were.
+    pub(crate) fn meets_unjudged<T>(&self, ask: impl FnOnce() -> T) -> (T, bool) {
+        let before = self.unjudged.replace(false);
+        let answer = ask();
+        (answer, self.unjudged.replace(before))
     }
 
     /// Whether a call that can't be judged before it is elaborated may
     /// perform (`effects::unjudged`): not in the first check, which notes
     /// that it met one.
     pub(crate) fn unjudged(&self) -> bool {
-        if self.check.get() == Check::First {
-            self.unjudged.set(true);
-            return false;
-        }
-        true
+        self.unjudged.set(true);
+        self.check.get() != Check::First
     }
 
     /// Whether the first check left something for the second.
@@ -326,8 +395,7 @@ impl Elaborator {
             stuck_on_goal: self.decl.stuck_on_goal.borrow().clone(),
         };
         let work = steps(self);
-        self.decl.further.begin(Check::First);
-        let first = attempt(self);
+        let first = self.with_unrun_run(Check::First, None, &before, limits, &mut attempt);
         let left = self.decl.further.left_some();
         self.decl.further.begin(Check::Outside);
         let e = match first {
@@ -359,9 +427,8 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::CheckedFurther, None, &e);
         let telling = progress::retrying(self, &e);
         let saved = self.kernel.machine.budget.start_attempt(limits);
-        self.decl.further.begin(Check::Second);
-        (self.decl.further.start).set(steps(self).saturating_sub(spent));
-        let second = attempt(self);
+        let start = steps(self).saturating_sub(spent);
+        let second = self.with_unrun_run(Check::Second, Some(start), &before, limits, &mut attempt);
         // The declaration's time or stack, which end it.
         let ended = self.kernel.machine.budget.restore_attempt(saved);
         drop(telling);
@@ -395,6 +462,44 @@ impl Elaborator {
         budget.set_too_large(ran_out.1);
         budget.set_deepest(ran_out.2);
         Err(e)
+    }
+
+    /// One of the two checks, made again as long as it passes having left a
+    /// call unrun ([the module](crate::further)). Each time has at least one
+    /// more that runs, so it ends; what it finds with them is what stands,
+    /// or, if they can't all run, what it found taking none to perform.
+    fn with_unrun_run<T>(
+        &mut self,
+        check: Check,
+        start: Option<u64>,
+        before: &Before,
+        limits: Limits,
+        attempt: &mut impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let mut once = |e: &mut Self| {
+            e.decl.further.begin(check);
+            if let Some(start) = start {
+                e.decl.further.start.set(start);
+            }
+            attempt(e)
+        };
+        self.decl.further.performing.replace(Some(Vec::new()));
+        let mut found = once(self);
+        while found.is_ok() && self.decl.further.run_unrun() {
+            self.forget_check(before);
+            let saved = self.kernel.machine.budget.start_attempt(limits);
+            found = once(self);
+            self.kernel.machine.budget.restore_attempt(saved);
+            if found.is_err() {
+                self.decl.further.performing.take();
+                self.forget_check(before);
+                let saved = self.kernel.machine.budget.start_attempt(limits);
+                found = once(self);
+                self.kernel.machine.budget.restore_attempt(saved);
+            }
+        }
+        self.decl.further.performing.take();
+        found
     }
 
     /// Whether the first check's error `e` is a limit that is that check's
