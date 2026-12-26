@@ -1,5 +1,5 @@
 {
-  "next": 8716,
+  "next": 8725,
   "tickets": [
     {
       "id": 47,
@@ -90568,7 +90568,7 @@
     {
       "id": 8713,
       "title": "Trial 12: a service that keeps a table in step with somebody else's API (sign-in by a form, pages, rate limits, bad items) and offers its own API, defined once for server and client",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90576,7 +90576,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.",
+      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.\n\nDone on lane/SW-8713 (79e190b80f), read by the orchestrator; in batch 83. Verdict: yes, on a private network and for a small desk. Proved: storing the same list twice leaves the tables as once did. Eleven findings, filed as SW-8716 to SW-8723. Finding 4 (the sync holds up every other caller: 3 s measured) is D4247's question. Model result: Opus, worked, 13 min (est. 100).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90609,6 +90609,150 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-8705. Both formatters refuse it as before; only the wording differs.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8716,
+      "title": "Sql: a write that inserts a row or replaces the one with its key, in one statement, with its laws",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 1. The one write a sync needs; typed-database.md expected it. The trial used delete then insert, refused once another table refers to the row, and most of its proof's 115 lines are about it. Provisional yes, the orchestrator's (Matt, 24 Dec: provisional database decisions).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8717,
+      "title": "A union with json.other (these words or another) can't be a column or a query parameter, and neither error says what to do",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 2. Other \"pending\" reads back as Pending, so Sql.Stored.through's proof can't be given; needs a design.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8718,
+      "title": "Sql.WorkerSteps refuses a worker that performs another ability, such as Emit for its log",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 3. The laws with other abilities in the row, or a sentence in chapter 16 before the reader writes the program.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8719,
+      "title": "Chapter 16's written fails on any refused write: with somebody else's data one row the database can't hold ends every sync there; and a law that two joined writes are saved when each is",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, findings 5 and 7. The bakery saves the company's payment id the same way. thenSaved goes only from the joined write to its parts.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8720,
+      "title": "match fits: (put row).refused with …, in a proof, is E-MATCH-MOTIVE; a helper theorem on any option gets round it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8721,
+      "title": "Emit.forEach IO.printError (() => work ()) in {IO, Fail} is refused with advice already followed; with a lambda for the function it checks",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 8. Akin to SW-7737. The function's own doc shows the refused form.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8722,
+      "title": "A project whose name is also a type's: Desk.Cobalt.refund is looked for in the type, with no word that the import hid the namespace; and the type can have no methods outside its file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8723,
+      "title": "Http.Client.signedIn needs a token to begin with; an example of an OAuth sign-in by a form, kept for the whole program; expires_in can't be used",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 10. The commonest sign-in there is. The trial gave a false token and let the 401 fetch a real one, at each sync.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8724,
+      "title": "Small findings of trial 12: a codec by hand in chapters 12 to 16; a length for a SafeNat field; search upsert with several words, and --in Std.Sql finding nothing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
