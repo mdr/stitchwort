@@ -614,7 +614,7 @@ Two body types that share a short name but differ in content (an `Ask` in each o
 
 ## What it can touch
 
-Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
+Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main`, or a project's program, it also lists what the program trusts that no proof covers:
 
 <!-- output: audit quotes.sw --no-search -->
 ```
