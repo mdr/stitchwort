@@ -2360,6 +2360,14 @@ impl Elaborator {
         if !self.unit.loading_prelude && base.starts_with("Std.") {
             return Err(refuse(&base));
         }
+        // Two or more names of the library's: whichever is meant.
+        if !self.unit.loading_prelude
+            && let Resolved::Ambiguous(keys, _) = self.resolve_short(first, false)
+            && let Some((last, others)) = keys.split_last()
+            && keys.iter().all(|key| key.starts_with("Std."))
+        {
+            return Err(refuse(&format!("{}` or `{last}", others.join("`, `"))));
+        }
         Ok(format!("{base}.{rest}"))
     }
 
