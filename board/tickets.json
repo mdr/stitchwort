@@ -1,5 +1,5 @@
 {
-  "next": 8704,
+  "next": 8706,
   "tickets": [
     {
       "id": 47,
@@ -89124,7 +89124,7 @@
     {
       "id": 8634,
       "title": "routes.answer isn't found on a local let list of routes, only on a def or with an annotation",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89135,12 +89135,15 @@
       "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.\n\nDone (04ccdc1942), in batch 80: dot notation waits only where choosing an alias would settle an unknown; Routes must be imported by name, and the error offers that import. The batch runs the server's completion tests.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a834e47065",
+        "04ccdc1942"
+      ]
     },
     {
       "id": 8635,
       "title": "E-AUTO-FALSE at Endpoint.on marks the whole call, not the path that hides something",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89151,7 +89154,10 @@
       "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.\n\nDone on lane/SW-8669 (b8dde54a48), read by the orchestrator; in batch 80. A false condition is marked at the one argument it is about; about several, the whole call as before. Model result: Opus, worked, 25 min with SW-8634 and a look at SW-8630 and SW-8669 (est. 50); the orchestrator resolved its conflict with SW-8676's lane.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "a834e47065",
+        "b8dde54a48"
+      ]
     },
     {
       "id": 8636,
@@ -89287,7 +89293,7 @@
     {
       "id": 8643,
       "title": "Net can't send and watch for an answer at once: an early 413 from a server that keeps the connection open arrives only at the call's limit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89298,7 +89304,9 @@
       "body": "The rest of finding 4 in docs/reviews/SW-8625-http-client-network.md. Also wanted: a host test that what had arrived is still received after a failed send, on Linux too (Net.sw's doc says so since SW-8638).\n\nDone on lane/SW-8643 (63d1a1ef53), read by the orchestrator; in batch 80. Net.sendWatching (host net.sendWatching): a send that, where it would wait for room, also stops when there is something to receive, and says how much went. The client stops on a status of 300 or over (RFC 9112 9.5, curl's line) and sends on after a success (RFC 9110 7.5). A 413 with the connection left open: 20.08 s to 0.13 s. A 200 before the end from a server that never reads the rest still waits for the limit. Linux: docs/reviews/SW-8643-linux.sh, for Overmind. Model result: Opus, worked, 29 min with SW-8687 (est. 90).\n\nLinux, Overmind at 63d1a1ef53: the three host tests and the built executable pass; the test on the machine failed once with a cold cache and passed three times after (SW-8700).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "63d1a1ef53"
+      ]
     },
     {
       "id": 8644,
@@ -90039,7 +90047,7 @@
     {
       "id": 8683,
       "title": "Laws that shorten a handler's proof: 'a write that keeps the rule, then the rest' and 'refuse, or go on'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90050,7 +90058,12 @@
       "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.\n\nDone on lane/SW-8683 (5fa0c3341f), read by the orchestrator; in batch 80. Sql.Write.Keeps, Sql.Add.Keeps, their .step, Sql.Steps.ifElse (and for the clock and calls). bakery.sw 660 to 594 lines, sql-nobody-to-refuse's proofs 27 to 13; workshop, signing-in and sql-keeps left as they are. No program and no theorem about a whole service changed. Checks slightly slower (bakery 3.3 to 3.8 s CPU). Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "cad02d1323",
+        "a1673944be",
+        "5fa0c3341f",
+        "7f0bdb584d"
+      ]
     },
     {
       "id": 8684,
@@ -90105,7 +90118,7 @@
     {
       "id": 8687,
       "title": "A Secret given where a Text is wanted: the error suggests token.value, which E-ABSTRACT then refuses; it should name .reveal",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90116,7 +90129,9 @@
       "body": "From SW-8678's lane, met since request.bearer is a Secret (SW-8660). General: don't suggest a field that the abstract type hides; suggest a public function to the wanted type.\n\nDone (63b6fba17d), in batch 80: outside an abstract new type's home the note names the type's own functions, both ways (secret.reveal, Secret.of text).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "63b6fba17d"
+      ]
     },
     {
       "id": 8688,
@@ -90169,7 +90184,7 @@
     {
       "id": 8691,
       "title": "Six programs under docs/reviews that no test checked: two had stopped checking, mended, and all six are in the test",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90180,7 +90195,9 @@
       "body": "Found by SW-8643's lane (serializable-rerun/rerun.sw); typed-database-probe/desk.sw had the same missing arm. Added to REVIEW_PROGRAMS: those two, serializable-rerun/model.sw, http-client-probe/quotes.sw, sql-over-postgres/taken.sw and words.sw.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "586a915e17"
+      ]
     },
     {
       "id": 8692,
@@ -90249,7 +90266,7 @@
     {
       "id": 8696,
       "title": "A constructor in a match is E-AMBIGUOUS between two imported types though the scrutinee's type is known",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90257,7 +90274,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.",
+      "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 11: Rejected in GitHub's and Jira's results, in the file that uses both. Check first what was decided on names and expected types.\n\nNot built: D3615 (Matt, 15 Nov) decided it, one meaning per file whatever the type, and it stands. Done instead (4b4dd207ea, in batch 81): in a pattern the message names the one spelling the matched type calls for, the shortest that checks. Model result: Opus, worked, 23 min (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90370,6 +90387,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8693's lane: it should say to change the instance.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8704,
+      "title": "A misspelt name early in a chain of dot calls makes the check exponential: 6 s at 8 calls, over 40 s at 12",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8705,
+      "title": ".Rejected in a pattern says only 'expected a pattern', in an expression 'expected a name right after .': both could say to write Type.Rejected",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
