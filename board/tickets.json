@@ -1,5 +1,5 @@
 {
-  "next": 8675,
+  "next": 8678,
   "tickets": [
     {
       "id": 47,
@@ -89655,7 +89655,7 @@
     {
       "id": 8665,
       "title": "A guide chapter that puts client and database together: save, mark, call with the saved key, settle, a worker, a webhook with its signature",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89663,7 +89663,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 1, 2 and 9. The trial's program is in the scratchpad's trial-10/src. Says too what one request at a time means once a handler makes a call, and an API that calls back before it answers.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 1, 2 and 9. The trial's program is in the scratchpad's trial-10/src. Says too what one request at a time means once a handler makes a call, and an API that calls back before it answers.\n\nDone on lane/SW-8665 (5ae10d27d4, 1c6d97ce09), in batch 79: guide chapter 16, somebody else's API, with examples/bakery.sw, run for real with a worker killed between the charge and the answer: one charge. Its theorem: the worker leaves a paid order paid, whatever the API answers; the routes aren't proved. Model result: Opus, worked, 62 min (est. 110), with SW-8666.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89671,7 +89671,7 @@
     {
       "id": 8666,
       "title": "A law for a program that calls another service between two transactions: whatever the API answers, each write keeps the rule",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89679,7 +89679,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 3 (faults/06). First see what examples/accept/sql-keeps.sw does with 'a call to another service in the gap'. Like Sql.StepsWithClock, under Client.answeredBy.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 3 (faults/06). First see what examples/accept/sql-keeps.sw does with 'a call to another service in the gap'. Like Sql.StepsWithClock, under Client.answeredBy.\n\nDone on lane/SW-8665 (72045a0a7e, 0f552e262c, 8f84055fa3), statement read by the orchestrator; in batch 79. Sql.WorkerSteps and Sql.StepsCalling: each write keeps the rule whatever each call is answered or fails with (std/Sql/StepsCalling.sw); Http.Client.Answers, given, givenFrom; Effect.passesFirst. Http.Client only.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89808,6 +89808,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8668's lane. The note says only to add Throw or handle it. The second would let Sql.transaction be written directly in a {Sql, Fail} function; it changes elaboration, so design it first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8675,
+      "title": "No law for a worker's loop that calls another service: collect is proved for one order, round over all of them isn't; and prove the bakery's routes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8665. Guide chapter 16 says that both are missing. Sql.StepsCalling.bind and .noCalls are used by no example yet.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8676,
+      "title": ".withHeader with a value worked out at run time ends in E-RESOURCE (a value was too large to write out), with no word of Http.Test.withHeader, which works",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8665: a webhook's signature in a test.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8677,
+      "title": "The step laws fit only an exact row: a handler that never reads the clock declares Clock and silences L-UNUSED-ABILITY",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
