@@ -180,7 +180,6 @@ def replaced (id: Nat) (new: List NewLine) (): {Sql Agency, Fail, Throw ApiError
       Http.noContent
 
 --| Puts `new` in the place of all the lines of a draft.
-@[allow "split-transaction"] -- `Access.writing` has the transaction, round this and the look-up of the caller
 def relined (id: Nat) (new: List NewLine) (): {Sql Agency, Fail, Throw ApiError} Response :=
   if !(new.all (.quantity.thousandths > 0)) then
     Http.refuse Status.unprocessable "bad_line" "a line's quantity is more than 0"
@@ -197,7 +196,6 @@ def patchTo (invoice: Invoice) (patch: InvoicePatch): Sql.Write Agency :=
   Invoices.table.set changes .id (Sql.is invoice.id)
 
 --| Changes a draft's note, due date and customer reference.
-@[allow "split-transaction"] -- `Access.writing` has the transaction, round this and the look-up of the caller
 def patched (id: Nat) (patch: InvoicePatch) (): {Sql Agency, Fail, Throw ApiError} Response :=
   let Some invoice := (invoiceById id).first.fetch else noSuchInvoice
   if invoice.state != Draft then Http.refuse Status.conflict "not_a_draft" "only a draft can change"
@@ -222,7 +220,6 @@ def sendAs (id year number: Nat) (today due: Date): Sql.Write Agency :=
 --| Sends a draft: it gets the year's next number, and if it has no due date
 --| the one its customer's term gives. Other copies of the service can't take
 --| the number in between, since this is all in one transaction.
-@[allow "split-transaction"] -- `Access.writing` has the transaction, round this and the look-up of the caller
 def sent (today: Date) (id: Nat) (): {Sql Agency, Fail, Throw ApiError} Response :=
   let Some invoice := (invoiceById id).first.fetch else noSuchInvoice
   if invoice.state != Draft then Http.refuse Status.conflict "not_a_draft" "only a draft can be sent"
@@ -239,7 +236,6 @@ def voidIt (id: Nat): Sql.Write Agency := Invoices.table.set [Sql.to .state Void
 
 --| Voids a draft, or a sent invoice nothing has been paid of: money that
 --| came in has to be given back first, and this service knows of no refunds.
-@[allow "split-transaction"] -- `Access.writing` has the transaction, round this and the look-up of the caller
 def voided (id: Nat) (): {Sql Agency, Fail, Throw ApiError} Response :=
   let Some invoice := (invoiceById id).first.fetch else noSuchInvoice
   if invoice.state != Draft ∧ invoice.state != Sent then
@@ -262,7 +258,6 @@ def received (id: Nat) (new: NewPayment): Response :=
 
 --| Takes a payment. One whose reference is known already is answered as it
 --| was the first time, and refused if it isn't the same payment.
-@[allow "split-transaction"] -- `Access.writing` has the transaction, round this and the look-up of the caller
 def paid (id: Nat) (new: NewPayment) (): {Sql Agency, Fail, Throw ApiError} Response :=
   match (paymentBy new.reference).first.fetch with
     | Some old =>
