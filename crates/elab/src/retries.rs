@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-four sites do:
+//! last, came out in a form to improve. Twenty-five sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
