@@ -113,19 +113,57 @@ With the arms filled in, such a mistake is first shown at the end of the last ar
 
 **A handler that reads the clock** is given a time: write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`. If one handler of a service reads it, the theorem for the service is about `outcomeAt`. A theorem about another handler can stay as it is: `Sql.keepsWithClock (bookedKeeps shop way booking before)` is the same fact with `outcomeAt`.
 
-**A handler that makes a token** performs `Entropy`, and no law here reads through that. Give what comes after it a name, with the token as an argument, and prove it for every token. In [chapter 14's sign-up](14-a-service-with-a-database.md#signing-in) that is `signUpWith`:
+**A handler that makes a token** is given a source of random bytes, which is any function at all: write `Sql.outcomeFrom source (() => …)`. `source 0 32` is the answer to the handler's first call for bytes, if it asks for 32, and `source 1 32` to its second. This is [chapter 14's sign-up](14-a-service-with-a-database.md#signing-in):
 
 <!-- snippet: signing-in.sw#sign-up-keeps -->
 ```stitchwort
---| Signing up keeps the rule, whatever the token and its hash.
-theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: NewOwner) (before: shop.Homed):
-    Sql.keeps Shop.Homed shop way (Sql.outcome [r := ApiError] (() => signUpWith token hash new)) :=
-  match ran: (newOwner new.name hash).onModel way shop with
-    | Err _ => before
-    | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
+--| Signing up keeps the rule, whatever the system gives for a token.
+theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source) (new: NewOwner) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcomeFrom [r := ApiError] source (() => signUp new)) :=
+  match source 0 32 with
+    | None => before
+    | Some bytes =>
+      let hash := Crypto.sha256Hex (Crypto.hex bytes)
+      match ran: (newOwner new.name hash).onModel way shop with
+        | Err _ => before
+        | Ok (id, after) =>
+          newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
 ```
 
-The hash is an argument too, so the theorem holds whatever the hash is. It could as well be written in the handler, `Crypto.sha256Hex token`: a proof leaves the hash of a token it doesn't know as it is written. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+The first `match` is the call for the token: with no bytes the handler fails, and has changed nothing. With some, the theorem holds whatever they are, so whatever the token is and its hash. A proof leaves the hash of a token it doesn't know as it is written. `Sql.outcomeFrom` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be.
+
+If one handler of a service makes a token, the theorem for the service is about `outcomeFrom`. `Sql.keepsWithEntropy` turns a theorem about another handler into that, as `Sql.keepsWithClock` does for the clock. The service's row of abilities has to be written out here, in the `let`:
+
+<!-- snippet: signing-in.sw#every-request -->
+```stitchwort
+--| Whatever is asked of the service, and whatever the system gives for a token,
+--| every job is still for an owner there is.
+theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source)
+    (request: Request) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Entropy, Sql Shop, Fail, Throw ApiError} Response := () => answer ()
+      Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source service))
+    before
+    (allowed => before)
+    (
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Http.Route.onKeeps _ _ _ _ _ (new => signUpKeeps shop way source new before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        (id => Sql.keepsWithEntropy (shownKeeps shop way request id before))
+        (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+```
+
+[Many requests at once](#many-requests-at-once) go as below, with a source for each: `turns` is a `List (Sql.Turn (Entropy.Source, Request))`.
+
+In a service that reads the clock and makes tokens, use `Sql.outcomeAtFrom now source` for every handler. `Sql.keepsWithClockAndEntropy` takes the theorem about a handler that does neither, and `Sql.keepsAtWithEntropy` one about a handler that only reads the clock. [sql-keeps-entropy.sw](../../examples/accept/sql-keeps-entropy.sw) is such a service.
 
 **A handler that asks who is calling** has one `match` for each thing `signedIn` looks at, and then its own. This is chapter 14's `booked`:
 
