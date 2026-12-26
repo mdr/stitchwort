@@ -87929,7 +87929,7 @@
     {
       "id": 8577,
       "title": "every_decision_procedure_is_loaded_with_the_propositions_it_decides takes 10 minutes: it loads the SQL library from scratch for 14 programs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87937,7 +87937,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "It timed out at 600 s on batch 71, alone. Checking a program that uses Sql without a cache takes about 41 s of CPU (42 on batch 70, 35 on batch 62), so the library has outgrown the test. It asks only which files are loaded: load once for the programs that name one namespace, or don't check theorem bodies. SW-6158 has why the test exists.",
+      "body": "It timed out at 600 s on batch 71, alone. Checking a program that uses Sql without a cache takes about 41 s of CPU (42 on batch 70, 35 on batch 62), so the library has outgrown the test. It asks only which files are loaded: load once for the programs that name one namespace, or don't check theorem bodies. SW-6158 has why the test exists.\n\nDone on lane/SW-8571 (e34398f750), in batch-72: one table for both tests, one session for all programs; 56 s with an empty test cache, 1.8 s with a filled one, from over 600. A planted fault is found. Model result: Opus, worked, 17 min (est. 35).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87945,7 +87945,7 @@
     {
       "id": 8578,
       "title": "The sixth trial's app no longer checks: Theatre.Rules.cancelSound has a type mismatch (Rules.sw:308), with batch 71's compiler and before SW-8559's",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
