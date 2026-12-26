@@ -127,11 +127,17 @@ test "by the day due, those with none last" :=
   let sorted := Invoices.table.all.ordered (Sql.ascending .due) |> .thenBy (Sql.ascending .id)
   (sorted.pages books 2 9).map (.map .id) == [[4, 2], [1, 3], [5]]
 
---| Both columns of the order can be gone on from, as every column of the
---| library's orders can.
-theorem sortedResumes ∀ (ask: Ask): Sql.Ordered.Resumes Books Invoice Invoice ask.sorted :=
-  let byDay := Sql.From.orderedResumes ask.found.asFrom (Sql.descending .day) (Sql.the .day).descendingResumes
-  Sql.Ordered.thenByResumes _ (Sql.descending .id) byDay (Sql.the .id).descendingResumes
+--| Whatever is asked for, and however long a page is, the pages one after
+--| another are the whole list, each invoice once. That the order ends in the
+--| table's key is found by computing, whichever filters are left out.
+theorem pagesAreAll ∀ (ask: Ask) (state: Books) (size: Nat)
+    (some: 0 < size) (keyed: Invoices.table.Keyed state):
+    (ask.sorted.pages state size (ask.sorted.rows state).length).concat = ask.sorted.run state :=
+  Invoices.table.pagesAreAll .id keyed ask.sorted byComputing (_ => byComputing) byComputing some (Nat.leRefl _)
+
+-- What the library's lemma leaves to say of a list it isn't made for, such as
+-- one of a join: that no two rows are level, by a column that tells them apart
+-- (`Sql.Ordered.apartByKey`), and that its columns can be gone on from.
 
 --| The order ends in the key, so invoices level in it have one number.
 theorem sortedTells ∀ (ask: Ask) (first second: Invoice)
@@ -141,15 +147,12 @@ theorem sortedTells ∀ (ask: Ask) (first second: Invoice)
   let numbers: 0 - first.id.toInt = 0 - second.id.toInt := List.consInjectiveHead (Eq.cong .snd place)
   arithmetic
 
---| Whatever is asked for, and however long a page is, the pages one after
---| another are the whole list, each invoice once.
-theorem pagesAreAll ∀ (ask: Ask) (state: Books) (size: Nat)
-    (some: 0 < size)
+--| No two invoices asked for are level, said of their numbers by hand.
+theorem sortedApart ∀ (ask: Ask) (state: Books)
     (keys: List.Distinct (state.invoices.map .id)):
-    (ask.sorted.pages state size (ask.sorted.rows state).length).concat = ask.sorted.run state :=
+    List.Distinct ((ask.sorted.rows state).map ask.sorted.rank) :=
   let all := Invoices.table.all
   let ofCustomers := all.whereGivenKeys .customer Sql.isIn ask.customers .id state keys
   let since := Sql.Query.whereGivenKeys _ .day Sql.atLeast ask.from .id state ofCustomers
   let found := Sql.Query.whereGivenKeys _ .reference Sql.containsIgnoringCase ask.search .id state since
-  let apart := ask.sorted.apartByKey .id (ask.sorted.rows state) (sortedTells ask) found
-  ask.sorted.pagesAreAll (sortedResumes ask) state size _ byComputing some apart (Nat.leRefl _)
+  ask.sorted.apartByKey .id (ask.sorted.rows state) (sortedTells ask) found
