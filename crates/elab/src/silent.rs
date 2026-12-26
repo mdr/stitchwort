@@ -74,8 +74,24 @@ pub(crate) fn under<T>(
     condition: &Term,
     f: impl FnOnce(&mut Ctx) -> T,
 ) -> T {
+    let around = enter(cx, place, expr, condition);
+    let result = f(cx);
+    cx.silent = around;
+    result
+}
+
+/// [`under`]'s start: notes the condition, and gives what `cx.silent` was, to
+/// put back. For a caller that a deep `∨` stands on, which shouldn't hold
+/// what this takes.
+#[inline(never)]
+pub(crate) fn enter(
+    cx: &mut Ctx,
+    place: Place,
+    expr: &Expr,
+    condition: &Term,
+) -> Option<Rc<Silent>> {
     let around = cx.silent.clone();
-    cx.silent = Some(Rc::new(Silent {
+    let silent = Rc::new(Silent {
         place,
         named: cx.named_condition,
         condition: condition.clone(),
@@ -83,11 +99,9 @@ pub(crate) fn under<T>(
         written: written(cx, expr),
         rewording: rewording(cx, expr),
         known_without_name: known_without_name(cx, expr, condition),
-        around: around.clone(),
-    }));
-    let result = f(cx);
-    cx.silent = around;
-    result
+        around,
+    });
+    cx.silent.replace(silent)
 }
 
 /// Whether the right side of `&&` or `||` would know `expr`, the left side

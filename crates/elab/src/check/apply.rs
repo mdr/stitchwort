@@ -670,20 +670,38 @@ pub(super) fn lambda_of_unknown_type(cx: &mut Ctx, lambda: &Expr, dom: &Value) -
     inferred_against(cx, lambda, inferred, dom, dom)
 }
 
+/// An application up to a lambda argument, with that parameter's type and
+/// what follows it. On the heap, since the lambda's body stands on the frames
+/// that hold it (SW-8575).
+struct AtLambda {
+    term: Term,
+    ty: Value,
+    dom: Value,
+    cod: Closure,
+}
+
+impl AtLambda {
+    /// The application of it to `value`, and its type.
+    #[allow(clippy::boxed_local)]
+    #[inline(never)]
+    fn applied(self: Box<Self>, cx: &mut Ctx, value: Term) -> Result<(Term, Value)> {
+        let ty = (self.cod).apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+        Ok((Term::app(self.term, value), ty))
+    }
+}
+
 /// A lambda argument `value` of the application `term` of type `ty`:
 /// checked in place, or held for after the expected type.
 #[inline(never)]
 pub(super) fn lambda_arg<'a>(
     cx: &mut Ctx,
-    (mut term, mut ty): (Term, Value),
+    head: (Term, Value),
     value: &'a Expr,
     later: &[Arg],
     supply: &mut Supply,
     held: &mut Held<'a>,
     first_error: &mut FirstError,
 ) -> Result<(Term, Value)> {
-    (term, ty) = insert_with(cx, term, ty, supply)?;
-    let (dom, cod) = function_parts(cx, &ty)?;
     // A lambda is checked in place: what in it needs a type
     // the later arguments give (a `.field`, a number, a record
     // literal, a `match`) waits in the queue and is resumed at
@@ -693,49 +711,105 @@ pub(super) fn lambda_arg<'a>(
     // application's type has been compared with it, if no
     // later parameter's type mentions it: a proof found from
     // its goal (postponement.md §5.11, kept).
-    let late_able = held.expecting.is_some()
+    let (at, late_able) = lambda_parameter(cx, head, supply, held.expecting.is_some())?;
+    if late_able {
+        return lambda_tried(cx, at, value, held, first_error);
+    }
+    // A lambda where nothing says yet what is expected (`f`'s `a` in
+    // `f (x => …) |> g`, before `g` has said what `a` is) can't be
+    // checked against it. It is elaborated as a lambda with no expected
+    // type is, with unknowns for its parameters' and result's types
+    // that what comes later settles, and what in its body needs them
+    // waits in the queue as under any lambda (SW-7992). A section
+    // (`f (.weight) |> g`) is one too, and is a function from then on:
+    // only where a `FieldOf` is already expected is it a field.
+    let waits = takes_apart_unknown(cx, &at, later)?;
+    if lambda_is_inferred(cx, &at.dom)? {
+        let value = lambda_of_unknown_type(cx, value, &at.dom)?;
+        return at.applied(cx, value);
+    }
+    let snapshot = waits.then(|| Box::new(crate::undo::Snapshot::take(cx)));
+    match check_arg(cx, &at.term, value, &at.dom) {
+        Ok(value) => at.applied(cx, value),
+        Err(e) => lambda_put_off(cx, at, value, held, snapshot, e),
+    }
+}
+
+/// [`lambda_arg`]'s parameter, and whether the lambda may be checked after
+/// the application's expected type, if that is known (`expecting`).
+#[inline(never)]
+fn lambda_parameter(
+    cx: &mut Ctx,
+    (term, ty): (Term, Value),
+    supply: &mut Supply,
+    expecting: bool,
+) -> Result<(Box<AtLambda>, bool)> {
+    let (term, ty) = insert_with(cx, term, ty, supply)?;
+    let (dom, cod) = function_parts(cx, &ty)?;
+    let late_able = expecting
         && only_lambdas_depend_on_it(&cod.body, &[])
         && crate::interfaces::has_unsolved(cx, &dom)?;
-    if !late_able {
-        // A lambda whose parameter is a proposition not yet known, which
-        // it can't take apart (a tuple pattern can't tell `∧` from `∃`),
-        // is checked again after the arguments after it, which may say
-        // what it is: `applyP ((a, b) => b) h` (proof-tuples.md §4.2).
-        let waits = (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
-            && only_lambdas_depend_on_it(&cod.body, later)
-            && matches!(force(&cx.g(), dom.clone())?, Value::Pi(_, _, ref param, _, _)
-                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?));
-        // A lambda where nothing says yet what is expected (`f`'s `a` in
-        // `f (x => …) |> g`, before `g` has said what `a` is) can't be
-        // checked against it. It is elaborated as a lambda with no expected
-        // type is, with unknowns for its parameters' and result's types
-        // that what comes later settles, and what in its body needs them
-        // waits in the queue as under any lambda (SW-7992). A section
-        // (`f (.weight) |> g`) is one too, and is a function from then on:
-        // only where a `FieldOf` is already expected is it a field.
-        if lambda_is_inferred(cx, &dom)? {
-            let value = lambda_of_unknown_type(cx, value, &dom)?;
-            ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
-            term = Term::app(term, value);
-            return Ok((term, ty));
-        }
-        let snapshot = waits.then(|| crate::undo::Snapshot::take(cx));
-        let value = match (check_arg(cx, &term, value, &dom), snapshot) {
-            (Ok(value), _) => value,
-            (Err(e), Some(snapshot)) if e.kind == Kind::CannotInfer && !crate::undo::fatal(&e) => {
-                snapshot.restore(cx);
-                let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-                held.deferred()
-                    .postponed
-                    .push((value, dom, placeholder, id));
-                return Ok((term, ty));
-            }
-            (Err(e), _) => return Err(e),
-        };
-        ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
-        term = Term::app(term, value);
-        return Ok((term, ty));
+    let at = AtLambda { term, ty, dom, cod };
+    Ok((Box::new(at), late_able))
+}
+
+/// Whether a lambda's parameter is a proposition not yet known, which
+/// it can't take apart (a tuple pattern can't tell `∧` from `∃`): it
+/// is checked again after the arguments after it, which may say
+/// what it is: `applyP ((a, b) => b) h` (proof-tuples.md §4.2).
+#[inline(never)]
+fn takes_apart_unknown(cx: &mut Ctx, at: &AtLambda, later: &[Arg]) -> Result<bool> {
+    Ok(
+        (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
+            && only_lambdas_depend_on_it(&at.cod.body, later)
+            && matches!(force(&cx.g(), at.dom.clone())?, Value::Pi(_, _, ref param, _, _)
+                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?)),
+    )
+}
+
+/// [`lambda_arg`]'s end for a lambda that failed in place with `e`: put off
+/// until the later arguments are checked, if there is a `snapshot` to go back
+/// to.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn lambda_put_off<'a>(
+    cx: &mut Ctx,
+    at: Box<AtLambda>,
+    value: &'a Expr,
+    held: &mut Held<'a>,
+    snapshot: Option<Box<crate::undo::Snapshot>>,
+    e: Diagnostic,
+) -> Result<(Term, Value)> {
+    let Some(snapshot) = snapshot else {
+        return Err(e);
+    };
+    if e.kind != Kind::CannotInfer || crate::undo::fatal(&e) {
+        return Err(e);
     }
+    snapshot.restore(cx);
+    let AtLambda {
+        mut term,
+        mut ty,
+        dom,
+        cod,
+    } = *at;
+    let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+    held.deferred()
+        .postponed
+        .push((value, dom, placeholder, id));
+    Ok((term, ty))
+}
+
+/// [`lambda_arg`] of a lambda that may be checked again after the
+/// application's expected type: tried in place, or held.
+#[inline(never)]
+fn lambda_tried<'a>(
+    cx: &mut Ctx,
+    at: Box<AtLambda>,
+    value: &'a Expr,
+    held: &mut Held<'a>,
+    first_error: &mut FirstError,
+) -> Result<(Term, Value)> {
     // Inside another lambda's trial in place, in an application
     // elaborated again after a propagation by `_`s failed, it
     // waits for the expected type at once: tried in place and
@@ -743,40 +817,54 @@ pub(super) fn lambda_arg<'a>(
     // nested lambdas costs 2^n (SW-2638).
     let again = cx.e.decl.no_hole_propagation.get() > 0;
     if held.hold_lambdas || (again && cx.e.decl.in_place_trial.get() > 0) {
-        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-        held.after_expected.push((value, dom, placeholder, id));
-        return Ok((term, ty));
+        return lambda_held(cx, at, value, held, None);
     }
-    let snapshot = crate::undo::Snapshot::take(cx);
+    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
     let trial = &cx.e.decl.in_place_trial;
     trial.set(trial.get() + usize::from(again));
     // Held if it fails, so a retry inside waits for the check after it.
     let (checked, _) = checked_again(cx, true, |cx| {
         holes_retry_as(cx, HolesRetry::Deferred, |cx| {
-            check_arg(cx, &term, value, &dom)
+            check_arg(cx, &at.term, value, &at.dom)
         })
     });
     let trial = &cx.e.decl.in_place_trial;
     trial.set(trial.get() - usize::from(again));
     match checked {
-        Ok(value) => {
-            ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
-            term = Term::app(term, value);
-            Ok((term, ty))
-        }
+        Ok(value) => at.applied(cx, value),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(e) => {
             snapshot.restore(cx);
             let failed = crate::retries::enabled().then(|| e.clone());
             first_error.get_or_insert_with(|| Box::new(e));
-            let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-            if let Some(e) = failed {
-                held.failed_in_place.get_or_insert_default().push((id, e));
-            }
-            held.after_expected.push((value, dom, placeholder, id));
-            Ok((term, ty))
+            lambda_held(cx, at, value, held, failed)
         }
     }
+}
+
+/// Holds [`lambda_arg`]'s lambda for after the application's expected type;
+/// `failed` is its error in place, if that is counted.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn lambda_held<'a>(
+    cx: &mut Ctx,
+    at: Box<AtLambda>,
+    value: &'a Expr,
+    held: &mut Held<'a>,
+    failed: Option<Diagnostic>,
+) -> Result<(Term, Value)> {
+    let AtLambda {
+        mut term,
+        mut ty,
+        dom,
+        cod,
+    } = *at;
+    let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+    if let Some(e) = failed {
+        held.failed_in_place.get_or_insert_default().push((id, e));
+    }
+    held.after_expected.push((value, dom, placeholder, id));
+    Ok((term, ty))
 }
 
 /// `[name := value]`, an implicit or `auto` argument by name, of the

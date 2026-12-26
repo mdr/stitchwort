@@ -308,27 +308,17 @@ pub(super) fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         cx.e.note_expr(cx, text.span(), &ty, false);
         return Ok((term, ty));
     }
+    // Nested calls and lambdas stand on this frame at every level, so the
+    // rarer readings are out of line (SW-8575).
     if let Expr::App(..) = expr
-        && let Some(rewritten) = records::brace_arguments(cx, expr)?
+        && let Some(found) = infer_named_fields(cx, expr)?
     {
-        return infer_inner(cx, &rewritten);
-    }
-    if let Expr::App(..) = expr
-        && let Some((d, c, fields)) = records::named_ctor_call(cx, expr)?
-    {
-        return crate::defaults::ctor_with_defaults(cx, d, c, &fields, None);
+        return Ok(found);
     }
     // Code that performs operations, in a pure context: it may only perform
     // what it handles itself.
     if effects::may_perform(cx, expr)? {
-        return match pure_first(cx, expr, None, |cx| infer_value(cx, expr))? {
-            PureFirst::Done(found) => Ok(found),
-            PureFirst::Run(plain_error) => {
-                let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
-                run_after_plain(cx, expr, None, plain_error.as_ref())
-                    .map_err(|e| PureFirst::error(plain_error, e))
-            }
-        };
+        return infer_performing(cx, expr);
     }
     // `may_perform` reads a dot call's function off its receiver's type
     // without elaborating it, which it can't for every receiver (`(if c then
@@ -344,6 +334,32 @@ pub(super) fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             Ok((term, value))
         }
         None => Ok((term, ty)),
+    }
+}
+
+/// [`infer_inner`] of an application that gives a constructor's fields by
+/// name, or arguments in braces: `None` for any other.
+#[inline(never)]
+fn infer_named_fields(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Value)>> {
+    if let Some(rewritten) = records::brace_arguments(cx, expr)? {
+        return infer_inner(cx, &rewritten).map(Some);
+    }
+    if let Some((d, c, fields)) = records::named_ctor_call(cx, expr)? {
+        return crate::defaults::ctor_with_defaults(cx, d, c, &fields, None).map(Some);
+    }
+    Ok(None)
+}
+
+/// [`infer_inner`] of code that performs operations.
+#[inline(never)]
+fn infer_performing(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    match pure_first(cx, expr, None, |cx| infer_value(cx, expr))? {
+        PureFirst::Done(found) => Ok(found),
+        PureFirst::Run(plain_error) => {
+            let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
+            run_after_plain(cx, expr, None, plain_error.as_ref())
+                .map_err(|e| PureFirst::error(plain_error, e))
+        }
     }
 }
 
@@ -549,12 +565,7 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::If { .. } => infer_if(cx, expr),
         // An `if` line's block has no type yet: its reading is chosen
         // against an unknown, and its nested form inferred.
-        Expr::IfLine { .. } => {
-            let ty = cx.fresh_meta();
-            let ty = cx.eval(&ty)?;
-            let row = effects::Row::empty();
-            crate::if_line::elaborate(cx, expr, &row, &ty, infer)
-        }
+        Expr::IfLine { .. } => infer_if_line(cx, expr),
         Expr::Ann(e, ty, _) => infer_annotated(cx, e, ty),
         Expr::Record {
             base: None, fields, ..
@@ -571,10 +582,25 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             span,
             ..
         } => infer_ctor_fields(cx, ctor, fields, *span),
-        Expr::CtorFields { .. } => infer_inner(cx, &records::ctor_update(expr)),
+        Expr::CtorFields { .. } => infer_ctor_update(cx, expr),
         Expr::Field(e, field, id) => crate::dot::infer_call(cx, e, field, id, &[]),
         Expr::List(items, _) => infer_list(cx, expr, items),
     }
+}
+
+/// [`infer_value`] of an `if` line's block.
+#[inline(never)]
+fn infer_if_line(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    let ty = cx.fresh_meta();
+    let ty = cx.eval(&ty)?;
+    let row = effects::Row::empty();
+    crate::if_line::elaborate(cx, expr, &row, &ty, infer)
+}
+
+/// [`infer_value`] of a constructor's record with some fields replaced.
+#[inline(never)]
+fn infer_ctor_update(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    infer_inner(cx, &records::ctor_update(expr))
 }
 
 /// [`infer_value`] of a name or an application.
@@ -2331,6 +2357,20 @@ pub(crate) fn check_type_defaulting(
     expr: &Expr,
     default: Sort,
 ) -> Result<(Term, Sort)> {
+    // `p && q`, `p || q` and `not p` where a type is wanted are propositions.
+    // Each operand of a chain of them stands on this frame, so everything
+    // else is out of line (SW-8538).
+    let Some(logic) = crate::logic::classify(cx, expr) else {
+        return other_type(cx, expr, default);
+    };
+    let span = expr.span();
+    let term = with_span(cx, span, |cx| crate::logic::as_prop(cx, logic))?;
+    Ok((Term::Loc(span, Rc::new(term)), Sort::Prop))
+}
+
+/// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`.
+#[inline(never)]
+fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> {
     let span = expr.span();
     if let Expr::Unit(_) = expr {
         return Ok((
@@ -2360,12 +2400,6 @@ pub(crate) fn check_type_defaulting(
     }
     if let Some((name, value, body)) = expr.as_chain_let() {
         return crate::chain::check_type(cx, name, value, body);
-    }
-    // `p && q`, `p || q` and `not p` where a type is wanted are propositions.
-    if let Some(logic) = crate::logic::classify(cx, expr) {
-        let span = expr.span();
-        let term = with_span(cx, span, |cx| crate::logic::as_prop(cx, logic))?;
-        return Ok((Term::Loc(span, Rc::new(term)), Sort::Prop));
     }
     let marked = type_names(written, &mut cx.e.decl.type_names.borrow_mut());
     let states = crate::logic::branching_statement(cx, written);
