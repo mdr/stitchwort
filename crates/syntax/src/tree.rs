@@ -161,6 +161,9 @@ pub enum NodeKind {
     Attribute,
     /// An attribute's name of more than one part: `js.name`.
     AttributeName,
+    /// An attribute's argument that names a value: `Json.seconds` in
+    /// `json.as Json.seconds`.
+    AttributeValue,
     /// An imported name and its alias: `filter as f`.
     ImportItem,
     /// A header's parameter: `(x y: A)`, `(x: A := v)`, `[x: A]`,

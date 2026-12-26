@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: `json.as` needs the name of a value
+   ╭─[ reject/json-mark-as-quoted.sw:6:18 ]
+   │
+ 6 │ type Event = { @[json.as "Json.seconds"] created: Instant }
+   │                  ───────────┬──────────  
+   │                             ╰──────────── a string, not a name
+   │ 
+   │ Note: write `@[json.as VALUE]`, without quotes: the `Json.Codec` that a field of a type marked `@[json]` is written and read with, by its name, such as `Json.seconds`: one for the field's type, or for a type it holds (each `Instant` of a `List Instant`)
+───╯
+[E-ATTRIBUTE] Error: `json.name` needs a string
+   ╭─[ reject/json-mark-as-quoted.sw:9:18 ]
+   │
+ 9 │ type Named = { @[json.name created] at: Instant }
+   │                  ────────┬────────  
+   │                          ╰────────── a name, not a string
+   │ 
+   │ Note: write `@[json.name "NAME"]`: a field's key, or a constructor's tag, in the JSON of a type marked `@[json]` (without it, the Stitchwort name)
+───╯

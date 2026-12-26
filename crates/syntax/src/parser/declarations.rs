@@ -51,7 +51,8 @@ pub(super) struct ParamRead {
 impl Parser<'_> {
     /// The attribute groups at `self.pos`, `@[a, b "x"] @[c]`, if any, and
     /// the first attribute, for messages. Only their shape is checked: a
-    /// name of lowercase words joined by `.`, then at most one plain string.
+    /// name of lowercase words joined by `.`, then at most one argument, a
+    /// plain string or the name of a value.
     #[inline(never)]
     pub(super) fn attributes(&mut self) -> Result<Option<FirstAttribute>> {
         let mut first: Option<FirstAttribute> = None;
@@ -87,6 +88,15 @@ impl Parser<'_> {
                             "an attribute's argument is a plain string, without `${…}`",
                         )
                         .into());
+                    }
+                    Some(Tok::Upper(_) | Tok::Lower(_)) => {
+                        let value = self.mark();
+                        self.bump();
+                        while self.peek() == Some(&Tok::Dot) {
+                            self.bump();
+                            self.def_name()?;
+                        }
+                        self.node(value, NodeKind::AttributeValue);
                     }
                     _ => {}
                 }

@@ -249,6 +249,14 @@ fn an_attribute_list_that_fits_drops_its_trailing_comma() {
 }
 
 #[test]
+fn an_attribute_that_names_a_value_keeps_its_name_whole() {
+    check(
+        "@[json]\ntype Paid = { @[json.as  Json.seconds,] at: Instant }\n",
+        "@[json]\ntype Paid = { @[json.as Json.seconds] at: Instant }\n",
+    );
+}
+
+#[test]
 fn an_if_breaks_one_clause_a_line() {
     // S19.
     let a = long(50);

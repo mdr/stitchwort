@@ -748,6 +748,35 @@ fn attributes_on_types_constructors_and_fields() {
     assert_eq!(on_fields, [vec![vec!["js.name \"type\""], vec![]]]);
 }
 
+/// The argument of an attribute may be the name of a value, in parts as any
+/// name is; the attribute's span ends with it.
+#[test]
+fn an_attributes_argument_may_name_a_value() {
+    let text = "type T = { @[json.as Json.seconds, json.x] a: Nat, @[json.as own] b: Nat }\n";
+    let module = parse(text);
+    let Decl::Data { ctors, .. } = &module.decls[0] else {
+        panic!()
+    };
+    let named: Vec<(&str, Option<&str>, &str)> = (ctors[0].fields.iter())
+        .flat_map(|field| &field.attrs)
+        .map(|a| {
+            (
+                a.name.text.as_str(),
+                a.value.as_ref().map(|v| v.text.as_str()),
+                &text[a.span.start as usize..a.span.end as usize],
+            )
+        })
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("json.as", Some("Json.seconds"), "json.as Json.seconds"),
+            ("json.x", None, "json.x"),
+            ("json.as", Some("own"), "json.as own"),
+        ]
+    );
+}
+
 #[test]
 fn a_multi_line_attribute_group_may_close_at_column_0() {
     let module = parse(

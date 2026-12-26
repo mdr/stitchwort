@@ -769,6 +769,19 @@ fn a_styled_types_field_is_refused_as_a_change_of_the_key_it_is_written_as() {
     );
 }
 
+/// The value an attribute names is a use of it like any other.
+#[test]
+fn a_codec_that_a_field_names_is_renamed_there() {
+    let dir = project("marked-codec");
+    let named = MARKED.replace("owner: Text", "@[json.as shouted] owner: Text")
+        + "\ndef shouted: Std.Json.Codec Text := Std.Json.Codec.via Text.toAsciiUpper Ok\n";
+    std::fs::write(dir.join("src/depot.sw"), &named).unwrap();
+    let output = rename(&dir, &["Depot.shouted", "loud"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    let renamed = read(&dir, "src/depot.sw");
+    assert!(renamed.contains("@[json.as loud] owner: Text"), "{renamed}");
+}
+
 /// With the key named, the rename changes nothing the program writes or
 /// reads, and goes through.
 #[test]
