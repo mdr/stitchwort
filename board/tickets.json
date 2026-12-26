@@ -1,5 +1,5 @@
 {
-  "next": 8571,
+  "next": 8575,
   "tickets": [
     {
       "id": 47,
@@ -87504,7 +87504,7 @@
     {
       "id": 8553,
       "title": "Paging: the rows after the last one seen, for a query in any order, with the cursor made from the order and a row (.thenBy, .after)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87512,7 +87512,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 3; 40 lines by hand in app/src/Billing/Listing.sw, and nothing checks that the order and the cursor agree. Also an optional filter (.whereSome).",
+      "body": "docs/reviews/eighth-database-trial.md finding 3; 40 lines by hand in app/src/Billing/Listing.sw, and nothing checks that the order and the cursor agree. Also an optional filter (.whereSome).\n\nDone on lane/SW-8553 (a374bc3b85), in batch-72: Sql.Ordered.after, afterGiven and cursor, whereGiven and whereThatGiven, and the law Sql.Ordered.pagesAreAll (pages one after another are the whole list, where no two rows are level). About 30,000 statements compared with PostgreSQL, no difference. My provisional calls: the cursor is plain readable text; an order's column type now needs Sql.Stored as well as Sql.Ranked. Model result: Opus, worked, 45 min for two tickets (est. 90).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87552,7 +87552,7 @@
     {
       "id": 8556,
       "title": "Grouping by a function of a column: the month or year of a date",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87560,7 +87560,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/eighth-database-trial.md finding 6. .groupBy (Sql.monthOf .day).",
+      "body": "docs/reviews/eighth-database-trial.md finding 6. .groupBy (Sql.monthOf .day).\n\nDone on lane/SW-8553 (54d0af7c6c), in batch-72: Sql.monthOf and Sql.yearOf give the first day of the month or year, for grouping, ordering, filters and paging; a moment's is UTC's.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87785,6 +87785,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8571,
+      "title": "The PostgreSQL comparison counts generated pages and calendar questions by kind, as it does the others",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-8553's lane and SW-8540's met in the merge into batch 72: genParcelPage, genVisitPage and genCalendar draw from a match on a number, so a kind that never tells anything isn't seen. Make them kinds (inTurn, allKinds), and run the merged program against PostgreSQL: it checks, but hasn't been run since the merge.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8572,
+      "title": "A lemma that an order ending in the table's own key leaves no two rows level, for pagesAreAll",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8553: using Sql.Ordered.pagesAreAll on a real list takes about 25 lines of glue; this would take most of it away.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8573,
+      "title": "Base64: a round-trip law and the URL-safe form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-8553. RFC 4648 section 5.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8574,
+      "title": "rewrite with Date.civil facts runs out of resources, and cases on a goal with firstOfMonth runs out of its budget",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8553; both had easy ways round. Reproduce first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
