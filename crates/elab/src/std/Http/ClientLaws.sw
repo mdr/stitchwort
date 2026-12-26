@@ -33,6 +33,22 @@ theorem Http.Request.withBearerCarries ∀ (request signed: Http.Request) (token
     Void.impossible
       (Option.noneNotSome signed (Eq.trans (Http.Request.withBearer.eq.ifFalse request token fine).flipped done))
 
+--| A request with a key in a header of its own carries it, whatever it had
+--| under that name before, and the header is secret, so it prints as `***`.
+theorem Http.Request.withKeyCarries ∀ (request signed: Http.Request) (header: Text) (key: Std.Secret)
+    (done: request.withKey header key = Some signed):
+    (signed.headers.entries.take 1).map (entry => (entry.name, entry.value, entry.secret))
+      = [(header.toAsciiLower, key.reveal, True)] :=
+  if fine: Http.Header.carries key.reveal = True then
+    let sent := Eq.trans (Http.Request.withKey.eq.ifTrue request header key fine).flipped done
+    match read: Http.Header.parse header key.reveal, sent with
+      | Some parsed, sent =>
+        let is := Http.Header.parseGives header key.reveal parsed read
+        rewrite <- Option.someInjective sent, is.left, is.right
+  else
+    Void.impossible
+      (Option.noneNotSome signed (Eq.trans (Http.Request.withKey.eq.ifFalse request header key fine).flipped done))
+
 --| An API that serves the list of pages `[first, ..rest]`, as an `ask` for
 --| [`Http.Client.pages`]: a cursor is where in the list it stands, the page there and
 --| those after it. It emits each page that it is asked for.

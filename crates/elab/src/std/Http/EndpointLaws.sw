@@ -73,7 +73,7 @@ theorem Http.Endpoint.refusingReadsBack ∀ [a b r: Type] [auto codec: Json.Code
 --| such as [`Http.Hole.natIsSegment`] and [`Http.Hole.natReadShow`]; a text
 --| hole of a segment needs [`Http.Link.isSegment`] of its text.
 type Http.Endpoint.Arrives (a b: Type) (endpoint: Http.Endpoint a b) (holes: a): Prop = {
-  addressed: (Http.Request.printed endpoint.method endpoint.path holes).path.all Http.Link.isSegment = True,
+  addressed: endpoint.path.addresses (Http.Request.printed endpoint.method endpoint.path holes).path = True,
   method: (Http.Request.printed endpoint.method endpoint.path holes).method = endpoint.method,
   reads: endpoint.path.read
     (Http.Request.printed endpoint.method endpoint.path holes)
@@ -97,7 +97,7 @@ theorem Http.Hole.natIsSegment ∀ (n: Nat): Http.Link.isSegment n.toText = True
 --| endpoint reads it, for holes that have an address.
 theorem Http.Endpoint.callReads ∀ [a b: Type] (endpoint: Http.Endpoint a b) (to: Http.Origin)
     (holes: a) (respond: Http.Request → Http.Response)
-    (addressed: (Http.Request.printed endpoint.method endpoint.path holes).path.all Http.Link.isSegment = True):
+    (addressed: endpoint.path.addresses (Http.Request.printed endpoint.method endpoint.path holes).path = True):
     let request := Http.Request.printed endpoint.method endpoint.path holes
     Http.Client.answeredBy respond (() => endpoint.call to holes)
       = endpoint.read ({ to, request }: Http.Call).line (respond request) :=

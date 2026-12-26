@@ -58,6 +58,16 @@ def issues (name: Text): {Client} Result (List Issue) (Unfinished Issue) :=
   Client.pages (most := 10) (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage) (.items) (.next)
 -- end pages
 
+-- begin headers
+--| Runs `prog` with what the tracker's manual asks of every call: the version of its API, and who is calling.
+def Tracker.calling (prog: () → {Client | e} a): {Client | e} a :=
+  Client.withHeaders tracker [("x-api-version", "2026-10-01"), ("user-agent", "wort-desk (ops@wort.example)")] prog
+
+--| Opens an issue once, however often it is asked with the same key.
+def openOnce (name: Text) (draft: Draft) (key: Text): {Client} Result Issue Problem :=
+  Client.call Post tracker Tracker.open (name, draft) Issue (headers := [("idempotency-key", key)])
+-- end headers
+
 -- begin fake
 --| The tracker as the tests have it: a few routes, on the paths the calls use.
 def Tracker.fake: Http.Routes e := [
@@ -98,6 +108,21 @@ test "an old token is renewed and the call made again" :=
   let signed := () =>
     Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
   (Client.answeredBy Tracker.guarded signed).map (.stars.toNat) |> .toOption == Some 3
+
+test "every call has the version, and the one that opens an issue its key" :=
+  let picky := (request: Request) =>
+    if ["x-api-version", "idempotency-key"].all (name => (request.headers.get name).isSome) then
+      Tracker.fake.answer request
+    else Http.Response.empty Status.badRequest
+  let opened := () => Tracker.calling (() => openOnce "wort" { title = "It rains", labels = [] } "k-1")
+  (Client.answeredBy picky opened).map (.number.toNat) |> .toOption == Some 7
+
+test "a key in a header of its own" :=
+  let keyed := (request: Request) =>
+    if request.headers.get "x-api-key" == Some "k3y" then Tracker.fake.answer request
+    else Http.Response.empty Status.unauthorized
+  let asked := () => Client.signedIn tracker (Secret.of "k3y") (header := "x-api-key") (() => repo "wort")
+  (Client.answeredBy keyed asked).isOk
 
 test "a wrong answer says where" :=
   let wrong := (_: Request) =>

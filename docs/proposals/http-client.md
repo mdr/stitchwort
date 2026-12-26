@@ -656,7 +656,7 @@ refusals are a reason only, and become `BadAnswer`.
 | 1xx | an interim response: read and dropped, at most 4 of them, their bytes counted against the head limit. We never send `Expect`, so a `100` is a surprise but a legal one |
 | The answer to `HEAD`; 204; 304 | no body, whatever the headers say. So the reader is told the request's method |
 | `content-length` or `chunked` | as for a request |
-| Neither, and a status that has a body | **refused**: "the response doesn't say where it ends". The RFC lets such a body run until the connection closes, and then a connection cut short looks the same as a whole answer |
+| Neither, and a status that has a body | **refused** here, and read until the connection closes as built (the note in §9): "the response doesn't say where it ends". The RFC lets such a body run until the connection closes, and then a connection cut short looks the same as a whole answer |
 | Any other `transfer-encoding`, any `content-encoding` but `identity` | refused. We send `accept-encoding: identity` and never unpack: an unpacked body has no limit worth the name |
 | Bytes after the response | the response stands; the connection is closed, never reused |
 
@@ -832,6 +832,16 @@ sections above:
   close isn't, so a body cut short by a program that died looks whole.
 - The reader's refusals are `Http.Unanswered.NoAnswer`, not a case of their
   own.
+- After the review (SW-8638): the client has a chunk reader of its own,
+  which ignores extensions and drops trailers, within a limit; a header
+  value that isn't UTF-8 is read with U+FFFD, but for a length and an
+  encoding; and a status line may end at its code. The server's reader
+  refuses what it did (D4179).
+- An answer that comes before the whole request is sent is given if the
+  send then fails. If the server leaves the connection open and reads no
+  more, the call still waits for its limit: `Net` has no operation that
+  sends and says when something arrives, which is what RFC 9112 §9.5 asks
+  of a client with a long body.
 - Every interim answer but 101 is skipped, four at most; one that says it
   has a body is refused.
 - The body's limit is `Http.Call.mostBody`; the head's 32 KiB count the

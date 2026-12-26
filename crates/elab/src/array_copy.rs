@@ -8,7 +8,7 @@
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId, Term};
+use stitchwort_core::{DataId, DefId, ResourceError, Term};
 use stitchwort_syntax::Diagnostic;
 
 use crate::Elaborator;
@@ -20,14 +20,35 @@ impl Elaborator {
     /// The copy warnings of `id`'s body, one per change that copies, and
     /// of the `match`es lifted out of it: a change inside one is charged
     /// by `id`'s time function as much as one written in `id`.
+    ///
+    /// They decide nothing, so what they take is apart from the limits of the
+    /// declaration just checked, which goes on as it was if they run out. A
+    /// long chain of callees not analysed yet (loaded from the check cache)
+    /// may be too deep to follow at once: then they are analysed first,
+    /// callees before callers. A single body too deep to analyse has no
+    /// warnings.
     pub(crate) fn array_copy_warnings(&self, id: DefId) -> Vec<Diagnostic> {
+        let budget = &self.kernel.machine.budget;
+        let (found, _) = budget.apart(|| self.copies_in(id));
+        if let Ok(found) = found {
+            return found;
+        }
+        let (found, _) = budget.apart(|| {
+            self.consume_callees_first(id)?;
+            self.copies_in(id)
+        });
+        found.unwrap_or_default()
+    }
+
+    /// [`Self::array_copy_warnings`], or that the budget ran out.
+    fn copies_in(&self, id: DefId) -> Result<Vec<Diagnostic>, ResourceError> {
         let mut seen = HashSet::default();
         let mut out = Vec::new();
         for owner in self.with_lifted_matches(id) {
             if !self.mentions_arrays(owner) {
                 continue;
             }
-            for v in self.consume_verdicts_of(owner) {
+            for v in self.consume_verdicts_of(owner)? {
                 // A record's function field: unknowable here, and a warning at it
                 // would be the same whether its callers share or not.
                 let unknowable = v.reason == Reason::FieldFunction;
@@ -37,7 +58,31 @@ impl Elaborator {
                 out.push(self.array_copy_warning(&v));
             }
         }
-        out
+        Ok(out)
+    }
+
+    /// Analyses every definition `id` reaches, in the order they were
+    /// declared, so that none waits on a chain of others.
+    fn consume_callees_first(&self, id: DefId) -> Result<(), ResourceError> {
+        let mut seen: HashSet<DefId> = HashSet::default();
+        let mut work = vec![id];
+        while let Some(d) = work.pop() {
+            if !seen.insert(d) || !self.analysable(d) {
+                continue;
+            }
+            if let Some(body) = self.kernel.def(d).computing_body() {
+                work.extend(body.subterms().filter_map(|(t, _)| match t {
+                    Term::Def(callee) => Some(*callee),
+                    _ => None,
+                }));
+            }
+        }
+        let mut reached: Vec<DefId> = seen.into_iter().collect();
+        reached.sort_by_key(|d| d.0);
+        for d in reached {
+            self.consume_summary(d)?;
+        }
+        Ok(())
     }
 
     /// `id`, then the lifted `match` helpers (`id.%match1`) its body calls,

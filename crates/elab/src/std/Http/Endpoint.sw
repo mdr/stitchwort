@@ -149,14 +149,19 @@ def Http.Endpoint.refusing (endpoint: Http.Endpoint a b) (status: Http.Status) (
 
 --| Calls the endpoint at this origin, given what its path's holes hold:
 --| `Tracker.repo.call tracker name`. What comes back is an `Ok` of what
---| the endpoint says, or the [`Http.Problem`]. It is sent once, and takes
---| at most `within`, 5 seconds unless it is given.
-def Http.Endpoint.call (endpoint: Http.Endpoint a b) (to: Http.Origin)
-    (holes: a) (within: Duration := Duration.ofSeconds 5):
+--| the endpoint says, or the [`Http.Problem`]. It is sent once. `within`,
+--| `mostBody` and `headers` may follow, as in [`Http.Client.call`]; a header
+--| is the caller's own to add, and no part of what the endpoint says.
+def Http.Endpoint.call (endpoint: Http.Endpoint a b) (to: Http.Origin) (holes: a)
+    (within: Duration := Duration.ofSeconds 5) (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result b Http.Problem :=
   let read := (response: Http.Response) =>
     endpoint.read ({ to, request = Http.Request.printed endpoint.method endpoint.path holes }: Http.Call).line response
-  match Http.Client.callWhole endpoint.method to endpoint.path holes (within := within) with
+  match Http.Client.callWhole endpoint.method to endpoint.path holes
+    (within := within)
+    (mostBody := mostBody)
+    (headers := headers) with
     | Ok response => read response
     | Err (Refused response _) => read response
     | Err problem => Err problem
@@ -164,10 +169,11 @@ def Http.Endpoint.call (endpoint: Http.Endpoint a b) (to: Http.Origin)
 --| [`Http.Endpoint.call`] for a caller with nothing to decide: a problem
 --| is a `Fail` with [`Http.Problem.describe`]'s words. A refusal the
 --| endpoint has a type for ([`Http.Endpoint.refusing`]) is still given.
-def Http.Endpoint.callOrFail (endpoint: Http.Endpoint a b) (to: Http.Origin)
-    (holes: a) (within: Duration := Duration.ofSeconds 5):
+def Http.Endpoint.callOrFail (endpoint: Http.Endpoint a b) (to: Http.Origin) (holes: a)
+    (within: Duration := Duration.ofSeconds 5) (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
+    [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client, Fail} b :=
-  match endpoint.call to holes (within := within) with
+  match endpoint.call to holes (within := within) (mostBody := mostBody) (headers := headers) with
     | Ok answer => answer
     | Err problem => problem.fail
 
@@ -234,6 +240,25 @@ test "Http.Endpoint.call: a refusal of that status with another body is a Misrea
       "Ok (Ok \"b\")",
       "Err (PUT https://api.example.com/v2/items/a: 204, and the answer doesn't read: line 1, column 1: expected a value, found the end)",
       "Err (PUT https://api.example.com/v2/items/a: refused, 301)"]
+
+--| What each call made was given: its limits and its `x-a`.
+def Http.Tests.Endpoint.given (prog: () → {Http.Client} a): List Text :=
+  Emit.toList (() =>
+    handle prog() with
+      | return _ => ()
+      | Http.Client.send call, resume =>
+        Emit.emit "${call.within.toMillis} ${call.mostBody} ${call.request.headers.get "x-a"}"
+        resume (Ok Http.noContent))
+    |> .fst
+
+test "Http.Endpoint.call: a call's own limits and headers" :=
+  let drop := Http.Tests.Endpoint.drop
+  let api := Http.Tests.Endpoint.api
+  let plain := Http.Tests.Endpoint.given (() => drop.call api "a")
+  let own := Http.Tests.Endpoint.given (() =>
+    Fail.toResult (() =>
+      drop.callOrFail api "a" (within := Duration.ofSeconds 1) (mostBody := 9) (headers := [("x-a", "1")])))
+  plain ++ own == ["5000 1048576 None", "1000 9 Some \"1\""]
 
 test "Http.Endpoint.callOrFail: the answer, or a Fail with the problem's words" :=
   let dropped := (name: Text) =>

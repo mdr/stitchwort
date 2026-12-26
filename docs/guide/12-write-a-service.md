@@ -668,7 +668,9 @@ def Tracker.repo: Path (Text, Option Text) :=
 def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker Tracker.repo (name, Some "brief") Repo
 ```
 
-`repo "wort"` is `GET https://api.tracker.example/v2/repos/wort?fields=brief`. Every call has a time limit, five seconds unless you say otherwise: `(within := Duration.ofSeconds 30)` after the type. It is sent once. What comes back is an `Ok` of a `Repo`, or a `Problem`, whose cases a `match` must cover:
+`repo "wort"` is `GET https://api.tracker.example/v2/repos/wort?fields=brief`. `Path.from` and `.at` take one segment each. For an address that ends in a slash, add `.slash`: `Path.from "repos" |> .slash` is `/repos/`.
+
+Every call has a time limit, five seconds unless you say otherwise: `(within := Duration.ofSeconds 30)` after the type. It is sent once. What comes back is an `Ok` of a `Repo`, or a `Problem`, whose cases a `match` must cover:
 
 - `Unaddressed`: the holes hold something no address can, such as an empty text. Nothing was sent.
 - `NotSent`: the other side was never reached, so nothing happened there.
@@ -676,7 +678,7 @@ def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker T
 - `Refused`: an answer that isn't a 2xx, with all of the response.
 - `Misread`: an answer that isn't what you said it would be, with where and why.
 
-A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and the values in the answer's body, so a token doesn't end up in it.
+A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and the values in the answer's body, so a token doesn't end up in it. It does have the address's path, so a token that an API wants there would show.
 
 An API has its own shape for a refusal, and `refusedWith` reads it as a type of yours (`refusedAs` does, whatever the status; `problem.code` is for services that refuse as this chapter's do):
 
@@ -718,7 +720,28 @@ def issues (name: Text): {Client} Result (List Issue) (Unfinished Issue) :=
   Client.pages (most := 10) (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage) (.items) (.next)
 ```
 
-A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more.
+A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. Given `(renew := …)`, it asks for a new token when the API answers 401, and sends that call once more. The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
+
+### Headers
+
+Many APIs want a header that isn't a secret. One that every call must have goes round the calls, as a token does, and one for a single call goes in the call:
+
+<!-- snippet: issue-tracker.sw#headers -->
+```stitchwort
+--| Runs `prog` with what the tracker's manual asks of every call: the version of its API, and who is calling.
+def Tracker.calling (prog: () → {Client | e} a): {Client | e} a :=
+  Client.withHeaders tracker [("x-api-version", "2026-10-01"), ("user-agent", "wort-desk (ops@wort.example)")] prog
+
+--| Opens an issue once, however often it is asked with the same key.
+def openOnce (name: Text) (draft: Draft) (key: Text): {Client} Result Issue Problem :=
+  Client.call Post tracker Tracker.open (name, draft) Issue (headers := [("idempotency-key", key)])
+```
+
+A call's own header takes the place of one with the same name from `withHeaders`, and of the `content-type` that a body brings. The names are checked when the program is compiled. `host`, `content-length` and a few others are the client's own to write, so naming one doesn't compile. `authorization`, `cookie` and `x-api-key` don't either: a secret goes through `signedIn`, which takes a `Secret` and keeps it out of logs. A value may be known only when the program runs. If it has a line end in it, the call is `NotSent`.
+
+A request says `user-agent: stitchwort` unless you give another. Some public APIs ask for your program's name there, and an address to write to.
+
+An answer's headers come with `Client.callWhole`, which gives the whole response. With `(headers := [("if-none-match", tag)])`, an answer that hasn't changed is a 304, which is a `Refused` like every status that isn't a 2xx.
 
 ### Testing the calls
 
@@ -767,6 +790,21 @@ test "an old token is renewed and the call made again" :=
   let signed := () =>
     Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
   (Client.answeredBy Tracker.guarded signed).map (.stars.toNat) |> .toOption == Some 3
+
+test "every call has the version, and the one that opens an issue its key" :=
+  let picky := (request: Request) =>
+    if ["x-api-version", "idempotency-key"].all (name => (request.headers.get name).isSome) then
+      Tracker.fake.answer request
+    else Http.Response.empty Status.badRequest
+  let opened := () => Tracker.calling (() => openOnce "wort" { title = "It rains", labels = [] } "k-1")
+  (Client.answeredBy picky opened).map (.number.toNat) |> .toOption == Some 7
+
+test "a key in a header of its own" :=
+  let keyed := (request: Request) =>
+    if request.headers.get "x-api-key" == Some "k3y" then Tracker.fake.answer request
+    else Http.Response.empty Status.unauthorized
+  let asked := () => Client.signedIn tracker (Secret.of "k3y") (header := "x-api-key") (() => repo "wort")
+  (Client.answeredBy keyed asked).isOk
 
 test "a wrong answer says where" :=
   let wrong := (_: Request) =>
@@ -863,9 +901,9 @@ Stop the parcel service and ask again: the answer is a 503, and the shop prints 
 What to know of a call that is sent:
 
 - **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows.
-- **It has a connection of its own**, closed afterwards. It is sent once, whatever happens.
+- **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again.
 - **`NotSent` means that nothing can have arrived.** If any of the request may have, it is `NoAnswer`.
-- **The answer's body has a limit**, 1 MiB. For another, make the call by hand: `Client.sent { to, request, mostBody = … }`.
+- **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`.
 - **An answer that isn't clearly one answer is refused**, as `NoAnswer`: two lengths that disagree, say, or a body that is compressed.
 - **Over `http` anybody on the way can read it**, a token included.
 
