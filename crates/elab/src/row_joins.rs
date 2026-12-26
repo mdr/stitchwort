@@ -36,6 +36,14 @@
 //! expected of it lacks ([`note_row`]), so a lambda after a function with
 //! fewer abilities is joined as another function is (SW-8194).
 //!
+//! A call's row has the same trouble with a named function (SW-8721): in
+//! `Emit.forEach IO.printError (() => work ())` the name says that the `e` of
+//! `forEach` is `{IO}`, and a `work` that also fails is refused, though
+//! `line => IO.printError line` leaves `e` open for it. So where a row is
+//! refused after such a name ([`named_first`]), the second check takes each
+//! such name as that lambda ([`as_lambda`]). If that doesn't check either, the
+//! first error is the answer.
+//!
 //! Two functions are joined where their parameters' types and their
 //! results are equal and no unknown is left in either. A row inside a
 //! parameter's or the result's type isn't: `coerce` can't convert there.
@@ -46,6 +54,7 @@
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, eval, force};
 use stitchwort_core::{DataId, Icit, Name, ProofMark, Term, Value};
+use stitchwort_syntax::ast::{self, Expr};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, Result, quote_folded};
@@ -68,14 +77,48 @@ pub(crate) struct Joins {
     open: Vec<(usize, Open)>,
     /// Whether what fails now is a conversion being tried, not a clash.
     converting: bool,
+    names: Names,
+}
+
+/// How a body's check takes a named function that says what a call's row is
+/// before the arguments after it.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Names {
+    /// As it is; the body has none so far.
+    #[default]
+    None,
+    /// As it is; the body has one.
+    Some,
+    /// As it is, and a row was refused after one.
+    Refused,
+    /// As a lambda.
+    Lambdas,
 }
 
 impl Joins {
-    /// For the second check of a body.
-    pub(crate) fn again() -> Joins {
+    /// Whether the body, which failed, is to be checked again.
+    pub(crate) fn again_wanted(&self) -> bool {
+        self.wanted || self.names == Names::Refused
+    }
+
+    /// For the second check of a body whose first noted `self`.
+    pub(crate) fn again(&self) -> Joins {
         Joins {
-            on: true,
+            on: self.wanted,
+            names: if self.names == Names::Refused {
+                Names::Lambdas
+            } else {
+                Names::None
+            },
             ..Default::default()
+        }
+    }
+
+    /// Notes that a row was refused, which a named function before it may have
+    /// made too narrow.
+    fn row_refused(&mut self) {
+        if self.names == Names::Some && !self.converting {
+            self.names = Names::Refused;
         }
     }
 
@@ -83,6 +126,7 @@ impl Joins {
         !self.on
             && !self.wanted
             && !self.converting
+            && self.names == Names::None
             && self.clash.is_none()
             && self.found.is_empty()
             && self.open.is_empty()
@@ -199,6 +243,9 @@ fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Resu
     let Ok(Some((joined, rows))) = joined else {
         return Ok(());
     };
+    if rows.is_some() {
+        cx.e.decl.row_joins.borrow_mut().row_refused();
+    }
     let joined = match joined.filter(|joined| !mentions_unknown(joined)) {
         Some(joined) if as_found && !cx.conv_now(&cx.eval(&joined)?, found)? => None,
         joined => joined,
@@ -215,8 +262,14 @@ fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Resu
 /// inside a literal's item or field. An error, as [`note`]'s is.
 pub(crate) fn note_row(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
     {
-        let joins = cx.e.decl.row_joins.borrow();
-        if joins.open.is_empty() || joins.converting {
+        let mut joins = cx.e.decl.row_joins.borrow_mut();
+        if joins.converting {
+            return Ok(());
+        }
+        if !to.labels.is_empty() {
+            joins.row_refused();
+        }
+        if joins.open.is_empty() {
             return Ok(());
         }
     }
@@ -227,6 +280,47 @@ pub(crate) fn note_row(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
         Ok(Some(rows)) => set_clash(cx, None, Some(rows)),
         _ => Ok(()),
     }
+}
+
+/// Notes that `value`, a named function, is given where a call's row isn't
+/// known yet and a later argument's type has it. In the second check of a
+/// body refused for that, the lambda to check in its place.
+pub(crate) fn named_first(cx: &Ctx, value: &Expr, dom: &Value) -> Result<Option<Expr>> {
+    {
+        let mut joins = cx.e.decl.row_joins.borrow_mut();
+        if joins.names == Names::None {
+            joins.names = Names::Some;
+        }
+        if joins.names != Names::Lambdas {
+            return Ok(None);
+        }
+    }
+    let g = cx.g();
+    let mut ty = force(&g, dom.clone())?;
+    let mut level = cx.level();
+    let mut params = 0;
+    while let Value::Pi(_, Icit::Explicit, _, cod, mark) = &ty {
+        let next = force(&g, cod.open(&g, level, mark)?)?;
+        ty = next;
+        level += 1;
+        params += 1;
+    }
+    Ok(Some(as_lambda(value, params)))
+}
+
+/// `x y => value x y`, with names that no program has.
+fn as_lambda(value: &Expr, params: usize) -> Expr {
+    let span = value.span();
+    let names: Vec<ast::Name> = (0..params)
+        .map(|i| ast::Name {
+            text: format!("%{i}"),
+            span,
+        })
+        .collect();
+    let body = names.iter().fold(value.clone(), |f, x| {
+        Expr::App(Box::new(f), Box::new(Expr::Var(x.clone())))
+    });
+    Expr::Lam(names, Box::new(body), span)
 }
 
 /// Runs `convert`, which tries to make a term fit and may fail with nothing

@@ -4848,7 +4848,9 @@ impl Elaborator {
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
     /// body had items, or a record or constructor had fields, that are
     /// functions with different abilities, once more, with such a literal's
-    /// type made one that has them all (`row_joins`, SW-8109, SW-7737).
+    /// type made one that has them all (`row_joins`, SW-8109, SW-7737); and so
+    /// if a row was refused in a call after a named function that had said what
+    /// the row is, with a lambda in the name's place (SW-8721).
     /// Outside the body's other retries, so a body one of them saves is as
     /// it was, and once for the whole body, however the literals nest. The
     /// second attempt is the answer, its terms or its error.
@@ -4862,7 +4864,8 @@ impl Elaborator {
             self.decl.stuck_on_goal.borrow().clone(),
         );
         let first = attempt(self);
-        let wanted = self.decl.row_joins.borrow().wanted;
+        let noted = self.decl.row_joins.borrow().again();
+        let wanted = self.decl.row_joins.borrow().again_wanted();
         let first_error = match first {
             Err(e) if wanted && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
             first => {
@@ -4886,11 +4889,15 @@ impl Elaborator {
         };
         let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
-        let mut second = again(self, row_joins::Joins::again());
+        let literals = noted.on;
+        let mut second = again(self, noted);
         fired.outcome(&second);
-        // An item's clash that its literal didn't take: the error is the
-        // first attempt's.
-        if matches!(&second, Err(e) if e.kind == Kind::ItemsJoin) {
+        // An item's clash that its literal didn't take, or a named function
+        // that a lambda in its place doesn't help: the error is the first
+        // attempt's.
+        if matches!(&second, Err(e) if e.kind == Kind::ItemsJoin
+            || !literals && !undo::fatal(e) && e.kind != Kind::OpenGoal)
+        {
             second = again(self, row_joins::Joins::default());
         }
         drop(telling);
