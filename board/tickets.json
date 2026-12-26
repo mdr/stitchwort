@@ -1,5 +1,5 @@
 {
-  "next": 8613,
+  "next": 8616,
   "tickets": [
     {
       "id": 47,
@@ -86255,7 +86255,7 @@
     {
       "id": 8478,
       "title": "schema --check gives 'a migration was added or changed' as the only reason a file differs; a newer library can be one too",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86263,7 +86263,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Seen by Overmind checking batch 66 (SW-8409, SW-8427).",
+      "body": "Seen by Overmind checking batch 66 (SW-8409, SW-8427).\n\nDone on lane/SW-8597 (aa8b872bd7): --check names the migrations that differ, or says it is the layout, or shows the first line that differs.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": []
@@ -87153,7 +87153,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.\n\nFixed on lane/SW-8529 (39bf18199b, Overmind), in batch-71. After a cancelled check the next in the same session could refuse a correct program with E-NO-TIME: why f.time couldn't be made was kept for the core's functions, and that reason could be that the check was cancelled. A rewind now empties them. Waits for the two AoC rewind tests, queued on Overmind.",
+      "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.\n\nFixed on lane/SW-8529 (39bf18199b, Overmind), in batch-71. After a cancelled check the next in the same session could refuse a correct program with E-NO-TIME: why f.time couldn't be made was kept for the core's functions, and that reason could be that the check was cancelled. A rewind now empties them. Waits for the two AoC rewind tests, queued on Overmind.\n\n26 Dec: on Overmind rewinding_changes_nothing_for_the_aoc_project had no result within 3 h at load 16 (no failure); it passed on the Mac in the full run of 25-26 Dec, so it isn't run again there.\n\nCORRECTION of the note above: neither test passed in the full run of 25-26 Dec; both FAILED there, before the fix 39bf18199b, and neither has passed since. To be run on the Mac on batch 73, once its check is through.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
@@ -88201,7 +88201,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88257,7 +88257,7 @@
     {
       "id": 8594,
       "title": "When a match made again as nested ones shows that a missing case is real, the message still says it may be impossible: the first error is the one kept",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88273,7 +88273,7 @@
     {
       "id": 8595,
       "title": "arithmetic lists the same case fact several times when a comparison is in several sides of the goal (d ≤ c (case) twelve times)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88305,7 +88305,7 @@
     {
       "id": 8597,
       "title": "Changing a column of a service that can't stop: tablesFit and the start both refuse a column the program no longer names; a leftOver list in the library, and a guide page with the releases in order",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88313,7 +88313,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 3. The trial wrote theorem tablesFit: Schema.current.faults Tables.all = Tables.leftOver and (accepted := Tables.leftOver). A column left over must keep a default for the new program and may not become null for the old one. An old copy also answers 500 on rows it can't read (a new state).",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 3. The trial wrote theorem tablesFit: Schema.current.faults Tables.all = Tables.leftOver and (accepted := Tables.leftOver). A column left over must keep a default for the new program and may not become null for the old one. An old copy also answers 500 on rows it can't read (a new state).\n\nDone on lane/SW-8597 (23f02d77d6, 5b922ecb50), in batch-74: Customers.table.described |> .withLeftOver \"name\" Text; the schema theorem and the start ask that both versions can work; chapter 14, Changing a column of a service that can't stop (four releases, each pair run side by side on PostgreSQL 18.6 by the lane). Not for a column in the key or with a foreign key: there the service has to stop. The name is my provisional call. schema --check fails once for a file with a defaulted column until it is written again. Model result: Opus, worked, 32 min for five tickets (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88321,7 +88321,7 @@
     {
       "id": 8598,
       "title": "Two proved versions running side by side break a rule silently: an old copy took a payment of 10000 on an invoice with 9000 credited. Say it in chapters 14 and 15 and at the old copy's start",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88329,7 +88329,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 2. The theorem is about one version of the program. At its start an old copy could say that a table it doesn't know may take part in a rule. Best, later: the old version's requests among the theorem's.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 2. The theorem is about one version of the program. At its start an old copy could say that a table it doesn't know may take part in a rule. Best, later: the old version's requests among the theorem's.\n\nDone on lane/SW-8597 (23f02d77d6, 5b922ecb50): chapter 15, One version of the program; an old copy's start names tables and columns it doesn't know and words it lacks. For a theorem over two versions the lane sketched: a view from the new model to the old, each old write proved a write on the new model, then a serve that takes requests of either version.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88337,7 +88337,7 @@
     {
       "id": 8599,
       "title": "A literal list of some of a type's cases in a query (Sql.isIn [Sent, Paid]) is never asked about when a case is added: a year's report would have lost its disputed invoices",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88345,7 +88345,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 4. The guide first: a function that matches on every state, and its values as the filter (State.counts in the trial's app). A lint is a second step: count its firings before proposing it.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 4. The guide first: a function that matches on every state, and its values as the filter (State.counts in the trial's app). A lint is a second step: count its firings before proposing it.\n\nDone on lane/SW-8597 (5b922ecb50): chapter 14 shows a function over every case and its values as the filter. A literal list of cases stands in one query in docs, examples and the trials' apps (the one that went wrong): no lint.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88353,7 +88353,7 @@
     {
       "id": 8600,
       "title": "A proof that repeats a handler's test breaks when the test is written another way (x == \"\" to x.isEmpty), and the message points at the proof's before, not at the test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88385,7 +88385,7 @@
     {
       "id": 8602,
       "title": "fmt reformats the generated Schema.sw, and schema --check then blames a migration nobody changed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88393,7 +88393,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 7. schema should write the file as fmt leaves it. See SW-8478 for the same message's other false reason.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 7. schema should write the file as fmt leaves it. See SW-8478 for the same message's other false reason.\n\nDone on lane/SW-8597 (aa8b872bd7), with a test that fmt changes nothing.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88417,7 +88417,7 @@
     {
       "id": 8604,
       "title": "check --only of a theorem in a file with a parse error elsewhere repeats that error for each and doesn't say whether the one asked for was checked",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88433,7 +88433,7 @@
     {
       "id": 8605,
       "title": "Small documentation faults from the ninth trial: paths into crates/ that a reader with only the guide doesn't have; doc on a type made with a constructor shows no fields (Http.Route.Keeps.Kept)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88553,7 +88553,55 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8590 on purpose: too high is safe, too low is false. The shapes are in copy_model.sw with the machine's count and ours. A fold's charge for each step first, if it turns a linear bound into a quadratic one.",
+      "body": "Left by SW-8590 on purpose: too high is safe, too low is false. The shapes are in copy_model.sw with the machine's count and ours. A fold's charge for each step first, if it turns a linear bound into a quadratic one.\n\nFirst: (xs.foldLeft a step).size + a.size is charged a copy for each step where the machine makes one, so a true linear bound of that shape can't be proved. So already in batch 72 for a lambda written in place; new with SW-8590 for a named step, which was charged nothing. Way round: fold over a.copy (a constant charge).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8613,
+      "title": "A column left over (.withLeftOver) can still be named in an SQL text, and that fails only once the column is dropped: check such texts against the schema without it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8597. The guide warns of it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8614,
+      "title": "The cut-short time analysis test and the digest pin take 238 s together under load, nearly all the first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8590.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8615,
+      "title": "Array.empty has no time function, so nothing that uses it has one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8590; the same in batch 72.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
