@@ -369,6 +369,18 @@ theorem Sql.dayOfHolds ∀ (of: FieldOf row Instant) (day: Date) (r: row):
     ((Sql.dayOf of).passes (Sql.is day)).holds r = ((of.get r).date == day) :=
   cases
 
+--| A row passes `expr.passes (Sql.is day)`, `expr` being a day worked out
+--| from the row, exactly when that day is the one asked for.
+theorem Sql.Expr.isDayHolds ∀ (expr: Sql.Expr row Date) (day: Date) (r: row):
+    (expr.passes (Sql.is day)).holds r = (expr.column.get r == day) :=
+  cases
+
+--| A row passes `(Sql.monthOf field).passes (Sql.is first)` exactly when the
+--| month of its day has `first` as its first day.
+theorem Sql.monthOfHolds ∀ (of: FieldOf row Date) (first: Date) (r: row):
+    ((Sql.monthOf of).passes (Sql.is first)).holds r = ((of.get r).firstOfMonth == first) :=
+  (Sql.monthOf of).isDayHolds first r
+
 --| A row passes `(Sql.atLeast moment).on field` exactly when the column's
 --| moment is that one or later.
 theorem Sql.atLeastHoldsInstant ∀ (of: FieldOf row Instant) (moment: Instant) (r: row):

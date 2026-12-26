@@ -759,6 +759,10 @@ def waiting: Sql.Ordered Shop Job Job :=
 --| How many jobs were taken on each day. A day is UTC's.
 def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
   Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
+
+--| How many jobs were taken on in each month, a month being its first day.
+def takenPerMonth: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
+  Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.monthOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 ```
 
 `Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL.
@@ -766,6 +770,8 @@ def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Opti
 In an order a null comes last going up and first going down. So the newest by `Sql.descending .taken` is a job with no date, if there is one. Leave those out first, with `.where .taken Sql.notNull`.
 
 `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone. For a day somewhere else, ask from its first moment up to the next day's: `.where .taken (Sql.atLeast (Some midnight)) |> .where .taken (Sql.lessThan (Some nextMidnight))`.
+
+`Sql.monthOf` and `Sql.yearOf` are the month and the year, of a moment or of a column of days. Each is a `Date`, the first day of the month or the year, so 24 December 2026 is in the month `2026-12-01`. Its `.month` and `.year` are the numbers. A month with no jobs has no row.
 
 A unique column is there for its clash:
 
@@ -1119,6 +1125,8 @@ test "a job nobody has taken on is waiting, and in no line of the join" :=
 test "jobs taken on each day, a second before midnight being the day before" :=
   takenPerDay.run shop
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
+
+test "jobs taken on each month" := takenPerMonth.run shop == [{ key = Some (Date.of 2026 12 1), total = 3 }]
 
 test "mechanics with nothing to do, and those who have had an owner's job" :=
   let reopened := (Jobs.table.set [Sql.to .done False] .id (Sql.is 2)).leaves shop

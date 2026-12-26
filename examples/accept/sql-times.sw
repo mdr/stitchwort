@@ -87,3 +87,26 @@ test "a finish is recorded with the time of the service's clock" :=
 test "a moment is sent as PostgreSQL writes it" :=
   (Clock.fixed morning (() => finished 17)).steps.map (.statement.query.values)
     == [[Some "17", Some "2026-12-24 09:30:00+00"]]
+
+--| How many runners entered in each month, a month being its first day.
+def enteredByMonth: Sql.Ordered Race (Sql.Group Date Nat) (Sql.Group Date Nat) :=
+  Runners.table.all.groupBy (Sql.monthOf .entered) Sql.count |> .ordered Sql.byKey.ascending
+
+--| How many finished in each year, by the year's first day.
+def finishedByYear: Sql.Ordered Race (Sql.Group Date Nat) (Sql.Group Date Nat) :=
+  Finishes.table.all.groupBy (Sql.yearOf .crossed) Sql.count |> .ordered Sql.byKey.descending
+
+test "the months and the years, before 1970 too" :=
+  let runner := (id: Nat) (entered: Date) => ({ id, entered, paid = None }: Runner)
+  let old := {
+    runners = [
+      runner 1 (Date.of 1969 12 31),
+      runner 2 (Date.of 2026 11 2),
+      runner 3 (Date.of 1969 12 1),
+      runner 4 (Date.of 2025 11 2)
+    ],
+    finishes = [{ runner = 1, crossed = Instant.at (Date.of 1969 12 31) 23 59 59 }, ..race.finishes]
+  }
+  (enteredByMonth.run old).map (month => (month.key, month.total))
+    == [(Date.of 1969 12 1, 2), (Date.of 2025 11 1, 1), (Date.of 2026 11 1, 1)]
+    ∧ (finishedByYear.run old).map (year => (year.key.year, year.total)) == [(2026, 3), (1969, 1)]

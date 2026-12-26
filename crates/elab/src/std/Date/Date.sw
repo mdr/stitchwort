@@ -117,6 +117,17 @@ def Date.month (date: Date): Nat := date.civil.snd.fst
 --| The day of the month, from 1: `(Date.of 2026 12 24).day` is 24.
 def Date.day (date: Date): Nat := date.civil.snd.snd
 
+--| The first day of the date's month: 1 December 2026 for the 24th. Dates
+--| of one month share it, and no others do ([`Date.sameFirstOfMonth`]), so it
+--| stands for the month, to group by or to compare. The next month's is
+--| `(date.firstOfMonth.addDays 31).firstOfMonth`.
+def Date.firstOfMonth (date: Date): Date :=
+  let (year, month, _) := date.civil
+  { days = (Date.March.ofCivil year month 1).toDays }
+
+--| The first day of the date's year: 1 January 2026 for 24 December 2026.
+def Date.firstOfYear (date: Date): Date := { days = (Date.March.ofCivil date.year 1 1).toDays }
+
 --| The days of the week, in order from Monday, as ISO 8601 has them.
 type Date.Weekday =
   | Monday
@@ -219,6 +230,15 @@ test "Date.civil: the ends of months, years, centuries and the 400 years, and be
       (0, 1, 1),
       (-1, 12, 31)
     ]
+
+test "Date.firstOfMonth and Date.firstOfYear: leap days, the end of a year, and before 1970" :=
+  let firsts := (date: Date) => (date.firstOfMonth, date.firstOfYear)
+  firsts (Date.of 2024 2 29) == (Date.of 2024 2 1, Date.of 2024 1 1)
+    ∧ firsts (Date.of 2026 12 31) == (Date.of 2026 12 1, Date.of 2026 1 1)
+    ∧ firsts (Date.of 1969 12 31) == (Date.of 1969 12 1, Date.of 1969 1 1)
+    ∧ firsts (Date.of 1 1 1) == (Date.of 1 1 1, Date.of 1 1 1)
+    ∧ firsts (Date.of (-44) 3 15) == (Date.of (-44) 3 1, Date.of (-44) 1 1)
+    ∧ ((Date.of 2024 1 31).firstOfMonth.addDays 31).firstOfMonth == Date.of 2024 2 1
 
 test "Date.weekday: a week from a Monday, and days before 1970" :=
   (List.range 0 7).map (count => ((Date.of 2026 12 21).addDays count.toInt).weekday)

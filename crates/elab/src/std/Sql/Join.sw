@@ -352,6 +352,78 @@ def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr 
 --| `.where (.placed) (Sql.atLeast start) |> .where (.placed) (Sql.lessThan next)`.
 def Sql.dayOf [auto dated: Sql.Dated a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).dayOf
 
+--| A type that has a day of the calendar, for its month and its year, and
+--| `b`, the type of a day of it: a day itself, a moment, whose day is UTC's,
+--| and an `Option` of either, where a null has none. `moved` is a day worked
+--| out from the value's, `onDay` the same value of another day, and `civil`
+--| the SQL of the value's day or time as a `timestamp`, which knows no time
+--| zone. That `civil` is the time `moved` starts from is the word of whoever
+--| writes an instance.
+@[audit.byWord]
+interface Sql.OnCalendar (a: Type) (b: Type) = {
+  moved: (Date → Date) → a → b,
+  onDay: a → b → a,
+  civil: (said: Text) → Text
+}
+
+instance Sql.OnCalendar.date: Sql.OnCalendar Date Date :=
+  { moved = to day => to day, onDay = _ day => day, civil = said => "${said}::timestamp" }
+
+instance Sql.OnCalendar.instant: Sql.OnCalendar Instant Date := {
+  moved = to moment => to moment.date,
+  onDay = Sql.Dated.instant.onDay,
+  civil = said => "(${said} at time zone 'UTC')"
+}
+
+instance Sql.OnCalendar.option [auto calendar: Sql.OnCalendar a b]: Sql.OnCalendar (Option a) (Option b) := {
+  moved = to value => value.map (calendar.moved to),
+  onDay = value day => value.flatMap (at => day.map (calendar.onDay at)),
+  civil = calendar.civil
+}
+
+--| The first day of a part of the calendar that the value is in, `part`
+--| being PostgreSQL's name for the part, which `date_trunc` cuts a time to.
+def Sql.Expr.startOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a) (part: Text) (first: Date → Date):
+    Sql.Expr row b :=
+  {
+    said = naming => "date_trunc('${part}', ${calendar.civil (expr.said naming)})::date",
+    column = {
+      name = "${part} in UTC",
+      get = calendar.moved first ∘ expr.column.get,
+      put = r day => expr.column.put r (calendar.onDay (expr.column.get r) day)
+    },
+    worked = True
+  }
+
+--| The month of a value that is no field as it is: see [`Sql.monthOf`].
+def Sql.Expr.monthOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a): Sql.Expr row b :=
+  expr.startOf "month" .firstOfMonth
+
+--| The year of a value that is no field as it is: see [`Sql.yearOf`].
+def Sql.Expr.yearOf [auto calendar: Sql.OnCalendar a b] (expr: Sql.Expr row a): Sql.Expr row b :=
+  expr.startOf "year" .firstOfYear
+
+--| The month that a column of days, or of moments, is in, as the month's
+--| first day: 1 December 2026 for the 24th. In a program it is
+--| `day.firstOfMonth`, or `instant.date.firstOfMonth`, a moment's month being
+--| UTC's as its day is ([`Sql.dayOf`]).
+--|
+--| It is a `Date` like any other: to group by (`.groupBy (Sql.monthOf .day)
+--| Sql.count`), with another key too ([`Sql.From.groupByAll`]), to order by,
+--| to choose, and to ask for (`.whereThat ((Sql.monthOf .day).passes
+--| (Sql.is (Date.of 2026 12 1)))`, always with a month's first day). A month
+--| with no rows makes no group.
+--|
+--| An index on the column doesn't serve a question about its month. The rows
+--| of one month are also those from its first day up to the next month's,
+--| which an index does serve:
+--| `.where .day (Sql.atLeast first) |> .where .day (Sql.lessThan next)`.
+def Sql.monthOf [auto calendar: Sql.OnCalendar a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).monthOf
+
+--| The year that a column of days, or of moments, is in, as its 1 January:
+--| `day.firstOfYear`. Otherwise as [`Sql.monthOf`].
+def Sql.yearOf [auto calendar: Sql.OnCalendar a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).yearOf
+
 --| The condition that the value passes a test, for a value that isn't a
 --| field as it is: `(Sql.dayOf (.placed)).passes (Sql.is day)`. A field's
 --| own is [`Sql.Test.on`].
