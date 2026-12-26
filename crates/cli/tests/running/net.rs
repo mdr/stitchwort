@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use super::build::{CACHE, have_cc, run_with_input, runtime_library, text, work_dir};
+use super::build::{CACHE, checked, have_cc, run_with_input, runtime_library, text, work_dir};
 
 const SERVE: &str = include_str!("net/serve.sw");
 
@@ -131,8 +131,10 @@ fn service(how: &str, start: Start) {
 /// A way to run the program with one argument.
 type Start<'a> = &'a dyn Fn(&str) -> Command;
 
-/// `stitchwort run FLAGS serve.sw -- MODE` in `dir`.
+/// `stitchwort run FLAGS serve.sw -- MODE` in `dir`, the program checked
+/// already: the clocks here are for what it does.
 fn run(dir: &Path, flags: &[&str], mode: &str) -> Command {
+    checked(dir, "serve.sw", CACHE);
     let mut args = flags.to_vec();
     args.extend_from_slice(&["--cache-dir", CACHE, "serve.sw", "--", mode]);
     let mut command = crate::common::cli_with("run", &args);
