@@ -19,8 +19,8 @@ pub(crate) struct CallMemo {
     aside: HashMap<ShapeKey<CallKey>, Vec<Rc<[Aside]>>>,
     sums: (Effects, nat_add::Unread),
     /// The pairs found equal with nothing solved ("Pairs found equal" in
-    /// `run.rs`): those met outside a comparison of arguments, and inside.
-    equal: [ShapeMemo<CallKey>; 2],
+    /// `run.rs`).
+    equal: ShapeMemo<CallKey>,
 }
 
 /// A pair put aside ([`Task::Later`]): its level and two sides.
@@ -30,19 +30,44 @@ pub(super) type Aside = (usize, Value, Value);
 pub(super) type OpenCalls = (ShapeKey<CallKey>, Value, Value);
 
 /// What a pair of calls in a [`CallMemo`] is filed under besides its
-/// shapes: level, the definition called, and what had been solved and put
-/// aside when it was compared ([`Effects`]).
-pub(super) type CallKey = (usize, DefId, Effects);
+/// shapes: level, the definition called, what had been solved and put aside
+/// when it was compared ([`Effects`]), and the rules in force ([`Rules`]).
+pub(super) type CallKey = (usize, DefId, Effects, Rules);
+
+/// The rules in force that differ from place to place within one outermost
+/// comparison. A pair that fails by the narrower may be equal by the others,
+/// so an answer is only for a pair met under the same ones.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Rules {
+    /// Inside a comparison of arguments, where [`same_field_calls`] is off.
+    in_arguments: bool,
+    /// Where record eta is off (`NO_ETA`).
+    without_eta: bool,
+    /// Whether a stuck computation may be abstracted (`Attempt::abstracting`),
+    /// which is off while such a solution is checked.
+    abstracting: bool,
+}
+
+fn rules(g: &Unifier<'_>) -> Rules {
+    Rules {
+        in_arguments: g.attempt.argument_checks.get() > 0,
+        without_eta: without_eta(),
+        abstracting: g.attempt.abstracting.get(),
+    }
+}
 
 /// What a comparison has done so far, as far as a later one can tell: what
 /// is solved ([`MetaStore::solved_state`](crate::state::MetaStore::solved_state)),
-/// and how many row constraints [`unify_postponing`] has put aside.
-pub(super) type Effects = ((u64, u64), usize);
+/// how many row constraints [`unify_postponing`] has put aside, and how many
+/// fallbacks have been given ([`fill_arguments`]), since a pair answered at
+/// once gives none.
+pub(super) type Effects = ((u64, u64), usize, u64);
 
 pub(super) fn effects(g: &Unifier<'_>) -> Effects {
     (
         g.store.solved_state(),
         g.attempt.postponed.borrow().as_ref().map_or(0, Vec::len),
+        g.store.fallbacks_given.get(),
     )
 }
 
@@ -86,7 +111,7 @@ pub(super) fn call_key(
         return Ok(None);
     };
     memo.calls
-        .file(&g.ev, (level, *i1, effects(g)), a, b)
+        .file(&g.ev, (level, *i1, effects(g), rules(g)), a, b)
         .map(Some)
 }
 
@@ -115,11 +140,8 @@ pub(super) fn known_equal(
     if at.1 == at.2 && stitchwort_core::value::same_value(a, b) {
         return Ok(true);
     }
-    if without_eta() {
-        return Ok(false);
-    }
     match g.attempt.call_memo.borrow().as_ref() {
-        Some(memo) => memo.equal[in_arguments(g)].contains(&g.ev, at, a, b),
+        Some(memo) => memo.equal.contains(&g.ev, at, a, b),
         None => Ok(false),
     }
 }
@@ -137,18 +159,12 @@ pub(super) fn record_equal(
         Task::Later(.., under) => under.iter().any(|(other, _, _)| *other == at),
         _ => false,
     };
-    if at.0.2 != effects(g) || without_eta() || work.iter().any(waits) {
+    if at.0.2 != effects(g) || work.iter().any(waits) {
         return;
     }
     if let Some(memo) = g.attempt.call_memo.borrow_mut().as_mut() {
-        memo.equal[in_arguments(g)].insert(at, a, b);
+        memo.equal.insert(at, a, b);
     }
-}
-
-/// Which of [`CallMemo`]'s `equal` a pair met now belongs to: a few rules
-/// differ inside a comparison of arguments.
-fn in_arguments(g: &Unifier<'_>) -> usize {
-    usize::from(g.attempt.argument_checks.get() > 0)
 }
 
 /// The parts `a` against `b`, filed at `at`, had put aside when it failed

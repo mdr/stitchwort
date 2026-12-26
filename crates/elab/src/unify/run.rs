@@ -463,9 +463,15 @@ pub(super) enum Task {
 // abilities each carry the row they are in, `Effect.rowOp …`, in several
 // arguments: compared by the arguments at every level and again in the
 // unfoldings, one such pair was compared 119,000 times in the proof of a wrong
-// rule about a handler of two tests, equal every time. Recorded apart outside
-// and inside a comparison of arguments, and not where record eta is off,
-// since the rules differ there.
+// rule about a handler of two tests, equal every time.
+//
+// The rules in force differ within one outermost comparison (`Rules`): inside
+// a comparison of arguments the same field of two records isn't compared by
+// the records, where first-order solving pairs last arguments record eta is
+// off, and while an abstracted solution is checked nothing more is abstracted.
+// A pair that fails there can be equal a level up, so every answer, equal or
+// different, is filed under the rules it was found by. Whatever new switch a
+// rule reads belongs there too, unless its entry point starts a record.
 //
 // Pairs that failed late (SW-7990). A part that differs while one side is
 // stuck on an unknown is put aside (`Task::Later`) and fails only when the
