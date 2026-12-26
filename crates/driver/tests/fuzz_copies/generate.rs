@@ -663,6 +663,55 @@ impl Program {
         args.join(" ")
     }
 
+    /// The kinds of thing it has in it, of those that make a difference to
+    /// what is known of who holds an array.
+    pub fn shapes(&self) -> Vec<&'static str> {
+        // The program's own record and its instance are in every one.
+        let written = self.source();
+        let source = (written.split("\n"))
+            .skip_while(|line| !line.starts_with("def "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let has = |words: &[&str]| words.iter().any(|w| source.contains(w));
+        let mut found = Vec::new();
+        for (shape, words) in [
+            ("a group that recurses", &["| Succ j => ", "(n / 2)"][..]),
+            ("a fold", &["foldLeft", "foldRight"]),
+            (
+                "an array out of an array",
+                &["].toArray", "].getOr 0", ").modify 0 ("],
+            ),
+            ("a map", &["Map."]),
+            ("an instance's method", &["Bump.", "bumpA"]),
+            (
+                "a callback called twice",
+                &["callTwice", "callBoth", "iter "],
+            ),
+            ("a callback that gives its result", &["(give", "(pass"]),
+            (
+                "a map, flatMap or filterMap of a list or option",
+                &[").map ", ").flatMap ", ").filterMap ", "[for ", " <- "],
+            ),
+            ("an `if`", &["(if "]),
+            ("two values matched at once", &[", Some m"]),
+            (
+                "a record updated",
+                &[" | arr = ", " | left = ", " | data = "],
+            ),
+            ("a pipe or a composition", &[" |> ", " >> ", " << "]),
+            ("a pop", &[").pop"]),
+            ("a `shared` constant", &["shared"]),
+        ] {
+            if has(words) {
+                found.push(shape);
+            }
+        }
+        if found.is_empty() {
+            found.push("none of these");
+        }
+        found
+    }
+
     pub fn size(&self) -> usize {
         self.defs.iter().map(|d| 3 + d.body.size()).sum()
     }

@@ -16,7 +16,9 @@
 //!
 //! exactly, with no allowance, and a program where it is false has a time a
 //! false bound can be proved from. It is one way only: a time charged for a
-//! copy the machine doesn't make is loose, not wrong, and is only counted.
+//! copy the machine doesn't make is loose, not wrong, and is only counted:
+//! a run ends with a table of how many whole copies too many its programs
+//! are charged, by what they have in them ([`Program::shapes`]).
 //! The arrays given to `f` have about [`SIZE`] items, far more than the
 //! other steps of a program, so that one copy can't hide in them; a loosely
 //! charged copy can still hide one, which is why programs are small and
@@ -134,6 +136,13 @@ impl Ran {
 
     fn undercharged(&self) -> bool {
         self.time < self.least()
+    }
+
+    /// How many copies of a whole array `f` was given it is charged for and
+    /// the machine doesn't make. A program's other steps are far fewer than
+    /// one such copy's; a copy of a small array isn't seen.
+    fn copies_over(&self) -> u64 {
+        self.time.saturating_sub(self.least()) / SIZE
     }
 }
 
@@ -765,6 +774,9 @@ fn out_dir() -> PathBuf {
     dir
 }
 
+/// The row of the loose times that has every program in it.
+const ANY: &str = "all programs";
+
 /// A run's counts, and its finds.
 #[derive(Default)]
 struct Tally {
@@ -776,6 +788,34 @@ struct Tally {
     stopped: BTreeMap<String, usize>,
     disagree: Vec<usize>,
     finds: Vec<(usize, Kind, Cause, Ran)>,
+    /// For each shape, what its programs are charged too much.
+    loose: BTreeMap<&'static str, Loose>,
+}
+
+/// How far the times of some programs are above what the machine copies.
+#[derive(Default)]
+struct Loose {
+    programs: usize,
+    /// How many are charged for 1, 2, 3, 4 to 7, and 8 or more copies the
+    /// machine doesn't make.
+    by_copies: [usize; 5],
+    /// The smallest of those programs: its size and case.
+    smallest: Option<(usize, usize)>,
+}
+
+impl Loose {
+    fn add(&mut self, over: u64, size: usize, case: usize) {
+        self.programs += 1;
+        let column = match over {
+            0 => return,
+            1..=3 => over as usize - 1,
+            4..=7 => 3,
+            _ => 4,
+        };
+        self.by_copies[column] += 1;
+        let this = (size, case);
+        self.smallest = Some(self.smallest.map_or(this, |least| least.min(this)));
+    }
 }
 
 /// Runs the cases on the tests' threads, a batch at a time.
@@ -840,6 +880,9 @@ fn batch(seed: u64, cases: &[usize], dump: bool, tally: &Mutex<Tally>) {
             t.ran += 1;
             t.copying += usize::from(ran.copies > 0);
             t.exact += usize::from(!ran.undercharged() && ran.time < ran.least() + SIZE / 2);
+            for shape in [ANY].into_iter().chain(p.shapes()) {
+                (t.loose.entry(shape).or_default()).add(ran.copies_over(), p.size(), case);
+            }
             if !ran.agrees {
                 t.disagree.push(case);
             }
@@ -880,6 +923,24 @@ fn report(tally: &Tally, cases: usize, seed: u64, seconds: f64) -> String {
         for (why, n) in of.into_iter().take(12) {
             let _ = writeln!(out, "  {what} {n}: {why}");
         }
+    }
+    out.push_str(
+        "copies charged that the machine doesn't make (no failure), by what is in the program:\n  \
+         programs  too many      1      2      3   4..7     8+  smallest\n",
+    );
+    let mut rows: Vec<_> = tally.loose.iter().collect();
+    rows.sort_by_key(|(_, l)| std::cmp::Reverse(l.by_copies.iter().sum::<usize>()));
+    for (shape, loose) in rows {
+        let over: usize = loose.by_copies.iter().sum();
+        let [one, two, three, some, many] = loose.by_copies;
+        let smallest = (loose.smallest).map_or("none".into(), |(_, case)| format!("case {case}"));
+        let _ = writeln!(
+            out,
+            "  {:>8} {over:>4} {:>3}% {one:>6} {two:>6} {three:>6} {some:>6} {many:>6}  \
+             {smallest:<10} {shape}",
+            loose.programs,
+            over * 100 / loose.programs,
+        );
     }
     let mut by_cause: BTreeMap<(Kind, Cause), Vec<usize>> = BTreeMap::new();
     for (case, kind, cause, _) in &tally.finds {
