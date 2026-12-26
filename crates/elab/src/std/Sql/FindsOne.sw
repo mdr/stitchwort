@@ -47,6 +47,23 @@ instance Sql.Table.decAlikeBefore [rows: List row] [keep: row → Bool] [field: 
     complete = given => byComputing
   }
 
+--| By a condition before the last two. `decAlikeBefore` twice says the same: this
+--| keeps a read with several conditions within the depth that `auto` looks to.
+instance Sql.Table.decAlikeBeforeTwo [rows: List row] [keep more: row → Bool] [field: Sql.Field row]
+    [auto before: Sql.Table.Alike row rows field]:
+    Decidable (Sql.Table.Alike row ((rows.filter keep).filter more) field) :=
+  {
+    holds = True,
+    sound = yes =>
+      {
+        alike = a inA b inB =>
+          let (keptA, _) := List.memFilter _ _ inA
+          let (keptB, _) := List.memFilter _ _ inB
+          before.alike a (List.memFilter _ _ keptA).left b (List.memFilter _ _ keptB).left
+      },
+    complete = given => byComputing
+  }
+
 --| By the last condition.
 instance Sql.Table.decAlikeLast [auto stored: Sql.Stored a] [auto eq: DecEq a] [rows: List row]
     [of: FieldOf row a] [x: a]:
