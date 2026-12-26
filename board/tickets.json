@@ -89687,7 +89687,7 @@
     {
       "id": 8667,
       "title": "Two errors that blame the wrong thing: a record type that isn't imported (E-NOT-A-RECORD with a type from further down), and 'Taking already has after', a name nobody declared",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89695,7 +89695,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89735,7 +89735,7 @@
     {
       "id": 8670,
       "title": "The split-transaction hint advises one transaction when there is a call between the two: say 'or check again in the second'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89743,7 +89743,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 10. Small things there too: import Std (arithmetic) doesn't say it is a keyword; Failed in two enumerations is ambiguous when only one is imported by name; List has no distinct; no Http.Status.paymentRequired.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 10. Small things there too: import Std (arithmetic) doesn't say it is a keyword; Failed in two enumerations is ambiguous when only one is imported by name; List has no distinct; no Http.Status.paymentRequired.\n\nDone (83be8db3d9), in batch 79: L-SPLIT-TRANSACTION says what to do where a call has to come between.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
