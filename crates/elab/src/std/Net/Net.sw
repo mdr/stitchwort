@@ -166,7 +166,7 @@ ability Net where
   listen: (Net.Interface, Nat) → {Net} Result Net.Listening Net.Error -- starts listening on a port; port 0 lets the system pick, and the answer says which
   accept: Listener → {Net} Result Socket Net.Error -- waits for the next caller
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error -- what has arrived, waiting at most that long for the first of it, and not at all for a limit of zero; after an error the socket is only good for `close`
-  send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long, and once the program is asked to stop no later than [`Net.stopCleanly`] allows; after an error the socket is only good for `close`
+  send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long, and once the program is asked to stop no later than [`Net.stopCleanly`] allows; after an error nothing more can be sent, and the socket is good for `receive`, of what had arrived, and for `close`
   finishSending: Socket → {Net} () -- says we will send no more, so the caller sees the end of the answer, while it can still be received from; a `send` afterwards is `PeerGone`; on a stale socket, or a second time, nothing
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
   askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait

@@ -28,8 +28,9 @@ theorem Http.RecordPath.withReadsBack ∀ (record: Http.RecordPath row (a → f)
   rewrite before, next
 
 --| A fixed segment changes nothing of what is read.
-theorem Http.RecordPath.atReadsBack ∀ (record: Http.RecordPath row f) (segment: Text) (r: row)
-    (request: Http.Request) (segments rest: List Text)
+theorem Http.RecordPath.atReadsBack ∀ (record: Http.RecordPath row f) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]
+    (r: row) (request: Http.Request) (segments rest: List Text)
     (before: record.read request segments = Fits (record.again r, [segment, ..rest])):
     (record.at segment).read request segments = Fits ((record.at segment).again r, rest) :=
   rewrite before, DecEq.refl segment
@@ -73,6 +74,7 @@ theorem Http.RecordPath.withQuiet ∀ (record: Http.RecordPath row (a → f)) (o
 
 --| The same with a fixed segment after it.
 theorem Http.RecordPath.atQuiet ∀ (record: Http.RecordPath row f) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]
     (never: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) => record.read request segments
       ≠ Refused error)
     (request: Http.Request) (segments: List Text) (error: Http.ApiError):

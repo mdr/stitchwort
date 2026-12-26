@@ -108,7 +108,9 @@ def Http.RecordPath.with (record: Http.RecordPath row (a → f)) (of: FieldOf ro
   }
 
 --| One more fixed segment: `|> .at "teams"`.
-def Http.RecordPath.at (record: Http.RecordPath row f) (segment: Text): Http.RecordPath row f :=
+def Http.RecordPath.at (record: Http.RecordPath row f) (segment: Text)
+    [auto whole: Http.Link.segmentFaults segment = []]:
+    Http.RecordPath row f :=
   let fixed := (Http.Path.from segment).path
   { record |
     shape = record.shape ++ fixed.shape,

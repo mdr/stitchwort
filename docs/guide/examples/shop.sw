@@ -77,7 +77,7 @@ test "over the network: what each side is sent" :=
   let ran := served [Says ((Http.ok ({ pence = 290 }: Quote)).toBytes (method := Post) (close := True))]
   ran.statuses == ["HTTP/1.1 200 OK"]
     ∧ ran.called.map .heard
-      == ["POST /quotes HTTP/1.1\r\nhost: parcels.internal:8080\r\ncontent-type: application/json\r\naccept-encoding: identity\r\ncontent-length: 31\r\nconnection: close\r\n\r\n{\"postcode\":\"EH1\",\"grams\":1000}"]
+      == ["POST /quotes HTTP/1.1\r\nhost: parcels.internal:8080\r\nuser-agent: stitchwort\r\ncontent-type: application/json\r\naccept-encoding: identity\r\ncontent-length: 31\r\nconnection: close\r\n\r\n{\"postcode\":\"EH1\",\"grams\":1000}"]
 
 test "a parcel service that is down, or silent, is a 503, and the log says why" :=
   let down := served [] (faults := { Net.Faults.none | connect = [Net.Error.Refused] })
