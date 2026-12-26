@@ -141,7 +141,7 @@ Main.Ledger.%instJson 9b6474a1365492b10bd40f8ae3a66e7dd6affd69e1a117bdd91a3422db
 Main.Ledger.sample 7e2273293c8dcabc265be0d83de7550b2217f2003c49339185eb17cd9214c181
 Main.Ledger.text 6fdb71454bcf802c3da64db6ff84734458ad2e9ea3fb8473e964f1b7987535df
 Main.test "numbers inside a field's type are written as its attribute says" 9402012007fbd5cbfb7e66b67dd4ee3335d1ed2161a485398c8b1eebff065f2e
-Main.test "and are read back" f772f6f92ab158a45787796de74f357fcea2fa3353c6f8f96cb8e41f601a8d87
+Main.test "and are read back" d2916d03f10e36a91c1ff86ed89bd2132afe99b5e8f87923ca434170440747bb
 Main.test "the outline says which" 34e90a59ebed771fccabc06320f4543a31f00f6bf0a28c3bf5d670054a513879
 Main.test "two forms in one type" 091ff0a565a982772de30dbc588d5e79d6c921f1092d47ab9023a0193b36dcad
 Main.Tally.faithful 1c6642ad4fae8ff45da31b59523043928392a2842ea1cd5a9c451580c74208d9

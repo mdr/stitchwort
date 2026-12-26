@@ -127,7 +127,7 @@ Main.Shelf.%json%from ec3aefa5aaff423e29d6f7752dcc9c197ddf06297403f5742a5bcab4ef
 Main.Shelf.%instJson fe3decf54fad727c1087d5a2a8259e82ab5bcb0261d197cb370a994f1cb6cc89
 Main.sample 570f5d0842716a041ba31e09bf57e070de960b3317c21b408134f53cb6570085
 Main.test "a folder's JSON" c29bde470796642787503ccdab46bb21b04b3cd77a17cc1f708da0af4c9d00d5
-Main.test "is read back" d65fabef96565c20f5bcd5dd92404fdf6d5e87b68eb1481207398a41f7fbb245
+Main.test "is read back" c37fbe80e615c5b0f722a709f81663b82cfefca3f99ec7650797f1e0a1ca88be
 Main.test "and its outline ends" a288fab7cb531a80c78136445b9494f900bb73962a1d835ad40b8b183342d312
-Main.test "a slot on the shelf is read" abfe35af7b5112575cef28392af116dc4bd6af8360262b0712c222372a9cd708
-Main.test "one past its end is refused" 429e689395e503d8d18062ab94684e2e8c9f81f0845e1971fa67700421f0409d
+Main.test "a slot on the shelf is read" a78c506c1eed64a4356732d3ea99134bab127b6fb9d05ceef600a7521289166c
+Main.test "one past its end is refused" 0d6c0a64580258f8901afeb08185f837e2670b6728237917f09de5181040c281
