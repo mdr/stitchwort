@@ -27676,7 +27676,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call\n\nAgain on 26 Dec 2026 (Overmind, SW-8580's lane): two dumps made in memory differ in one position, 15103-1=122 against 15103-15122; 5 (0x35) and = (0x3D) are one bit apart, and that text was never on disk, so memory or the processor. The kernel log shows no hardware error, but no error reporting was found on the machine either. Asked Matt as D4243: a memory test overnight.",
+      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call\n\nAgain on 26 Dec 2026 (Overmind, SW-8580's lane): two dumps made in memory differ in one position, 15103-1=122 against 15103-15122; 5 (0x35) and = (0x3D) are one bit apart, and that text was never on disk, so memory or the processor. The kernel log shows no hardware error, but no error reporting was found on the machine either. Asked Matt as D4243: a memory test overnight.\n\nThird case, 26 Dec 2026 about 14:47 (Overmind's report): a doc comment's backtick (0x60) read as h (0x68), in memory only. All three cases are bit 0x08 of their byte (the first worked out from the encoding); by chance about once in 64. A test of the free memory, without a restart, goes before batch 73's wide check there. The full test needs Matt (D4243).",
       "created": "2026-11-28",
       "updated": "2026-12-26",
       "commits": []
@@ -88263,7 +88263,7 @@
     {
       "id": 8591,
       "title": "task fuzz:copies: generated programs that change arrays, the machine's copies against f.time, never below",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88271,7 +88271,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8590, whose three faults no test looked for. With Overmind, on batch-73, independently of the mend. Its first test is to find the three known ways.",
+      "body": "From SW-8590, whose three faults no test looked for. With Overmind, on batch-73, independently of the mend. Its first test is to find the three known ways.\n\nIn batch-74 (origin lane/SW-8590-fuzz, 20e169b442): task fuzz:copies. It found or confirmed the seven faults and the review's (a). On SW-8590's mend 72d89b7f55, nothing excused: 7,500 programs and 650 with changes that mean nothing, no uncharged copy, by the generator of a9410f3bd3; the newer one's runs follow. It can't make: recursion over data, where clauses, interfaces with laws, for with state, arrays the caller still holds. KNOWN_GAPS is to be emptied when SW-8590's mend is merged.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88607,7 +88607,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-8590 on purpose: too high is safe, too low is false. The shapes are in copy_model.sw with the machine's count and ours. A fold's charge for each step first, if it turns a linear bound into a quadratic one.\n\nFirst: (xs.foldLeft a step).size + a.size is charged a copy for each step where the machine makes one, so a true linear bound of that shape can't be proved. So already in batch 72 for a lambda written in place; new with SW-8590 for a named step, which was charged nothing. Way round: fold over a.copy (a constant charge).\n\nFrom Overmind: foldRight over a lambda is charged 60,010 at 30,000 items; the machine makes one copy (SW-8590's mend, 72d89b7f55).",
+      "body": "Left by SW-8590 on purpose: too high is safe, too low is false. The shapes are in copy_model.sw with the machine's count and ours. A fold's charge for each step first, if it turns a linear bound into a quadratic one.\n\nFirst: (xs.foldLeft a step).size + a.size is charged a copy for each step where the machine makes one, so a true linear bound of that shape can't be proved. So already in batch 72 for a lambda written in place; new with SW-8590 for a named step, which was charged nothing. Way round: fold over a.copy (a constant charge).\n\nFrom Overmind: foldRight over a lambda is charged 60,010 at 30,000 items; the machine makes one copy (SW-8590's mend, 72d89b7f55).\n\nFrom the fuzzer on batch 73: of 2,042 programs with a time, 447 (21%) are charged more whole copies than the machine makes: 289 by one, 91 by two, 35 by three, 25 by four to seven, 7 by eight or more; no shape stands out (19 to 29%, most for pop and map). An unread let u0 := 3 raised one time from 24 to 2,045 (seed 0x707, case 445). let e := a.set 0 5, then (e.set n 1).size in an arm with e not used again: 1,005 at 1,000 items.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
