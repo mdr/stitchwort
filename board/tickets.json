@@ -1,5 +1,5 @@
 {
-  "next": 8678,
+  "next": 8681,
   "tickets": [
     {
       "id": 47,
@@ -87266,7 +87266,7 @@
     {
       "id": 8534,
       "title": "docs/guide/examples/notes.sw is quoted by no chapter: use it or remove it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87274,7 +87274,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-8495.",
+      "body": "From SW-8495.\n\nDone (a4dd5ec896), in batch 79: chapter 12 quotes its theorem.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88606,7 +88606,7 @@
     {
       "id": 8606,
       "title": "Queries: no arithmetic between columns that the trial could find, so a list can't be sorted by total minus payments; it kept a proved column toPay instead",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88614,7 +88614,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, step 4. Not checked whether the library can: look first.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, step 4. Not checked whether the library can: look first.\n\nDone on lane/SW-8606 (4f27f095e8), read by the orchestrator; in batch 79. .plus, .minus, .orZero on Sql.Expr (std/Sql/Arithmetic.sw), an Int, or an Option Int for nulls; each side cast to bigint; past bigint the database answers with an error, never another number. 4,533 comparisons with PostgreSQL in each of two databases, no difference. No constants (values never go into the text). The trial's own case, two child tables, isn't solved. Model result: Opus, worked, 25 min (est. 60), with SW-8613 and SW-8534.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88726,7 +88726,7 @@
     {
       "id": 8613,
       "title": "A column left over (.withLeftOver) can still be named in an SQL text, and that fails only once the column is dropped: check such texts against the schema without it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88734,7 +88734,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8597. The guide warns of it.",
+      "body": "From SW-8597. The guide warns of it.\n\nDone (94edad31ca), in batch 79: a text checked against Schema.current.asUsedBy Tables.all says that the column is left over. Not automatic.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89856,6 +89856,54 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8678,
+      "title": "Queries: totals over two child tables at once (an invoice's payments and its credit notes), to order and filter by",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "What the ninth trial needed (docs/reviews/ninth-database-trial.md, step 4). One join counts each payment once for every credit note. See guide chapter 14, 'Two columns together'.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8679,
+      "title": "Taking a Nat column from an optional one: the error names Sql.Addend Nat (Option Int) and not .orZero",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8680,
+      "title": "agreement.sw: queryKinds has as many kinds as the default COUNT, so one more fails as 'never made': derive it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
