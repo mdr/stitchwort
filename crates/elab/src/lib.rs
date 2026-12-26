@@ -4950,7 +4950,7 @@ impl Elaborator {
                 return Err(d);
             }
             // An attempt that called a `match` admitted early before its
-            // goal's ability row was known may have failed for that alone:
+            // goal's ability row or number type was known may have failed for that alone:
             // once nothing more can be admitted, the next drafts such
             // `match`es afresh, as if they weren't admitted.
             let declining = |e: &Self| {

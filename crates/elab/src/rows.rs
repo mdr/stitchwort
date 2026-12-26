@@ -112,10 +112,11 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
 }
 
 /// Whether `v` mentions an unknown that nothing has solved, and each one it
-/// mentions is a row unknown (an ability row or a divergence) made in this
-/// attempt: one the end of the body settles, if nothing else does.
-pub(crate) fn unsolved_only_rows(cx: &Ctx, v: &Value) -> Result<bool> {
-    let rows: stitchwort_core::collections::HashSet<usize> =
+/// mentions is one the end of the body settles, if nothing else does: a row
+/// unknown (an ability row or a divergence) made in this attempt, or one
+/// that a queued check with a default waits on (a number literal's type).
+pub(crate) fn unsolved_until_the_end(cx: &Ctx, v: &Value) -> Result<bool> {
+    let mut settled: stitchwort_core::collections::HashSet<usize> =
         cx.e.attempt
             .row_metas
             .borrow()
@@ -125,6 +126,7 @@ pub(crate) fn unsolved_only_rows(cx: &Ctx, v: &Value) -> Result<bool> {
                 _ => None,
             })
             .collect();
+    settled.extend(crate::queue::with_default(cx)?);
     let term = crate::interfaces::scanned(cx, v)?;
     let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
     let mut any = false;
@@ -133,7 +135,7 @@ pub(crate) fn unsolved_only_rows(cx: &Ctx, v: &Value) -> Result<bool> {
             && *m != stitchwort_core::value::ELIDED
             && cx.g().meta_solution(*m).is_none()
         {
-            if !rows.contains(m) {
+            if !settled.contains(m) {
                 return Ok(false);
             }
             any = true;
