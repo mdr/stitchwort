@@ -295,9 +295,10 @@ impl MetaStore {
         }
     }
 
-    /// See [`Meta::instance`].
+    /// See [`Meta::instance`]. `None` too for an unknown of an attempt that is
+    /// over, whose terms a message may still print.
     pub fn meta_instance(&self, m: usize) -> Option<Value> {
-        self.metas.borrow()[m].instance.clone()
+        self.metas.borrow().get(m)?.instance.clone()
     }
 
     /// What a message prints unknown `m` as: `_` and its parameter's name

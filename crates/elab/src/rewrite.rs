@@ -4173,18 +4173,34 @@ fn read_off_type(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
     if term.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
         return Ok(None);
     }
-    let g = cx.g();
-    let mut args = Vec::new();
     let mut head = term.strip_loc();
-    while let Term::App(f, a, icit) = head {
-        args.push((a, *icit));
+    while let Term::App(f, ..) = head {
         head = f.strip_loc();
+    }
+    match head {
+        Term::Proj(..) => Ok(None),
+        _ => type_off_head(cx, term),
+    }
+}
+
+/// The type of `term`, a well-typed stuck term of `cx`'s context, read off
+/// its head as [`read_off_type`] does, fields of records too. It may hold
+/// unknowns, which the kernel refuses: `decode text` while its `[auto]`
+/// argument is still to be found. `None` for a term headed by an unknown, or
+/// of any other form.
+pub(crate) fn type_off_head(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
+    let g = cx.g();
+    let mut outer = Vec::new();
+    let mut head = term.strip_loc();
+    while let Term::App(inner, ..) | Term::Proj(_, _, inner) = head {
+        outer.push(head);
+        head = inner.strip_loc();
     }
     let mut ty = match head {
         Term::Var(ix) if *ix < cx.level() => cx.types[cx.level() - 1 - ix].clone(),
         Term::Def(id) => kernel::def_ty(&g, *id)?,
         Term::Ctor(d, _, _)
-            if args.is_empty()
+            if outer.is_empty()
                 && g.env
                     .get_data(*d)
                     .is_some_and(|d| d.params().is_empty() && d.indices().is_empty()) =>
@@ -4193,13 +4209,25 @@ fn read_off_type(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
         }
         _ => return Ok(None),
     };
-    for (a, icit) in args.into_iter().rev() {
-        match force(&g, ty)? {
-            Value::Pi(_, pi_icit, _, cod, _) if pi_icit == icit => {
-                ty = cod.apply(&g, cx.eval(a)?)?;
+    for around in outer.into_iter().rev() {
+        ty = match (around, force(&g, ty)?) {
+            (Term::App(_, a, icit), Value::Pi(_, pi_icit, _, cod, _)) if pi_icit == *icit => {
+                cod.apply(&g, cx.eval(a)?)?
+            }
+            (Term::Proj(d, i, record), Value::Data(of, params)) if of == *d => {
+                let data = g.data(*d);
+                let Some((_, field)) = data.ctors().first().and_then(|c| c.fields.get(*i)) else {
+                    return Ok(None);
+                };
+                let mut env = params.into_vec();
+                env.truncate(data.params().len());
+                for j in 0..*i {
+                    env.push(cx.eval(&Term::Proj(*d, j, record.clone()))?);
+                }
+                eval(&g, &env, field)?
             }
             _ => return Ok(None),
-        }
+        };
     }
     Ok(Some(ty))
 }
