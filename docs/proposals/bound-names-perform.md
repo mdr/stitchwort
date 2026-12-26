@@ -319,7 +319,42 @@ hash they had loaded lazily. With them move the theorems that use them:
 `Sql.Mixture.turnsSound`, `Sql.everyMixtureKeeps`, `Sql.everyMixtureAnswers`,
 `Sql.Attempts.Mixture.turnsSound`, `Sql.everyMixtureKeepsThroughFailures` and
 `Sql.everyMixtureAnswersThroughFailures`. Both `turn`s and their helpers
-stay. The rest of the library waits for the full run.
+stay.
+
+Against batch 73 without this change, 376 of the library's recorded names
+move. Printed by both compilers, with the types, all but one (a `data` type,
+`Http.Reader.Tracked`, which can't be printed this way):
+
+- 349 have the same term, and use one that moved. The `turnSound`s are
+  among them: printed so, the library is loaded lazily, where they already
+  had this hash.
+- 17 differ only in a lambda's written type, `Bool` where it was `CompIn
+  Empty Bool`, say (§8): `Args.helpLines`, `Http.OpenApi.document`,
+  `Http.Routes.taking`, `Http.Wire.isHost`, `Sql.CheckText.Rule.code`,
+  `Sql.Migrate.Catalogue.read` and `table`, `Sql.Schema.Table.without`,
+  `Sql.Table.setGuards`, and helpers of `taking`, `isHost` and
+  `Sql.Verify.Seen`'s `plain` and `reached`.
+- 9 differ in that and in one more thing: such a lambda's body, no longer
+  made as a computation, is `f A` where it was `let x := A; f x`, with `x`
+  used once. They are `Http.OpenApi.name`, `List.sumByGet`,
+  `Sql.Table.pointing`, `Sql.Verify.Seen.plain` and `reached`, and helpers of
+  `name`, `pointing` and `reached`.
+
+So no definition makes other calls, or makes them in another order.
+The names that aren't proofs, and that a first version moved, one by one:
+
+- `Http.OpenApi.securedBy`, `Sql.CheckText.fields` and
+  `Sql.CheckText.Operand.side` don't move any more. The first two had got the
+  annotation `CompIn Empty`, and `side` uses `fields`.
+- `Sql.CheckText.Rule.code`: its own lambda `named` had the annotation
+  before this change, and has lost it.
+- `Sql.Schema.Table.suggestion`: its own term is the same; its helper uses
+  `Rule.code`. `Sql.CheckText.Tests.code` uses `suggestion`.
+- In `Sql.Migrate`, `Catalogue.suggested` uses `suggestion`.
+  `Catalogue.read` uses `suggested`, and its own lambda `isPartition` lost
+  the annotation. `schemaOf` uses `read`, `written` uses `schemaOf`,
+  `command` uses `written`, and `Tests.commanded` uses `command`; their own
+  terms are the same.
 
 The searches read text, so they may miss some. A name found moves its
 declaration's hash only if the operation's file was loaded, the operation was
@@ -392,6 +427,18 @@ or a literal with a computation in an open place is elaborated once with an
 unknown value of an unknown type in each such place, and that is undone
 (`Places`): a type that something else settled needs a value.
 
+An argument that performs something itself is run as a whole before the call,
+whatever its parameter's type. The ends of its branches and blocks are then
+ends of a computation being run, and there a call runs, as at the end of any
+branch: `konst 1 (if ask() == 3 then E else 2)` runs `E`, and so do
+`konst 1 (let y := ask(); if c then E else y)` and
+`konst 1 (add (ask()) 2 |> (n => E))`. In `konst (ask()) (if c then E else E)`
+the second argument performs nothing else, and stays as written. The first
+version refused the former under a name that was accepted before, or left the
+call unrun: it asked what the lambda in `(g => g()) f` gives without looking
+at `f`, and so found a plain value. What a lambda called in place gives may be
+its argument's to say (`computed_call_reaches`).
+
 A type settled only outside the call is not seen, in either check: `let x :=
 Some (E)`, for a computed call `E`, keeps the computation, and `x` is refused
 later where an `Option Nat` is wanted. It was refused before too.
@@ -420,10 +467,13 @@ SW-8056). A program that relied on the name no longer asks.
 
 A method on a name an arm binds is now read with that name's type. So
 `rest.all (char => …)` is found to be `List.all`, whose callback may perform,
-as the same call on a parameter always was, and a `let`-bound lambda around it
-is written as giving `CompIn Empty Bool`, which is `Bool` by computation. The
-hashes of `Std.Sql.CheckText.fields` and `Std.Http.OpenApi.securedBy` move by
-that annotation alone, and of what uses them.
+as the same call on a parameter always was. A lambda with a written parameter
+around such a call was made as a computation, so its type said `CompIn Empty
+Bool`, which is `Bool` by computation, and a message could show it as `Text →
+{_} Bool`. Its body is now tried as plain calls first (`pure_in_bare_rows`),
+and one that performs nothing has its result's own type. That holds for a call
+on a parameter too, which had the longer type before this change, so more of
+the library's hashes move (§6).
 
 **A name used twice.** A name that several globals share, which only the
 types decide between, can't be judged either when it is given arguments.
