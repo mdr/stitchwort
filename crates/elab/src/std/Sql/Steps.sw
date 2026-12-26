@@ -278,6 +278,91 @@ theorem Sql.Stepping.keeps ∀ (rule: db → Prop) (start: db) (way: Sql.Way) (p
     (before, (state none => Void.impossible none))
     steps
 
+--| The write keeps the rule: whatever state it is saved in, if the rule held
+--| there it holds after. It says nothing of a write that is refused, which
+--| changes nothing. [`Sql.Write.Keeps.step`] uses it in a proof about a program.
+--|
+--| Write a service's facts about its writes this way, for any rule, and prove
+--| the service from them once, whatever the rule
+--| (`settles: ∀ (order: Nat) => (settle order).Keeps rule`).
+def Sql.Write.Keeps (write: Sql.Write db) (rule: db → Prop): Prop :=
+  ∀ (now after: db) => rule now → write.apply now = Ok after → rule after
+
+--| [`Sql.Write.Keeps`] of an add, whichever number the database gives.
+def Sql.Add.Keeps (add: Sql.Add db) (rule: db → Prop): Prop :=
+  ∀ (now after: db) (key: Nat) => rule now → add.Allows now (Ok (key, after)) → rule after
+
+--| At a write in a proof of [`Sql.Steps`], or of any of its kind: the write
+--| keeps the rule, and what is left is what the program does next, `saved` when
+--| the write was saved and `refused` when it clashed. Without it these are the
+--| two arms of a `match` on `write.apply now`.
+--|
+--| Where the program does nothing more with the database, `saved` is
+--| `byComputing`, and `refused` too, or `_ => .impossible` if the program then
+--| fails or refuses. `cases then (now kept => …)` goes to each write by itself:
+--|
+--|     import Std (Fail, List, Nat, Option, Sql, Throw)
+--|
+--|     @[sql]
+--|     type Job = { id: Nat, pence: Nat }
+--|
+--|     type Shop = { jobs: List Job }
+--|
+--|     def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+--|
+--|     def reprice (id pence: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .pence pence] .id (Sql.is id)
+--|
+--|     --| Adds a pound to a job's price, if it is there.
+--|     def dearer (id: Nat): {Sql Shop, Fail, Throw r} () := Sql.transaction (() =>
+--|       match (Jobs.table.all |> .whereIs .id id).first.fetch with
+--|         | None => ()
+--|         | Some job =>
+--|           match (reprice id (job.pence + 100)).save with
+--|             | Ok _ => ()
+--|             | Err _ => Fail.fail "not saved")
+--|
+--|     theorem dearerSteps ∀ [r: Type] (rule: Shop → Prop)
+--|         (reprices: ∀ (id pence: Nat) => (reprice id pence).Keeps rule) (id: Nat):
+--|         Sql.Steps [r := r] rule (() => dearer id) :=
+--|       Sql.Steps.transaction
+--|         (cases then (now kept => (reprices _ _).step kept (saved := byComputing) (refused := _ => .impossible)))
+--|
+--| If a `_` can't be worked out, name what the program writes there.
+theorem Sql.Write.Keeps.step ∀ [write: Sql.Write db] [rule: db → Prop] [now: db] [goesOn: Prop]
+    [clashes: Sql.Clash → Prop] (keeps: write.Keeps rule) (kept: rule now)
+    (saved: goesOn) (refused: ∀ (clash: Sql.Clash) => clashes clash):
+    (match write.apply now with
+      | Ok after => rule after ∧ goesOn
+      | Err clash => clashes clash) :=
+  match done: write.apply now with
+    | Ok after => (keeps now after kept done, saved)
+    | Err clash => refused clash
+
+--| [`Sql.Write.Keeps.step`] at an add, in a proof that has come to it with
+--| `now way kept => …`. `saved` is given the number that the database made.
+theorem Sql.Add.Keeps.step ∀ [add: Sql.Add db] [rule: db → Prop] [now: db] [way: Sql.Way] [goesOn: Nat → Prop]
+    [clashes: Sql.Clash → Prop] (keeps: add.Keeps rule) (kept: rule now)
+    (saved: ∀ (key: Nat) => goesOn key) (refused: ∀ (clash: Sql.Clash) => clashes clash):
+    (match add.onModel way now with
+      | Ok done => rule done.snd ∧ goesOn done.fst
+      | Err clash => clashes clash) :=
+  match ran: add.onModel way now with
+    | Ok (key, after) => (keeps now after key kept (Sql.Add.onModelSaved add way now after key ran), saved key)
+    | Err clash => refused clash
+
+--| At a test, whatever it comes to: each branch keeps the rule by itself. For a
+--| handler that begins with `if !(signed request) then Http.refuse …`, it is
+--| `Sql.Steps.ifElse .impossible …`, and the proof never looks into `signed`,
+--| which `cases` would, and could spend minutes there. When the rest needs to
+--| know what the test said, use `match` instead.
+theorem Sql.Steps.ifElse ∀ [failing: Bool] [rule: db → Prop] [asked: Bool] [yes no: () → {Sql db, Fail, Throw r} a]
+    (whenTrue: Sql.Stepping.Steps failing rule yes)
+    (whenFalse: Sql.Stepping.Steps failing rule no):
+    Sql.Stepping.Steps failing rule (() => if asked then yes () else no ()) :=
+  match asked with
+    | True => whenTrue
+    | False => whenFalse
+
 --| For the proof of [`Sql.Steps.bind`]: induction on the first part, whose steps
 --| are the whole program's until it ends.
 theorem Sql.Steps.bindFrom ∀ (failing: Bool) (rule: db → Prop)
@@ -571,6 +656,16 @@ theorem Sql.StepsWithClock.bind ∀ [failing: Bool] [rule: db → Prop]
     (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ())))
     first
     after
+
+--| [`Sql.Steps.ifElse`] for a program that reads the clock.
+theorem Sql.StepsWithClock.ifElse ∀ [failing: Bool] [rule: db → Prop]
+    [asked: Bool] [yes no: () → {Sql db, Fail, Clock, Throw r} a]
+    (whenTrue: Sql.Stepping.StepsWithClock failing rule yes)
+    (whenFalse: Sql.Stepping.StepsWithClock failing rule no):
+    Sql.Stepping.StepsWithClock failing rule (() => if asked then yes () else no ()) :=
+  match asked with
+    | True => whenTrue
+    | False => whenFalse
 
 --| [`Sql.Steps.flatMap`] for a program that may read the clock.
 theorem Sql.StepsWithClock.flatMap ∀ [failing: Bool] [rule: db → Prop]
