@@ -58,6 +58,7 @@ pub mod construct_needs;
 pub mod consume;
 mod cost;
 pub use congruence::std_congruence_failures;
+pub use derive_index::made_with_a_type;
 mod arrow_forall;
 #[cfg(test)]
 mod body_reads_tests;

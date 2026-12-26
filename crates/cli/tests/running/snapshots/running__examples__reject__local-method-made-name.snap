@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-EXTENSION-CLASH] Error: `Taking` already has `after`
+   ╭─[ reject/local-method-made-name.sw:9:7 ]
+   │
+ 6 │ type Taking = | Owed | Asked | Paid
+   │ ─────────────────┬─────────────────  
+   │                  ╰─────────────────── declared here
+   │ 
+ 9 │   def Taking.after (taking: Taking): Taking := Paid
+   │       ──────┬─────  
+   │             ╰─────── this would add a second `Taking.after`
+   │ 
+   │ Note: every type whose constructors have no fields has `index`, `before`, `after` and some others by itself, so `Example.Taking.after` is written nowhere (`stitchwort doc Example.Taking.after` shows it): give this one another name
+───╯

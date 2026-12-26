@@ -2456,16 +2456,54 @@ impl Elaborator {
                 name.span,
                 format!("this would add a second `{first}.{}`", short(target)),
             )
-            .with_note(format!(
-                "`{target}` is declared in namespace {owner}, and a type's own functions come \
-                 first: give this one another name"
-            ));
+            .with_note(match self.made_with_its_type(target) {
+                Some(made) => format!(
+                    "{made}: give this one another name, or declare it beside the type, in {owner}"
+                ),
+                None => format!(
+                    "`{target}` is declared in namespace {owner}, and a type's own functions come \
+                     first: give this one another name"
+                ),
+            });
             if span.file == name.span.file {
                 d = d.with_label(span, "declared here");
             }
             return Err(d);
         }
         Ok(())
+    }
+
+    /// Where nobody wrote the function `key`, `T.f`, since the compiler made
+    /// it with the type `T`: how `T` comes to have it, for a message about
+    /// the name.
+    pub(crate) fn made_with_its_type(&self, key: &str) -> Option<String> {
+        let ty = parent(key)?;
+        let (Some((Global::Def(_), at)), Some((Global::Data(_), of))) =
+            (self.scope.get(key), self.scope.get(ty))
+        else {
+            return None;
+        };
+        // What is written has a place of its own; what is made has the
+        // whole of its type's declaration, or the type's name in it.
+        if at.file != of.file || at.start > of.start || at.end < of.end {
+            return None;
+        }
+        let member = short(key);
+        Some(if crate::derive_index::NAMES.contains(&member) {
+            format!(
+                "every type whose constructors have no fields has `index`, `before`, `after` and \
+                 some others by itself, so `{}` is written nowhere (`stitchwort doc {}` shows it)",
+                display(key),
+                display(key)
+            )
+        } else {
+            format!(
+                "the compiler makes `{member}` for `{}`, so it is written nowhere \
+                 (`stitchwort doc {}` shows it)",
+                display(ty),
+                display(key)
+            )
+        })
     }
 
     /// The extension `T.f` means here, `target` being `T.f`'s key in `T`'s

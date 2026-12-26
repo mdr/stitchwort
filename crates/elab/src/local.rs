@@ -228,11 +228,14 @@ fn method(
             name.span,
             format!("this would add a second `{qualifier}.{short}`"),
         )
-        .with_note(format!(
-            "`{}` is already found by dot notation on a `{qualifier}`, and a local method can't \
-             take its place: give this one another name",
-            crate::scope::display(&key)
-        ));
+        .with_note(match e.made_with_its_type(&key) {
+            Some(made) => format!("{made}: give this one another name"),
+            None => format!(
+                "`{}` is already found by dot notation on a `{qualifier}`, and a local method \
+                 can't take its place: give this one another name",
+                crate::scope::display(&key)
+            ),
+        });
         if let Some(span) = span.filter(|s| s.file == name.span.file) {
             d = d.with_label(span, "declared here");
         }

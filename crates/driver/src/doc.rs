@@ -114,12 +114,15 @@ pub struct Entry {
     record: bool,
 }
 
-/// A record's generated extensionality theorem (`T.ext`), from the checked
-/// program: its full name and elaborated type.
+/// What the compiler makes with a type, from the checked program: a record's
+/// extensionality theorem (`T.ext`), an enumeration's `T.after`.
 #[derive(Debug)]
-pub struct GeneratedExt {
+pub struct GeneratedMember {
+    /// Its full name.
     pub name: String,
-    /// The statement, as `doc` shows a theorem's type.
+    /// `theorem` or `def`.
+    pub kind: &'static str,
+    /// Its elaborated type, as `doc` shows a theorem's.
     pub ty: String,
 }
 
@@ -496,24 +499,28 @@ impl Decls {
         e.path.clone()
     }
 
-    /// The synthetic header of generated `T.ext` for record `i`.
-    fn ext_header(&self, i: usize, ext: &GeneratedExt) -> String {
-        format!("theorem {}.ext {}", self.written_name(i), ext.ty)
+    /// The synthetic header of what was generated with type `i`.
+    fn generated_header(&self, i: usize, made: &GeneratedMember) -> String {
+        let name = format!("{}.{}", self.written_name(i), last_part(&made.name));
+        match made.kind {
+            "def" => format!("def {name}: {}", made.ty),
+            kind => format!("{kind} {name} {}", made.ty),
+        }
     }
 
-    /// The report for a generated `T.ext` of record `i`.
-    pub fn ext_report(&self, i: usize, ext: &GeneratedExt) -> Report {
+    /// The report for what was generated with type `i`.
+    pub fn generated_report(&self, i: usize, made: &GeneratedMember) -> Report {
         let e = &self.entries[i];
         let (file, line) = self.location(i);
         Report {
             version: 1,
-            name: ext.name.clone(),
-            kind: "theorem",
-            header: Some(self.ext_header(i, ext)),
-            ty: Some(ext.ty.clone()),
+            name: made.name.clone(),
+            kind: made.kind,
+            header: Some(self.generated_header(i, made)),
+            ty: Some(made.ty.clone()),
             file,
             line,
-            import: import_line(&ext.name, self.files[e.file].namespace.as_deref()),
+            import: import_line(&made.name, self.files[e.file].namespace.as_deref()),
             container: None,
             doc: None,
             summary: None,
@@ -531,12 +538,12 @@ impl Decls {
     }
 
     /// A generated `T.ext` as one of record `i`'s members.
-    pub fn ext_member(&self, i: usize, ext: &GeneratedExt) -> Member {
+    pub fn ext_member(&self, i: usize, ext: &GeneratedMember) -> Member {
         let (file, line) = self.location(i);
         Member {
             name: ext.name.clone(),
             kind: "theorem",
-            header: Some(self.ext_header(i, ext)),
+            header: Some(self.generated_header(i, ext)),
             file,
             line,
             summary: None,
@@ -1340,20 +1347,30 @@ pub struct TheoremJson {
 
 impl Session {
     /// The generated extensionality theorem `T.ext` of the record with full
-    /// name `record_path`, if the checked program has one: the compiler made
-    /// it for that record, not the source.
-    pub fn generated_ext(&self, record_path: &str) -> Option<GeneratedExt> {
+    /// name `record_path`, if the checked program has one.
+    pub fn generated_ext(&self, record_path: &str) -> Option<GeneratedMember> {
+        self.generated_member(record_path, "ext")
+    }
+
+    /// What the compiler, not the source, declared as `member` of the type
+    /// with full name `type_path`, if the checked program has it.
+    pub fn generated_member(&self, type_path: &str, member: &str) -> Option<GeneratedMember> {
         let g = &self.elab.ev();
         let _data = (0..g.env.datas().len())
             .map(DataId)
-            .find(|d| &**g.data(*d).path() == record_path)?;
-        let name = format!("{record_path}.ext");
+            .find(|d| &**g.data(*d).path() == type_path)?;
+        let name = format!("{type_path}.{member}");
         let id = def_named(g, &name)?;
-        if !crate::audit::Generated::new(g).contains(g, id) {
+        if member.starts_with('%') || !crate::audit::Generated::new(g).contains(g, id) {
             return None;
         }
+        let kind = if g.def(id).theorem() {
+            "theorem"
+        } else {
+            "def"
+        };
         let ty = stitchwort_core::pretty::term(g, &[], g.def(id).ty());
-        Some(GeneratedExt { name, ty })
+        Some(GeneratedMember { name, kind, ty })
     }
 
     /// The full name's elaborated type, if the session has it: a
@@ -1792,10 +1809,9 @@ fn shown(path: &str) -> &str {
     path.strip_prefix("Std.").unwrap_or(path)
 }
 
-/// The owner of a record's generated extensionality lemma name
-/// (`Point.ext` -> `Point`), if it has that suffix.
-pub fn ext_owner(name: &str) -> Option<&str> {
-    name.strip_suffix(".ext").filter(|owner| !owner.is_empty())
+/// A name's last part: `ext` of `Main.Point.ext`.
+fn last_part(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
 }
 
 /// The definition a generated equation's name (`f.eq2.or1`, `f.eq.ifTrue`)
