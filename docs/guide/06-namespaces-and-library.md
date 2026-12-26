@@ -742,6 +742,9 @@ type Parcel = {
   note: Option Text
 }
 
+@[json]
+type Speed = | @[json.name "express"] Express | @[json.name "standard"] Standard
+
 @[json, json.tag "kind"]
 type Event =
   | @[json.name "booked"] Booked (parcel: Parcel)
@@ -753,6 +756,11 @@ def read (body: Text): Result Event Json.Error := Json.decodeText body
 test "written" :=
   Json.encodeText (Collected "Lairg") == "{\"kind\":\"Collected\",\"depot\":\"Lairg\"}"
     ∧ Json.encodeText (Counted 18446744073709551616) == "{\"kind\":\"Counted\",\"parcels\":\"18446744073709551616\"}"
+
+test "one of a few words" :=
+  Json.encodeText Express == "\"express\""
+    ∧ (Json.decodeText "\"slow\"": Result Speed Json.Error).mapError (.message)
+      == Err "expected \"express\" or \"standard\", found \"slow\""
 
 test "read, with the default and the proof found again" :=
   (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText
@@ -767,7 +775,7 @@ test "the form, to pin in a test" :=
   Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
 ```
 
-A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. (For a type that is one of a few words, a plain `"owner"`, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
+A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. A type whose constructors all have no fields, such as `Speed`, is plain text: the constructor's name. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. With `@[json.tag "…"]` a type like `Speed` is an object too, `{"kind":"express"}`. (For words that a database column or an address uses as well, see [chapter 12](12-write-a-service.md#the-types-that-cross-the-wire).) An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
 
 Marked types may hold themselves and each other, directly and in `List` and `Option`: a `Folder` with a `List File` and a `File` with an `Option Folder` are both just marked.
 

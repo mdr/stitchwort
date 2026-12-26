@@ -224,11 +224,9 @@ def Colour.decide (x y: Colour): Decidable (x = y) := match x, y with
 instance Colour.instDecEq: DecEq Colour := { decide = Colour.decide }
 
 test "a fact decided by an instance declared below the type" :=
-  (Json.decodeText "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Green\"}}": Result Stripes Json.Error).map
-      Json.encodeText
-    == Ok "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Green\"}}"
-    ∧ (Json.decodeText "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Red\"}}": Result Stripes Json.Error).map
-        Json.encodeText
+  (Json.decodeText "{\"first\":\"Red\",\"second\":\"Green\"}": Result Stripes Json.Error).map Json.encodeText
+    == Ok "{\"first\":\"Red\",\"second\":\"Green\"}"
+    ∧ (Json.decodeText "{\"first\":\"Red\",\"second\":\"Red\"}": Result Stripes Json.Error).map Json.encodeText
       == Err (Mismatch [] "`Stripes` needs first ≠ second")
 
 -- A field with the name of one of the type's parameters.

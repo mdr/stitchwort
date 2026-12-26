@@ -72,13 +72,16 @@ def Spelling.read (spelling: Spelling a) (text: Text): Option a := spelling.valu
 def Spelling.words (spelling: Spelling a): List Text := spelling.values.map spelling.word
 
 --| Words in quotes for a message, the last after "or": `"owner", "editor"
---| or "reader"`.
+--| or "reader"`. Of more than eight, the first eight and how many more there
+--| are.
 def Spelling.listed (words: List Text): Text :=
-  let quoted := words.map (word => Show.quoteText word)
-  match quoted.reverse with
-    | [] => "nothing: there are no words"
-    | [only] => only
-    | [last, ..before] => "${before.reverse.joinWith ", "} or ${last}"
+  let quoted := (words.take 8).map (word => Show.quoteText word)
+  if 8 < words.length then "${quoted.joinWith ", "} or one of ${words.length - 8} more"
+  else
+    match quoted.reverse with
+      | [] => "nothing: there are no words"
+      | [only] => only
+      | [last, ..before] => "${before.reverse.joinWith ", "} or ${last}"
 
 --| A value's word is read as the value.
 theorem Spelling.readWord ∀ (spelling: Spelling a) (x: a): spelling.read (spelling.word x) = Some x := spelling.back x
@@ -95,6 +98,11 @@ test "Spelling: words are read exactly, and listed for a message" :=
     ∧ spelling.words.length == 2
     ∧ [["on"], ["on", "off"], ["on", "off", "auto"]].map Spelling.listed
       == ["\"on\"", "\"on\" or \"off\"", "\"on\", \"off\" or \"auto\""]
+
+test "Spelling.listed: at most eight words, and how many more there are" :=
+  let words := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]
+  Spelling.listed (words.take 8) == "\"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\" or \"h\""
+    ∧ Spelling.listed words == "\"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\", \"h\" or one of 2 more"
 
 test "Spelling.faults: a word that two values have" :=
   Spelling.faults (flag => if flag then "on" else "off") == []
