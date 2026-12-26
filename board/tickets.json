@@ -1,5 +1,5 @@
 {
-  "next": 8590,
+  "next": 8591,
   "tickets": [
     {
       "id": 47,
@@ -87363,7 +87363,7 @@
     {
       "id": 8542,
       "title": "time_skips may keep a passing reason (out of steps) from one declaration and give it to a later one in the same check",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87371,7 +87371,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8529 (Overmind), read, not tried. crates/elab/src/time.rs lines 332 and 428: whether a cancelled or resource error should be kept at all. Reproduce first.",
+      "body": "From SW-8529 (Overmind), read, not tried. crates/elab/src/time.rs lines 332 and 428: whether a cancelled or resource error should be kept at all. Reproduce first.\n\nDone on lane/SW-8542 (6c2d1b1ebc), in batch-73. It could happen: after a declaration that ran out of stack while making time functions, a later correct one was refused with E-NO-TIME; the file always had the first one's E-RESOURCE already. Model result: Opus (Overmind), worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87387,7 +87387,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8529 (Overmind): the refusal hid behind a number for a night, and the sweep had not found it in 2,757 of 3,512 examples.",
+      "body": "From SW-8529 (Overmind): the refusal hid behind a number for a night, and the sweep had not found it in 2,757 of 3,512 examples.\n\nDone on lane/SW-8542 (ef4d5201a1), not merged: with it the rewind sweep fails on method-cost.sw (Set.items.time against List.foldLeft.time, both accepted). Overmind explains that first, together with SW-8580.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88130,6 +88130,22 @@
       ],
       "epic": "microservice",
       "body": "The eight before built new services. On batch 72's compiler; report to docs/reviews/ninth-database-trial.md.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8590,
+      "title": "A definition's use analysis may be kept as done though the budget ran out part way (consume_group, crates/elab/src/consume.rs:741): could a later declaration then get too low an f.time, and prove a false bound?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
