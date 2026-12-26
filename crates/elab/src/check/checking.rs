@@ -45,7 +45,7 @@ pub(super) fn insert_with(
     while let Value::Pi(x, icit, dom, cod, _) = force(&cx.g(), ty.clone())?
         && icit.is_implicit()
     {
-        let call = called(&term);
+        let call = next_argument(&term);
         let meta = supplied_arg(cx, icit, &dom, supply, call);
         note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
         let meta = crate::lift::auto_proof_arg(cx, icit, meta, &dom)?;
@@ -171,7 +171,7 @@ pub(crate) fn implicit_arg_for_call(
     cx: &mut Ctx,
     icit: Icit,
     ty: &Value,
-    call: Option<stitchwort_core::DefId>,
+    call: Option<crate::auto::Called>,
 ) -> Term {
     implicit_arg_in_tree(cx, icit, ty, call.map(crate::auto::Wanted::Call), None)
 }
@@ -396,7 +396,7 @@ pub(super) fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<
 /// call's unfolding isn't looked at: it is made from the call's arguments,
 /// which are. `None` for a captured continuation, which never reaches the
 /// checker.
-pub(super) fn unknowns_in(cx: &Ctx, v: &Value) -> Option<Vec<(usize, Option<Value>)>> {
+pub(crate) fn unknowns_in(cx: &Ctx, v: &Value) -> Option<Vec<(usize, Option<Value>)>> {
     let mut found: Vec<(usize, Option<Value>)> = Vec::new();
     let mut met: stitchwort_core::collections::HashSet<usize> = Default::default();
     let mut roots = vec![v.clone()];
@@ -499,6 +499,81 @@ pub(super) fn called(term: &Term) -> Option<stitchwort_core::DefId> {
     }
 }
 
+/// The argument that comes next in the application `term`, for a message
+/// about it.
+pub(crate) fn next_argument(term: &Term) -> Option<crate::auto::Called> {
+    called_so_far(term).map(|(to, place)| crate::auto::Called { to, place })
+}
+
+/// The definition the application `term` calls, as [`called`], and how many
+/// arguments it has been given.
+fn called_so_far(term: &Term) -> Option<(stitchwort_core::DefId, usize)> {
+    let mut given = 0;
+    let mut head = term;
+    loop {
+        match head {
+            Term::Loc(_, inner) => head = inner,
+            Term::Let(_, _, _, body, ..) => head = body,
+            Term::App(f, ..) => {
+                given += 1;
+                head = f;
+            }
+            Term::Def(id) => return Some((*id, given)),
+            _ => return None,
+        }
+    }
+}
+
+/// Keeps where `arg`, the last argument of the application `term`, is
+/// written, for [`argument_asked_of`]. A value piped in isn't written in the
+/// call, so it isn't kept.
+#[inline(never)]
+pub(super) fn note_argument(cx: &Ctx, term: &Term, arg: &Arg) {
+    let Arg::Explicit(value) = arg else {
+        return;
+    };
+    if let Some((to, given)) = called_so_far(term)
+        && given > 0
+    {
+        (cx.e.decl.arguments_at.borrow_mut()).insert((cx.span, to, given - 1), value.span());
+    }
+}
+
+/// Where the argument is written that the condition `call` asks for is about:
+/// the one explicit parameter that its type mentions. `None` where it
+/// mentions several, or that argument isn't written in the call.
+pub(crate) fn argument_asked_of(cx: &Ctx, call: &crate::auto::Called) -> Option<Span> {
+    let g = cx.g();
+    let mut explicit = Vec::new();
+    let mut ty = g.def(call.to).ty().clone();
+    for _ in 0..call.place {
+        let Term::Pi(_, icit, _, cod, _) = ty.strip_loc() else {
+            return None;
+        };
+        explicit.push(*icit == Icit::Explicit);
+        let next = (**cod).clone();
+        ty = next;
+    }
+    let Term::Pi(_, _, condition, ..) = ty.strip_loc() else {
+        return None;
+    };
+    let mut about = None;
+    for (t, binders) in condition.subterms() {
+        if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
+            && *i >= binders
+            && let Some(place) = call.place.checked_sub(1 + *i - binders)
+            && explicit[place]
+        {
+            if about.is_some_and(|other| other != place) {
+                return None;
+            }
+            about = Some(place);
+        }
+    }
+    let at = (cx.span, call.to, about?);
+    cx.e.decl.arguments_at.borrow().get(&at).copied()
+}
+
 /// Whose parameter a message about the call `callee` speaks of.
 fn call_owner(cx: &Ctx, callee: &Term) -> String {
     match called(callee) {
@@ -515,7 +590,7 @@ pub(super) fn supplied_arg(
     icit: Icit,
     ty: &Value,
     supply: &mut Supply,
-    call: Option<stitchwort_core::DefId>,
+    call: Option<crate::auto::Called>,
 ) -> Term {
     let Some(arg) = supply.pop_front() else {
         return implicit_arg_for_call(cx, icit, ty, call);
@@ -549,7 +624,7 @@ pub(super) fn insert_until(
                 return Ok((term, ty));
             }
             Value::Pi(x, icit, dom, cod, _) if icit.is_implicit() => {
-                let call = called(&term);
+                let call = next_argument(&term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
                 let meta = crate::lift::auto_proof_arg(cx, icit, meta, &dom)?;

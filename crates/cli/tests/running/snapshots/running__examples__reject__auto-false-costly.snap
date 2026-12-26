@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `if slow 20000 then True else False` is false, so `Probe.take` can't be called
-    ╭─[ reject/auto-false-costly.sw:13:17 ]
+    ╭─[ reject/auto-false-costly.sw:13:22 ]
     │
  13 │ def use: Nat := take 20000
-    │                 ─────┬────  
-    │                      ╰────── this needs a proof that can't exist
+    │                      ──┬──  
+    │                        ╰──── the condition that is false is about this
 ────╯

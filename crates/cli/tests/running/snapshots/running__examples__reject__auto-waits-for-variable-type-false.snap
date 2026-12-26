@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `4 ≤ 3` is false, so `AutoWaitsForTypeFalse.least` can't be called
-    ╭─[ reject/auto-waits-for-variable-type-false.sw:10:41 ]
+    ╭─[ reject/auto-waits-for-variable-type-false.sw:10:47 ]
     │
  10 │ def wrong: List Nat := [1, 2].map (k => least 4)
-    │                                         ───┬───  
-    │                                            ╰───── this needs a proof that can't exist
+    │                                               ┬  
+    │                                               ╰── the condition that is false is about this
 ────╯

@@ -950,7 +950,8 @@ own namespace's, and those its imports bring) are tried, keeping each
 `A.f` whose receiver parameter's type the value's type unifies with
 (D3941, [alias-dot-lookup.md](alias-dot-lookup.md)): `digits.numericPart`
 is `Code.numericPart digits`. The file's own namespace wins over imports;
-two that fit are `E-AMBIGUOUS`; a type with an unknown still in it waits.
+two that fit are `E-AMBIGUOUS`; a type with an unknown still in it waits,
+unless the alias fits whatever that is.
 A value no alias fits gets `E-UNKNOWN-FIELD`. Known gap: a metavariable
 solved by checking against an expected type, which is unfolded first,
 gets the unfolded type (alias-functions.md §3.2, place 3), so a lambda

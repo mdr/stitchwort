@@ -1,14 +1,13 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 1218
 expression: output
 ---
 [E-AUTO-FALSE] Error: `(.weight.grams).steps.length = 1` is false, so `FieldValuePlainOnly.column` can't be called
-    ╭─[ reject/field-value-plain-only.sw:13:20 ]
+    ╭─[ reject/field-value-plain-only.sw:13:27 ]
     │
  13 │ def grams: Text := column (.weight.grams: FieldOf Parcel Nat)
-    │                    ─────────────────────┬────────────────────  
-    │                                         ╰────────────────────── this needs a proof that can't exist
+    │                           ─────────────────┬─────────────────  
+    │                                            ╰─────────────────── the condition that is false is about this
     │ 
     │ Note: `(.weight.grams).steps.length` is `2`
 ────╯

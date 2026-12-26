@@ -752,6 +752,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         variable_plans: _,
         proposition_waited: _,
         settled: _,
+        arguments_at: _,
         row_seeds: _,
         moved_open: _,
         // The same all through an attempt at a body.

@@ -13,11 +13,11 @@ expression: output
 ───╯
 try: write `_`
 [E-AUTO-FALSE] Error: `Dates.problem "2026-13-01" = None` is false, so `Dates.Date.of` can't be called
-   ╭─[ abstract-type-auto-false/src/uses.sw:5:20 ]
+   ╭─[ abstract-type-auto-false/src/uses.sw:5:28 ]
    │
  5 │ def month: Date := Date.of "2026-13-01"
-   │                    ──────────┬─────────  
-   │                              ╰─────────── this needs a proof that can't exist
+   │                            ──────┬─────  
+   │                                  ╰─────── the condition that is false is about this
    │ 
    │ Note: `Dates.problem "2026-13-01"` is `Some "the month is 01 to 12"`
 ───╯

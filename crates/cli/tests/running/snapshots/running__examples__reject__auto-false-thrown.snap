@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `Http.Target.served "health"` is false, so `Http.Test.get` can't be called
-   ╭─[ reject/auto-false-thrown.sw:7:29 ]
+   ╭─[ reject/auto-false-thrown.sw:7:43 ]
    │
  7 │ def health: Http.Request := Http.Test.get "health"
-   │                             ───────────┬──────────  
-   │                                        ╰──────────── this needs a proof that can't exist
+   │                                           ────┬───  
+   │                                               ╰───── the condition that is false is about this
    │ 
    │ Note: the check stops with "the target starts with a slash"
 ───╯

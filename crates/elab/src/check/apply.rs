@@ -415,6 +415,7 @@ pub(super) fn apply_args_postponing<'a>(
                 next
             }
         };
+        note_argument(cx, &applied.0, arg);
     }
     let (term, ty) = applied;
     finish_application(cx, term, ty, held, first_error)
@@ -531,7 +532,7 @@ pub(super) fn settle_from_expected(
         let arg = match value {
             Some(arg) => arg,
             None => {
-                let call = called(&term);
+                let call = next_argument(&term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
                 crate::lift::auto_proof_arg(cx, icit, meta, &dom)?
