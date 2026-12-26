@@ -1,5 +1,5 @@
 {
-  "next": 8577,
+  "next": 8578,
   "tickets": [
     {
       "id": 47,
@@ -85547,7 +85547,7 @@
     {
       "id": 8440,
       "title": "A row rule that reads the number the database makes is refused early when it fails for both the least and the greatest number: judge it only once the number is known",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85558,7 +85558,9 @@
       "body": "From SW-8279 (.withCheck). Model and PostgreSQL agree; documented in withCheck.\n\nDone on lane/SW-8440 (b68da32859), in batch-71: .withCheck name rule (readsNumber := True) is judged once the database has made the number. Orchestrator's provisional call (database): the word is kept; judging every rule after the insert would use up numbers for ordinary bad rows and turn 422s into 500s. Found and mended there: the PostgreSQL comparison of generated adds had sent none since 24 Dec (SW-8009): Notes.table didn't declare its made column, so each was refused as NotMade first. Compared now: 0 differences on seeds 1 and 2. Model result: Opus, worked, 17 min for three tickets (est. 50).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "b68da32859"
+      ]
     },
     {
       "id": 8441,
@@ -85694,7 +85696,7 @@
     {
       "id": 8448,
       "title": "search with a dot call in the pattern, (?xs.filter ?p), gives E-CANNOT-INFER, and only after 2 minutes of checking the library: check the query first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85705,7 +85707,9 @@
       "body": "From SW-8429.\n\nDone on lane/SW-8448 (92bf194213), merged into batch-71. Model result: Opus, worked, 24 min for the three tickets (est. 50). A dot call on an unknown is refused before the library is checked, with the functions it might mean.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "92bf194213"
+      ]
     },
     {
       "id": 8449,
@@ -85888,7 +85892,7 @@
     {
       "id": 8458,
       "title": "The counterexample search doesn't take an element from a partly known list (x ∈ a :: f xs) or from a membership inside another hypothesis (x ∈ xs ∧ p x)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85899,7 +85903,9 @@
       "body": "From SW-8424.\n\nDone on lane/SW-8545 (7ec30d3ad0), in batch-71: parameters are taken from a partly known list, from parts of an and, and from an or whose cases give the same ones. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7ec30d3ad0"
+      ]
     },
     {
       "id": 8459,
@@ -86050,7 +86056,7 @@
     {
       "id": 8467,
       "title": "A law through Entropy: Entropy.given (a handler that answers from any source) and Sql.keepsWithEntropy, as KeepsWithClock.sw has the clock",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86061,7 +86067,9 @@
       "body": "From SW-8452 and the seventh trial. Needs the next ticket first: a proof through such a handler ran out of resources.\n\nDone on lane/SW-8467 (d2f839a6e4), in batch-71. Entropy.given, Sql.outcomeFrom and outcomeAtFrom (with the clock), and the laws that take a proof of a handler that draws nothing into a service that draws. Guide chapters 14 and 15: the sign-in service proved whole. Statements read by the orchestrator. Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "d2f839a6e4"
+      ]
     },
     {
       "id": 8468,
@@ -86141,7 +86149,7 @@
     {
       "id": 8472,
       "title": "Trial 7's Rule.sw no longer checks: its proof matches on Sql.Made.refusal, which has a case more since SW-8279",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86152,7 +86160,9 @@
       "body": "docs/reviews/seventh-database-trial/app, line 50 (addHomed). Seen by SW-8449, SW-8451 and SW-8443; the cause is likely, not confirmed. contactsKeep.add (SW-8443) replaces the proof.\n\nDone on lane/SW-8440 (972f6fc328), in batch-71: contactsKeep replaces four proofs, 7 lines for 42; the app checks. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "972f6fc328"
+      ]
     },
     {
       "id": 8473,
@@ -86540,7 +86550,7 @@
     {
       "id": 8495,
       "title": "guide::the_guide_examples_check_and_pass_their_tests runs every example with --no-cache and isn't narrowed by STITCHWORT_GUIDE_CHAPTER",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86551,7 +86561,9 @@
       "body": "Three lanes lost about 10 min each on 25 Dec (SW-8473, SW-8441, SW-8445). See first whether SW-8484 mended it.\n\nDone on lane/SW-8448 (b71f4b0ddd), in batch-71. SW-8484 had mended the --no-cache part; STITCHWORT_GUIDE_CHAPTER now narrows the test: 04- takes 1.4 s. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "b71f4b0ddd"
+      ]
     },
     {
       "id": 8496,
@@ -86767,7 +86779,7 @@
     {
       "id": 8508,
       "title": "Json.Key.via: a key type that wraps another key keeps its shape (now described as any text)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86778,12 +86790,14 @@
       "body": "From SW-8498.\n\nDone on lane/SW-8440 (5a7135fda1), in batch-71: Json.Key.via, with the law Json.faithfulKeyVia. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5a7135fda1"
+      ]
     },
     {
       "id": 8509,
       "title": "test --std reports the library as broken for a lint warning (L-RECEIVER-FIRST) that check --std passes in silence",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86794,7 +86808,9 @@
       "body": "From SW-8463.\n\nDone on lane/SW-8448 (aaffe2c6a8), in batch-71. The library's own level for receiver-first (error) is gone; the lint is still shown and pinned (warning_pins: run it with the batch). Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "aaffe2c6a8"
+      ]
     },
     {
       "id": 8510,
@@ -86853,7 +86869,7 @@
     {
       "id": 8513,
       "title": "byFacts doesn't close a premise Some k = Some _ by taking the unknown to be k",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86864,7 +86880,9 @@
       "body": "From SW-8488.\n\nDone on lane/SW-8537 (75245f83b8), in batch-71: in the further search an unknown that a premise's shape fixes (Some k = Some x, tuples, n + 1) has that value; never one inside a call. No library hash moved. It uses the same limit of 200 tries. Model result: Opus, worked, 20 min for two tickets (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "75245f83b8"
+      ]
     },
     {
       "id": 8514,
@@ -86917,7 +86935,7 @@
     {
       "id": 8517,
       "title": "arm64: 40 nested cases no longer fit 176 KiB of stack since batch 68 (SW-8396 or SW-8488), also with SW-8492's smaller frames",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86928,7 +86946,9 @@
       "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.\n\nDone on lane/SW-8517 (201be04e39), in batch-71. The frame was cases::node (256 bytes a level in batch 67, 480 in batch 70, mostly SW-8487's loop past sealed calls); a level now takes 1,680 bytes, not 3,360, and the 40-level test passes with 25 KiB to spare. All library hashes, step counts and messages compared: the same. Model result: Opus, worked, 40 min (est. 45).",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "201be04e39"
+      ]
     },
     {
       "id": 8518,
@@ -87019,7 +87039,7 @@
     {
       "id": 8523,
       "title": "Read from the check cache, the editor's index has one entry more: a type on an imported name (Desk's import Kind.Size (width))",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87029,7 +87049,9 @@
       "body": "Full run of 25-26 Dec (SW-8501, 3496afb0cd): projects check_cache::the_cache_changes_nothing_for_the_aoc_project, with navigation on, fails at line 828591 of the dump: fresh has 'nav ref @330:4207-4212 Aoc.Common.Store @336:4444-4449 Data', the run from the cache has the next line, a ref to Aoc.Common.Proofs.Linear.solveForced @330:420-431. File 330 is Propagators.sw; byte 4207 is Store in the statement of permitsOfOptions. Without navigation it passes. Not seen with the namespace Aoc.Common.Proofs alone: check --index - gives the same 34 MB fresh, cold and warm (batch 68's binary). So it depends on what loaded before, or on the order the refs are written; find which. The test takes 8 min; a smaller project with the same shape should be the fix's test. Not known since when: the test runs only in the full tier (last on the Mac 1 Dec, on Overmind 11 Dec).\n\nSmall reproduction, seconds not minutes: examples/projects/accept/import-beside-same-named, 'check --index - --project …' fresh, then twice with a new --cache-dir. Fresh and cold are equal; warm has one entry more, {file 0 (src/desk.sw), range [3,18,3,23], symbol 3, type Nat}: the name width in 'import Kind.Size (width)'. So nothing is lost, one entry is added (the first text said a reference was lost; the test's first differing line read that way round). The sweep projects examples_wide::the_cache_changes_nothing_for_the_examples fails on the same project (59 min, all tier heavy). Impact is low: what checks is the same, and so are all other entries of this project. Both sweeps stop at their first difference, so run them again after the fix.\n\nLikely cause, from reading, not tried: the import means Desk's own Kind.Size.width (the test in that file says so). A fresh check adds a file's imports before its declarations exist, so note_import (nav.rs) finds nothing for the item and notes nothing; a replay adds them with the declarations there (cache/mod.rs, add_file_imports after the replay) and notes it. The entry read from the cache is then the useful one (go to definition on the import), so the fix would be for the fresh check to note such an item once its target exists.\n\nThird test of the same: check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache (driver projects, 22 min, heavy set). In aoc/src/Aoc/Common/Proofs/Propagators.sw the cache's index has one reference more, bytes 420-431, solveForced in 'import Aoc.Common.Proofs.Linear (solveForced, solveNone)'. That file is in namespace Aoc.Common.Proofs, which declares Linear.solveForced itself: the case above again, an import of a name the namespace declares. It is also what the_cache_changes_nothing_for_the_aoc_project showed (its first differing line reads as if Store were lost; the added line sorts before it). To run after the fix: these two and examples_wide::the_cache_changes_nothing_for_the_examples.\n\nFixed on lane/SW-8523 (7310089216, Overmind), for batch 71: an import of a name the module declares itself waits until the module is checked, then is noted. The index of --no-cache with several jobs had the entry already, since workers replay each other's entries; the fault showed with --jobs 1. The three long sweeps are running on it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "7310089216"
+      ]
     },
     {
       "id": 8524,
@@ -87082,7 +87104,8 @@
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": [
-        "2ef85e91ce"
+        "2ef85e91ce",
+        "de0720153d"
       ]
     },
     {
@@ -87120,7 +87143,7 @@
     {
       "id": 8529,
       "title": "After a cancelled check of the AoC project, the next check in the same session makes its definitions in another order than a fresh one (Int.neg.time)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87131,7 +87154,9 @@
       "body": "Found by the full run of 26 Dec (SW-8501), heavy set: driver projects rewind::a_check_cancelled_part_way_rewinds (14 min), on 3496afb0cd. All six sessions, cancelled at 1 to 900 ms, differ from a fresh check at the same line of the canonical dump: definition 9926 is Int.neg.time in the fresh session and List.lengthMerge (with 9927) in the rewound one.\n\nWhat it means, as far as known: the first difference is in which definition gets which number, a time function made on demand (time.rs) earlier in one session than in the other, or not at all in one. The test stops at the first difference, so whether hashes, errors or the index differ too isn't known. It is the path an editor takes when a check is cancelled by more typing.\n\nPassing beside it: rewind::repeated_edits_of_an_early_namespace_rewind_exactly. examples_wide::rewinding_changes_nothing_for_the_examples had no difference in 2,757 of 3,512 examples when it ran out of its 2 h.\n\nTo check first: whether two fresh sessions agree with each other, and whether SW-8527 (what a session loaded before decides how something is elaborated) is the same fault. Caches::time_skips and cost_wanted are cut on a rewind (state/caches.rs), so those two look right.\n\nSecond test, the same first difference (definition 9926): rewind::rewinding_changes_nothing_for_the_aoc_project (17 min), in 'cancel, then check': the flag is set before the check's first operation, so nothing was checked before the second check, and just after the cancelled one the session's dump equalled a new session's. The same test's other parts, check then rewind then check and each namespace rewound, reported no difference. So a rewind as such looks fine. Two things are particular to the failing cases: a cancelled run came before, and the second check runs under Session::cancellable (the flag watched), which the fresh one doesn't. To try first: a new session whose only check runs under cancellable.\n\nFixed on lane/SW-8529 (39bf18199b, Overmind), in batch-71. After a cancelled check the next in the same session could refuse a correct program with E-NO-TIME: why f.time couldn't be made was kept for the core's functions, and that reason could be that the check was cancelled. A rewind now empties them. Waits for the two AoC rewind tests, queued on Overmind.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "39bf18199b"
+      ]
     },
     {
       "id": 8530,
@@ -87168,7 +87193,7 @@
     {
       "id": 8532,
       "title": "The cache tests' fresh index is itself a replay between workers: assert_index_unchanged should make it with --jobs 1",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87179,7 +87204,9 @@
       "body": "From SW-8523 (Overmind). crates/cli/tests/server/check_cache.rs: with several jobs a --no-cache check replays entries between its workers, so a difference between checking and replaying can't be seen. --jobs 1 for the fresh run makes the test slower; perhaps only for the small example projects.\n\nDone on lane/SW-8540 (93e7bed21d), in batch-71: every fresh run has --jobs 1 (2.9 s against 3.1 s on a small project; the whole-AoC run, in the all tier, will take longer). Model result: Opus, worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "93e7bed21d"
+      ]
     },
     {
       "id": 8533,
@@ -87232,7 +87259,7 @@
     {
       "id": 8536,
       "title": "A computation moved between ability rows in two steps isn't equal by computing to the one moved in one step: so the laws about outcome come in one form for each pair of abilities",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87243,7 +87270,9 @@
       "body": "From SW-8467: three general forms of outcomeFrom/outcomeAtFrom were tried and none applies through Http.Routes.everyRespond. A third ability (an HTTP client) multiplies the pairs. A design question (kernel or elaborator); a note in docs/proposals first.\n\nDesign note docs/proposals/laws-across-abilities.md (lane/SW-8536 fa518c2903, in batch-71). A move between rows waits on an unknown computation, so two moves stay two; joining them in the kernel would cost several lanes and still leave 12 laws for three abilities. Orchestrator's call: no kernel rule, no more pair laws; the library gets Effect.passes (its own ticket). For Matt when a third ability comes, not before: does the guide teach a service's own run and one small law, or does the library grow names for each combination? (rec: the service's own run). Model result: Fable, worked, 17 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "fa518c2903"
+      ]
     },
     {
       "id": 8537,
@@ -87259,7 +87288,9 @@
       "body": "From SW-8467; docs/guide/examples/signing-in.sw, everyRequestKeeps.\n\nNarrowed (26 Dec): Sql.outcomeFrom doesn't need the let; it is being removed from signing-in.sw and chapter 15. The error comes with a hand-written Sql.outcome (() => Entropy.given source (() => answer ())): the row of answer () is settled empty because a call in a bare row is tried as plain code first (pure_first in check/infer.rs). Try again once SW-8531 is merged.\n\nFirst part done on lane/SW-8537 (e14d41ac38), in batch-71: the let is gone from the example and chapter 15. Left: the hand-written form's error; programs and output in the scratchpad's keep-8537 (given-by-hand.sw, state-by-hand.sw). Try once SW-8531 is merged; if not mended, the error should say that the row of answer isn't known and show the let.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e14d41ac38"
+      ]
     },
     {
       "id": 8538,
@@ -87296,7 +87327,7 @@
     {
       "id": 8540,
       "title": "The PostgreSQL comparison should fail when a kind of write or query it generates is never sent or never saved: adds were compared with nothing from 24 to 26 Dec and it stayed green",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87307,12 +87338,14 @@
       "body": "From SW-8440. docs/reviews/postgres-conformance/agreement.sw: count, for each kind of generated operation, how many were sent, saved, and refused by each reason, print it, and fail when a kind has none sent or none saved. Look for other kinds in the same state.\n\nDone on lane/SW-8540 (8669eed028), in batch-71. 119 kinds of query, write and add are counted (made, sent, saved, told something, refused by reason), and the run fails on a kind that was never sent, saved or told anything. 17, 18 and 25 kinds were starved on seeds 1 to 3 before; none is now. It brought out two differences, both about which refusal is reported: insert then add mended in the model (thenAdd refuses early, as then does), the other has its own ticket. race.sw counts too. Model result: Opus, worked, 32 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8669eed028"
+      ]
     },
     {
       "id": 8541,
       "title": "The hint for a map key with no Json.Key suggests Json.Key.of, which loses the shape: suggest Json.Key.via",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87323,7 +87356,9 @@
       "body": "From SW-8508. crates/elab/src/marks.rs, KeyForm make; changes the json-mark-map-key snapshot.\n\nDone on lane/SW-8540 (2833c1d70b), in batch-71. Model result: Opus, worked.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2833c1d70b"
+      ]
     },
     {
       "id": 8542,
@@ -87360,7 +87395,7 @@
     {
       "id": 8544,
       "title": "Effect.passes into the library: a handler that hands every other operation on changes nothing; KeepsWithEntropy's three inductions proved with it, and chapter 15 says a handler's theorem may name the service's own run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87371,12 +87406,14 @@
       "body": "docs/proposals/laws-across-abilities.md, section 6, points 1 and 3; the probe is passes.sw.txt beside it. About 60 lines fewer. The instance line should read well (a named form or implicit arguments).\n\nDone on lane/SW-8544 (59017981cb), in batch-71: Effect.passes and passesInto, used as Effect.passes run cases; the three inductions are a line each. No lines saved over the two files (347 to 356, with full docs), against the 60 the note foresaw; what is saved is the induction for each new ability. KeepsWithClock doesn't go the same way (SW-8546). Model result: Opus, worked, 12 min (est. 30).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "59017981cb"
+      ]
     },
     {
       "id": 8545,
       "title": "A refused equation says 'computing both sides gives c () and c ()': show the moves between ability rows when the two sides print alike",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87387,7 +87424,9 @@
       "body": "docs/proposals/laws-across-abilities.md, section 2; two-moves.sw.txt beside it.\n\nDone on lane/SW-8545 (01914ceceb), in batch-71: the note says through which abilities each side was moved, and for a database handler names the law that carries it. Left: name Effect.passes too, now that it is in. Model result: Opus, worked, 20 min for two tickets (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "01914ceceb"
+      ]
     },
     {
       "id": 8546,
@@ -87547,7 +87586,9 @@
       "body": "docs/reviews/eighth-database-trial.md finding 5; 25 lines by hand in app/src/Billing/Money.sw, and 1.25 is written 1250e-3. See SW-7871, docs/proposals/json-numbers.md, postgres.md, and Rat (rat-literals.md). A design note first.\n\nDesign note docs/proposals/exact-decimals.md (lane/SW-8555 8a7446e2ca), in batch-71: Decimal 3 to compute with, Numeric 12 3 (at most 12 digits) for columns and JSON, rounding named at each call, stages 1 to 3. Waits for Matt: D4238 (the two types), D4239 (a JSON number up to 15 digits). The bare literal is asked when stage 3 is near. Model result: Fable, worked, 9 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "8a7446e2ca"
+      ]
     },
     {
       "id": 8556,
@@ -87881,6 +87922,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8531 (Overmind). let _ := (if r.size == 1 then r.run else r.run) () makes the computation and drops it: documented (docs/syntax.md, SW-8056: 'never run and without a warning'). Until SW-8531 it ran when a bound name happened to be an operation's. SW-8531 restores the documented rule whatever the name. The choice is Matt's: C, warn (rec); B, run it, judged for each call by itself (e9cef58465 on lane/SW-8527 did it all or nothing). Build neither before his answer.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8577,
+      "title": "every_decision_procedure_is_loaded_with_the_propositions_it_decides takes 10 minutes: it loads the SQL library from scratch for 14 programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "It timed out at 600 s on batch 71, alone. Checking a program that uses Sql without a cache takes about 41 s of CPU (42 on batch 70, 35 on batch 62), so the library has outgrown the test. It asks only which files are loaded: load once for the programs that name one namespace, or don't check theorem bodies. SW-6158 has why the test exists.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
