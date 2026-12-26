@@ -481,6 +481,17 @@ theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] [bus
 --| A transaction inside another joins it: its refusal takes back only
 --| its own writes.
 --|
+--| **A body that refuses nothing**, in a program with nobody to refuse, such
+--| as one that works through a queue, leaves the type of the refusal open:
+--| `def claim (id: Nat): {Sql Shop, Fail, Throw r} Option Job := Sql.transaction (() => …)`.
+--| Such a function fits a caller that refuses with any type, and the laws of
+--| [`Sql.Steps`] are about it as they are about a handler. Where the program
+--| has done with refusals, [`Throw.never`] takes the `Throw` away:
+--| `Fail.toResult (() => Throw.never (() => round ()))`. Round one
+--| transaction it gives a function that is `{Sql Shop, Fail}`, and then
+--| [`Sql.Steps.never`] is the law. Leave `busy` out: the `Fail` that it then
+--| is, is for the next round to try again.
+--|
 --| Without one, another request may change the database between a read and
 --| the write that rests on it. The warning `L-SPLIT-TRANSACTION` names the
 --| definitions where it sees that.
