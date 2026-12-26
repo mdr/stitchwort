@@ -90,6 +90,38 @@ fn hover_in_a_project_writes_names_short_where_the_file_can() {
     })
 }
 
+const BOUND: &str = "namespace Demo.Bound
+
+import Std (Cost, Nat)
+import Std.Cost (O)
+
+def double (n: Nat): Nat := n + n
+
+theorem doubleTime ∀ (n: Nat): double.time n ≤ 8 := byComputing
+
+theorem doubleBound: double.time ∈ O (1) := Cost.ofLe _ _ 1 8 (n => arithmetic [doubleTime n])
+";
+
+/// Where library files are loaded on demand, as `check` does, an import is
+/// read before the file it names is loaded, and a bound's `∈ O (…)` notes
+/// no other use of `O`: hover still writes it as this file does, not in
+/// full (SW-8580). (The language server loads the whole library first.)
+#[test]
+fn hover_on_an_import_whose_library_file_loads_later_writes_it_short() {
+    with_stack(STACK, || {
+        let mut session = Session::navigable_for_stack(STACK);
+        session.use_test_std_cache();
+        let path = "src/Demo/Bound/Bound.sw";
+        let files = BTreeMap::from([(path.to_string(), BOUND.to_string())]);
+        let mut live =
+            LiveProject::new_loading_on_demand(session, "bound", Some("{}".to_string()), files);
+        while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+        let text = hover(&mut live, path, BOUND, "(O)", 1);
+        assert!(text.contains("O [s: Type]"), "{text}");
+        assert!(!text.contains("Std.Cost.O"), "{text}");
+    })
+}
+
 /// The lemmas a `rewrite` names hover as any other use of them (SW-5557).
 const RULES: &str = "namespace Demo.Rules
 

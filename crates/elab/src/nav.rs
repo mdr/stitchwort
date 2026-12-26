@@ -1836,11 +1836,19 @@ impl Elaborator {
                 }
             }
             for (at, noted) in nav.refs.iter() {
-                if let Some(i) = index_of(at.file)
+                let Some(i) = index_of(at.file) else {
+                    continue;
+                };
+                // An import is read before the library file it names loads.
+                let global = match noted.global {
+                    Global::Pending(..) => self.scope.get(&noted.key).map(|(now, _)| now),
+                    global => Some(global),
+                };
+                if let Some(global) = global
                     && !noted.key.contains('%')
-                    && !matches!(noted.global, Global::Pending(..) | Global::Failed)
+                    && !matches!(global, Global::Pending(..) | Global::Failed)
                 {
-                    wanted.push((i, noted.key.clone(), noted.global, false));
+                    wanted.push((i, noted.key.clone(), global, false));
                 }
             }
         }
