@@ -132,7 +132,7 @@ theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source) (ne
 
 The first `match` is the call for the token: with no bytes the handler fails, and has changed nothing. With some, the theorem holds whatever they are, so whatever the token is and its hash. A proof leaves the hash of a token it doesn't know as it is written. `Sql.outcomeFrom` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be.
 
-If one handler of a service makes a token, the theorem for the service is about `outcomeFrom`. `Sql.keepsWithEntropy` turns a theorem about another handler into that, as `Sql.keepsWithClock` does for the clock. The service's row of abilities has to be written out here, in the `let`:
+If one handler of a service makes a token, the theorem for the service is about `outcomeFrom`. `Sql.keepsWithEntropy` turns a theorem about another handler into that, as `Sql.keepsWithClock` does for the clock. The rest is as for a service that draws nothing:
 
 <!-- snippet: signing-in.sw#every-request -->
 ```stitchwort
@@ -142,9 +142,7 @@ theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Sourc
     (request: Request) (before: shop.Homed):
     Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Entropy, Sql Shop, Fail, Throw ApiError} Response := () => answer ()
-      Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source service))
+    (answer => Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => answer ())))
     before
     (allowed => before)
     (

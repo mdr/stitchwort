@@ -228,9 +228,7 @@ theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Sourc
     (request: Request) (before: shop.Homed):
     Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Entropy, Sql Shop, Fail, Throw ApiError} Response := () => answer ()
-      Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source service))
+    (answer => Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => answer ())))
     before
     (allowed => before)
     (
