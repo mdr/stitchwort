@@ -1,10 +1,13 @@
 --| A column as the database has it. `made` says the database numbers
 --| it and refuses a number that is given: `generated always as identity`.
+--| `filled` says that it has a default, which a row gets that leaves the
+--| column out.
 type Sql.Schema.Column = {
   name: Text,
   kind: Sql.Kind,
   nullable: Bool,
-  made: Bool := False
+  made: Bool := False,
+  filled: Bool := False
 }
 
 --| A foreign key as the database has it: `column` holds a value of the

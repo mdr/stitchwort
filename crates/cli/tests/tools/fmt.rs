@@ -358,3 +358,70 @@ fn the_repository_sources_are_formatted() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// The schema file that `Sql.Migrate` writes is formatted already, whatever
+/// it holds: `schema --check` compares it byte for byte, so a `fmt` that
+/// changed it would fail a build. The program prints one with lists and
+/// records of every width about the limit, several tables, long checks and
+/// long file names; and one with no table.
+#[test]
+fn a_schema_file_is_written_as_the_formatter_leaves_it() {
+    let dir = temp("schema-file");
+    std::fs::write(
+        dir.join("written.sw"),
+        r##"import Std (Bool, IO, List, Nat, Sql, Text)
+import Std.Sql.Kind (IntegerKind, TextKind)
+
+def long (n: Nat): Text := "x".repeat n
+def column (name: Text): Sql.Schema.Column := { name, kind = IntegerKind, nullable = False }
+
+def two (n: Nat): Sql.Schema.Table := {
+  name = "two${n}",
+  columns = [column (long (n / 2)), { column (long (n / 2 - 10)) | made = True }],
+  key = [long (n / 2), long (n / 2 - 1)],
+  unique = [[long (n / 2), long (n / 2 - 1)], ["a", "b"]],
+  references = [{ column = long (n / 3), target = long (n / 3), key = "id" }],
+  checks = ["CHECK ((${long n}))"]
+}
+
+def one (n: Nat): Sql.Schema.Table := {
+  name = "one${n}",
+  columns = [{ column (long n) | kind = TextKind, filled = True }],
+  key = [long n],
+  unique = [[long n]],
+  references = [{ column = long n, target = "t", key = "id" }, { column = "b", target = "c", key = "id" }],
+  checks = ["CHECK ((${long (n / 2)}))", "CHECK ((${long (n / 2)}))", "CHECK ((\"a\" > 1))"]
+}
+
+def main (): {IO} () :=
+  let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"
+  let schema: Sql.Schema :=
+    if (IO.args ()).isEmpty then { tables = [] }
+    else {
+      tables = (List.range 0 40).map (n => two (n + 70))
+        ++ (List.range 0 90).map (n => one (n + 25))
+        ++ (List.range 0 80).map (n => { name = long n, columns = [], key = [], unique = [], references = [] }),
+      migrations = (List.range 0 30).map (n => { number = n + 1, file = "${long (n + 1)}.sql", hash })
+    }
+  let read: Sql.Migrate.Read := { schema, unsaid = [], unmet = [], byDomain = [] }
+  IO.write (read.source (Some "Post.Schema") ["made for a test"])
+"##,
+    )
+    .unwrap();
+    // The cache of the library that the tests of `doc` fill too.
+    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache");
+    for rest in [&["--", "all"][..], &[]] {
+        let run = ["run", "--cache-dir", cache.to_str().unwrap(), "written.sw"];
+        let written = stitchwort(&dir, &[&run[..], rest].concat(), None);
+        assert_eq!(written.status.code(), Some(0), "{written:?}");
+        let written = text(&written);
+        let formatted = stitchwort(&dir, &["fmt", "-"], Some(&written));
+        assert_eq!(formatted.status.code(), Some(0), "{formatted:?}");
+        for (line, (one, other)) in written.lines().zip(text(&formatted).lines()).enumerate() {
+            assert_eq!(one, other, "line {}", line + 1);
+        }
+        assert_eq!(text(&formatted), written);
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

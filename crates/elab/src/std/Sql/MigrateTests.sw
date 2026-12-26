@@ -384,6 +384,44 @@ test "Sql.Migrate.command: schema --check fails for a narrower column in the wor
       | Err why => why.contains "(accepted := [\"seats.other\", \"${first}\"])")
     ∧ (checked "another" [first]).snd.isErr
 
+test "Sql.Migrate.differing: which migration is new, changed or gone, or how else a schema file differs" :=
+  let table: Sql.Schema.Table := {
+    name = "pets",
+    columns = [{ name = "identity", kind = Sql.Kind.IntegerKind, nullable = False }],
+    key = ["id"],
+    unique = [],
+    references = []
+  }
+  let written := (key: Text) (migrations: List Sql.Schema.Migration) =>
+    let schema: Sql.Schema := { tables = [{ table | key = [key] }], migrations }
+    ({ schema, unsaid = [], unmet = [], byDomain = [] }: Sql.Migrate.Read).source None []
+  let one: Sql.Schema.Migration := { number = 1, file = "0001_pets.sql", hash = "aa" }
+  let two: Sql.Schema.Migration := { number = 2, file = "0002_tags.sql", hash = "bb" }
+  let kept := written "id" [one]
+  let said := (migrations: List Sql.Schema.Migration) (kept: Text) =>
+    Sql.Migrate.differing migrations kept (written "id" migrations)
+  let same := "the migrations are those it was written from, "
+  said [one, two] kept == "0002_tags.sql is new, or was changed, since it was written"
+    ∧ said [{ one | hash = "cc" }] kept == "0001_pets.sql is new, or was changed, since it was written"
+    ∧ said [one] (written "id" [one, two]) == "0002_tags.sql was there when it was written, and is gone"
+    ∧ said [one] (Text.joinWith kept.lines "\n\n") == "${same}and only its layout differs"
+    ∧ (said [one] (written "tag" [one])).startsWith "${same}so another version of the library wrote it"
+    ∧ (said [one] (written "tag" [one])).endsWith "\n  key = [\"tag\"],\nand would be\n  key = [\"id\"],\n"
+
+test "Sql.Migrate: a column's default is in the schema, and so is a number given only when none is" :=
+  let column := (name identity default: Text) => ["pets", name, "20", "bigint", "true", identity, default].map Some
+  let read :=
+    ({
+      relations = [["pets", "r", ""].map Some],
+      columns = [column "id" "a" "", column "age" "" "0", column "tag" "d" "", column "weight" "" ""],
+      constraints = [],
+      indexes = [],
+      triggers = []
+    }: Sql.Migrate.Catalogue).read
+  read.schema.tables.flatMap .columns |> .map (column => (column.name, column.made, column.filled))
+    == [("id", True, False), ("age", False, True), ("tag", False, True), ("weight", False, False)]
+    ∧ (read.source None []).contains "{ name = \"age\", kind = IntegerKind, nullable = False, filled = True },"
+
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk
     [Sql.Migrate.Tests.locks "false", Postgres.Tests.goodbye]
