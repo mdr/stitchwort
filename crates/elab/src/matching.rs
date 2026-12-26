@@ -2344,9 +2344,9 @@ fn first_meta(t: &Term, which: &dyn Fn(usize) -> bool) -> Option<usize> {
 /// elaborated (invariant 6): each was inferred with no expected type, so
 /// nothing learnt later would elaborate it differently; what it holds that
 /// waits is its own queued checks, which resume on their own. Its
-/// alternatives are kept as syntax, elaborated when it is resumed. It has
-/// no default: an unknown still unsolved at the end is reported as
-/// finishing would report it.
+/// alternatives are kept as syntax, elaborated when it is resumed. Its only
+/// default is for the open row of what it matches on: another unknown still
+/// unsolved at the end is reported as finishing would report it.
 struct WaitingMatch {
     columns: Vec<Column>,
     exprs: Vec<Scrut>,
@@ -2357,12 +2357,17 @@ struct WaitingMatch {
     goal: Value,
 }
 
-impl crate::queue::Check for WaitingMatch {
-    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
-        let g = cx.g();
+impl WaitingMatch {
+    /// What it matches on and its expected type, evaluated afresh, so that a
+    /// call stuck on an unknown solved since computes (as a waiting
+    /// comparison's sides are), and what it still waits for ([`blocker`]).
+    fn read_again(
+        &self,
+        cx: &mut Ctx,
+        read: &mut Read,
+    ) -> Result<(Vec<Scrut>, Value, Option<usize>)> {
+        let g = &cx.g();
         let base = cx.level();
-        // Evaluated afresh, so that a call stuck on an unknown solved since
-        // computes (as a waiting comparison's sides are).
         let goal = cx.eval(&cx.quote_folded(&self.goal)?)?;
         for l in 0..base {
             let ty = cx.quote_folded(&cx.types[l])?;
@@ -2373,15 +2378,24 @@ impl crate::queue::Check for WaitingMatch {
         for s in &mut exprs {
             s.normal = None;
             s.ty = cx.eval(&cx.quote_folded(&s.ty)?)?;
-            s.ty_term = crate::check::quote_or_written(&g, base, &s.ty)?.0;
+            s.ty_term = crate::check::quote_or_written(g, base, &s.ty)?.0;
         }
         // Its own type, which it settles, is pending only for others.
-        let own = match stitchwort_core::value::force(&g, goal.clone())? {
+        let own = match stitchwort_core::value::force(g, goal.clone())? {
             Value::Neutral(Head::Meta(m), _) => Some(m),
             _ => None,
         };
+        let blocked = blocker(cx, &exprs, &goal, base, own, read)?;
+        Ok((exprs, goal, blocked))
+    }
+}
+
+impl crate::queue::Check for WaitingMatch {
+    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
+        let base = cx.level();
         let mut read = Read::default();
-        if let Some(m) = blocker(cx, &exprs, &goal, base, own, &mut read)? {
+        let (exprs, goal, blocked) = self.read_again(cx, &mut read)?;
+        if let Some(m) = blocked {
             return Ok(crate::queue::Resumed::Waiting(crate::queue::on(m)));
         }
         let mark = cx.mark();
@@ -2439,6 +2453,28 @@ impl crate::queue::Check for WaitingMatch {
         } else {
             error
         })
+    }
+
+    fn default_priority(&self) -> Option<crate::queue::Priority> {
+        Some(crate::queue::Priority::EmptyRow)
+    }
+
+    /// What it matches on may be, or hold, a call that waited itself (a
+    /// method of `match Some 1 with …`, until the literal is a `Nat`), whose
+    /// type then says a row that nothing has settled: `{e} List b`, for a
+    /// `map`. `infer` settles such a row as empty where the call is known at
+    /// once; this gives it the default it has at the end of the declaration
+    /// ([`Elaborator::settle_rows`]), which comes after helpers are lifted
+    /// (SW-8702). Not if it waits on anything else.
+    fn apply_default(&self, cx: &mut Ctx) -> Result<bool> {
+        let mut settled = false;
+        while let (_, _, Some(m)) = self.read_again(cx, &mut Read::default())? {
+            if !crate::rows::default_row(cx, m)? {
+                return Ok(false);
+            }
+            settled = true;
+        }
+        Ok(settled)
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {

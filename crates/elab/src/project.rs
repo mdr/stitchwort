@@ -27,8 +27,8 @@ pub struct SourceUnit<'a> {
     pub module: &'a Module,
 }
 
-/// What a single file loaded from inside a project needs to know to say
-/// why it can't use the project (`E-FILE-MODE`,
+/// What a single file loaded from inside a project, or beside the files it
+/// imports, needs to know to say why it can't use them (`E-FILE-MODE`,
 /// docs/proposals/multi-file.md §4.3, §7).
 #[derive(Clone, Debug)]
 pub struct FileModeContext {
@@ -37,10 +37,9 @@ pub struct FileModeContext {
     /// What's being done to it: "run", "checked", "linted", "tested" or
     /// "built".
     pub verb: &'static str,
-    /// The project's name.
-    pub project: String,
-    /// The project's namespaces.
-    pub namespaces: std::collections::BTreeSet<String>,
+    /// The namespaces it can't use, each with what it is, as "a namespace
+    /// of the project shop/".
+    pub namespaces: std::collections::BTreeMap<String, String>,
     /// The file's own namespace, if it has a namespace line: a name in it
     /// is the file's, not the project's.
     pub own: Option<String>,
@@ -173,24 +172,24 @@ impl Elaborator {
 }
 
 impl FileModeContext {
-    /// The namespace of the project that `path` is, or starts with (by
-    /// components), if any: the longest.
-    fn namespace_of(&self, path: &str) -> Option<&str> {
+    /// The one of [`Self::namespaces`] that `path` is, or starts with (by
+    /// components), if any: the longest; and what it is.
+    fn namespace_of(&self, path: &str) -> Option<(&str, &str)> {
         self.namespaces
             .iter()
-            .filter(|ns| path == ns.as_str() || path.starts_with(&format!("{ns}.")))
-            .max_by_key(|ns| ns.len())
-            .map(String::as_str)
+            .filter(|(ns, _)| path == ns.as_str() || path.starts_with(&format!("{ns}.")))
+            .max_by_key(|(ns, _)| ns.len())
+            .map(|(ns, what)| (ns.as_str(), what.as_str()))
     }
 
     /// `E-FILE-MODE` for the name or path `written` at `span`, if it is of
-    /// the project.
+    /// one of those namespaces.
     pub(crate) fn diagnostic(
         &self,
         written: &str,
         span: Span,
     ) -> Option<stitchwort_syntax::Diagnostic> {
-        let namespace = self.namespace_of(written)?;
+        let (namespace, what) = self.namespace_of(written)?;
         if self.own.as_deref() == Some(namespace) {
             return None;
         }
@@ -202,13 +201,7 @@ impl FileModeContext {
                     self.file, self.verb
                 ),
             )
-            .with_label(
-                span,
-                format!(
-                    "`{namespace}` is a namespace of the project {}/",
-                    self.project
-                ),
-            )
+            .with_label(span, format!("`{namespace}` is {what}"))
             .with_note(self.note.clone()),
         )
     }

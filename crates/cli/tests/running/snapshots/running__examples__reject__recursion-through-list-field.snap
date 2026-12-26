@@ -1,0 +1,61 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: `Node.plain` is used here without all its arguments
+    ╭─[ reject/recursion-through-list-field.sw:10:82 ]
+    │
+ 10 │ def Node.plain (node: Node): Text := Text.concat [node.text, ..node.content.map (.plain)]
+    │                                                                                  ───┬──  
+    │                                                                                     ╰──── `Node.plain` takes 1 argument; it's given none here
+    │ 
+    │ Note: `Node.plain` calls itself on the elements of a list inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match node with | { content, .. } => … content.attach.map (part => Node.plain part.value)`
+────╯
+[E-TERMINATION] Error: can't show that `Node.full` terminates
+    ╭─[ reject/recursion-through-list-field.sw:12:89 ]
+    │
+ 12 │ def Node.full (node: Node): Text := Text.concat [node.text, ..node.content.map (part => Node.full part)]
+    │                                                                                         ───────┬──────  
+    │                                                                                                ╰──────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: `Node.full` calls itself on the elements of a list inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match node with | { content, .. } => … content.attach.map (part => Node.full part.value)`
+    │ 
+    │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 3: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[E-TERMINATION] Error: can't show that `Node.indented` terminates
+    ╭─[ reject/recursion-through-list-field.sw:15:42 ]
+    │
+ 15 │   Text.concat (node.content.map (part => Node.indented part (depth + 1)))
+    │                                          ───────────────┬──────────────  
+    │                                                         ╰──────────────── this recursive call might not terminate: no argument is known to be smaller
+    │ 
+    │ Note 1: `Node.indented` calls itself on the elements of a list inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match node with | { content, .. } => … content.attach.map (part => Node.indented part.value …)`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: `total` is used here without all its arguments
+    ╭─[ reject/recursion-through-list-field.sw:21:32 ]
+    │
+ 21 │   | Many _ parts => (parts.map total).sum
+    │                                ──┬──  
+    │                                  ╰──── `total` takes 1 argument; it's given none here
+    │ 
+    │ Note: `total` calls itself on the elements of a list inside a `Tree`, and nothing there says that they are smaller. To write it, name the parameter, `(tree: Tree)`, and give the size as the measure, `decreasing Tree.size tree` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match tree with | Many _ parts => … parts.attach.map (part => total part.value)`
+────╯
+[E-TERMINATION] Error: can't show that `attached` terminates
+    ╭─[ reject/recursion-through-list-field.sw:25:48 ]
+    │
+ 25 │   | Many _ parts => (parts.attach.map (part => attached part.value)).sum
+    │                                                ─────────┬─────────  
+    │                                                         ╰─────────── this recursive call might not terminate: the 1st argument, `part.value`, isn't seen as smaller than `tree`
+    │ 
+    │ Note 1: `attached` calls itself on the elements of a list inside a `Tree`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Tree.size tree` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match tree with | Many _ parts => … parts.attach.map (part => attached part.value)`
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯

@@ -56,6 +56,7 @@ pub mod closing;
 mod congruence;
 pub mod construct_needs;
 pub mod consume;
+mod container_recursion;
 mod cost;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
@@ -5631,6 +5632,7 @@ impl Elaborator {
         };
         if let Err(d) = defined {
             let d = self.explain_lifted(self.explain_type_argument(d));
+            let d = self.explain_container_recursion(d, &bodies);
             // The kernel checks the long term the group built, so the
             // source expression is still here to explain it (D2844).
             let d = if d.is_resource() {

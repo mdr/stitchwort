@@ -186,6 +186,12 @@ impl<'t> Parser<'t> {
                 .with_note("lambdas and arms use `=>`: `x => e`, `| p => e`")
                 .into());
         }
+        self.expect_after_pattern(Tok::FatArrow, what)
+    }
+
+    /// `tok`, which ends a pattern or goes on with the next, with a note if
+    /// it's the `+` of `n + 1`.
+    pub(super) fn expect_after_pattern(&mut self, tok: Tok, what: &str) -> Result<&'t Token> {
         if self.peek() == Some(&Tok::Plus) {
             return Err(self
                 .unexpected(what)
@@ -194,7 +200,7 @@ impl<'t> Parser<'t> {
                 )
                 .into());
         }
-        self.expect(Tok::FatArrow, what)
+        self.expect(tok, what)
     }
 
     /// Called by each function the parser recurses through (`expr`,

@@ -475,28 +475,61 @@ impl Elaborator {
         let metas = std::mem::take(&mut *self.attempt.row_metas.borrow_mut());
         let mut defaulted = Vec::new();
         for item in metas {
-            let cx = Ctx::from_parts(self, item.env, item.types, item.names, item.span);
-            let value = cx.eval(&item.meta)?;
-            if !matches!(
-                force(&cx.g(), value.clone())?,
-                Value::Neutral(Head::Meta(_), _)
-            ) {
-                continue;
-            }
-            // An unknown divergence that nothing settled is `Total`: the
-            // callbacks were total.
-            if item.divergence {
-                let total = crate::effects::div_ctor(&cx, Builtin::DivTotal)?;
-                cx.unify_settling(&value, &total)?;
-                continue;
-            }
-            let empty = empty_row_in(&cx)?;
-            if cx.unify(&value, &empty)? {
-                defaulted.push(item.span);
+            let (span, divergence) = (item.span, item.divergence);
+            if self.default_row_of(item)? && !divergence {
+                defaulted.push(span);
             }
         }
         Ok(defaulted)
     }
+
+    /// Sets the unknown `item` was made for, if still unsolved, to the empty
+    /// row, or a divergence to `Total`: whether it did.
+    fn default_row_of(&self, item: RowMeta) -> Result<bool> {
+        let cx = Ctx::from_parts(self, item.env, item.types, item.names, item.span);
+        let value = cx.eval(&item.meta)?;
+        if !matches!(
+            force(&cx.g(), value.clone())?,
+            Value::Neutral(Head::Meta(_), _)
+        ) {
+            return Ok(false);
+        }
+        // An unknown divergence that nothing settled is `Total`: the
+        // callbacks were total.
+        if item.divergence {
+            let total = crate::effects::div_ctor(&cx, Builtin::DivTotal)?;
+            cx.unify_settling(&value, &total)?;
+            return Ok(true);
+        }
+        let empty = empty_row_in(&cx)?;
+        cx.unify(&value, &empty)
+    }
+}
+
+/// Gives unknown `m` its default now, if it is an unsolved row or divergence
+/// that the end of the declaration would give one: whether it did.
+pub(crate) fn default_row(cx: &Ctx, m: usize) -> Result<bool> {
+    let metas = &cx.e.attempt.row_metas;
+    let mut found = None;
+    for (i, item) in metas.borrow().iter().enumerate() {
+        if let Term::Meta(n) = item.meta.spine().0
+            && matches!(
+                force(&cx.g(), crate::queue::on(*n))?,
+                Value::Neutral(Head::Meta(n), _) if n == m
+            )
+        {
+            found = Some((i, item.clone()));
+            break;
+        }
+    }
+    let Some((i, item)) = found else {
+        return Ok(false);
+    };
+    let settled = cx.e.default_row_of(item)?;
+    if settled && let Some(item) = metas.borrow_mut().get_mut(i) {
+        item.settled_empty = true;
+    }
+    Ok(settled)
 }
 
 /// The row and divergence unknowns not solved yet, which the end of a part,

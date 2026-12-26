@@ -287,6 +287,8 @@ test "depth" := Packet.depth (Packets [Number 1, Packets [Number 2, Packets [Num
 
 The same holds for `Option` and pairs, and for containers you declare yourself. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
 
+Without the measure, or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`.
+
 ## Asking for a loop: `@[tailrec]`
 
 A call is a **tail call** when its result is the function's result, with nothing left to do once it returns. A function whose recursive calls are all tail calls can run as a loop, with no frame kept per call, so it works through a list of any length. `@[tailrec]` on the line before a `def` (also an `export def` or a local `def`) asks the compiler to check that, and to guarantee the loop: `stitchwort run` and `--native` already reuse the frame for every tail call, and a marked definition becomes a `for (;;)` loop in JavaScript. It changes no term, so no hash changes and proofs are unaffected.

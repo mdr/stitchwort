@@ -3160,7 +3160,7 @@ fn size_from_member(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         let Value::Data(t, _) = force(&cx.g(), elem.clone())? else {
             continue;
         };
-        for lemma in size_lemmas(cx, t) {
+        for (_, _, lemma) in size_lemmas(cx.e, t) {
             let found = attempt(cx, |cx| {
                 let g = cx.g();
                 let mut term = Term::Def(lemma);
@@ -3253,17 +3253,17 @@ fn membership_facts(cx: &mut Ctx, mems: &[DefId]) -> Result<Vec<(Term, Value)>> 
     Ok(facts)
 }
 
-/// The lemmas `T.%C%i%sizeMem` generated for nested type `t`, by name.
-fn size_lemmas(cx: &Ctx, t: DataId) -> Vec<DefId> {
-    let e = cx.e;
+/// The lemmas `T.%C%i%sizeMem` generated for nested type `t`, by name: each
+/// with the constructor and the field that is the list.
+pub(crate) fn size_lemmas(e: &Elaborator, t: DataId) -> Vec<(usize, usize, DefId)> {
     let key = e.data_key(t);
     let mut found = Vec::new();
-    for ctor in cx.g().data(t).ctors() {
+    for (c, ctor) in e.kernel.data(t).ctors().iter().enumerate() {
         for i in 0..ctor.fields.len() {
             let member = format!("%{}%{i}%sizeMem", ctor.name);
             if let Some((Global::Def(id), _)) = e.scope.get(&Elaborator::member_key(&key, &member))
             {
-                found.push(id);
+                found.push((c, i, id));
             }
         }
     }
