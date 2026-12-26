@@ -1,5 +1,5 @@
 {
-  "next": 8611,
+  "next": 8613,
   "tickets": [
     {
       "id": 47,
@@ -27676,9 +27676,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call",
+      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call\n\nAgain on 26 Dec 2026 (Overmind, SW-8580's lane): two dumps made in memory differ in one position, 15103-1=122 against 15103-15122; 5 (0x35) and = (0x3D) are one bit apart, and that text was never on disk, so memory or the processor. The kernel log shows no hardware error, but no error reporting was found on the machine either. Asked Matt as D4243: a memory test overnight.",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -85503,9 +85503,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "What is left of SW-8431.",
+      "body": "What is left of SW-8431.\n\nSince SW-8582 nothing shown by check is taken back; only the editor's provisional warning is left of this.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -86255,7 +86255,7 @@
     {
       "id": 8478,
       "title": "schema --check gives 'a migration was added or changed' as the only reason a file differs; a newer library can be one too",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86265,7 +86265,7 @@
       "epic": "diagnostics",
       "body": "Seen by Overmind checking batch 66 (SW-8409, SW-8427).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -87187,7 +87187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.",
+      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.\n\n26 Dec 13:05: not ready yet. The lane's head 278df6802b refused konst 1 (if ask() == 0 then ((ask => ask()) (pick None w.inner)) else 2), accepted today under a lucky name; being mended so that such a call at the end of a branch of an argument that is run runs, under every name (orchestrator agreed: it is what docs/syntax.md says). Of the nine traced places, the three definitions of Mixture.turn hash as batch-73's, the rest are proofs, and SchemaTests:295 is pure and not yet compared. 32 hashes move: reasons wanted before merging.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87721,7 +87721,7 @@
     {
       "id": 8562,
       "title": "cases on a goal whose ability row isn't known yet runs out its 20,000,000 steps splitting records: say early that the row is unknown",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87729,7 +87729,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8544: rewrite Effect.passes (…) cases in place.",
+      "body": "From SW-8544: rewrite Effect.passes (…) cases in place.\n\nDone on lane/SW-8581 (3bc9bc0805): only the message after the steps ran out; examples/reject/cases-unknown-row.sw. With a concrete row the in-place form fails quickly with an ordinary E-CASES that doesn't mention the unknown row: may deserve the same note.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87809,7 +87809,7 @@
     {
       "id": 8567,
       "title": "cases drops the error when its rewrite past a sealed call fails: a trace line with it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87817,7 +87817,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8535: the trace says only 'went past', then 'not closed'; it cost the lane 10 minutes.",
+      "body": "From SW-8535: the trace says only 'went past', then 'not closed'; it cost the lane 10 minutes.\n\nDone on lane/SW-8581 (3bc9bc0805).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88049,7 +88049,7 @@
     {
       "id": 8581,
       "title": "STITCHWORT_TRACE_MATCH makes a proof fail that is accepted without it (listedReads, eighth trial): a trace must not change the result; and say the fallback search's steps, used and allowed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88057,7 +88057,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.\n\nSW-8578 measured that listedReads had 18% to spare of the second search's steps with a counter that was not committed; SW-8550's lane couldn't repeat it. Print the steps used and allowed.",
+      "body": "From SW-8578. docs/reviews/eighth-database-trial/app, Billing.Reads.listedReads. A line under STITCHWORT_MATCH_METRICS with the second search's steps (1,000,000 allowed) would have shown the cause at once: the lane had to build a counter for it.\n\nSW-8578 measured that listedReads had 18% to spare of the second search's steps with a counter that was not committed; SW-8550's lane couldn't repeat it. Print the steps used and allowed.\n\nDone on lane/SW-8581 (3bc9bc0805), in batch-73: what a trace prints is read back outside the check's budget (Budget::unseen); listedReads is accepted with the traces on. A count can still move (0.2% more to 5.5% fewer in the examples measured), so a proof right at its limit could still flip: documented. STITCHWORT_MATCH_METRICS prints the late search's steps, used and allowed. Library hashes identical (28,164 lines). Model result: Opus, worked, 38 min for four tickets (est. 45).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88065,7 +88065,7 @@
     {
       "id": 8582,
       "title": "Checking the eighth trial's app prints whole error reports for proofs that are then accepted (paidKeeps, voidedKeeps, sentKeeps): they read like failures",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88073,7 +88073,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.\n\nLikely the same as SW-8552 (an error held while a proof is tried another way, printed as if final), which lane/SW-8550 marks 'note: provisional'. Look again once it is merged.",
+      "body": "From SW-8578. Find what prints them and whether a user sees them in an ordinary check.\n\nLikely the same as SW-8552 (an error held while a proof is tried another way, printed as if final), which lane/SW-8550 marks 'note: provisional'. Look again once it is merged.\n\nDone on lane/SW-8581 (3bc9bc0805, ba744bf870): batch 73 still printed five whole errors for the trial's app. Now one line a declaration says that another way is being tried and that stopping the check shows the error; errors only in the final report. The editor still shows a provisional warning.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88201,7 +88201,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88305,7 +88305,7 @@
     {
       "id": 8597,
       "title": "Changing a column of a service that can't stop: tablesFit and the start both refuse a column the program no longer names; a leftOver list in the library, and a guide page with the releases in order",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88321,7 +88321,7 @@
     {
       "id": 8598,
       "title": "Two proved versions running side by side break a rule silently: an old copy took a payment of 10000 on an invoice with 9000 credited. Say it in chapters 14 and 15 and at the old copy's start",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88337,7 +88337,7 @@
     {
       "id": 8599,
       "title": "A literal list of some of a type's cases in a query (Sql.isIn [Sent, Paid]) is never asked about when a case is added: a year's report would have lost its disputed invoices",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88385,7 +88385,7 @@
     {
       "id": 8602,
       "title": "fmt reformats the generated Schema.sw, and schema --check then blames a migration nobody changed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88522,6 +88522,38 @@
       ],
       "epic": "microservice",
       "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8611,
+      "title": "A computed call at the end of a branch in a let's value is silently not run: let x := if c then (zork => zork()) (pick None r.run) else 3, though docs/syntax.md says it is",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind on batch-73 beside SW-8531, 26 Dec 2026. First see whether SW-8531's head cures it. Not D4240, which is only about a warning.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8612,
+      "title": "f.time charges a copy the machine doesn't make in a few shapes: an array parameter put into a new array and read out once, some applied lambdas, a fold with a named step whose array is used afterwards",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8590 on purpose: too high is safe, too low is false. The shapes are in copy_model.sw with the machine's count and ours. A fold's charge for each step first, if it turns a linear bound into a quadratic one.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
