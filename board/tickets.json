@@ -1,5 +1,5 @@
 {
-  "next": 8681,
+  "next": 8683,
   "tickets": [
     {
       "id": 47,
@@ -89623,7 +89623,7 @@
     {
       "id": 8663,
       "title": "An unknown plain word is offered any library function of that name, helpers included: missing gives 'the library has Std.Json.missing'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89631,7 +89631,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "scope.rs, the note 'the library has …: write it in full'. Json.missing makes a JSON error and is no help where a Nat is wanted. Ideas: leave out what the library marks as its own helper, or what can't have the type wanted there. Seen in batch 76; examples/reject/unknown-names-every.sw uses another word since.",
+      "body": "scope.rs, the note 'the library has …: write it in full'. Json.missing makes a JSON error and is no help where a Nat is wanted. Ideas: leave out what the library marks as its own helper, or what can't have the type wanted there. Seen in batch 76; examples/reject/unknown-names-every.sw uses another word since.\n\nDone (ad6bb7dee6), in batch 79: where plain data is wanted, a library name that takes an argument isn't offered.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89639,7 +89639,7 @@
     {
       "id": 8664,
       "title": "An untyped let service := () => answer () in everyRespond's property: the error is about _holds and _handler, and could say to write the type on the let",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89647,7 +89647,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8537's lane. With it: a test that a ? in such a rule shows its goal (checked by hand only; needs an example in examples/goals), and how much longer a body that fails takes to say so (up to four more attempts; none of 14 rejected examples was noticeably slower).",
+      "body": "From SW-8537's lane. With it: a test that a ? in such a rule shows its goal (checked by hand only; needs an example in examples/goals), and how much longer a body that fails takes to say so (up to four more attempts; none of 14 rejected examples was noticeably slower).\n\nDone (07c6677d15), in batch 79: a label and a note on the let, by a general rule. rows_known's retry costs little; the 45.8M steps of moved-rows-print-alike aren't from it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89751,7 +89751,7 @@
     {
       "id": 8671,
       "title": "check --std panics on a library file with unresolved names: 'an item outlived its placeholder (invariant 1)', crates/elab/src/queue.rs:393",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89759,7 +89759,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8639's lane, five times of five on Http/ResponseLaws.sw while some of its names were unresolved. Reproducer: scratchpad keep-8603/sw8639-panic.sw in place of that file (lane/SW-8603), then check --std. Not made smaller. A panic hides the real E-UNKNOWN-NAME.",
+      "body": "Found by SW-8639's lane, five times of five on Http/ResponseLaws.sw while some of its names were unresolved. Reproducer: scratchpad keep-8603/sw8639-panic.sw in place of that file (lane/SW-8603), then check --std. Not made smaller. A panic hides the real E-UNKNOWN-NAME.\n\nDone on lane/SW-8671 (453b0f8133), read by the orchestrator; in batch 79. Cause: a failed declaration's messages are worded with the unknowns set aside, but not the queue of waiting checks, so a trial undone meanwhile found items whose unknowns were gone. An ordinary three-line program did it: theorem same ∀ (a b: Text): (if a == b then 1 else 2) = 3 := let f := x => x.snd; byComputing. Now every table tied to the unknowns goes and comes back together. No way was found for it to lose a declaration or an error: it runs only after one failed. Model result: Opus, worked, 39 min (est. 75), with SW-8664 and SW-8663.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89783,7 +89783,7 @@
     {
       "id": 8673,
       "title": "import Std.Sql.Query (..) and Std.Sql.Ordered (..), then def Narrows.foo: accepted since SW-8658, where E-STD-NAMESPACE refused it, since that check looks only at names with one meaning",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89799,7 +89799,7 @@
     {
       "id": 8674,
       "title": "E-ABILITY for Sql.transaction in a function without Throw should name Throw r and Throw.never; or the compiler takes the undetermined refusal as Empty",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89831,7 +89831,7 @@
     {
       "id": 8676,
       "title": ".withHeader with a value worked out at run time ends in E-RESOURCE (a value was too large to write out), with no word of Http.Test.withHeader, which works",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89879,7 +89879,7 @@
     {
       "id": 8679,
       "title": "Taking a Nat column from an optional one: the error names Sql.Addend Nat (Option Int) and not .orZero",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89904,6 +89904,38 @@
       ],
       "epic": "test-infra",
       "body": "",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8681,
+      "title": "Elaborator test queue::tests::a_field_on_a_waiting_literal_keeps_the_literal fails: this needs the prelude's Effect.Comp",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Failed before SW-8671 too (a binary of 26 Dec 18:58). Our verifiers don't run the queue's tests: find the commit that broke it, and whether the test or the compiler is wrong.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8682,
+      "title": "reject/moved-rows-print-alike.sw takes 45.8M steps to fail",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8664; not the rows_known retry.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
