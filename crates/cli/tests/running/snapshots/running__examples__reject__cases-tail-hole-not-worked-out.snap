@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out what `_` stands for
+    ╭─[ reject/cases-tail-hole-not-worked-out.sw:19:25 ]
+    │
+ 19 │   cases found then (use _ (all _))
+    │                         ┬  
+    │                         ╰── the compiler couldn't work out what goes here
+    │ 
+    │ Note: this call's `_` for `b`, not worked out
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/cases-tail-hole-not-worked-out.sw:23:20 ]
+    │
+ 23 │   cases found then byComputing
+    │                    ─────┬─────  
+    │                         ╰─────── `pick m || True` and `pick m` aren't equal
+    │ 
+    │ Note 1: the left side is stuck on `pick`: it can't compute further until `pick` is known; the enclosing `match` split `pick __`, not `pick`; its equation `%case1` says what `pick __` is in this arm, and only that: use it where `pick __` appears
+    │ 
+    │ Note 2: the `match` on `pick __` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 4: in the case pick __ = False, this is what the term after `then` gave
+    │ 
+    │ Note 5: 1 other case couldn't be closed either
+────╯

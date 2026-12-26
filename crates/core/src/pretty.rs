@@ -789,6 +789,107 @@ pub fn moves_apart_in(
     })
 }
 
+/// A computation that one of two terms has moved to a row with more
+/// abilities, where the other has one of the same form that isn't moved
+/// ([`moved_on_one_side_in`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovedOnOneSide {
+    /// The computation, printed.
+    pub call: String,
+    /// The rows it is moved from and to, printed.
+    pub from: String,
+    pub to: String,
+    /// Whether it is the first term that moves it.
+    pub in_first: bool,
+}
+
+/// The first place where `a` and `b` differ, if it is in a computation that
+/// only one of them moves to a row with more abilities, and the two are of one
+/// form but for that: `if b then c () else d ()` as it is, against the same
+/// `if` written for `{A}` and moved to `{A, B}`.
+pub fn moved_on_one_side_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    a: &Term,
+    b: &Term,
+) -> Option<MovedOnOneSide> {
+    with_operation(g, || {
+        let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut Path::new(names)) else {
+            return None;
+        };
+        let printer = Printer::new(g, Some(scope));
+        let last = CallPair {
+            left: found.left,
+            right: found.right,
+            names: found.names,
+            outermost: found.outermost,
+        };
+        // The innermost first: a computation around it may be the same `if`
+        // for another reason.
+        found
+            .calls
+            .into_iter()
+            .chain([last])
+            .rev()
+            .find_map(|pair| {
+                let (left, left_moves) = printer.moves(&pair.left);
+                let (right, right_moves) = printer.moves(&pair.right);
+                let in_first = !left_moves.is_empty();
+                let (call, other, moves) = match (in_first, right_moves.is_empty()) {
+                    (true, true) => (left, right, left_moves),
+                    (false, false) => (right, left, right_moves),
+                    _ => return None,
+                };
+                let ((from, _), (_, to)) = (moves.first()?, moves.last()?);
+                if row_abilities(g, from).len() >= row_abilities(g, to).len()
+                    || !same_form(g, call, other)
+                {
+                    return None;
+                }
+                let mut names = pair.names;
+                Some(MovedOnOneSide {
+                    from: printer.row(&mut names, from)?,
+                    to: printer.row(&mut names, to)?,
+                    call: term_within(
+                        g,
+                        Some(scope),
+                        &names,
+                        call,
+                        DIFFERENCE_LIMIT,
+                        Prec::Arrow,
+                        None,
+                    ),
+                    in_first,
+                })
+            })
+    })
+}
+
+/// Whether the computation `moved` is what `other` is: a call of the same
+/// function, or one whose body is (`keep asked n`, which is an `if`), or a
+/// value of the same constructor. Bodies are only looked at, not computed.
+fn same_form(g: &Ev, moved: &Term, other: &Term) -> bool {
+    const BODIES: usize = 16;
+    let other = bare(full_spine(bare(other)).0);
+    let mut moved = moved;
+    for _ in 0..BODIES {
+        moved = match bare(moved) {
+            Term::Lam(_, _, body, _) | Term::Let(_, _, _, body, _, _) => body,
+            term => match (bare(full_spine(term).0), other) {
+                (Term::Def(x), Term::Def(y)) if x == y => return true,
+                (Term::Ctor(d, c, _), Term::Ctor(e, k, _)) => return (d, c) == (e, k),
+                (Term::Def(x), _) => match g.def(*x).body() {
+                    Some(body) => body,
+                    None => return false,
+                },
+                _ => return false,
+            },
+        };
+    }
+    false
+}
+
 /// The types of the operations of the abilities in the row whose operation
 /// type is `ops` ([`Printer::row`]).
 fn row_abilities(g: &Ev, ops: &Term) -> Vec<DataId> {
@@ -5764,6 +5865,14 @@ fn mismatch_within(g: &Ev, a: &Term, b: &Term, explicit_only: bool, path: &mut P
         }
         (Term::Lam(x, i, body, _), Term::Lam(_, j, other, _)) if i == j => {
             return under(path, std::slice::from_ref(x), body, other);
+        }
+        // `x => f x` is `f`.
+        (Term::Lam(x, i, body, _), other) | (other, Term::Lam(x, i, body, _)) => {
+            let Ok(function) = other.shift(g, 1, 0) else {
+                return here(path);
+            };
+            let applied = Term::app_icit(function, Term::Var(0), *i);
+            under(path, std::slice::from_ref(x), body, &applied)?.is_none()
         }
         (Term::Pi(x, i, s, t, _), Term::Pi(_, j, u, v, _)) if i == j => {
             if let Some(found) = first_mismatch(g, s, u, explicit_only, path)? {

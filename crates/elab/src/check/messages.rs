@@ -611,6 +611,7 @@ impl<'e> Ctx<'e> {
                 Some(note) => d.with_note(note),
                 None => d,
             };
+            let d = self.with_moved_note(d, expected, found);
             if expected_shown == found_shown {
                 self.with_alike_updates_note(d, &[expected, found])
             } else {
@@ -695,6 +696,20 @@ impl<'e> Ctx<'e> {
             d
         };
         self.unrefined_hint(d, expected, found)
+    }
+
+    /// `d` with a note, where `expected` and `found` differ in a program that
+    /// only one of them moves to more abilities ([`moved_note`]).
+    pub(super) fn with_moved_note(
+        &self,
+        d: Diagnostic,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
+        match self.moved_on_one_side(expected, found) {
+            Some(moved) => d.with_note(moved_note(&moved)),
+            None => d,
+        }
     }
 
     /// An equation is shown with both sides computed (`kn 1 = 1` as
@@ -1815,6 +1830,27 @@ fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String 
         through(&moves.left),
         sides[1],
         through(&moves.right)
+    )
+}
+
+/// The note for two types that differ in a program that only one of them
+/// moves to more abilities, which isn't printed.
+fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
+    let pretty::MovedOnOneSide {
+        call,
+        from,
+        to,
+        in_first,
+    } = moved;
+    let (moves, other) = match in_first {
+        true => ("expected", "found"),
+        false => ("found", "expected"),
+    };
+    format!(
+        "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
+         isn't printed; the {other} type is about a program that isn't moved. A law like that \
+         fits this program at `{from}`, its own abilities: prove the fact there, then carry it \
+         over to `{to}`"
     )
 }
 
