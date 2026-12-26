@@ -890,7 +890,7 @@ def Http.Response.toBytes (response: Http.Response) (method: Http.Method) (close
 --| `target` is the address in another spelling, for a client that was given
 --| one ([`Http.Call.written`]), and goes as it is.
 def Http.Request.toBytes (request: Http.Request) (close: Bool := False) (target: Option Text := None): Bytes :=
-  let target := target.getOr (Http.Link.text { segments = request.path, query = request.query })
+  let address := target.getOr (Http.Link.text { segments = request.path, query = request.query })
   let host := if (request.headers.get "host").isSome then [] else ["host: test\r\n"]
   let own :=
     request.headers.entries.filter (header => ¬Http.Header.framing header.name)
@@ -898,7 +898,7 @@ def Http.Request.toBytes (request: Http.Request) (close: Bool := False) (target:
   let bodied := request.method.name ∈ ["POST", "PUT", "PATCH"]
   let length := if request.body.isEmpty ∧ ¬bodied then [] else ["content-length: ${request.body.length}\r\n"]
   let closing := if close then ["connection: close\r\n"] else []
-  let head := Text.concat ["${request.method.name} ${target} HTTP/1.1\r\n", ..host, ..own, ..length, ..closing, "\r\n"]
+  let head := Text.concat ["${request.method.name} ${address} HTTP/1.1\r\n", ..host, ..own, ..length, ..closing, "\r\n"]
   Bytes.concat [head.utf8, request.body]
 
 --| The answers to the requests in `bytes`, as a server would write them
