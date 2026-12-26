@@ -508,6 +508,12 @@ def inTurn (kinds: List (Kind op)) (turn: Turn) (count: Nat) (tells: op → Bool
         let again := if (turn.round + number / kinds.length) % 3 == 1 then 0 else 100
         [(kind, until tells (() => draw "${named number}, ${kind}") again)])
 
+--| A model's operations: `count` of them, or one of each kind where there are
+--| more kinds than that, so that a new kind is always made (SW-8680).
+def ofEach (kinds: List (Kind op)) (round count: Nat) (tells: op → Bool) (named: (number: Nat) → Text):
+    {State Nat} List (Text, op) :=
+  inTurn kinds { round } (Nat.max count kinds.length) tells named
+
 --| A generated case, counted under its kind.
 def ofKind (drawn: (Text, Case)): Case := { drawn.snd | kind = Some drawn.fst }
 
@@ -2317,8 +2323,8 @@ def Run.diary (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let made := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
     (
       made,
-      inTurn (visitQueryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
-      inTurn (visitWriteKinds made) { round } count (changes made) (number => "generated write ${number}")
+      ofEach (visitQueryKinds made) round count .tells (number => "generated ${number}") |> .map ofKind,
+      ofEach (visitWriteKinds made) round count (changes made) (number => "generated write ${number}")
     ))
   let before := run.differences
   let read := run.fillDiary diary |> .holdsDiary "storing the diary" diary |> .readAll queries
@@ -2352,7 +2358,7 @@ def Run.fillGuests (run: Run) (state: Guests): {Net, Clock, IO} Run :=
 def Run.guests (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
   let (guests, queries) := Random.eval seed (() =>
     let made := genGuests ()
-    (made, inTurn (searchKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind))
+    (made, ofEach (searchKinds made) round count .tells (number => "generated ${number}") |> .map ofKind))
   let done := run.fillGuests guests |> .readAll queries
   if done.differences == run.differences then done
   else
@@ -2512,8 +2518,8 @@ def Run.round (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let made := until (depot => round != 0 ∨ depot.isFull) genDepot 1000
     (
       made,
-      inTurn (queryKinds made) { round } count .tells (number => "generated ${number}") |> .map ofKind,
-      inTurn (writeKinds made) { round } count (changes made) (number => "generated write ${number}")
+      ofEach (queryKinds made) round count .tells (number => "generated ${number}") |> .map ofKind,
+      ofEach (writeKinds made) round count (changes made) (number => "generated write ${number}")
     ))
   let before := run.differences
   let done := run.fill depot |> .holds "storing the model" depot |> .readAll queries |> .readAll (edges depot)
@@ -2750,10 +2756,10 @@ def Run.pages (run: Run) (round seed count: Nat): {Net, Clock, IO} Run :=
     let diary := until (diary => round != 0 ∨ 5 ≤ diary.visits.length) genDiary 100
     (
       depot,
-      inTurn (parcelPageKinds depot) { round } count .tells (number => "generated page ${number}") |> .map ofKind,
+      ofEach (parcelPageKinds depot) round count .tells (number => "generated page ${number}") |> .map ofKind,
       diary,
-      (inTurn (visitPageKinds diary) { round } count .tells (number => "generated page ${number}")
-            ++ inTurn (calendarKinds diary) { round } count .tells (number => "generated ${number}")).map ofKind
+      (ofEach (visitPageKinds diary) round count .tells (number => "generated page ${number}")
+            ++ ofEach (calendarKinds diary) round count .tells (number => "generated ${number}")).map ofKind
     ))
   let done := run.fill depot |> .readAll ofParcels |> .fillDiary diary |> .readAll ofVisits
   if done.differences != run.differences then IO.print "  the pages of seed ${seed}: ${depot}, ${diary}"
@@ -2838,7 +2844,7 @@ def main (): {IO} ExitStatus := Net.real (() =>
               let starved := run.fates.filter (.starved.isSome)
               if !starved.isEmpty then
                 IO.print
-                  "${starved.length} kinds of generated operation tested nothing, or not what they are for: see the arrows. COUNT is 40 at least."
+                  "${starved.length} kinds of generated operation tested nothing, or not what they are for: see the arrows. A larger COUNT makes more of each."
               if run.differences == 0 ∧ starved.isEmpty ∧ run.connection.isOpen then ExitStatus.success
               else ExitStatus.failure)
         | _ =>

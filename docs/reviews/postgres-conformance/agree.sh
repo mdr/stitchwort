@@ -9,8 +9,10 @@
 #
 # STITCHWORT is the compiler's binary; SEED (default 1) chooses the
 # generated models and statements, and COUNT (default 40) how many queries
-# each of the three models gets, with as many writes: 40 at least, or some
-# kind of query is never made and the run fails. To run it
+# each of the three models gets, with as many writes: every kind is made once
+# for each model even where COUNT is less than there are kinds, but with a
+# COUNT much below 40 some generated writes are never saved, and the run
+# fails. To run it
 # with a standard library other than the one STITCHWORT finds by itself,
 # such as a worktree's, export STITCHWORT_STD_DIR=…/crates/elab/src/std:
 # the binary may be another checkout's. The exit
