@@ -1,5 +1,5 @@
 {
-  "next": 8689,
+  "next": 8691,
   "tickets": [
     {
       "id": 47,
@@ -89972,7 +89972,7 @@
     {
       "id": 8683,
       "title": "Laws that shorten a handler's proof: 'a write that keeps the rule, then the rest' and 'refuse, or go on'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89980,7 +89980,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.",
+      "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.\n\nDone on lane/SW-8683 (5fa0c3341f), read by the orchestrator; in batch 80. Sql.Write.Keeps, Sql.Add.Keeps, their .step, Sql.Steps.ifElse (and for the clock and calls). bakery.sw 660 to 594 lines, sql-nobody-to-refuse's proofs 27 to 13; workshop, signing-in and sql-keeps left as they are. No program and no theorem about a whole service changed. Checks slightly slower (bakery 3.3 to 3.8 s CPU). Model result: Opus, worked, 25 min (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90061,6 +90061,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8676's lane. The limit isn't used up, so the check could go on. It changes how retries see the error, so look at that first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8689,
+      "title": "cases text, event then cases then … ends in E-MALFORMED, an unsolved metavariable",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8683's lane: a nested bare cases in the tail of a cases that names what it splits, on a handler's proof. The message says it is a bug in the compiler. Repro: scratchpad keep-8683/malformed (named.sw, its log, the compiler's sha256).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8690,
+      "title": "A law that doesn't fit because the program was moved to a larger row: the error doesn't mention the move",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8683's lane: Sql.Steps.ifElse stated with a clock that the handler doesn't use doesn't unify, as its if sits under a move of rows; the error shows two programs that look alike. A note should say that one was moved from which row to which, and that the law fits at the smaller row (keepsWithClock and its like carry the result over). Two failed probes.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
