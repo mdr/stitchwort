@@ -2157,3 +2157,74 @@ fn each_construct_loads_the_files_its_row_lists() {
         }
     }
 }
+
+// ------------------------------------------ what `main` can't have (SW-8651)
+
+/// The handler that a message advises for each ability `main` can't have,
+/// found by its type: those of the machine the program runs on. A new one
+/// is found by itself and belongs in this list; one missing here means that
+/// its type no longer says what it does.
+#[test]
+fn the_handlers_for_a_main_are_found_by_their_types() {
+    use stitchwort_elab::main_abilities::{handler_of, nesting};
+    let index = LibraryIndex::standard(STACK).unwrap();
+    let handlers = index.host_handlers();
+    let advised: Vec<String> = (index.abilities().iter())
+        .filter_map(|ability| {
+            let round = nesting(&handlers, handler_of(&handlers, ability)?)?;
+            let names: Vec<&str> = round.iter().map(|h| h.key.as_str()).collect();
+            Some(names.join(" "))
+        })
+        .collect();
+    assert_eq!(
+        advised,
+        [
+            "Std.Clock.real",
+            "Std.Entropy.system",
+            "Std.Env.real",
+            "Std.Files.onDisk",
+            "Std.Net.real Std.Clock.real Std.Http.Client.overNet",
+            "Std.Net.real",
+            "Std.Net.real Std.Clock.real Std.Entropy.system Std.Sql.overPostgres",
+            "Std.Terminal.toIO",
+        ]
+    );
+}
+
+/// What the messages say `main` may have is what the runner takes.
+#[test]
+fn the_abilities_of_main_are_the_runners() {
+    let runners: Vec<String> = (stitchwort_rt::ir::MainRow::FAIL_IO.abilities().iter())
+        .map(|a| format!("Std.{a}"))
+        .collect();
+    assert_eq!(stitchwort_elab::main_abilities::MAIN_ABILITIES[..], runners);
+}
+
+/// The advised handlers, nested as the message nests them, are a program
+/// that checks, for each ability whose handler needs only the program.
+#[test]
+fn the_advised_nesting_checks() {
+    use stitchwort_elab::main_abilities::{handler_of, nesting};
+    let index = LibraryIndex::standard(STACK).unwrap();
+    let handlers = index.host_handlers();
+    let mut source = String::new();
+    for (i, ability) in index.abilities().iter().enumerate() {
+        let Some(round) = handler_of(&handlers, ability).and_then(|h| nesting(&handlers, h)) else {
+            continue;
+        };
+        if round.iter().any(|h| !h.arguments.is_empty()) {
+            continue;
+        }
+        let body = (round.iter().rev()).fold("IO.print \"x\"".to_string(), |inner, h| {
+            format!("{} (() => {inner})", h.key)
+        });
+        source.push_str(&format!("def main{i}(): {{IO}} () := {body}\n"));
+    }
+    assert!(source.contains("overNet"), "{source}");
+    let found = with_stack(STACK, move || {
+        let mut session = Session::new();
+        let loaded = session.load("main.sw", &source);
+        loaded.err().map(|d| messages(&d)).unwrap_or_default()
+    });
+    assert_eq!(found, "");
+}

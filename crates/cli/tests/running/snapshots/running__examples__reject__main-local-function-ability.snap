@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Clock`, which isn't allowed here
+   ╭─[ reject/main-local-function-ability.sw:7:49 ]
+   │
+ 7 │   let stamp: () → {IO} () := () => IO.print "${(Clock.now ()).toMicros}"
+   │                                                 ──────┬─────  
+   │                                                       ╰─────── `Clock` isn't in the abilities of the enclosing function or handler
+   │ 
+   │ Note: add `Clock` to the function's type (`-> {Clock …} …`), or handle it
+───╯

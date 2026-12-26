@@ -47,7 +47,7 @@ use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
 
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+use stitchwort_syntax::{Diagnostic, Kind, RefusedAbility, Span};
 
 use crate::Global;
 use crate::check::{
@@ -1243,7 +1243,7 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         noted.changes += 1;
     }
     let name = ability_name(cx, label);
-    let error = cx
+    let mut error = cx
         .error(
             "E-ABILITY",
             format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
@@ -1258,12 +1258,16 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
     // fix there is the handler for the real disk.
     let order = &cx.e.tables.abilities[label.ability].order;
     if !order.outside_library && order.path == "Std.Files" {
-        error.with_note(
+        error = error.with_note(
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
-        )
-    } else {
-        error
+        );
     }
+    error.detail_mut().refused_ability = Some(RefusedAbility {
+        ability: order.path.clone(),
+        name,
+        advice: error.notes.len(),
+    });
+    error
 }
 
 /// A label as a row writes it, with the arguments it is known to have:
@@ -1434,6 +1438,7 @@ fn lambda_not_allowed(
         // so that advice goes.
         let mut e = e;
         e.notes.clear();
+        e.detail_mut().refused_ability = None;
         return Ok(e.with_note(format!(
             "this is inside a lambda passed to a parameter that takes a function in \
              `{allowed}`: the lambda may perform those and no others, whatever the enclosing \

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Http.Client`, which isn't allowed here
+    ╭─[ reject/main-call-without-handler.sw:11:36 ]
+    │
+ 11 │ def main(): {IO} () := IO.print "${up ()}"
+    │                                    ──┬──  
+    │                                      ╰──── `Http.Client` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note 1: `main` can have only `IO`, `Fail` and `Partial` in its type: handle `Http.Client` in it, with `Client.overNet`
+    │ 
+    │ Note 2: `Client.overNet` uses `Net` and `Clock`, so `Net.real` and `Clock.real` go outside it: `Net.real (() => Clock.real (() => Client.overNet (() => …)))`
+────╯
