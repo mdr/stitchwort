@@ -292,6 +292,9 @@ type Http.Request = {
 --| The request with one more header: `request.withHeader "x-user" "ada"`. One
 --| that it has already is then there twice, and a server may refuse that:
 --| [`Http.Request.withHeaders`] puts one in its place.
+@[
+  auto.help "for a value made while the program runs: in a test, `Http.Test.withHeader request name value`, which fails if the two can't be a header; elsewhere `request.withHeaders [(name, value)]`, which gives a `Result`"
+]
 def Http.Request.withHeader (request: Http.Request) (name value: Text)
     [auto clean: Http.Header.fine name value = True]:
     Http.Request :=
@@ -311,6 +314,9 @@ def Http.Header.framing (name: Text): Bool :=
 --| `response.withHeader "cache-control" "no-store"`. Text that could break
 --| out of its line, or a header that says where the message ends, doesn't
 --| compile.
+@[
+  auto.help "for a value made while the program runs: `Http.Header.parse name value` gives the header, or `None` if the two can't be one, and `{ response | headers = response.headers.with header }` adds it"
+]
 def Http.Response.withHeader (response: Http.Response) (name value: Text)
     [auto clean: Http.Header.fine name value = True]
     [auto settable: Http.Header.framing name = False]:

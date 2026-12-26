@@ -110,6 +110,9 @@ pub(crate) struct Tables {
     /// The definitions marked `@[shared.read "…"]`, `@[shared.write "…"]` or
     /// `@[shared.whole "…"]`: which, and what they share (`lint_split.rs`).
     pub(crate) shared_marks: OwnedBy<DefId, (String, String)>,
+    /// What the definitions marked `@[auto.help "…"]` say where an automatic
+    /// argument of a call of theirs can't be settled ([`Elaborator::auto_help`]).
+    pub(crate) auto_helps: OwnedBy<DefId, String>,
     /// The definitions that make a split write (`L-SPLIT-TRANSACTION`), or run
     /// one, and that their own namespace runs with nothing making it one step
     /// but may be right in another's: what is shared, and the name of the
@@ -246,6 +249,7 @@ pub(crate) struct Mark {
     rule_sets: OwnedMark,
     walk_tags: OwnedMark,
     shared_marks: OwnedMark,
+    auto_helps: OwnedMark,
     split_handed: OwnedMark,
     declared_times: OwnedMark,
     field_defaults: OwnedMark,
@@ -282,6 +286,7 @@ pub(crate) struct Delta {
     rule_sets: Vec<(DefId, Rc<RuleSet>)>,
     walk_tags: Vec<(DefId, (String, Span))>,
     shared_marks: Vec<(DefId, (String, String))>,
+    auto_helps: Vec<(DefId, String)>,
     split_handed: Vec<(DefId, (String, String))>,
     declared_times: Vec<(DefId, DefId)>,
     field_defaults: Vec<(DataId, Rc<FieldDefaults>)>,
@@ -366,6 +371,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -395,6 +401,7 @@ impl Tables {
                 rule_sets.dump_row(id, "rule_sets", &mut out);
                 walk_tags.dump_row(id, "walk_tags", &mut out);
                 shared_marks.dump_row(id, "shared_marks", &mut out);
+                auto_helps.dump_row(id, "auto_helps", &mut out);
                 split_handed.dump_row(id, "split_handed", &mut out);
                 declared_times.dump_row(id, "declared_times", &mut out);
                 param_defaults.dump_row(id, "param_defaults", &mut out);
@@ -481,6 +488,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -517,6 +525,7 @@ impl Tables {
             rule_sets: rule_sets.mark(ids),
             walk_tags: walk_tags.mark(ids),
             shared_marks: shared_marks.mark(ids),
+            auto_helps: auto_helps.mark(ids),
             split_handed: split_handed.mark(ids),
             declared_times: declared_times.mark(ids),
             field_defaults: field_defaults.mark(ids),
@@ -564,6 +573,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -599,6 +609,7 @@ impl Tables {
         rule_sets.rewind(&m.rule_sets);
         walk_tags.rewind(&m.walk_tags);
         shared_marks.rewind(&m.shared_marks);
+        auto_helps.rewind(&m.auto_helps);
         split_handed.rewind(&m.split_handed);
         declared_times.rewind(&m.declared_times);
         field_defaults.rewind(&m.field_defaults);
@@ -645,6 +656,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -730,6 +742,7 @@ impl Tables {
         rule_sets.encode_since(&m.rule_sets, e)?;
         walk_tags.encode_since(&m.walk_tags, e)?;
         shared_marks.encode_since(&m.shared_marks, e)?;
+        auto_helps.encode_since(&m.auto_helps, e)?;
         split_handed.encode_since(&m.split_handed, e)?;
         declared_times.encode_since(&m.declared_times, e)?;
         extensions(e);
@@ -773,6 +786,7 @@ impl Tables {
         let rule_sets = OwnedBy::decode(b)?;
         let walk_tags = OwnedBy::decode(b)?;
         let shared_marks = OwnedBy::decode(b)?;
+        let auto_helps = OwnedBy::decode(b)?;
         let split_handed = OwnedBy::decode(b)?;
         let declared_times = OwnedBy::decode(b)?;
         extensions(b)?;
@@ -799,6 +813,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -834,6 +849,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -871,6 +887,7 @@ impl Tables {
             rule_sets: d_rule_sets,
             walk_tags: d_walk_tags,
             shared_marks: d_shared_marks,
+            auto_helps: d_auto_helps,
             split_handed: d_split_handed,
             declared_times: d_declared_times,
             field_defaults: d_field_defaults,
@@ -901,6 +918,7 @@ impl Tables {
         rule_sets.replay(d_rule_sets, owners);
         walk_tags.replay(d_walk_tags, owners);
         shared_marks.replay(d_shared_marks, owners);
+        auto_helps.replay(d_auto_helps, owners);
         split_handed.replay(d_split_handed, owners);
         declared_times.replay(d_declared_times, owners);
         field_defaults.replay(d_field_defaults, owners);
@@ -939,6 +957,7 @@ impl Tables {
             rule_sets,
             walk_tags,
             shared_marks,
+            auto_helps,
             split_handed,
             declared_times,
             field_defaults,
@@ -968,6 +987,7 @@ impl Tables {
         rule_sets.dump("rule_set", out);
         walk_tags.dump("walk_tag", out);
         shared_marks.dump("shared_mark", out);
+        auto_helps.dump("auto_help", out);
         split_handed.dump("split_handed", out);
         declared_times.dump("declared_time", out);
         field_defaults.dump("field defaults", out);
@@ -1071,6 +1091,7 @@ impl Tables {
             rule_sets: _,
             walk_tags: _,
             shared_marks: _,
+            auto_helps: _,
             split_handed: _,
             declared_times: _,
             field_defaults: _,

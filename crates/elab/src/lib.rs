@@ -6013,6 +6013,9 @@ impl Elaborator {
         if let Some((tag, what)) = attributes.shared {
             (self.tables.shared_marks).insert(&self.session.owners, id, (tag.to_string(), what));
         }
+        if let Some(help) = attributes.auto_help {
+            (self.tables.auto_helps).insert(&self.session.owners, id, help);
+        }
         if let Some((owner, at)) = &attributes.time {
             self.declare_time_of(id, owner, *at)?;
         }

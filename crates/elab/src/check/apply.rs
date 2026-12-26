@@ -531,7 +531,7 @@ pub(super) fn settle_from_expected(
         let arg = match value {
             Some(arg) => arg,
             None => {
-                let call = call_name(cx, &term);
+                let call = called(&term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
                 crate::lift::auto_proof_arg(cx, icit, meta, &dom)?
