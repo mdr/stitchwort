@@ -36,6 +36,13 @@ def Sql.Order.places (orders: List (Sql.Order row)) (r: row): List (Int, List In
 def Sql.Order.inOrder (orders: List (Sql.Order row)) (first second: row): Bool :=
   Ordering.isLessEq (Ord.compare (Sql.Order.places orders first) (Sql.Order.places orders second))
 
+--| [`Sql.Order.inOrder`] as a statement about its orders, which a lemma can
+--| read off it: from `inOrder [first, second] …` alone the compiler doesn't
+--| tell what a lemma's `rest` is, the comparison having been computed.
+type Sql.Order.Before (row: Type) (orders: List (Sql.Order row)) (first second: row): Prop = {
+  holds: Sql.Order.inOrder orders first second = True
+}
+
 --| Of the rows with each value of a key, the one with the least place.
 def Sql.Members.firsts [auto eq: DecEq k] (get: row → k) (place: row → List (Int, List Int)) (rows: List row):
     List row :=
@@ -164,8 +171,7 @@ theorem Sql.Query.firstOfEachSound ∀ [auto eq: DecEq k] (query: Sql.Query db r
     (orders: List (Sql.Order row)) (state: db) (r: row)
     (found: r ∈ (query.firstOfEach key orders).rows state):
     r ∈ query.rows state
-      ∧ ∀ (other ∈ query.rows state) => key.column.get other = key.column.get r
-        → Sql.Order.inOrder orders r other = True :=
+      ∧ ∀ (other ∈ query.rows state) => key.column.get other = key.column.get r → Sql.Order.Before _ orders r other :=
   let all := query.settled orders
   let rows := query.rows state
   match (List.memFilterMap _ _ _).forward found with
@@ -184,7 +190,7 @@ theorem Sql.Query.firstOfEachSound ∀ [auto eq: DecEq k] (query: Sql.Query db r
           let before: Sql.Order.inOrder all r other = True := match step: Ord.compare (places r) (places other) with
             | Greater => (Ord.lessEqTo (places r) (places other) (atMost other there) step).impossible
             | Less | Equal => byComputing
-          Sql.Order.inOrderFirst orders (query.fields.map .settling) r other before
+          { holds = Sql.Order.inOrderFirst orders (query.fields.map .settling) r other before }
       )
 
 --| Two values with one place are one value.
@@ -270,21 +276,20 @@ test "Sql: a text settles a tie by code point" :=
     ∧ [(1, "a"), (2, "Z"), (3, "É")].sortOn named.settling.rank |> .map .fst == [2, 1, 3]
 
 --| What an order going down says of the row it puts first: no other row's
---| value is greater. `rest` are the orders after it, and `number` is the
---| number a value is ordered by, as `ranks` shows by computing:
+--| value is greater. `number` is the number a value is ordered by, as
+--| `ranks` shows by computing:
 --|
 --|   let (inTable, before) :=
 --|     Contacts.table.all.firstOfEachSound key [Sql.descending .changed, Sql.descending .id] db shown found
---|   Sql.descendingFirst shown other .changed [Sql.descending .id] .sinceEpoch (_ => byComputing)
---|     (before other inTable sameTeam)
+--|   Sql.descendingFirst shown other .changed .sinceEpoch (_ => byComputing) (before other inTable sameTeam)
 --|
 --| says `other.changed.sinceEpoch ≤ shown.changed.sinceEpoch`.
-theorem Sql.descendingFirst ∀ [auto ranked: Sql.Ranked a] (first other: row) (of: FieldOf row a)
-    (rest: List (Sql.Order row)) (number: a → Int)
+theorem Sql.descendingFirst ∀ [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)] (first other: row)
+    (of: FieldOf row a) (number: a → Int)
     (ranks: ∀ (value: a) => ranked.rank value = (0, [number value]))
-    (before: Sql.Order.inOrder [Sql.descending of, ..rest] first other = True):
+    (before: Sql.Order.Before _ [Sql.descending of, ..rest] first other):
     number (of.get other) ≤ number (of.get first) :=
-  let head := Sql.Order.inOrderFirst [Sql.descending of] rest first other before
+  let head := Sql.Order.inOrderFirst [Sql.descending of] rest first other before.holds
   match step: Int.compare (0 - number (of.get first)) (0 - number (of.get other)) with
     | Greater =>
       rewrite ranks (of.get first), ranks (of.get other), step at head then (Bool.falseNotTrue head).impossible
@@ -293,12 +298,12 @@ theorem Sql.descendingFirst ∀ [auto ranked: Sql.Ranked a] (first other: row) (
 
 --| What an order going up says of the row it puts first: no other row's
 --| value is less. See [`Sql.descendingFirst`].
-theorem Sql.ascendingFirst ∀ [auto ranked: Sql.Ranked a] (first other: row) (of: FieldOf row a)
-    (rest: List (Sql.Order row)) (number: a → Int)
+theorem Sql.ascendingFirst ∀ [auto ranked: Sql.Ranked a] [rest: List (Sql.Order row)] (first other: row)
+    (of: FieldOf row a) (number: a → Int)
     (ranks: ∀ (value: a) => ranked.rank value = (0, [number value]))
-    (before: Sql.Order.inOrder [Sql.ascending of, ..rest] first other = True):
+    (before: Sql.Order.Before _ [Sql.ascending of, ..rest] first other):
     number (of.get first) ≤ number (of.get other) :=
-  let head := Sql.Order.inOrderFirst [Sql.ascending of] rest first other before
+  let head := Sql.Order.inOrderFirst [Sql.ascending of] rest first other before.holds
   match step: Int.compare (number (of.get first)) (number (of.get other)) with
     | Greater =>
       rewrite ranks (of.get first), ranks (of.get other), step at head then (Bool.falseNotTrue head).impossible
