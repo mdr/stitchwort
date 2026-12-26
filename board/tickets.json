@@ -86953,7 +86953,7 @@
     {
       "id": 8518,
       "title": "A call with a literal count written in a hypothesis (mixing 64 token) is computed at once when the goal is read as written, and the match still ends in E-RESOURCE; naming the call avoids it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86964,7 +86964,9 @@
       "body": "From SW-8468.\n\nDone with SW-8535 (62a5a6c4dd): a match whose check runs out of steps is made once more with such calls left as written.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "62a5a6c4dd"
+      ]
     },
     {
       "id": 8519,
@@ -87243,7 +87245,7 @@
     {
       "id": 8535,
       "title": "Sql.OnlyReads fails on a handler behind signedIn: E-CASES-BUDGET, and after splitting on the bearer E-RESOURCE while unfolding the schema's owners",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87254,7 +87256,10 @@
       "body": "From SW-8467, on signedIn request (shown id) of docs/guide/examples/signing-in.sw, which hashes the token; proved by hand there in 12 lines (shownKeeps). Every read behind sign-in is such a handler. Perhaps the same cause as SW-8518 (a call with a literal count computed at once).\n\nDone on lane/SW-8535 (62a5a6c4dd), read and accepted; being merged with SW-8517's restructured frames by the lane itself, for batch 72. rule => cases then Sql.Steps.transaction cases proves that a handler behind signedIn only reads (12 lines by hand before). cases made its decision on the goal with the hash computed in full; a last try now splits such a case computed except for the calls that can't hold what is split. No library hash moved. Model result: Opus, worked, 67 min for two tickets (est. 60).\n\nJoined with SW-8517's frames by the lane (f6987f0e7f), in batch-72; 30 min more. Browser-stack margin 15 KiB, 25 before.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2f8b8d0afe",
+        "62a5a6c4dd"
+      ]
     },
     {
       "id": 8536,
@@ -87543,7 +87548,7 @@
     {
       "id": 8553,
       "title": "Paging: the rows after the last one seen, for a query in any order, with the cursor made from the order and a row (.thenBy, .after)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87554,12 +87559,15 @@
       "body": "docs/reviews/eighth-database-trial.md finding 3; 40 lines by hand in app/src/Billing/Listing.sw, and nothing checks that the order and the cursor agree. Also an optional filter (.whereSome).\n\nDone on lane/SW-8553 (a374bc3b85), in batch-72: Sql.Ordered.after, afterGiven and cursor, whereGiven and whereThatGiven, and the law Sql.Ordered.pagesAreAll (pages one after another are the whole list, where no two rows are level). About 30,000 statements compared with PostgreSQL, no difference. My provisional calls: the cursor is plain readable text; an order's column type now needs Sql.Stored as well as Sql.Ranked. Model result: Opus, worked, 45 min for two tickets (est. 90).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3dd62395ef",
+        "a374bc3b85"
+      ]
     },
     {
       "id": 8554,
       "title": "A repeated query parameter is dropped in silence (?state=sent&state=draft): read all, or refuse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87570,7 +87578,10 @@
       "body": "docs/reviews/eighth-database-trial.md finding 4. Unknown fields are D4236 / SW-8455. Hole.many for a parameter given several times.\n\nDone on lane/SW-8557 (981d11bf36), in batch-72: .queryAll gives a List. With .query the first value still counts and later ones are ignored, and a test holds that; D4236 may change it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "89310b17b2",
+        "981d11bf36"
+      ]
     },
     {
       "id": 8555,
@@ -87593,7 +87604,7 @@
     {
       "id": 8556,
       "title": "Grouping by a function of a column: the month or year of a date",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87604,12 +87615,14 @@
       "body": "docs/reviews/eighth-database-trial.md finding 6. .groupBy (Sql.monthOf .day).\n\nDone on lane/SW-8553 (54d0af7c6c), in batch-72: Sql.monthOf and Sql.yearOf give the first day of the month or year, for grouping, ordering, filters and paging; a moment's is UTC's.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "54d0af7c6c"
+      ]
     },
     {
       "id": 8557,
       "title": "A response that isn't JSON (Http.okText with a content type), and a CSV row writer",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87620,12 +87633,17 @@
       "body": "docs/reviews/eighth-database-trial.md finding 7.\n\nDone on lane/SW-8557 (8d0411e517), in batch-72: Http.Response.ofText and Http.okText, Route.answers for the OpenAPI document, and Std.Csv with Csv.text, Csv.read, Csv.notFormula and the proved round trip Csv.readText. Model result: Opus, worked, 25 min for four tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2f8b8d0afe",
+        "89310b17b2",
+        "8d0411e517",
+        "50d048acba"
+      ]
     },
     {
       "id": 8558,
       "title": "A log line for each request: in the library, or ten lines in chapter 12",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87636,12 +87654,16 @@
       "body": "docs/reviews/eighth-database-trial.md finding 8; Service.logged in the app.\n\nDone on lane/SW-8557 (8f4a3b165f), in batch-72: Http.Outcome.line makes one log line; the program prints it. The query, headers, bodies and a refusal's message are left out.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3b8a647b13",
+        "89310b17b2",
+        "8f4a3b165f"
+      ]
     },
     {
       "id": 8559,
       "title": "L-SPLIT-TRANSACTION fires on handlers whose transaction is in the function that finds the caller, the guide's own pattern",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87652,12 +87674,18 @@
       "body": "docs/reviews/eighth-database-trial.md finding 9: @[allow] on five handlers of app/src/Billing.\n\nDone on lane/SW-8559 (906b513379, a0512bf44b), in batch-72: a definition that reads and then writes, and that nothing in its own namespace runs, is left to its callers; the namespace that runs it outside a transaction gets the warning, at the call. The trial's five allows are gone. Model result: Opus, worked, 65 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3b8a647b13",
+        "c9a8217312",
+        "a0512bf44b",
+        "906b513379",
+        "91e8b4a867"
+      ]
     },
     {
       "id": 8560,
       "title": "The start-up note reports checks that list a Spelling's words as unknown to the program, though tablesFit has compared them",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87668,12 +87696,14 @@
       "body": "docs/reviews/eighth-database-trial.md finding 10.\n\nDone on lane/SW-8559 (3a66ea6285), in batch-72: a check that lists every word of its column's type is left out of the start-up note.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "3a66ea6285"
+      ]
     },
     {
       "id": 8561,
       "title": "Small finds of the eighth trial: Http.Test.putText, withHeader with a text made at run time, a transaction that throws nothing, a namespace named like a table, askedKeeps in chapter 15, Text.join and joinWith",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87684,7 +87714,9 @@
       "body": "docs/reviews/eighth-database-trial.md finding 11 and the documentation section.\n\nDone on lane/SW-8571 (5de5b36377), in batch-72: Http.Test.putText and withHeader, signedInKeeps in chapter 15, three notes in the guide. Left: a transaction that throws nothing (its signature is what the laws rest on), and four language matters.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "5de5b36377"
+      ]
     },
     {
       "id": 8562,
@@ -87721,7 +87753,7 @@
     {
       "id": 8564,
       "title": "Json.Number.toText writes a number with an exponent as 1250e-3: write 1.25 (Json.Number.plain makes it)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87732,7 +87764,11 @@
       "body": "docs/proposals/exact-decimals.md, section 3; seen by the eighth trial's client. Very large or small exponents keep a short form.\n\nDone on lane/SW-8557 (ad12b7762f), in batch-72: numbers with up to 18 decimals are written with a point, 1.250 for 1250e-3, so the round trip law holds unchanged. 1e-19 and 12e2 keep their exponent.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "d7d14fe670",
+        "89310b17b2",
+        "ad12b7762f"
+      ]
     },
     {
       "id": 8565,
@@ -87753,7 +87789,7 @@
     {
       "id": 8566,
       "title": "A function whose only purpose is to widen a row gets a hint that the ability is declared but never performed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87764,7 +87800,11 @@
       "body": "From SW-8545: def withClock (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c (). Such functions are what Effect.passesInto asks for. No hint where the body is only a call of a parameter?\n\nDone on lane/SW-8559 (089971284e), in batch-72: no hint where the body only runs a computation handed in. A mistaken ability on a function of exactly that shape is no longer reported.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "c9a8217312",
+        "a0ac2c0398",
+        "089971284e"
+      ]
     },
     {
       "id": 8567,
@@ -87833,7 +87873,7 @@
     {
       "id": 8571,
       "title": "The PostgreSQL comparison counts generated pages and calendar questions by kind, as it does the others",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87844,12 +87884,16 @@
       "body": "SW-8553's lane and SW-8540's met in the merge into batch 72: genParcelPage, genVisitPage and genCalendar draw from a match on a number, so a kind that never tells anything isn't seen. Make them kinds (inTurn, allKinds), and run the merged program against PostgreSQL: it checks, but hasn't been run since the merge.\n\nDone on lane/SW-8571 (daf5302caa, 0cc903928f), in batch-72: 15 more kinds counted; about 73,000 comparisons on two databases, none new. A false difference of the comparison's own mended (numbers past 60 weren't tried). Model result: Opus, worked, 20 min for three tickets (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "0cc903928f",
+        "daf5302caa",
+        "3dd62395ef"
+      ]
     },
     {
       "id": 8572,
       "title": "A lemma that an order ending in the table's own key leaves no two rows level, for pagesAreAll",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87860,7 +87904,11 @@
       "body": "From SW-8553: using Sql.Ordered.pagesAreAll on a real list takes about 25 lines of glue; this would take most of it away.\n\nDone on lane/SW-8571 (ed4d523392), in batch-72: Sql.Table.noneLevel and Sql.Table.pagesAreAll (Sql/PagingKeys.sw); a real list's theorem is one line. Joins and groups aren't covered. Its Decidable instances still go on std_library.rs's lists, with SW-8577.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e34398f750",
+        "5de5b36377",
+        "ed4d523392"
+      ]
     },
     {
       "id": 8573,
@@ -87929,7 +87977,7 @@
     {
       "id": 8577,
       "title": "every_decision_procedure_is_loaded_with_the_propositions_it_decides takes 10 minutes: it loads the SQL library from scratch for 14 programs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87940,12 +87988,14 @@
       "body": "It timed out at 600 s on batch 71, alone. Checking a program that uses Sql without a cache takes about 41 s of CPU (42 on batch 70, 35 on batch 62), so the library has outgrown the test. It asks only which files are loaded: load once for the programs that name one namespace, or don't check theorem bodies. SW-6158 has why the test exists.\n\nDone on lane/SW-8571 (e34398f750), in batch-72: one table for both tests, one session for all programs; 56 s with an empty test cache, 1.8 s with a filled one, from over 600. A planted fault is found. Model result: Opus, worked, 17 min (est. 35).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "e34398f750"
+      ]
     },
     {
       "id": 8578,
       "title": "The sixth trial's app no longer checks: Theatre.Rules.cancelSound has a type mismatch (Rules.sw:308), with batch 71's compiler and before SW-8559's",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87956,7 +88006,13 @@
       "body": "From SW-8559. docs/reviews/sixth-database-trial/app. A proof that was accepted and isn't: find which change did it, before mending the app. Also docs/reviews/SW-8230/desk lacks Desk.Schema.current, probably a generated file that isn't committed. A task that checks every review app would have told us.\n\nDone on lane/SW-8578 (6095f9cbf2, d7d14fe670, 820ef8201f, f19b530ed7), in batch-72: all 15 review apps check and pass; the sixth trial's break was SW-8486's deliberate change; the eighth's listedReads was refused because paging split Sql.Ordered's source in two fields, mended in the library; task check:trials. Model result: Opus, worked, 55 min (est. 45, plus 45 for listedReads).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "6240d62f1e",
+        "f19b530ed7",
+        "820ef8201f",
+        "d7d14fe670",
+        "6095f9cbf2"
+      ]
     },
     {
       "id": 8579,
