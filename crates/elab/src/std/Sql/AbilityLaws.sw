@@ -505,12 +505,7 @@ def Sql.Example.bOf (a: Nat): {Sql (List Sql.Example.Pair), Fail, Throw Text} Op
 theorem Sql.transactionRefusedExample ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
     (Sql.onModel state way (() => Fail.toResult (() => Throw.toResult (() => Sql.Example.saveThenRefuse write)))).fst
       = state :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match applied: write.apply state with
-          | Ok after => byComputing
-          | Err clash => byComputing
+  cases
 
 --| For this library's tests: a handler that answers every read with the
 --| given heading and rows, as a database would, and saves nothing.

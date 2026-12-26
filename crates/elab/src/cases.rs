@@ -763,8 +763,8 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 ///
 /// Not for a goal with an unknown, whose failure the caller waits for. As for
 /// a try that splits what a program tests whole ([`program_tries`]), what
-/// fails here takes nothing from the declaration's limits, and shares its
-/// steps with those tries; what succeeds takes its steps as any proof does.
+/// fails here takes nothing from the declaration's limits, and has as many
+/// steps, its own; what succeeds takes its steps as any proof does.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let g = cx.g();
@@ -794,7 +794,10 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         // Made over again below, if at all.
         budget.set_apart(budget.total_work() - began);
         crate::known_arms::leave_out(cx.e, began);
+        let arms = &cx.e.decl.known_arms;
+        arms.give_whole(whole - arms.whole_left());
     }
+    cx.e.decl.known_arms.change_pools();
     let left = cx.e.decl.known_arms.whole_left();
     let before = budget.total_work();
     let (past, steps) = budget.apart(|| {
@@ -808,6 +811,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         }
         result.map(Some)
     });
+    let short = cut_short(left, cx.e.decl.known_arms.whole_left());
+    cx.e.decl.known_arms.change_pools();
     let past = match past {
         Ok(Some(term)) => {
             budget.take_in(steps)?;
@@ -817,21 +822,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Err(e) => Some(e),
     };
     crate::known_arms::leave_out(cx.e, before);
-    let short = cut_short(left, cx.e.decl.known_arms.whole_left());
     // What stopped early goes on as if neither it nor the last tries had been
     // made: with all the steps there were.
     let error = match brief {
-        true => {
-            let arms = &cx.e.decl.known_arms;
-            let taken = whole - arms.whole_left();
-            arms.give_whole(taken);
-            let result = program_tries(cx, expr, expected, Seals::InFull, &Wants::default());
-            cx.e.decl.known_arms.take_whole(taken);
-            match result {
-                Err(e) if !crate::undo::fatal(&e) => e,
-                result => return result,
-            }
-        }
+        true => match program_tries(cx, expr, expected, Seals::InFull, &Wants::default()) {
+            Err(e) if !crate::undo::fatal(&e) => e,
+            result => return result,
+        },
         false => error,
     };
     // A case that one of the last tries left open says more than that another

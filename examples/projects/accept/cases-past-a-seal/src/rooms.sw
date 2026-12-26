@@ -2,7 +2,7 @@
 -- theorem for each that says what every call of it is.
 namespace Rooms
 import Doors (Doors, through)
-import Std (Bool, Nat)
+import Std (Nat)
 
 --| Opens doors. Its number is known only here.
 abstract type Pass = { number: Nat }

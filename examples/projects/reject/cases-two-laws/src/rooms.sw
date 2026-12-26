@@ -1,6 +1,6 @@
 -- Two theorems that each say what every call of `Pass.capped` is.
 namespace Rooms
-import Std (Bool, Nat)
+import Std (Nat)
 
 abstract type Pass = { number: Nat }
 
