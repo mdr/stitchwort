@@ -531,6 +531,10 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = match self.unrun_in_let_note(term, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = match crate::field_value::function_and_field_note(self, expected, found) {
             Some(note) => d.with_note(note),
             None => d,
@@ -1040,6 +1044,63 @@ impl<'e> Ctx<'e> {
             ));
         }
         None
+    }
+
+    /// For a variable of a `let` that holds a computation where its result
+    /// is expected, `Option Nat` expected and `Option ({Ask} Nat)` found:
+    /// that the `let`'s value kept it, since nothing beside the call said a
+    /// type (docs/syntax.md, "Blocks"), and the type to write on the `let`.
+    fn unrun_in_let_note(
+        &self,
+        term: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Option<String> {
+        let Term::Var(ix) = term?.strip_loc() else {
+            return None;
+        };
+        let level = self.level().checked_sub(ix + 1)?;
+        self.lets.0.get(level)?.as_ref()?;
+        let performed = self.unrun_inside(expected, found, 0)?;
+        let name = self.only_named(|cx| cx.show_term(&Term::Var(*ix)));
+        let ty = self.show(expected);
+        Some(format!(
+            "`{name}` holds the computation `{performed}`, not its result: in the value of a \
+             `let` with no type, nothing says that the call inside it is to be run, so it is \
+             kept as it is. Write the type and it is run there: `let {name}: {ty} := …`"
+        ))
+    }
+
+    /// The type, as shown, of the computation that performs an ability in
+    /// `found` where `expected` has its result, if that is all that differs
+    /// in the first data type argument that does.
+    ///
+    /// Depth: `depth`, at most [`UNRUN_DEPTH`].
+    fn unrun_inside(&self, expected: &Value, found: &Value, depth: usize) -> Option<String> {
+        const UNRUN_DEPTH: usize = 8;
+        let g = self.g();
+        let same = |a: &Value, b: &Value| {
+            let quoted = |v| quote_unfolded(&g, self.level(), v).ok();
+            matches!((quoted(a), quoted(b)), (Some(a), Some(b)) if crate::matching::same(&a, &b))
+        };
+        if effects::comp_parts(self, expected).ok()?.is_some() {
+            return None;
+        }
+        if let Some((row, result)) = effects::comp_parts(self, found).ok()? {
+            return (!row.labels.is_empty() && same(expected, &result)).then(|| self.show(found));
+        }
+        let (Value::Data(d, wanted), Value::Data(e, given)) = (
+            force(&g, expected.clone()).ok()?,
+            force(&g, found.clone()).ok()?,
+        ) else {
+            return None;
+        };
+        if d != e || wanted.len() != given.len() || depth == UNRUN_DEPTH {
+            return None;
+        }
+        (wanted.iter().zip(given.iter()))
+            .find(|(want, have)| !same(want, have))
+            .and_then(|(want, have)| self.unrun_inside(want, have, depth + 1))
     }
 
     /// A note for each unknown printed as `_name` in `shown` whose origin is
