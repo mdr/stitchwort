@@ -546,7 +546,11 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
         Http.OpenApi.parameter "query" False name
           (Http.OpenApi.anyOf
             (queries.filter (.name == name) |> .map (hole => Http.OpenApi.schemaIn scope hole.shape))))
-  let bodies := alike.filterMap (.body)
+  let bodies := alike.filter (.body.isSome)
+  let bodyOf := (isForm: Bool) (contentType: Text) =>
+    let shapes := bodies.filter (.bodyIsForm == isForm) |> .filterMap (.body)
+    if shapes.isEmpty then []
+    else [(contentType, JObject [("schema", Http.OpenApi.anyOf (shapes.map (Http.OpenApi.schemaIn scope)))])]
   let body :=
     if bodies.isEmpty then []
     else
@@ -555,15 +559,7 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
           "requestBody",
           JObject [
             ("required", JBool (alike.all (.body.isSome))),
-            (
-              "content",
-              JObject [
-                (
-                  "application/json",
-                  JObject [("schema", Http.OpenApi.anyOf (bodies.map (Http.OpenApi.schemaIn scope)))]
-                )
-              ]
-            )
+            ("content", JObject (bodyOf False "application/json" ++ bodyOf True "application/x-www-form-urlencoded"))
           ]
         )
       ]
@@ -1265,3 +1261,19 @@ test "OpenApi: a list known only when the program runs is taken with the proof o
     else None
   [["POST /jobs"], ["POST /jbos"]].map (secure (Http.OpenApi.document "Workshop" "1" Http.Tests.OpenApi.jobs))
     == [Some ["POST /jobs"], None]
+
+test "OpenApi: a form is a body of its own content type, beside a JSON one at the same address" :=
+  let refunds := Http.Path.from "refunds"
+  let routes: Http.Routes _ := [
+    Http.Route.on Http.Method.Post (refunds |> .form) (_ => Http.noContent),
+    Http.Route.on Http.Method.Put (refunds |> .form) (_ => Http.noContent),
+    Http.Route.on Http.Method.Put (refunds |> .body Text) (_ => Http.noContent)
+  ]
+  let document := Http.OpenApi.document "Refunds" "1" routes
+  let body := (method: Text) =>
+    ((Http.Tests.OpenApi.at document "/refunds" method).flatMap (.field "requestBody")).map (.toText)
+  let form :=
+    "\"application/x-www-form-urlencoded\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}}"
+  body "post" == Some "{\"required\":true,\"content\":{${form}}}"
+    ∧ body "put"
+      == Some "{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"type\":\"string\"}},${form}}}"

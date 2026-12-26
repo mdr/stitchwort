@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SCount, SText, SFormatted, SWords, SOpenWords, SBool, SRecord, SUnion)
+import Described.Shape (SNat, SCount, SMap, SText, SFormatted, SWords, SOpenWords, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -21,7 +21,7 @@ import Described.Written (Digits)
 --|   test "a zone" := Http.answer routes.respond (Http.Test.get "/zones/2") == Http.ok …
 --|
 --| A path is built with pipes: [`Http.Path.from`] starts one, and `.at`,
---| `.hole`, `.query`, `.queryAll` and `.body` extend it. Its type says what its holes
+--| `.hole`, `.query`, `.queryAll`, `.body` and `.form` extend it. Its type says what its holes
 --| hold, in order: `Path Nat`, `Path (ParcelId, Nat)`. The handler takes
 --| exactly that, and `Paths.zone.link 2` prints `/zones/2` from the same
 --| value, so a link can't go stale.
@@ -292,7 +292,7 @@ type Http.QueryHole = { name: Text, kind: Text, shape: Described.Shape }
 
 --| A path with holes: `a` is what they hold, in order (`Path Nat`,
 --| `Path (ParcelId, Nat)`). Made from a [`Http.FixedPath`] by `.hole`,
---| `.query`, `.body` or `.request`. A route's handler takes an `a`
+--| `.query`, `.body`, `.form` or `.request`. A route's handler takes an `a`
 --| ([`Http.Route.on`]), [`Http.Path.link`] prints an address from one, and
 --| [`Http.Request.to`] makes the request that the path reads one back from.
 --|
@@ -307,6 +307,8 @@ type Http.Path (a: Type) = {
   -- The query parameters it reads and its body's shape: for a listing, and a description of the service.
   queryHoles: List Http.QueryHole,
   bodyKind: Option Described.Shape,
+  -- Whether that body is a form's fields ([`Http.Path.ofForm`]) and not JSON.
+  bodyIsForm: Bool := False,
   -- Reads from the segments not yet used, giving back those left over.
   read: Http.Request → List Text → Http.Fit (a, List Text),
   -- Whatever it refuses, it refuses with 400: what lets a theorem about a
@@ -582,6 +584,43 @@ def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
     }
 }
 
+--| How a body is read as a form's fields, once the address has ended.
+def Http.Request.readsForm (request: Http.Request): (segments: List Text) → Http.Fit (List (Text, Text), List Text)
+  | [_, .._] => NoFit
+  | [] =>
+    match Http.Form.read request.body with
+      | Some fields => Fits (fields, [])
+      | None => Refused Http.Form.unread
+
+--| A body that is no form is refused with 400.
+theorem Http.Request.readsFormRefusesBadly ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError)
+    (refused: request.readsForm segments = Refused error):
+    error.status = Http.Status.badRequest :=
+  match segments, refused with
+    | [_, .._], refused => cases
+    | [], refused =>
+      match Http.Form.read request.body, refused with
+        | Some _, refused => cases
+        | None, refused => rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused)
+
+--| A path of no segments that reads the body as the fields of a form
+--| ([`Http.Form`]). As [`Http.Path.ofBody`] it fits only where the address
+--| has ended, and a request made from the path has the fields as its body
+--| and a `content-type` header that says so.
+def Http.Path.ofForm: Http.Path (List (Text, Text)) := {
+  shape = [],
+  queryHoles = [],
+  bodyKind = Some (SMap SText SText),
+  bodyIsForm = True,
+  read = Http.Request.readsForm,
+  refusesBadly = Http.Request.readsFormRefusesBadly,
+  print = fields request =>
+    { request |
+      headers = request.headers.with (Http.Header.of "content-type" "application/x-www-form-urlencoded"),
+      body = Http.Form.write fields
+    }
+}
+
 --| A path of no segments that holds the request itself. A request made
 --| from the path ([`Http.Request.to`]) takes the held request's headers
 --| and body, and nothing else of it: its method and address, query
@@ -641,6 +680,7 @@ def Http.Path.join (first: Http.Path a) (second: Http.Path b) (combine: a → b 
   shape = first.shape ++ second.shape,
   queryHoles = first.queryHoles ++ second.queryHoles,
   bodyKind = first.bodyKind.orElse second.bodyKind,
+  bodyIsForm = if first.bodyKind.isSome then first.bodyIsForm else second.bodyIsForm,
   read = Http.Path.readsJoined first.read second.read combine,
   refusesBadly = Http.Path.readsJoinedRefusesBadly first.read second.read combine first.refusesBadly
       second.refusesBadly,
@@ -678,6 +718,19 @@ def Http.FixedPath.queryAll (path: Http.FixedPath) (hole: Http.Hole a): Http.Pat
 --| body is read only once the whole address has fitted.
 def Http.FixedPath.body (path: Http.FixedPath) (a: Type) [auto codec: Json.Codec a]: Http.Path a :=
   Http.Path.join path.path (Http.Path.ofBody a) (_ value => value) (value => ((), value))
+
+--| The body as a form's fields, names and values in order, the path's first
+--| hole: `Path.from "refunds" |> .form` is a `Path (List (Text, Text))`, for
+--| an API that takes no JSON ([`Http.Form`]):
+--|
+--|     Client.call Post payments (Path.from "refunds" |> .form)
+--|       [("charge", charge), ("amount", "${pence}"), ("metadata[case]", case)] Refund
+--|
+--| On a server's side `fields.lookup "charge"` is the first field of that
+--| name, and a body that is no form is a 400, `bad_body`. It comes last in a
+--| path, as `.body` does.
+def Http.FixedPath.form (path: Http.FixedPath): Http.Path (List (Text, Text)) :=
+  Http.Path.join path.path Http.Path.ofForm (_ value => value) (value => ((), value))
 
 --| The request itself, for a handler that asks for it:
 --| `Path.from "echo" |> .request` is a `Path Http.Request`. Add it where
@@ -726,6 +779,11 @@ def Http.Path.queryAll (path: Http.Path a) (hole: Http.Hole b): Http.Path (a, Li
 --| becomes a `Path (a, b)`.
 def Http.Path.body (path: Http.Path a) (b: Type) [auto codec: Json.Codec b]: Http.Path (a, b) :=
   Http.Path.join path (Http.Path.ofBody b) (left right => (left, right)) (pair => pair)
+
+--| The path with the body as a form's fields ([`Http.FixedPath.form`]),
+--| last: a `Path a` becomes a `Path (a, List (Text, Text))`.
+def Http.Path.form (path: Http.Path a): Http.Path (a, List (Text, Text)) :=
+  Http.Path.join path Http.Path.ofForm (left right => (left, right)) (pair => pair)
 
 --| The path with the request itself, for a handler that asks for it:
 --| `Route.on Get (Paths.parcel |> .request) ((id, request) => …)`. A
@@ -808,6 +866,8 @@ type Http.Route (e: Effect.Effects) = {
   shape: List Http.Segment,
   query: List Http.QueryHole,
   body: Option Described.Shape,
+  -- Whether that body is a form's fields and not JSON.
+  bodyIsForm: Bool := False,
   -- The content type of its 200, for a description of the service ([`Http.Route.answers`]).
   contentType: Option Text := None,
   -- Whether that 200 is bytes and not text ([`Http.Route.answersBytes`]).
@@ -828,6 +888,7 @@ def Http.Route.on (method: Http.Method)
     shape = path.shape,
     query = path.queryHoles,
     body = path.bodyKind,
+    bodyIsForm = path.bodyIsForm,
     run = request =>
       match path.read request request.path with
         | Fits (value, []) => Fits (() => handler value)
@@ -865,11 +926,12 @@ def Http.Route.address (route: Http.Route e): Text := "/" ++ (route.shape.map Ht
 
 --| The route in one line: its method, its address, then its query
 --| parameters and its body, `POST /parcels/{id: ParcelId} ?notify: Text body: Event`.
+--| A form's body is `body: form`.
 def Http.Route.line (route: Http.Route e): Text :=
   Text.joinWith
     ([route.method.name, route.address]
       ++ route.query.map (hole => "?${hole.name}: ${hole.kind}")
-      ++ (route.body.map (shape => "body: ${Http.Hole.bodyKind shape}")).toList)
+      ++ (route.body.map (shape => "body: ${if route.bodyIsForm then "form" else Http.Hole.bodyKind shape}")).toList)
     " "
 
 --| A service's routes, in the order they are tried. Every handler may
@@ -1537,3 +1599,28 @@ test "Path.query: of a parameter given twice the first counts, and one the path 
 test "Hole.wordFaults: a word that is no segment" :=
   Http.Hole.wordFaults (Spelling.of (flag => if flag then ".." else "off"))
     == ["\"..\" is a word of the spelling, and no segment of an address can be written so"]
+
+def Http.Tests.refundForm: Http.Path (Text, List (Text, Text)) :=
+  Http.Path.from "charges" |> .hole (Http.Hole.text "id") |> .at "refunds" |> .form
+
+def Http.Tests.formRoutes: Http.Routes e := [
+  Http.Route.on Post Http.Tests.refundForm ((id, fields) =>
+    Http.ok "${id}: ${(fields.lookup "amount").getOr "all"}, ${fields.length} fields")
+]
+
+test "Path.form: a request made from the path has the form and says so, and the route reads it back" :=
+  let request :=
+    Http.Request.printed Post Http.Tests.refundForm ("ch_1", [("amount", "5"), ("metadata[case]", "a&b c")])
+  (request.body.toText, request.headers.getAll "content-type")
+    == (Some "amount=5&metadata%5Bcase%5D=a%26b+c", ["application/x-www-form-urlencoded"])
+    ∧ Http.Tests.bodyText (Http.Tests.formRoutes.answer request) == "\"ch_1: 5, 2 fields\""
+    ∧ Http.Tests.formRoutes.describe == ["POST /charges/{id: Text}/refunds body: form"]
+
+test "Path.form: a body that is no form is a 400, and none at all is a form with no fields" :=
+  ["amount=%", ""].map (body =>
+    let response := Http.Tests.formRoutes.answer (Http.Test.postText "/charges/ch_1/refunds" body)
+    (response.status.code, Http.Tests.bodyText response))
+    == [
+      (400, Http.Tests.refusal "bad_body" "the body is no form: it has a bad escape, or text that isn't UTF-8"),
+      (200, "\"ch_1: all, 0 fields\"")
+    ]
