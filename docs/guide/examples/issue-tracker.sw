@@ -1,5 +1,5 @@
 -- Chapter 12: calling somebody else's JSON API, a made-up issue tracker, and testing it with no network.
-import Std (Http, List, Option, Result, SafeNat, Secret, Text)
+import Std (Clock, Duration, Http, Instant, Json, List, Option, Result, SafeNat, Secret, Text, id)
 import Std.Http (Client, Hole, Origin, Path, Problem, Request, Response, Route, Status, Unanswered, Unfinished)
 import Std.Http.Method (Get, Post)
 import Std.Http.Problem (Misread)
@@ -58,6 +58,21 @@ def issues (name: Text): {Client} Result (List Issue) (Unfinished Issue) :=
   Client.pages (most := 10) (cursor => Client.call Get tracker Tracker.issues (name, cursor) IssuePage) (.items) (.next)
 -- end pages
 
+-- begin linked
+@[json]
+type Comment = { id: SafeNat, body: Text }
+
+def Tracker.comments: Path Text := Path.from "repos" |> .hole (Hole.text "name") |> .at "comments"
+
+--| Every comment, from pages that are bare lists.
+def comments (name: Text): {Client} Result (List Comment) (Unfinished Comment) :=
+  Client.linkedPages (most := 10) tracker Tracker.comments name (List Comment) id
+
+--| The same, in eight seconds for all the pages together.
+def commentsSoon (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
+  Client.allWithin (Duration.ofSeconds 8) (() => comments name)
+-- end linked
+
 -- begin headers
 --| Runs `prog` with what the tracker's manual asks of every call: the version of its API, and who is calling.
 def Tracker.calling (prog: () → {Client | e} a): {Client | e} a :=
@@ -104,6 +119,15 @@ test "201 and 422 are two types" :=
 test "every page, in order" :=
   (Client.answeredBy Tracker.fake.answer (() => issues "wort")).map (.map (.title)) |> .toOption == Some ["a", "b"]
 
+test "pages that name the next in a header" :=
+  let paged := (request: Request) =>
+    if request.query == [] then
+      (Http.okText "application/json" "[{\"id\":1,\"body\":\"a\"}]").withHeader "link"
+          "<https://api.tracker.example/v2/repos/wort/comments?page=2>; rel=\"next\""
+    else Http.okText "application/json" "[{\"id\":2,\"body\":\"b\"}]"
+  let read := Clock.fixed (Instant.ofSeconds 0) (() => Client.answeredBy paged (() => commentsSoon "wort"))
+  read.map (.map (.body)) |> .toOption == Some ["a", "b"]
+
 test "an old token is renewed and the call made again" :=
   let signed := () =>
     Client.signedIn tracker (Secret.of "old") (renew := () => Some (Secret.of "new")) (() => repo "wort")
@@ -128,20 +152,35 @@ test "a wrong answer says where" :=
   let wrong := (_: Request) =>
     Http.okText "application/json" "{\"full_name\":\"wort\",\"owner\":\"ada\",\"stargazers_count\":3}"
   match Client.answeredBy wrong (() => repo "wort") with
-    | Err (Misread misread) => misread.why == "owner: expected an object, found \"ada\""
+    | Err (Misread misread) =>
+      misread.describe.endsWith "owner: expected an object, found \"***\""
+        ∧ misread.inFull.contains "owner: expected an object, found \"ada\"; it starts "
     | _ => False
+-- end tests
 
-test "an answer as the tracker's own documentation shows it" :=
+-- begin manual
+--| A repo as the tracker's manual shows it, copied and not written from our types.
+def Tracker.shown: Text :=
+  "{\"full_name\": \"wort\", \"owner\": {\"login\": \"ada\", \"id\": 9}, \"description\": \"a plant\", \"stargazers_count\": 3, \"forks_count\": 0}"
+
+test "what we read of the manual's repo, and the keys we leave" :=
+  let recorded := (_: Request) => Http.okText "application/json" Tracker.shown
+  (Client.answeredBy recorded (() => repo "wort")).map (.description) |> .toOption == Some (Some "a plant")
+    ∧ Json.unread Repo Tracker.shown == Ok ["owner.id", "forks_count"]
+
+test "a refusal as the manual shows it" :=
   let shown :=
     "{\"message\": \"Validation Failed\", \"errors\": [\"title\"], \"documentation_url\": \"https://docs.tracker.example\"}"
   let recorded := (_: Request) => Response.ofText Status.unprocessable "application/json" shown
   match Client.answeredBy recorded (() => openIssue "wort" { title = "", labels = [] }) with
     | Ok (Rejected why) => why.errors == ["title"]
     | _ => False
+-- end manual
 
+-- begin down
 test "the tracker is down, and what a log is told of it" :=
   match Client.failing (Unanswered.NotSent "connection refused") (() => repo "wort") with
     | Err problem =>
       problem.describe == "GET https://api.tracker.example/v2/repos/wort?fields=***: not sent: connection refused"
     | Ok _ => False
--- end tests
+-- end down

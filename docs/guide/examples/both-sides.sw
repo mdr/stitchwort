@@ -28,7 +28,7 @@ def addresses: Origin := Origin.of "http://addresses:8080"
 def deliverable (postcode: Text): {Client} Text := match Addresses.zone.call addresses postcode with
   | Ok (Ok found) => "zone ${found.zone}"
   | Ok (Err missing) => "not delivered to ${missing.postcode}"
-  | Err problem => "try again later (${problem})"
+  | Err problem => "no zone: ${problem}"
 -- end caller
 
 -- begin together
