@@ -47,7 +47,8 @@
 //! - a generalising `match` whose scrutinee or a variable's type in scope
 //!   holds an unsolved unknown, or whose expected type holds one the queue
 //!   has to settle (`matching.rs`, `WaitingMatch`; step 4.0 of stage 4,
-//!   D2090): it waits, whole, and has no default; its own type, which its
+//!   D2090): it waits, whole, and has no default but the empty row for a
+//!   call it is on; its own type, which its
 //!   alternatives fix, is pending meanwhile ([`Check::settles_type`]); still
 //!   waiting at the end, it reports the unknown as finishing would
 //!   ([`Check::stuck_error`]);
@@ -249,6 +250,9 @@ pub(crate) enum Priority {
     FieldNames,
     Decimal,
     Nat,
+    /// The row of a call that a `match` is on: a literal's type may yet say
+    /// what the call is.
+    EmptyRow,
 }
 
 /// Where an item is (invariant 4). *Failed* lasts only while the error
@@ -2290,7 +2294,11 @@ impl Elaborator {
             }
         }
         for i in from..self.attempt.queue.len() {
-            if self.attempt.queue.check(i).default_priority().is_none() {
+            // A `match`'s settles only the row of what it is on.
+            if matches!(
+                self.attempt.queue.check(i).default_priority(),
+                None | Some(Priority::EmptyRow)
+            ) {
                 continue;
             }
             if let Some(m) = blocker(i)?
@@ -2319,7 +2327,13 @@ impl Elaborator {
             let item = self.attempt.queue.item(i);
             let applied = self.in_saved(&item.saved, |cx| {
                 let snapshot = crate::undo::Snapshot::take(cx);
-                let applied = self.attempt.queue.check(i).apply_default(cx)?;
+                // A `match` may have been waiting for more than the rows it
+                // settled: its default is for what it waits on.
+                let applied = self.attempt.queue.check(i).apply_default(cx)?
+                    && match self.attempt.queue.waiting(i) {
+                        Some(needs) => ready(&self.ev(), &needs)?,
+                        None => true,
+                    };
                 if !applied {
                     snapshot.restore(cx);
                 }
