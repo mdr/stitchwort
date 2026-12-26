@@ -17,11 +17,13 @@ instance Decimal.instAdd [scale: Nat]: Add (Decimal scale) := {
   comm = x y => Decimal.ext _ _ arithmetic
 }
 
+--| Whether a `Decimal scale` holds the number exactly. Named, so that the
+--| error for `Decimal.of 12.505` says it and not the arithmetic.
+def Decimal.holds (scale: Nat) (value: Rat): Bool := (value * (Nat.pow 10 scale).toRat).isInteger
+
 --| The decimal a literal writes, refused when it has more decimals than
 --| the scale: `Decimal.of 12.50`.
-def Decimal.of [scale: Nat] (value: Rat)
-    [auto exact: (value * (Nat.pow 10 scale).toRat).isInteger = True]:
-    Decimal scale :=
+def Decimal.of [scale: Nat] (value: Rat) [auto exact: Decimal.holds scale value = True]: Decimal scale :=
   { units = (value * (Nat.pow 10 scale).toRat).num }
 
 def Decimal.sum [scale: Nat] (xs: List (Decimal scale)): Decimal scale := { units = xs.sumBy (.units) }

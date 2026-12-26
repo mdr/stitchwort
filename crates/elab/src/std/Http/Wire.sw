@@ -1320,6 +1320,14 @@ test "Http.Response.toBytes: the length written is the body's, whatever the resp
       { status = Http.Status.ok, headers = { entries = lying }, body = (Text.repeat "é" count).utf8 }
     Http.Tests.written (response.toBytes (method := Http.Method.Get) (close := False))
       == (Some (2 * count), 2 * count, 2))
+test "Http.Response.toBytes: an answer of bytes that aren't UTF-8 goes out as it is, with its length" :=
+  let image := Bytes.fromNats [137, 80, 78, 71, 13, 10, 26, 10, 0, 255, 254, 192]
+  let response := Http.okBytes "image/png" image
+  image.toText == None
+    ∧ response.toBytes (method := Http.Method.Get) (close := False)
+      == "HTTP/1.1 200 OK\r\ncontent-type: image/png\r\ncontent-length: 12\r\n\r\n".utf8 ++ image
+    ∧ (response.toBytes (method := Http.Method.Head) (close := False)).toText
+      == Some "HTTP/1.1 200 OK\r\ncontent-type: image/png\r\ncontent-length: 12\r\n\r\n"
 test "Http.Request.toBytes: the bytes of a request, and the reader reads them back" :=
   let ask := (Http.Test.postText "/caf%C3%A9/a%2Fb/?q=a%20b&flag&x=1=2" "{\"grams\":40}").withHeader "x-user" "ada"
   let plain := Http.Test.get "/"

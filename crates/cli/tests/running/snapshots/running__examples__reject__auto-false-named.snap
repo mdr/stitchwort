@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `Decimal.holds 2 12.505` is false, so `Probe.Decimal.of` can't be called
+    ╭─[ reject/auto-false-named.sw:14:25 ]
+    │
+ 14 │ def price: Decimal 2 := Decimal.of 12.505
+    │                         ────────┬────────  
+    │                                 ╰────────── this needs a proof that can't exist
+────╯
+[E-AUTO-FALSE] Error: `Date.isDay 2026 2 30` is false, so `Date.of` can't be called
+    ╭─[ reject/auto-false-named.sw:16:18 ]
+    │
+ 16 │ def due: Date := Date.of 2026 2 30
+    │                  ────────┬────────  
+    │                          ╰────────── this needs a proof that can't exist
+    │ 
+    │ Note: the part of it that is false is `day <= Date.daysInMonth year month`, in `Date.isDay`
+────╯
