@@ -1,5 +1,5 @@
 {
-  "next": 8634,
+  "next": 8638,
   "tickets": [
     {
       "id": 47,
@@ -88078,7 +88078,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "SW-8523's long sweep, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache, on 7310089216: all in 2026, Day01 to Day10. First differing line: the cached run has a time function (Bool.ifThenElse.time) where the fresh one has Map.raw. Likely from make_time_dependencies (SW-5727), which makes them before a replay (read, not proven). The test stops at the first difference, so compare by name: accepted or not, errors, hashes, index; with one small namespace, Aoc.Year2026.Day05.Spec. If only numbers differ, the test compares by name; if more, find the cause. With Overmind.",
+      "body": "SW-8523's long sweep, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache, on 7310089216: all in 2026, Day01 to Day10. First differing line: the cached run has a time function (Bool.ifThenElse.time) where the fresh one has Map.raw. Likely from make_time_dependencies (SW-5727), which makes them before a replay (read, not proven). The test stops at the first difference, so compare by name: accepted or not, errors, hashes, index; with one small namespace, Aoc.Year2026.Day05.Spec. If only numbers differ, the test compares by name; if more, find the cause. With Overmind.\n\nOvermind: finished, origin lane/SW-8580 262998fa0d (with SW-8543's ef4d5201a1). The hover fault is mended in nav.rs; 23 of 32 namespaces the same by name, 9 not compared. Before merging: aocs_namespaces_load_on_their_own_from_the_whole_projects_cache on this Mac (scratchpad aoc8580.sh, after the rewind tests); two hover_scope tests and the two order tests there, after its memory test.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88855,7 +88855,7 @@
     {
       "id": 8628,
       "title": "Http.Endpoint: one definition of an API call for the service and its caller, and each side usable alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88863,7 +88863,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4229, Matt, 26 Dec 2026: 'yes, I'd like to support one unified definition of an API call from both client and server in Stitchwort, but the design should also support just the client or server definitions in the cases that there isn't a Stitchwort server/client on the other end (as is often the case)'. Design: docs/proposals/http-client.md §4, with the refusal's type in it (docs/proposals/typed-http-client.md §3). After SW-8608. About 40 min, and 45 for the law that a call against a fake of the same endpoint gets back what the fake answered.",
+      "body": "D4229, Matt, 26 Dec 2026: 'yes, I'd like to support one unified definition of an API call from both client and server in Stitchwort, but the design should also support just the client or server definitions in the cases that there isn't a Stitchwort server/client on the other end (as is often the case)'. Design: docs/proposals/http-client.md §4, with the refusal's type in it (docs/proposals/typed-http-client.md §3). After SW-8608. About 40 min, and 45 for the law that a call against a fake of the same endpoint gets back what the fake answered.\n\nDone on lane/SW-8628 (a00a671111, 450b54ca41), in batch-74, read by the orchestrator, the statements one by one. Endpoint.on, .fixed, .noContent, .refusing; .call, .callOrFail; Route.serving. Each side stands alone (D4229), and Client.call and Route.on stay. Provisional: the nested Ok (Ok x) for a refusal with a type, and the names. The law Http.Endpoint.callServed is for pure handlers; not for ones that perform abilities, refuse or fail. An own service that uses 404 for a typed refusal can be confused with the library's 404: said in the docs, not enforced. The prelude hash snapshot moves. Model result: Opus, worked, 17 min (est. 45, and 45 for the law).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88944,6 +88944,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8600's lane: 'no declaration Probe.A' after the namespace's own hashes.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8634,
+      "title": "routes.answer isn't found on a local let list of routes, only on a def or with an annotation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8628's lane: a short test's pretend server runs into it. let routes: Http.Routes _ := [...] works.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8635,
+      "title": "E-AUTO-FALSE at Endpoint.on marks the whole call, not the path that hides something",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8628's lane; the note does give the reason. See examples/reject/http-endpoint-request.sw.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8636,
+      "title": "Move Nat.toTextNot and Http.Hole.natIsSegment from EndpointLaws.sw to beside Nat.toText and Hole.natReadShow",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "General lemmas proved in SW-8628.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8637,
+      "title": "A command that runs the examples in one library file's docs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "check --std says nothing of a doc example that doesn't compile (SW-8628's lane, 2 min lost).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
