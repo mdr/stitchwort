@@ -61,6 +61,24 @@ pub enum PendingKind {
     Other,
 }
 
+/// Which name of the index a declaration that isn't loaded is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingAt {
+    /// The file that declares it, by its place in the index.
+    pub file: usize,
+    /// Its place among the file's names ([`IndexedFile::names`]).
+    pub name: u32,
+}
+
+impl PendingAt {
+    pub fn new(file: usize, name: usize) -> PendingAt {
+        PendingAt {
+            file,
+            name: u32::try_from(name).expect("a library file has fewer names"),
+        }
+    }
+}
+
 /// Whether a library name is something a value body means, something a proof
 /// body means, or neither (a type, a type synonym, a constructor).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -375,10 +393,10 @@ impl LibraryIndex {
         // the resolver itself, in a scratch scope where every name is
         // pending.
         for (f, file) in index.files.iter().enumerate() {
-            for name in &file.names {
+            for (n, name) in file.names.iter().enumerate() {
                 scratch.scope.insert(
                     &name.key,
-                    Global::Pending(f, name.kind),
+                    Global::Pending(PendingAt::new(f, n), name.kind),
                     name.span,
                     name.follower,
                 );
@@ -1519,13 +1537,13 @@ impl Elaborator {
     /// core is loaded, and starts tracking the files.
     /// Whether the library name `written`, declared by the file `file` that
     /// isn't loaded, is a definition with a function type.
-    pub(crate) fn pending_is_function(&self, written: &str, file: usize) -> bool {
+    pub(crate) fn pending_is_function(&self, written: &str, at: PendingAt) -> bool {
         let (Some(lib), scope::Resolved::Found { key, .. }) =
             (&self.session.library, self.resolve(written))
         else {
             return false;
         };
-        lib.index.files[file]
+        lib.index.files[at.file]
             .names
             .iter()
             .any(|n| n.key == key && n.function)
@@ -1536,7 +1554,7 @@ impl Elaborator {
         let mut state = vec![LoadState::NotLoaded; index.files.len()];
         state[0] = LoadState::Loaded;
         for (f, file) in index.files.iter().enumerate().skip(1) {
-            for name in &file.names {
+            for (n, name) in file.names.iter().enumerate() {
                 // A name the core already has stays the core's; loading
                 // the file then reports the clash.
                 if self.scope.has(&name.key) {
@@ -1544,7 +1562,7 @@ impl Elaborator {
                 }
                 self.scope.insert(
                     &name.key,
-                    Global::Pending(f, name.kind),
+                    Global::Pending(PendingAt::new(f, n), name.kind),
                     name.span,
                     name.follower,
                 );
@@ -1837,14 +1855,28 @@ impl Elaborator {
                 (n, vec![field.clone()])
             }
         };
-        if fields.is_empty()
-            && let Resolved::Found {
-                global, rest, key, ..
-            } = self.resolve(&n.text)
+        let resolved = if fields.is_empty() {
+            self.resolve(&n.text)
+        } else {
+            Resolved::Missing
+        };
+        // Names of one file: whichever is meant, it is there.
+        if let Resolved::Ambiguous(keys, _) = &resolved {
+            let mut files = keys.iter().map(|key| index.owner(key));
+            if let Some(Some(f)) = files.next()
+                && f != 0
+                && files.all(|other| other == Some(f))
+            {
+                needs.files.insert(f);
+            }
+        }
+        if let Resolved::Found {
+            global, rest, key, ..
+        } = resolved
         {
             match global {
-                Global::Pending(f, _) => {
-                    needs.files.insert(f);
+                Global::Pending(at, _) => {
+                    needs.files.insert(at.file);
                 }
                 // A library file's name that is loaded already (file 0
                 // is the core).
@@ -2606,13 +2638,17 @@ impl Elaborator {
     /// fields' types differ, say), so `T.f` is then unknown, as it would be
     /// with every file loaded (docs/proposals/variant-fields.md §12.1).
     fn drop_unconfirmed(&mut self, f: usize) {
-        (self.scope).remove_where(|g| matches!(g, Global::Pending(file, _) if *file == f));
+        (self.scope).remove_where(|g| matches!(g, Global::Pending(at, _) if at.file == f));
     }
 
     /// The error for a reference to a name whose library file isn't
     /// loaded: either the file is loading (a cycle), or the dependency
     /// analysis missed the reference.
-    pub(crate) fn unloaded(&self, name: &stitchwort_syntax::ast::Name, file: usize) -> Diagnostic {
+    pub(crate) fn unloaded(
+        &self,
+        name: &stitchwort_syntax::ast::Name,
+        PendingAt { file, .. }: PendingAt,
+    ) -> Diagnostic {
         let Some(lib) = &self.session.library else {
             return internal(format!(
                 "`{}` is in a library file that isn't loaded",

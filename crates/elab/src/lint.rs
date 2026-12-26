@@ -2343,14 +2343,14 @@ impl Elaborator {
             // A file not loaded yet, unless it needs the one being loaded
             // (its own file and the files it builds on come first). The core
             // is checked before any library file is loaded.
-            Some((_, Global::Pending(file, _), _)) => {
+            Some((_, Global::Pending(at, _), _)) => {
                 let (Some(lib), Some(loading)) = (&self.session.library, self.scope.loading) else {
                     return false;
                 };
                 !self.unit.loading_prelude
                     && !lib
                         .index
-                        .closure(&std::collections::BTreeSet::from([file]), &|_| false)
+                        .closure(&std::collections::BTreeSet::from([at.file]), &|_| false)
                         .contains(&loading)
             }
             _ => false,

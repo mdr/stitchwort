@@ -121,7 +121,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 63;
+pub const FORMAT: u32 = 64;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -3036,9 +3036,10 @@ impl Encoding<'_> {
                 self.data(e.tables.abilities[i].op_data);
                 self.w.usize(j);
             }
-            Global::Pending(f, kind) => {
+            Global::Pending(at, kind) => {
                 self.w.u8(5);
-                self.w.usize(f);
+                self.w.usize(at.file);
+                self.w.usize(at.name as usize);
                 self.w.u8(pending_tag(kind));
             }
             Global::Unchecked(_) | Global::Failed => {
@@ -4852,7 +4853,11 @@ impl Body<'_> {
                 if f >= files {
                     return bad("a library file out of range");
                 }
-                GlobalEntry::Plain(Global::Pending(f, pending_kind(self.r.u8()?)?))
+                let Ok(name) = u32::try_from(self.r.usize()?) else {
+                    return bad("a library name out of range");
+                };
+                let at = crate::library::PendingAt { file: f, name };
+                GlobalEntry::Plain(Global::Pending(at, pending_kind(self.r.u8()?)?))
             }
             _ => return bad("an unknown kind of name"),
         })

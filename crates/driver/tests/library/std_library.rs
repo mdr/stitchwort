@@ -2403,3 +2403,29 @@ fn a_main_found_by_its_full_name_is_told_what_handles_its_abilities() {
         "{note}"
     );
 }
+
+// ------------------------------- names of a file that isn't loaded (SW-8658)
+
+/// Two interfaces of a library file that isn't loaded yet are two, however
+/// an import calls them. The mark gives `Size` a
+/// `Json.Key` unless the module has one, which was looked for by the name's
+/// last part: under another name it was taken for a second instance.
+#[test]
+fn an_instance_of_a_renamed_interface_takes_the_marks_place() {
+    let errors = |source: &'static str| {
+        with_stack(STACK, move || {
+            let loaded = Session::new().load("main.sw", source);
+            loaded.err().map(|d| messages(&d)).unwrap_or_default()
+        })
+    };
+    let found = errors(
+        "import Std (Json, Map, Result, SafeNat, Text)\n\
+         import Std.Json (Key as MapKey)\n\n\
+         @[json]\ntype Size = | Small | Large\n\n\
+         instance Size.key: MapKey Size :=\n  \
+         Json.Key.of (match | Small => \"S\" | Large => \"L\")\n    \
+         (match | \"S\" => Ok Small | \"L\" => Ok Large | _ => Err \"no\")\n\n\
+         theorem own: Json.encodeText ([(Small, 3)].toMap: Map Size SafeNat) = \"{\\\"S\\\":3}\" := byComputing\n",
+    );
+    assert_eq!(found, "");
+}
