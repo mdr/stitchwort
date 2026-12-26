@@ -1388,7 +1388,8 @@ The table keeps only `Crypto.sha256Hex token`. Whoever reads the table, or a cop
 
 <!-- snippet: signing-in.sw#signed-in -->
 ```stitchwort
-def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+def ownerBy (token: Secret): Sql.Query Shop Owner :=
+  Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token.reveal)
 
 --| Answers with `handler`, given the owner whose token the request carries,
 --| or refuses with a 401. Looking the token up and what `handler` does are
@@ -1400,7 +1401,7 @@ def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiEr
     handler (owner.orThrow request.notSignedIn))
 ```
 
-`request.bearer` is the token in the header, or `None` if there isn't exactly one. It says what was sent, not that it is good: the look-up says that. A search for the hash needs no `Crypto.sameBytes`, since how long it takes says something about the hash and nothing about the token.
+`request.bearer` is the token in the header, or `None` if there isn't exactly one. It is a `Secret` ([chapter 6](06-namespaces-and-library.md)), so it can't be printed by mistake, and `reveal` is the way to its text. It says what was sent, not that it is good: the look-up says that. A search for the hash needs no `Crypto.sameBytes`, since how long it takes says something about the hash and nothing about the token.
 
 `request.notSignedIn` is the refusal, a 401. A 401 must say in a header, `www-authenticate`, how to sign in, and this one does. It is an ordinary `ApiError`: for words of your own, `{ request.notSignedIn | message = "…" }`.
 
@@ -1425,7 +1426,7 @@ def main(): {IO, Fail, Partial} () :=
   Http.serveWith (respond password)
 ```
 
-`.is` compares both parts with `Crypto.sameBytes`, so how long a wrong guess takes doesn't say how much of it was right. For many users, look `login.user.reveal` up in a table and compare the slow hash of `login.password.reveal` instead. `Client.signedInBasic` is the calling side, and `Http.Request.basicReadsWithBasic` proves that `request.basic` reads whatever it signs:
+`.is` compares both parts with `Secret.same`, so how long a wrong guess takes doesn't say how much of it was right. For many users, look `login.user.reveal` up in a table and compare the slow hash of `login.password.reveal` instead. `Client.signedInBasic` is the calling side, and `Http.Request.basicReadsWithBasic` proves that `request.basic` reads whatever it signs:
 
 <!-- snippet: basic-sign-in.sw#tests -->
 ```stitchwort

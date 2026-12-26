@@ -254,7 +254,7 @@ test "the one way to read each" :=
   Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map .signingKey.reveal) == Some "hunter2"
 ```
 
-A `Secret` is a habit the compiler helps with, not a vault. Text that `reveal` gave is ordinary text again; a password typed as `Text` is not a secret, and nothing notices; and `secret.reveal == offered` stops at the first character that differs, so its timing says how much of a guess was right. Compare with `Crypto.sameBytes secret.reveal.utf8 offered.utf8` (`import Std (Crypto)`) instead: it gives the same answer, and its time depends on the lengths only, as far as the library under it manages. Std keeps to the same rule for what it prints itself: a printed request or response shows `***` for the value of `authorization`, `proxy-authorization`, `cookie` and `set-cookie`.
+A `Secret` is a habit the compiler helps with, not a vault. Text that `reveal` gave is ordinary text again; a password typed as `Text` is not a secret, and nothing notices; and `secret.reveal == offered` stops at the first character that differs, so its timing says how much of a guess was right. Compare two secrets with `secret.same (Secret.of offered)` instead: it gives the same answer, and its time depends on the lengths only, as far as the library under it manages. Std keeps to the same rule for what it prints itself: a printed request or response shows `***` for the value of `authorization`, `proxy-authorization`, `cookie` and `set-cookie`.
 
 ## The standard library
 

@@ -23,7 +23,7 @@ def named (token: Text): {Sql Shop, Fail, Throw Text} Text := match (ownerBy tok
 theorem namedReads ∀ (token: Text): Sql.OnlyReads (() => named token) := rule => cases
 
 def signedIn (request: Request): {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
-  let owner := request.bearer.flatMap (token => (ownerBy token).first.fetch)
+  let owner := request.bearer.flatMap (token => (ownerBy token.reveal).first.fetch)
   (owner.orThrow "nobody").name)
 
 -- First whether the request has a token, then what the query finds.

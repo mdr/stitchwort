@@ -342,8 +342,11 @@ enum Global {
     Failed,
     /// Declared by a library file that isn't loaded yet: the name index's
     /// entry (`library.rs`). Resolution sees it like any declaration; what
-    /// it names is only checked once the file loads.
-    Pending(usize, library::PendingKind),
+    /// it names is only checked once the file loads. It is equal to itself
+    /// alone, so two names of one file are told apart; but not to what the
+    /// name is once the file has loaded, so what is kept over a load is
+    /// looked up again.
+    Pending(library::PendingAt, library::PendingKind),
 }
 
 /// A `test "name" = expr` declaration, checked as a definition of type `Bool`.

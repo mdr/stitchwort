@@ -2389,14 +2389,7 @@ impl Elaborator {
         }
         self.unit.module.file = None;
         // A type of words with an instance of its own as a map's key keeps
-        // that one. An interface whose file isn't loaded yet is known by the
-        // file alone, so its name is compared too.
-        let last = |item: &Item| match item.decl {
-            Decl::Signature { ty, .. } => {
-                result_head(ty).and_then(|n| n.text.rsplit('.').next().map(str::to_string))
-            }
-            _ => None,
-        };
+        // that one.
         for (index, item) in items.iter().enumerate() {
             let info = &self.unit.module.items[index];
             let is_key = info.instance
@@ -2407,7 +2400,6 @@ impl Elaborator {
                     && own.instance
                     && own.interface == info.interface
                     && own.head == info.head
-                    && last(&items[other]) == last(item)
             };
             if is_key
                 && info.head.is_some()

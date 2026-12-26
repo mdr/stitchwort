@@ -1174,11 +1174,12 @@ test "Http.Problem.code, refusedAs and refusedWith: our own services' code, and 
 def Http.Tests.Client.signed (good: Text) (renew: () → {Http.Client} Option Std.Secret) (prog: () → {Http.Client} a):
     (List (Text, Option Text), a) :=
   let respond := (request: Http.Request) =>
-    if request.path == ["open"] ∨ request.bearer == Some good then Http.okText "application/json" "7"
+    if request.path == ["open"] ∨ request.bearer.any (.same (Std.Secret.of good)) then
+      Http.okText "application/json" "7"
     else Http.Response.empty Http.Status.unauthorized
   let (calls, result) := Http.Tests.Client.watched respond (() =>
     Http.Client.signedIn Http.Tests.Client.api (Std.Secret.of "old") (renew := renew) prog)
-  (calls.map (call => ("${call.to}/${Text.join call.request.path '/'}", call.request.bearer)), result)
+  (calls.map (call => ("${call.to}/${Text.join call.request.path '/'}", call.request.bearer.map .reveal)), result)
 
 test "Http.Client.signedIn: a 401 has the token renewed and the call sent once more, and later calls use the new one" :=
   let twice := () => ((Http.Tests.Client.get "a").isOk, (Http.Tests.Client.get "b").isOk)
