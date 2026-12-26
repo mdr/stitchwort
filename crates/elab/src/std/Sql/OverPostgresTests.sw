@@ -1108,6 +1108,15 @@ test "Sql.Schema.compared: tables that fit say nothing, one not given is a note,
     ∧ (Sql.Tests.shelfSchema.compared [Sql.Tests.books.described, Sql.Tests.loans.described]).stops.map Sql.Verify.named
       == [Sql.Tests.dueUnread]
 
+test "Sql.overPostgres: a column left over to older versions is no difference of the tables, and may be gone from the database" :=
+  let absent := (name: Text) => "the table ${name} is in the schema and not in the database"
+  let loans := Sql.Tests.loans.described |> .withLeftOver "due" (Option Nat)
+  let ((notes, said), left) := Sql.Tests.comparing [absent "books", absent "loans"] [Sql.Tests.books.described, loans] [
+    [Postgres.Tests.hello, ..Sql.Tests.connected] ++ [Postgres.Tests.goodbye]
+  ]
+  (notes.take 1, said, left) == (["accepted: ${absent "books"}"], "started", [])
+    ∧ ((Sql.Tests.shelfSchema.asUsedBy [loans]).tables.flatMap .columns |> .map .name) == ["id", "id", "book"]
+
 test "Sql.overPostgres: a table's difference can be accepted, and is the first note" :=
   let absent := (name: Text) => "the table ${name} is in the schema and not in the database"
   let ((notes, said), left) :=
