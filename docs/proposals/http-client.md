@@ -158,7 +158,11 @@ listens …")`, and `stitchwort audit` lists `net.connect` only for a
 program whose `main` puts `Net.real` on. "Code that calls out performs an
 ability of its own, whose handler, round [the server] and under
 `Net.real`, does the connecting." The guide's chapter 12 shows it with
-`Stock.overNet`.
+`Stock.overNet`. **Corrected 26 Dec 2026 (SW-8652) [run]:** a route's
+handler with `Net` in its row does connect, on the `Net.real` in `main`:
+its operations are the caller's (`e`), and pass the server's network by.
+Without `Net.real` in `main` it doesn't compile, so the audit's list still
+says which services call out.
 
 **So the client's handler is that ability's, typed as `Sql.overPostgres`
 is:** it takes a program that may also use the network and the clock, and
