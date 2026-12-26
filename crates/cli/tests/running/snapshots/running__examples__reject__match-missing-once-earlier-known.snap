@@ -10,6 +10,7 @@ expression: output
     │   ───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────  
     │                                                          ╰───────────────────────────────────────────────────────── missing case: no alternative of this `match` matches `Standard, True, False`
 ────╯
+try: add `| Standard, True, False => ?`
 [E-NONEXHAUSTIVE] Error: missing cases: no alternative of this `match` matches 2 patterns
 | Standard, True, False => ?
 | UrlSafe, False, _ => ?
