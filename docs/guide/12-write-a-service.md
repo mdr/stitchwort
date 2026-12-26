@@ -841,12 +841,9 @@ An API that you call too often refuses, for a while. Nothing waits for it unless
 def Tracker.limit: RateLimit :=
   RateLimit.retryAfter.or (RateLimit.resetAt (left := "x-ratelimit-remaining") (reset := "x-ratelimit-reset"))
 
---| Every comment, waiting where the tracker says to, for two minutes at most in all.
+--| Every comment, waiting where the tracker says to.
 def commentsPatiently (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
-  let total := Duration.ofMinutes 2
-  Client.waiting tracker Tracker.limit (() =>
-    Client.allWithin total (() =>
-      Client.linkedPages (most := 10) tracker Tracker.comments name (List Comment) id (within := total)))
+  Client.waiting tracker Tracker.limit (() => comments name)
 ```
 
 `RateLimit.retryAfter` goes by the `retry-after` header of a 429 or a 403. `RateLimit.resetAt` is for an API that sends the time when it will answer again, in seconds since 1970, as GitHub does. `RateLimit.after (Duration.ofSeconds 2)` waits that long after any 429, for an API that names no time, and `.or` puts one rule after another. For anything else, a rule is a function of the answer and the time now: `{ wait = response now => … }`.
@@ -855,9 +852,13 @@ Only the refused call is sent again, so pages go on from where they were. It has
 
 - **Three more times for each call**, or `(most := 5)`.
 - **A minute for each wait**, or `(longest := Duration.ofMinutes 10)`.
-- **The call's own time limit**, waits included. That is five seconds unless you give more, which is why the example has a `within`. For all the pages together there is `Client.allWithin`, inside.
+- **Two minutes for one call**, with all its waits and sendings, or `(total := Duration.ofMinutes 20)`. For a longer `longest`, raise this too.
 
-A wait that doesn't fit isn't begun: you have the refusal at once, as a `Refused`. A 4xx says that nothing was done, so any call may be sent again after it. After a 5xx that isn't sure, so only a call that may be done twice is, by its method: a `GET`, `PUT` or `DELETE`, and never a `POST`. After no answer at all, none is.
+The `within` of a call is still for each sending, so it needn't be raised. No wait is shorter than a second. One that doesn't fit isn't begun: you have the refusal at once, as a `Refused`.
+
+For all the pages together, put `Client.allWithin` outside: `Client.allWithin (Duration.ofMinutes 5) (() => commentsPatiently name)`. Then nothing goes past the five minutes, waits included. The other way round, with `allWithin` inside, a call that waits can go past them.
+
+A 4xx says that nothing was done, so any call may be sent again after it. After a 5xx that isn't sure, so only a call that may be done twice is, by its method: a `GET`, `PUT` or `DELETE`, and never a `POST`. After no answer at all, none is.
 
 The program does nothing else while it waits. In a service that means its other callers, so keep this for programs that run by themselves, and for a service's rounds between requests ([chapter 16](16-somebody-elses-api.md#the-worker)).
 

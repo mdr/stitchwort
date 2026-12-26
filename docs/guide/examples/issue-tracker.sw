@@ -113,12 +113,9 @@ def watch (name email team: Text): {Client} Result Watcher Problem :=
 def Tracker.limit: RateLimit :=
   RateLimit.retryAfter.or (RateLimit.resetAt (left := "x-ratelimit-remaining") (reset := "x-ratelimit-reset"))
 
---| Every comment, waiting where the tracker says to, for two minutes at most in all.
+--| Every comment, waiting where the tracker says to.
 def commentsPatiently (name: Text): {Client, Clock} Result (List Comment) (Unfinished Comment) :=
-  let total := Duration.ofMinutes 2
-  Client.waiting tracker Tracker.limit (() =>
-    Client.allWithin total (() =>
-      Client.linkedPages (most := 10) tracker Tracker.comments name (List Comment) id (within := total)))
+  Client.waiting tracker Tracker.limit (() => comments name)
 -- end limit
 
 -- begin tried

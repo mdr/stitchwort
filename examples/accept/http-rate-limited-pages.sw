@@ -16,15 +16,8 @@ def limit: RateLimit :=
   RateLimit.retryAfter.or (RateLimit.resetAt (left := "x-ratelimit-remaining") (reset := "x-ratelimit-reset"))
 
 def report (): {Client, Clock} List Text := Client.waiting api limit (() =>
-  let read :=
-    Client.linkedPages
-      (most := 5)
-      api
-      (Path.from "issues").path
-      ()
-      (List (Json.Tried Issue))
-      id
-      (within := Duration.ofMinutes 1)
+  let read := Client.linkedPages (most := 5) api (Path.from "issues").path () (List (Json.Tried Issue)) id
+
   match read with
     | Ok items =>
       let { good, bad } := Json.sift items
