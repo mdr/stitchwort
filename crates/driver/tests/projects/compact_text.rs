@@ -927,10 +927,7 @@ fn compact_lists_print_as_literals() {
         let expr = session.parse_expression("<t>", expr).unwrap();
         session.elab.eval_expr(&expr).unwrap().0
     };
-    assert_eq!(
-        show(&mut session, "\"a\\u{1F600}\\n\""),
-        "\"a\\u{1F600}\\n\""
-    );
+    assert_eq!(show(&mut session, "\"a\\u{1F600}\\n\""), "\"a😀\\n\"");
     assert_eq!(show(&mut session, "Std.Text.toList \"ab\""), "['a', 'b']");
     assert_eq!(
         show(&mut session, "Cons 'x' (Std.Text.toList \"ab\")"),
