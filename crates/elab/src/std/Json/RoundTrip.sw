@@ -12,6 +12,7 @@ import Described.Shape (
   SList,
   SOption,
   SNotNull,
+  SByHand,
   SMap,
   SRecord,
   SUnion,
@@ -48,15 +49,20 @@ def Json.isObject: (shape: Described.Shape) → Bool := matches
 
 --| Whether a value of this shape inside an option is written as itself and
 --| never as `null`: any shape but an option or free-form JSON, where a
---| reference (`SRef`) names a record or a union in `scope`.
+--| reference (`SRef`) names a record or a union in `scope`. True too of JSON
+--| that a codec by hand reads, for which [`Json.asSome`] sees to it.
 def Json.writtenBare (scope: Described.Scope): (shape: Described.Shape) → Bool
   | SOption _ => False
   | SNotNull _ => False
   | SAny => False
+  | SByHand item => Json.ownJson (SByHand item) || Json.writtenBare scope item
   | SRef name => Json.isObject (scope.resolve (SRef name))
   | SOpenWords _ _ => True
   | SCount _ _ => True
   | _ => True
+
+--| Whether the shape is a codec's by hand.
+def Json.isByHand: (shape: Described.Shape) → Bool := matches | SByHand _
 
 --| Whether the shape is an option.
 def Json.isOption: (shape: Described.Shape) → Bool := matches | SOption _
@@ -94,6 +100,7 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
     if Json.nullable item then Json.fits scope item value
     else Json.writtenBare scope item && Json.fits scope (scope.resolve item) value
   | SNotNull item, data => Json.fits scope item data
+  | SByHand item, data => Json.fits scope item data
   | SMap _ item, DList entries => Json.fitsEntries scope (scope.resolve item) entries
   | SRecord name fields, DCase 0 values =>
     Json.namesApart fields && Json.fitsFields (scope.inside (SRecord name fields)) fields values
@@ -307,6 +314,67 @@ theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written
     | DigitsOrQuoted => byComputing
     | Quoted | QuotedOrDigits => rewrite Text.toIntToText number, DecEq.refl number.toText
 
+--| A codec by hand reads JSON for itself only where its shape can't be
+--| `null` ([`Json.nullable`]).
+theorem Json.ownNotNullable ∀ (shape: Described.Shape) (own: Json.ownJson shape): Json.nullable shape = False :=
+  match shape with
+    | SByHand SAny => byComputing
+    | SByHand (SByHand item) => Json.ownNotNullable (SByHand item) own
+
+--| A value that is written bare isn't one whose JSON may be `null`.
+theorem Json.bareNotNullable ∀ (scope: Described.Scope) (shape: Described.Shape) (bare: Json.writtenBare scope shape):
+    Json.nullable shape = False :=
+  match shape with
+    | SByHand item =>
+      match own: Json.ownJson (SByHand item) with
+        | True => Json.ownNotNullable (SByHand item) own
+        | False =>
+          let inside: Json.writtenBare scope item := bare
+          match item with
+            | SAny => cases
+            | _ => Json.bareNotNullable scope item inside
+    | SOption _ | SNotNull _ | SAny => cases
+    | _ => byComputing
+
+--| A value that is written bare isn't read from `null`, unless a codec by
+--| hand reads it.
+theorem Json.bareNotNull ∀ (scope: Described.Scope) (shape: Described.Shape)
+    (value: Described.Data) (bare: Json.writtenBare scope shape)
+    (others: Json.ownJson shape = False)
+    (read: Json.toData scope shape JNull = Ok value):
+    False :=
+  match shape with
+    | SByHand item =>
+      let inside: Json.writtenBare scope item := (rewrite others at bare then bare)
+      match item with
+        | SAny => cases
+        | _ => Json.bareNotNull scope item value inside others read
+    | _ => cases
+
+--| JSON read by the shape under a codec by hand is read as `Some` of its
+--| value where an option is expected, from where [`Json.asSome`] puts it.
+theorem Json.toDataSomeByHand ∀ (scope: Described.Scope) (item: Described.Shape) (json: Json)
+    (value: Described.Data) (bare: Json.writtenBare scope (SByHand item))
+    (read: Json.toData scope item json = Ok value):
+    Json.toData scope (SOption (SByHand item)) (Json.asSome (SByHand item) json) = Ok (DCase 1 [value]) :=
+  let plain := Json.bareNotNullable scope (SByHand item) bare
+  match own: Json.ownJson (SByHand item) with
+    | True =>
+      match nulls: Json.nullInLists json with
+        | True => rewrite nulls, plain, own, read
+        | False =>
+          match json with
+            | JNull => cases
+            | JList [inner] => rewrite nulls, plain, own, read
+            | _ => rewrite plain, read
+    | False =>
+      match json with
+        | JNull =>
+          let never := Json.bareNotNull scope (SByHand item) value bare own read
+          cases
+        | JList [inner] => rewrite plain, own, read
+        | _ => rewrite plain, read
+
 --| JSON read as a value of the record or union a reference names is read
 --| as `Some` of it where an option of the reference is expected.
 theorem Json.toDataSomeRef ∀ (scope: Described.Scope) (name: Text) (resolved: Described.Shape)
@@ -317,12 +385,13 @@ theorem Json.toDataSomeRef ∀ (scope: Described.Scope) (name: Text) (resolved: 
   match resolved, json with | SRecord _ _ | SUnion _ _ _, JObject entries => rewrite same, read
 
 --| JSON read as a value that is written bare is read as `Some` of it where
---| an option is expected.
+--| an option is expected, from where [`Json.asSome`] puts it.
 theorem Json.toDataSome ∀ (scope: Described.Scope) (item: Described.Shape) (json: Json)
     (value: Described.Data) (bare: Json.writtenBare scope item)
     (read: Json.toData scope (scope.resolve item) json = Ok value):
-    Json.toData scope (SOption item) json = Ok (DCase 1 [value]) :=
+    Json.toData scope (SOption item) (Json.asSome item json) = Ok (DCase 1 [value]) :=
   match item, json with
+    | SByHand inner, _ => Json.toDataSomeByHand scope inner json value bare read
     | SRef name, _ => Json.toDataSomeRef scope name (scope.resolve (SRef name)) json value byComputing bare read
     | _, _ => cases
 
@@ -443,7 +512,43 @@ theorem Json.toFoundNull ∀ (scope: Described.Scope) (all: List Described.Field
       = (Json.toFound scope all more).map (found => [(name, DCase 0 []), ..found]) :=
   match item with
     | SOption _ | SNotNull _ | SAny => rewrite finds
+    | SByHand inner =>
+      match nullable: Json.nullable (SByHand inner) with
+        | True | False => rewrite finds, nullable
     | other => rewrite finds
+
+--| Reading the entry of an optional field that a codec by hand writes, over
+--| a shape that could itself be `null` or not.
+theorem Json.toFoundByHand ∀ (scope: Described.Scope) (all: List Described.Field) (name: Text) (under: Described.Shape)
+    (default: Option Described.Data) (inner: Described.Data) (more: List (Text, Json))
+    (finds: all.find (other => other.name == name) = Some { name, shape = SOption (SByHand under), default })
+    (fits: Json.fits scope (SOption (SByHand under)) (DCase 1 [inner]))
+    (read: Json.toData scope under (Json.ofData scope under inner) = Ok inner):
+    Json.toFound scope all
+      (if Json.boxed { name, shape = SOption (SByHand under), default } then
+         [(name, JList [Json.ofData scope (SByHand under) inner]), ..more]
+       else [(name, Json.asSome (SByHand under) (Json.ofData scope under inner)), ..more])
+      = (Json.toFound scope all more).map (found => [(name, DCase 1 [inner]), ..found]) :=
+  let kinds: Json.nullable (SByHand under) = True ∨ Json.nullable (SByHand under) = False :=
+    match Json.nullable (SByHand under) with
+      | True => Inl byComputing
+      | False => Inr byComputing
+  match kinds with
+    | Inl nullable =>
+      let others: Json.ownJson (SByHand under) = False := match own: Json.ownJson (SByHand under) with
+        | True =>
+          let never := Json.ownNotNullable (SByHand under) own
+          cases
+        | False => byComputing
+      match default with
+        | None => rewrite finds, others, nullable, read
+        | Some _ => rewrite nullable, finds, nullable, read
+    | Inr plain =>
+      let bare: Json.writtenBare scope (SByHand under) := (rewrite plain at fits then fits).left
+      let some := Json.toDataSomeByHand scope under (Json.ofData scope under inner) inner bare read
+      match default with
+        | None => rewrite finds, plain, some
+        | Some _ => rewrite plain, finds, plain, some
 
 --| Reading the entry of an optional field whose value could itself be
 --| `null`: an option, or free-form JSON.
@@ -451,6 +556,7 @@ theorem Json.toFoundNullable ∀ (scope: Described.Scope) (all: List Described.F
     (default: Option Described.Data) (inner: Described.Data) (more: List (Text, Json))
     (finds: all.find (other => other.name == name) = Some { name, shape = SOption item, default })
     (nullable: Json.nullable item)
+    (plain: Json.isByHand item = False)
     (read: Json.toData scope (SOption item) (Json.ofData scope (SOption item) (DCase 1 [inner]))
       = Ok (DCase 1 [inner])):
     Json.toFound scope all
@@ -486,6 +592,11 @@ theorem Json.toFoundBare ∀ (scope: Described.Scope) (all: List Described.Field
   match item, json, default with
     | SRef ref, _, _ =>
       Json.toFoundRef scope all name ref (scope.resolve (SRef ref)) default json inner more finds byComputing bare read
+    | SByHand under, _, None | Some _ =>
+      let plain := Json.bareNotNullable scope (SByHand under) bare
+      match json with
+        | JNull => cases
+        | _ => rewrite plain at read then rewrite finds, plain, read
     | SText, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SFormatted _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SWords _ _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
@@ -532,12 +643,22 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     | SList item, DList items => rewrite Json.toItemsOfItems scope (scope.resolve item) 0 items fits
     | SMap _ item, DList entries => rewrite Json.toEntriesOfEntries scope (scope.resolve item) entries fits
     | SNotNull item, data => Json.toDataOfData scope item data fits
+    | SByHand item, data => Json.toDataOfData scope item data fits
     | SOption item, DCase 0 [] => byComputing
     | SOption item, DCase 1 [value] =>
       match item with
         | SOption inner => rewrite Json.toDataOfData scope (SOption inner) value fits
         | SNotNull inner => rewrite Json.toDataOfData scope (SNotNull inner) value fits
         | SAny => rewrite DecEq.sound fits
+        | SByHand inner =>
+          match nullable: Json.nullable (SByHand inner) with
+            | True => rewrite nullable, Json.toDataOfData scope (SByHand inner) value fits
+            | False =>
+              Json.toDataSomeByHand scope inner
+                (Json.ofData scope inner value)
+                value
+                fits.left
+                (Json.toDataOfData scope inner value fits.right)
         | other =>
           Json.toDataSome scope item
             (Json.ofData scope (scope.resolve item) value)
@@ -606,6 +727,15 @@ theorem Json.fitsSomeBare ∀ (scope: Described.Scope) (item: Described.Shape) (
     Json.writtenBare scope item :=
   (rewrite plain at fits then fits).left
 
+--| The value of an option that a codec by hand writes fits the shape under
+--| it.
+theorem Json.fitsSomeByHand ∀ (scope: Described.Scope) (under: Described.Shape)
+    (inner: Described.Data) (fits: Json.fits scope (SOption (SByHand under)) (DCase 1 [inner])):
+    Json.fits scope under inner :=
+  match nullable: Json.nullable (SByHand under) with
+    | True => fits
+    | False => fits.right
+
 --| Reading the entries written for some of a record's fields finds each
 --| value under its field's name: by induction on the fields, each entry read
 --| by the lemma for its field's kind.
@@ -628,7 +758,14 @@ theorem Json.toFoundOfFields ∀ (scope: Described.Scope) (all rest: List Descri
             | DCase 1 [inner], _ =>
               match item, default with
                 | SOption _ | SNotNull _ | SAny, _ =>
-                  rewrite Json.toFoundNullable scope all name item default inner entries finds byComputing read, later
+                  rewrite Json.toFoundNullable scope all name item default inner entries finds byComputing byComputing
+                          read,
+                      later
+                | SByHand under, _ =>
+                  let whole := Json.fitsSomeByHand scope under inner fits.left
+                  rewrite Json.toFoundByHand scope all name under default inner entries finds fits.left
+                        (Json.toDataOfData scope under inner whole),
+                      later
                 | _, None | Some _ =>
                   rewrite Json.toFoundBare scope all name item default
                         (Json.ofData scope (scope.resolve item) inner)
@@ -703,7 +840,7 @@ theorem Json.inOrderOfFound ∀ (scope: Described.Scope) (before: List (Text, De
 theorem Json.notNatAndBool ∀ (scope: Described.Scope) (shape: Described.Shape)
     (nat: Json.fits scope shape (DNat 0)) (bool: Json.fits scope shape (DBool True)):
     False :=
-  match shape with | SNotNull item => Json.notNatAndBool scope item nat bool
+  match shape with | SNotNull item | SByHand item => Json.notNatAndBool scope item nat bool
 
 --| Data that fits a shape is not that of a field left out
 --| ([`Described.leftOut`]), which no shape has.
@@ -716,7 +853,7 @@ theorem Json.fitsNotLeftOut ∀ (scope: Described.Scope) (shape: Described.Shape
       match data with
         | DList [DNat 0, DBool True, given] =>
           match shape with
-            | SNotNull item =>
+            | SNotNull item | SByHand item =>
               let never := Json.fitsNotLeftOut scope item (DList [DNat 0, DBool True, given]) fits
               cases
             | SList item =>

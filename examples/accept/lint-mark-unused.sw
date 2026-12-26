@@ -27,6 +27,13 @@ type Part =
   | Leaf (@[json.digits] weight: Nat)
   | Inner (@[json.text] whole: Option Whole)
 
+-- Fires before a `new` type, whose value's numbers are a tin's.
+@[json, json.digits]
+type Tins = new List Tin
+
+@[json]
+type Tin = { @[json.text] grams: Nat, inside: Option Tins }
+
 -- Not: each number here is written as its field says, a type's parameter
 -- given a number included.
 @[json]

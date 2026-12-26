@@ -47,6 +47,14 @@ fn base(cx: &Ctx, d: DataId, args: &[Value]) -> Result<Value> {
     Ok(eval(&g, args, field)?)
 }
 
+/// The type of the value of `ty`, if `ty` is a `new` type.
+pub(crate) fn base_of(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
+    let Some((d, args)) = new_type_of(cx, ty)? else {
+        return Ok(None);
+    };
+    Ok(Some(base(cx, d, &args)?))
+}
+
 impl Elaborator {
     /// Whether `new` type `d` was declared `with literals`.
     pub(crate) fn takes_literals(&self, d: DataId) -> bool {

@@ -1,0 +1,58 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `PlainId` is marked `@[json]`, and holds a `Nat`, which has no `Json.Codec`
+    ╭─[ reject/json-mark-new-type.sw:16:20 ]
+    │
+ 16 │ type PlainId = new Nat
+    │                    ─┬─  
+    │                     ╰─── `Nat` doesn't convert
+    │ 
+    │ Note: `Nat` can be any size, and most JSON readers keep a number as a float, which is exact only up to 2^53: use `SafeNat`, which stays inside that, or say how the number is written, with `@[json.text]` or `@[json.digits]` before the type, beside the mark: `@[json, json.text] type PlainId`
+────╯
+[E-MARK-FIELD] Error: `json.either` can't be used on `Name`: its type is `Text`, which has no whole number to read
+    ╭─[ reject/json-mark-new-type.sw:18:9 ]
+    │
+ 18 │ @[json, json.either]
+    │         ─────┬─────  
+    │              ╰─────── says how a number is read
+ 19 │ type Name = new Text
+    │                 ──┬─  
+    │                   ╰─── no number it applies to
+    │ 
+    │ Note: `json.either` applies to a field whose type is `SafeNat`, `SafeInt`, `Nat` or `Int`, or holds one as a value (`List SafeNat`, `Option Int`); the keys of a map are always written as text
+────╯
+[E-MARK-FIELD] Error: `json.either` can't be used on `id`: its type is `OrderId`, which has no whole number to read
+    ╭─[ reject/json-mark-new-type.sw:23:5 ]
+    │
+ 23 │   @[json.either] id: OrderId,
+    │     ─────┬─────      ───┬───  
+    │          ╰──────────────────── says how a number is read
+    │                         │     
+    │                         ╰───── no number it applies to
+    │ 
+    │ Note: `OrderId` is a `new` type, which has one form wherever it is held, so it says itself how its value is written and read: `@[json, json.either] type OrderId = new SafeNat`
+────╯
+[E-MARK-FIELD] Error: `json.text` can't be used on `ticket`: its type is `Option TicketId`, which has no `Nat` or `Int` to write
+    ╭─[ reject/json-mark-new-type.sw:25:5 ]
+    │
+ 25 │   @[json.text, json.either] ticket: Option TicketId,
+    │     ────┬────                       ───────┬───────  
+    │         ╰──────────────────────────────────────────── says how a number is written
+    │                                            │         
+    │                                            ╰───────── no number it applies to
+    │ 
+    │ Note: `TicketId` is a `new` type, which has one form wherever it is held, so it says itself how its value is written and read: `@[json, json.text, json.either] type TicketId = new Nat`
+────╯
+[E-MARK-FIELD] Error: `json.as` can't be used on `created`: `Json.seconds` is for `Instant`, and the field's type is `Created`
+    ╭─[ reject/json-mark-new-type.sw:26:13 ]
+    │
+ 26 │   @[json.as Json.seconds] created: Created
+    │             ──────┬─────           ───┬───  
+    │                   ╰───────────────────────── writes `Instant`
+    │                                       │     
+    │                                       ╰───── no `Instant` here
+    │ 
+    │ Note: `Created` is a `new` type, which has one form wherever it is held, so it says itself how its value is written and read: `@[json, json.as Json.seconds] type Created = new Instant`
+────╯

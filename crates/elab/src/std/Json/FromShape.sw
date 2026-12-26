@@ -1,6 +1,20 @@
 import Described.Data (DNat, DInt, DText, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted, BoundedOrQuoted, DigitsOrQuoted, QuotedOrDigits)
-import Described.Shape (SNat, SInt, SCount, SOpenWords, SList, SOption, SNotNull, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (
+  SNat,
+  SInt,
+  SCount,
+  SOpenWords,
+  SList,
+  SOption,
+  SNotNull,
+  SByHand,
+  SMap,
+  SRecord,
+  SUnion,
+  SRef,
+  SAny
+)
 
 -- The text round trip's two conditions (`Json.parseToText`), read off a
 -- type's shape: `Json.shapeKeysApart` says no value of the shape is written
@@ -27,6 +41,7 @@ def Json.shapeKeysApart: (shape: Described.Shape) → Bool
   | SList item => Json.shapeKeysApart item
   | SOption item => Json.shapeKeysApart item
   | SNotNull item => Json.shapeKeysApart item
+  | SByHand item => Json.shapeKeysApart item
   | SMap _ item => Json.shapeKeysApart item
   | SRecord _ fields => Json.namesApart fields && Json.fieldShapesKeysApart fields
   | SUnion _ tag alts => Json.altsKeysApart tag alts
@@ -73,6 +88,7 @@ def Json.nestsWithin (depth: Nat): (shape: Described.Shape) → Bool
         | Succ depth => Json.nestsWithin depth item
     else Json.nestsWithin depth item
   | SNotNull item => Json.nestsWithin depth item
+  | SByHand item => Json.nestsWithin depth item
   | SRecord _ fields =>
     match depth with
       | Zero => False
@@ -114,6 +130,7 @@ def Json.mapKeysApart (scope: Described.Scope): (shape: Described.Shape) → (da
   | SList item, DList items => Json.itemsMapKeysApart scope (scope.resolve item) items
   | SOption item, DCase 1 [value] => Json.mapKeysApart scope (scope.resolve item) value
   | SNotNull item, data => Json.mapKeysApart scope item data
+  | SByHand item, data => Json.mapKeysApart scope item data
   | SMap _ item, DList entries =>
     (Json.entryKeys entries).isDistinct && Json.entriesMapKeysApart scope (scope.resolve item) entries
   | SRecord name fields, DCase 0 values => Json.fieldsMapKeysApart (scope.inside (SRecord name fields)) fields values
@@ -155,6 +172,23 @@ theorem Json.resolveNesting ∀ (scope: Described.Scope) (depth: Nat)
     | SRef _ => cases
     | other => byComputing
 
+--| A shape with a bound on its nesting isn't JSON that a codec by hand
+--| reads, which may be of any depth.
+theorem Json.nestingNotOwn ∀ (depth: Nat) (shape: Described.Shape) (nests: Json.nestsWithin depth shape):
+    Json.ownJson shape = False :=
+  match shape with
+    | SByHand SAny => cases
+    | SByHand item => Json.nestingNotOwn depth item nests
+    | _ => byComputing
+
+--| Nor is one whose objects have different keys.
+theorem Json.keysApartNotOwn ∀ (shape: Described.Shape) (passes: Json.shapeKeysApart shape):
+    Json.ownJson shape = False :=
+  match shape with
+    | SByHand SAny => cases
+    | SByHand item => Json.keysApartNotOwn item passes
+    | _ => byComputing
+
 --| The JSON of data of a shape that nests within `most` is at most `most`
 --| deep, whatever the data: by induction on the data, with its items,
 --| entries and fields.
@@ -174,8 +208,11 @@ theorem Json.depthOfData ∀ (scope: Described.Scope) (shape: Described.Shape) (
         | True =>
           match most with
             | Succ most => arithmetic [Json.depthOfData scope item value most nests]
-        | False => rewrite Json.resolveNesting scope most item nests then Json.depthOfData scope item value most nests
+        | False =>
+          rewrite Json.nestingNotOwn most item nests, Json.resolveNesting scope most item nests then
+            Json.depthOfData scope item value most nests
     | SNotNull item, data => Json.depthOfData scope item data most nests
+    | SByHand item, data => Json.depthOfData scope item data most nests
     | SMap _ item, DList entries =>
       match most with
         | Succ most =>
@@ -251,13 +288,22 @@ theorem Json.depthOfDataFields ∀ (scope: Described.Scope) (fields: List Descri
                 | Succ most =>
                   let inside := Json.depthOfData scope item inner most nests.left
                   match default with
-                    | None => rewrite Json.resolveNesting scope most item nests.left then arithmetic
+                    | None =>
+                      rewrite Json.nestingNotOwn most item nests.left,
+                          Json.resolveNesting scope most item nests.left then
+                        arithmetic
                     | Some _ => rewrite nullable then arithmetic
             | False =>
               let inside := Json.depthOfData scope item inner most nests.left
               match default with
-                | None => rewrite Json.resolveNesting scope most item nests.left then arithmetic
-                | Some _ => rewrite nullable, Json.resolveNesting scope most item nests.left then arithmetic
+                | None =>
+                  rewrite Json.nestingNotOwn most item nests.left, Json.resolveNesting scope most item nests.left then
+                    arithmetic
+                | Some _ =>
+                  rewrite nullable,
+                      Json.nestingNotOwn most item nests.left,
+                      Json.resolveNesting scope most item nests.left then
+                    arithmetic
         | _, _ => arithmetic
     | _, _ => byComputing
 
@@ -288,7 +334,7 @@ theorem Json.insideKeysApart ∀ (scope: Described.Scope) (shape: Described.Shap
 --| An option's value that could itself be `null` is no reference.
 theorem Json.resolveNullable ∀ (scope: Described.Scope) (shape: Described.Shape) (nullable: Json.nullable shape):
     scope.resolve shape = shape :=
-  match shape with | SOption _ | SNotNull _ | SAny => byComputing
+  match shape with | SOption _ | SNotNull _ | SAny | SByHand _ => byComputing
 
 --| No entry is written under a name that none of the fields has.
 theorem Json.unnamedNotWritten ∀ (scope: Described.Scope) (key: Text) (fields: List Described.Field)
@@ -381,13 +427,15 @@ theorem Json.keysApartOfData ∀ (scope: Described.Scope) (shape: Described.Shap
           rewrite Json.resolveNullable scope item nullable at maps then
             rewrite Json.keysApartOfData scope item value known passes maps
         | False =>
-          Json.keysApartOfData scope
-            (scope.resolve item)
-            value
-            known
-            (Json.resolveKeysApart scope item known passes)
-            maps
+          rewrite Json.keysApartNotOwn item passes then
+            Json.keysApartOfData scope
+              (scope.resolve item)
+              value
+              known
+              (Json.resolveKeysApart scope item known passes)
+              maps
     | SNotNull item, data => Json.keysApartOfData scope item data known passes maps
+    | SByHand item, data => Json.keysApartOfData scope item data known passes maps
     | SMap _ item, DList entries =>
       rewrite Json.entriesWrittenKeys scope (scope.resolve item) entries, maps.left then
         Json.keysApartOfDataEntries scope
@@ -477,7 +525,7 @@ theorem Json.keysApartOfDataFields ∀ (scope: Described.Scope) (fields: List De
               (Json.resolveKeysApart scope item known passes.left)
               maps.left
           match boxed: Json.boxed { name, shape = SOption item, default } with
-            | False => (whole, later)
+            | False => (rewrite Json.keysApartNotOwn item passes.left then whole, later)
             | True =>
               match default with
                 | Some _ => rewrite Json.resolveNullable scope item boxed at whole then (rewrite whole, later)
