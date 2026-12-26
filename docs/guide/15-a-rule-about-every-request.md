@@ -20,7 +20,7 @@ In short, this is what to write, in this order:
 1. **The rule**, a `Prop` about the model. The proof will know what the rule says of the shop and no more, so put in what else it needs: most often, that no two rows have the same number ([What you may take for granted](#what-you-may-take-for-granted)).
 2. **A theorem for each write**: if the rule held, and the write was saved, the rule holds.
 3. **A theorem for each handler that writes**: `Sql.keeps`. It is the handler's own cases, with step 2 in them.
-4. **One for the service**, with a line for each route.
+4. **One for the service**, for any rule, with a line for each route; and then yours, from it and step 3.
 5. **One for any number of requests at once**, a line long.
 6. **One that an empty shop keeps the rule**, so that the others aren't about nothing.
 
@@ -143,20 +143,15 @@ If one handler of a service makes a token, the theorem for the service is about 
 theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source)
     (request: Request) (before: shop.Homed):
     Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
-  Http.Routes.everyRespond _ request
+  Http.Routes.everyHandler _ request
     (answer => Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => answer ())))
-    before
-    (allowed => before)
+    (error => before)
     (
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.onKeeps _ _ _ _ _ (new => signUpKeeps shop way source new before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before))
-        (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Route.fixedHandles before,
+      Route.handles (new => signUpKeeps shop way source new before),
+      Route.handles (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before)),
+      Route.handles (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before)),
+      Route.fixedHandles before,
       ()
     )
 ```
@@ -245,28 +240,46 @@ theorem shownOnlyReads ∀ (request: Request) (id: Nat): Sql.OnlyReads (() => si
 
 <!-- snippet: workshop.sw#every-request -->
 ```stitchwort
---| Whatever is asked of the service, every finished job still has its
---| charge, with other requests using the database too. Proof idea: the
---| law of whole services (`Http.Routes.everyRespond`) asks one proof for
---| each route; a route that only reads leaves the shop as it was, and the
---| two that write have the two theorems above.
-theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    Sql.keeps Shop.Charged shop way (Sql.outcome (() => respond request)) :=
-  Http.Routes.everyRespond _ request
-    (answer => Sql.keeps Shop.Charged shop way (Sql.outcome (() => answer ())))
-    before
-    (allowed => before)
+--| Whatever is asked of the service, it keeps any rule that its two writing
+--| handlers keep, with other requests using the database too. Proof idea: the
+--| law of whole services (`Http.Routes.everyHandler`) asks one proof for each
+--| route; a refusal, or a route that only reads, leaves the shop as it was.
+theorem everyRequest ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (request: Request) (before: rule shop)
+    (books: ∀ (booking: Booking) => Sql.keeps rule shop way (Sql.outcome (() => booked booking)))
+    (finishes: ∀ (id: Nat) (bill: Bill) => Sql.keeps rule shop way (Sql.outcome (() => finished id bill))):
+    Sql.keeps rule shop way (Sql.outcome (() => respond request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps rule shop way (Sql.outcome (() => answer ())))
+    (error => before)
     (
-      Http.Route.onKeeps _ _ _ _ _ (booking => bookedKeeps shop way booking before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _ ((id, bill) => finishedKeeps shop way id bill before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Route.handles books,
+      Route.handles ((id, bill) => finishes id bill),
+      Route.handles (owner => before),
+      Route.fixedHandles before,
+      Route.fixedHandles before,
       ()
     )
+
+--| Whatever is asked, every finished job still has its charge.
+theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => respond request)) :=
+  everyRequest shop way request before
+    (books := booking => bookedKeeps shop way booking before)
+    (finishes := id bill => finishedKeeps shop way id bill before)
 ```
 
-`Http.Routes.everyRespond` is [chapter 13](13-a-service-that-remembers.md)'s law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`, or `(listedReads day).keeps before` ([below](#handlers-of-other-shapes)). Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
+The first theorem is about no rule in particular. It says that the service keeps any `rule` that its two writing handlers keep: `books` and `finishes` say so of each, and are what its user has to prove. The second gives it the workshop's rule, and the two theorems about the handlers. For [a second rule](#a-second-rule) you need only the like of that one, and don't go over the routes again.
+
+`Http.Routes.everyHandler` is the law of whole services. It wants, in this order:
+
+1. **The routes and the request.** `_` finds the routes inside `respond`.
+2. **What is to be proved**, with the routes' answer left open: the theorem's own statement, and `answer ()` where it has `respond request`.
+3. **A proof for every refusal**, `(error => before)`. A refusal has done nothing to the shop. That is the library's 404 and 405, and every address, query or body that a route can't read.
+4. **One proof for each route**, in the list's order, then `()`. For a `Route.on` it is `Route.handles` with a proof about its handler, and for a `Route.fixed` it is `Route.fixedHandles`. A route that only reads has `before`, or `(listedReads day).keeps before` ([below](#handlers-of-other-shapes)).
+
+Add a route that marks a job done without charging, and `everyRequest` stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes. If you write `before` for the new route, the error is at that `before`, and shows the write that its handler makes. The new route is a third that writes, so it needs a third fact beside `books` and `finishes`, and then every rule has to have a proof for it.
+
+(The law under this one is `Http.Routes.everyRespond`, of [chapter 13](13-a-service-that-remembers.md). It asks for more: a proof for the 404, one for the 405, and for each route one about its refusals. Use it for a property that a refusal could break.)
 
 ## Many requests at once
 
@@ -296,6 +309,39 @@ theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => 
 Always prove this too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. A database that already has rows is not known to keep the rule: look, with a query such as chapter 14's `uncharged`.
 
 That is the whole proof for the workshop. The rest of the chapter is for a rule or a handler that needs more: read a section when you need it.
+
+## A second rule
+
+The workshop charges for every finished job. Does it charge for nothing else?
+
+<!-- snippet: workshop.sw#second-rule -->
+```stitchwort
+--| Every charge is for a job that is finished.
+def Shop.Fair (shop: Shop): Prop := ∀ (c ∈ shop.charges) => ∃ (j ∈ shop.jobs) => j.id = c.job ∧ j.done = True
+```
+
+Steps 2 and 3 are done again for the new rule, as each write and each handler that writes may break it. [workshop.sw](examples/workshop.sw) has them: `finishFair` and `bookFair`, `finishedFair` and `bookedFair`. `finishedFair` has to know that the job it charges for is there, which is [what a read found](#what-a-read-found). The service costs no more than this:
+
+<!-- snippet: workshop.sw#second-rule-kept -->
+```stitchwort
+--| Whatever is asked, every charge is still for a finished job.
+theorem everyRequestKeepsFair ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Fair):
+    Sql.keeps Shop.Fair shop way (Sql.outcome (() => respond request)) :=
+  everyRequest shop way request before
+    (books := booking => bookedFair shop way booking before)
+    (finishes := id bill => finishedFair shop way id bill before)
+```
+
+**With many writing routes**, put their facts in a record, with a field for each, and give `everyRequest` that one argument in place of `books`, `finishes` and the rest. Each rule is then proved by a record, whose fields say which handler each proof is for.
+
+**A rule about what was asked.** "Job 7 stays unfinished until somebody asks to finish it" depends on the request, and `finishes` says nothing of where its `id` came from. `Route.handlesRead` in place of `Route.handles` does: its proof is also given that the route's path read the value from this request. So for a service with a name for that path, `Paths.finish`, let the fact have it as a condition:
+
+```stitchwort
+(finishes: ∀ (id: Nat) (bill: Bill) => Paths.finish.read request request.path = Fits ((id, bill), [])
+  → Sql.keeps rule shop way (Sql.outcome (() => finished id bill)))
+```
+
+The line for the route becomes `Route.handlesRead ((id, bill) read => finishes id bill read)`, and a rule that doesn't care ignores what it is told: `(finishes := id bill _ => …)`. The theorem's own condition is then that the request isn't that one, `∀ (bill: Bill) => Paths.finish.read request request.path ≠ Fits ((7, bill), [])`.
 
 ## What you may take for granted
 
@@ -823,7 +869,9 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
 **Prove only this one.** It says all that `finishedKeeps` says, so in a program of your own leave that out. Where the theorem for the service wants the rule alone, `.keeps` gives it:
 
 ```stitchwort
-Http.Route.onKeeps _ _ _ _ _ ((id, bill) => (finishedAnswers shop way id bill before).keeps) (error refused => before)
+everyRequest shop way request before
+  (books := booking => bookedKeeps shop way booking before)
+  (finishes := id bill => (finishedAnswers shop way id bill before).keeps)
 ```
 
 `Sql.everyMixtureAnswers` is the law for all requests at once.

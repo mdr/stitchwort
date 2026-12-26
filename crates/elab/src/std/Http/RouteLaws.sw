@@ -17,9 +17,14 @@ import Http.Fit (Fits, Refused, NoFit)
 --| [`Http.Route.fixedKeeps`] for a `Route.fixed`,
 --| [`Http.Route.skips`] for a route whose method can't be the request's,
 --| and [`Http.Routes.underKeeps`] for routes spread in under a prefix.
---| [`Http.Route.ownKeeps`] goes round the proof of the one route a
+--| [`Http.Route.onKeepsRead`] is for a rule that depends on what the path
+--| read, and [`Http.Route.ownKeeps`] goes round the proof of the one route a
 --| theorem is about. The goal of each is about that route's handler
 --| alone, run as the service runs it.
+--|
+--| **A property that no refusal can break** needs less:
+--| [`Http.Routes.everyHandler`] asks for one proof about refusals, and then
+--| [`Http.Route.handles`] or [`Http.Route.fixedHandles`] for each route.
 --|
 --| **A service whose handlers perform abilities of its own** (a count in
 --| `State`) is a function from the request, and its fact is stated round
@@ -92,22 +97,23 @@ type Http.Route.Keeps (e: Effect.Effects) (route: Http.Route e)
       (refuses: ∀ (takes: route.takes request.method = True) (error: Http.ApiError) (refused: route.run request
     = Refused error) => holds (() => Throw.throw error))
 
---| [`Http.Route.onKeeps`] with the refusal as the path gave it: a route
---| made by [`Http.Route.on`] keeps a property that holds of its handler,
---| whatever the path's holes held, and of every refusal its path gives
---| for this request. For a property that needs more of a refusal than its
---| status.
+--| [`Http.Route.onKeepsRead`] with the refusal as the path gave it: a route
+--| made by [`Http.Route.on`] keeps a property that holds of its handler, for
+--| the value the path read from this request, and of every refusal its path
+--| gives for this request. For a property that needs more of a refusal than
+--| its status.
 theorem Http.Route.onKeepsRefused ∀ [e: Effect.Effects] (method: Http.Method) (path: Http.Path a)
     (handler: a → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request)
     (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop)
-    (answers: ∀ (value: a) => holds (() => handler value))
+    (answers: ∀ (value: a) (read: path.read request request.path = Fits (value, [])) => holds (() => handler value))
     (refuses: ∀ (error: Http.ApiError) (refused: path.read request request.path = Refused error) => holds (() =>
       Throw.throw error)):
     Http.Route.Keeps e (Http.Route.on method path handler) request holds :=
   Http.Route.Keeps.Kept
     (takes run fits =>
-      match path.read request request.path, fits with
-        | Fits (value, []), fits => rewrite <- Option.someInjective (Eq.cong Http.Fit.found fits) then answers value
+      match read: path.read request request.path, fits with
+        | Fits (value, []), fits =>
+          rewrite <- Option.someInjective (Eq.cong Http.Fit.found fits) then answers value read
         | Fits (_, [_, .._]), fits => cases
         | Refused _, fits => cases
         | NoFit, fits => cases)
@@ -118,6 +124,20 @@ theorem Http.Route.onKeepsRefused ∀ [e: Effect.Effects] (method: Http.Method) 
         | Fits (_, []), refused => cases
         | Fits (_, [_, .._]), refused => cases
         | NoFit, refused => cases)
+
+--| [`Http.Route.onKeeps`], and the handler's proof is told that the path
+--| read its value from this request. For a rule that depends on what was
+--| asked: that a request which isn't the one to settle invoice 7 leaves it
+--| unsettled, say, with that request described by the path itself,
+--| `Paths.settle.read request request.path ≠ Fits (7, [])`.
+theorem Http.Route.onKeepsRead ∀ [e: Effect.Effects] (method: Http.Method) (path: Http.Path a)
+    (handler: a → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request)
+    (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop)
+    (answers: ∀ (value: a) (read: path.read request request.path = Fits (value, [])) => holds (() => handler value))
+    (refuses: ∀ (error: Http.ApiError) (bad: error.status.code = 400) => holds (() => Throw.throw error)):
+    Http.Route.Keeps e (Http.Route.on method path handler) request holds :=
+  Http.Route.onKeepsRefused method path handler request holds answers (error refused =>
+    refuses error (rewrite path.refusesBadly request request.path error refused))
 
 --| A route made by [`Http.Route.on`] keeps a property that holds of its
 --| handler, whatever the path's holes held, and of every refusal with
@@ -132,8 +152,7 @@ theorem Http.Route.onKeeps ∀ [e: Effect.Effects] (method: Http.Method) (path: 
     (answers: ∀ (value: a) => holds (() => handler value))
     (refuses: ∀ (error: Http.ApiError) (bad: error.status.code = 400) => holds (() => Throw.throw error)):
     Http.Route.Keeps e (Http.Route.on method path handler) request holds :=
-  Http.Route.onKeepsRefused method path handler request holds answers (error refused =>
-    refuses error (rewrite path.refusesBadly request request.path error refused))
+  Http.Route.onKeepsRead method path handler request holds (value read => answers value) refuses
 
 --| A path that refuses nothing: one of fixed segments, segment holes and
 --| the request itself, with no query parameter and no body. A request it
@@ -213,7 +232,7 @@ theorem Http.Route.onQuietKeeps ∀ [e: Effect.Effects] (method: Http.Method) (p
     Http.Route.Keeps e (Http.Route.on method path handler) request holds :=
   match quiet with
     | Http.Path.Quiet.Silent never =>
-      Http.Route.onKeepsRefused method path handler request holds answers (error refused =>
+      Http.Route.onKeepsRefused method path handler request holds (value read => answers value) (error refused =>
         (never request request.path error refused).impossible)
 
 --| A route under a prefix ([`Http.Route.under`]) keeps a property the
@@ -349,6 +368,110 @@ theorem Http.Routes.everyRespond ∀ (routes: Http.Routes e) (request: Http.Requ
         | True => notFound
         | False => notAllowed _
 
+--| What [`Http.Routes.everyHandler`] asks of one route: that it keeps `holds`
+--| ([`Http.Route.Keeps`]) once `holds` is known of every refusal. Proved for
+--| a route as it was written by [`Http.Route.handles`],
+--| [`Http.Route.handlesRead`] and [`Http.Route.fixedHandles`]. Any other proof
+--| of `Keeps` becomes one with the constructor:
+--| `Http.Route.Handles.Given (_ => Http.Route.skips _ _ _ other)`.
+-- A type and not a definition, so that a proof's `holds` is found from the
+-- goal at once: unfolded, the first thing compared would be `holds` applied to
+-- a refusal, which says nothing of `holds` itself.
+type Http.Route.Handles (e: Effect.Effects) (route: Http.Route e)
+    (request: Http.Request) (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop): Prop =
+  | Given
+      (keeps: (∀ (error: Http.ApiError) => holds (() => Throw.throw error)) → Http.Route.Keeps e route request holds)
+
+--| A route made by [`Http.Route.on`]: `answers` is a proof about its handler,
+--| whatever the path's holes held. `Http.Route.handles (booking => …)`.
+theorem Http.Route.handles ∀ [e: Effect.Effects] [method: Http.Method] [path: Http.Path a]
+    [handler: a → {Throw Http.ApiError, Fail | e} Http.Response] [request: Http.Request]
+    [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (answers: ∀ (value: a) => holds (() => handler value)):
+    Http.Route.Handles e (Http.Route.on method path handler) request holds :=
+  Http.Route.Handles.Given (refused =>
+    Http.Route.onKeeps method path handler request holds answers (error bad => refused error))
+
+--| [`Http.Route.handles`], and the proof is told that the path read the value
+--| from this request, as in [`Http.Route.onKeepsRead`]:
+--| `Http.Route.handlesRead (id read => …)`.
+theorem Http.Route.handlesRead ∀ [e: Effect.Effects] [method: Http.Method] [path: Http.Path a]
+    [handler: a → {Throw Http.ApiError, Fail | e} Http.Response] [request: Http.Request]
+    [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (answers: ∀ (value: a) (read: path.read request request.path = Fits (value, [])) => holds (() => handler value)):
+    Http.Route.Handles e (Http.Route.on method path handler) request holds :=
+  Http.Route.Handles.Given (refused =>
+    Http.Route.onKeepsRead method path handler request holds answers (error bad => refused error))
+
+--| [`Http.Route.handles`] for a route made by [`Http.Route.fixed`], whose
+--| path has no holes.
+theorem Http.Route.fixedHandles ∀ [e: Effect.Effects] [method: Http.Method] [path: Http.FixedPath]
+    [handler: () → {Throw Http.ApiError, Fail | e} Http.Response] [request: Http.Request]
+    [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop] (answers: holds (() => handler ())):
+    Http.Route.Handles e (Http.Route.fixed method path handler) request holds :=
+  Http.Route.Handles.Given (refused => Http.Route.fixedKeeps method path handler request holds answers)
+
+--| [`Http.Routes.underKeeps`] for [`Http.Routes.everyHandler`]: the proof for
+--| routes spread in under a prefix.
+theorem Http.Routes.underHandles ∀ [e: Effect.Effects]
+    (routes: Http.Routes e)
+    (prefix: Text) (request: Http.Request) (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop)
+    (kept: ∀ (rest: List Text) => List.All
+      (route => Http.Route.Handles e route { request | path = rest } holds)
+      routes):
+    List.All (route => Http.Route.Handles e route request holds) (routes.under prefix) :=
+  match routes, kept with
+    | [], kept => ()
+    | [route, ..others], kept =>
+      Both
+        (Http.Route.Handles.Given (refused =>
+          Http.Route.underKeeps route prefix request holds (rest =>
+            match (kept rest).left with
+              | Http.Route.Handles.Given keeps => keeps refused)))
+        (Http.Routes.underHandles others prefix request holds (rest => (kept rest).right))
+
+--| Routes that keep a property once it is known of every refusal keep it,
+--| when it is.
+theorem Http.Routes.handlesKeep ∀ [e: Effect.Effects]
+    (routes: Http.Routes e)
+    (request: Http.Request) (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop)
+    (refused: ∀ (error: Http.ApiError) => holds (() => Throw.throw error))
+    (each: List.All (route => Http.Route.Handles e route request holds) routes):
+    List.All (route => Http.Route.Keeps e route request holds) routes :=
+  match routes, each with
+    | [], each => ()
+    | [route, ..others], each =>
+      Both
+        (match each.left with
+          | Http.Route.Handles.Given keeps => keeps refused)
+        (Http.Routes.handlesKeep others request holds refused each.right)
+
+--| [`Http.Routes.everyRespond`] for a property that no refusal can break, such
+--| as a rule about the database, which a refusal leaves as it was. One proof,
+--| `refused`, then does for the library's 404 and 405 and for every address,
+--| query or body that doesn't read, and each route's proof is about its
+--| handler and nothing else:
+--|
+--|     Http.Routes.everyHandler _ request
+--|       (answer => Sql.keeps rule shop way (Sql.outcome (() => answer ())))
+--|       (error => before)
+--|       (Http.Route.handles (booking => …), Http.Route.fixedHandles …, ())
+--|
+--| There is one proof for each route in the list's order, then `()`. State the
+--| theorem for any `rule`, with what it needs of each handler that writes as
+--| its hypotheses: a second rule about the service then costs those facts, and
+--| no second walk over the routes. Chapter 15 of the guide has one,
+--| `everyRequest`.
+theorem Http.Routes.everyHandler ∀ (routes: Http.Routes e) (request: Http.Request)
+    (holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop)
+    (refused: ∀ (error: Http.ApiError) => holds (() => Throw.throw error))
+    (each: List.All (route => Http.Route.Handles e route request holds) routes):
+    holds (() => Http.Routes.respondUnchecked routes request) :=
+  Http.Routes.everyRespond routes request holds
+    (refused _)
+    (allowed => refused _)
+    (Http.Routes.handlesKeep routes request holds refused each)
+
 --| A fact about every answer of a service, from its routes: whatever is
 --| asked, `holds` of the answer (`routes.answer request`,
 --| [`Http.Routes.answer`]) when it holds of the answer the library's 404
@@ -476,6 +599,35 @@ theorem Http.Tests.countingGetChangesNothing ∀ (request: Http.Request) (count:
     (rewrite looking)
     (allowed => rewrite looking)
     (Http.Route.fixedKeeps _ _ _ _ _ (rewrite looking), Http.Route.skips _ _ _ (rewrite looking), ())
+
+--| A service that keeps the number a path holds.
+def Http.Tests.keeping (request: Http.Request): {Throw Http.ApiError, Fail, State Nat} Http.Response :=
+  Http.Routes.respond
+    [
+      Http.Route.fixed Http.Method.Get (Http.Path.from "kept") (() => Http.ok "${(State.get (): Nat)}"),
+      Http.Route.on Http.Method.Post (Http.Path.from "kept" |> .hole (Http.Hole.nat "number")) (number =>
+        State.put number
+        Http.noContent)
+    ]
+    request
+
+--| The number kept becomes 7 only by a request whose path reads as 7: a
+--| fact that needs to know where the handler's number came from
+--| ([`Http.Route.handlesRead`]). A refusal keeps the number there was.
+theorem Http.Tests.keepsWhatWasAsked ∀ (request: Http.Request) (kept: Nat)
+    (before: kept ≠ 7)
+    (other: (Http.Path.from "kept" |> .hole (Http.Hole.nat "number")).read request request.path ≠ Fits (7, [])):
+    (State.run kept (() => Http.answer Http.Tests.keeping request)).fst ≠ 7 :=
+  Http.Routes.everyHandler _ request
+    (answer =>
+      let service: () → {Throw Http.ApiError, Fail, State Nat} Http.Response := () => answer ()
+      (State.run kept (() => Http.answer (_ => service ()) request)).fst ≠ 7)
+    (error => before)
+    (
+      Http.Route.fixedHandles before,
+      Http.Route.handlesRead (number read seven => other (rewrite <- seven then read)),
+      ()
+    )
 
 --| Routes over the operations their handlers use: `count ()` reads a
 --| number and `keep` replaces it, wherever it is kept.

@@ -249,20 +249,15 @@ theorem shownOnlyReads ∀ (request: Request) (id: Nat): Sql.OnlyReads (() => si
 theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source)
     (request: Request) (before: shop.Homed):
     Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
-  Http.Routes.everyRespond _ request
+  Http.Routes.everyHandler _ request
     (answer => Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => answer ())))
-    before
-    (allowed => before)
+    (error => before)
     (
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.onKeeps _ _ _ _ _ (new => signUpKeeps shop way source new before) (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before))
-        (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Route.fixedHandles before,
+      Route.handles (new => signUpKeeps shop way source new before),
+      Route.handles (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before)),
+      Route.handles (id => Sql.keepsWithEntropy ((shownOnlyReads request id).keeps before)),
+      Route.fixedHandles before,
       ()
     )
 -- end every-request
