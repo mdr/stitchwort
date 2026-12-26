@@ -1,5 +1,5 @@
 {
-  "next": 8631,
+  "next": 8634,
   "tickets": [
     {
       "id": 47,
@@ -87187,7 +87187,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.\n\n26 Dec 13:05: not ready yet. The lane's head 278df6802b refused konst 1 (if ask() == 0 then ((ask => ask()) (pick None w.inner)) else 2), accepted today under a lucky name; being mended so that such a call at the end of a branch of an argument that is run runs, under every name (orchestrator agreed: it is what docs/syntax.md says). Of the nine traced places, the three definitions of Mixture.turn hash as batch-73's, the rest are proofs, and SchemaTests:295 is pure and not yet compared. 32 hashes move: reasons wanted before merging.\n\nOvermind: candidate lane/SW-8527 011d1c31f7; its wide checks are running. 695 risk files: none refused that was accepted. 376 names move, terms compared for 375: 349 only by reference, 17 a lambda's written type (Bool for CompIn Empty Bool), 9 also a let used once. Orchestrator's call: take it with the moves. The let case (SW-8611) is in it, with tests. Hover still to be looked at.",
+      "body": "Found by Overmind while fixing SW-8527; reproduced by the orchestrator with batch 68's compiler:\n\n    ability Ask where\n      ask: () → {Ask} Nat\n\n    type Box = | MkBox (run: () → {Ask} Nat)\n\n    def t (b: Box): {Ask} Nat :=\n      let x := match b with | MkBox zork => zork()\n      x + 1\n\nRefused: 'this may perform Ask, which isn't allowed here', though t declares {Ask}. With the arm's variable named ask it is accepted, only because the walk that asks whether an expression may perform (may_perform_at, crates/elab/src/effects.rs) takes the name for the operation. Of 30 such programs, 25 are accepted with the shared name and refused with a fresh one: 15 arm names, 5 let, 5 lambdas.\n\nWanted (orchestrator's call): a bound name is judged by its own type, so such programs are accepted whatever the name, and what is loaded no longer matters (SW-8527). Nothing accepted now may be refused. A design note first.\n\nDesign note read and accepted by the orchestrator: docs/proposals/bound-names-perform.md on lane/SW-8527 (a2334a0eec). A name bound inside an expression is judged by its own type, and a call that can't be judged is a maybe (plain code first, then run). No kernel change, no syntax, nothing refused in 77 programs tried. Being built by the same lane for batch 71; conditions: maybe tries plain first everywhere, no worse messages, every yes that became a no read on std, examples, AoC and the roguelike, moved hashes listed.\n\nOvermind stopped the lane: its third commit (e9cef58465) ran computed calls passed as a value of any type, which refuses a theorem accepted today, and decided for all such calls of a function together. Orchestrator's call: drop it and keep the documented rule, that such a call is never run, whatever the name; on condition that the trace over std, tools/fmt, the roguelike, AoC and the examples finds no call that ran only by its name. The rest is Matt's, D4240.\n\nIt also accepts more: a call whose function is worked out on the spot, (if c then f else g) (), as an operand, a side of ==, an argument of known type or a scrutinee is an error on batch 70 (as docs/syntax.md says) and runs with SW-8531. Orchestrator's call, told to Matt on 26 Dec; the docs sentence, the examples and the messages change with it. Matt's D4240 is only about places that take any value.\n\n26 Dec 13:05: not ready yet. The lane's head 278df6802b refused konst 1 (if ask() == 0 then ((ask => ask()) (pick None w.inner)) else 2), accepted today under a lucky name; being mended so that such a call at the end of a branch of an argument that is run runs, under every name (orchestrator agreed: it is what docs/syntax.md says). Of the nine traced places, the three definitions of Mixture.turn hash as batch-73's, the rest are proofs, and SchemaTests:295 is pure and not yet compared. 32 hashes move: reasons wanted before merging.\n\nOvermind: candidate lane/SW-8527 011d1c31f7; its wide checks are running. 695 risk files: none refused that was accepted. 376 names move, terms compared for 375: 349 only by reference, 17 a lambda's written type (Bool for CompIn Empty Bool), 9 also a let used once. Orchestrator's call: take it with the moves. The let case (SW-8611) is in it, with tests. Hover still to be looked at.\n\nHover data and an open goal show Text → Bool on 011d1c31f7 (Overmind; the same on batch 73 for these programs, so they show nothing wrong but would not have caught the old message).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88255,7 +88255,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).\n\nFable's review (S/review-8590/review.md, to be kept in docs/reviews with the merge): the eight mends hold against about 130 probes. Two more false bounds, older than the branch, both reproduced by the orchestrator: a let made by set or push that a lifted match changes and that is used after it (constant bound, five copies of 30,000); a match on an Array by { toList } costs nothing. Back to the lane 26 Dec 14:33, with the class behind each.\n\nOvermind on 72d89b7f55: the four theorems it had confirmed on batch 73 are refused; its fuzzer (a9410f3bd3) runs with nothing excused; std, tools/fmt, roguelike and AoC against 6317dc96d0 follow by themselves.\n\nOvermind on fault A (72d89b7f55, 30,000 items): undercharged only when the let and the arm use two different natives (set then push: 8 against one copy; set then set: 60,009, right). More shapes from its fuzzer's lane passed on to the lane 26 Dec 14:4x. Fault B can't be seen by the fuzzer, since the machine counts no copy: it needs its own test.",
+      "body": "From Overmind's lane for SW-8542, by reading only; its probe at 13 depths showed no wrong value. A nesting failure inside gives an opaque summary while the group is still marked done, and the first round starts from an optimistic one. Decide whether opaque is always the dear side; whether an optimistic summary can survive a budget that ran out; make a run that is cut short leave nothing behind; a test that fails without it if one can be found.\n\nCONFIRMED on batch 72 (26 Dec, by the lane and again by the orchestrator): with a chain of 20,000 one-line functions read from the check cache, a second file's use.time leaves out a copy, and 'use.time (Array.replicate 30000 0) ≤ 25000' is accepted with exit 0, though what runs costs over 50,000. With nothing cached the same file is refused with E-RESOURCE. Two causes: a run cut short is marked done, and an opaque summary charges the caller nothing. Being mended on lane/SW-8590.\n\nA SECOND CAUSE, CONFIRMED on batch 72, with no deep chain and nothing cached: nine functions that call each other in a ring, handing on a record that holds the array. fresh.time 30000 0 is 30,010 with nine and 60,011 with seven, though the machine makes the same one copy; 'fresh.time 30000 0 ≤ 50000 := byComputing' is accepted. unread_param stops after 8 hand-overs and answers 'read', the dear side in one place and the cheap one in dropped. The lane mends both, with 'don't know' as an answer of its own; afterwards a Fable review of every limit and default in consume.rs and time.rs.\n\nA THIRD CAUSE, CONFIRMED on batch 72: a named function given as a value. With setAt i a := a.set i 1 and call f x := f x, partly a := (call (setAt 0) a).size + a.size has partly.time (Array.replicate 30000 0) = 7, and '≤ 100 := byComputing' is accepted; the direct call gives 30,007. The mend: no verdict at a call means the copy is charged, decided in one place. Also asked for: a generated comparison of the machine's copies with f.time.\n\nThe mend works (26 Dec 12:25, the lane's report): hash --std identical, 75 array and time examples and tools/fmt the same. It would refuse one kind of true bound, of a definition that is only another function's name (alias := setFirst), used by nothing in the repo; the lane tries reading through the name first. A fourth way (an instance's method) and a fifth (E-NO-TIME today) are mended too.\n\nAnother way, found by Overmind's fuzzer and accepted by batch-73: a lambda applied where it is written, (a |> (m => setAt 0 m)).size + a.size has f.time 6 for 30,000 items. Sent to the lane with its variants, and an invariant: where W-ARRAY-COPY is given, f.time charges the copy or isn't made.\n\nA sixth way, of another kind (Overmind's fuzzer, a theorem accepted by batch-73): (([a].toArray.getOr 0 (Array.replicate 2 0)).set 0 1).size + a.size has f.time 12 for 30,000 items: an item taken out of an unshared array is judged unshared though a itself is held. The verdict is there and wrong, so 'no verdict, charge the copy' doesn't catch it. The lane goes through every hand-written 'fresh' of natives and builders.\n\n26 Dec 13:1x: items of containers mended: ten probes charged 0 copies where the machine makes 1, now 1 (the lane's report). Orchestrator's call: a few shapes may be charged more than the machine does (an array parameter put into a new array and read out once; some applied lambdas; a fold with a named step whose array is used afterwards), written down with both counts; a ticket makes them exact. hash --std identical; nothing we have lost a bound so far; tools/fmt, trip-journal, cost-pilot and the guide still being checked.\n\nA seventh way (Overmind's fuzzer, a theorem accepted by batch-73): (l.foldRight a (x y => y.set x 1)).size + a.size has f.time 10 for 30,000 items. Under a lambda of several parameters a later one's type seems to be read one variable off: an unrelated Nat in scope changes the answer. The lane checks every read under a binder; the same count whatever stands beside it becomes a test and a fuzz property.\n\n26 Dec 13:3x: the seventh way's cause is one read in consume.rs (visit_app): what the callee owns was judged once for each lambda parameter after the earlier ones were bound, so from the second on the wrong variable was read. Mended by judging the whole list in the outer scope, one helper for lambdas, arms, ifs and lets; every shape in copy_model.sw is charged the same with a Nat before, after and between. Last checks running. two2 is exact after all; batch 72 charged it too little.\n\nMend committed: lane/SW-8590 72d89b7f55 on batch-74, FORMAT 62. Eight ways in all, every reproducer refused or without a time; hash --std identical; no bound lost in tools/fmt, the projects, the guide's proofs or the AoC namespaces tried. Known to be dearer than the machine: listed with both counts in copy_model.sw (SW-8612). Now: Fable review, and Overmind's fuzzer, AoC and roguelike on 72d89b7f55. Not merged. Model result: Opus, worked, 2 h 10 min for eight faults (est. 60 to 120 for one).\n\nFable's review (S/review-8590/review.md, to be kept in docs/reviews with the merge): the eight mends hold against about 130 probes. Two more false bounds, older than the branch, both reproduced by the orchestrator: a let made by set or push that a lifted match changes and that is used after it (constant bound, five copies of 30,000); a match on an Array by { toList } costs nothing. Back to the lane 26 Dec 14:33, with the class behind each.\n\nOvermind on 72d89b7f55: the four theorems it had confirmed on batch 73 are refused; its fuzzer (a9410f3bd3) runs with nothing excused; std, tools/fmt, roguelike and AoC against 6317dc96d0 follow by themselves.\n\nOvermind on fault A (72d89b7f55, 30,000 items): undercharged only when the let and the arm use two different natives (set then push: 8 against one copy; set then set: 60,009, right). More shapes from its fuzzer's lane passed on to the lane 26 Dec 14:4x. Fault B can't be seen by the fuzzer, since the machine counts no copy: it needs its own test.\n\nOvermind's fuzzer on 72d89b7f55, nothing excused: two seeds passed, 3,500 programs and 350 with changes that mean nothing; before the review's shape (a) was in the generator. Two larger seeds to go.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88311,7 +88311,7 @@
     {
       "id": 8594,
       "title": "When a match made again as nested ones shows that a missing case is real, the message still says it may be impossible: the first error is the one kept",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88319,7 +88319,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8587 (matching/one_by_one.rs).",
+      "body": "From SW-8587 (matching/one_by_one.rs).\n\nDone (d1f92d4a62).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88327,7 +88327,7 @@
     {
       "id": 8595,
       "title": "arithmetic lists the same case fact several times when a comparison is in several sides of the goal (d ≤ c (case) twelve times)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88335,7 +88335,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8588; examples/reject/arithmetic-goal-sides-splits.sw.",
+      "body": "From SW-8588; examples/reject/arithmetic-goal-sides-splits.sw.\n\nDone (8bdfcc67fa).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88407,7 +88407,7 @@
     {
       "id": 8600,
       "title": "A proof that repeats a handler's test breaks when the test is written another way (x == \"\" to x.isEmpty), and the message points at the proof's before, not at the test",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88415,7 +88415,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 5, with the whole message. Wanted: the handler tests X here, and the proof says Y.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 5, with the whole message. Wanted: the handler tests X here, and the proof says Y.\n\nDone on lane/SW-8600 (86c784d230), in batch-74: \"the goal has `reason.trim.isEmpty` here, not `reason.trim == \"\"`\", at the argument. Wording only. Model result: Opus, worked, 55 min for five tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88471,7 +88471,7 @@
     {
       "id": 8604,
       "title": "check --only of a theorem in a file with a parse error elsewhere repeats that error for each and doesn't say whether the one asked for was checked",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88479,7 +88479,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 9.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 9.\n\nDone (8bf6adf8b4): a failed check --only ends with a line for each theorem named.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88487,7 +88487,7 @@
     {
       "id": 8605,
       "title": "Small documentation faults from the ninth trial: paths into crates/ that a reader with only the guide doesn't have; doc on a type made with a constructor shows no fields (Http.Route.Keeps.Kept)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88495,7 +88495,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, 'Wrong or misleading documentation'.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, 'Wrong or misleading documentation'.\n\nDone (544e31c591).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88896,6 +88896,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8631,
+      "title": "Warnings of a first match attempt (W-MATCH-NOT-FOUND) can survive beside the second's error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8632,
+      "title": "No 'try: add' for a missing case in a match written on one line, where fmt itself puts a one-arm match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8600's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8633,
+      "title": "stitchwort hash NAMESPACE prints the hashes and then says there is no such declaration",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8600's lane: 'no declaration Probe.A' after the namespace's own hashes.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
