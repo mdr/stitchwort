@@ -21,7 +21,7 @@
 -- were refused. The run fails when a kind never got there, since it then
 -- compared nothing (SW-8540): from 24 to 26 December 2026 every generated add
 -- was refused before it was sent, and no difference was found among them.
--- agreement.txt is what it printed against PostgreSQL 18.7 at the defaults.
+-- agreement.txt is what it printed against PostgreSQL 18.6 at the defaults.
 import Std (
   Bool,
   Char,
@@ -600,6 +600,12 @@ def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.
   | 15 => (Sql.byCodePoint (.owner)).atMost (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
   | _ => (Sql.is (pick (depot.parcels.map .tracking) "T1ada")).on (.tracking)
 
+--| The difference of two of a parcel's numbers, none past `bigint`.
+def parcelDifference (): {State Nat} Sql.Expr Parcel Int := match Random.drawBelow 3 with
+  | 0 => (Sql.the .grams).minus (Sql.the .id)
+  | 1 => (Sql.the .id).minus (Sql.the .grams)
+  | _ => (Sql.the .grams).minus (Sql.the .courier).orZero
+
 def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition Parcel
   | Zero => parcelLeaf depot
   | Succ depth =>
@@ -1090,6 +1096,108 @@ def heavyCases: List Case := [
     orError = Some "22003"
   }
 ]
+
+-- Sums and differences of two columns (SW-8606), at the edges of `bigint`, and
+-- of `integer` columns past the edge of theirs.
+
+@[sql]
+type Amount = {
+  id: Nat,
+  total: Nat,
+  paid: Nat,
+  change: Int,
+  less: Option Nat,
+  small: Nat
+}
+
+def Amounts.table: Sql.Table (List Amount) Amount := {
+  name = "amounts",
+  shape = Sql.Columns.shape,
+  whole = Sql.Columns.whole,
+  key = Sql.unique .id,
+  rows = rows => rows,
+  put = state new => new,
+  stored = state new => byComputing
+}
+
+def smallest: Int := -9223372036854775808
+
+def amounts: List Amount := [
+  { id = 1, total = largest, paid = 0, change = 0, less = None, small = 2147483647 },
+  { id = 2, total = 0, paid = largest, change = -1, less = Some largest, small = 2147483647 },
+  { id = 3, total = largest, paid = largest, change = smallest, less = Some 0, small = 0 },
+  { id = 4, total = 3, paid = 5, change = 7, less = Some 2, small = 1 },
+  { id = 5, total = 5, paid = 3, change = -7, less = None, small = 2147483647 },
+  { id = 6, total = 5, paid = 3, change = 0, less = Some 9, small = 5 }
+]
+
+def amountTables: List Text := ["drop table if exists amounts",
+  "create table amounts (id bigint primary key, total bigint not null, paid bigint not null, change bigint not null, less bigint, small integer not null)"]
+
+def amountCases: List Case :=
+  let all := Amounts.table.all
+  let left := (Sql.the .total).minus (Sql.the .paid)
+  let known := (Sql.the .less).minus (Sql.the .less)
+  let after := left.minus (Sql.the .less).orZero
+  let modest := all.where .id (Sql.atLeast 4)
+  let same: Sql.On Amount Amount := { left = Sql.field .paid, right = Sql.field .total }
+  let joined := modest.leftJoin modest same
+  let unmatched := (Sql.the .left.total).minus (Sql.ifAny .id).orZero
+  let grouped := modest.groupByAll (Sql.the .total, Sql.the .paid) (Sql.the .less).sumOrZero
+  let past := (one: Case) => ({ one | orError = Some "22003" }: Case)
+  [
+    ofRows "amounts: differences and doubled small ones, chosen" amounts
+      (all.select
+        (Sql.Choice.of ((id: Nat) (left: Int) (known: Option Int) (small: Int) => (id, left, known, small))
+          |> .with (Sql.the .id)
+          |> .with left
+          |> .with known
+          |> .with ((Sql.the .small).plus (Sql.the .small)))),
+    ofOrdered "amounts: by what is left" amounts (all.ordered left.ascending),
+    ofOrdered "amounts: by what is left, the most first" amounts
+      (all.ordered left.descending |> .thenBy (Sql.ascending .id) |> .limit 4),
+    ofOrdered "amounts: by a difference that may be null" amounts (all.ordered known.descending),
+    for bound in [0, 1, 2, -2, largest.toInt, -largest.toInt, smallest, largest.toInt + 1, smallest - 1], (word,
+      check) in [
+      ("at least", Sql.atLeast bound),
+      ("at most", Sql.atMost bound),
+      ("more than", Sql.moreThan bound),
+      ("less than", Sql.lessThan bound),
+      ("is", Sql.is bound),
+      ("isn't", (Sql.is bound).not)
+    ] => ofQuery "amounts: what is left, ${word} ${bound}" amounts (all.whereThat (left.passes check)),
+    ofQuery "amounts: a null difference passes no test" amounts (all.whereThat (known.passes (Sql.atLeast (Some 0)))),
+    ofQuery "amounts: nor its opposite" amounts (all.whereThat (known.passes (Sql.atLeast (Some 0)).not)),
+    ofQuery "amounts: nulls found" amounts (all.whereThat (known.passes Sql.isNull)),
+    ofOrdered "amounts: grouped by what is left" amounts
+      (all.groupBy left Sql.count |> .having .total (Sql.atLeast 1) |> .ordered Sql.byKey.ascending),
+    ofOne "amounts: what is left in all" amounts (all.total left.sum),
+    ofOne "amounts: the least left" amounts (all.total left.least),
+    ofOne "amounts: the differences that aren't null" amounts (all.total known.counted),
+    ofQuery "amounts: the most left of each" amounts (all.firstOfEach (Sql.the .small) [left.descending]),
+    ofOrdered "amounts: three terms, a null being nothing" amounts (modest.ordered after.ascending),
+    ofOrdered "amounts: of a left join's sides" amounts
+      (joined.ordered unmatched.ascending |> .thenBy (Sql.ofLeft .id).ascending),
+    ofOrdered "amounts: of a group's key and its total" amounts
+      (grouped.ordered (Sql.byKey.first.minus Sql.byTotal).ascending),
+    for one in amounts => ofAfter
+      "amounts: after ${one.id}, by a difference that may be null"
+      amounts
+      (all.ordered known.ascending |> .thenBy left.descending |> .thenBy (Sql.ascending .id))
+      one,
+    -- Past bigint's range: the database's error, and never another number.
+    past
+      (ofOrdered "amounts: a sum past bigint" amounts (all.ordered ((Sql.the .total).plus (Sql.the .paid)).ascending)),
+    past
+      (ofQuery "amounts: a difference below bigint" amounts
+        (all.whereThat (((Sql.the .change).minus (Sql.the .total)).passes (Sql.lessThan 0)))),
+    past
+      (ofQuery "amounts: a sum compared with a number past bigint" amounts
+        (all.whereThat (((Sql.the .total).plus (Sql.the .paid)).passes (Sql.atLeast (largest.toInt + 1))))),
+    past
+      (ofQuery "amounts: a sum past bigint, in rows left out" amounts
+        (modest.whereThat (((Sql.the .total).plus (Sql.the .paid)).passes (Sql.is 8))))
+  ]
 
 -- Numbers the database makes (`Sql.Made`, `Sql.Add`): notes whose `id` is
 -- an identity column, and tags, each keyed by a note's number. A note may
@@ -2456,7 +2564,8 @@ def lastParcel (depot: Depot): {State Nat} Parcel :=
   else pick depot.parcels made
 
 --| Pages of parcels, of what joins them, of groups of them and of the first of
---| each owner's.
+--| each owner's; and questions about the difference of two of a parcel's
+--| numbers.
 def parcelPageKinds (depot: Depot): List (Kind Case) :=
   let narrowed := (_: ()) => (if Random.drawChance 2 then parcels else parcels.whereThat (parcelCondition depot 1))
   let key := (_: ()) => (if Random.drawChance 2 then Sql.ascending .id else Sql.descending .id)
@@ -2498,6 +2607,26 @@ def parcelPageKinds (depot: Depot): List (Kind Case) :=
         match sorted.after (sorted.cursor last) with
           | None => ofAfter name depot sorted last
           | Some rest => ofOne name depot rest.any
+    },
+    {
+      kind = "sorted by a difference",
+      draw = name =>
+        let less := parcelDifference ()
+        let order := if Random.drawChance 2 then less.ascending else less.descending
+        ofOrdered name depot (finished ((narrowed ()).ordered order))
+    },
+    {
+      kind = "a bound on a difference",
+      draw = name =>
+        let bound := (pick weights 0).toInt - (pick someIds 0).toInt
+        let check := if Random.drawChance 2 then Sql.atLeast bound else (Sql.lessThan bound).not
+        ofQuery name depot ((narrowed ()).whereThat ((parcelDifference ()).passes check))
+    },
+    {
+      kind = "page by a difference",
+      draw = name =>
+        let sorted := (narrowed ()).ordered (parcelDifference ()).descending
+        ofAfter name depot (pageOf sorted parcelOrder (key ())) (pick depot.parcels (lastParcel depot))
     },
     { kind = "page of parcels", draw = name => ofAfter name depot (ordered ()) (lastParcel depot) }
   ]
@@ -2661,6 +2790,9 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .writeAll big fixedWrites
       |> .fill heavy
       |> .readAll heavyCases
+      |> .plainly amountTables
+      |> .writeSteps (amounts.flatMap (row => (Amounts.table.insert row).steps))
+      |> .readAll amountCases
       |> .fill words
       |> .readAll wordCases
       |> .plainly madeTables

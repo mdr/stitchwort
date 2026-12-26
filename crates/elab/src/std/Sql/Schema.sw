@@ -267,9 +267,12 @@ def Sql.Schema.leftOverFaults (schema: Sql.Schema) (table name: Text) (a: Type) 
 --| [`Sql.overPostgres`] asks the live database the same of its default when
 --| the program starts, and lets it run on beside the migration that drops the
 --| column. A column in the table's key, or with a reference, can't be left
---| over: the program's model would be wrong about it. Nor does this look into
---| SQL that the program has as text ([`Sql.Checked`]): don't name the column
---| there.
+--| over: the program's model would be wrong about it.
+--|
+--| SQL that the program has as text is checked against the schema it names.
+--| Name the one without the columns that are left over, `Sql.Checked
+--| (Schema.current.asUsedBy Tables.all) …` ([`Sql.Schema.asUsedBy`]), and a
+--| text with such a column in it is an error now, not when it is dropped.
 def Sql.Described.withLeftOver (table: Sql.Described) (name: Text) (a: Type) [auto stored: Sql.Stored a]:
     Sql.Described :=
   { table |
@@ -277,8 +280,14 @@ def Sql.Described.withLeftOver (table: Sql.Described) (name: Text) (a: Type) [au
     leftOver = [name, ..table.leftOver]
   }
 
---| The schema without the columns that the program's tables leave over: what
---| its live database is compared with.
+--| The schema without the columns that the program's tables leave over
+--| ([`Sql.Described.withLeftOver`]): what its live database is compared with.
+--| It is also the schema to check SQL texts against ([`Sql.Checked`]), so that
+--| none names a column that is to be dropped:
+--|
+--|     def Schema.used: Sql.Schema := Schema.current.asUsedBy Tables.all
+--|
+--| With nothing left over it has the same tables and columns.
 def Sql.Schema.asUsedBy (schema: Sql.Schema) (tables: List Sql.Described): Sql.Schema :=
   tables.foldLeft schema (schema table =>
     table.leftOver.foldLeft schema (schema name => schema.leaving table.name name))

@@ -590,7 +590,39 @@ theorem everyAnswerIsJson ∀ (request: Http.Request):
 
 `Http.Routes.everyAnswer` walks the list of routes as it is written. It takes the routes, the request, and the property as a function of the answer (a thunk, `answer ()`, because routes may perform abilities). Then come the proofs: that the property holds of the library's 404, of its 405 whatever methods it lists, and one proof for each route in order, with `()` to end them. `Http.Route.onKeeps` is the proof for a route made with `Route.on` (`Http.Route.fixedKeeps` for `Route.fixed`): its first function is given whatever the path's holes held and proves the property of the handler's answer, and its second proves it of the 400 for a query or a body that doesn't read. Inside the first, the goal is about `Http.ok (quote ask)` as the service runs it, and `match reify` says the two things `quote` can do: return, or refuse. Add a route and the theorem stops compiling until the new route has its proof.
 
-Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`. A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with, and [examples/notes.sw](examples/notes.sw) uses it to prove that nothing but a POST is ever answered 201, in a service with a query parameter, bodies and routes under a prefix. A service whose handlers keep state can have such a fact too, stated round the handlers that run it: [chapter 13](13-a-service-that-remembers.md) ends with one.
+Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`.
+
+A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with. [examples/notes.sw](examples/notes.sw) is a service with a query parameter, bodies and routes under a prefix, and this says that nothing but a POST is ever answered 201:
+
+<!-- snippet: notes.sw#only-post-creates -->
+```stitchwort
+--| Nothing but a POST is ever answered 201: whatever the address, the
+--| query and the body, and under `/admin` too. Each route has its proof, in
+--| the list's order. The creating route may use that the request is a
+--| POST (`own`); every other answer is some other status, so `made`, which
+--| says it was 201, can't hold; a query or a body that doesn't read is a
+--| 400 (`bad`); and `/notes/{id}` has nothing to refuse with.
+theorem onlyPostCreates ∀ (request: Http.Request)
+    (created: (routes.answer request).status.code = 201):
+    request.method.name = "POST" :=
+  Http.Routes.everyAnswer routes request
+    (answer => (answer ()).status.code = 201 → request.method.name = "POST")
+    (wrong => arithmetic)
+    (allowed wrong => arithmetic)
+    (
+      Http.Route.ownKeeps _ _ _ (own => Http.Route.onKeeps _ _ _ _ _ (note made => own) (error bad made => arithmetic)),
+      Http.Route.onKeeps _ _ _ _ _ (tag made => arithmetic) (error bad made => arithmetic),
+      Http.Route.onQuietKeeps _ _ _ _ _ (Http.FixedPath.holeQuiet _ _) (id made =>
+        match shelf.get id with | None => arithmetic),
+      Http.Route.onKeeps _ _ _ _ _ (pair made => arithmetic) (error bad made => arithmetic),
+      Http.Routes.underKeeps admin "admin" _ _ (rest => (Http.Route.fixedKeeps _ _ _ _ _ (made => arithmetic), ()))
+    )
+    created
+```
+
+One proof for each route again. The first route is the one that creates, so it needs to know that the request is a POST: `Http.Route.ownKeeps` gives that as `own`. For the others `made` says that the answer was a 201, which it can't be, and `arithmetic` sees it from the two numbers. The list under `/admin` has its own proofs, in `Http.Routes.underKeeps`.
+
+A service whose handlers keep state can have such a fact too, stated round the handlers that run it: [chapter 13](13-a-service-that-remembers.md) ends with one.
 
 ## Describing the service to other tools
 
