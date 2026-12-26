@@ -179,7 +179,7 @@
 //! more` rebuilt from the fields of an enclosing pattern is still that part.
 
 use crate::ev::Ev;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::budget::ResourceError;
 use crate::pretty;
@@ -1024,6 +1024,7 @@ impl Walker<'_> {
             "E-TERMINATION",
             format!("`{name}` is used here without all its arguments"),
         )
+        .with_kind(Kind::PartialRecursion)
         .with_label(self.span, label)
         .with_note(format!("write `{suggestion}` so the call can be checked"))
         .with_note(if self.members.len() > 1 {
@@ -1067,7 +1068,7 @@ fn no_descent(
             )
         }
     };
-    let mut diagnostic = Diagnostic::error("E-TERMINATION", message);
+    let mut diagnostic = Diagnostic::error("E-TERMINATION", message).with_kind(Kind::NoDescent);
     // Inlined members make no calls of their own.
     let single = inlined.iter().filter(|inlined| !**inlined).count() == 1;
     let mut labelled: Vec<sct::CallId> = Vec::new();
