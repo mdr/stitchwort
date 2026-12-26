@@ -207,6 +207,9 @@ pub(crate) struct Decl {
     /// `List.map`'s): those are elaborated as plain calls first, and the row
     /// is settled by unification (`check::pure_first`).
     pub(crate) bare_rows_pure: Cell<bool>,
+    /// Set while asking whether an expression performs anything besides
+    /// calls that can't be judged (`effects::unsure`).
+    pub(crate) unjudged_pure: Cell<bool>,
     /// The effects pre-pass's answers for the declaration
     /// (`crate::performs_memo`).
     pub(crate) performs_memo: RefCell<crate::performs_memo::Memo>,
@@ -680,6 +683,7 @@ impl Decl {
             in_place_trial,
             proof_depth,
             bare_rows_pure,
+            unjudged_pure,
             performs_memo,
             context_mentions,
             late_literals,
@@ -786,6 +790,7 @@ impl Decl {
             ("in_place_trial", in_place_trial.get() == 0),
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
+            ("unjudged_pure", !unjudged_pure.get()),
             ("performs_memo", performs_memo.borrow().is_empty()),
             ("context_mentions", context_mentions.borrow().is_empty()),
             ("late_literals", late_literals.get() == 0),

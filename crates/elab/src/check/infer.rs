@@ -761,7 +761,7 @@ pub(super) fn infer_typed_lambda(
         cx.bind(&name.text, dom.clone());
         // A body that may perform abilities is checked against a
         // computation whose row it works out.
-        let inferred = effects::may_perform(cx, body).and_then(|performs| {
+        let inferred = effects::to_run(cx, body).and_then(|performs| {
             if performs {
                 let result = cx.fresh_meta();
                 let cod = cx.eval(&inferred_comp(cx, row, result)?)?;
@@ -1198,7 +1198,7 @@ pub(super) fn in_place_lambda(
     for arg in args.iter().take(names.len()) {
         match arg {
             Arg::Explicit(e @ (Expr::Var(_) | Expr::Field(..) | Expr::App(..)))
-                if !effects::may_perform(cx, e)? =>
+                if !effects::may_perform(cx, e)? || effects::unsure(cx, e)? =>
             {
                 values.push(*e);
             }
@@ -1411,7 +1411,7 @@ pub(super) fn fresh_function_type_in(
     let Some((name, rest)) = names.split_first() else {
         let result = cx.fresh_meta();
         return Ok(match body {
-            Some((body, row)) if effects::may_perform(cx, body)? => FreshFunctionType {
+            Some((body, row)) if effects::to_run(cx, body)? => FreshFunctionType {
                 term: inferred_comp(cx, row, result)?,
                 result_performs: true,
             },
@@ -1678,7 +1678,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
     let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
     cx.bind_hidden(name.clone(), dom_value);
-    let performs = effects::may_perform(cx, body);
+    let performs = effects::to_run(cx, body);
     cx.reset(mark);
     let performs = performs?;
     let result = cx.fresh_meta();

@@ -57,7 +57,7 @@ pub(crate) struct Caches {
     /// reaches a computation type (`effects::def_performs_after`), once
     /// worked out: asked for every call in every expression checked, and
     /// fixed once the definition is, like `result_heads`.
-    pub(crate) performs: RefCell<HashMap<effects::PerformsKey, bool>>,
+    pub(crate) performs: RefCell<HashMap<effects::PerformsKey, effects::After>>,
     /// Why `f.time` (`crate::time`) couldn't be made, for each final
     /// definition `f` it was tried for: the error where it is named. Keyed
     /// by `f` and whether it is `f.failTime`, its time at a failing row.

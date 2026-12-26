@@ -49,6 +49,7 @@ use stitchwort_syntax::ast::{
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Global;
+use crate::bound_names::{self, Known, Stands};
 use crate::check::{
     Arg, Ctx, Result, builtin_data, builtin_def, check, check_if, check_type, infer, infer_head,
     insert,
@@ -3611,7 +3612,7 @@ fn call_slots(cx: &Ctx, head: &Expr) -> Result<Option<CallSlots>> {
                     .map(|(name, _)| name.clone())
                     .collect(),
             })),
-            HeadType::Op | HeadType::Other => Ok(None),
+            HeadType::Op | HeadType::Several | HeadType::Other => Ok(None),
         },
         Expr::Field(recv, field, _) => match crate::dot::target_place(cx, recv, field)? {
             Some((f, place)) => pi(f, place),
@@ -3809,6 +3810,45 @@ pub fn performs_only_in_bare_rows(cx: &Ctx, expr: &Expr, expected: Option<&Value
     Ok(!performs?)
 }
 
+/// The pre-pass's answer for a call it can't judge: a function that isn't a
+/// name (`(if c then f else g) ()`), a name bound inside the expression
+/// asked about, whose type isn't in the context yet, or a method of a
+/// receiver whose type can't be read off.
+///
+/// The first check of a declaration takes it to perform nothing, which is
+/// right for most, and notes that it did ([`crate::further`]). If the
+/// declaration then fails, it is checked once more, and the call may perform:
+/// it's tried as plain code first, and run if that doesn't work, as a call in
+/// a bare row is ([`performs_only_in_bare_rows`]). So what the first check
+/// accepts never depends on the answer.
+fn unjudged(cx: &Ctx) -> bool {
+    let decl = &cx.e.decl;
+    !decl.bare_rows_pure.get() && !decl.unjudged_pure.get() && decl.further.unjudged()
+}
+
+/// Whether `expr`, which [`may_perform`], does so only by calls that can't
+/// be judged ([`unjudged`]): it has to be tried as plain code first.
+pub(crate) fn unsure(cx: &Ctx, expr: &Expr) -> Result<bool> {
+    unsure_at(cx, expr, None)
+}
+
+/// [`unsure`] for `expr` checked against `expected`.
+fn unsure_at(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<bool> {
+    if cx.e.decl.further.check() == crate::further::Check::First {
+        return Ok(false);
+    }
+    let before = cx.e.decl.unjudged_pure.replace(true);
+    let performs = may_perform_at(cx, expr, expected);
+    cx.e.decl.unjudged_pure.set(before);
+    Ok(!performs?)
+}
+
+/// Whether `expr` is to be run where it stands: it may perform, and if that
+/// is only [`unsure`], it isn't plain code.
+pub(crate) fn to_run(cx: &mut Ctx, expr: &Expr) -> Result<bool> {
+    Ok(may_perform(cx, expr)? && !(unsure(cx, expr)? && performs_nothing(cx, expr)?))
+}
+
 /// Whether elaborating `expr` may perform operations: it calls an operation,
 /// an effectful function (with enough arguments), or contains sequencing,
 /// `handle`, or a `let` whose value or rest may. Lambda bodies don't count,
@@ -3849,129 +3889,13 @@ fn walk(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool) -> Result<b
     performs
 }
 
-thread_local! {
-    /// The `let` names the pre-pass has gone past in the walk in progress,
-    /// innermost last, each with what its value stands for ([`LetValue`]).
-    /// Only kept while some name is an alias, so a walk without one pays
-    /// nothing.
-    static ALIASES: std::cell::RefCell<Vec<(String, LetValue, Verdicts)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// What judging a bound value has answered so far, as `(explicit
-/// arguments, live, performs)`. Without it a chain of `let`s each using the
-/// last twice is judged in time doubling with its length.
-type Verdicts = Vec<(usize, bool, bool)>;
-
-/// What a `let`'s value stands for, judged by its syntax alone.
-#[derive(Clone)]
-enum LetValue {
-    /// A bare variable: `let step := next`.
-    Name(String),
-    /// A lambda, or a call of a named function (a partial application when
-    /// it is short of arguments): applying the name runs the lambda's body
-    /// or gives the rest of the arguments to the call.
-    Value(Expr),
-    /// Anything else, which only hides an earlier binding of the name.
-    Other,
-}
-
-/// Truncates [`ALIASES`] to its length at creation when dropped, so the
-/// names a walk went past aren't seen by the walks after it.
-struct AliasMark(usize);
-
-impl AliasMark {
-    fn new() -> AliasMark {
-        AliasMark(ALIASES.with(|a| a.borrow().len()))
-    }
-}
-
-impl Drop for AliasMark {
-    fn drop(&mut self) {
-        ALIASES.with(|a| a.borrow_mut().truncate(self.0));
-    }
-}
-
-/// Notes that the walk goes past `let name := value`. The rest of a block
-/// is judged without the name in scope (it's asked again once it is), so a
-/// call of a name bound to an effectful function, in a block that is the
-/// value of another `let`, would otherwise be judged pure (SW-7132). A
-/// name bound to another name is judged as that name; any other binding
-/// only hides an alias of the same name from before.
-fn note_let(name: &str, value: &Expr) {
-    let mut value = value;
-    while let Expr::Bracketed(inner, _) = value {
-        value = inner;
-    }
-    let bound = match value {
-        Expr::Var(v) => LetValue::Name(v.text.clone()),
-        Expr::Lam(..) | Expr::TypedLam(..) => LetValue::Value(value.clone()),
-        Expr::App(..) => {
-            let mut head = value;
-            while let Expr::App(f, _) = head {
-                head = f;
-            }
-            if matches!(head, Expr::Var(_)) {
-                LetValue::Value(value.clone())
-            } else {
-                LetValue::Other
-            }
-        }
-        _ => LetValue::Other,
-    };
-    ALIASES.with(|a| {
-        let mut a = a.borrow_mut();
-        if !matches!(bound, LetValue::Other) || !a.is_empty() {
-            a.push((name.to_string(), bound, Vec::new()));
-        }
-    });
-}
-
-/// What a call's head `name` stands for through the `let`s the walk is
-/// inside, if one of them binds it (to another name, a lambda or a call);
-/// the innermost binding of a name decides. A lambda or call is only a
-/// guess at the later scope's meaning of its free names: a name rebound
-/// between the `let` and the call is read as the later one.
-fn alias_of(name: &str) -> Option<(LetValue, usize)> {
-    ALIASES.with(|a| {
-        let a = a.borrow();
-        if a.is_empty() {
-            return None;
-        }
-        let mut current = name.to_string();
-        let mut below = a.len();
-        let mut found = None;
-        while let Some(i) = a[..below].iter().rposition(|(n, ..)| *n == current) {
-            match &a[i].1 {
-                LetValue::Name(target) => {
-                    current = target.clone();
-                    found = Some(LetValue::Name(current.clone()));
-                    below = i;
-                }
-                LetValue::Value(e) => return Some((LetValue::Value(e.clone()), i)),
-                LetValue::Other => break,
-            }
-        }
-        found.map(|b| (b, below))
-    })
-}
-
-/// Runs `f` with only the first `len` names of [`ALIASES`] in scope, the
-/// ones a value bound at that point could see, and restores the rest after.
-fn with_aliases_below<T>(len: usize, f: impl FnOnce() -> T) -> T {
-    let tail = ALIASES.with(|a| a.borrow_mut().split_off(len));
-    let out = f();
-    ALIASES.with(|a| a.borrow_mut().extend(tail));
-    out
-}
-
 fn walk_from(
     cx: &Ctx,
     expr: &Expr,
     expected: Option<&Value>,
     memo: &mut crate::performs_memo::Walk,
 ) -> Result<bool> {
-    let _aliases = AliasMark::new();
+    let _names = bound_names::Mark::new();
     let (mut expr, mut expected) = (expr, expected);
     // `memo.live`, for the parts: past a `let`, the rest of the block is in
     // a context that won't ask about them again.
@@ -4031,15 +3955,14 @@ fn walk_from(
             Expr::Ann(e, _, _) | Expr::NamedArg(_, e, _, _) => e,
             // A `let` performs what its value or the rest of the block does
             // (docs/proposals/let.md §5). The rest is judged here without the
-            // name in scope, and asked again once it is (so a call of a bound
-            // effectful function is judged by its type then).
+            // name in the context, and asked again once it is.
             Expr::Let {
                 name, value, body, ..
             } => {
                 if may_perform(cx, value)? {
                     return Ok(true);
                 }
-                note_let(&name.text, value);
+                bound_names::push_let(&name.text, value);
                 // The rest of a block is asked about again, a `let` later,
                 // in a context with one more name: a different key, which
                 // finds this walk's answer for it only across inert
@@ -4054,14 +3977,24 @@ fn walk_from(
             Expr::Seq(..) | Expr::Handle { .. } => return Ok(true),
             // The definitions are elaborated on their own; what's run is the
             // rest of the block (asked again once the names are in scope).
-            Expr::LocalDefs { body, .. } => body,
+            Expr::LocalDefs { defs, body, .. } => {
+                bound_names::push_definitions(defs);
+                body
+            }
             Expr::If {
+                binder,
                 cond,
                 then,
                 otherwise,
                 ..
             } => {
-                if may_perform(cx, cond)? || may_perform(cx, then)? {
+                if may_perform(cx, cond)? {
+                    return Ok(true);
+                }
+                if let Some(proof) = binder {
+                    bound_names::push(&proof.text, Known::Proof);
+                }
+                if may_perform(cx, then)? {
                     return Ok(true);
                 }
                 otherwise
@@ -4070,9 +4003,19 @@ fn walk_from(
             // too, and its nested form then goes the computation's way
             // (`if_line.rs`).
             Expr::IfLine {
-                cond, then, rest, ..
+                binder,
+                cond,
+                then,
+                rest,
+                ..
             } => {
-                if may_perform(cx, cond)? || may_perform(cx, then)? {
+                if may_perform(cx, cond)? {
+                    return Ok(true);
+                }
+                if let Some(proof) = binder {
+                    bound_names::push(&proof.text, Known::Proof);
+                }
+                if may_perform(cx, then)? {
                     return Ok(true);
                 }
                 rest
@@ -4122,8 +4065,18 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
         Expr::Pipe(value, f) => {
             (may_perform(cx, value)? && !piped_passed(cx, f)?)
                 || match &**f {
-                    Expr::Lam(names, body, _) => names.len() == 1 && may_perform(cx, body)?,
-                    Expr::TypedLam(_, Mode::Explicit, _, body, _) => may_perform(cx, body)?,
+                    Expr::Lam(names, body, _) => {
+                        names.len() == 1 && {
+                            let _names = bound_names::Mark::new();
+                            bound_names::push(&names[0].text, Known::Unknown);
+                            may_perform(cx, body)?
+                        }
+                    }
+                    Expr::TypedLam(name, Mode::Explicit, _, body, _) => {
+                        let _names = bound_names::Mark::new();
+                        bound_names::push(&name.text, Known::Unknown);
+                        may_perform(cx, body)?
+                    }
                     f => call_performs(cx, f, 1, live)?,
                 }
         }
@@ -4140,10 +4093,24 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
         }
         Expr::Match {
             scrutinees, alts, ..
-        } => any(&mut scrutinees
-            .iter()
-            .map(|s| &s.expr)
-            .chain(alts.iter().filter_map(|a| a.body.as_ref())))?,
+        } => {
+            if any(&mut scrutinees.iter().map(|s| &s.expr))? {
+                return Ok(true);
+            }
+            let _names = bound_names::Mark::new();
+            bound_names::push_equations(scrutinees);
+            for alt in alts {
+                let Some(body) = &alt.body else {
+                    continue;
+                };
+                let _names = bound_names::Mark::new();
+                bound_names::push_patterns(&alt.patterns);
+                if may_perform(cx, body)? {
+                    return Ok(true);
+                }
+            }
+            false
+        }
         Expr::List(items, _) => parts(&items.iter().collect::<Vec<_>>())?,
         Expr::Record { base, fields, .. } => {
             any(&mut base.iter().map(|b| &**b))?
@@ -4225,55 +4192,34 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     // becomes (docs/proposals/named-arguments.md §4.5 R3).
     // A function with parameter defaults reaches the defaulted parameters
     // too (docs/proposals/signature-defaults.md §6.1).
-    // A name the walk went past a `let` for, bound to another name, is
-    // judged as that name ([`note_let`]).
-    // One bound to a lambda or a call is judged by that value applied to
-    // these arguments.
-    let mut aliased = None;
     if let Expr::Var(name) = head
-        && let Some((bound, at)) = alias_of(&name.text)
+        && let Stands::Bound(known, at) = bound_names::stands_for(&name.text)
     {
-        crate::performs_memo::read(cx, &name.text, true);
-        match bound {
-            LetValue::Name(text) => {
-                aliased = Some(AstName {
-                    text,
-                    span: name.span,
-                })
-            }
-            LetValue::Value(value) => {
-                let known = ALIASES.with(|a| {
-                    a.borrow()[at]
-                        .2
-                        .iter()
-                        .find(|(e, l, _)| *e == explicit && *l == live)
-                        .map(|(.., p)| *p)
-                });
-                let performs = match known {
-                    Some(p) => p,
-                    None => {
-                        let p = with_aliases_below(at, || -> Result<bool> {
-                            Ok(match lambda_body_reached(&value, explicit) {
-                                Some(body) => body_performs(cx, body, live)?,
-                                None if matches!(value, Expr::App(..)) => {
-                                    call_performs(cx, &value, explicit, live)?
-                                }
-                                None => false,
-                            })
-                        })?;
-                        ALIASES.with(|a| a.borrow_mut()[at].2.push((explicit, live, p)));
-                        p
+        let performs = match known {
+            Known::Proof => false,
+            Known::Unknown => unjudged(cx),
+            _ if explicit == 0 => false,
+            // Applied to these arguments.
+            Known::Value(value) => bound_names::verdict(at, explicit, || -> Result<bool> {
+                Ok(match lambda_performs(cx, &value, explicit, false)? {
+                    Some(performs) => performs,
+                    None if matches!(value, Expr::App(..)) => {
+                        call_performs(cx, &value, explicit, false)?
                     }
-                };
-                if performs {
-                    return Ok(true);
-                }
-            }
-            LetValue::Other => {}
+                    None => false,
+                })
+            })?,
+            Known::Name(_) | Known::Result => unjudged(cx),
+        };
+        // As a name alone that performs nothing, it reads as one bound to
+        // data does once it is in the context.
+        if explicit > 0 || performs {
+            bound_names::note_read(cx, &name.text);
         }
+        return Ok(performs);
     }
     let defaults = match head {
-        Expr::Var(name) => crate::defaults::of_name(cx, &aliased.as_ref().unwrap_or(name).text),
+        Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
         _ => None,
     };
     let named = defaults.is_some()
@@ -4285,25 +4231,26 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         crate::named::reached(cx, ty, expr, &args, extra, defaults.clone()).unwrap_or(explicit)
     };
     Ok(match head {
-        Expr::Var(name) => match head_type(cx, aliased.as_ref().unwrap_or(name)) {
+        Expr::Var(name) => match head_type(cx, name) {
             // An operation on its own is a function value.
             HeadType::Op => explicit > 0,
-            HeadType::Typed(ty) if named => performs_after(cx, ty.clone(), reached(&ty))?,
-            HeadType::Typed(ty) => performs_after(cx, ty, explicit)?,
+            HeadType::Typed(ty) if named => type_performs(cx, ty.clone(), reached(&ty))?,
+            HeadType::Typed(ty) => type_performs(cx, ty, explicit)?,
             HeadType::Def(id) if named => {
                 let ty = crate::kernel::def_ty(&cx.g(), id)?;
-                performs_after(cx, ty.clone(), reached(&ty))?
+                type_performs(cx, ty.clone(), reached(&ty))?
             }
             HeadType::Def(id) => def_performs_after(cx, id, explicit)?,
             HeadType::Ctor(..) | HeadType::Other => false,
+            HeadType::Several => explicit > 0 && unjudged(cx),
         },
         Expr::Field(recv, field, _) => {
             (may_perform(cx, recv)? && !receiver_passed(cx, recv, field)?)
                 || dot_performs(cx, recv, field, &args, extra)?
         }
-        other => match lambda_body_reached(other, explicit) {
+        other => match lambda_performs(cx, other, explicit, live)? {
             // A lambda called in place, `(x => parse x) t`, runs its body.
-            Some(body) => body_performs(cx, body, live)?,
+            Some(performs) => performs,
             None => match bracketed_call(cx, other) {
                 // `(f a) b` is the call `f a b`, so it performs what `f`
                 // does given both; `(f a)` alone is judged as a call of
@@ -4311,7 +4258,9 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 // Depth: each call goes one pair of written brackets in, so
                 // the parser's nesting limit bounds it.
                 Some(call) => call_performs(cx, call, explicit, live)?,
-                None => may_perform(cx, other)?,
+                // The function is worked out by an `if`, a `match` or the
+                // like: only elaborating it says what it does.
+                None => may_perform(cx, other)? || (explicit > 0 && unjudged(cx)),
             },
         },
     })
@@ -4364,31 +4313,50 @@ fn body_performs(cx: &Ctx, body: &Expr, live: bool) -> Result<bool> {
     }
 }
 
+/// Whether `head`, a lambda, performs given `explicit` arguments; `None` if it
+/// isn't one, or they don't reach its body.
+fn lambda_performs(cx: &Ctx, head: &Expr, explicit: usize, live: bool) -> Result<Option<bool>> {
+    let Some((params, body)) = lambda_reached(head, explicit) else {
+        return Ok(None);
+    };
+    let _names = bound_names::Mark::new();
+    for name in &params {
+        bound_names::push(&name.text, Known::Unknown);
+    }
+    // Arguments left over go to what the body returns.
+    Ok(Some(
+        body_performs(cx, body, live)? || (params.len() < explicit && unjudged(cx)),
+    ))
+}
+
 /// The body of `head`, a lambda (bracketed or not, its curried lambdas
 /// taken in), if `explicit` arguments reach it: as many as its explicit
 /// parameters, or more.
 pub(crate) fn lambda_body_reached(head: &Expr, explicit: usize) -> Option<&Expr> {
+    lambda_reached(head, explicit).map(|(_, body)| body)
+}
+
+/// [`lambda_body_reached`], with the parameters.
+fn lambda_reached(head: &Expr, explicit: usize) -> Option<(Vec<&AstName>, &Expr)> {
     let mut e = head;
     while let Expr::Bracketed(inner, _) = e {
         e = inner;
     }
-    let mut taken = 0;
-    let mut lambda = false;
+    let mut params = Vec::new();
     loop {
         match e {
             Expr::Lam(names, body, _) if e.section_name().is_none() => {
-                taken += names.len();
+                params.extend(names);
                 e = body;
             }
-            Expr::TypedLam(_, Mode::Explicit, _, body, _) => {
-                taken += 1;
+            Expr::TypedLam(name, Mode::Explicit, _, body, _) => {
+                params.push(name);
                 e = body;
             }
             _ => break,
         }
-        lambda = true;
     }
-    (lambda && taken <= explicit).then_some(e)
+    (!params.is_empty() && params.len() <= explicit).then_some((params, e))
 }
 
 /// Whether `recv.field` given `args`, and `extra` more arguments (the value
@@ -4411,7 +4379,7 @@ fn dot_performs(
         return def_performs_after(cx, f, explicit);
     }
     let Some(f) = crate::dot::target(cx, recv, field)? else {
-        return Ok(false);
+        return Ok(crate::dot::unread(cx, recv, field)? && unjudged(cx));
     };
     // A function with parameter defaults reaches the defaulted parameters
     // the call leaves out too, as it does called by its name
@@ -4421,7 +4389,7 @@ fn dot_performs(
         let ty = crate::kernel::def_ty(&cx.g(), f)?;
         let reached = crate::named::reached(cx, &ty, recv, args, extra + 1, Some(defaults))
             .unwrap_or(explicit + 1);
-        return performs_after(cx, ty, reached);
+        return type_performs(cx, ty, reached);
     }
     def_performs_after(cx, f, explicit + 1)
 }
@@ -4431,6 +4399,8 @@ enum HeadType {
     Typed(Value),
     Def(DefId),
     Ctor(DataId, usize),
+    /// A name of several declarations: the types around it pick one.
+    Several,
     Other,
 }
 
@@ -4494,23 +4464,30 @@ fn takes_function(cx: &Ctx, ty: &Value) -> bool {
 }
 
 fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
-    let (local, level) =
-        crate::performs_memo::head(cx, || (cx.local(&name.text), cx.lookup(&name.text)));
+    let Some(text) = bound_names::outside(cx, &name.text) else {
+        return HeadType::Other;
+    };
+    let (local, level) = crate::performs_memo::head(cx, || (cx.local(&text), cx.lookup(&text)));
     if let Ok(Some((_, ty))) = local {
         return HeadType::Typed(ty);
     }
     if let Some(level) = level {
         return HeadType::Typed(cx.types[level].clone());
     }
-    let global = cx.e.named(&name.text);
+    let global = cx.e.named(&text);
     if global.is_some() {
-        crate::performs_memo::global(cx, &name.text);
+        crate::performs_memo::global(cx, &text);
     }
     match global {
         Some((Global::Op(..), _)) => HeadType::Op,
         Some((Global::Def(id), _)) => HeadType::Def(*id),
         Some((Global::Ctor(d, c), _)) => HeadType::Ctor(*d, *c),
-        _ => HeadType::Other,
+        Some(_) => HeadType::Other,
+        None if matches!(cx.e.resolve(&text), crate::scope::Resolved::Ambiguous(..)) => {
+            crate::performs_memo::global(cx, &text);
+            HeadType::Several
+        }
+        None => HeadType::Other,
     }
 }
 
@@ -4578,6 +4555,10 @@ pub(crate) type PerformsKey = (DefId, usize, usize, bool, bool);
 /// else the answer reads (the abilities declared so far, and whether a
 /// description's recursion is in scope, [`decode`]) is part of the key.
 pub(crate) fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
+    Ok(def_after(cx, id, explicit)?.performs(cx))
+}
+
+fn def_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<After> {
     let g = cx.g();
     let key = (
         id,
@@ -4591,7 +4572,7 @@ pub(crate) fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result
         crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
         return Ok(known);
     }
-    let found = performs_after(cx, crate::kernel::def_ty(&g, id)?, explicit)?;
+    let found = after(cx, crate::kernel::def_ty(&g, id)?, explicit)?;
     if g.def(id).state() == stitchwort_core::globals::State::Final {
         cx.e.caches.performs.borrow_mut().insert(key, found);
     }
@@ -4601,25 +4582,62 @@ pub(crate) fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result
 /// Whether a function of type `ty`, given `explicit` arguments, reaches a
 /// computation type. While `bare_rows_pure` is set, a computation in a bare
 /// row (`{e} b`) doesn't count.
-fn performs_after(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<bool> {
+fn performs_after(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
+    Ok(after(cx, ty, explicit)? == After::Computation)
+}
+
+/// [`performs_after`] for a call the pre-pass judges, where the type may not
+/// say ([`unjudged`]).
+fn type_performs(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
+    Ok(after(cx, ty, explicit)?.performs(cx))
+}
+
+/// What a function's type says it gives after some arguments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum After {
+    Computation,
+    Value,
+    /// The type doesn't say: it is unknown, or a type variable, which may
+    /// stand for another function, meets an argument.
+    Open,
+}
+
+impl After {
+    fn performs(self, cx: &Ctx) -> bool {
+        match self {
+            After::Computation => true,
+            After::Value => false,
+            After::Open => unjudged(cx),
+        }
+    }
+}
+
+fn after(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<After> {
     let g = cx.g();
     let mut level = cx.level();
     loop {
         if let Some((row, _)) = comp_parts_at(cx, level, &ty)? {
-            return Ok(!(row.is_bare() && cx.e.decl.bare_rows_pure.get()));
+            return Ok(if row.is_bare() && cx.e.decl.bare_rows_pure.get() {
+                After::Value
+            } else {
+                After::Computation
+            });
         }
         match force(&g, ty)? {
             Value::Pi(_, icit, _, cod, binder) => {
                 if !icit.is_implicit() {
                     if explicit == 0 {
-                        return Ok(false);
+                        return Ok(After::Value);
                     }
                     explicit -= 1;
                 }
                 ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
-            _ => return Ok(false),
+            Value::Data(..) | Value::Sort(_) | Value::Eq(..) => return Ok(After::Value),
+            Value::Neutral(Head::Meta(_), _) => return Ok(After::Open),
+            _ if explicit > 0 => return Ok(After::Open),
+            _ => return Ok(After::Value),
         }
     }
 }
@@ -4896,7 +4914,7 @@ fn comp_check_in_unhinted(
             // error on the next line may be its argument written as a line
             // of its own (SW-950).
             let mut missing = false;
-            let (term, ty, effectful) = if may_perform(cx, first)? {
+            let (term, ty, effectful) = if to_run(cx, first)? {
                 let pure = crate::no_effect::pure_as_plain_calls(cx, first)?;
                 let (c, ty) = comp_infer(cx, first, row)
                     .map_err(|d| crate::rewrite::note_statement(d, first))?;
@@ -5008,7 +5026,8 @@ fn comp_check_in_unhinted(
             let mut performs = false;
             for s in scrutinees {
                 performs |= may_perform(cx, &s.expr)?
-                    && (row.is_empty() || !performs_nothing(cx, &s.expr)?);
+                    && ((row.is_empty() && !unsure(cx, &s.expr)?)
+                        || !performs_nothing(cx, &s.expr)?);
             }
             if !performs {
                 return branches(cx, row, t, as_written, |cx, expected| {
@@ -5052,7 +5071,7 @@ fn comp_check_in_unhinted(
                 let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
                 cx.unify_settling(t, &bool_ty)?;
             }
-            if !may_perform(cx, a)? {
+            if !to_run(cx, a)? {
                 let and = *op == BinOp::And;
                 let what = if and { "&&" } else { "||" };
                 return branches(cx, row, t, as_written, |cx, expected| {
@@ -5100,6 +5119,11 @@ fn comp_check_in_unhinted(
             crate::check::compare(cx, term, &found, &whole)
         }
         _ if may_perform_at(cx, expr, Some(t))? => {
+            if unsure_at(cx, expr, Some(t))?
+                && let Some((term, ty)) = plain_value_in_any_row(cx, expr, Some(t))?
+            {
+                return done(cx, row, &ty, term);
+            }
             let (c, ty) = comp_call(cx, expr, row, Some(t))?;
             if cx.unify(&ty, t)? {
                 Ok(c)
@@ -5246,7 +5270,7 @@ fn waiting_dot_inside(
             whole
         }
     };
-    if may_perform(cx, part)? {
+    if may_perform(cx, part)? && !unsure(cx, part)? {
         return Ok(None);
     }
     // Only the part is copied to search it, as this runs at each line of
@@ -5601,7 +5625,7 @@ fn comp_value(cx: &Ctx, expr: &Expr, comp_only: bool) -> Result<bool> {
             HeadType::Ctor(d, _) => return Ok(Ok(d) == data(cx, Builtin::Comp)),
             HeadType::Typed(ty) => ty,
             HeadType::Def(id) => crate::kernel::def_ty(&cx.g(), id)?,
-            HeadType::Op | HeadType::Other => return Ok(false),
+            HeadType::Op | HeadType::Several | HeadType::Other => return Ok(false),
         },
         // `x.inner`, `x.a.b`, `x.f y`: the call `T.f x y`, read off the
         // function the dot finds, as the prefix spelling is. A receiver
@@ -5700,7 +5724,9 @@ fn run_scrutinees(
     // A scrutinee that performs nothing is matched as written, so its
     // equation is about what was written; running it after the others
     // changes nothing, since it performs nothing.
-    if !row.is_empty() && (!may_perform(cx, &first.expr)? || performs_nothing(cx, &first.expr)?) {
+    if (!row.is_empty() || unsure(cx, &first.expr)?)
+        && (!may_perform(cx, &first.expr)? || performs_nothing(cx, &first.expr)?)
+    {
         bound.push(first.clone());
         return run_scrutinees(cx, row, t, others, bound, rest);
     }
@@ -5758,7 +5784,7 @@ fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize
         Expr::Var(name) => match head_type(cx, name) {
             HeadType::Typed(ty) => takes_all(cx, ty, explicit)?,
             HeadType::Def(id) => def_takes_all(cx, id, explicit)?,
-            HeadType::Op | HeadType::Ctor(..) | HeadType::Other => true,
+            HeadType::Op | HeadType::Ctor(..) | HeadType::Several | HeadType::Other => true,
         },
         Expr::Field(recv, field, _) => {
             if let Some(f) = crate::dot::helper(cx, recv, field) {
@@ -5823,14 +5849,37 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
         Ok(computed_head(cx, e)?.is_some() || branches_end_in_computed_call(cx, e)?)
     };
     cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let _names = bound_names::Mark::new();
     match expr {
         Expr::Bracketed(inner, _) => branches_end_in_computed_call(cx, inner),
-        Expr::Let { body, .. } | Expr::LocalDefs { body, .. } => ends(body),
+        Expr::Let {
+            name, value, body, ..
+        } => {
+            bound_names::push_let(&name.text, value);
+            ends(body)
+        }
+        Expr::LocalDefs { defs, body, .. } => {
+            bound_names::push_definitions(defs);
+            ends(body)
+        }
         Expr::If {
-            then, otherwise, ..
-        } => Ok(ends(then)? || ends(otherwise)?),
-        Expr::Match { alts, .. } => {
+            binder,
+            then,
+            otherwise,
+            ..
+        } => {
+            if let Some(proof) = binder {
+                bound_names::push(&proof.text, Known::Proof);
+            }
+            Ok(ends(then)? || ends(otherwise)?)
+        }
+        Expr::Match {
+            scrutinees, alts, ..
+        } => {
+            bound_names::push_equations(scrutinees);
             for alt in alts {
+                let _names = bound_names::Mark::new();
+                bound_names::push_patterns(&alt.patterns);
                 if let Some(body) = &alt.body
                     && ends(body)?
                 {
@@ -6347,7 +6396,8 @@ fn hold_value(cx: &mut Ctx, name: &str, value: Term, ty: Value) -> Result<Bound>
 /// pure `let` is, transparently, rather than run with `bind`, whose
 /// variable would hide what it is (SW-981). `None`, with nothing changed,
 /// if it does perform, or in the empty row, where what runs first is a
-/// transparent `let` already ([`in_place`]). With `expected`, a type that
+/// transparent `let` already ([`in_place`]), unless it can't be judged
+/// ([`unsure`]). With `expected`, a type that
 /// isn't a computation, it's checked against it.
 fn plain_value(
     cx: &mut Ctx,
@@ -6355,7 +6405,7 @@ fn plain_value(
     row: &Row,
     expected: Option<&Value>,
 ) -> Result<Option<(Term, Value)>> {
-    if row.is_empty() {
+    if row.is_empty() && !unsure(cx, expr)? {
         return Ok(None);
     }
     plain_value_in_any_row(cx, expr, expected)
@@ -7232,7 +7282,7 @@ fn pipe_call(
         }
         _ => {
             let pipe = Expr::Pipe(Box::new(value.clone()), Box::new(f.clone()));
-            if may_perform(cx, &pipe)? {
+            if to_run(cx, &pipe)? {
                 // The call performs operations: `f value …`, with `value`
                 // already run.
                 let call = crate::pipe::as_call(value, f);
@@ -7343,6 +7393,15 @@ fn run_argument(
         Some(param) => is_proposition(e) && is_bool(cx, param)? && may_perform(cx, e)?,
         None => false,
     };
+    // Plain code is left as written, for the call it is in to check against
+    // the parameter's type.
+    if (decided || matches!(e, Expr::List(..) | Expr::Tuple(..)))
+        && may_perform(cx, e)?
+        && unsure(cx, e)?
+        && performs_nothing(cx, e)?
+    {
+        return Ok(e.clone());
+    }
     if !decided {
         // A list or tuple that performs, going to a place whose type is a
         // list or pair, is checked against it, so that the comparisons in
@@ -7809,8 +7868,14 @@ fn op_call(
 
     let make = |cx: &mut Ctx, x: Term| make_call(cx, op_data, i, &label, pos, row, x);
 
-    if !may_perform(cx, arg)? {
-        let x = check(cx, arg, &dom)?;
+    let plain = if !may_perform(cx, arg)? {
+        Some(check(cx, arg, &dom)?)
+    } else if unsure(cx, arg)? {
+        plain_value_in_any_row(cx, arg, Some(&dom))?.map(|(x, _)| x)
+    } else {
+        None
+    };
+    if let Some(x) = plain {
         // The result type comes from the operation's `res`, which usually
         // looks only at which operation it is: `(%arg => op %arg) x`, so
         // that neither this nor the kernel's check of `Call`'s fields

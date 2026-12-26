@@ -1,16 +1,14 @@
 //! A function bound by a `match` arm, a `let`, a lambda or a local `def`,
-//! and called where it was bound, in a definition whose row has the ability
-//! it performs (SW-8531).
+//! and called where it was bound, performs what its own type says, whatever
+//! global has its name (docs/proposals/bound-names-perform.md; SW-8531).
 //!
-//! Every program here is correct, and each should be accepted whatever the
-//! name is. Today most are accepted only when the bound name is also the
-//! name of something global that performs: the pre-pass that asks whether an
-//! expression performs (`may_perform_at`) goes into the arm or the rest of
-//! the block without the name in scope, and finds the global.
+//! The pre-pass that asks whether an expression performs (`may_perform_at`)
+//! goes into the arm or the rest of the block before the name is in scope.
+//! It once looked such a name up among the globals: a call of a function
+//! named as an operation was taken to perform, and the same call under
+//! another name to perform nothing.
 //!
-//! The tables pin what happens today. A refused entry is SW-8531's bug, to be
-//! flipped to `None` by its fix, and isn't behaviour to keep. An accepted
-//! entry must stay accepted.
+//! Every program here is correct, and is accepted whatever `NAME` is.
 
 use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Severity;
@@ -21,7 +19,12 @@ import Std (List, Nat, Option)
 ability Ask where
   ask: () → {Ask} Nat
 
+ability Tell where
+  tell: Nat → {Tell} ()
+
 def helper(): {Ask} Nat := ask() + 1
+
+def loose (f: () → {e} Nat): {e} Nat := f()
 
 type Box = | MkBox (run: () → {Ask} Nat)
 
@@ -33,11 +36,33 @@ def gone: Rec := { run = () => ask(), size = 1 }
 
 type Wrapped = | MkWrapped (r: Rec)
 
+type Curried = | MkCurried (run: Nat → () → {Ask} Nat)
+
 type P = { x: Nat }
+
+type Fun = | MkFun (run: Nat → Nat)
+
+type Fn (a: Type) = | MkFn (run: a → a)
+
+type Two = | First (run: Nat → Nat) | Second (c: Bool)
+
+def Small (n: Nat): Prop := n ≤ n + 1
+
+type Proves = | MkProves (go: (n: Nat) → Small n)
+
+def given (n: Nat) (h: n = n): Nat := n
 
 def add (a b: Nat): Nat := a + b
 
 def twice (f: () → {Ask} Nat): {Ask} Nat := f() + f()
+
+def pick (o: Option a) (d: a): a := match o with
+  | Some x => x
+  | None => d
+
+def orZero (o: Option (() → {e} Nat)): {e} Nat := match o with
+  | Some f => f()
+  | None => 0
 
 def answer (prog: () → {Ask | e} a): {e} a :=
   handle prog() with
@@ -46,248 +71,271 @@ def answer (prog: () → {Ask | e} a): {e} a :=
 
 ";
 
-/// The error's code, or `None` for a program that is accepted.
-type Outcome = Option<&'static str>;
+/// What `NAME` is in turn: an operation, a definition that performs, one
+/// that performs when its argument does, and nothing global.
+const NAMES: [&str; 4] = ["ask", "helper", "loose", "zork"];
 
-const ABILITY: Outcome = Some("E-ABILITY");
-const MISMATCH: Outcome = Some("E-TYPE-MISMATCH");
-
-/// Each program, with `NAME` for the bound function, and what comes of it
-/// when that is `ask` (an operation), `helper` (a definition that performs)
-/// and `zork` (nothing global).
-const CALLED: &[(&str, [Outcome; 3])] = &[
+/// Programs, defining `TEST`, where the bound function `NAME` performs.
+const PERFORMING: &[&str] = &[
     // Bound by an arm.
-    (
-        "def t (b: Box): {Ask} Nat := match b with | MkBox NAME => NAME()",
-        [None, None, None],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := 1 + (match b with | MkBox NAME => NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat :=
+    "def TEST (b: Box): {Ask} Nat := match b with | MkBox NAME => NAME()",
+    "def TEST (b: Box): {Ask} Nat := 1 + (match b with | MkBox NAME => NAME())",
+    "def TEST (b: Box): {Ask} Nat :=
   (match b with | MkBox NAME => NAME()) + (match b with | MkBox NAME => NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := add 1 (match b with | MkBox NAME => NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat :=
+    "def TEST (b: Box): {Ask} Nat := add 1 (match b with | MkBox NAME => NAME())",
+    "def TEST (b: Box): {Ask} Nat :=
   let x := match b with | MkBox NAME => NAME()
   x + 1",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := match (match b with | MkBox NAME => NAME()) with
+    "def TEST (b: Box): {Ask} Nat := match (match b with | MkBox NAME => NAME()) with
   | 0 => 1
   | n => n",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := if (match b with | MkBox NAME => NAME()) == 3 then 1 else 2",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} List Nat := [1, match b with | MkBox NAME => NAME()]",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} (Nat, Nat) := (1, match b with | MkBox NAME => NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} P := { x = match b with | MkBox NAME => NAME() }",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := (match b with | MkBox NAME => NAME()).max 2",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := (match b with | MkBox NAME => NAME()) |> add 1",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Option Box): {Ask} Nat := 1 + (match b with
+    "def TEST (b: Box): {Ask} Nat := if (match b with | MkBox NAME => NAME()) == 3 then 1 else 2",
+    "def TEST (b: Box): {Ask} List Nat := [1, match b with | MkBox NAME => NAME()]",
+    "def TEST (b: Box): {Ask} (Nat, Nat) := (1, match b with | MkBox NAME => NAME())",
+    "def TEST (b: Box): {Ask} P := { x = match b with | MkBox NAME => NAME() }",
+    "def TEST (b: Box): {Ask} Nat := (match b with | MkBox NAME => NAME()).max 2",
+    "def TEST (b: Box): {Ask} Nat := (match b with | MkBox NAME => NAME()) |> add 1",
+    "def TEST (b: Option Box): {Ask} Nat := 1 + (match b with
   | Some (MkBox NAME) => NAME()
   | None => 0)",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): Nat := answer (() => match b with | MkBox NAME => NAME())",
-        [None, None, None],
-    ),
-    (
-        "def t (b: Box): Nat := answer (() => 1 + (match b with | MkBox NAME => NAME()))",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat := 1 + (match b with | MkBox NAME => twice NAME)",
-        [None, None, None],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat :=
+    "def TEST (b: Box): Nat := answer (() => match b with | MkBox NAME => NAME())",
+    "def TEST (b: Box): Nat := answer (() => 1 + (match b with | MkBox NAME => NAME()))",
+    "def TEST (b: Box): {Ask} Nat := 1 + (match b with | MkBox NAME => twice NAME)",
+    "def TEST (b: Box): {Ask} Nat :=
   let y := add 1 (match b with
     | MkBox NAME =>
       let z := NAME()
       z + 1)
   y",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (b: Box): {Ask} Nat :=
+    "def TEST (b: Box): {Ask} Nat :=
   let y := (match b with | MkBox NAME => NAME(), 2)
   y.fst",
-        [None, None, ABILITY],
-    ),
     // Bound by a `let`.
-    (
-        "def t (r: Rec): {Ask} Nat := 1 + (let NAME := r.run; NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat := 1 + (let NAME := r.run; NAME())",
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     let NAME := r.run
     NAME()
   x + 1",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat :=
   let x := add 1 (
     let NAME := r.run
     NAME())
   x",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat :=
   let NAME := r.run
   NAME()",
-        [None, None, None],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     let NAME := () => ask()
     NAME()
   x + 1",
-        [None, None, None],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     let { run = NAME, size = s } := r
     NAME()
   x + 1",
-        [None, None, ABILITY],
-    ),
     // Bound by a lambda.
-    (
-        "def t (r: Rec): {Ask} Nat := 1 + (r.run |> NAME => NAME())",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat := 1 + (r.run |> NAME => NAME())",
+    "def TEST (r: Rec): {Ask} Nat :=
   let x := r.run |> NAME => NAME()
   x + 1",
-        [None, None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat := 1 + ((NAME => NAME()) r.run)",
-        [None, None, MISMATCH],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat := 1 + (((NAME: () → {Ask} Nat) => NAME()) r.run)",
-        [None, None, MISMATCH],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat := 1 + ((NAME => NAME()) r.run)",
+    "def TEST (r: Rec): {Ask} Nat := 1 + (((NAME: () → {Ask} Nat) => NAME()) r.run)",
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     let f := (NAME: () → {Ask} Nat) => NAME()
     f r.run
   x + 1",
-        [None, None, ABILITY],
-    ),
     // A local definition.
-    (
-        "def t (r: Rec): {Ask} Nat :=
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     def NAME(): {Ask} Nat := r.run() + 1
     NAME()
   x + 1",
-        [None, None, ABILITY],
-    ),
+    // Beside a function that only elaborating it tells.
+    "def TEST (b: Two): {Ask} Nat := 1 + (match b with
+  | First NAME => NAME 1
+  | Second c => (if c then helper else (() => ask())) ())",
+    "def TEST (b: Two): {Ask} Nat :=
+  let x := match b with
+    | First NAME => NAME 1
+    | Second c => (if c then helper else (() => ask())) ()
+  x + 1",
+    "def TEST (b: Two): {Ask} Nat := add 1 (match b with
+  | First NAME => NAME 1
+  | Second c => (if c then helper else (() => ask())) ())",
+    // A type that comes from what is matched, or isn't known.
+    "def TEST (xs: List (() → {Ask} Nat)): {Ask} Nat := 1 + (match xs with
+  | [] => 0
+  | [NAME, ..rest] => NAME())",
+    "def TEST (xs: List (() → {Ask} Nat)): {Ask} Nat := 1 + (match xs.reverse with
+  | [] => 0
+  | [NAME, ..rest] => NAME())",
+    "def TEST (o: Option (() → {e} Nat)): {e} Nat := 1 + (match o with
+  | Some NAME => NAME()
+  | None => 0)",
+    "def TEST (o: Option (() → {Ask} Nat)): {Ask} Nat :=
+  1 + ((pick o (() => ask())) |> NAME => NAME())",
+    // Two bindings, and a function that takes two arguments.
+    "def TEST (b: Box) (c: Box): {Ask} Nat := 1 + (match b with
+  | MkBox NAME => 1 + (match c with | MkBox m => NAME() + m()))",
+    "def TEST (b: Curried): {Ask} Nat := 1 + (match b with | MkCurried NAME => NAME 1 ())",
+    // A variable outside the arm has the name too.
+    "def TEST (NAME: Nat) (b: Box): {Ask} Nat := NAME + (match b with | MkBox NAME => NAME())",
 ];
 
-/// Each program, with `NAME` for a bound record whose method performs, and
-/// what comes of it when that is `gone` (a global record of the same type)
-/// and `zork`.
-const RECEIVERS: &[(&str, [Outcome; 2])] = &[
-    (
-        "def t (w: Wrapped): {Ask} Nat := 1 + (match w with | MkWrapped NAME => NAME.go)",
-        [None, ABILITY],
-    ),
-    (
-        "def t (r: Rec): {Ask} Nat :=
+/// The same, where the bound function `NAME` performs nothing.
+const PURE: &[&str] = &[
+    "def TEST: Nat := orZero (Some (() => 3))",
+    "def TEST (b: Fun): {Ask} Nat := 1 + (match b with | MkFun NAME => NAME 1)",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let x := match b with | MkFun NAME => NAME 1
+  x + ask()",
+    "def TEST (b: Fun): {Ask} Nat := add (ask()) (match b with | MkFun NAME => NAME 1)",
+    "def TEST (b: Fun): {Ask} Nat := if (match b with | MkFun NAME => NAME 1) == 3 then ask() else 2",
+    "def TEST (b: Fun): Nat := 1 + (match b with | MkFun NAME => NAME 1)",
+    "def TEST (p: Proves) (x: Nat): Small x := match p with | MkProves NAME => NAME x",
+    "def TEST (b: Fun) (xs: List Nat): List Nat := match b with | MkFun NAME => xs.map (x => NAME x)",
+    // A condition that is a proposition can't perform.
+    "def TEST (b: Fun): {Ask} Nat :=
+  if h: (match b with | MkFun NAME => NAME 1) = 3 then ask() else 2",
+    "def TEST (b: Fun): Nat :=
+  let g := x => match b with | MkFun NAME => NAME x
+  g 1 + 2",
+    "def TEST (b: Fun): Nat :=
+  let g := (x: Nat) => match b with | MkFun NAME => NAME x
+  g 1 + 2",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let g := (x: Nat) => match b with | MkFun NAME => NAME x
+  g 1 + ask()",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let g := x => match b with | MkFun NAME => NAME x
+  g 1 + ask()",
+    "def TEST (b: Fun) (xs: List Nat): List Nat := xs.map (x => match b with | MkFun NAME => NAME x)",
+    "def TEST (b: Fun) (xs: List Nat): {Ask} Nat :=
+  (xs.map (x => match b with | MkFun NAME => NAME x)).sum + ask()",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let _ := match b with | MkFun NAME => NAME 1
+  ask()",
+    "def TEST (b: Fun): {Ask} Bool := ((match b with | MkFun NAME => NAME 1) == 1) && (ask() == 2)",
+    "def TEST (b: Fun): {Ask} Bool := (ask() == 2) || ((match b with | MkFun NAME => NAME 1) == 1)",
+    "def TEST (b: Fun): {Ask} Option Nat := Some (match b with | MkFun NAME => NAME 1)",
+    "def TEST (b: Fun): {Ask} Option Nat :=
+  let _ := ask()
+  Some (match b with | MkFun NAME => NAME 1)",
+    "def TEST (b: Fun): {Ask} List Nat := [match b with | MkFun NAME => NAME 1, ask()]",
+    "def TEST (b: Fun): {Ask} (Nat, Nat) := (match b with | MkFun NAME => NAME 1, ask())",
+    "def TEST (b: Fun): {Ask} Nat := ask() + List.sum [match b with | MkFun NAME => NAME 1, 2]",
+    "def TEST (b: Fun): {Ask} Text := \"${(match b with | MkFun NAME => NAME 1)} and ${ask()}\"",
+    "theorem TEST (b: Fun):
+    (match b with | MkFun NAME => NAME 1) = (match b with | MkFun NAME => NAME 1) :=
+  byComputing",
+    "def TEST_f (b: Fun): Nat := match b with | MkFun NAME => NAME 1
+theorem TEST: TEST_f (MkFun (x => x + 1)) = 2 := byComputing",
+    "def TEST_go (b: Fun): (n: Nat) → {Ask} Nat
+  | 0 => ask()
+  | Succ n => (match b with | MkFun NAME => NAME n) + TEST_go b n
+def TEST (b: Fun): {Ask} Nat := TEST_go b 3",
+    "def TEST_go (b: Fun) (xs: List Nat): {Ask} Nat decreasing xs.length :=
+  match xs with
+    | [] => ask()
+    | [x, ..rest] => (match b with | MkFun NAME => NAME x) + TEST_go b rest
+def TEST (b: Fun): {Ask} Nat := TEST_go b [1]",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let y := match b with | MkFun NAME => NAME 1
+  if h: y = 3 then y + ask() else y",
+    "def TEST (b: Fun): {Ask} Nat :=
+  let y := match b with | MkFun NAME => NAME 1
+  given y (byComputing) + ask()",
+    "def TEST (b: Fun): {Ask} Nat := given (match b with | MkFun NAME => NAME 1) byComputing + ask()",
+    "def TEST (o: Fn a) (x: a): a := match o with | MkFn NAME => NAME x",
+    "def TEST (b: Fun): Nat := answer (() => add (match b with | MkFun NAME => NAME 1) (ask()))",
+    "def TEST (b: Fun): {Tell} () := tell (match b with | MkFun NAME => NAME 1)",
+    "def TEST (b: Fun): {Tell} () :=
+  tell (match b with | MkFun NAME => NAME 1)
+  tell 2",
+    "def TEST (b: Fun): {Ask} Nat := (match b with | MkFun NAME => NAME 1) |> add (ask())",
+    "def TEST (b: Fun): {Ask} Nat := match (match b with | MkFun NAME => NAME 1) with
+  | 0 => ask()
+  | n => n",
+    "def TEST (b: Fun): {Ask} Nat := match h: (match b with | MkFun NAME => NAME 1) with
+  | 0 => ask()
+  | n => n",
+];
+
+/// Programs with `NAME` for a bound record whose method performs.
+const RECEIVERS: &[&str] = &[
+    "def TEST (w: Wrapped): {Ask} Nat := 1 + (match w with | MkWrapped NAME => NAME.go)",
+    "def TEST (r: Rec): {Ask} Nat :=
   let x :=
     let NAME := r
     NAME.go
   x + 1",
-        [None, ABILITY],
-    ),
 ];
 
-/// What comes of `program` after [`HEADER`], with `name` for `NAME`.
-fn outcome(program: &str, name: &str) -> Outcome {
-    let text = format!("{HEADER}{}\n", program.replace("NAME", name));
-    match Session::new().load("test.sw", &text) {
-        Ok(_) => None,
+/// Calls of a function that isn't a name, which only elaborating it judges.
+const COMPUTED: &[&str] = &[
+    "def TEST (c: Bool) (f g: () → {Ask} Nat): {Ask} Nat := 1 + ((if c then f else g) ())",
+    "def TEST (c: Bool) (f g: () → {Ask} Nat): {Ask} Nat := add 1 ((if c then f else g) ())",
+    "def TEST (c: Bool) (f g: Nat → Nat): {Ask} Nat := ask() + ((if c then f else g) 1)",
+];
+
+/// The codes of the errors in `text` after [`HEADER`].
+fn errors(text: &str) -> Vec<&'static str> {
+    match Session::new().load("test.sw", &format!("{HEADER}{text}\n")) {
+        Ok(_) => Vec::new(),
         Err(diagnostics) => (diagnostics.iter())
-            .find(|d| d.severity == Severity::Error)
-            .map(|d| d.code),
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| d.code)
+            .collect(),
     }
 }
 
-/// Checks every program with `name` for `NAME` against the outcomes in
-/// `column`, and reports every difference together.
-fn assert_column<const N: usize>(programs: &[(&str, [Outcome; N])], column: usize, name: &str) {
-    let mut wrong = Vec::new();
-    for (program, expected) in programs {
-        let expected = expected[column];
-        let found = outcome(program, name);
-        if found != expected {
-            wrong.push(format!(
-                "`{name}`: expected {expected:?}, found {found:?}\n{program}"
-            ));
-        }
+/// Checks that every program is accepted with `name` for `NAME`: all in one
+/// file, and one by one only to say which aren't.
+fn assert_accepted(programs: &[&str], name: &str) {
+    let named = |(i, program): (usize, &&str)| {
+        (program.replace("NAME", name)).replace("TEST", &format!("test{i}"))
+    };
+    let programs: Vec<String> = programs.iter().enumerate().map(named).collect();
+    let all = errors(&programs.join("\n\n"));
+    if all.is_empty() {
+        return;
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
-}
-
-// A test for each name, so that they run side by side.
-
-#[test]
-fn a_bound_function_named_as_an_operation_is_called() {
-    assert_column(CALLED, 0, "ask");
-}
-
-#[test]
-fn a_bound_function_named_as_a_definition_that_performs_is_called() {
-    assert_column(CALLED, 1, "helper");
+    let refused: Vec<String> = (programs.iter())
+        .map(|program| (errors(program), program))
+        .filter(|(errors, _)| !errors.is_empty())
+        .map(|(errors, program)| format!("{errors:?}\n{program}"))
+        .collect();
+    panic!(
+        "with `{name}`, together: {all:?}\n\n{}",
+        refused.join("\n\n")
+    );
 }
 
 #[test]
-fn a_bound_function_named_as_nothing_global_is_called() {
-    assert_column(CALLED, 2, "zork");
+fn a_bound_function_that_performs_is_run_whatever_its_name() {
+    for name in NAMES {
+        assert_accepted(PERFORMING, name);
+    }
+}
+
+#[test]
+fn a_bound_function_that_performs_nothing_is_called_whatever_its_name() {
+    for name in NAMES {
+        assert_accepted(PURE, name);
+    }
 }
 
 #[test]
 fn a_bound_receiver_has_a_method_that_performs() {
-    assert_column(RECEIVERS, 0, "gone");
-    assert_column(RECEIVERS, 1, "zork");
+    for name in ["gone", "zork"] {
+        assert_accepted(RECEIVERS, name);
+    }
+}
+
+#[test]
+fn a_computed_function_is_run_in_an_operand() {
+    assert_accepted(COMPUTED, "zork");
 }
