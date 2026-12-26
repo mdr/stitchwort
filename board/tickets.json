@@ -1,5 +1,5 @@
 {
-  "next": 8709,
+  "next": 8711,
   "tickets": [
     {
       "id": 47,
@@ -88430,7 +88430,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88438,7 +88438,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.\n\nPartly mended on lane/SW-8596 (fa7fbd745f), diff read by the orchestrator; in batch 82. A pair that failed as the last of its run isn't compared again where its caller undoes it: two tests in a handler 216 to 82 M steps, three 582 to 199 M. Not better: settledByKeeps (325 to 305 M), paidKeeps (no verdict after 2,000 M), the bakery (313 M). Waiting for an unknown, the ticket's first idea, would save 5 % at most: not built. What is left: SW-8621 and the tickets filed with this. Model result: Opus, worked in part, 112 min (est. 100).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88883,7 +88883,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.",
+      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.\n\nAfter SW-8596 (batch 82) paidKeeps still gets no verdict in 2,000 M steps, and settledByKeeps takes 305 M: each needs its own diagnosis, from docs/proposals/error-retry-cost.md 11. In the bakery no comparison is over 0.3 M steps: pure_first fires 62 times and always fails, lambda_late 37 times; look at what those retries elaborate again.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90467,6 +90467,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8695's and SW-8698's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8709,
+      "title": "nested_laws_are_checked_in_steps_for_each may guard nothing: rewrite_budget doesn't limit the steps it is meant to",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8596's lane: SW-8584's test had the same setting and could never fail; it now counts steps. Say on the option what it limits, and give tests a helper that counts one program's steps without the library's.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8710,
+      "title": "Review: the unifier's older records of failed pairs (CallMemo) don't ask that nothing was solved since the last undo; a kept unfolding may be stuck where a new one computes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
