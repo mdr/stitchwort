@@ -1327,6 +1327,24 @@ struct Slot {
     key: Key,
 }
 
+/// Goes under the binders of one lambda, `match` branch or `let`: a variable
+/// for each of `owns`, `lam` lambdas deep, with the keys from `key` on. What
+/// they own is judged in the scope outside all of them, so it comes as a list
+/// made before the first is bound: a term judged between two of them would
+/// have its variables read as their neighbours (SW-8590).
+fn bind(env: &mut Vec<Slot>, lam: usize, key: Key, owns: Vec<Own>) {
+    env.extend(owns.into_iter().enumerate().map(|(j, own)| Slot {
+        own,
+        lam,
+        key: (key.0, key.1 + j),
+    }));
+}
+
+/// `n` variables that aren't owned, for [`bind`].
+fn unowned(n: usize) -> Vec<Own> {
+    (0..n).map(|_| Own::No(Reason::NotOwned)).collect()
+}
+
 /// A step in [`Occ::fields`] that isn't a record field.
 const UNNAMED: usize = usize::MAX;
 
@@ -1948,13 +1966,10 @@ impl An<'_> {
                 for (b, branch) in branches.iter().enumerate() {
                     let Some(body) = &branch.body else { continue };
                     let base = env.len();
-                    for j in 0..branch.names.len() {
-                        env.push(Slot {
-                            own: Own::Field(scrutinee, b, j, *d),
-                            lam: 0,
-                            key: (ptr(t), b << 16 | j),
-                        });
-                    }
+                    let owns = (0..branch.names.len())
+                        .map(|j| Own::Field(scrutinee, b, j, *d))
+                        .collect();
+                    bind(env, 0, (ptr(t), b << 16), owns);
                     self.tree(body, env, span);
                     env.truncate(base);
                 }
@@ -2368,11 +2383,7 @@ impl An<'_> {
                         Ok(roots) => Own::Roots(roots),
                         Err((reason, _)) => Own::No(reason),
                     };
-                    env.push(Slot {
-                        own,
-                        lam,
-                        key: (ptr(x), 0),
-                    });
+                    bind(env, lam, (ptr(x), 0), vec![own]);
                     self.visit(body, env, lam, span, tail, lf);
                     env.pop();
                     return;
@@ -2387,11 +2398,7 @@ impl An<'_> {
                     Some(parts) => {
                         self.visit(parts.cond, env, lam, span, false, lf);
                         for (node, body) in parts.arms {
-                            env.push(Slot {
-                                own: Own::No(Reason::NotOwned),
-                                lam,
-                                key: (ptr(node), 0),
-                            });
+                            bind(env, lam, (ptr(node), 0), unowned(1));
                             self.visit(body, env, lam, span, false, lf);
                             env.pop();
                         }
@@ -2427,13 +2434,7 @@ impl An<'_> {
             Term::Case(_, _, branches) => {
                 for (b, branch) in branches.iter().enumerate() {
                     if let Some(body) = &branch.body {
-                        for j in 0..branch.names.len() {
-                            env.push(Slot {
-                                own: Own::No(Reason::NotOwned),
-                                lam,
-                                key: (ptr(t), b << 16 | j),
-                            });
-                        }
+                        bind(env, lam, (ptr(t), b << 16), unowned(branch.names.len()));
                         self.visit(body, env, lam, span, false, lf);
                         env.truncate(env.len() - branch.names.len());
                     }
@@ -2626,7 +2627,7 @@ impl An<'_> {
                 },
             }
         };
-        env.push(Slot { own, lam, key });
+        bind(env, lam, key, vec![own]);
         self.visit(b, env, lam, spans.1, tail, lf);
         env.pop();
     }
@@ -2642,13 +2643,8 @@ impl An<'_> {
         lf: &Leaf,
     ) {
         let Some((n, body)) = lambdas(t) else { return };
-        for j in 0..n {
-            env.push(Slot {
-                own: Own::No(reason),
-                lam: lam + 1,
-                key: (ptr(lambda_node(t)), j),
-            });
-        }
+        let owns = (0..n).map(|_| Own::No(reason)).collect();
+        bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
         env.truncate(env.len() - n);
     }
@@ -2687,15 +2683,10 @@ impl An<'_> {
                     {
                         if let Some((n, body)) = lambdas(a) {
                             let base = env.len();
-                            let inner = (ptr(lambda_node(a)), 0);
-                            for j in 0..n {
-                                let own = self.callback_param(s, k, j, &args, cut, env, lf);
-                                env.push(Slot {
-                                    own,
-                                    lam: lam + 1,
-                                    key: (inner.0, j),
-                                });
-                            }
+                            let owns = (0..n)
+                                .map(|j| self.callback_param(s, k, j, &args, cut, env, lf))
+                                .collect();
+                            bind(env, lam + 1, (ptr(lambda_node(a)), 0), owns);
                             self.visit(body, env, lam + 1, innermost_span(a, span), false, lf);
                             env.truncate(base);
                             continue;
@@ -3336,21 +3327,18 @@ impl An<'_> {
         let Some(&lam) = lf.lams.get(&node) else {
             return Err((Reason::UnknownCallback, None));
         };
-        let mut inner: Vec<Slot> = env.to_vec();
-        for j in 0..n {
-            // Why a parameter isn't unshared (the caller's argument used
-            // later, say) is why the result isn't, if it returns it.
-            let own = match self.passed_to(s, k, j, args, cut, env, lf, busy) {
-                Ok(roots) => Own::Roots(roots),
-                Err((reason, at)) => Own::Fails(reason, at),
-            };
-            inner.push(Slot {
-                own,
-                lam,
-                key: (node, j),
-            });
-        }
-        let mut env = inner;
+        // Why a parameter isn't unshared (the caller's argument used later,
+        // say) is why the result isn't, if it returns it.
+        let owns = (0..n)
+            .map(
+                |j| match self.passed_to(s, k, j, args, cut, env, lf, busy) {
+                    Ok(roots) => Own::Roots(roots),
+                    Err((reason, at)) => Own::Fails(reason, at),
+                },
+            )
+            .collect();
+        let mut env: Vec<Slot> = env.to_vec();
+        bind(&mut env, lam, (node, 0), owns);
         let mut body = body;
         loop {
             match body {
@@ -3364,11 +3352,7 @@ impl An<'_> {
                             Err((reason, _)) => Own::No(reason),
                         }
                     };
-                    env.push(Slot {
-                        own,
-                        lam,
-                        key: (ptr(body), 0),
-                    });
+                    bind(&mut env, lam, (ptr(body), 0), vec![own]);
                     body = b;
                 }
                 _ => break,
@@ -3462,13 +3446,7 @@ impl An<'_> {
                 for (b, branch) in branches.iter().enumerate() {
                     let Some(body) = &branch.body else { continue };
                     let base = env.len();
-                    for j in 0..branch.names.len() {
-                        env.push(Slot {
-                            own: Own::No(Reason::NotOwned),
-                            lam: 0,
-                            key: (ptr(t), b << 16 | j),
-                        });
-                    }
+                    bind(&mut env, 0, (ptr(t), b << 16), unowned(branch.names.len()));
                     out.extend(self.judge(body, path, cut, &env, lf)?);
                     env.truncate(base);
                 }
@@ -3489,11 +3467,7 @@ impl An<'_> {
                 let mut out = Vec::new();
                 for (node, body) in parts.arms {
                     let mut env: Vec<Slot> = env.to_vec();
-                    env.push(Slot {
-                        own: Own::No(Reason::NotOwned),
-                        lam: 0,
-                        key: (ptr(node), 0),
-                    });
+                    bind(&mut env, 0, (ptr(node), 0), unowned(1));
                     out.extend(self.judge(body, path, cut, &env, lf)?);
                 }
                 Ok(out)

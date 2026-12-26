@@ -4598,8 +4598,9 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
 /// a ring of functions longer than the search for an unread parameter went, a
 /// named function given some of its arguments, a definition without a
 /// parameter for the array, an instance's method, and a lambda applied where
-/// it is written. The last three read an array out of another, whose items
-/// were taken as unshared because it is. The bounds without a copy hold where
+/// it is written. Three read an array out of another, whose items were taken
+/// as unshared because it is. In the last, a callback changes its second
+/// parameter, and the variable beside the array was read for the array. The bounds without a copy hold where
 /// the machine makes none: the array isn't used again, or a row is read once
 /// out of an array of arrays made here.
 #[test]
@@ -4661,6 +4662,10 @@ fn a_time_bound_without_its_copy_is_refused() {
             "{set}def shared (a: Array Nat): Nat :=\n  match [a].toArray.pop with\n    | None => 0\n    \
              | Some (_, x) => (x.set 0 1).size + a.size\n"
         ),
+        "def over (a: Array Nat) (l: List Nat): Nat :=\n  \
+         (l.foldRight a (x y => y.set x 1)).size + a.size\n\n\
+         def shared (a: Array Nat): Nat := over a [1, 2]\n"
+            .to_string(),
     ];
     let names = [
         "def only (n: Nat): Nat := (reduced (Array.replicate (count := n) 0)).size",

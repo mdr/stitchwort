@@ -692,6 +692,15 @@ test "itemTwiceOnly charged 1" := itemTwiceOnly.time (mk size) / size == 1
 
 def runItemTwiceOnly (n: Nat): Bool := itemTwiceOnly (mk n) == n
 
+def itemReadTwice (a: Array Nat): Nat :=
+  let rows := [a].toArray
+  let first := ((rows.getOr 0 (Array.replicate 1 0)).set 0 1).size
+  first + ((rows.getOr 0 (Array.replicate 1 0)).set 0 2).size
+
+test "itemReadTwice charged 2" := itemReadTwice.time (mk size) / size == 2
+
+def runItemReadTwice (n: Nat): Bool := itemReadTwice (mk n) == 2 * n
+
 def appliedTwoOnly (a: Array Nat): Nat := (((x y: Array Nat) => setAt x.size y) a a).size
 
 test "appliedTwoOnly charged 1" := appliedTwoOnly.time (mk size) / size == 1
@@ -737,3 +746,53 @@ def composedKept (a: Array Nat): Nat := (Again.again ({ cells = a, turn = 1 }: G
 test "composedKept charged 2" := composedKept.time (mk size) / size == 2
 
 def runComposedKept (n: Nat): Bool := composedKept (mk n) == n + 1
+
+-- A callback that changes a parameter after its first: what the array passed
+-- relies on is read outside the lambda, not beside its earlier parameters.
+def applyTo [t: Type] (h: Nat → t → t) (z: t): t := h 3 z
+
+def applyTo2 [t: Type] (h: Nat → Nat → t → t) (z: t): t := h 3 4 z
+
+def secondKept (a: Array Nat): Nat := (applyTo (x y => y.set x 1) a).size + a.size
+
+test "secondKept charged 1" := secondKept.time (mk size) / size == 1
+
+def runSecondKept (n: Nat): Bool := secondKept (mk n) == 2 * n
+
+def secondOnly (a: Array Nat): Nat := (applyTo (x y => y.set x 1) a).size
+
+test "secondOnly charged 0" := secondOnly.time (mk size) / size == 0
+
+def runSecondOnly (n: Nat): Bool := secondOnly (mk n) == n
+
+def thirdKept (a: Array Nat): Nat := (applyTo2 (_ x y => y.set x 1) a).size + a.size
+
+test "thirdKept charged 1" := thirdKept.time (mk size) / size == 1
+
+def runThirdKept (n: Nat): Bool := thirdKept (mk n) == 2 * n
+
+def secondNamedKept (a: Array Nat): Nat := (applyTo (x y => setAt x y) a).size + a.size
+
+test "secondNamedKept charged 1" := secondNamedKept.time (mk size) / size == 1
+
+def runSecondNamedKept (n: Nat): Bool := secondNamedKept (mk n) == 2 * n
+
+def foldRightKept (a: Array Nat): Nat := ([1].foldRight a (x y => y.set x 1)).size + a.size
+
+test "foldRightKept charged 1" := foldRightKept.time (mk size) / size == 1
+
+def runFoldRightKept (n: Nat): Bool := foldRightKept (mk n) == 2 * n
+
+def foldRightOnly (a: Array Nat): Nat := ([1, 2].foldRight a (x y => y.set x 1)).size
+
+test "foldRightOnly charged 0" := foldRightOnly.time (mk size) / size == 0
+
+def runFoldRightOnly (n: Nat): Bool := foldRightOnly (mk n) == n
+
+def foldRightOptionKept (a: Array Nat): Nat := match [1].foldRight (Some a) (x y => y.map (b => b.set x 1)) with
+  | Some b => b.size + a.size
+  | None => 0
+
+test "foldRightOptionKept charged 1" := foldRightOptionKept.time (mk size) / size == 1
+
+def runFoldRightOptionKept (n: Nat): Bool := foldRightOptionKept (mk n) == 2 * n

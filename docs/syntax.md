@@ -2217,7 +2217,7 @@ the runtimes charge (D3873):
   unshared, it charges a copy. The commonest case is a fold over an array
   that is used again, `xs.foldLeft a step` with `a` read afterwards: every
   step is charged a copy, though only the first makes one. Folding over
-  `a.copy` instead is charged the one copy
+  `a.copy` instead is charged for that one copy, however many steps
   (`crates/cli/tests/running/copy_model/copy_model.sw` has the known cases,
   each with the machine's count beside it). The whole-array operations (`map`, `foldLeft`,
   `tabulate`, …) are derived from their definitions as usual. A trusted

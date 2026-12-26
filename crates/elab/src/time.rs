@@ -2408,7 +2408,8 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// Runs `f` under binders at depth `d`, `d + 1`, … with the given
-    /// types, which are dropped again after.
+    /// types, which are dropped again after. No more types than binders: one
+    /// too many would be read as the type of a binder further in.
     fn under<T>(&self, d: usize, types: Vec<Option<Term>>, f: impl FnOnce() -> T) -> T {
         {
             let mut stack = self.binders.borrow_mut();
@@ -2783,7 +2784,7 @@ impl Walk<'_> {
         // parameters' types, so they are worked out when it asks.
         if cost.is_err() && self.untyped.get() {
             let types = self.method_param_types(iface, field, dict, d)?;
-            cost = self.under(d, types, walk);
+            cost = self.under(d, first(types, m), walk);
         }
         self.untyped.set(outer);
         let cost = cost?.unwrap_or_else(|| number(0));
@@ -3281,7 +3282,9 @@ impl Walk<'_> {
                 arrow = cod.strip_loc();
             }
             let cost = self.in_lambda(term, || {
-                self.under(d, types, || self.cost(body, d + names.len()))
+                self.under(d, first(types, names.len()), || {
+                    self.cost(body, d + names.len())
+                })
             })?;
             let cost = cost.unwrap_or_else(|| number(0));
             let nat = self.e.nat()?;
@@ -3425,7 +3428,8 @@ impl Walk<'_> {
                                 let passed = self.passed_cost(args[k].0, d)?;
                                 args_cost = self.plus(args_cost, passed);
                             }
-                            let given = self.cost_function(args[k].0, d)?;
+                            let types = self.callback_types(*id, &args[..k])?;
+                            let given = self.cost_function(args[k].0, types, d)?;
                             call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
                         }
                         for (k, iface, field) in methods {
@@ -3749,8 +3753,14 @@ impl Walk<'_> {
 
     /// The cost function for a function argument: a parameter's own cost
     /// parameter, or for a lambda, a lambda over the same parameters
-    /// returning its body's cost.
-    fn cost_function(&self, arg: &Term, d: usize) -> std::result::Result<Term, Why> {
+    /// returning its body's cost, `types` being its parameters'
+    /// ([`Self::callback_types`]).
+    fn cost_function(
+        &self,
+        arg: &Term,
+        types: Vec<Option<Term>>,
+        d: usize,
+    ) -> std::result::Result<Term, Why> {
         let original = arg;
         let arg = arg.strip_loc();
         if let Term::Var(ix) = arg
@@ -3767,12 +3777,44 @@ impl Walk<'_> {
         if binders.is_empty() {
             return self.named_cost_function(arg, d);
         }
-        let cost = self.in_lambda(original, || self.cost(body, d + binders.len()))?;
+        let cost = self.in_lambda(original, || {
+            self.under(d, first(types, binders.len()), || {
+                self.cost(body, d + binders.len())
+            })
+        })?;
         let cost = cost.unwrap_or_else(|| number(0));
         Ok(binders
             .into_iter()
             .rev()
             .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+
+    /// The types of the parameters of the function that `callee` takes next
+    /// after `before`, each in the context before it, as its type says: a
+    /// copy charged in a lambda passed there needs them.
+    fn callback_types(
+        &self,
+        callee: DefId,
+        before: &[(&Rc<Term>, Icit)],
+    ) -> std::result::Result<Vec<Option<Term>>, Why> {
+        let mut ty = self.e.kernel.def(callee).ty().strip_loc().clone();
+        for (a, _) in before {
+            let Term::Pi(_, _, _, cod, _) = &ty else {
+                return Ok(Vec::new());
+            };
+            let next = (cod.instantiate(&self.e.ev(), a)).map_err(|e| e.to_string())?;
+            ty = next.strip_loc().clone();
+        }
+        let Term::Pi(_, _, dom, _, _) = &ty else {
+            return Ok(Vec::new());
+        };
+        let mut types = Vec::new();
+        let mut arrow = dom.strip_loc();
+        while let Term::Pi(_, _, dom, cod, _) = arrow {
+            types.push(Some((**dom).clone()));
+            arrow = cod.strip_loc();
+        }
+        Ok(types)
     }
 
     /// Runs `f` on the body of `function`, a lambda or one applied in place: a
@@ -3914,6 +3956,12 @@ impl Walk<'_> {
             Term::Lam(x, Icit::Explicit, Rc::new(b), mark)
         }))
     }
+}
+
+/// The first `n` of `types`, for [`Walk::under`].
+fn first(mut types: Vec<Option<Term>>, n: usize) -> Vec<Option<Term>> {
+    types.truncate(n);
+    types
 }
 
 fn number(n: u32) -> Term {
