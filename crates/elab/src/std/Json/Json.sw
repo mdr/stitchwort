@@ -67,12 +67,39 @@ def Json.int (number: Int): Json := JNumber { digits = number, exponent = 0 }
 --| The whole number as JSON.
 def Json.nat (number: Nat): Json := Json.int number.toInt
 
---| The number as JSON text: `1200`, `-5`, `125e-1`.
+--| The most decimals a number is written with ([`Json.Number.toText`]). 18
+--| is the most that amounts in use have (the smallest unit of the currency
+--| ether is 1e-18), and a bound there must be: `1e-1000000000` is a
+--| number too, and with its zeros written out it would be a gigabyte.
+def Json.Number.mostDecimals: Nat := 18
+
+--| Whether the number is written with a point: it has decimals, and no
+--| more than [`Json.Number.mostDecimals`].
+def Json.Number.hasPoint (number: Json.Number): Bool := match number.exponent with
+  | NegSucc before => before < Json.Number.mostDecimals
+  | OfNat _ => False
+
+--| `size` with a point before its last `places` digits, a 0 in front of
+--| the point where there are no others, and `rest` after it all.
+def Json.Number.pointedOnto (rest: List Char) (size: Nat): (places: Nat) → List Char
+  | 0 => (Nat.toText size).toList ++ ['.', ..rest]
+  | Succ places => Json.Number.pointedOnto [Nat.digitChar (size % 10), ..rest] (size / 10) places
+
+--| The number as JSON text: `1200`, `-5`, `12.5`. Decimals are all
+--| written, up to 18 of them ([`Json.Number.mostDecimals`]), zeros at the
+--| end too: 1250 thousandths, `{ digits = 1250, exponent = -3 }`, is
+--| `1.250`, which reads back as those thousandths, where `1.25` would read
+--| back as 125 hundredths. With more decimals than that, and with zeros to
+--| be added at the end, the number keeps its exponent: `1e-19`, `12e2`.
 def Json.Number.toText (number: Json.Number): Text :=
-  if number.exponent == 0 then number.digits.toText else "${number.digits}e${number.exponent}"
+  if number.hasPoint then
+    let size := Json.Number.pointedOnto [] number.digits.natAbs number.exponent.natAbs
+    Text.fromList (if number.digits.isNeg then ['-', ..size] else size)
+  else if number.exponent == 0 then number.digits.toText
+  else "${number.digits}e${number.exponent}"
 
 --| The number as a person would write it, for error messages: `1200.5`
---| where [`Json.Number.toText`] writes `12005e-1`, and `1200` for `12e2`.
+--| as [`Json.Number.toText`] writes it, and `1200` where that writes `12e2`.
 --| A number with an exponent beyond ±20 keeps its exponent (`1e400`).
 def Json.Number.plain (number: Json.Number): Text :=
   let places := number.exponent.natAbs
@@ -291,7 +318,17 @@ test "Json: a value's text" :=
 
 test "Json: numbers are written as kept" :=
   [Json.int (-5), JNumber { digits = 125, exponent = -1 }, JNumber { digits = 1, exponent = 400 }].map .toText
-    == ["-5", "125e-1", "1e400"]
+    == ["-5", "12.5", "1e400"]
+
+--| Numbers with decimals, and with exponents either side of what is
+--| written out.
+def Json.Tests.decimals: List Json :=
+  [(1250, -3), (125, -2), (5, -3), (-1250, -3), (-5, -1), (0, -2), (1, -18), (1, -19), (-1, -1000000000), (12, 2)].map
+    ((digits, exponent) => JNumber { digits, exponent })
+
+test "Json: a number with decimals is written with a point, up to 18 of them" :=
+  Json.Tests.decimals.map .toText
+    == ["1.250", "1.25", "0.005", "-1.250", "-0.5", "0.00", "0.000000000000000001", "1e-19", "-1e-1000000000", "12e2"]
 
 test "Json: a number in a message is written plainly" :=
   [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21)].map ((digits, exponent) =>
