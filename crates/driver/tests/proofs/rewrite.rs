@@ -297,12 +297,51 @@ fn nested_laws_are_checked_in_steps_for_each() {
     assert_eq!(codes(Some(80_000_000), example), Vec::<&str>::new());
 }
 
-/// A wrong rule is refused for what is wrong with it: in 215 million steps,
-/// where it took 324 million (SW-8584).
+/// `handler-rule-false.sw` with `tests` tests before its write, where the
+/// file has two, in `namespace`.
+fn wrong_rule_after(tests: usize, namespace: &str) -> String {
+    let example = include_str!("../../../../examples/reject/handler-rule-false.sw");
+    let step = "  if pence == 2 then Throw.throw 2\n";
+    let law = "    testing _ _ _ (_ => before) (_ =>\n";
+    let end = "rewrite is then before)))";
+    for part in [step, law, end] {
+        assert_eq!(example.matches(part).count(), 1, "{part}");
+    }
+    let more = tests - 1;
+    let import = "import Std (";
+    assert_eq!(example.matches(import).count(), 1, "{import}");
+    let steps: String = (2..=tests)
+        .map(|n| format!("  if pence == {n} then Throw.throw {n}\n"))
+        .collect();
+    example
+        .replace(import, &format!("namespace {namespace}\n\n{import}"))
+        .replace(step, &steps)
+        .replace(law, &law.repeat(more))
+        .replace(
+            end,
+            &format!("rewrite is then before)){}", ")".repeat(more)),
+        )
+}
+
+/// A wrong rule is refused for what is wrong with it, in steps that don't
+/// double with each test before the write: 15, 82 and 198 million, where two
+/// tests took 216 and three 582 (SW-8596), and two had taken 324 (SW-8584).
+/// The steps are counted, since `rewrite_budget` doesn't limit them here.
 #[test]
 fn a_wrong_rule_about_a_handler_is_refused_in_time() {
-    let example = include_str!("../../../../examples/reject/handler-rule-false.sw");
-    assert_eq!(codes(Some(250_000_000), example), ["E-TYPE-MISMATCH"]);
+    // The first load brings in the library's files that the program uses:
+    // their steps aren't what is measured.
+    let mut session = Session::new();
+    let _ = session.load("first.sw", &wrong_rule_after(1, "First"));
+    for (tests, most) in [(1, 20_000_000), (2, 110_000_000), (3, 260_000_000)] {
+        let before = session.elab.kernel.machine.budget.total_work();
+        let text = wrong_rule_after(tests, &format!("Rule{tests}"));
+        let found = session.load(&format!("rule{tests}.sw"), &text);
+        let steps = session.elab.kernel.machine.budget.total_work() - before;
+        let codes = found.err().map(|errors| error_codes(&errors));
+        assert_eq!(codes, Some(vec!["E-TYPE-MISMATCH"]), "{tests} tests");
+        assert!(steps < most, "{tests} tests took {steps} steps");
+    }
 }
 
 /// A goal about a list sorted as a request asks holds every order it may
