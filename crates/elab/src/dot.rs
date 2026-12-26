@@ -23,7 +23,9 @@ use stitchwort_syntax::ast::{
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::bound_names::{self, Known, Stands};
-use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert, note_origin};
+use crate::check::{
+    Arg, Ctx, Result, apply_args, implicit_arg_for_call, infer, insert, note_origin,
+};
 use crate::named::Slot;
 use crate::reads::Ask;
 use crate::{Global, scope};
@@ -3065,7 +3067,7 @@ fn call(
             unreachable!("the receiver's parameter is in the signature");
         };
         if icit.is_implicit() {
-            let meta = implicit_arg(cx, icit, &dom);
+            let meta = implicit_arg_for_call(cx, icit, &dom, Some(f));
             // So a mismatch that names this unknown can say whose it is.
             note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
             let value = cx.eval(&meta)?;

@@ -90,6 +90,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| counts, sums, least and greatest, overall and for each group.
 --| `Sql/Paging.sw`: the rows after a place in an order, a page at a time.
 --| `Sql/Schema.sw`: a table compared with the database's schema.
+--| `Sql/Arithmetic.sw`: the sum and the difference of two numbers of a row.
+--| `Sql/WithTotals.sw`: each row with totals of the rows of other tables that
+--| go with it (`Sql.WithTotals`).
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.

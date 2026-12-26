@@ -1,0 +1,94 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "L-UNUSED-ABILITY",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "check",
+        "edits": [
+          {
+            "range": [
+              8,
+              43,
+              8,
+              49
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Drop the ability from the row (check the result)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "nothing here performs `Fail`",
+        "range": [
+          8,
+          43,
+          8,
+          47
+        ]
+      }
+    ],
+    "message": "`Fail` is declared but never performed",
+    "notes": [
+      "the body calls no operation of this ability and no call it makes needs it; the quick fix \"Drop the ability from the row\" removes it"
+    ],
+    "range": [
+      8,
+      43,
+      8,
+      47
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "request",
+          "type": "Request"
+        },
+        {
+          "name": "count",
+          "type": "Nat"
+        },
+        {
+          "name": "by",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem respondGrowsGoal1 (request: Request) (count: Nat) (by: Nat): count ≤ (State.run count (_ => Http.answer (_ => if by == 0 then Http.refuse Status.conflict \"zero\" \"nothing to add\" else let y := State.get (); let y := State.put (y + by); Http.ok \"counted\") request)).fst := ?",
+      "target": "count ≤ (State.run count (_ => Http.answer (_ => if by == 0 then Http.refuse Status.conflict \"zero\" \"nothing to add\" else let y := State.get (); let y := State.put (y + by); Http.ok \"counted\") request)).fst"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "request: Request\ncount: Nat\nby: Nat\n⊢ count ≤ (State.run count (_ => Http.answer (_ => if by == 0 then Http.refuse Status.conflict \"zero\" \"nothing to add\" else let y := State.get (); let y := State.put (y + by); Http.ok \"counted\") request)).fst",
+        "range": [
+          27,
+          41,
+          27,
+          42
+        ]
+      }
+    ],
+    "message": "in `respondGrows`",
+    "notes": [],
+    "range": [
+      27,
+      41,
+      27,
+      42
+    ],
+    "severity": "goal"
+  }
+]

@@ -590,7 +590,39 @@ theorem everyAnswerIsJson ∀ (request: Http.Request):
 
 `Http.Routes.everyAnswer` walks the list of routes as it is written. It takes the routes, the request, and the property as a function of the answer (a thunk, `answer ()`, because routes may perform abilities). Then come the proofs: that the property holds of the library's 404, of its 405 whatever methods it lists, and one proof for each route in order, with `()` to end them. `Http.Route.onKeeps` is the proof for a route made with `Route.on` (`Http.Route.fixedKeeps` for `Route.fixed`): its first function is given whatever the path's holes held and proves the property of the handler's answer, and its second proves it of the 400 for a query or a body that doesn't read. Inside the first, the goal is about `Http.ok (quote ask)` as the service runs it, and `match reify` says the two things `quote` can do: return, or refuse. Add a route and the theorem stops compiling until the new route has its proof.
 
-Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`. A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with, and [examples/notes.sw](examples/notes.sw) uses it to prove that nothing but a POST is ever answered 201, in a service with a query parameter, bodies and routes under a prefix. A service whose handlers keep state can have such a fact too, stated round the handlers that run it: [chapter 13](13-a-service-that-remembers.md) ends with one.
+Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`.
+
+A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with. [examples/notes.sw](examples/notes.sw) is a service with a query parameter, bodies and routes under a prefix, and this says that nothing but a POST is ever answered 201:
+
+<!-- snippet: notes.sw#only-post-creates -->
+```stitchwort
+--| Nothing but a POST is ever answered 201: whatever the address, the
+--| query and the body, and under `/admin` too. Each route has its proof, in
+--| the list's order. The creating route may use that the request is a
+--| POST (`own`); every other answer is some other status, so `made`, which
+--| says it was 201, can't hold; a query or a body that doesn't read is a
+--| 400 (`bad`); and `/notes/{id}` has nothing to refuse with.
+theorem onlyPostCreates ∀ (request: Http.Request)
+    (created: (routes.answer request).status.code = 201):
+    request.method.name = "POST" :=
+  Http.Routes.everyAnswer routes request
+    (answer => (answer ()).status.code = 201 → request.method.name = "POST")
+    (wrong => arithmetic)
+    (allowed wrong => arithmetic)
+    (
+      Http.Route.ownKeeps _ _ _ (own => Http.Route.onKeeps _ _ _ _ _ (note made => own) (error bad made => arithmetic)),
+      Http.Route.onKeeps _ _ _ _ _ (tag made => arithmetic) (error bad made => arithmetic),
+      Http.Route.onQuietKeeps _ _ _ _ _ (Http.FixedPath.holeQuiet _ _) (id made =>
+        match shelf.get id with | None => arithmetic),
+      Http.Route.onKeeps _ _ _ _ _ (pair made => arithmetic) (error bad made => arithmetic),
+      Http.Routes.underKeeps admin "admin" _ _ (rest => (Http.Route.fixedKeeps _ _ _ _ _ (made => arithmetic), ()))
+    )
+    created
+```
+
+One proof for each route again. The first route is the one that creates, so it needs to know that the request is a POST: `Http.Route.ownKeeps` gives that as `own`. For the others `made` says that the answer was a 201, which it can't be, and `arithmetic` sees it from the two numbers. The list under `/admin` has its own proofs, in `Http.Routes.underKeeps`.
+
+A service whose handlers keep state can have such a fact too, stated round the handlers that run it: [chapter 13](13-a-service-that-remembers.md) ends with one.
 
 ## Describing the service to other tools
 
@@ -925,6 +957,8 @@ def respond (parcels: Origin) (request: Request): {Client, Throw ApiError, Fail}
   Http.Routes.respond [Route.on Get Paths.delivery (postcode => Http.ok (delivery parcels postcode))] request
 ```
 
+This handler only asks a question. If a call takes money, or changes anything on the other side, don't make it in a handler like this: a time limit that runs out leaves you not knowing whether it happened. [Chapter 16](16-somebody-elses-api.md) shows what to do instead.
+
 The parcel service's "we don't deliver there" becomes an answer of the shop's own. For everything else there is `failed`, which sorts the problems once for the whole service:
 
 <!-- snippet: shop.sw#failed -->
@@ -973,7 +1007,7 @@ Stop the parcel service and ask again: the answer is a 503, and the shop prints 
 
 What to know of a call that is sent:
 
-- **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows.
+- **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows ([chapter 16](16-somebody-elses-api.md#why-the-route-doesnt-call) has a way round).
 - **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again.
 - **`NotSent` means that nothing can have arrived**, because the network didn't get there. If any of the request may have, it is `NoAnswer`.
 - **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`. A longer answer is a `Misread`.

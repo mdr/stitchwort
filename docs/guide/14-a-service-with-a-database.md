@@ -1088,6 +1088,44 @@ To group by two columns, as in jobs per mechanic per day, give `groupByAll` both
 
 `.having .total (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test.
 
+**Two columns together.** The database can add two numbers of a row, or take one from the other. With invoices that have a `total` and what is `paid`, this is the list with the most left to pay first:
+
+`Invoices.table.all.ordered ((Sql.the .total).minus (Sql.the .paid)).descending`
+
+`.plus` is the sum. Either can also be chosen, grouped by and added up, as a column can, and two columns are compared by their difference: `.whereThat (((Sql.the .total).minus (Sql.the .paid)).passes (Sql.moreThan 0))` keeps the invoices with something left. Three things to know:
+
+- The result is an `Int`. Where 95 is paid of 80 it is -15, and not the 0 that a `Nat` would stop at.
+- Of two columns that may be null it is an `Option Int`, null where either is. To count a null as nothing, write `(Sql.the .discount).orZero`; you have to when the other column can't be null.
+- A sum too large for the database's `bigint` is an error from the database, never another number. A difference of two `Nat` columns always fits.
+
+**What other tables come to, beside each row.** Often what is paid is no column but rows of a table of its own, and what was credited is in another. Joining an invoice with both would count each payment once for every credit note. `Sql.WithTotals` gives each row the totals of the rows that go with it, in a record of yours:
+
+<!-- snippet: ../../../examples/accept/sql-accounts.sw@Account,accounts,left,owedBy -->
+```stitchwort
+type Account = { invoice: Invoice, paid: Int, credited: Int }
+
+def accounts: Sql.WithTotals Books Invoice Account Account :=
+  Sql.WithTotals.of (invoice paid credited => { invoice, paid, credited })
+    |> .each .invoice Invoices.table.all
+    |> .with .paid Payments.table.all Books.paymentOf.fromTarget (Sql.the .amount).sumOrZero
+    |> .with .credited Credits.table.all Books.creditOf.fromTarget (Sql.the .amount).sumOrZero
+
+def left: Sql.Expr Account Int := (Sql.the .invoice.total).minus (Sql.the .paid) |> .minus (Sql.the .credited)
+
+def owedBy (customer: Text): Sql.Ordered Books Account Account :=
+  accounts.query.where .invoice.customer (Sql.is customer)
+    |> .whereThat (left.passes (Sql.moreThan 0))
+    |> .ordered left.descending
+    |> .thenBy (Sql.ascending .invoice.id)
+```
+
+`Sql.WithTotals.of` takes the function that makes the record. `.each` says which rows it is for. Each `.with` then fills one field: from which rows, how they go with the invoice (the link, from its target's side), and which total of them. `accounts.query` is a query like any other. Its rows are the invoices, each of them once, and it is narrowed, sorted and [paged](#a-page-at-a-time) by any field of the record, by `.invoice.customer` as by `left`. It is sent as one statement.
+
+- An invoice with no payments has 0 paid, by `sumOrZero` or `Sql.count`. `.sum`, `.least` and `.greatest` are `None` there.
+- What `.with` takes is a query, so it may be narrowed: this year's payments in one field, and all of them in another.
+- The database adds up the payments for each invoice it looks at, and may do it again for each place that names the sum, so give `payments` an index on `invoice`.
+- `accounts.rowsKept` says that no invoice is lost or comes twice, and `accounts.found` what each record is made of. In [examples/accept/sql-accounts.sw](../../examples/accept/sql-accounts.sw) they prove that everything `owedBy` lists is one of the customer's invoices, with something left to pay.
+
 A report often wants several totals of each group, and a row of it: how many jobs each owner has brought, how many of them were taken on, and the newest. The totals go into a record, each beside its field, and one statement answers them all. `firstOfEach` gives a row of each group, the first in the orders listed:
 
 <!-- snippet: workshop-mechanics.sw#report -->
@@ -1613,7 +1651,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `order by`, with `asc`, `desc`, `nulls first` and `nulls last`, and `limit $n`;
 - `for update`, `for update skip locked`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll`, `having` and `firstOfEach`. What neither can say, fetch the rows and work out.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups, totals and the difference of two columns are for the pipes: `groupBy`, `groupByAll`, `having`, `firstOfEach`, `plus` and `minus`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 
@@ -1748,7 +1786,11 @@ Release 3 goes on beside it, because it said that the column is left over. A cop
 - *Another type* for a column is a new column, and so a change of name.
 - *A column with a foreign key, or in the table's key*, can't be left over, since the program's model would be wrong about deletes. Nor can one in a unique constraint, unless it may be null and has no default. For those the service has to stop.
 
-Don't name a column that is left over in an [SQL text](#sql-text). The text is checked against the schema, which still has it.
+An [SQL text](#sql-text) that names a column that is left over would fail once the column is dropped. `Schema.current` still has the column, so check the texts against the schema without it:
+
+`def Schema.used: Sql.Schema := Schema.current.asUsedBy Tables.all`
+
+A text that is a `Sql.Checked Schema.used Nat Latest`, and its meaning a `Sql.Meant Schema.used Shop Nat Latest`, then stops the build if it names one: `the column name is left over: a migration will drop it, and this statement would then fail`. With no column left over, `Schema.used` has the same tables and columns as `Schema.current`, so a service that has texts can use it from the start.
 
 ## What isn't there
 
@@ -1757,4 +1799,4 @@ Don't name a column that is left over in an [SQL text](#sql-text). The text is c
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
 
-The workshop runs. [Chapter 15](15-a-rule-about-every-request.md) proves that no request, whatever it is and whatever comes at the same moment, leaves a finished job without its charge.
+The workshop runs. [Chapter 15](15-a-rule-about-every-request.md) proves that no request, whatever it is and whatever comes at the same moment, leaves a finished job without its charge. [Chapter 16](16-somebody-elses-api.md) adds a call to somebody else's API, for which no transaction can answer.

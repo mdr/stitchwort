@@ -1531,6 +1531,19 @@ impl<'e> Ctx<'e> {
         pretty::computed_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
     }
 
+    /// `d`, an error that an automatic argument of the call
+    /// [`Ctx::auto_call`] can't be settled, with the note that the called
+    /// definition's `@[auto.help]` gives, if it has one.
+    pub(crate) fn auto_help(&self, d: Diagnostic) -> Diagnostic {
+        match &self.auto_call {
+            Some(crate::auto::Wanted::Call(id)) => match self.e.tables.auto_helps.get(id) {
+                Some(help) => d.with_note(help.as_str()),
+                None => d,
+            },
+            _ => d,
+        }
+    }
+
     /// `d` with the "is opaque" notes (docs/proposals/opaque-definitions.md
     /// §6.10) for the opaque definitions left folded in `values`, the sides
     /// of a failed comparison. Error path only.

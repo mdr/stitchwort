@@ -1124,6 +1124,7 @@ pub(super) fn infer_app_with(
             crate::scope::CallSite {
                 argc: call_argument_count(args),
                 proof: cx.body_wants_proof(),
+                value: false,
             },
         )),
         Some((Global::Def(id), _)) => {

@@ -90,6 +90,13 @@ pub(crate) const NAMES: &[&str] = &[
     "afterBefore",
 ];
 
+/// Whether the compiler may make `T.member` with a type `T` that doesn't
+/// declare it: an enumeration's [`NAMES`], a record's `ext`, and what other
+/// types get.
+pub fn made_with_a_type(member: &str) -> bool {
+    NAMES.contains(&member) || matches!(member, "ext" | "iso" | "induct" | "All")
+}
+
 /// The `Std.Nat` lemmas the derived `after` and `before` lemmas use.
 const CYCLE_LEMMAS: &[&str] = &[
     "cycleIndex",

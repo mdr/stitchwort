@@ -316,6 +316,11 @@ pub(crate) struct ModuleState {
     pub marked_keys: HashMap<usize, String>,
     /// The types whose mark is refused, each at its mark.
     pub refused_marks: Vec<ast::Name>,
+    /// Where a program's declarations write a name that nothing around it
+    /// binds, as their syntax tells: such a name means what the file has in
+    /// scope, whichever way the declaration is checked
+    /// ([`Elaborator::means_nothing_anywhere`]).
+    pub unbound: Rc<HashSet<Span>>,
 }
 
 /// What an instance may need of its module's other instances
@@ -2701,6 +2706,7 @@ impl Elaborator {
         let mut referenced: HashSet<String> = HashSet::default();
         let mut has_test = false;
         let mut mentions_abort = false;
+        let mut unbound: HashSet<Span> = HashSet::default();
         for (index, item) in items.iter().enumerate() {
             has_test |= matches!(item.decl, Decl::Test { .. });
             self.unit.module.file = Some(self.unit.module.items[index].file);
@@ -2814,8 +2820,22 @@ impl Elaborator {
             let marked = self.unit.module.marked.get(&index);
             let marked = marked.map(|item| item.marked.clone());
             let values = marked.iter().flat_map(|marked| marked.values());
-            let refs = (decl_refs(item.decl, item.equations).into_iter())
-                .chain(values.map(|name| (Ref::Name(name), false)));
+            let written = decl_refs(item.decl, item.equations);
+            if own.is_none() {
+                let bound = bound_unseen(item.decl, item.equations);
+                unbound.extend((written.iter()).filter_map(|(r, in_header)| match r {
+                    // A header may be generalised over a small letter's name.
+                    Ref::Name(n)
+                        if n.span.start < n.span.end
+                            && !bound.contains(&n.text.as_str())
+                            && !(*in_header && n.text.starts_with(char::is_lowercase)) =>
+                    {
+                        Some(n.span)
+                    }
+                    _ => None,
+                }));
+            }
+            let refs = (written.into_iter()).chain(values.map(|name| (Ref::Name(name), false)));
             for (r, in_header) in refs {
                 mentions_abort |= match &r {
                     Ref::Name(n) => n.text.rsplit('.').next() == Some("Abort"),
@@ -2881,6 +2901,7 @@ impl Elaborator {
             }
             self.unit.module.items[index].deps = deps;
         }
+        self.unit.module.unbound = Rc::new(unbound);
         // A test that performs `Abort` is checked through
         // `Std.Fail.testOutcome` (`load_test_outcome`), whose file no source
         // names and which would load part way through the namespace, so

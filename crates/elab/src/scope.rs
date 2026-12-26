@@ -1403,6 +1403,9 @@ pub(crate) struct CallSite {
     /// Whether the body around it wants a proof (`Some(true)`) or a value
     /// (`Some(false)`), when that is easy to see.
     pub proof: Option<bool>,
+    /// Whether the name stands on its own where a value is wanted that isn't
+    /// a function: what takes an argument can't be meant.
+    pub value: bool,
 }
 
 impl Elaborator {
@@ -2357,6 +2360,14 @@ impl Elaborator {
         if !self.unit.loading_prelude && base.starts_with("Std.") {
             return Err(refuse(&base));
         }
+        // Two or more names of the library's: whichever is meant.
+        if !self.unit.loading_prelude
+            && let Resolved::Ambiguous(keys, _) = self.resolve_short(first, false)
+            && let Some((last, others)) = keys.split_last()
+            && keys.iter().all(|key| key.starts_with("Std."))
+        {
+            return Err(refuse(&format!("{}` or `{last}", others.join("`, `"))));
+        }
         Ok(format!("{base}.{rest}"))
     }
 
@@ -2456,16 +2467,54 @@ impl Elaborator {
                 name.span,
                 format!("this would add a second `{first}.{}`", short(target)),
             )
-            .with_note(format!(
-                "`{target}` is declared in namespace {owner}, and a type's own functions come \
-                 first: give this one another name"
-            ));
+            .with_note(match self.made_with_its_type(target) {
+                Some(made) => format!(
+                    "{made}: give this one another name, or declare it beside the type, in {owner}"
+                ),
+                None => format!(
+                    "`{target}` is declared in namespace {owner}, and a type's own functions come \
+                     first: give this one another name"
+                ),
+            });
             if span.file == name.span.file {
                 d = d.with_label(span, "declared here");
             }
             return Err(d);
         }
         Ok(())
+    }
+
+    /// Where nobody wrote the function `key`, `T.f`, since the compiler made
+    /// it with the type `T`: how `T` comes to have it, for a message about
+    /// the name.
+    pub(crate) fn made_with_its_type(&self, key: &str) -> Option<String> {
+        let ty = parent(key)?;
+        let (Some((Global::Def(_), at)), Some((Global::Data(_), of))) =
+            (self.scope.get(key), self.scope.get(ty))
+        else {
+            return None;
+        };
+        // What is written has a place of its own; what is made has the
+        // whole of its type's declaration, or the type's name in it.
+        if at.file != of.file || at.start > of.start || at.end < of.end {
+            return None;
+        }
+        let member = short(key);
+        Some(if crate::derive_index::NAMES.contains(&member) {
+            format!(
+                "every type whose constructors have no fields has `index`, `before`, `after` and \
+                 some others by itself, so `{}` is written nowhere (`stitchwort doc {}` shows it)",
+                display(key),
+                display(key)
+            )
+        } else {
+            format!(
+                "the compiler makes `{member}` for `{}`, so it is written nowhere \
+                 (`stitchwort doc {}` shows it)",
+                display(ty),
+                display(key)
+            )
+        })
     }
 
     /// The extension `T.f` means here, `target` being `T.f`'s key in `T`'s
@@ -2838,11 +2887,14 @@ impl Elaborator {
                 .collect();
             return Some(format!("did you mean {}?", or_list(&alike)));
         }
-        let functions: Vec<String> = (members.iter())
-            .filter(|m| self.is_written_function(key, m))
-            .map(|m| format!("`{m}`"))
-            .collect();
-        match &functions[..] {
+        let written = |function: bool| -> Vec<String> {
+            (members.iter())
+                .filter(|m| self.is_written(key, m, function))
+                .map(|m| format!("`{m}`"))
+                .collect()
+        };
+        let functions = written(true);
+        let note = match &functions[..] {
             [] => None,
             [one] => Some(format!("the one function in `{shown}` is {one}")),
             [init @ .., last] if init.len() < FUNCTIONS_LISTED => Some(format!(
@@ -2850,13 +2902,21 @@ impl Elaborator {
                 init.join(", ")
             )),
             _ => None,
-        }
+        }?;
+        Some(match &written(false)[..] {
+            [one] => format!("{note}, and its one constant is {one}"),
+            [init @ .., last] if init.len() < CONSTANTS_LISTED => format!(
+                "{note}, and its constants are {} and {last}",
+                init.join(", ")
+            ),
+            _ => note,
+        })
     }
 
-    /// Whether `key.member` is a function someone wrote: not a theorem, an
-    /// instance, a field, a constructor, or what a type's declaration
-    /// generates.
-    fn is_written_function(&self, key: &str, member: &str) -> bool {
+    /// Whether `key.member` is a function (or, without `function`, a
+    /// constant) someone wrote: not a theorem, an instance, a field, a
+    /// constructor, or what a type's declaration generates.
+    fn is_written(&self, key: &str, member: &str, function: bool) -> bool {
         let full = format!("{key}.{member}");
         let field = || {
             matches!(self.scope.get(key), Some((Global::Data(d), _))
@@ -2874,17 +2934,21 @@ impl Elaborator {
                 !self.is_proof_name(&full)
                     && !def.instance()
                     && owner != Some(def.span())
-                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..))
+                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..)) == function
                     && !field()
             }
             Some((Global::Pending(..), _)) => {
                 self.library_index()
-                    .is_some_and(|index| index.is_written_function(&full))
+                    .is_some_and(|index| index.is_written(&full, function))
                     && !field()
             }
             Some((Global::Unchecked(i), _)) => {
                 let item = &self.unit.module.items[i];
-                item.function && !item.theorem && !item.instance
+                item.function == function
+                    && item.kind == crate::module::Kind::Def
+                    && !item.synonym
+                    && !item.theorem
+                    && !item.instance
             }
             _ => false,
         }
@@ -3492,18 +3556,42 @@ impl Elaborator {
     /// name writes, when every one is positional: enough to tell apart
     /// library names of different arities (SW-3978).
     pub(crate) fn unknown(&self, name: &ast::Name, argc: Option<usize>) -> Diagnostic {
-        self.unknown_in_call(name, CallSite { argc, proof: None })
+        self.unknown_in_call(
+            name,
+            CallSite {
+                argc,
+                ..CallSite::default()
+            },
+        )
     }
 
     /// [`Self::unknown`], with what the call site tells about the name.
     fn unknown_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
         // Often built by a lookup that is only a guess and thrown away: its
         // scans for suggestions count only if the error is reported.
-        reads::for_diagnostic(|| self.unknown_in_call_worded(name, call))
+        let d = reads::for_diagnostic(|| self.unknown_in_call_worded(name, call));
+        match self.means_nothing_anywhere(name, &d) {
+            true => d.with_certain(),
+            false => d,
+        }
+    }
+
+    /// Whether `d`, the error for `name`, ends the tries: the program wrote
+    /// `name` where nothing binds it, nothing in scope has it, and it isn't
+    /// the name of a constructor, which the expected type may bring. No
+    /// other way of checking the declaration gives it a meaning then, and
+    /// trying them took a minute for a proof of 25 lines (SW-8667).
+    fn means_nothing_anywhere(&self, name: &ast::Name, d: &Diagnostic) -> bool {
+        d.kind == stitchwort_syntax::Kind::UnknownName
+            && d.unknown_name_data() == Some(name.text.as_str())
+            && self.unit.module.unbound.contains(&name.span)
+            && matches!(self.resolve(&name.text), Resolved::Missing)
+            && !crate::RESERVED.contains(&name.text.as_str())
+            && !self.scope.followers.contains_key(name.text.as_str())
     }
 
     fn unknown_in_call_worded(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
-        let CallSite { argc, proof } = call;
+        let CallSite { argc, proof, value } = call;
         if let Resolved::Found { global, key, .. } = self.resolve_any(&name.text)
             && !self.unit.loading_prelude
             && self.is_internal(global)
@@ -3875,6 +3963,9 @@ impl Elaborator {
                 })
                 .collect();
             keys.sort_by_key(|k| self.written_in_full(k));
+            if value && let Some(index) = self.library_index() {
+                keys.retain(|k| index.explicit_arity(k).is_none_or(|arity| arity == 0));
+            }
             // Where the call stands tells a definition from a theorem: a
             // proof is wanted in a theorem's body, a value in a definition's
             // (`split ',' line` is `Text.split`, not the theorem
@@ -4089,7 +4180,7 @@ impl Elaborator {
     /// Whether `import ns (…)` in this file would import from project
     /// namespace `ns`: it makes no cycle, and the path doesn't mean
     /// something of this namespace's own.
-    fn brings(&self, ns: &str) -> bool {
+    pub(crate) fn brings(&self, ns: &str) -> bool {
         self.makes_no_cycle(ns)
             && import_target(&CheckingLevels(self, false), ns, self.root()).as_deref() == Some(ns)
     }
@@ -5532,6 +5623,9 @@ pub fn near_miss(distance: usize, written: &str) -> bool {
 /// How many of a namespace's functions, less one, an error about an unknown
 /// one lists: a type's own few, and not `List`'s hundreds.
 const FUNCTIONS_LISTED: usize = 10;
+
+/// The same of its constants, which are listed beside its functions.
+const CONSTANTS_LISTED: usize = 20;
 
 /// The words of a camel-case name, in lower case: `len`, `of` and `append`
 /// for `lenOfAppend`.

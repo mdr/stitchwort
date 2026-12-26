@@ -1318,6 +1318,11 @@ struct Literal {
     /// after its type was chosen at the end ([`crate::Elaborator`]'s
     /// `defaulted_records`).
     span: Span,
+    /// The error if nothing says its type.
+    error: Diagnostic,
+    /// Whether no record type in scope has its fields, so that the error is
+    /// to look for one elsewhere.
+    unknown: bool,
 }
 
 impl crate::queue::Check for Literal {
@@ -1336,6 +1341,47 @@ impl crate::queue::Check for Literal {
 
     fn default_priority(&self) -> Option<crate::queue::Priority> {
         Some(crate::queue::Priority::FieldNames)
+    }
+
+    fn stuck_error(&self, e: &crate::Elaborator, _blocker: Option<usize>) -> Option<Diagnostic> {
+        let mut error = self.error.clone();
+        if self.unknown {
+            let names: Vec<&str> = self.fields.iter().map(|(n, _)| &*n.text).collect();
+            match e.record_elsewhere(&names) {
+                Some((note, import)) => {
+                    error = error.with_note(note);
+                    if let Some((namespace, item)) = import {
+                        error = error.with_import(namespace, item);
+                    }
+                }
+                None => error = error.with_note(ANNOTATE),
+            }
+        }
+        Some(error)
+    }
+
+    fn waits_for_its_type(&self) -> bool {
+        true
+    }
+
+    fn fits(&self, cx: &Ctx, ty: &Value) -> Result<bool> {
+        let ty = match force(&cx.g(), ty.clone())? {
+            eq @ Value::Eq(..) => match crate::reading::for_record(cx, &eq, self.span) {
+                Ok(Some(found)) => force(&cx.g(), found.prop)?,
+                Ok(None) => return Ok(false),
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => return Ok(false),
+            },
+            ty => ty,
+        };
+        Ok(match ty {
+            Value::Data(d, _) => {
+                let g = cx.g();
+                g.data(d).record() && (self.fields.iter()).all(|(n, _)| record_has(&g, d, &n.text))
+            }
+            Value::Pi(..) | Value::Sort(_) => false,
+            _ => true,
+        })
     }
 
     fn apply_default(&self, cx: &mut Ctx) -> Result<bool> {
@@ -1359,12 +1405,15 @@ impl crate::queue::Check for Literal {
     }
 }
 
+const ANNOTATE: &str = "add a type annotation, as in `({ x = 0, y = 0 }: Point)`";
+
 /// Queues a record literal at `expected`, whose head is an unknown: the
 /// placeholder standing for it. If it is still waiting at the end, with no
 /// record type its field names pick, it is reported with the error the
 /// field-name rule gives.
 fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -> Result<Term> {
     let candidates = with_field_names(cx, fields);
+    let mut unknown = false;
     let mut error = cx
         .error(
             "E-CANNOT-INFER",
@@ -1372,12 +1421,16 @@ fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -
             "nothing here says what type it should have",
         )
         .with_kind(Kind::CannotInfer);
-    if candidates.len() <= 1 {
-        error = error.with_note("add a type annotation, as in `({ x = 0, y = 0 }: Point)`");
+    if candidates.len() == 1 {
+        error = error.with_note(ANNOTATE);
     }
     if candidates.is_empty() {
-        error = error.with_note("no record type in scope has exactly these fields");
         let leaving = with_field_names_and_proofs(cx, fields);
+        unknown = leaving.is_empty();
+        if !unknown {
+            error = error.with_note(ANNOTATE);
+        }
+        error = error.with_note("no record type in scope has exactly these fields");
         if let [name] = &leaving[..] {
             let shape: Vec<String> = fields
                 .iter()
@@ -1416,14 +1469,10 @@ fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -
         fields: fields.to_vec(),
         expected: expected.clone(),
         span: cx.span,
-    };
-    crate::queue::queue(
-        cx,
-        Rc::new(literal),
-        expected.clone(),
-        expected.clone(),
         error,
-    )
+        unknown,
+    };
+    crate::queue::queue_without_error(cx, Rc::new(literal), expected.clone(), expected.clone())
 }
 
 /// Where a literal's or update's fields are written, for an error about

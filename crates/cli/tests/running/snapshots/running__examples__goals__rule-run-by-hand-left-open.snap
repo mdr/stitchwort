@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+   ╭─[ goals/rule-run-by-hand-left-open.sw:9:44 ]
+   │
+ 9 │ def bumpAnswer (by: Nat): {Throw ApiError, Fail, State Nat} Response :=
+   │                                            ──┬─  
+   │                                              ╰─── nothing here performs `Fail`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[GOAL] Goal: in `respondGrows`
+    ╭─[ goals/rule-run-by-hand-left-open.sw:28:42 ]
+    │
+ 28 │     (Http.Route.onKeeps _ _ _ _ _ (by => ?) (error bad => cases), Http.Route.fixedKeeps _ _ _ _ _ cases, ())
+    │                                          ┬  
+    │                                          ╰── request: Request
+    │                                              count: Nat
+    │                                              by: Nat
+    │                                              ⊢ count ≤ (State.run count (_ => Http.answer (_ => if by == 0 then Http.refuse Status.conflict "zero" "nothing to add" else let y := State.get (); let y := State.put (y + by); Http.ok "counted") request)).fst
+────╯

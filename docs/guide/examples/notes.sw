@@ -44,6 +44,7 @@ test "each route answers" :=
     (request => (routes.answer request).status.code)
     == [201, 200, 200, 404, 400, 200]
 
+-- begin only-post-creates
 --| Nothing but a POST is ever answered 201: whatever the address, the
 --| query and the body, and under `/admin` too. Each route has its proof, in
 --| the list's order. The creating route may use that the request is a
@@ -66,3 +67,4 @@ theorem onlyPostCreates ∀ (request: Http.Request)
       Http.Routes.underKeeps admin "admin" _ _ (rest => (Http.Route.fixedKeeps _ _ _ _ _ (made => arithmetic), ()))
     )
     created
+-- end only-post-creates

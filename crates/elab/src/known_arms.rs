@@ -115,7 +115,7 @@ pub(crate) struct KnownArms {
     /// The same of the tries of each [`Pool`], which have as many for
     /// themselves; while one is made, those of the others
     /// ([`KnownArms::change_pools`]).
-    resting: [Cell<u64>; 2],
+    resting: [Cell<u64>; POOLS],
 }
 
 /// The tries of `cases` that have [`WHOLE_STEPS`] of their own.
@@ -125,7 +125,12 @@ pub(crate) enum Pool {
     PastSeals,
     /// Those that split a case too large to write out in full.
     Large,
+    /// Those that go under a goal's binders before they split.
+    Binders,
 }
+
+/// How many [`Pool`]s there are.
+const POOLS: usize = 3;
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one
@@ -188,7 +193,7 @@ struct FailedArm {
     /// kind.
     steps: u64,
     whole: u64,
-    resting: [u64; 2],
+    resting: [u64; POOLS],
     question: Question,
     around: Around,
     waiting: Vec<WaitingAuto>,
@@ -236,7 +241,7 @@ impl KnownArms {
     }
 
     /// What was taken of each [`Pool`].
-    fn resting(&self) -> [u64; 2] {
+    fn resting(&self) -> [u64; POOLS] {
         self.resting.each_ref().map(Cell::get)
     }
 
@@ -301,7 +306,7 @@ pub(crate) struct Began {
     trail: usize,
     steps: u64,
     whole: u64,
-    resting: [u64; 2],
+    resting: [u64; POOLS],
     kept: u64,
     builds: usize,
     /// Whether a check, a row or a helper from outside the arm waited, and
@@ -444,7 +449,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         whole: (cx.e.decl.known_arms.whole.get()).saturating_sub(began.whole),
         resting: {
             let now = cx.e.decl.known_arms.resting();
-            [0, 1].map(|pool| now[pool].saturating_sub(began.resting[pool]))
+            std::array::from_fn(|pool| now[pool].saturating_sub(began.resting[pool]))
         },
         question,
         around,
@@ -751,6 +756,8 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         moved_open: _,
         // The same all through an attempt at a body.
         outer_rows: _,
+        // Only a message reads it.
+        let_rows: _,
         row_joins: _,
         preadmitted: _,
         owner: _,

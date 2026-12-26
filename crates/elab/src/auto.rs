@@ -141,8 +141,8 @@ const EQUATION_STEPS: u64 = 4_000_000;
 /// What an automatic argument is for, named when its proof fails.
 #[derive(Clone, Debug)]
 pub enum Wanted {
-    /// An argument of this call: "so `f` can't be called".
-    Call(String),
+    /// An argument of a call of this definition: "so `f` can't be called".
+    Call(DefId),
     /// A proof field left out of a record literal: "so `field` can't be
     /// filled".
     Field(String),
@@ -298,7 +298,7 @@ fn untyped_error(cx: &Ctx) -> Diagnostic {
 }
 
 /// The unknown `ob` is to solve.
-fn own_unknown(ob: &Obligation) -> Option<usize> {
+pub(crate) fn own_unknown(ob: &Obligation) -> Option<usize> {
     match ob.meta.spine().0 {
         Term::Meta(m) => Some(*m),
         _ => None,
@@ -565,6 +565,7 @@ impl Elaborator {
                             Some(further) if !crate::undo::fatal(&e) => further,
                             _ => e,
                         };
+                        let e = unsettled(&cx, &goal, e);
                         // Stuck on what the loop has still to settle: it
                         // waits for that, with this error if it never is.
                         // Only a proof: for data (a decision, `[auto k:
@@ -951,6 +952,37 @@ impl Elaborator {
     }
 }
 
+/// The name of a definition called, for a message about its argument.
+fn called_name(cx: &Ctx, id: DefId) -> String {
+    cx.g().def(id).name().to_string()
+}
+
+/// `e`, the error of a search for the proof of `goal`, asked for in `cx`,
+/// with what the library says to write instead of the call it is for
+/// ([`Ctx::auto_help`]), if the goal is undecided.
+///
+/// Deciding computes the goal, and on values not known here that may be too
+/// large to read back (a hash of a text): the error is then about the goal,
+/// at the call. Its kind stays, so that nothing takes it as an answer.
+fn unsettled(cx: &Ctx, goal: &Value, mut e: Diagnostic) -> Diagnostic {
+    if crate::undo::recoverable(cx, &e) && e.labels.is_empty() {
+        e.message = format!(
+            "can't decide `{}` here: computing it gives a value too large to write out",
+            cx.show(goal)
+        );
+        e = e
+            .with_label(
+                cx.span,
+                "this is decided as the program is compiled, and it involves values that \
+                 aren't known here",
+            )
+            .with_generic_note("establish it first, with `if h: … then … else …`");
+    } else if e.kind != Kind::StuckGoal {
+        return e;
+    }
+    cx.auto_help(e)
+}
+
 /// A proof of `goal`. (For an instance, an obligation to find it, solved
 /// with the declaration's others.)
 pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
@@ -982,7 +1014,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             }
             continue;
         }
-        if attempt(cx, |cx| Ok(cx.unify(&ty, &goal)?.then_some(())))?.is_some() {
+        if attempt(cx, |cx| {
+            Ok((crate::queue::could_be(cx, &ty, &goal)? && cx.unify(&ty, &goal)?).then_some(()))
+        })?
+        .is_some()
+        {
             return Ok(Term::Var(cx.level() - 1 - level));
         }
     }
@@ -1095,7 +1131,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 ),
                 (None, Some(variable)) => {
                     let text = match &cx.auto_call {
-                        Some(Wanted::Call(call)) => format!("the text given to `{call}`"),
+                        Some(Wanted::Call(call)) => {
+                            format!("the text given to `{}`", called_name(cx, *call))
+                        }
                         _ => "this text".to_string(),
                     };
                     cx.error(
@@ -1419,7 +1457,9 @@ fn false_goal(
         None => format!("`{}` is false", cx.show_as_written(written)),
     };
     let message = match &cx.auto_call {
-        Some(Wanted::Call(call)) => format!("{message}, so `{call}` can't be called"),
+        Some(Wanted::Call(call)) => {
+            format!("{message}, so `{}` can't be called", called_name(cx, *call))
+        }
         Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
@@ -1593,7 +1633,7 @@ pub(crate) fn record_made_again(
         return Ok(None);
     };
     let label = match &cx.auto_call {
-        Some(Wanted::Call(call)) => format!("so `{call}` can't be called"),
+        Some(Wanted::Call(call)) => format!("so `{}` can't be called", called_name(cx, *call)),
         Some(Wanted::Field(field)) => format!("so `{field}` can't be filled"),
         None => "the compiler needs a proof of this".to_string(),
     };

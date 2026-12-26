@@ -1,0 +1,666 @@
+# 16. Somebody else's API
+
+A bakery sells cakes and takes the money through a payment company's API. Now there are two memories, our database and theirs, and no transaction covers both. A call can fail after the money was taken. This chapter puts the calls of [chapter 12](12-write-a-service.md#calling-an-http-api) and the database of [chapter 14](14-a-service-with-a-database.md) together so that nobody is charged twice and no order is lost.
+
+The program is one file, [examples/bakery.sw](examples/bakery.sw). Only one section, [A paid order stays paid](#a-paid-order-stays-paid), needs [chapter 15](15-a-rule-about-every-request.md). The payment company is made up; what is said of real ones has a link.
+
+## Not the call first
+
+This is how people get charged twice:
+
+<!-- snippet: bakery.sw#wrong -->
+```stitchwort
+--| WRONG: takes the money first, and saves the order if an answer comes.
+def paidFirst (api: Origin) (new: NewOrder): {Client, Clock, Sql Bakery, Fail, Throw ApiError} Response :=
+  let first := { amount = price, card = new.card, reference = new.cake }
+  match Client.call Post api (Path.from "payments" |> .body NewPayment) first Payment with
+    | Err problem => problem.fail
+    | Ok payment =>
+      let now := Clock.now ()
+      let order := (id: Nat) =>
+        {
+          id,
+          cake = new.cake,
+          card = new.card,
+          pence = price,
+          placed = now,
+          standing = Paid,
+          payment = Some payment.id
+        }
+      match (Orders.table.add order).save with
+        | Ok id => Http.created [codec := Json.digits] id
+        | Err _ => Http.refuse Status.conflict "not_saved" "the order could not be saved"
+```
+
+The call can time out after the money was taken. The program can be stopped, or lose its database, between the answer and the save. In each case the money is gone and the bakery has no order. The customer sees an error and tries again, and pays again.
+
+A test shows the first of them. `Client.given` answers a program's calls from a function; here every call fails:
+
+<!-- snippet: bakery.sw@silent -->
+```stitchwort
+def silent: Client.Answers := _ _ => Err (Unanswered.NoAnswer "nothing in 3 s")
+```
+
+After `paidFirst` has run on that, the bakery's list of orders is empty, whatever the API did.
+
+## Save, then call
+
+Three steps:
+
+1. **Save what you are about to do**, and commit.
+2. **Call**, with a key made from what was saved.
+3. **Save the answer**, in a second transaction.
+
+So an order has a `standing`, and starts as `Waiting`:
+
+<!-- snippet: bakery.sw#records -->
+```stitchwort
+--| How paying for an order stands. `Unsure` is for a person to look into: we
+--| have stopped asking, and don't know whether the money was taken.
+type Standing = | Waiting | Paid | Declined | Unsure
+
+def Standing.spelling: Spelling Standing :=
+  Spelling.of (match
+    | Waiting => "waiting"
+    | Paid => "paid"
+    | Declined => "declined"
+    | Unsure => "unsure")
+
+instance Standing.stored: Sql.Stored Standing := Standing.spelling.stored
+instance Standing.json: Json.Codec Standing := Standing.spelling.json
+
+--| `card` is what the payment API's own form gave the customer's browser, not
+--| a card's number. `payment` is the API's name for the payment, once we know it.
+@[sql]
+type Order = {
+  id: Nat,
+  cake: Text,
+  card: Text,
+  pence: Nat,
+  placed: Instant,
+  standing: Standing,
+  payment: Option Text
+}
+
+type Bakery = { orders: List Order }
+
+def Orders.table: Sql.Table Bakery Order := Sql.table .orders (key := .id) |> .withMade .id
+```
+
+The service does the first step only:
+
+<!-- snippet: bakery.sw@price,NewOrder,placed -->
+```stitchwort
+def price: Nat := 2400
+
+type NewOrder = { cake: Text, card: Text }
+
+def placed (new: NewOrder): {Clock, Sql Bakery, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  let order := (id: Nat) =>
+    { id, cake = new.cake, card = new.card, pence = price, placed = now, standing = Waiting, payment = None }
+  match (Orders.table.add order).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.conflict "not_saved" "the order could not be saved"
+```
+
+The price is saved with the order. If cakes cost more tomorrow, an order that still waits is asked for at the price its customer saw, and a call that is made again is the same call.
+
+This is the second step:
+
+<!-- snippet: bakery.sw#api -->
+```stitchwort
+--| What became of a payment. The API may add words to these.
+@[json, json.names "snake_case"]
+type Outcome =
+  | Succeeded
+  | Failed
+  | Processing
+  | @[json.other] Other (word: Text)
+
+@[json]
+type Payment = {
+  id: Text,
+  status: Outcome,
+  reference: Text,
+  @[json.as Json.seconds] created: Instant
+}
+
+@[json]
+type NewPayment = { @[json.digits] amount: Nat, card: Text, reference: Text }
+
+--| Asks for the money for an order. However often it is asked, it is one payment: the key is the same each time.
+def ask (api: Origin) (order: Order): {Client} Result Payment Problem :=
+  Client.call Post api
+    (Path.from "payments" |> .body NewPayment)
+    { amount = order.pence, card = order.card, reference = "${order.id}" }
+    Payment
+    (within := Duration.ofSeconds 3)
+    (headers := [("idempotency-key", "bakery-order-${order.id}")])
+```
+
+**The idempotency key is what makes it safe to ask twice.** The API remembers the key with the payment it made. When a call comes with a key it knows, it answers with that payment and takes no more money. So the key must be the same each time we ask about one order, and it is, because it is made from the saved number. A random key works too, if it is saved in step 1. A key made up at the moment of the call does nothing. If two of your databases share one account at the API, say a test and a live one, put something in the key that tells them apart.
+
+What APIs promise about keys differs, so read the manual. Stripe, for one, [says](https://docs.stripe.com/api/idempotent_requests) of its API v1 that:
+
+- it may forget a key once it is 24 hours old, and then the same key makes a new payment;
+- the same key with other parameters is an error;
+- the first answer is repeated even if it was a 500, so asking again doesn't get past that.
+
+An API with no such keys needs another way to ask "did you do this already?", such as a search by our `reference`, before each call.
+
+## One place that writes the answer down
+
+<!-- snippet: bakery.sw#settle -->
+```stitchwort
+--| Writes down what became of an order's payment. News that comes late changes nothing once it is paid.
+def settle (order: Nat) (standing: Standing) (payment: Option Text): Sql.Write Bakery :=
+  Orders.table.setThat
+    [Sql.to .standing standing, Sql.to .payment payment]
+    (((Sql.is order).on .id).and ((Sql.is Paid).not.on .standing))
+
+--| Saves it. A refusal would be a mistake of ours, since no constraint is in the way.
+def written (write: Sql.Write Bakery): {Sql Bakery, Fail} () := match write.save with
+  | Ok _ => ()
+  | Err clash => Fail.fail "the database refused a write: ${clash}"
+
+--| Whatever the API says of a payment comes through here, whether we asked or it told us.
+def hear (payment: Payment): {Sql Bakery, Fail} () :=
+  let Some order := payment.reference.toNat else ()
+  match payment.status with
+    | Succeeded => written (settle order Paid (Some payment.id))
+    | Failed => written (settle order Declined (Some payment.id))
+    | Processing => ()
+    | Other _ => ()
+```
+
+The answer to our call comes through `hear`, and so will the API's own messages. `settle` looks and writes in one statement: it changes the order only if it isn't paid yet. So it doesn't matter how often the news comes, or which news comes first. Without that condition an old "failed" that arrives late would undo a payment.
+
+Money that was taken wins over everything else here. An order we had given up on, or thought declined, becomes `Paid` when we hear that it was.
+
+## The worker
+
+Who calls? Not the route: [below](#why-the-route-doesnt-call) is why. A second program does, over the same database:
+
+<!-- snippet: bakery.sw#worker -->
+```stitchwort
+def orderBy (id: Nat): Sql.Query Bakery Order := Orders.table.all |> .whereIs .id id
+
+--| Writes down what the API answered. `Some` is a line for the log: the order still waits, and is asked for again.
+def answered (id: Nat) (answer: Result Payment Problem): {Sql Bakery, Fail} Option Text := match answer with
+  | Ok payment =>
+    hear payment
+    None
+  | Err (Refused response _) if response.status == Status.of 402 =>
+    written (settle id Declined None)
+    None
+  | Err problem => Some "order ${id}: ${problem.describe}"
+
+--| How long we go on asking. The API must remember our keys for longer than this.
+def patience: Duration := Duration.ofHours 12
+
+--| Asks for the money for one order, if it still waits and isn't too old.
+@[allow "split-transaction"] -- a call can't be in a transaction, and `settle` looks again whether the order is paid
+def collect (api: Origin) (id: Nat): {Client, Clock, Sql Bakery, Fail} Option Text :=
+  let Some order := (orderBy id).first.fetch else None
+  if order.standing != Waiting then None
+  else if (Clock.now ()).since order.placed > patience then
+    written (settle id Unsure None)
+    Some "order ${id}: given up, look for bakery-order-${id} at the payment API"
+  else answered id (ask api order)
+
+--| Every order that waits, asked for once, the oldest first.
+@[allow "split-transaction"] -- `collect` reads the order again
+def round (api: Origin): {Client, Clock, Sql Bakery, Fail} List Text :=
+  let waiting := (Orders.table.all |> .whereIs .standing Waiting |> .orderBy .id).fetch
+  waiting.filterMap (order => collect api order.id)
+
+--| Round after round. One that fails is logged, and the next tries again.
+def rounds (api: Origin): {Client, Clock, Sql Bakery, IO, Partial} () :=
+  match Fail.toResult (() => round api) with
+    | Ok lines => lines.forEach IO.printError
+    | Err why => IO.printError "this round: ${why}"
+  Clock.pause (Duration.ofSeconds 2)
+  rounds api
+```
+
+`collect` reads the order, calls, and writes. No transaction is open during the call, and none could be: a transaction's body may only use the database. The compiler points at a read and a write with a gap between them, and the `@[allow …]` line gives the reason why this gap is safe.
+
+What each answer means:
+
+| The answer | The order |
+|---|---|
+| a payment that succeeded or failed | settled |
+| a payment still `Processing`, or a word we don't know | waits, and is asked for again |
+| 402, the card was refused | `Declined`: asking again won't help |
+| no answer, a 500, an answer that doesn't read | waits: we can't know, so we ask again with the same key |
+
+Two workers at once do no harm. Both may ask for the same order, with the same key.
+
+**When it gives up.** After `patience` the order becomes `Unsure`, and a line in the log asks a person to look it up at the API. It isn't `Declined`: the money may have been taken. Twelve hours is less than the API keeps its keys, and that is the rule for this number. Without it, an outage longer than the API's memory ends with a second payment.
+
+This worker asks for every waiting order every two seconds. For more than a bakery's orders, save when each was last asked for, and wait longer each time.
+
+Both programs are in the one file:
+
+<!-- snippet: bakery.sw#main -->
+```stitchwort
+def secret (name: Text): {Env, Fail} Secret := (Secret.fromEnv name).orFail "${name}: not set"
+
+--| Runs `prog` on the real clock, environment and database, with calls over the network.
+def onHost (prog: () → {Client, Env, Clock, Sql Bakery, IO, Fail, Partial} ()): {IO, Fail, Partial} () :=
+  Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        Env.real (() =>
+          let database := Postgres.Settings.fromEnv "BAKERY_DB"
+          Sql.overPostgres database Schema.current (tables := Tables.all) (() => Client.overNet prog)))))
+
+def work (): {IO, Fail, Partial} () := onHost (() =>
+  let api := Origin.fromEnv "PAY_URL"
+  Client.signedIn api (secret "PAY_KEY") (() => rounds api))
+
+def serve (): {IO, Fail, Partial} () := Net.real (() =>
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let database := Postgres.Settings.fromEnv "BAKERY_DB"
+        let port := (Env.getOr "PORT" "8080").toNat.orFail "PORT: expected a number"
+        let key := secret "HOOK_KEY"
+        Sql.overPostgres database Schema.current (tables := Tables.all) (() =>
+          Http.serveWith (port := port) (respond key))))))
+
+--| Two programs over one database: `-- serve` and `-- work`.
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | ["serve"] => serve ()
+  | ["work"] => work ()
+  | _ => Fail.fail "say `serve` or `work`"
+```
+
+`onHost` is chapter 14's `main` with `Client.overNet` inside. `Client.signedIn` puts our API key on each call.
+
+```sh
+$ stitchwort run bakery.sw -- serve
+$ stitchwort run bakery.sw -- work
+```
+
+The table is in `bakery/migrations`, and the two commands for it are chapter 14's ([The first migration, and the schema](14-a-service-with-a-database.md#the-first-migration-and-the-schema)).
+
+### Stopped at the worst moment
+
+We ran both against PostgreSQL and a pretend payment API that takes the money at once and answers 2.5 seconds later. One order was placed. When the API had taken the money and not yet answered, we killed the worker with `kill -9`.
+
+The order was still `waiting`. Started again, the worker asked again. This is the API's log:
+
+```
+19:27:12 CHARGED bakery-order-1 2400
+19:27:20 same key, same payment bakery-order-1 2400
+```
+
+Then the order was `paid`, with the API's first payment. With the API stopped, a second order was still taken, and the worker wrote a line every two seconds, `order 2: POST http://127.0.0.1:55667/payments: not sent: connection refused`, until the API was back.
+
+## The webhook
+
+Most payment APIs also call you, when a payment changes. The call is a request like any other, at an address that anybody can guess. So it is signed:
+
+<!-- snippet: bakery.sw#webhook -->
+```stitchwort
+--| Whether the API signed these bytes: it sends their HMAC, under a key that only it and we have.
+def signedBy (key: Secret) (request: Request): Bool :=
+  let expected := Crypto.hex (Crypto.hmacSha256 key.reveal.utf8 request.body)
+  (request.headers.get "pay-signature").any (given => Crypto.sameBytes given.utf8 expected.utf8)
+
+--| Of what the API tells us we need the payment. Keys that a type doesn't have are skipped.
+@[json]
+type Event = { payment: Payment }
+
+def told (key: Secret) (request: Request): {Sql Bakery, Fail, Throw ApiError} Response :=
+  if !(signedBy key request) then Http.refuse Status.unauthorized "bad_signature" "this isn't signed by the payment API"
+  hear (request.json Event).payment
+  Http.noContent
+```
+
+- **Check the bytes as they came.** `request.body` is what was signed. The same JSON read and written again may have other spaces, and another signature.
+- **Compare with `Crypto.sameBytes`**, not `==`. `==` stops at the first difference, and its time tells a forger how much of a guess was right.
+- **Look at the signature first**, before reading the JSON. A wrong one is a 401.
+- **Answer 2xx once it is saved.** Any other answer, and the API sends it again. If our database is down, `hear` fails, the answer is a 500, and that is right.
+
+Each API has its own form of signature. Stripe's header holds a time too, `t=…,v1=…`. The time and the body are signed together, so that an old message can't be sent again later, and Stripe's libraries refuse one more than five minutes old ([Stripe](https://docs.stripe.com/webhooks)).
+
+The same page says that a message may come more than once, and that messages may come in another order than things happened. It can also come before the answer to our own call. None of this needs any code here, because all of it goes through `settle`.
+
+A webhook alone isn't enough: it can fail to come, as when our service is down for longer than the API keeps trying. The worker asks anyway.
+
+The routes:
+
+<!-- snippet: bakery.sw#respond -->
+```stitchwort
+def respond (key: Secret) (request: Request): {Clock, Sql Bakery, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "orders" |> .body NewOrder) placed,
+      Route.on Get Paths.order shown,
+      Route.fixed Post (Path.from "payment-events") (() => told key request)
+    ]
+    request
+```
+
+## Why the route doesn't call
+
+A service answers one request at a time today. While a handler waits for another API, every other caller waits too. With a limit of 3 seconds on the call, a slow payment API makes the whole bakery slow, the customers who only look at an order included.
+
+It can be worse. Some APIs call your webhook *before* they answer your call. A route that calls such an API waits for the answer, the API waits for our webhook, and the webhook waits for the route. Nothing moves until our time limit ends the call.
+
+So the route saves and answers at once, and the worker, a program of its own, does the waiting. The customer's page asks `GET /orders/{id}` until the word changes. In the run above the pretend API sent its message twice before it answered, and the service took both while the worker waited.
+
+A call that only asks for something, with a short limit, is fine in a route: chapter 12's shop does that.
+
+## Every order, with no network
+
+The answer and the webhook can come in any order, and so can the pieces of two programs. A test can try them all. `Sql.everyOrder` plays the pieces of several requests in every order they can fall in ([chapter 14](14-a-service-with-a-database.md#two-requests-at-once)), and the worker is only one more of them, with its calls answered by `Client.given`:
+
+<!-- snippet: bakery.sw#test-parts -->
+```stitchwort
+def noon: Instant := Instant.ofSeconds 1798286400
+
+def api: Origin := Origin.of "http://payments.internal"
+
+def hookKey: Secret := Secret.of "hook-key"
+
+--| One order, placed at noon, that waits for its money.
+def waiting: Bakery := {
+  orders = [
+    { id = 1, cake = "lemon", card = "card_ada", pence = 2400, placed = noon, standing = Waiting, payment = None }
+  ]
+}
+
+--| A payment, copied from the API's manual and not written by our own type.
+def shownPayment (status: Text): Text :=
+  "{\"id\":\"pay_7\",\"status\":\"${status}\",\"reference\":\"1\",\"created\":1798286401,\"card_last4\":\"4242\"}"
+
+def paying (status: Text): Client.Answers := _ _ => Ok (Http.okText "application/json" (shownPayment status))
+
+def silent: Client.Answers := _ _ => Err (Unanswered.NoAnswer "nothing in 3 s")
+
+--| A message to our webhook, signed with `key`.
+def signed (key: Secret) (body: Text): {Fail} Request :=
+  let signature := Crypto.hex (Crypto.hmacSha256 key.reveal.utf8 body.utf8)
+  Http.Test.withHeader (Http.Test.postText "/payment-events" body) "pay-signature" signature
+
+--| The API's message about the payment.
+def message (key: Secret) (status: Text): {Fail} Request :=
+  signed key "{\"id\":\"evt_1\",\"type\":\"payment.updated\",\"payment\":${shownPayment status}}"
+
+--| What can happen to an order: the worker asks for it, or a request comes.
+type Happening = | Asking (answers: Client.Answers) | Coming (request: Request)
+
+--| Plays one of them, and says whether it went well.
+def happen (what: Happening) (): {Sql Bakery} Bool := match what with
+  | Asking answers => (Clock.fixed noon (() => Fail.toResult (() => Client.given answers (() => collect api 1)))).isOk
+  | Coming request => (Clock.fixed noon (() => Http.answer (respond hookKey) request)).status.code < 500
+
+--| How the order can stand after all of these, in whatever order they and their pieces fall.
+def endings (all: List Happening): List (List Standing) :=
+  Sql.everyOrder happen waiting all |> .map (.now.orders.map .standing) |> .uniqueDecEq
+```
+
+`shownPayment` is copied from the API's manual, as [chapter 12](12-write-a-service.md#testing-the-calls) advises: an answer made from our own types would agree with our mistakes.
+
+<!-- snippet: bakery.sw#test-orders -->
+```stitchwort
+test "the answer and the webhook, in every order: paid" :=
+  endings [Asking (paying "succeeded"), Coming (message hookKey "succeeded")] == [[Paid]]
+
+test "no answer comes, and the webhook tells us, twice: paid" :=
+  let told := Coming (message hookKey "succeeded")
+  endings [Asking silent, told, told] == [[Paid]]
+
+test "one message says failed and one succeeded, in either order: paid" :=
+  endings [Coming (message hookKey "failed"), Coming (message hookKey "succeeded")] == [[Paid]]
+
+test "a message with a word we don't know changes nothing" :=
+  endings [Asking (paying "succeeded"), Coming (message hookKey "a_new_word")] == [[Paid]]
+
+test "two workers ask at once" := endings [Asking (paying "succeeded"), Asking (paying "succeeded")] == [[Paid]]
+```
+
+Take the condition out of `settle`, and the third of these fails: one of the two orders ends `Declined`, with the money taken. The rest are about one thing at a time:
+
+<!-- snippet: bakery.sw#tests -->
+```stitchwort
+def after (what: Happening): Bakery := (Sql.onModel waiting Kept (happen what)).fst
+
+test "no answer: the order waits, to be asked for again" := after (Asking silent) == waiting
+
+test "402 is an answer: the card is declined" :=
+  (after (Asking (_ _ => Ok (Response.empty (Status.of 402))))).orders.map .standing == [Declined]
+
+test "a message that somebody else signed changes nothing" :=
+  after (Coming (message (Secret.of "a guess") "succeeded")) == waiting
+
+test "after twelve hours we stop asking, and make no call" :=
+  let late := noon.plus patience |> .plus (Duration.ofSeconds 1)
+  let given := () => Clock.fixed late (() => Fail.toResult (() => Client.given silent (() => collect api 1)))
+  let (bakery, line) := Sql.onModel waiting Kept given
+  bakery.orders.map .standing == [Unsure]
+    ∧ line == Ok (Some "order 1: given up, look for bakery-order-1 at the payment API")
+
+test "the money first: no answer comes, and we have no order" :=
+  let (bakery, _) := Sql.onModel { orders = [] } Kept (() =>
+    Clock.fixed noon (() =>
+      Fail.toResult (() =>
+        Throw.toResult (() => Client.given silent (() => paidFirst api { cake = "lemon", card = "card_ada" })))))
+  bakery.orders == []
+
+test "what the API sends that we don't read" := Json.unread Payment (shownPayment "succeeded") == Ok ["card_last4"]
+```
+
+## A paid order stays paid
+
+The tests try the answers we thought of, on one order. The theorems are about all answers, and any number of orders, requests and rounds. The rule is about one order and one payment:
+
+<!-- snippet: bakery.sw#rule -->
+```stitchwort
+--| Order `id` is paid, by this payment.
+@[noReceiver]
+def Bakery.PaidBy (id: Nat) (payment: Text) (bakery: Bakery): Prop :=
+  ∃ (o ∈ bakery.orders) => o.id = id ∧ o.standing = Paid ∧ o.payment = Some payment
+
+--| `settle` keeps the rule, whichever order the news is about and whatever it says.
+def KeptBySettle (rule: Bakery → Prop): Prop :=
+  ∀ (bakery after: Bakery) (order: Nat) (standing: Standing) (payment: Option Text) => rule bakery
+    → (settle order standing payment).apply bakery = Ok after
+    → rule after
+
+--| No news changes a paid order: `settle` leaves it alone.
+theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy id paid) :=
+  bakery after order standing payment before done =>
+    match before with
+      | (o, there, isIt, isPaid, by) =>
+        rewrite (settle order standing payment).savedIs bakery after done then
+          let chosen := ((Sql.is order).on (.id)).and ((Sql.is Paid).not.on (.standing))
+          let change := (r: Order) =>
+            if chosen.holds r then Sql.Change.all [Sql.to .standing standing, Sql.to .payment payment] r else r
+          let same: change o = o := match o.id == order with
+            | True => rewrite isPaid
+            | False => byComputing
+          (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
+```
+
+`KeptBySettle rule` says that `settle` keeps `rule`, for any order and any news. `settleKeepsPaid` proves it of our rule, as [chapter 15](15-a-rule-about-every-request.md#the-writes) does for a write. The proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
+
+All that follows is about any `rule` that `settle` keeps. The worker and the service are then gone through once, whatever the rule.
+
+### The worker's round
+
+The worker has a call between its read and its write. `Sql.WorkerSteps rule work` says that each write of `work` keeps the rule, whatever each call is answered or fails with. First for one order, then for the whole round:
+
+<!-- snippet: bakery.sw@collectSteps,roundSteps,roundKeepsPaid -->
+```stitchwort
+theorem collectSteps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (api: Origin) (order: Nat):
+    Sql.WorkerSteps rule (() => collect api order) :=
+  answers made now way kept =>
+    match (orderBy order).first.means way now with
+      | None => byComputing
+      | Some row =>
+        match row.standing != Waiting with
+          | True => byComputing
+          | False => time =>
+            match time.since row.placed > patience with
+              | True => now kept =>
+                match saved: (settle order Unsure None).apply now with
+                  | Ok after => (settles now after order Unsure None kept saved, byComputing)
+                  | Err _ => _ => byComputing
+              | False =>
+                Sql.WorkerSteps.call
+                  [call := () => ask api row]
+                  [next := answered order]
+                  (answeredSteps settles order)
+                  answers
+                  made
+
+theorem roundSteps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule) (api: Origin):
+    Sql.WorkerSteps rule (() => round api) :=
+  answers made now way kept => Sql.WorkerSteps.filterMap (order => collectSteps settles api order.id) answers made
+
+theorem roundKeepsPaid ∀ (api: Origin) (id: Nat) (paid: Text) (bakery: Bakery) (way: Sql.Way)
+    (now: Instant) (answers: Client.Answers)
+    (before: Bakery.PaidBy id paid bakery):
+    Sql.keeps (Bakery.PaidBy id paid) bakery way (Sql.workerOutcome now answers (() => round api)) :=
+  (roundSteps (settleKeepsPaid id paid) api).keeps before
+```
+
+In `collectSteps`, `answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name. `answeredSteps`, in the file, has a case for each answer.
+
+`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof.
+
+`roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
+
+For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler.
+
+### The service
+
+The others are the service. It writes with `settle`, in the webhook, and it adds orders. So its theorem asks for one fact more, that a new order keeps the rule:
+
+<!-- snippet: bakery.sw@KeptByAdding,toldKeeps,everyRequest -->
+```stitchwort
+def KeptByAdding (rule: Bakery → Prop): Prop :=
+  ∀ (bakery after: Bakery) (new: NewOrder) (now: Instant) (id: Nat) => rule bakery
+    → (adding new now).Allows bakery (Ok (id, after))
+    → rule after
+
+theorem toldKeeps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
+    Sql.keeps rule bakery way (Sql.outcomeAt now (() => told key request)) :=
+  guardedKeeps
+    (!(signedBy key request)) _
+    (heard request)
+    bakery
+    way
+    now
+    before
+    (heardKeeps settles request bakery way now before)
+
+theorem everyRequest ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (adds: KeptByAdding rule)
+    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
+    Sql.keeps rule bakery way (Sql.outcomeAt now (() => respond key request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps rule bakery way (Sql.outcomeAt now (() => answer ())))
+    (error => before)
+    (
+      Route.handles (new =>
+        match ran: (adding new now).onModel way bakery with
+          | Ok (id, after) => adds bakery after new now id before (Sql.Add.onModelSaved _ way bakery after id ran)
+          | Err _ => before),
+      Route.handles (id =>
+        match (orderBy id).first.means way bakery with
+          | Some _ => before
+          | None => before),
+      Route.fixedHandles (toldKeeps settles key request bakery way now before),
+      ()
+    )
+```
+
+`adding` is the add that `placed` makes, under a name. `everyRequest` is chapter 15's [whole service](15-a-rule-about-every-request.md#the-service), with one proof for each route. The webhook's follows `told` case by case, in `heardKeeps` in the file. `key` is any key and `request` any request, so `toldKeeps` covers a message with a good signature, a forged one, and one signed by somebody who stole the key. None of them changes a paid order.
+
+### Both together
+
+The worker's theorem supposes that the service keeps the rule, and the service's that the worker does. Both are proved from the same facts about our two writes, so they fit, and `Sql.everyMixtureKeeps` ([chapter 15](15-a-rule-about-every-request.md#many-requests-at-once)) takes the two as one. What it needs is a type for everything that the bakery does:
+
+<!-- snippet: bakery.sw#whole -->
+```stitchwort
+--| Something the bakery does: the service answers a request, or the worker goes round once.
+type Doing =
+  | Serving (now: Instant) (request: Request)
+  | Working (now: Instant) (answers: Client.Answers)
+
+def play (key: Secret) (api: Origin) (what: Doing) (): {Sql Bakery} () := match what with
+  | Serving now request =>
+    let _ := Sql.outcomeAt now (() => respond key request) ()
+    ()
+  | Working now answers =>
+    let _ := Sql.workerOutcome now answers (() => round api) ()
+    ()
+
+--| However many of these there are, and however the things they do to the database fall between one another,
+--| the bakery keeps a rule that its two writes keep.
+theorem wholeKeeps ∀ [rule: Bakery → Prop]
+    (settles: KeptBySettle rule)
+    (adds: KeptByAdding rule)
+    (key: Secret) (api: Origin) (bakery: Bakery) (turns: List (Sql.Turn Doing)) (before: rule bakery):
+    rule (Sql.mixed (play key api) bakery turns).now :=
+  Sql.everyMixtureKeeps rule
+    (play key api)
+    bakery
+    turns
+    (what way now kept =>
+      match what with
+        | Serving time request => Sql.keepsMap (_ => ()) (everyRequest settles adds key request now way time kept)
+        | Working time answers => Sql.keepsMap (_ => ()) ((roundSteps settles api).keeps kept))
+    before
+
+theorem staysPaid ∀ (id: Nat) (paid: Text) (key: Secret) (api: Origin) (bakery: Bakery) (turns: List (Sql.Turn Doing))
+    (before: Bakery.PaidBy id paid bakery):
+    Bakery.PaidBy id paid (Sql.mixed (play key api) bakery turns).now :=
+  wholeKeeps (settleKeepsPaid id paid) (addingKeepsPaid id paid) key api bakery turns before
+
+theorem staysOrdered ∀ (id: Nat) (cake: Text) (pence: Nat) (key: Secret) (api: Origin)
+    (bakery: Bakery) (turns: List (Sql.Turn Doing))
+    (before: Bakery.Ordered id cake pence bakery):
+    Bakery.Ordered id cake pence (Sql.mixed (play key api) bakery turns).now :=
+  wholeKeeps (settleKeepsOrdered id cake pence) (addingKeepsOrdered id cake pence) key api bakery turns before
+```
+
+The answers of the two are of different types, and the rule isn't about them, so `play` throws them away and `Sql.keepsMap` says that this changes nothing. `turns` is any list: any number of requests and rounds, begun at any time, their steps in any order, and any of them stopped halfway, as by our `kill -9`. Two workers at once are among them.
+
+`staysOrdered` is a second rule: once an order is in the table it stays there, for the same cake at the same price. It cost two short proofs, `settleKeepsOrdered` and `addingKeepsOrdered`, and no second walk through the program.
+
+### What it doesn't say
+
+- **That nobody is charged twice.** That rests on the API's promise about its keys, which no proof of ours can reach, and on our key being the same each time, which you can see in `ask`.
+- **That an order is ever paid.** The theorems say what doesn't happen. With an API that never answers, every order waits, and is `Unsure` in the end.
+- **That `Paid` is true.** Somebody who has the webhook's key can tell us that an unpaid order is paid. The theorems are about an order once we have it as paid.
+- **Anything of `rounds` itself**, which has no end, and which `Partial` marks. The theorem has any number of rounds, one after another or at once, and a round that fails is one that stopped. That `rounds` does nothing else to the database you can see in its few lines.
+- **How the time passes.** In `play` the clock stands still for the length of a request or a round, though each has a time of its own. `roundSteps` is about any clock.
+- **That PostgreSQL does as the model says**: that is trusted, as in [chapter 15](15-a-rule-about-every-request.md#what-is-trusted).
+- **Another program on the same tables.** One that writes there, such as a script to mend an order by hand, needs a proof of its own.
+
+## What a real API needs
+
+- **Times as a number of seconds**: `@[json.as Json.seconds]` on the field, as `created` has here ([syntax.md](../syntax.md), "Marks: `@[json]`").
+- **Words that they may add to**: `@[json.other] Other (word: Text)`, as in `Outcome` ([chapter 6](06-namespaces-and-library.md)). Without it, the day they add a word, every answer with it fails to read.
+- **`snake_case` names**: `@[json, json.names "snake_case"]` before the type ([chapter 6](06-namespaces-and-library.md)).
+- **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+- **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+
+## What isn't there
+
+- **The customer's own second try.** Who presses the button twice places two orders, and pays for both. Let the page send a number of its own with the order, and give the table a `unique` constraint on it ([chapter 14](14-a-service-with-a-database.md#a-column-that-may-be-null-and-a-unique-one)).
+- **`https`.** Calls go to `http` addresses only so far, so a real payment API has to be reached through a proxy beside the program that adds TLS. Keep the two on one machine: what goes between them can be read.
+- **Refunds.** They are the same three steps, with a table of their own.

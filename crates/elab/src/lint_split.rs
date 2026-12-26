@@ -424,6 +424,9 @@ impl Elaborator {
                 "run it in a `{whole} (() => …)`, here or where it is written: then nobody comes \
                  between its read and its write"
             ));
+            if walk.does_more(site.callee) {
+                d = d.with_note(look_again(whole));
+            }
         }
         d.with_note(format!(
             "if the write is right whatever others did meanwhile, say why at `{culprit}`: \
@@ -465,6 +468,9 @@ impl Elaborator {
                 "put the read and the write in one `{whole} (() => …)`: then nobody comes between \
                  them. If a caller has one already, one here too does no harm"
             ));
+            if walk.does_more(id) {
+                d = d.with_note(look_again(whole));
+            }
         }
         d.with_note(
             "if the write is right whatever others did meanwhile, say why: \
@@ -503,6 +509,15 @@ impl Elaborator {
                 })
             })
     }
+}
+
+/// What to do where the read and the write can't be in one `whole`.
+fn look_again(whole: &str) -> String {
+    format!(
+        "where something has to come between them that can't be inside `{whole}`, such as a call \
+         to another service, read again inside the `{whole}` that writes, and write only if what \
+         was found still holds"
+    )
 }
 
 /// The name and place of an `@[allow "split-transaction"]` among `attrs`.
@@ -573,6 +588,19 @@ impl<'e> Walk<'e> {
             .filter(|(_, mark)| **mark == SHARED_WHOLE)
             .map(|(id, _)| &**self.e.ev().def(*id).name())
             .min()
+    }
+
+    /// Whether the result of `id` performs an ability that does something
+    /// (not one that only stops) besides using what is shared: a call to
+    /// another service, which may have to come between a read and a write.
+    fn does_more(&self, id: DefId) -> bool {
+        let mut at = self.e.ev().def(id).ty().strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = at {
+            at = cod.strip_loc();
+        }
+        at.subterms().any(|(term, _)| {
+            matches!(term, Term::Data(d, _) if self.resumed.contains(d) && !self.shared.contains(d))
+        })
     }
 
     /// Who can make the write of `id` one step: found from the uses of it that

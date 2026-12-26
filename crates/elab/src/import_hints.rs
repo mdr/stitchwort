@@ -1,7 +1,8 @@
 //! Hints that an import would bring a name that means nothing in a file, for
-//! names that [`crate::scope`]'s own hints miss: an ability in a row, and a
+//! names that [`crate::scope`]'s own hints miss: an ability in a row, a
 //! library name below the library's first level written from its last
-//! namespace, `Client.overNet` for `Std.Http.Client.overNet` (SW-8651).
+//! namespace, `Client.overNet` for `Std.Http.Client.overNet` (SW-8651), and
+//! the record type a literal's fields are of (SW-8667).
 
 use std::collections::BTreeSet;
 
@@ -22,9 +23,76 @@ impl LibraryIndex {
             })
             .collect()
     }
+
+    /// The full names of the library's record types with exactly `fields`.
+    fn records_with(&self, fields: &BTreeSet<&str>) -> Vec<String> {
+        let mut found: Vec<String> = (self.files.iter())
+            .filter(|file| fields.iter().all(|f| file.text.contains(f)))
+            .flat_map(|file| &file.module().decls)
+            .filter_map(|decl| match decl {
+                Decl::Data {
+                    name,
+                    ctors,
+                    record: true,
+                    interface: false,
+                    ..
+                } => {
+                    let has: BTreeSet<&str> = (ctors.iter().flat_map(|c| &c.fields))
+                        .map(|f| &*f.name.text)
+                        .collect();
+                    (has == *fields).then(|| format!("Std.{}", name.text))
+                }
+                _ => None,
+            })
+            .collect();
+        found.sort();
+        found
+    }
 }
 
 impl Elaborator {
+    /// For a record literal of `fields` whose type nothing says, where no
+    /// record type in scope has exactly those: the types of the project that
+    /// do, or else of the library, with the import if there is only one.
+    pub(crate) fn record_elsewhere(
+        &self,
+        fields: &[&str],
+    ) -> Option<(String, Option<(String, String)>)> {
+        let written: BTreeSet<&str> = fields.iter().copied().collect();
+        if self.unit.loading_prelude || written.is_empty() || written.len() != fields.len() {
+            return None;
+        }
+        crate::reads::for_diagnostic(|| {
+            let sorted: Vec<&str> = written.iter().copied().collect();
+            let mut found = self.session.project.records_with(sorted.join(" "));
+            found.retain(|(ns, _)| self.brings(ns));
+            if found.is_empty() {
+                found = (self.library_index()?.records_with(&written).into_iter())
+                    .filter_map(|key| Some((key.rsplit_once('.')?.0.to_string(), key)))
+                    .collect();
+            }
+            let (ns, key) = found.first()?;
+            let item = |ns: &str, key: &str| key[ns.len() + 1..].to_string();
+            let first = item(ns, key);
+            if found.len() == 1 {
+                let note = format!("`{key}` has them: add `import {ns} ({first})`");
+                return Some((note, Some((ns.clone(), first))));
+            }
+            let shown: Vec<String> = (found.iter().take(3))
+                .map(|(_, key)| format!("`{key}`"))
+                .collect();
+            let more = match found.len() - shown.len() {
+                0 => String::new(),
+                n => format!(" ({n} more not shown)"),
+            };
+            let note = format!(
+                "{}{more} have them: import the one you mean, as in `import {ns} ({first})`",
+                crate::scope::or_list(&shown).replacen(" or ", " and ", 1)
+            );
+            Some((note, None))
+        })
+    }
+
     /// Whether the library's name `key` is an ability's: `Std.Entry` is a
     /// type, and importing it wouldn't help a row.
     pub(crate) fn is_library_ability(&self, key: &str) -> bool {

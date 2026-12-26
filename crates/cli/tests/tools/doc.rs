@@ -733,6 +733,27 @@ fn every_kind_of_declaration() {
 
 /// SW-1487: a record's generated `T.ext` is one of its members, and `doc`
 /// finds it by name.
+/// What the compiler makes with an enumeration is found by its name, a
+/// function or a theorem; a name it doesn't make isn't.
+#[test]
+fn a_name_made_with_an_enumeration_is_found() {
+    let dir = folder("enum-made");
+    std::fs::write(dir.join("a.sw"), "type Taking = | Owed | Asked | Paid\n").unwrap();
+    for (name, shown) in [
+        ("Taking.after", "Main.Taking.after  def  (generated)"),
+        (
+            "Taking.fromIndexIndex",
+            "Main.Taking.fromIndexIndex  theorem  (generated)",
+        ),
+    ] {
+        let (code, out, err) = doc_in(&dir, &shared_cache(), &[name, "a.sw"]);
+        assert_eq!(code, 0, "{out}\n{err}");
+        assert!(out.contains(shown), "{out}");
+    }
+    let (code, out, _) = doc_in(&dir, &shared_cache(), &["Taking.later", "a.sw"]);
+    assert_eq!(code, 1, "{out}");
+}
+
 #[test]
 fn a_records_generated_ext_is_listed_with_its_members_and_found() {
     let dir = folder("record-ext");

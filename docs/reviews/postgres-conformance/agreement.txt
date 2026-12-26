@@ -5,7 +5,7 @@ known difference: an add, then a tag that is taken, then one that can't be held:
     values [Some "3", Some "third"]
     model:  saved with a number no row has, or with some numbers refused: CheckFails "notes" "not_one_over"
     server: refused: CantHold "tags" "word"
-agree_c, seed 1: 4454 comparisons, 0 differences, 1 known differences, 96 writes refused by an answer
+agree_c, seed 1: 4570 comparisons, 0 differences, 1 known differences, 106 writes refused by an answer
 kind                                                         made   sent  saved   told  refused
 add a note                                                      8      8      6      6  taken 1, check fails 1
 add a note about a tag, which it points at                      8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
@@ -80,26 +80,34 @@ the first of each, joined                                       3      3      - 
 the first of each that has an event                             3      3      -      2
 the first of each, sorted                                       3      3      -      3
 the first of each, grouped                                      3      3      -      2
-insert a parcel                                                 6      5      5      5  can't hold (not sent) 1
-insert a parcel that points at a courier                        6      5      4      4  can't hold (not sent) 1, taken 1
-insert a courier                                                6      6      6      6
-insert an event, which points at a parcel                       6      6      5      5  taken 1
-set whether delivered                                           6      6      6      4
-set a weight                                                    6      5      5      4  can't hold (not sent) 1
-set a courier                                                   6      6      5      5  missing 1
-set a tracking                                                  6      6      4      4  taken 2
-set a key                                                       6      6      4      2  taken 2
-set an owner                                                    6      6      6      6
+totals beside each courier                                      3      3      -      2
+totals beside each parcel                                       3      3      -      3
+totals beside each, bounded                                     3      3      -      3
+totals beside each, sorted                                      3      3      -      3
+totals beside the first of each, joined                         3      3      -      2
+totals beside each, by whether there are events                 3      3      -      2
+totals beside each, totalled                                    3      3      -      3
+totals beside each, grouped                                     3      3      -      2
+insert a parcel                                                 6      6      4      4  taken 2
+insert a parcel that points at a courier                        6      5      4      4  taken 1, can't hold (not sent) 1
+insert a courier                                                6      6      4      4  taken 2
+insert an event, which points at a parcel                       6      6      4      4  taken 2
+set whether delivered                                           6      6      6      5
+set a weight                                                    6      6      6      5
+set a courier                                                   6      6      6      4
+set a tracking                                                  6      6      3      2  taken 3
+set a key                                                       6      6      4      4  taken 2
+set an owner                                                    6      6      6      5
 set two columns                                                 6      6      5      4  taken 1
-set where there is a parcel                                     6      6      5      5  no such row 1
-change a parcel                                                 6      5      4      4  can't hold (not sent) 1, taken 1
-change a parcel that must be there                              6      5      5      5  can't hold (not sent) 1
+set where there is a parcel                                     6      6      4      4  taken 2
+change a parcel                                                 6      6      6      5
+change a parcel that must be there                              6      6      5      5  no such row 1
 delete parcels                                                  6      6      4      4  still used 2
-delete parcels, one at least                                    6      6      5      5  still used 1
-delete couriers                                                 6      6      3      1  still used 3
-delete couriers, one at least                                   6      6      1      1  still used 3, no such row 2
+delete parcels, one at least                                    6      6      4      4  still used 2
+delete couriers                                                 6      6      1      1  still used 5
+delete couriers, one at least                                   6      6      1      1  no such row 1, still used 4
 delete events                                                   6      6      6      5
-two writes in one transaction                                   6      6      5      5  taken 1
+two writes in one transaction                                   6      6      4      4  taken 1, still used 1
 visits, where                                                   9      9      -      4
 visits, sorted                                                  9      9      -      6
 visits, sorted, every row                                       6      6      -      4
@@ -126,21 +134,24 @@ visits, set the moment it began                                18     16     13 
 visits, set its day                                            18     15     15     10  can't hold (not sent) 3
 visits, set the moment it ended                                15     14     14      8  can't hold (not sent) 1
 visits, set the day it is due                                  15     15     15     10
-page of a left join                                            24     24      -     22
-page of groups                                                 24     24      -     18
-page of the first of each                                      24     24      -     19
-page: whether there is more                                    24     24      -     19
-page of parcels                                                24     24      -     20
+page of a left join                                            15     15      -     13
+page of groups                                                 15     15      -     11
+page of the first of each                                      15     15      -     12
+page: whether there is more                                    15     15      -     14
+sorted by a difference                                         15     15      -     14
+a bound on a difference                                        15     15      -     14
+page by a difference                                           15     15      -     12
+page of parcels                                                15     15      -     13
 page of visits                                                 60     60      -     49
-page of visits by day                                          60     60      -     49
-calendar by month                                              15     15      -     12
+page of visits by day                                          60     60      -     51
+calendar by month                                              15     15      -     14
 calendar by the year it was due                                15     15      -     15
-calendar by the month it ended                                 15     15      -     13
-calendar by the year it began                                  15     15      -     14
-calendar: the months and the years                             15     15      -     14
-calendar since a month                                         15     15      -     12
-calendar in a year                                             15     15      -     11
-calendar: a page by month                                      15     15      -     13
+calendar by the month it ended                                 15     15      -     14
+calendar by the year it began                                  15     15      -     13
+calendar: the months and the years                             15     15      -     13
+calendar since a month                                         15     15      -     10
+calendar in a year                                             15     15      -     12
+calendar: a page by month                                      15     15      -     12
 known difference: an add, then a tag that is taken, then one that can't be held: how it ended
     insert into "notes" ("label", "weight", "about") values ($1, $2, $3) on conflict do nothing returning "id"
     values [Some "early", Some "0", None]
@@ -148,7 +159,7 @@ known difference: an add, then a tag that is taken, then one that can't be held:
     values [Some "3", Some "third"]
     model:  saved with a number no row has, or with some numbers refused: CheckFails "notes" "not_one_over"
     server: refused: CantHold "tags" "word"
-agree_icu, seed 1: 4454 comparisons, 0 differences, 1 known differences, 96 writes refused by an answer
+agree_icu, seed 1: 4570 comparisons, 0 differences, 1 known differences, 106 writes refused by an answer
 kind                                                         made   sent  saved   told  refused
 add a note                                                      8      8      6      6  taken 1, check fails 1
 add a note about a tag, which it points at                      8      7      3      3  check fails 3, can't hold (not sent) 1, taken 1
@@ -223,26 +234,34 @@ the first of each, joined                                       3      3      - 
 the first of each that has an event                             3      3      -      2
 the first of each, sorted                                       3      3      -      3
 the first of each, grouped                                      3      3      -      2
-insert a parcel                                                 6      5      5      5  can't hold (not sent) 1
-insert a parcel that points at a courier                        6      5      4      4  can't hold (not sent) 1, taken 1
-insert a courier                                                6      6      6      6
-insert an event, which points at a parcel                       6      6      5      5  taken 1
-set whether delivered                                           6      6      6      4
-set a weight                                                    6      5      5      4  can't hold (not sent) 1
-set a courier                                                   6      6      5      5  missing 1
-set a tracking                                                  6      6      4      4  taken 2
-set a key                                                       6      6      4      2  taken 2
-set an owner                                                    6      6      6      6
+totals beside each courier                                      3      3      -      2
+totals beside each parcel                                       3      3      -      3
+totals beside each, bounded                                     3      3      -      3
+totals beside each, sorted                                      3      3      -      3
+totals beside the first of each, joined                         3      3      -      2
+totals beside each, by whether there are events                 3      3      -      2
+totals beside each, totalled                                    3      3      -      3
+totals beside each, grouped                                     3      3      -      2
+insert a parcel                                                 6      6      4      4  taken 2
+insert a parcel that points at a courier                        6      5      4      4  taken 1, can't hold (not sent) 1
+insert a courier                                                6      6      4      4  taken 2
+insert an event, which points at a parcel                       6      6      4      4  taken 2
+set whether delivered                                           6      6      6      5
+set a weight                                                    6      6      6      5
+set a courier                                                   6      6      6      4
+set a tracking                                                  6      6      3      2  taken 3
+set a key                                                       6      6      4      4  taken 2
+set an owner                                                    6      6      6      5
 set two columns                                                 6      6      5      4  taken 1
-set where there is a parcel                                     6      6      5      5  no such row 1
-change a parcel                                                 6      5      4      4  can't hold (not sent) 1, taken 1
-change a parcel that must be there                              6      5      5      5  can't hold (not sent) 1
+set where there is a parcel                                     6      6      4      4  taken 2
+change a parcel                                                 6      6      6      5
+change a parcel that must be there                              6      6      5      5  no such row 1
 delete parcels                                                  6      6      4      4  still used 2
-delete parcels, one at least                                    6      6      5      5  still used 1
-delete couriers                                                 6      6      3      1  still used 3
-delete couriers, one at least                                   6      6      1      1  still used 3, no such row 2
+delete parcels, one at least                                    6      6      4      4  still used 2
+delete couriers                                                 6      6      1      1  still used 5
+delete couriers, one at least                                   6      6      1      1  no such row 1, still used 4
 delete events                                                   6      6      6      5
-two writes in one transaction                                   6      6      5      5  taken 1
+two writes in one transaction                                   6      6      4      4  taken 1, still used 1
 visits, where                                                   9      9      -      4
 visits, sorted                                                  9      9      -      6
 visits, sorted, every row                                       6      6      -      4
@@ -269,18 +288,21 @@ visits, set the moment it began                                18     16     13 
 visits, set its day                                            18     15     15     10  can't hold (not sent) 3
 visits, set the moment it ended                                15     14     14      8  can't hold (not sent) 1
 visits, set the day it is due                                  15     15     15     10
-page of a left join                                            24     24      -     22
-page of groups                                                 24     24      -     18
-page of the first of each                                      24     24      -     19
-page: whether there is more                                    24     24      -     19
-page of parcels                                                24     24      -     20
+page of a left join                                            15     15      -     13
+page of groups                                                 15     15      -     11
+page of the first of each                                      15     15      -     12
+page: whether there is more                                    15     15      -     14
+sorted by a difference                                         15     15      -     14
+a bound on a difference                                        15     15      -     14
+page by a difference                                           15     15      -     12
+page of parcels                                                15     15      -     13
 page of visits                                                 60     60      -     49
-page of visits by day                                          60     60      -     49
-calendar by month                                              15     15      -     12
+page of visits by day                                          60     60      -     51
+calendar by month                                              15     15      -     14
 calendar by the year it was due                                15     15      -     15
-calendar by the month it ended                                 15     15      -     13
-calendar by the year it began                                  15     15      -     14
-calendar: the months and the years                             15     15      -     14
-calendar since a month                                         15     15      -     12
-calendar in a year                                             15     15      -     11
-calendar: a page by month                                      15     15      -     13
+calendar by the month it ended                                 15     15      -     14
+calendar by the year it began                                  15     15      -     13
+calendar: the months and the years                             15     15      -     13
+calendar since a month                                         15     15      -     10
+calendar in a year                                             15     15      -     12
+calendar: a page by month                                      15     15      -     12

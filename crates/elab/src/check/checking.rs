@@ -45,7 +45,7 @@ pub(super) fn insert_with(
     while let Value::Pi(x, icit, dom, cod, _) = force(&cx.g(), ty.clone())?
         && icit.is_implicit()
     {
-        let call = call_name(cx, &term);
+        let call = called(&term);
         let meta = supplied_arg(cx, icit, &dom, supply, call);
         note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
         let meta = crate::lift::auto_proof_arg(cx, icit, meta, &dom)?;
@@ -171,7 +171,7 @@ pub(crate) fn implicit_arg_for_call(
     cx: &mut Ctx,
     icit: Icit,
     ty: &Value,
-    call: Option<String>,
+    call: Option<stitchwort_core::DefId>,
 ) -> Term {
     implicit_arg_in_tree(cx, icit, ty, call.map(crate::auto::Wanted::Call), None)
 }
@@ -488,7 +488,7 @@ pub(super) fn unknowns_met(v: &Value) -> Option<Vec<usize>> {
 /// The definition the application `term` calls. A call whose argument a
 /// default needs too has that argument bound by a `let` around it
 /// (`defaults::bind_needed`).
-fn called(term: &Term) -> Option<stitchwort_core::DefId> {
+pub(super) fn called(term: &Term) -> Option<stitchwort_core::DefId> {
     let mut head = term.spine().0;
     while let Term::Let(_, _, _, body, ..) = head {
         head = body.spine().0;
@@ -499,16 +499,10 @@ fn called(term: &Term) -> Option<stitchwort_core::DefId> {
     }
 }
 
-/// The name of the definition the application `term` calls, for a message
-/// about one of its arguments.
-pub(super) fn call_name(cx: &Ctx, term: &Term) -> Option<String> {
-    called(term).map(|id| cx.g().def(id).name().to_string())
-}
-
 /// Whose parameter a message about the call `callee` speaks of.
 fn call_owner(cx: &Ctx, callee: &Term) -> String {
-    match call_name(cx, callee) {
-        Some(name) => format!("`{name}`'s"),
+    match called(callee) {
+        Some(id) => format!("`{}`'s", cx.g().def(id).name()),
         None => "this call's".to_string(),
     }
 }
@@ -521,12 +515,24 @@ pub(super) fn supplied_arg(
     icit: Icit,
     ty: &Value,
     supply: &mut Supply,
-    call: Option<String>,
+    call: Option<stitchwort_core::DefId>,
 ) -> Term {
-    match supply.pop_front() {
-        Some(arg) => arg,
-        None => implicit_arg_for_call(cx, icit, ty, call),
+    let Some(arg) = supply.pop_front() else {
+        return implicit_arg_for_call(cx, icit, ty, call);
+    };
+    // Made before its call was at hand ([`implicits`]).
+    if icit == Icit::Auto
+        && let Term::Meta(made) = *arg.spine().0
+        && is_interface_type(cx, ty)
+    {
+        let mut obligations = cx.e.attempt.obligations.borrow_mut();
+        if let Some(ob) =
+            (obligations.iter_mut().rev()).find(|ob| crate::auto::own_unknown(ob) == Some(made))
+        {
+            ob.call = ob.call.take().or(call.map(crate::auto::Wanted::Call));
+        }
     }
+    arg
 }
 
 /// Inserts implicit arguments up to the implicit parameter called `name`.
@@ -543,7 +549,7 @@ pub(super) fn insert_until(
                 return Ok((term, ty));
             }
             Value::Pi(x, icit, dom, cod, _) if icit.is_implicit() => {
-                let call = call_name(cx, &term);
+                let call = called(&term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
                 let meta = crate::lift::auto_proof_arg(cx, icit, meta, &dom)?;
@@ -765,12 +771,33 @@ pub(super) fn explain_check_error(
     expected: &Value,
     e: Diagnostic,
 ) -> Diagnostic {
+    let e = match expr {
+        Expr::Var(name) if e.kind == Kind::UnknownName && wants_plain_value(cx, expected) => {
+            let call = crate::scope::CallSite {
+                argc: Some(0),
+                proof: cx.body_wants_proof(),
+                value: true,
+            };
+            cx.e.not_found_with(name, &cx.scope_names(), call)
+        }
+        _ => e,
+    };
     let e = crate::numbers::explain_default(cx, e, &[expected]);
     let e = hidden_function_note(cx, expr, expected, e);
     match crate::new_types::mismatch_note(cx, expr, expected, &e) {
         Some(note) => e.with_note(note),
         None => e,
     }
+}
+
+/// Whether `expected` is a type of data, and no computation: not a function,
+/// a proposition or an unknown.
+fn wants_plain_value(cx: &Ctx, expected: &Value) -> bool {
+    let g = cx.g();
+    let Ok(Value::Data(d, _)) = force(&g, expected.clone()) else {
+        return false;
+    };
+    g.env.registry().data(Builtin::Comp) != Some(d) && g.data(d).sort() != Sort::Prop
 }
 
 /// Notes, for each unknown at the head of `expected`, that it is part of the

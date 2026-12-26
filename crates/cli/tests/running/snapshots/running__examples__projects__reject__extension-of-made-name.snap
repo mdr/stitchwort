@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-EXTENSION-CLASH] Error: `Desk.Taking` already has `after`
+   ╭─[ extension-of-made-name/src/work.sw:7:5 ]
+   │
+ 7 │ def Taking.after (taking: Taking): Taking := taking
+   │     ──────┬─────  
+   │           ╰─────── this would add a second `Taking.after`
+   │ 
+   │ Note: every type whose constructors have no fields has `index`, `before`, `after` and some others by itself, so `Desk.Taking.after` is written nowhere (`stitchwort doc Desk.Taking.after` shows it): give this one another name, or declare it beside the type, in Desk
+───╯
+[E-EXTENSION-CLASH] Error: `Desk.Point` already has `ext`
+   ╭─[ extension-of-made-name/src/work.sw:9:5 ]
+   │
+ 9 │ def Point.ext (point: Point): Nat := point.x
+   │     ────┬────  
+   │         ╰────── this would add a second `Point.ext`
+   │ 
+   │ Note: the compiler makes `ext` for `Desk.Point`, so it is written nowhere (`stitchwort doc Desk.Point.ext` shows it): give this one another name, or declare it beside the type, in Desk
+───╯

@@ -58,6 +58,7 @@ pub mod construct_needs;
 pub mod consume;
 mod cost;
 pub use congruence::std_congruence_failures;
+pub use derive_index::made_with_a_type;
 mod arrow_forall;
 #[cfg(test)]
 mod body_reads_tests;
@@ -2312,9 +2313,9 @@ impl Elaborator {
         self.flush_goals();
         let defs_before = self.kernel.env.def_count();
         self.forget_globals_since(mark);
-        self.attempt.store.clear_metas();
-        // Their unknowns are gone, and the numbers will be reused.
-        self.attempt.kept_motives.borrow_mut().clear();
+        // With all that is kept of the metavariables: their numbers will be
+        // reused, and a check still queued would wait on another's.
+        self.clear_metas();
         let ids = self.ids();
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
@@ -2564,6 +2565,9 @@ impl Elaborator {
     /// also a waiting `match`'s, stuck on it at the end (`matching.rs`).
     pub(crate) fn unsolved_error(&self, m: usize) -> Diagnostic {
         let m = self.proof_hole_within(m).unwrap_or(m);
+        if let Some(error) = queue::waiting_for_its_type(self, m) {
+            return error;
+        }
         match m {
             m if self.attempt.local_metas.borrow().contains_key(&m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
@@ -4340,6 +4344,7 @@ impl Elaborator {
         owner: &ast::Name,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        self.decl.let_rows.borrow_mut().clear();
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
@@ -4362,7 +4367,7 @@ impl Elaborator {
             self.decl.preadmitted.borrow_mut().kept = None;
         }
         *self.decl.builds.borrow_mut() = outer;
-        result
+        result.map_err(|d| effects::explain_let_rows(self, d))
     }
 
     /// Runs `attempt`, the elaboration of a body; if it fails and a named
@@ -6011,6 +6016,9 @@ impl Elaborator {
         }
         if let Some((tag, what)) = attributes.shared {
             (self.tables.shared_marks).insert(&self.session.owners, id, (tag.to_string(), what));
+        }
+        if let Some(help) = attributes.auto_help {
+            (self.tables.auto_helps).insert(&self.session.owners, id, help);
         }
         if let Some((owner, at)) = &attributes.time {
             self.declare_time_of(id, owner, *at)?;
@@ -8551,7 +8559,7 @@ impl FailedArms {
 /// branches, which don't depend on it, so one run reports every bad branch.
 /// Running out of resources stops everything instead.
 fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> Result<()> {
-    if crate::undo::fatal(&error) || cx.g().machine.budget.exhausted().is_some() {
+    if crate::undo::stops_arms(&error) || cx.g().machine.budget.exhausted().is_some() {
         cx.e.decl.failed_arms.borrow_mut().last = None;
         return Err(error);
     }
@@ -8572,12 +8580,11 @@ fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> R
     Ok(())
 }
 
-/// Fails with the first failed branch's error, leaving the others (those not
-/// already reported at the same place) for the definition to report after it
-/// (`Elaborator::branch_errors`).
+/// Fails with one failed branch's error ([`crate::undo::first_failed`]),
+/// leaving the others (those not already reported at the same place) for the
+/// definition to report after it (`Elaborator::branch_errors`).
 fn report_failed_branches(cx: &Ctx, failed: Vec<Diagnostic>) -> Result<()> {
-    let mut failed = failed.into_iter();
-    let Some(first) = failed.next() else {
+    let Some((first, failed)) = crate::undo::first_failed(failed) else {
         return Ok(());
     };
     cx.e.attempt.branch_errors.borrow_mut().extend(failed);

@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which record type this literal is
+   ╭─[ record-type-not-imported/src/work.sw:9:14 ]
+   │
+ 9 │   let new := { amount, currency = "gbp" }
+   │              ──────────────┬─────────────  
+   │                            ╰─────────────── nothing here says what type it should have
+   │ 
+   │ Note 1: no record type in scope has exactly these fields
+   │ 
+   │ Note 2: `A.Payments.NewPayment` has them: add `import A.Payments (NewPayment)`
+───╯
+try: add `import A.Payments (NewPayment)`

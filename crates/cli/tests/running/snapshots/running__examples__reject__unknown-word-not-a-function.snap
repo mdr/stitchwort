@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `missing`
+   ╭─[ reject/unknown-word-not-a-function.sw:7:19 ]
+   │
+ 7 │ def alone: Nat := missing
+   │                   ───┬───  
+   │                      ╰───── not in scope
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `missing`
+   ╭─[ reject/unknown-word-not-a-function.sw:9:20 ]
+   │
+ 9 │ def called: Nat := missing "age"
+   │                    ───┬───  
+   │                       ╰───── not in scope
+   │ 
+   │ Note: the library has `Std.Json.missing`: write it in full, or `import Std.Json (missing)`
+───╯
+try: add `import Std.Json (missing)`
+[E-UNKNOWN-NAME] Error: unknown name `missing`
+    ╭─[ reject/unknown-word-not-a-function.sw:11:37 ]
+    │
+ 11 │ def handed: List Nat := ["age"].map missing
+    │                                     ───┬───  
+    │                                        ╰───── not in scope
+    │ 
+    │ Note: the library has `Std.Json.missing`: write it in full, or `import Std.Json (missing)`
+────╯
+try: add `import Std.Json (missing)`
