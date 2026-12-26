@@ -553,3 +553,97 @@ def nestedHeld (a: Array Nat): Nat := match { cells = a, turn = 0 } with
 test "nestedHeld charged 1" := nestedHeld.time (mk size) / size == 1
 
 def runNestedHeld (n: Nat): Bool := nestedHeld (mk n) == n
+
+-- A lambda applied where it is written runs as a `let`: what its body changes
+-- is charged there.
+
+def pipeKept (a: Array Nat): Nat := (a |> (m => setAt 0 m)).size + a.size
+
+test "pipeKept charged 1" := pipeKept.time (mk size) / size == 1
+
+def runPipeKept (n: Nat): Bool := pipeKept (mk n) == 2 * n
+
+def pipeOnly (a: Array Nat): Nat := (a |> (m => setAt 0 m)).size
+
+test "pipeOnly charged 0" := pipeOnly.time (mk size) / size == 0
+
+def runPipeOnly (n: Nat): Bool := pipeOnly (mk n) == n
+
+def appliedKept (a: Array Nat): Nat := (((_: Nat) => setAt 0 a) 3).size + a.size
+
+test "appliedKept charged 1" := appliedKept.time (mk size) / size == 1
+
+def runAppliedKept (n: Nat): Bool := appliedKept (mk n) == 2 * n
+
+def appliedMatchKept (a: Array Nat): Nat := ((a, 1) |> (match | (x, y) => (setAt y x).size)) + a.size
+
+test "appliedMatchKept charged 1" := appliedMatchKept.time (mk size) / size == 1
+
+def runAppliedMatchKept (n: Nat): Bool := appliedMatchKept (mk n) == 2 * n
+
+-- An instance's method that calls a function on a field of what it is given.
+interface Bump (t: Type) = { bump: t → t }
+
+instance Bump.game: Bump Game := { bump = g => { g | cells = setAt 0 g.cells } }
+
+def bumpKept (a: Array Nat): Nat := (Bump.bump ({ cells = a, turn = 1 }: Game)).turn + a.size
+
+test "bumpKept charged 1" := bumpKept.time (mk size) / size == 1
+
+def runBumpKept (n: Nat): Bool := bumpKept (mk n) == n + 1
+
+-- An array read out of an array is shared with whatever was put in, though
+-- the array it is read from is new and nothing uses that again.
+def firstOf (rows: Array (Array Nat)): Array Nat := rows.getOr 0 (Array.replicate 1 0)
+
+def itemKept (a: Array Nat): Nat := (([a].toArray.getOr 0 (Array.replicate 1 0)).set 0 1).size + a.size
+
+test "itemKept charged 1" := itemKept.time (mk size) / size == 1
+
+def runItemKept (n: Nat): Bool := itemKept (mk n) == 2 * n
+
+def itemThroughKept (a: Array Nat): Nat := ((firstOf [a].toArray).set 0 1).size + a.size
+
+test "itemThroughKept charged 1" := itemThroughKept.time (mk size) / size == 1
+
+def runItemThroughKept (n: Nat): Bool := itemThroughKept (mk n) == 2 * n
+
+def itemReplicatedKept (a: Array Nat): Nat := match (Array.replicate 1 a).get 0 with
+  | None => 0
+  | Some x => (x.set 0 1).size + a.size
+
+test "itemReplicatedKept charged 1" := itemReplicatedKept.time (mk size) / size == 1
+
+def runItemReplicatedKept (n: Nat): Bool := itemReplicatedKept (mk n) == 2 * n
+
+def itemPoppedKept (a: Array Nat): Nat := match [a].toArray.pop with
+  | None => 0
+  | Some (_, x) => (x.set 0 1).size + a.size
+
+test "itemPoppedKept charged 1" := itemPoppedKept.time (mk size) / size == 1
+
+def runItemPoppedKept (n: Nat): Bool := itemPoppedKept (mk n) == 2 * n
+
+def itemPairKept (a: Array Nat): Nat := match [(a, 1)].toArray.get 0 with
+  | None => 0
+  | Some (x, i) => (x.set 0 i).size + a.size
+
+test "itemPairKept charged 1" := itemPairKept.time (mk size) / size == 1
+
+def runItemPairKept (n: Nat): Bool := itemPairKept (mk n) == 2 * n
+
+def itemSetKept (a: Array Nat): Nat :=
+  (([Array.replicate 1 0].toArray.set 0 a).getOr 0 (Array.replicate 1 0) |> (x => x.set 0 1)).size + a.size
+
+test "itemSetKept charged 1" := itemSetKept.time (mk size) / size == 1
+
+def runItemSetKept (n: Nat): Bool := itemSetKept (mk n) == 2 * n
+
+def itemReadKept (a: Array Nat): Nat :=
+  let rows := [a].toArray
+  let row := rows.getOr 0 (Array.replicate 1 0)
+  (row.set 0 1).size + a.size
+
+test "itemReadKept charged 1" := itemReadKept.time (mk size) / size == 1
+
+def runItemReadKept (n: Nat): Bool := itemReadKept (mk n) == 2 * n

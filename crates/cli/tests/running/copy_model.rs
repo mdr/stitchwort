@@ -31,8 +31,8 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
     ),
 ];
 
-fn work_dir() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("copy-model");
+fn work_dir(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("make the test's folder");
     dir
@@ -103,7 +103,7 @@ fn machine_copies(dir: &Path, case: &str) -> usize {
 /// gaps. Run it by name: `copy_model_charges_match_machine_copies`.
 #[test]
 fn copy_model_charges_match_machine_copies() {
-    let dir = work_dir();
+    let dir = work_dir("copy-model");
     std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
     let mut wrong = Vec::new();
     for (case, charged) in charges(&dir) {
@@ -121,4 +121,32 @@ fn copy_model_charges_match_machine_copies() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Where the check warns that a probe case copies an array (`W-ARRAY-COPY`),
+/// the case's `f.time` charges a copy: the warning and the charge are the
+/// same verdict (SW-8590).
+#[test]
+fn copy_model_charges_every_copy_it_warns_of() {
+    let dir = work_dir("copy-model-warnings");
+    std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
+    let charges = charges(&dir);
+    let (ok, stdout, stderr) = stitchwort(&dir, &["check", FRESH, "--warnings", "probe.sw"]);
+    assert!(ok, "the probe doesn't check:\n{stdout}\n{stderr}");
+    let lines: Vec<&str> = PROBE.lines().collect();
+    let output = format!("{stdout}\n{stderr}");
+    let mut warned = 0;
+    for warning in output.split("[W-ARRAY-COPY]").skip(1) {
+        let place = (warning.split_once("probe.sw:"))
+            .and_then(|(_, at)| at.split(':').next()?.parse::<usize>().ok())
+            .expect("the warning's line");
+        let name = (lines[..place].iter().rev())
+            .find_map(|line| line.strip_prefix("def ")?.split([' ', ':']).next())
+            .expect("the definition around it");
+        if let Some((_, charged)) = charges.iter().find(|(case, _)| case == name) {
+            warned += 1;
+            assert!(*charged > 0, "{name} is warned of a copy it isn't charged");
+        }
+    }
+    assert!(warned > 10, "only {warned} cases warned of in:\n{output}");
 }

@@ -561,6 +561,7 @@ impl Elaborator {
             .map(|s| match s {
                 Step::Field(j) => format!("_{j}"),
                 Step::Ctor(c, j) => format!("_{c}c{j}"),
+                Step::Items => unreachable!("no change relies on a path into an array's items"),
             })
             .collect();
         format!("{}.%copy{k}{steps}", self.def_key(f))

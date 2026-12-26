@@ -4597,8 +4597,11 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
 /// whose own time counts it as made in place, and the call had no verdict:
 /// a ring of functions longer than the search for an unread parameter went, a
 /// named function given some of its arguments, a definition without a
-/// parameter for the array, and an instance's method. The definition without
-/// a parameter costs its callers nothing where the array isn't used again.
+/// parameter for the array, an instance's method, and a lambda applied where
+/// it is written. The last three read an array out of another, whose items
+/// were taken as unshared because it is. The bounds without a copy hold where
+/// the machine makes none: the array isn't used again, or a row is read once
+/// out of an array of arrays made here.
 #[test]
 fn a_time_bound_without_its_copy_is_refused() {
     let mut ring = String::from("type Held = { cells: Array Nat, n: Nat }\n\n");
@@ -4638,6 +4641,26 @@ fn a_time_bound_without_its_copy_is_refused() {
              def shared (a: Array Nat): Nat :=\n  \
              (Bump.bump ({{ arr = a, tag = 1 }}: Box)).tag + a.size\n"
         ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  (a |> (m => setAt 0 m)).size + a.size\n"
+        ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  (((_: Nat) => setAt 0 a) 3).size + a.size\n"
+        ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  ((a, 1) |> (match | (x, y) => (setAt y x).size)) + a.size\n"
+        ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  (([a].toArray.getOr 0 (Array.replicate 1 0)).set 0 1).size + a.size\n"
+        ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  match (Array.replicate 1 a).get 0 with\n    | None => 0\n    \
+             | Some x => (x.set 0 1).size + a.size\n"
+        ),
+        format!(
+            "{set}def shared (a: Array Nat): Nat :=\n  match [a].toArray.pop with\n    | None => 0\n    \
+             | Some (_, x) => (x.set 0 1).size + a.size\n"
+        ),
     ];
     let names = [
         "def only (n: Nat): Nat := (reduced (Array.replicate (count := n) 0)).size",
@@ -4645,6 +4668,9 @@ fn a_time_bound_without_its_copy_is_refused() {
          def only (n: Nat): Nat := (again (Array.replicate (count := n) 0)).size",
         "def the (i: Nat): Array Nat → Array Nat := setAt i\n\n\
          def only (n: Nat): Nat := (the 0 (Array.replicate (count := n) 0)).size",
+        "def only (n: Nat): Nat := (Array.replicate (count := n) 0 |> (m => setAt 0 m)).size",
+        "def only (n: Nat): Nat :=\n  let rows := [Array.replicate (count := n) 0].toArray\n  \
+         ((rows.getOr 0 (Array.replicate 1 0)).set 0 1).size",
     ];
     let time = "shared.time (Array.replicate (count := 3000) 0)";
     let errors = |program: &str, bound: String| {
