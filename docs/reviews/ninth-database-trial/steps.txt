@@ -1,0 +1,86 @@
+== f95e625 Credit notes: payments and credits together never pass the total
+
+ migrations/0002_credits.sql  |  10 ++++
+ src/Billing/EveryRequest.sw  |  31 +++++++----
+ src/Billing/Invoicing.sw     |  91 +++++++++++++++++++++++++++---
+ src/Billing/Model.sw         |  18 +++++-
+ src/Billing/Proofs.sw        | 100 +++++++++++++++++++++++++++++----
+ src/Billing/Reports.sw       |  14 ++++-
+ src/Billing/Rules.sw         |  58 ++++++++++++++-----
+ src/Billing/RulesOfWrites.sw | 129 ++++++++++++++++++++++++++++++++++++-------
+ src/Billing/Schema.sw        |  20 ++++++-
+ src/Billing/Service.sw       |   4 +-
+ src/Billing/Tests.sw         |  30 +++++++++-
+ 11 files changed, 436 insertions(+), 69 deletions(-)
+== 9744528 Divide the taking of a payment, sharing its end with credits
+
+ src/Billing/Invoicing.sw | 61 ++++++++++++++++++++++--------------------------
+ src/Billing/Proofs.sw    | 50 ++++++++++++++++++---------------------
+ 2 files changed, 51 insertions(+), 60 deletions(-)
+== cbe0348 Disputed invoices
+
+ migrations/0003_disputed.sql |  3 +++
+ src/Billing/EveryRequest.sw  |  4 ++++
+ src/Billing/Invoicing.sw     | 30 +++++++++++++++++++++++++-----
+ src/Billing/Model.sw         | 12 +++++++++++-
+ src/Billing/Proofs.sw        | 34 +++++++++++++++++++++++++++-------
+ src/Billing/Reports.sw       |  7 ++++---
+ src/Billing/Rules.sw         |  3 ++-
+ src/Billing/Schema.sw        | 17 +++++++++++++----
+ src/Billing/Service.sw       |  2 ++
+ src/Billing/Tests.sw         | 27 ++++++++++++++++++++++++++-
+ 10 files changed, 117 insertions(+), 22 deletions(-)
+== c09766e Customers get a legal and a trading name beside the old one
+
+ migrations/0004_names.sql |  6 ++++++
+ src/Billing/Customers.sw  | 27 ++++++++++++++++++++++-----
+ src/Billing/Listing.sw    |  7 ++++---
+ src/Billing/Model.sw      | 12 +++++++++++-
+ src/Billing/Proofs.sw     | 13 +++++++------
+ src/Billing/Reports.sw    |  4 ++--
+ src/Billing/Schema.sw     |  9 ++++++---
+ src/Billing/Tests.sw      | 45 +++++++++++++++++++++++++++++++++++++++++++--
+ 8 files changed, 101 insertions(+), 22 deletions(-)
+== 6759b6f Customers have a legal name, and the old name is left over
+
+ migrations/0005_legal_name.sql   |  5 +++++
+ migrations/0006_name_default.sql |  5 +++++
+ src/Billing/Customers.sw         |  5 ++---
+ src/Billing/Listing.sw           |  2 +-
+ src/Billing/Model.sw             | 17 ++++++++---------
+ src/Billing/Schema.sw            | 16 +++++++++++++---
+ src/Billing/Service.sw           |  6 +++++-
+ src/Billing/Tests.sw             | 13 ++-----------
+ 8 files changed, 41 insertions(+), 28 deletions(-)
+== 4ac203b Lists: the library's paging, overdue, by what is left to pay, and the same as CSV
+
+ migrations/0007_to_pay.sql   |  11 +++
+ src/Billing/EveryRequest.sw  |  18 +++-
+ src/Billing/Invoicing.sw     |  47 +++++-----
+ src/Billing/Listing.sw       | 199 ++++++++++++++++++++++---------------------
+ src/Billing/Model.sw         |   5 +-
+ src/Billing/Nightly.sw       |   2 +-
+ src/Billing/Proofs.sw        | 104 ++++++++--------------
+ src/Billing/Reads.sw         |  12 ++-
+ src/Billing/Rules.sw         |  23 ++---
+ src/Billing/RulesOfWrites.sw | 168 +++++++++++++++++++++---------------
+ src/Billing/Schema.sw        |  12 ++-
+ src/Billing/Service.sw       |   1 +
+ src/Billing/Tests.sw         |  49 ++++++++++-
+ 13 files changed, 368 insertions(+), 283 deletions(-)
+== c37fd6b Readers change nothing, whatever they ask
+
+ src/Billing/EveryRequest.sw | 179 +++++++++++++++++++++++++++++++++++++-------
+ src/Billing/Schema.sw       |   4 +-
+ 2 files changed, 154 insertions(+), 29 deletions(-)
+== b60b1e5 A dispute freezes the payments of its invoice, whatever is asked meanwhile
+
+ src/Billing/Disputes.sw     | 396 ++++++++++++++++++++++++++++++++++++++++++++
+ src/Billing/EveryRequest.sw |  13 +-
+ src/Billing/Invoicing.sw    |  30 ++--
+ src/Billing/Proofs.sw       |  85 +++++-----
+ src/Billing/Schema.sw       |   4 +-
+ src/Billing/Service.sw      |   3 +-
+ src/Billing/Steps.sw        |  20 ++-
+ src/Billing/Tests.sw        |   6 +
+ 8 files changed, 500 insertions(+), 57 deletions(-)

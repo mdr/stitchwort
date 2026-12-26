@@ -1,5 +1,5 @@
 {
-  "next": 8596,
+  "next": 8607,
   "tickets": [
     {
       "id": 47,
@@ -88177,7 +88177,7 @@
     {
       "id": 8589,
       "title": "Ninth trial: a newcomer takes over somebody else's service (the invoices), changes it four times and says what each change cost, its proofs too",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88185,7 +88185,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "The eight before built new services. On batch 72's compiler; report to docs/reviews/ninth-database-trial.md.",
+      "body": "The eight before built new services. On batch 72's compiler; report to docs/reviews/ninth-database-trial.md.\n\nDone in 67 min (est. 120): report docs/reviews/ninth-database-trial.md, program beside it. All six changes made and proved; 26 tests pass, by the trial's own report. Model result: Opus, worked, 67 min (est. 120).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88282,6 +88282,182 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8588; examples/reject/arithmetic-goal-sides-splits.sw.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8596,
+      "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8597,
+      "title": "Changing a column of a service that can't stop: tablesFit and the start both refuse a column the program no longer names; a leftOver list in the library, and a guide page with the releases in order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 3. The trial wrote theorem tablesFit: Schema.current.faults Tables.all = Tables.leftOver and (accepted := Tables.leftOver). A column left over must keep a default for the new program and may not become null for the old one. An old copy also answers 500 on rows it can't read (a new state).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8598,
+      "title": "Two proved versions running side by side break a rule silently: an old copy took a payment of 10000 on an invoice with 9000 credited. Say it in chapters 14 and 15 and at the old copy's start",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 2. The theorem is about one version of the program. At its start an old copy could say that a table it doesn't know may take part in a rule. Best, later: the old version's requests among the theorem's.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8599,
+      "title": "A literal list of some of a type's cases in a query (Sql.isIn [Sent, Paid]) is never asked about when a case is added: a year's report would have lost its disputed invoices",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 4. The guide first: a function that matches on every state, and its values as the filter (State.counts in the trial's app). A lint is a second step: count its firings before proposing it.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8600,
+      "title": "A proof that repeats a handler's test breaks when the test is written another way (x == \"\" to x.isEmpty), and the message points at the proof's before, not at the test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 5, with the whole message. Wanted: the handler tests X here, and the proof says Y.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8601,
+      "title": "cases over a write splits on every table with a key, so one more table breaks proofs that have nothing to do with it (E-CASES-BUDGET); rule => cases runs out on the guide's own paging with a search",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "proof-automation",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 6. draftedKeeps; an explicit match | Missing _ _ _ => … | _ => … cured it and checks in 1 s.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8602,
+      "title": "fmt reformats the generated Schema.sw, and schema --check then blames a migration nobody changed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 7. schema should write the file as fmt leaves it. See SW-8478 for the same message's other false reason.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8603,
+      "title": "In the library: the routes proved once for any rule (everyRequest), and Http.Route.onKeeps that knows what the path read (onKeepsRead); chapter 15 from the start in that form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 8. Both are in the trial's app.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8604,
+      "title": "check --only of a theorem in a file with a parse error elsewhere repeats that error for each and doesn't say whether the one asked for was checked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 9.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8605,
+      "title": "Small documentation faults from the ninth trial: paths into crates/ that a reader with only the guide doesn't have; doc on a type made with a constructor shows no fields (Http.Route.Keeps.Kept)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, 'Wrong or misleading documentation'.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8606,
+      "title": "Queries: no arithmetic between columns that the trial could find, so a list can't be sorted by total minus payments; it kept a proved column toPay instead",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, step 4. Not checked whether the library can: look first.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
