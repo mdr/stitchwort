@@ -43,6 +43,13 @@ import Net.Received (Arrived, Closed, TimedOut)
 --| [`Http.readResponse`] reads one, or is over a limit (32 KiB of headers on
 --| 100 lines, and the call's `mostBody`).
 --|
+--| **An answer before the whole request.** A server may refuse a long body
+--| from the headers alone, with a 413 say, and read no more. When the request
+--| can't be sent to its end, whatever has arrived by then is read, and if it
+--| is a whole answer it is the answer. A server that leaves the connection
+--| open is found out only at the time limit, since [`Net`] sends without
+--| looking at what arrives.
+--|
 --| **Not over `https` yet.** A call to an `https` origin is `NotSent`; it is
 --| never sent unprotected instead. Over `http` anybody on the way can read
 --| the request and the answer, and change them.
@@ -120,6 +127,19 @@ def Http.Client.receive (socket: Socket) (within: Duration) (deadline: Nat) (rea
             | Ok TimedOut => Err (NoAnswer late)
             | Err error => Err (NoAnswer (Http.Client.why error))
 
+--| The answer that has arrived already, if it is whole: nothing is waited for.
+@[tailrec]
+def Http.Client.arrived (socket: Socket) (reader: Http.ResponseReader): (fuel: Nat) → {Net} Option Http.Response
+  | 0 => None
+  | Succ fuel =>
+    match reader.finished with
+      | Some read => read.toOption
+      | None =>
+        match Net.receive (socket, Duration.ofMicros 0) with
+          | Ok (Arrived bytes) => Http.Client.arrived socket (reader.feed bytes) fuel
+          | Ok Closed => reader.closed.toOption
+          | _ => None
+
 --| Sends the call on a connection of its own, and receives the answer.
 def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Http.Unanswered := match call.fault with
   | Some why => Err (NotSent why)
@@ -134,12 +154,12 @@ def Http.Client.exchange (call: Http.Call): {Net, Clock} Result Http.Response Ht
         let answer :=
           if deadline ≤ now then Err (NotSent "no time was left once connected")
           else
+            let limits := { Http.Limits.default | body = call.mostBody }
+            let reader := Http.ResponseReader.start call.request.method (limits := limits)
+            let fuel := Http.ResponseReader.most limits
             match Net.send (socket, [call.toBytes], Duration.ofMicros (deadline - now)) with
-              | Err error => Err (NoAnswer (Http.Client.why error))
-              | Ok _ =>
-                let limits := { Http.Limits.default | body = call.mostBody }
-                let reader := Http.ResponseReader.start call.request.method (limits := limits)
-                Http.Client.receive socket within deadline reader (Http.ResponseReader.most limits)
+              | Err error => (Http.Client.arrived socket reader fuel).toResult (NoAnswer (Http.Client.why error))
+              | Ok _ => Http.Client.receive socket within deadline reader fuel
         Net.close socket
         answer
 
@@ -322,6 +342,31 @@ test "Http.Client.overNet: a request that may have gone in part is no answer, an
     == [
       ("no answer: the other side didn't take the request in time", 5000, [False]),
       ("no answer: the connection was lost", 0, [False])
+    ]
+
+test "Http.Client.overNet: an answer that came before the whole request was sent is the answer, if it is whole" :=
+  let ran := (error: Net.Error) (steps: List Net.Step) =>
+    let one := Http.Tests.OverNet.run [steps] Http.Tests.OverNet.get (faults := { Net.Faults.none | send = Some error })
+    (one.said, one.millis, one.peers.map (.open))
+  let early := "HTTP/1.1 413 Too Large\r\ncontent-length: 2\r\n\r\nno".utf8
+  let lost := ("no answer: the connection was lost", 0, [False])
+  [
+    ran Net.Error.PeerGone [Net.Step.Says early, Net.Step.Resets],
+    ran Net.Error.PeerGone (Net.Step.inPieces 9 early),
+    ran Net.Error.TooSlow [Net.Step.Says early],
+    ran Net.Error.PeerGone [Net.Step.Says "HTTP/1.1 413 \r\n\r\nno".utf8, Net.Step.HangsUp],
+    ran Net.Error.PeerGone [Net.Step.Says "HTTP/1.1 413 \r\n\r\nno".utf8, Net.Step.Resets],
+    ran Net.Error.PeerGone [Net.Step.Says (early.take 40), Net.Step.HangsUp],
+    ran Net.Error.PeerGone [Net.Step.Waits (Duration.ofMillis 1), Net.Step.Says early]
+  ]
+    == [
+      ("413 no", 0, [False]),
+      ("413 no", 0, [False]),
+      ("413 no", 5000, [False]),
+      ("413 no", 0, [False]),
+      lost,
+      lost,
+      lost
     ]
 
 test "Http.Client.overNet: a body over the call's limit is no answer, and one at it is read" :=
