@@ -8013,7 +8013,10 @@ fn waits_for_value(cx: &Ctx, queued: usize, is: impl Fn(&Value) -> Result<bool>)
     if crate::queue::literal_waits_for(cx, queued, &is)? {
         return Ok(true);
     }
-    let comp = data(cx, Builtin::Comp)?;
+    // A library file loaded before `Comp` has no computations.
+    let Ok(comp) = data(cx, Builtin::Comp) else {
+        return Ok(false);
+    };
     for ob in cx.e.attempt.obligations.borrow().iter() {
         if let Some((interface, about)) = crate::interfaces::interface_goal(cx.e, &ob.goal)?
             && is(&about)?
