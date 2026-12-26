@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -3703,7 +3703,9 @@ fn load_project_counting(
 /// "built".
 fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<FileModeContext> {
     let absolute = std::path::absolute(path).ok()?;
-    let dir = find_project(absolute.parent()?)?;
+    let Some(dir) = find_project(absolute.parent()?) else {
+        return beside_context(path, text, verb, None);
+    };
     let name = project_name(&dir);
     let mut sources = SourceMap::new();
     let found = project_sources(&DiskFiles { root: dir }, &name, &mut sources).ok()?;
@@ -3715,7 +3717,7 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
         }
     }
     if namespaces.is_empty() {
-        return None;
+        return beside_context(path, text, verb, Some(&name));
     }
     let id = sources.add("<file>", text);
     let own = parse_namespace_line(id, text, STACK).ok().flatten();
@@ -3746,7 +3748,94 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
         file: path.display().to_string(),
         own: own.as_ref().map(|n| n.path.text.clone()),
         verb,
-        project: name,
+        namespaces: (namespaces.into_iter())
+            .map(|ns| (ns, format!("a namespace of the project {name}/")))
+            .collect(),
+        note,
+    })
+}
+
+/// [`file_mode_context`] for a file in no project, or in one (`project`)
+/// whose files don't say their namespaces: the files beside it that it
+/// imports, `Shop/Prices.sw` for `import Shop.Prices`, and how to check them
+/// together. `None` if it imports none.
+fn beside_context(
+    path: &Path,
+    text: &str,
+    verb: &'static str,
+    project: Option<&str>,
+) -> Option<FileModeContext> {
+    let mut sources = SourceMap::new();
+    let id = sources.add("<file>", text);
+    let own = (parse_namespace_line(id, text, STACK).ok().flatten()).map(|line| line.path.text);
+    // `namespace Shop.Basket` is `Shop/Basket.sw` in the folder its imports
+    // are found from, if the file is where its namespace says.
+    let mut root = path.parent()?;
+    if let Some(own) = &own {
+        let folders = own.split('.').rev().skip(1).collect::<Vec<_>>();
+        if (root.iter().rev().zip(&folders))
+            .filter(|(a, b)| *a == **b)
+            .count()
+            == folders.len()
+        {
+            root = root.ancestors().nth(folders.len())?;
+        }
+    }
+    let mut namespaces = BTreeMap::new();
+    for line in text.lines() {
+        let Some(import) = line.strip_prefix("import ") else {
+            continue;
+        };
+        let import = import.split_whitespace().next().unwrap_or_default();
+        if import.is_empty() || import.contains(['/', '\\']) {
+            continue;
+        }
+        let file = root.join(format!("{}.sw", import.replace('.', "/")));
+        if file != path && file.is_file() {
+            namespaces.insert(import.to_string(), format!("in `{}`", file.display()));
+        }
+    }
+    if namespaces.is_empty() {
+        return None;
+    }
+    let command = match verb {
+        "run" => "run",
+        "linted" => "lint",
+        "tested" => "test",
+        "built" => "build --js",
+        _ => "check",
+    };
+    let name = own.as_deref().unwrap_or("Name");
+    let named = match verb {
+        "run" => format!("{name}.main"),
+        _ => name.to_string(),
+    };
+    let lines = "start each file with its namespace";
+    let note = match project {
+        Some(_) => format!(
+            "to use the project, {lines} (`namespace {name}`), and name it: `stitchwort {command} \
+             {named}`"
+        ),
+        None => {
+            let folder = match root.display().to_string() {
+                here if here.is_empty() => "this folder".to_string(),
+                there => format!("`{there}`"),
+            };
+            let config = if root.file_name().is_some_and(|name| name == "src") {
+                format!("an empty `stitchwort.yaml` in the folder that {folder} is in")
+            } else {
+                format!("a `stitchwort.yaml` that says `sources: [.]` in {folder}")
+            };
+            format!(
+                "files that use each other are a project: put {config}, {lines} (`namespace \
+                 {name}`), and name it there: `stitchwort {command} {named}`"
+            )
+        }
+    };
+    Some(FileModeContext {
+        file: path.display().to_string(),
+        own,
+        verb,
         namespaces,
         note,
     })

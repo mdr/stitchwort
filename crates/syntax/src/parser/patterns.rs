@@ -38,7 +38,7 @@ impl<'t> Parser<'t> {
                 self.lower("a field name")?;
                 self.bump();
                 self.pattern()?;
-                self.expect(Tok::RBracket, "`]`")?;
+                self.expect_after_pattern(Tok::RBracket, "`]`")?;
                 self.node(start, NodeKind::PatternNamed);
             }
             Some(Tok::LBracket) => {
@@ -73,7 +73,7 @@ impl<'t> Parser<'t> {
                     )
                     .into());
                 }
-                self.expect(
+                self.expect_after_pattern(
                     Tok::RBracket,
                     if tail {
                         "`]`: a `..` tail must be the last item"
@@ -91,7 +91,7 @@ impl<'t> Parser<'t> {
                 if self.peek() == Some(&Tok::Comma) {
                     return self.tuple_pattern(start);
                 }
-                self.expect(Tok::RParen, "`)`")?;
+                self.expect_after_pattern(Tok::RParen, "`)`")?;
                 self.node(start, NodeKind::PatternParen);
             }
             Some(Tok::LParen) => {
@@ -114,7 +114,7 @@ impl<'t> Parser<'t> {
                     // `(Some a, b)`: a constructor as a tuple's first component.
                     return self.tuple_pattern(start);
                 }
-                self.expect(Tok::RParen, "`)`")?;
+                self.expect_after_pattern(Tok::RParen, "`)`")?;
                 self.node(start, NodeKind::PatternParen);
             }
             _ => return Err(self.unexpected_name(expected).into()),
@@ -264,7 +264,7 @@ impl<'t> Parser<'t> {
                 }
             }
         }
-        self.expect(Tok::RBrace, "`,` or `}`")?;
+        self.expect_after_pattern(Tok::RBrace, "`,` or `}`")?;
         Ok(())
     }
 }
