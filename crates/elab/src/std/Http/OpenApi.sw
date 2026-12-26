@@ -530,7 +530,11 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id
   let answered :=
     if texts.isEmpty then []
     else
-      let content := texts.map (text => (text, JObject [("schema", JObject [("type", JText "string")])]))
+      -- Bytes have no schema: "Content transferred in binary (octet-stream) MAY omit `schema`",
+      -- and `format: binary` was 3.0's (3.1.0, Media Type Object, Considerations for File Uploads).
+      let content := texts.map (text =>
+        if alike.any (route => route.contentType == Some text ∧ route.answersInBytes) then (text, JObject [])
+        else (text, JObject [("schema", JObject [("type", JText "string")])]))
       [
         (
           "200",
@@ -1123,6 +1127,18 @@ test "OpenApi: a parameter given several times is an array, and an answer that i
     ∧ answer "get"
       == Some
           "{\"description\":\"The answer.\",\"content\":{\"text/csv; charset=utf-8\":{\"schema\":{\"type\":\"string\"}}}}"
+    ∧ answer "head" == Some "{\"description\":\"The answer.\"}"
+
+test "OpenApi: an answer of bytes says its content type and no schema" :=
+  let document := Http.OpenApi.document "Parcels" "1" [
+    Http.Route.fixed Http.Method.Get (Http.Path.from "label") (() => Http.okBytes "image/png" Bytes.empty)
+      |> .answersBytes "image/png"
+  ]
+  let answer := (method: Text) =>
+    (Http.Tests.OpenApi.at document "/label" method).flatMap (.field "responses")
+      |> .flatMap (.field "200")
+      |> .map (.toText)
+  answer "get" == Some "{\"description\":\"The answer.\",\"content\":{\"image/png\":{}}}"
     ∧ answer "head" == Some "{\"description\":\"The answer.\"}"
 
 test "OpenApi: a document that says which operation needs a token, whole" :=

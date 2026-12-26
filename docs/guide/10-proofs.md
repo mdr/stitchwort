@@ -826,6 +826,8 @@ def safeAt (v: Vec Nat 3) (i: Nat): Option Nat := if inRange: i < 3 then Some (v
 
 `Vec.getLt` takes `[auto ok: i < n]`, so it can't be called out of range. Inside the `then` branch of `if inRange: i < 3`, the fact is in scope and `auto` finds it.
 
+When you ask for a condition of your own that takes more than a comparison, give it a name: with `def Decimal.holds (scale: Nat) (value: Rat): Bool` and `[auto exact: Decimal.holds scale value = True]`, the error is "`Decimal.holds 2 12.505` is false", not the arithmetic inside it.
+
 Where a proof is written out rather than asked for by a parameter (a lemma's premise that is an ordinary parameter, or a record's proof field), the term `auto` (`import Std (auto)`) stands for whatever an `[auto]` parameter would be given: a fact in scope, a check that can be run, or a short step from the facts: a side of an `∧` fact (`h: 0 < a ∧ 0 < b` gives `0 < b`), a goal `P ∧ Q` from `P` and `Q` found separately, an equation of pairs or records (`(xs.head, ys.head) = (Some a, Some b)`) from their parts' equations, or `d ≠ 0` from `0 < d`, `1 ≤ d`, `2 ≤ d`, …. It does no other arithmetic unless the module uses `arithmetic`: `0 < n` from `2 ≤ n` is `E-AUTO-STUCK`, and you write `arithmetic` there (the full list is in `docs/syntax.md`, "`auto`, the term"). `(auto: used + 1 < capacity)` says which fact is meant. When nothing is found, the error is the `[auto]` parameter's (`E-AUTO-FALSE`, `E-AUTO-STUCK`, `E-AUTO-NONE`). `byDecision` is the same definition, for a closed statement.
 
 <!-- snippet: proofs.sw#auto-term -->

@@ -332,6 +332,25 @@ def Http.okText (contentType: Text)
     Http.Response :=
   Http.Response.ofText Http.Status.ok contentType text
 
+--| A response with this status and `bytes` as its body, just as they are,
+--| marked with this content type: `Http.Response.ofBytes Status.created "image/png" image`.
+--| A content type that isn't fine for a header doesn't compile
+--| ([`Http.Header.fine`]).
+def Http.Response.ofBytes (status: Http.Status) (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (bytes: Bytes):
+    Http.Response :=
+  { status, headers = { entries = [Http.Header.of "content-type" contentType] }, body = bytes }
+
+--| 200, with `bytes` as they are, for a PDF, an image or a zip file:
+--| `Http.okBytes "application/pdf" invoice` ([`Http.Response.ofBytes`]). To
+--| have a browser save it under a name,
+--| `.withHeader "content-disposition" "attachment; filename=\"invoice.pdf\""`
+--| (RFC 6266).
+def Http.okBytes (contentType: Text)
+    [auto clean: Http.Header.fine "content-type" contentType = True] (bytes: Bytes):
+    Http.Response :=
+  Http.Response.ofBytes Http.Status.ok contentType bytes
+
 --| 204, with no body.
 def Http.noContent: Http.Response := Http.Response.empty Http.Status.noContent
 

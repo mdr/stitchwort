@@ -8465,6 +8465,33 @@ pub fn pure_let(
     body: &Expr,
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
+    // The rest of the block stands on this frame, so what comes before and
+    // after it is out of line (SW-8575).
+    let bound = let_binds(cx, name, ann, value, expected)?;
+    let block = match expected {
+        Some(t) => check(cx, body, t).map(|b| (b, t.clone())),
+        None => infer(cx, body),
+    };
+    let_ends(cx, bound, block)
+}
+
+/// What [`let_binds`] keeps for [`let_ends`].
+struct LetBound {
+    mark: crate::check::Mark,
+    name: stitchwort_core::Name,
+    ty: Term,
+    value: Term,
+}
+
+/// [`pure_let`]'s start: its value elaborated, and `name` in scope with it.
+#[inline(never)]
+fn let_binds(
+    cx: &mut Ctx,
+    name: &AstName,
+    ann: Option<&Expr>,
+    value: &Expr,
+    expected: Option<&Value>,
+) -> Result<Box<LetBound>> {
     let queued = cx.e.attempt.queue.len();
     // The variable's type as written, for dot notation: the annotation, or
     // the value's.
@@ -8495,40 +8522,51 @@ pub fn pure_let(
     let mark = cx.mark();
     let level = cx.level();
     let x: stitchwort_core::Name = name.text.as_str().into();
-    let result = cx
-        .define(
-            Some(&name.text),
-            x.clone(),
-            ty,
-            ty_term.clone(),
-            term.clone(),
-        )
-        .and_then(|()| {
-            cx.own_checks(owned);
-            cx.partial_helpers.extend(cause.map(|at| (level, at)));
-            if let Some(w) = written {
-                cx.set_written(w);
-            }
-            if let Some(t) = expected {
-                crate::check::note_binder_step(
-                    cx,
-                    crate::goals::StepForm::Let,
-                    name.span,
-                    None,
-                    t,
-                    t,
-                );
-            }
-            // The body's type is computed with the name standing for the
-            // value, so it never mentions the name: it's the block's type.
-            match expected {
-                Some(t) => check(cx, body, t).map(|b| (b, t.clone())),
-                None => infer(cx, body),
-            }
-        });
+    if let Err(e) = cx.define(
+        Some(&name.text),
+        x.clone(),
+        ty,
+        ty_term.clone(),
+        term.clone(),
+    ) {
+        cx.reset(mark);
+        return Err(e);
+    }
+    cx.own_checks(owned);
+    cx.partial_helpers.extend(cause.map(|at| (level, at)));
+    if let Some(w) = written {
+        cx.set_written(w);
+    }
+    if let Some(t) = expected {
+        crate::check::note_binder_step(cx, crate::goals::StepForm::Let, name.span, None, t, t);
+    }
+    Ok(Box::new(LetBound {
+        mark,
+        name: x,
+        ty: ty_term,
+        value: term,
+    }))
+}
+
+/// [`pure_let`]'s end, with its `block` elaborated. The block's type is
+/// computed with the name standing for the value, so it never mentions the
+/// name: it's the whole `let`'s type.
+#[allow(clippy::boxed_local)]
+#[inline(never)]
+fn let_ends(
+    cx: &mut Ctx,
+    bound: Box<LetBound>,
+    block: Result<(Term, Value)>,
+) -> Result<(Term, Value)> {
+    let LetBound {
+        mark,
+        name,
+        ty,
+        value,
+    } = *bound;
     cx.reset(mark);
-    let (body, block_ty) = result?;
-    Ok((Term::let_(x, ty_term, term, body), block_ty))
+    let (body, block_ty) = block?;
+    Ok((Term::let_(name, ty, value, body), block_ty))
 }
 
 /// Runs a computation that performs nothing, in a pure context.

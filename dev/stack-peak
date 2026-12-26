@@ -6,7 +6,7 @@
 
 BINARY is a release `stitchwort` built with `STITCHWORT_STACK_PROBE=deepest`
 (`stack::probe`, crates/syntax/src/stack.rs), TRACE the standard error of a run
-of it: the probe ends it with `DEEPEST <bytes>` and the symbols of the backtrace
+of it: the probe ends it with `DEEPEST <bytes>`, `IN <declaration>` and the symbols of the backtrace
 taken at the deepest point, innermost first. Each symbol's frame is read from
 its prologue in BINARY (`nm` and `objdump`; arm64 only: saved registers, `sub
 sp`, and the probe loop's `sub x9, sp` for a frame past a page), and the table
@@ -29,12 +29,15 @@ def strip_hash(name):
 
 
 def read_trace(path):
-    """The probe's depth and the backtrace's symbols, from a run's stderr."""
-    depth, names = None, []
+    """The probe's depth, the declaration being checked there ("" if none,
+    `None` if the trace doesn't say) and the backtrace's symbols, from a run's stderr."""
+    depth, declaration, names = None, None, []
     for line in open(path, errors="replace"):
         m = re.match(r"DEEPEST (\d+)$", line)
         if m:
-            depth, names = int(m.group(1)), []
+            depth, declaration, names = int(m.group(1)), None, []
+        elif depth is not None and line.startswith("IN "):
+            declaration = line[3:].strip()
         elif depth is not None:
             m = re.match(r"(\d+) (.+)$", line.rstrip("\n"))
             if m and int(m.group(1)) == len(names):
@@ -46,7 +49,7 @@ def read_trace(path):
         )
     # The first frames are the backtrace's and the probe's own.
     skip = ("<std::backtrace::Backtrace>::create", "stitchwort_syntax::stack::probe::")
-    return depth, [n for n in names if not n.startswith(skip)]
+    return depth, declaration, [n for n in names if not n.startswith(skip)]
 
 
 def symbols(binary):
@@ -95,7 +98,7 @@ def main():
     ap.add_argument("--top", type=int, default=25, help="rows to show (default 25)")
     args = ap.parse_args()
 
-    depth, names = read_trace(args.trace)
+    depth, declaration, names = read_trace(args.trace)
     want = set(names)
     syms = symbols(args.binary)
     size = {}
@@ -112,6 +115,9 @@ def main():
     total = sum(r[0] for r in rows)
     print(f"probe: {depth} bytes below the stack's base; frames: {len(names)}; "
           f"sum of their prologues: {total} bytes")
+    if declaration is not None:
+        print(f"while checking {declaration}" if declaration else
+              "outside every declaration (reading the library or the program, for one)")
     print(f"{'bytes':>8} {'share':>6} {'times':>5} {'frame':>7}  function")
     for bytes_, k, frame, name in rows[: args.top]:
         share = f"{100 * bytes_ / total:.1f}%" if total else "-"

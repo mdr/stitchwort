@@ -513,3 +513,23 @@ theorem Bytes.toTextLossyOfToText ∀ (bytes: Bytes) (text: Text)
     | Some chars =>
       let enough: bytes.toNats.length ≤ bytes.length := arithmetic [List.lengthMap bytes.toList (.value)]
       rewrite Bytes.decodeLossyOfUtf8 bytes.toNats chars bytes.length enough strict then Option.someInjective reads
+
+--| Numbers under 128 are the UTF-8 of the characters with those codes.
+theorem Bytes.encodeUtf8Ascii ∀ (codes: List Nat)
+    (ascii: List.All (code => code < 128) codes):
+    ∃ (chars: List Char) => Bytes.encodeUtf8 chars = codes.map Byte.wrap :=
+  match codes, ascii with
+    | [], _ => Witness [] byComputing
+    | [code, ..codes], (small, ascii) =>
+      let (chars, same) := Bytes.encodeUtf8Ascii codes ascii
+      let scalar: Char.isScalar code = True := (cases then arithmetic)
+      let one: Nat.leq code 127 = True := arithmetic
+      Witness [MkChar code scalar, ..chars] (rewrite one, same)
+
+--| Bytes that are all ASCII are the UTF-8 of the text they read as.
+theorem Bytes.utf8ToTextLossyAscii ∀ (codes: List Nat)
+    (ascii: List.All (code => code < 128) codes):
+    (Bytes.fromNats codes).toTextLossy.utf8 = Bytes.fromNats codes :=
+  let (chars, same) := Bytes.encodeUtf8Ascii codes ascii
+  let text: (Text.fromList chars).utf8 = Bytes.fromNats codes := Eq.cong Bytes.fromList same
+  rewrite <- text, Bytes.utf8LossyRoundTrip (Text.fromList chars)

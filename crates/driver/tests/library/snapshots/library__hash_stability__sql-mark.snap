@@ -161,5 +161,5 @@ SqlMark.Clubs.table dbd162a4b1832f2cc05ed9f7996104322fa59c84bc8ef8b5036e245797ab
 SqlMark.Runners.byHand ce40636b4a39c1b368a11b8c88fe122969fc07db1b50f664577e93b45a32c379
 SqlMark.Runners.byHand.%proof1 23693684e9b005c8cde7cf6583339e2572badc660d004fd1ccc23fa838d48e27
 SqlMark.Runners.sameByHand 6c17372210ca90e9e57ec867c2278c86e9f29865da8136e9e422c70db0fb4144
-SqlMark.test "a column's name is the field's, whatever JSON calls it" be1fcb5206393f1e0df21d421882ae6806177fb27905cc7c2c449d792df40d6f
+SqlMark.test "a column's name is the field's, whatever JSON calls it" ebe6a9bfec7f5bdea8e4fc7fbe7d4c6ea0e7d4101b0a45103c9baadd9400fa8c
 SqlMark.test "an Option is a column that may be null" 11627c2c9655201ab8b145610e300970381f578624f0d8053f10e845b11a2445
