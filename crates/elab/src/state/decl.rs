@@ -387,6 +387,13 @@ pub(crate) struct Decl {
     /// once, where the first check gave it one ability after another
     /// (`effects::RowSeed`). Empty otherwise.
     pub(crate) row_seeds: RefCell<Vec<crate::effects::RowSeed>>,
+    /// While a body is checked that can be checked again with its rows known
+    /// from the start (`Elaborator::rows_known`): the seeds of the rows that
+    /// were undone (`effects::keep_moved_open`).
+    pub(crate) moved_open: RefCell<Option<Vec<crate::effects::RowSeed>>>,
+    /// What a call does that settles as empty a row the code around has yet
+    /// to work out (`Elaborator::rows_known`).
+    pub(crate) outer_rows: Cell<crate::effects::OuterRows>,
     /// The lists, `if`s and `match`es of a body whose items are functions
     /// with different abilities (`row_joins`).
     pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
@@ -753,6 +760,8 @@ impl Decl {
             hole_log,
             total_rows_only,
             row_seeds,
+            moved_open,
+            outer_rows,
             row_joins,
             further,
             unfound,
@@ -862,6 +871,8 @@ impl Decl {
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
+            ("moved_open", moved_open.borrow().is_none()),
+            ("outer_rows", outer_rows.get() == Default::default()),
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),
             ("unfound", unfound.get().is_none()),

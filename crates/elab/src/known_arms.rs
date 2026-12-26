@@ -544,8 +544,9 @@ struct Around {
     /// [`Ctx::guard_facts`]: the facts of the tests around it (an `if`'s, an
     /// `&&`'s left side), which its open goals and their errors list.
     guard_facts: Vec<usize>,
-    /// [`Ctx::scrutinees`], then [`Ctx::unread_scrutinees`].
-    scrutinees: [Vec<Scrutinee>; 2],
+    /// [`Ctx::scrutinees`], [`Ctx::unread_scrutinees`], then
+    /// [`Ctx::uncomputed_scrutinees`].
+    scrutinees: [Vec<Scrutinee>; 3],
     /// [`Ctx::stated`].
     stated: Vec<(Term, [usize; 3])>,
 }
@@ -657,6 +658,7 @@ fn around(cx: &Ctx) -> Option<Around> {
         scrutinees: [
             scrutinees(&cx.scrutinees)?,
             scrutinees(&cx.unread_scrutinees)?,
+            scrutinees(&cx.uncomputed_scrutinees)?,
         ],
         stated,
     })
@@ -746,6 +748,9 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         proposition_waited: _,
         settled: _,
         row_seeds: _,
+        moved_open: _,
+        // The same all through an attempt at a body.
+        outer_rows: _,
         row_joins: _,
         preadmitted: _,
         owner: _,

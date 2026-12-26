@@ -28,9 +28,7 @@ theorem bumpGrows ∀ (request: Request) (count by: Nat):
 theorem respondGrows ∀ (request: Request) (count: Nat):
     count ≤ (State.run count (() => Http.answer respond request)).fst :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Throw ApiError, Fail, State Nat} Response := () => answer ()
-      count ≤ (State.run count (() => Http.answer (_ => service ()) request)).fst)
+    (answer => count ≤ (State.run count (() => Http.answer (_ => answer ()) request)).fst)
     cases
     (allowed => cases)
     (

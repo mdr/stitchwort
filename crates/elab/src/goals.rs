@@ -26,7 +26,7 @@ use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force, quote_shown_within_words};
 use stitchwort_core::{Ev, Icit, Name, Sort, Term, Value, pretty};
-use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Span, computes_to_shown};
+use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Kind, Span, computes_to_shown};
 
 use crate::Elaborator;
 use crate::check::{Ctx, TakenDisplay};
@@ -1441,6 +1441,7 @@ fn dependency_order(g: &Ev, level: usize, context: Vec<Entry>) -> Vec<Entry> {
 /// ([`UNFINISHED`]).
 pub(crate) fn open_goal(span: Span) -> Diagnostic {
     Diagnostic::error(UNFINISHED, "this isn't finished: it has an open goal, `?`")
+        .with_kind(Kind::OpenGoal)
         .with_label(span, "write what goes here in place of the `?`")
 }
 
@@ -1450,7 +1451,8 @@ pub(crate) fn uses_unfinished(span: Option<Span>) -> Diagnostic {
     let d = Diagnostic::error(
         UNFINISHED,
         "this isn't finished: it uses a declaration with an open goal, `?`",
-    );
+    )
+    .with_kind(Kind::OpenGoal);
     match span {
         Some(span) => d.with_label(span, "this uses a declaration that isn't finished"),
         None => d,

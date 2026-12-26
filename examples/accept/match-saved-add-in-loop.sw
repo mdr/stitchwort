@@ -2,9 +2,9 @@
 -- `match` on a turn's add is written inside a lambda of `forEachAdded`, so it
 -- waits until the law says what the turn is, and its goal is too large to
 -- compute whole then. What `goesOn` wants shows the add as it is written, so
--- the `match` must read that too. It was refused (E-TYPE-MISMATCH). `goesOn` is
--- given `byComputing` and not `ran`, which it is too large to be told by.
--- (docs/guide, chapter 15; SW-8551)
+-- the `match` must read that too. It was refused (E-TYPE-MISMATCH). So was
+-- `ran` for what `goesOn` wants, where only `byComputing` would do.
+-- (docs/guide, chapter 15; SW-8551, SW-8622)
 import Std (Fail, List, Nat, Result, Spelling, Sql, Text, Throw)
 
 type Rate = | Standard | Reduced | Zero
@@ -81,9 +81,9 @@ theorem linesKeep ∀ (rule: Shop → Prop) (closed: Sql.Closed) (shop: Shop) (w
   Lines.table.forEachAdded .id
     (lineOf order) _
     (one now way rest goesOn =>
-      match (newLine order one).onModel way now with
+      match ran: (newLine order one).onModel way now with
         | Err _ => kept shop
-        | Ok (key, after) => goesOn key after byComputing)
+        | Ok (key, after) => goesOn key after ran)
     asked
     shop
     way

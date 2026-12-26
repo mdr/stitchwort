@@ -18,19 +18,126 @@ impl<'e> Ctx<'e> {
     ) -> Result<Option<Term>> {
         // Only on the way to a mismatch: anything that fails here but for
         // running out of resources leaves that mismatch to be reported.
-        if self.scrutinees.is_empty()
+        if (self.scrutinees.is_empty() && self.uncomputed_scrutinees.is_empty())
             || !crate::rewrite::is_proof_type(self, found).unwrap_or(false)
         {
             return Ok(None);
         }
         self.note_equation_wanted(&[found, expected]);
-        if self.scrutinees.iter().all(|s| s.4.is_none()) {
-            return Ok(None);
+        let mut ran_out = !self.uncomputed_scrutinees.is_empty();
+        if self.scrutinees.iter().any(|s| s.4.is_some()) {
+            let attempt = crate::undo::attempt(self, |cx| {
+                cx.along_match_equation_now(term, found, expected, &mut ran_out)
+            });
+            match attempt {
+                Ok(Some(Some(built))) => return Ok(Some(built)),
+                Ok(_) => {}
+                // A side too large to read back unfolded.
+                Err(e) if crate::undo::recoverable(self, &e) => {
+                    let g = self.g();
+                    let noted = g.machine.budget.take_too_large();
+                    let built = self.along_equation_as_written(term, found, expected)?;
+                    if built.is_none() {
+                        g.machine.budget.set_too_large(noted);
+                        return Err(e);
+                    }
+                    return Ok(built);
+                }
+                Err(e) => return Err(e),
+            }
         }
-        let attempt = crate::undo::attempt(self, |cx| {
-            cx.along_match_equation_now(term, found, expected)
-        });
-        Ok(attempt?.flatten())
+        match ran_out {
+            true => self.along_equation_as_written(term, found, expected),
+            false => Ok(None),
+        }
+    }
+
+    /// [`Ctx::along_match_equation`] where the scrutinee is too large to
+    /// compute, or comparing what it computes to with how it is written ran
+    /// out, as for a write to a table of nine columns (SW-8622): the
+    /// scrutinee is replaced where the side shows it as the equation does,
+    /// and nothing is said of copies that a call hides. The transport checks
+    /// both sides, so a copy missed only leaves the mismatch.
+    #[inline(never)]
+    fn along_equation_as_written(
+        &mut self,
+        term: &Term,
+        found: &Value,
+        expected: &Value,
+    ) -> Result<Option<Term>> {
+        let g = self.g();
+        let level = self.level();
+        let mut equations: Vec<(usize, Span)> = (self.scrutinees.iter())
+            .chain(&self.uncomputed_scrutinees)
+            .filter_map(|(_, _, span, _, equation)| Some(((*equation)?, *span)))
+            .collect();
+        // The innermost first.
+        equations.sort_unstable_by_key(|&(equation, _)| std::cmp::Reverse(equation));
+        let mut budget = crate::rewrite::search_budget(self);
+        let snapshot = crate::undo::Snapshot::take(self);
+        let built = g
+            .machine
+            .budget
+            .limited(&mut budget, || -> Result<Option<Term>> {
+                for (equation, span) in equations {
+                    let built = crate::undo::attempt(self, |cx| {
+                        let Value::Eq(carrier, lhs_value, rhs_value) =
+                            force(&g, cx.types[equation].clone())?
+                        else {
+                            return Ok(None);
+                        };
+                        let (lhs, rhs) =
+                            (cx.quote_folded(&lhs_value)?, cx.quote_folded(&rhs_value)?);
+                        let along = Along {
+                            term,
+                            carrier: &carrier,
+                            lhs_value: &lhs_value,
+                            lhs: &lhs,
+                            rhs: &rhs,
+                            equation,
+                        };
+                        for (forward, source, value_side) in
+                            [(true, found, expected), (false, expected, found)]
+                        {
+                            let written = cx.quote_folded(source)?;
+                            if !crate::matching::occurs(&lhs, &written) {
+                                continue;
+                            }
+                            let generalised =
+                                abstract_needle(&g, &written, level, &lhs, 1, &Term::Var(0))?;
+                            let sides = (&generalised, &written);
+                            let built = crate::undo::attempt(cx, |cx| {
+                                cx.transport_along(&along, forward, sides, source, value_side)
+                            })?;
+                            if let Some(Some(built)) = built {
+                                return Ok(Some(built));
+                            }
+                        }
+                        Ok(None)
+                    })?;
+                    if let Some(Some(built)) = built {
+                        let outcome = crate::matching::AsWritten::Unconfirmed;
+                        crate::matching::report_transport(outcome, span);
+                        return Ok(Some(built));
+                    }
+                }
+                Ok(None)
+            });
+        match built {
+            Ok(Some(built)) => Ok(built),
+            // Out of its own steps, or too large to read back: neither undoes
+            // anything.
+            Ok(None) => {
+                snapshot.restore(self);
+                Ok(None)
+            }
+            Err(e) if crate::undo::recoverable(self, &e) => {
+                crate::undo::recovered(self);
+                snapshot.restore(self);
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     /// The scrutinees of the unnamed `match`es whose alternatives are being
@@ -303,12 +410,14 @@ impl<'e> Ctx<'e> {
     /// on everything the usual test finds ([`crate::matching::transport_target`]);
     /// otherwise, and if its transport doesn't fit, the usual test follows,
     /// unchanged: the scrutinee's normal form, found syntactically in the
-    /// side's normal form.
+    /// side's normal form. `ran_out` is set where the first of these didn't
+    /// finish.
     pub(super) fn along_match_equation_now(
         &mut self,
         term: &Term,
         found: &Value,
         expected: &Value,
+        ran_out: &mut bool,
     ) -> Result<Option<Term>> {
         let g = self.g();
         let level = self.level();
@@ -390,8 +499,12 @@ impl<'e> Ctx<'e> {
                             *span,
                         );
                     }
-                    Some(Err(outcome)) => crate::matching::report_transport(outcome, *span),
+                    Some(Err(outcome)) => {
+                        *ran_out |= matches!(outcome, crate::matching::AsWritten::Failed);
+                        crate::matching::report_transport(outcome, *span);
+                    }
                     None => {
+                        *ran_out = true;
                         crate::matching::report_transport(crate::matching::AsWritten::Failed, *span)
                     }
                 }
