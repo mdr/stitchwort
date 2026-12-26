@@ -1,4 +1,5 @@
 use super::*;
+use crate::case_path::{CasePath, computed_sides};
 use stitchwort_core::budget::read_words;
 use stitchwort_core::value::{quote_as_written, quote_as_written_or, quote_shown_within_words};
 
@@ -1584,21 +1585,42 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let (shown_a, shown_b) = (cx.show(a), cx.show(b));
     let sides = [NoteSide::new(a), NoteSide::new(b)];
     // What the sides compute to: their normal forms, calls unfolded.
+    let mut decision_test = false;
     let (normal_a, normal_b) = if cx.g().machine.glue.get() {
-        (cx.show_unfolded(a), cx.show_unfolded(b))
+        let (read_a, read_b) = (cx.read_unfolded(a), cx.read_unfolded(b));
+        decision_test =
+            (read_a.iter().chain(&read_b)).any(|t| pretty::has_decision_test(&cx.g(), t));
+        (
+            cx.show_computed(read_a.as_ref()),
+            cx.show_computed(read_b.as_ref()),
+        )
     } else {
         (shown_a.clone(), shown_b.clone())
     };
     // A side whose read was cut short ([`Ctx::within_note_work`]) is `…`,
     // which says nothing of what it computes to.
     let says = |shown: &str, normal: &str| shown != normal && normal != "…";
-    let computed = |sa: &str, sb: &str| match (says(sa, &normal_a), says(sb, &normal_b)) {
-        (true, true) => Some(format!(
-            "computing both sides gives `{normal_a}` and `{normal_b}`"
-        )),
-        (true, false) => Some(format!("computing the left side gives `{normal_a}`")),
-        (false, true) => Some(format!("computing the right side gives `{normal_b}`")),
-        (false, false) => None,
+    let computed = |sa: &str, sb: &str| {
+        // Each side computed: its normal form, how the label has it, and it.
+        let (left, right) = ((&*normal_a, sa, a), (&*normal_b, sb, b));
+        let (which, sides) = match (says(sa, &normal_a), says(sb, &normal_b)) {
+            (true, true) => ("both sides", vec![left, right]),
+            (true, false) => ("the left side", vec![left]),
+            (false, true) => ("the right side", vec![right]),
+            (false, false) => return None,
+        };
+        let before = format!("computing {which} gives ");
+        let shown = computed_sides(sides.iter().map(|s| s.0));
+        // Once this error is one of the declaration's, a decision's test in
+        // the note is written as the `a == b` it is.
+        Some(if decision_test {
+            let labelled = computed_sides(sides.iter().map(|s| s.1));
+            let values = sides.iter().map(|s| s.2.clone()).collect();
+            let path = CasePath::computed(cx, values, labelled, shown);
+            path.said(cx.e, &before, "")
+        } else {
+            format!("{before}{shown}")
+        })
     };
     let written = written_sides(cx, a, b);
     let (side_a, side_b) = written.unwrap_or_else(|| (shown_a.clone(), shown_b.clone()));

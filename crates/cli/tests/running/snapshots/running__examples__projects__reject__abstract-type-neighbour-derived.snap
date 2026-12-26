@@ -9,7 +9,7 @@ expression: output
    │   ─────┬─────  
    │        ╰─────── `(x => x == { voter = Voter.numbered n }) { voter = Voter.numbered n }` and `True` aren't equal
    │ 
-   │ Note 1: computing the left side gives `(if h: ….value = ….value then { holds = True, sound = e => …, complete = x => byComputing } else { holds = False, sound = e => …, complete = h1 => … }).holds`
+   │ Note 1: computing the left side gives `(if h: (Voter.numbered n).value = (Voter.numbered n).value then { holds = True, sound = …, complete = … } else { holds = False, sound = …, complete = … }).holds`
    │ 
    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
    │ 

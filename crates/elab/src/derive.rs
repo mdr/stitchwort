@@ -1954,12 +1954,7 @@ impl Elaborator {
             Term::app(Self::at_params(get, np, depth), k_term()),
             Term::Var(s),
         );
-        Term::J(
-            Rc::new(motive),
-            Rc::new(base),
-            Rc::new(Term::Var(h)),
-            ProofMark::Unknown,
-        )
+        Term::transport(motive, base, Term::Var(h), ProofMark::Unknown)
     }
 
     /// Declares `T.{prefix}C%k%at : [params] -> (s : D params) -> T.{prefix}tag

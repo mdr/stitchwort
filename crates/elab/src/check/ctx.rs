@@ -1490,26 +1490,42 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::show`], but with calls unfolded: what `value` computes to,
     /// for a message that says so.
     pub fn show_unfolded(&self, value: &Value) -> String {
+        self.show_computed(self.read_unfolded(value).as_ref())
+    }
+
+    /// `value` read back for [`Ctx::show_unfolded`]: `None` where that takes
+    /// too much.
+    pub(crate) fn read_unfolded(&self, value: &Value) -> Option<Term> {
         // A message shows a few hundred characters of the top of a value, so
         // only this many levels are read back (and [`UNFOLD_NODES`] nodes,
-        // for a value that is wide rather than deep).
+        // for a value that is wide rather than deep). Twice as many in an
+        // error that is reported for sure: a decision is told to be what
+        // `a == b` computes to only where all of it was read.
         const UNFOLD_DEPTH: usize = 12;
+        let depth = match self.e.present.reported.get() {
+            true => 2 * UNFOLD_DEPTH,
+            false => UNFOLD_DEPTH,
+        };
         let read = || {
             Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
                 &self.g(),
                 self.level(),
                 value,
                 UNFOLD_NODES,
-                UNFOLD_DEPTH,
+                depth,
             )?)
         };
-        match self.within_note_work(read) {
-            Some(term) => {
-                let term = self.with_taken_proofs_term(&term).unwrap_or(term);
-                pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
-            }
-            None => "…".into(),
-        }
+        self.within_note_work(read)
+    }
+
+    /// What [`Ctx::read_unfolded`] gave, shown.
+    pub(crate) fn show_computed(&self, term: Option<&Term>) -> String {
+        let Some(term) = term else {
+            return "…".into();
+        };
+        let taken = self.with_taken_proofs_term(term);
+        let term = taken.as_ref().unwrap_or(term);
+        pretty::computed_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
     }
 
     /// `d` with the "is opaque" notes (docs/proposals/opaque-definitions.md
