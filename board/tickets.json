@@ -1,5 +1,5 @@
 {
-  "next": 8623,
+  "next": 8626,
   "tickets": [
     {
       "id": 47,
@@ -88535,7 +88535,7 @@
     {
       "id": 8608,
       "title": "The HTTP client's first lane, no network: Http.Client, a refusal that keeps its body, signedIn, pages, answeredBy",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88543,7 +88543,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §6 stage 2; tasks.sw is its acceptance test. Not before Matt has read the paper. signedIn: a token that isn't a legal header value is a failure, never a request without it; a token goes only to the origin it was given for; Request.withBearer takes a Secret. Misread says the address, the status and the start of the body. Http.Origin with a base path. Following a link header.\n\nMatt, 26 Dec 2026: 'please crack on with building the client lib this afternoon'. Lane started from batch-74. D4228 (https) and D4229 (one definition of a call) are still open.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88575,7 +88575,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.\n\nWidened by Matt's answer to D4241 (26 Dec 2026, his words on SW-8607): a paper on the ways other people's JSON is written and the annotations that map it to ordinary types; with D4242's two.\n\nThe paper is in main: docs/proposals/json-mapping.md, with five programs that I ran. Matt's questions: D4244 (a naming style for a type), D4242 rewritten (a case that keeps an unknown word), D4245 (json.as and json.either). Order: names, other, as with seconds, either, Decimal. Model result: Fable, worked, 12 min (est. 50).",
+      "body": "From SW-8593, docs/proposals/typed-http-client.md §4 items 6 and 8. A new mark is Matt's call: ask when it bites.\n\nWidened by Matt's answer to D4241 (26 Dec 2026, his words on SW-8607): a paper on the ways other people's JSON is written and the annotations that map it to ordinary types; with D4242's two.\n\nThe paper is in main: docs/proposals/json-mapping.md, with five programs that I ran. Matt's questions: D4244 (a naming style for a type), D4242 rewritten (a case that keeps an unknown word), D4245 (json.as and json.either). Order: names, other, as with seconds, either, Decimal. Model result: Fable, worked, 12 min (est. 50).\n\nMatt, 26 Dec 2026, on D4241, D4242, D4244 and D4245: 'Happy to provisionally go with your recommendation on the JSON decisions'. Build after SW-8607, which has the same files: names and other first, then as and either.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88768,6 +88768,54 @@
       ],
       "epic": "microservice",
       "body": "From SW-8551: a loop of adds to a nine-column table, examples/accept/match-saved-add-in-loop.sw. The guide says to write byComputing; better that ran works.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8623,
+      "title": "@[json.names] for a whole type and @[json.other] for unknown words",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4244 and D4242, provisional yes. docs/proposals/json-mapping.md §3.2 (b) and (c). After SW-8607. About 75 min together.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8624,
+      "title": "@[json.as VALUE] at a field, Json.seconds and Json.millis, and @[json.either]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4245, provisional yes. docs/proposals/json-mapping.md §3.2 (d) and (e). After the naming style. About 65 min.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8625,
+      "title": "The HTTP client over the real network (http://)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/http-client.md §2, §6, §7.3 and §9; docs/proposals/typed-http-client.md §6 stage 4. After SW-8608. About 80 min in two lanes. https is D4228.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
