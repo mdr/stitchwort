@@ -546,15 +546,21 @@ def Sql.Written.nearest (name: Text) (names: List Text): Text := match names.min
   | None => ""
 
 --| A column a statement can name at some place: the name its table goes
---| by there, and the column.
-type Sql.Written.Bound = { qualifier: Text, column: Sql.Schema.Column }
+--| by there, and the column. `leftOver` are the columns of that table that
+--| the program leaves to older versions of itself ([`Sql.Schema.asUsedBy`]).
+type Sql.Written.Bound = {
+  qualifier: Text,
+  column: Sql.Schema.Column,
+  leftOver: List Text := []
+}
 
 --| A parameter's use: where, its number, the kind the statement needs
 --| of it, and what it is used with, for a message.
 type Sql.Written.Use = { at: Nat, number: Nat, kind: Sql.Kind, beside: Text }
 
 --| The column a reference means among those in reach, or the fault: no
---| such column (with the nearest name), or one in two tables.
+--| such column (with the nearest name), one that the program leaves over, or
+--| one in two tables.
 def Sql.Written.Ref.bound (ref: Sql.Written.Ref) (scope: List Sql.Written.Bound):
     Result Sql.Written.Bound Sql.Written.Fault :=
   let named := scope.filter (bound =>
@@ -568,13 +574,23 @@ def Sql.Written.Ref.bound (ref: Sql.Written.Ref) (scope: List Sql.Written.Bound)
       let reach := match ref.qualifier with
         | Some qualifier => scope.filter (.qualifier == qualifier)
         | None => scope
-      Err { at = ref.at, problem = "no column ${ref.shown}${Sql.Written.nearest ref.name (reach.map .column.name)}" }
+      if reach.any (bound => ref.name ∈ bound.leftOver) then
+        Err {
+          at = ref.at,
+          problem = "the column ${ref.shown} is left over: a migration will drop it, and this statement would then fail"
+        }
+      else
+        Err { at = ref.at, problem = "no column ${ref.shown}${Sql.Written.nearest ref.name (reach.map .column.name)}" }
     | _ =>
       Err { at = ref.at, problem = "the column ${ref.name} is in more than one table here: write table.${ref.name}" }
 
 --| The tables a statement can name: the schema's, and the `with`
---| queries read so far.
-type Sql.Written.Known = { tables: List (Text, List Sql.Schema.Column) }
+--| queries read so far. `leftOver` has the columns of the schema's tables
+--| that the program leaves over.
+type Sql.Written.Known = {
+  tables: List (Text, List Sql.Schema.Column),
+  leftOver: List (Text, List Text) := []
+}
 
 --| A source's columns, under the name it goes by; all of them may be
 --| null when it is the far side of a `left join`.
@@ -582,9 +598,10 @@ def Sql.Written.Source.bounds (source: Sql.Written.Source) (known: Sql.Written.K
     Result (List Sql.Written.Bound) Sql.Written.Fault :=
   match known.tables.lookup source.table with
     | Some columns =>
+      let leftOver := (known.leftOver.lookup source.table).getOr []
       Ok
         (columns.map (column =>
-          { qualifier = source.alias, column = { column | nullable = column.nullable || outer } }))
+          { qualifier = source.alias, column = { column | nullable = column.nullable || outer }, leftOver }))
     | None =>
       Err {
         at = source.at,
@@ -793,14 +810,22 @@ def Sql.Written.namedFound: (named: List (Sql.Written.Source, Sql.Written.Body))
       | Some at => Err { at, problem = "`for update` inside a `with` query isn't read" }
       | None =>
         let (columns, found) <- body.found known
-        Sql.Written.namedFound rest { tables = [(source.table, columns), ..known.tables] } (uses ++ found)
+        Sql.Written.namedFound rest
+          {
+            tables = [(source.table, columns), ..known.tables],
+            leftOver = known.leftOver.filter (.fst != source.table)
+          }
+          (uses ++ found)
 
 --| Check a statement against a schema: the columns it gives and the
 --| parameters it uses.
 def Sql.Written.Statement.found (statement: Sql.Written.Statement) (schema: Sql.Schema):
     Result (List Sql.Schema.Column, List Sql.Written.Use) Sql.Written.Fault :=
   let (known, uses) <- Sql.Written.namedFound statement.named
-    { tables = schema.tables.map (table => (table.name, table.columns)) }
+    {
+      tables = schema.tables.map (table => (table.name, table.columns)),
+      leftOver = schema.tables.map (table => (table.name, table.leftOver))
+    }
     []
   let (columns, found) <- statement.body.found known
   Ok (columns, uses ++ found)
@@ -911,6 +936,9 @@ def Sql.Written.shapeFaults (text: Text):
 --| columns are the shape's by name, kind and whether they may be null.
 --| Each fault says the statement, the place in it, and for a misspelt
 --| name the nearest one.
+--|
+--| Against [`Sql.Schema.asUsedBy`] a column that the program leaves over
+--| ([`Sql.Described.withLeftOver`]) is a fault too, and is said to be one.
 def Sql.Written.faults (written: Sql.Written input row) (schema: Sql.Schema): List Text :=
   match Sql.Written.read written.text with
     | Err fault => [fault.words written.text]
@@ -1063,6 +1091,20 @@ test "Sql.Written: a fault says the place, the statement and the nearest name" :
     ∧ Sql.Written.exampleFault "select a, b from pears where a = $1"
       == Some
           "no table pears; the nearest is pairs: at character 17, before `pears where `, in \"select a, b from pears where a = $1\""
+
+test "Sql.Written: a column that is left over can't be named, and the fault says why" :=
+  let schema := Sql.Written.exampleSchema.leaving "labels" "label"
+  let fault := (text: Text) =>
+    ({ text, given = Sql.Given.one, shape = Sql.Example.table.shape }: Sql.Written Nat Sql.Example.Pair).faults schema
+      |> .head
+      |> .map (fault => (fault.splitList ',').head.getOr fault)
+  let said := "is left over: a migration will drop it"
+  fault "select p.a, p.b from pairs p join labels l on l.a = p.a where l.a = $1" == None
+    ∧ fault "select p.a, p.b from pairs p join labels l on l.a = p.a where p.a = $1 order by l.label"
+      == Some "the column l.label ${said}"
+    ∧ fault "select a, b from pairs where label = $1" == Some "no column label; the nearest is a: at character 29"
+    ∧ fault "with labels as (select a, b from pairs) select a, b from labels where label = $1"
+      == Some "no column label; the nearest is a: at character 70"
 
 test "Sql.Written: what a statement gives and takes is checked" :=
   ["select a, b from pairs p join labels l on l.label = p.a where p.a = $1", "select a, a from pairs where a = $1",
