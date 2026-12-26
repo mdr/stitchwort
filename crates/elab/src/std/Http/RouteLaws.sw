@@ -32,6 +32,9 @@ import Http.Fit (Fits, Refused, NoFit)
 --| `let` is needed: it is what says the routes perform the service's
 --| abilities. For a service on a database [`Sql.outcome`] says it instead:
 --| `(answer => Sql.keeps rule start way (Sql.outcome (() => answer ())))`.
+--| So do [`Sql.outcomeAt`], [`Sql.outcomeFrom`] and [`Sql.outcomeAtFrom`],
+--| for one that reads the clock, asks for random bytes, or both. A handler
+--| put there by hand, `Sql.outcome (() => Entropy.given source …)`, doesn't.
 --|
 --| **Each route's goal** is about its handler as the service answers it,
 --| so a lemma about a handler stated apart (`… Http.answer (_ => add by)

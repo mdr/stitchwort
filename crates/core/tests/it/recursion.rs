@@ -251,7 +251,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/walk/source.rs:statement_source",
     "crates/syntax/src/lower/binding.rs:exists_chain",
     "crates/syntax/src/lower/coverage.rs:bodies",
-    "crates/syntax/src/lower/exprs.rs:binary",
     "crates/syntax/src/lower/exprs.rs:chain",
     "crates/syntax/src/lower/sections.rs:section_body",
     "crates/syntax/src/lower/sections.rs:section_dot",

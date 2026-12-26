@@ -60,7 +60,8 @@ pub(crate) struct Caches {
     pub(crate) performs: RefCell<HashMap<effects::PerformsKey, effects::After>>,
     /// Why `f.time` (`crate::time`) couldn't be made, for each final
     /// definition `f` it was tried for: the error where it is named. Keyed
-    /// by `f` and whether it is `f.failTime`, its time at a failing row.
+    /// by `f` and whether it is `f.failTime`, its time at a failing row. The
+    /// reason may be that the check was cancelled, so a rewind empties it.
     pub(crate) time_skips: RefCell<HashMap<(DefId, bool), String>>,
     /// The dictionary methods each final definition's `f.time` takes the
     /// cost of, once found (`crate::time`, found again the same way).
@@ -141,6 +142,10 @@ impl Caches {
     /// goes.
     pub(crate) fn rewind(&mut self, _: &Mark, defs: usize) {
         self.cost_wanted.get_mut().clear();
+        // Also for the definitions that remain: a check that stopped part
+        // way (cancelled) gives its stopping as the reason, and the next
+        // check would report it (SW-8529).
+        self.time_skips.get_mut().clear();
         self.forget_from(defs);
     }
 

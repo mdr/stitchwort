@@ -45,9 +45,11 @@ fn without_own_notes(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr)
         .lines()
         .filter(|l| !l.starts_with("check cache shadow: "))
-        // Progress of a long check, and an error told early: by the clock.
+        // Progress of a long check, an error told early, and why checking the
+        // library takes a while: by the clock.
         .filter(|l| !l.starts_with("note: still checking "))
         .filter(|l| !(l.starts_with("note: found ") && l.contains("still checking")))
+        .filter(|l| !l.starts_with("note: checking the parts of the standard library "))
         .map(|l| format!("{l}\n"))
         .collect()
 }
@@ -102,14 +104,16 @@ fn namespace_entries(cache: &Path) -> usize {
 }
 
 /// `check --index -` of `project` (and `namespaces` of it, if any) gives
-/// the same output without a cache, writing one, and reading it.
+/// the same output without a cache, writing one, and reading it. The run
+/// without a cache has one job: several pass their results on as entries,
+/// so it would read entries too, and hide a difference that reading makes.
 fn assert_index_unchanged(project: &Path, cache: &Path, namespaces: &[&str]) -> Output {
     let root = project.to_str().unwrap();
     let cache_dir = cache.to_str().unwrap();
     let mut args = vec!["check", "--index", "-", "--project", root];
     args.extend(namespaces);
     let mut fresh_args = args.clone();
-    fresh_args.push("--no-cache");
+    fresh_args.extend(["--no-cache", "--jobs", "1"]);
     let mut cached_args = args.clone();
     cached_args.extend(["--cache-dir", cache_dir]);
     let fresh = stitchwort(&fresh_args, &[]);
@@ -163,6 +167,89 @@ fn the_index_is_the_same_from_the_cache_for_the_example_projects() {
         }
         let _ = std::fs::remove_dir_all(&cache);
     });
+}
+
+/// An import of a name its own namespace declares (`import Kind.Size
+/// (width)` beside a type `Kind`) goes to that declaration, whether the
+/// namespace is elaborated or read from the cache. Elaborated by one job:
+/// several pass their results on as entries, which are then read. Always
+/// checked, unlike the sample of the example projects.
+#[test]
+fn an_import_of_the_namespaces_own_name_is_in_the_index_with_and_without_the_cache() {
+    let shared = examples_dir().join("projects/accept/import-beside-same-named");
+    // A name of a later file of the namespace, and one imported under
+    // another name.
+    let files = temp_dir("own-import-project");
+    std::fs::create_dir_all(files.join("src/Desk")).unwrap();
+    let write = |path: &str, text: &str| std::fs::write(files.join(path), text).unwrap();
+    write("stitchwort.yaml", "sources: [src]\n");
+    write(
+        "src/Desk/Area.sw",
+        "namespace Desk\n\nimport Std (Nat)\nimport Kind.Size (width, depth as deep)\n\n\
+         def area: Nat := width * deep\n",
+    );
+    write(
+        "src/Desk/Kind.sw",
+        "namespace Desk\n\nimport Std (Nat)\n\ntype Kind = | Small | Large\n\n\
+         def Kind.Size.width: Nat := 2\n\ndef Kind.Size.depth: Nat := 3\n",
+    );
+    let width = "Desk.Kind.Size.width";
+    let depth = "Desk.Kind.Size.depth";
+    /// An import item: its columns on line 4, and what it names.
+    type Item<'a> = (u64, u64, &'a str);
+    let cases: [(&Path, &str, &[Item]); 2] = [
+        (&shared, "src/desk.sw", &[(18, 23, width)]),
+        (
+            &files,
+            "src/Desk/Area.sw",
+            &[(18, 23, width), (25, 30, depth), (34, 38, depth)],
+        ),
+    ];
+    for (project, file, items) in cases {
+        let cache = temp_dir("own-import");
+        let root = project.to_str().unwrap();
+        let check = |more: &[&str]| {
+            let mut args = vec!["check", "--index", "-", "--jobs", "1", "--project", root];
+            args.extend(more);
+            stitchwort(&args, &[])
+        };
+        let cached = ["--cache-dir", cache.to_str().unwrap()];
+        let runs = [
+            ("fresh", check(&["--no-cache"])),
+            ("cold", check(&cached)),
+            ("warm", check(&cached)),
+        ];
+        assert!(namespace_entries(&cache) > 0, "{root}: nothing was cached");
+        for (what, run) in &runs {
+            assert!(run.status.success(), "{root}, {what}: {}", shown(run));
+            let index: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+            let at = (index["files"].as_array().unwrap().iter())
+                .position(|f| f["path"] == file)
+                .unwrap();
+            let found: Vec<Item> = (index["refs"].as_array().unwrap().iter())
+                .filter(|r| r["file"] == at && r["range"][0] == 3)
+                .map(|r| {
+                    let symbol = r["symbol"].as_u64().unwrap() as usize;
+                    (
+                        r["range"][1].as_u64().unwrap(),
+                        r["range"][3].as_u64().unwrap(),
+                        index["symbols"][symbol]["name"].as_str().unwrap(),
+                    )
+                })
+                .collect();
+            assert_eq!(found, items, "{root}, {what}: the import's names");
+        }
+        let fresh = shown(&runs[0].1);
+        for (what, run) in &runs[1..] {
+            assert!(
+                shown(run) == fresh,
+                "{root}: the {what} run printed something else: {}",
+                first_difference(&fresh, &shown(run))
+            );
+        }
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+    let _ = std::fs::remove_dir_all(&files);
 }
 
 /// `aoc`, as the editor checks it: the whole project on opening, then one

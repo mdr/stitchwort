@@ -1,2 +1,16 @@
-seed 1: 300 rounds; 2344 writes saved, 766 taken, 0 busy, 0 failed; 0 rounds no order gives
-refused by PostgreSQL: 441 times as a conflict (40001), 280 times for a row not seen (23505)
+seed 1: 300 rounds; 2340 writes saved, 767 taken, 0 busy, 0 failed; 0 rounds no order gives
+operation                        made  saved  taken  other
+add a place                      1544   1403    141      0
+change a place                     38     32      6      0
+remove a place                     37     37      0      0
+set a code                        144     87     57      0
+set a hall                        143     67     76      0
+set a hall and a seat              37     30      7      0
+add a note                        267     87    180      0
+set a label                       201    112     89      0
+set a shelf                       342    172    170      0
+count up                          187    187      0      0
+take an empty hall                 30      5      6     19
+move to the next hall              90     90      0      0
+set a code, then add a place       40      5     35      0
+refused by PostgreSQL: 412 times as a conflict (40001), 253 times for a row not seen (23505)

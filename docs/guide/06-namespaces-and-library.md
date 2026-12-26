@@ -723,7 +723,7 @@ The library also has `Fin n` (positions below `n`), `Mod n` (wrap-around arithme
 
 ### JSON
 
-`Std.Json` reads and writes JSON. `Json.parse text` gives a `Json` value (`JNull`, `JBool`, `JNumber`, `JText`, `JList`, `JObject`) or a `Json.Error` with the line and column, and `json.toText` writes one. Programs rarely touch `Json` values, though: mark a type `@[json]` and `Json.encodeText value` and `Json.decodeText text` convert it, with no conversion code to write or keep in step with the type.
+`Std.Json` reads and writes JSON. `Json.parse text` gives a `Json` value (`JNull`, `JBool`, `JNumber`, `JText`, `JList`, `JObject`) or a `Json.Error` with the line and column, and `json.toText` writes one. A number is kept as it was written, never as a float: `1.250` is read as 1250 thousandths and written `1.250` again. Programs rarely touch `Json` values, though: mark a type `@[json]` and `Json.encodeText value` and `Json.decodeText text` convert it, with no conversion code to write or keep in step with the type.
 
 <!-- snippet: json.sw -->
 ```stitchwort

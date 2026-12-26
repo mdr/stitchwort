@@ -1,0 +1,22 @@
+import Std (Clock, Effect, Entropy, Eq, Fail, Quot)
+import Std.Effect (Comp, SigMap)
+import Std.Effect.Comp (Call, Done)
+import Std.Effect.SigMap (MkSigMap)
+
+--| Two moves are one move along the two mappings joined.
+theorem translateTwice ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [op3: Type] [res3: op3 → Type]
+    [a: Type] (first: SigMap op1 res1 op2 res2) (second: SigMap op2 res2 op3 res3) (c: Comp op1 res1 a):
+    Effect.translate second (Effect.translate first c) = Effect.translate (Effect.sigCompose first second) c :=
+  match first, second, c with
+    | MkSigMap _ _, MkSigMap _ _, Done x => byComputing
+    | MkSigMap i1 r1, MkSigMap i2 r2, Call o rest =>
+      Eq.cong (Call _) (Quot.funext _ _ _ _ (r => translateTwice (MkSigMap i1 r1) (MkSigMap i2 r2) (rest _)))
+
+def one (c: () → {Fail} Nat) (): {Fail, Clock} Nat := c ()
+
+def two (c: () → {Fail, Clock} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+
+def direct (c: () → {Fail} Nat) (): {Fail, Clock, Entropy} Nat := c ()
+
+theorem twoSteps ∀ (c: () → {Fail} Nat): two (one c) () = direct c () :=
+  rewrite translateTwice _ _ (c ()) then byComputing

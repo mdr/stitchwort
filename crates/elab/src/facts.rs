@@ -26,7 +26,7 @@
 //! proved further out is cut.
 //!
 //! **A further search** ([`further_search`]), only where that failed, with
-//! five things more:
+//! six things more:
 //!
 //! - the facts of the case it stands in, `p n = False` in a case of `cases b`
 //!   for `b := p n`, which have no name a person can write (SW-8265);
@@ -37,6 +37,10 @@
 //! - a rule whose conclusion says too little of its unknown to be compared
 //!   with the part (`fine new.book`, against `fine b`) has its premises fix
 //!   the unknown first (SW-8292);
+//! - an unknown that a premise's shape fixes has that value: `Some k = Some
+//!   ?x` holds for `k` alone. Only where no fact gives the premise, and never
+//!   for one inside a call, `f k = f ?x`, which may hold for others too
+//!   ([`shape_fixes`], SW-8513);
 //! - what the unnamed `match`es around it learned, `(n < 5) = True` below
 //!   `let True := n < 5 else …`. A search with their equations only asks
 //!   them to check their arms again with those in scope ([`wants_equations`],
@@ -1557,12 +1561,61 @@ impl<'a> Search<'a> {
                 others |= premise[k] && proofs[k].is_none() && has_unknown(cx, &binders[k].1)?;
             }
             if others && self.further {
-                return self.fit_waiting(cx, binders, premise, proofs, i, rule, depth);
+                if self.fit_waiting(cx, binders, premise, proofs, i, rule, depth)? {
+                    return Ok(true);
+                }
+            } else {
+                self.has_more |= others;
+                if depth == 0 {
+                    self.note_premise(rule.name, cx.show(&dom));
+                }
             }
-            self.has_more |= others;
-            if depth == 0 {
-                self.note_premise(rule.name, cx.show(&dom));
+        }
+        self.fit_by_shape(cx, binders, premise, proofs, i, rule, depth)
+    }
+
+    /// `fit` where no choice of facts for the premises from the `i`-th on
+    /// works, in the further search: an unknown that the shape of one of them
+    /// fixes ([`shape_fixes`]) has that value, and all are looked at again from
+    /// the first. Ends, as each time round fixes one more unknown.
+    #[allow(clippy::too_many_arguments)]
+    fn fit_by_shape(
+        &mut self,
+        cx: &mut Ctx,
+        binders: &[(Icit, Value, Term)],
+        premise: &[bool],
+        proofs: &mut Vec<Option<(Term, Txt)>>,
+        i: usize,
+        rule: &Rule,
+        depth: usize,
+    ) -> Result<bool> {
+        for k in i..binders.len() {
+            if !premise[k] || proofs[k].is_some() {
+                continue;
             }
+            if !self.further {
+                self.has_more = self.has_more
+                    || worth_it(cx, |cx| {
+                        Ok(!shape_fixes(cx, &binders[k].1, binders)?.is_empty())
+                    });
+                continue;
+            }
+            let fixed = shape_fixes(cx, &binders[k].1, binders)?;
+            if fixed.is_empty() {
+                continue;
+            }
+            if !self.count() {
+                return Ok(false);
+            }
+            let snapshot = Snapshot::take(cx);
+            let mut fits = true;
+            for (unknown, value) in &fixed {
+                fits = fits && crate::undo::unify(cx, unknown, value)?;
+            }
+            if fits && self.fit(cx, binders, premise, proofs, 0, rule, depth)? {
+                return Ok(true);
+            }
+            snapshot.restore(cx);
         }
         Ok(false)
     }
@@ -2478,6 +2531,58 @@ fn is_arithmetic(goal: &Value) -> bool {
 fn solved(cx: &Ctx, m: &Term) -> Result<bool> {
     let v = force(&cx.g(), cx.eval(m)?)?;
     Ok(!matches!(v, Value::Neutral(Head::Meta(_), _)))
+}
+
+/// The unknowns among `binders` that the premise `dom` can hold for one value
+/// of only, each with that value: `Some k = Some ?x` holds for `k` alone, as a
+/// constructor's fields are equal where what it makes is. Those a side of the
+/// equation is, or a field of the constructors both sides are. Not one inside
+/// a call (`f k = f ?x`), which may hold for others too.
+fn shape_fixes(
+    cx: &Ctx,
+    dom: &Value,
+    binders: &[(Icit, Value, Term)],
+) -> Result<Vec<(Value, Value)>> {
+    let g = cx.g();
+    let Value::Eq(_, l, r) = force(&g, dom.clone())? else {
+        return Ok(Vec::new());
+    };
+    let is_unknown = |v: &Value| -> Result<bool> {
+        // `?n + 1` is a constructor of `?n`.
+        let base = match v {
+            Value::NatAdd(_, base) => force(&g, (**base).clone())?,
+            _ => v.clone(),
+        };
+        let Value::Neutral(Head::Meta(m), args) = &base else {
+            return Ok(false);
+        };
+        for (_, _, binder) in binders {
+            // With as many arguments: `?f x` doesn't fix `?f`.
+            if let Value::Neutral(Head::Meta(own), scope) = force(&g, cx.eval(binder)?)?
+                && own == *m
+                && scope.len() == args.len()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    let mut fixed = Vec::new();
+    let mut pairs = vec![((*l).clone(), (*r).clone())];
+    while let Some((l, r)) = pairs.pop() {
+        let (l, r) = (force(&g, l)?, force(&g, r)?);
+        if let (Value::Ctor(_, a, left), Value::Ctor(_, b, right)) = (&l, &r) {
+            if a != b {
+                return Ok(Vec::new());
+            }
+            pairs.extend(left.iter().cloned().zip(right.iter().cloned()));
+        } else if is_unknown(&l)? && !has_unknown(cx, &r)? {
+            fixed.push((l, r));
+        } else if is_unknown(&r)? && !has_unknown(cx, &l)? {
+            fixed.push((r, l));
+        }
+    }
+    Ok(fixed)
 }
 
 /// Whether `v` mentions an unknown not yet solved.

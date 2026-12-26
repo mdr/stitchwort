@@ -205,7 +205,8 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
 --| fail as well. `service` has the row of such a handler, whichever of the
 --| three it performs, so a theorem about one handler is the proof of its
 --| route ([`Http.Routes.everyRespond`]). For one that reads the clock there
---| is [`Sql.outcomeAt`].
+--| is [`Sql.outcomeAt`], and for one that asks for random bytes
+--| [`Sql.outcomeFrom`].
 --|
 --| `r` is the type of the handler's refusals. A handler that never throws
 --| doesn't say what it is, so the statement does, with the type its route

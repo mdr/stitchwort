@@ -48,7 +48,7 @@ test "Json.parseToText: numbers of either sign, with and without an exponent, an
     { digits = 999999999999999999, exponent = 999999999999999999 },
     { digits = 1000000000000000000, exponent = 1000000000000000000 }
   ]
-  numbers.map (.toText) == ["0", "0e7", "1200", "-5e3", "125e-1", "-9007199254740991e-10"]
+  numbers.map (.toText) == ["0", "0e7", "1200", "-5e3", "12.5", "-900719.9254740991"]
     ∧ (numbers ++ longer).all (number => Json.Tests.textBack (JNumber number))
 
 test "Json.parseToText: arrays and objects in one another, empty and not" :=

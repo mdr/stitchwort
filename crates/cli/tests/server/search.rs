@@ -1007,6 +1007,32 @@ fn closing_lemmas_that_only_detour_through_a_closer_are_left_out() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A query that can't be read is refused before the library is checked: with
+/// an empty cache the note that it is being checked never comes (SW-8448).
+#[test]
+fn a_query_that_cant_be_read_is_refused_before_the_library_is_checked() {
+    let dir = folder("early");
+    for (query, code) in [
+        ("(?xs.filter ?p)", "E-CANNOT-INFER"),
+        ("List.filter (_ +", "E-PARSE"),
+        ("List _, Nat → Nat", "E-SEARCH-QUERY"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["search", query, "--json", "--cache-dir", "cache"])
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let err = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(2), "{query}: {err}");
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["error"]["code"], code, "{query}");
+        assert!(!err.contains("checking the standard library"), "{err}");
+        assert!(!dir.join("cache/check").exists(), "{query}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `search` in a project reads the files through the scan cache, as `check`
 /// does (SW-4953), so a search leaves a scan entry behind.
 #[test]

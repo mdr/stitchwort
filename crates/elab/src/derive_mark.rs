@@ -756,7 +756,7 @@ fn key_instance(
     let name = cx.show(&Value::Data(held, Vec::new().into()));
     let shown = mark.key.interface.strip_prefix("Std.");
     let shown = shown.unwrap_or(mark.key.interface);
-    let (to, from, make) = (mark.key.to, mark.key.from, mark.key.make);
+    let (make, via) = (mark.key.make, mark.key.via);
     let one = {
         let g = cx.g();
         let data = g.data(held);
@@ -773,13 +773,12 @@ fn key_instance(
         if interfaces::findable(cx, &goal)?.is_none() {
             // A `new` type is built by its name, a record from its field.
             let build = if ctor == name {
-                name.clone()
+                format!("({name} {field})")
             } else {
-                format!("({field} => {{ {field} }})")
+                format!("{{ {field} }}")
             };
             return Ok(format!(
-                "instance {name}.jsonKey: {shown} {name} :=\n  {make} (key => {shown}.{to} \
-                 key.{field}) (text => ({shown}.{from} text).map {build})"
+                "instance {name}.jsonKey: {shown} {name} :=\n  {via} (.{field}) ({field} => Ok {build})"
             ));
         }
     }

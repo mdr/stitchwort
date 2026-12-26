@@ -77,16 +77,12 @@ theorem Json.Reader.startsWritten ∀ (json: Json) (rest: List Char):
   match json with
     | JNull | JBool True | JBool False | JText _ | JList [] | JList [_, .._] | JObject [] | JObject [(_, _), .._] =>
       byComputing
-    | JNumber { digits, exponent } =>
-      rewrite Json.Number.toTextChars { digits, exponent },
-          List.appendAssoc digits.toText.toList (Json.Number.exponentChars exponent) rest then
-        match digits with
-          | NegSucc n => byComputing
-          | OfNat n =>
-            Nat.toTextAs n
-              (chars value => Json.Reader.starts (chars ++ (Json.Number.exponentChars exponent ++ rest)) = True)
-              (ds all canonical some =>
-                Json.Reader.startsDigits ds all some (Json.Number.exponentChars exponent ++ rest))
+    | JNumber number =>
+      Json.Number.toTextStarts number
+        (chars => Json.Reader.starts chars = True)
+        (after => byComputing)
+        (d small after => Json.Reader.startsDigits [d] (Both small byComputing) byComputing after)
+        rest
 
 --| No whitespace is skipped where a value starts.
 theorem Json.Reader.spaceStarts ∀ (chars: List Char) (starts: Json.Reader.starts chars):

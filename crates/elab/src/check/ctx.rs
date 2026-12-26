@@ -1731,6 +1731,24 @@ impl<'e> Ctx<'e> {
     /// Where what `a` and `b` compute to first differ, when that is below
     /// their outermost layer and printed apart. Error path only.
     pub(super) fn first_difference(&self, a: &Value, b: &Value) -> Option<pretty::Difference> {
+        let (x, y) = self.read_for_difference(a, b)?;
+        let found =
+            pretty::first_difference_in(&self.g(), self.e, &self.shown_names(false), &x, &y)?;
+        if found.left == found.right || found.left == "…" || found.right == "…" {
+            return None;
+        }
+        Some(found)
+    }
+
+    /// Where what `a` and `b` compute to first differ, when that is in how a
+    /// computation was moved between rows of abilities. Error path only.
+    pub(super) fn moves_apart(&self, a: &Value, b: &Value) -> Option<pretty::MovesApart> {
+        let (x, y) = self.read_for_difference(a, b)?;
+        pretty::moves_apart_in(&self.g(), self.e, &self.shown_names(false), &x, &y)
+    }
+
+    /// What `a` and `b` compute to, for comparing the two.
+    fn read_for_difference(&self, a: &Value, b: &Value) -> Option<(Term, Term)> {
         let g = self.g();
         let level = self.level();
         // Read back only this deep: `Parse.exactly 2^128 p` unfolds 2^128
@@ -1749,12 +1767,7 @@ impl<'e> Ctx<'e> {
             };
             self.within_note_work(read)
         };
-        let (x, y) = (shown(a)?, shown(b)?);
-        let found = pretty::first_difference_in(&g, self.e, &self.shown_names(false), &x, &y)?;
-        if found.left == found.right || found.left == "…" || found.right == "…" {
-            return None;
-        }
-        Some(found)
+        Some((shown(a)?, shown(b)?))
     }
 
     /// `d` with a note saying the sides are different updates, for two

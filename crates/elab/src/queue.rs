@@ -702,10 +702,21 @@ pub(crate) fn framed<T, F: ErrorFrame + 'static>(
 ) -> Result<T> {
     let (id, from) = enter_frame(cx);
     let result = body(cx);
+    leave_framed(cx, id, from, result, frame)
+}
+
+/// What [`framed`] does with its body's `result`. `body` is often a check
+/// that recurses into `framed` again, so this is out of line, and that frame
+/// stays small: only an error or a waiting item needs `frame`.
+#[inline(never)]
+fn leave_framed<T, F: ErrorFrame + 'static>(
+    cx: &mut Ctx,
+    id: u64,
+    from: usize,
+    result: Result<T>,
+    frame: impl FnOnce(&mut Ctx) -> F,
+) -> Result<T> {
     leave_frame(cx, id);
-    // `body` is often a check that recurses into `framed` again, so what
-    // happens after it is out of line, and this frame stays small: only an
-    // error or a waiting item needs `frame`.
     match result {
         Err(e) if !crate::undo::fatal(&e) => Err(map_in_frame(cx, frame, e)),
         Err(e) => Err(e),

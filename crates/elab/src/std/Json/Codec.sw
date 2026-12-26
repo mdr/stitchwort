@@ -592,7 +592,8 @@ instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) 
 --| `shape` is the form of the texts, which [`Json.outline`] and an OpenAPI
 --| document say of a map's keys: `SWords` lists the words that `fromText`
 --| reads, `SNat Quoted` is digits, and `SText` promises nothing. A program's
---| own key is a [`Spelling.jsonKey`], or has any text by [`Json.Key.of`].
+--| own key is a [`Spelling.jsonKey`], another key type underneath with that
+--| one's shape by [`Json.Key.via`], or has any text by [`Json.Key.of`].
 interface Json.Key (k: Type) = {
   toText: k → Text,
   fromText: Text → Result k Text,
@@ -602,6 +603,20 @@ interface Json.Key (k: Type) = {
 --| A key type from how a key is written and how it is read back, with
 --| nothing said of which texts are keys.
 def Json.Key.of (toText: k → Text) (fromText: Text → Result k Text): Json.Key k := { toText, fromText, shape = SText }
+
+--| A key for `a` from one for `b`, as [`Json.Codec.via`] is of codecs: a
+--| value is written as the key of `to` of it, and read by reading a `b` and
+--| giving it to `from`, which may refuse. Where `from (to x)` is `Ok x`, every
+--| key is read back if every `b` is ([`Json.faithfulKeyVia`]).
+--|
+--| The shape is the one of `b`'s keys, so a number wrapped in a type of the
+--| program's own is still digits in an OpenAPI document. What `from` refuses
+--| is not in the shape.
+def Json.Key.via [auto inner: Json.Key b] (to: a → b) (from: b → Result a Text): Json.Key a := {
+  toText = value => inner.toText (to value),
+  fromText = text => (inner.fromText text).flatMap from,
+  shape = inner.shape
+}
 
 instance Text.instJsonKey: Json.Key Text := { toText = text => text, fromText = text => Ok text, shape = SText }
 
@@ -630,14 +645,13 @@ def Json.Key.readInt (text: Text): Result Int Text :=
 --| which some readers round.) Reading takes exactly what writing gives
 --| ([`Json.Key.readNat`], [`Json.faithfulKeyNat`]).
 --|
---| For a key type of a program's own that wraps a number, write its
---| instance from this one:
+--| For a key type of a program's own that wraps a number, make its
+--| instance from this one ([`Json.Key.via`]):
 --|
 --| ```stitchwort
 --|   type ToolId = { value: Nat }
 --|
---|   instance ToolId.jsonKey: Json.Key ToolId :=
---|     Json.Key.of (id => id.value.toText) (text => (Json.Key.readNat text).map (value => { value }))
+--|   instance ToolId.jsonKey: Json.Key ToolId := Json.Key.via (.value) (value => Ok { value })
 --| ```
 instance Nat.instJsonKey: Json.Key Nat := { toText = Nat.toText, fromText = Json.Key.readNat, shape = SNat Quoted }
 

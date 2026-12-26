@@ -1073,13 +1073,31 @@ impl Elaborator {
         });
     }
 
-    /// An import's item `item`, resolved to `key`.
-    pub(crate) fn note_import(&self, item: &ast::Name, key: &str) {
+    /// An import's item `item`, resolved to `key`. A name the module itself
+    /// declares isn't checked yet when its files' imports are read, so it
+    /// waits for [`Self::note_own_imports`].
+    pub(crate) fn note_import(&mut self, item: &ast::Name, key: &str) {
         if self.present.nav.is_none() {
             return;
         }
-        if let Some((global, span)) = self.scope.get(key) {
-            self.note_found(item.span, key, global, span);
+        match self.scope.get(key) {
+            Some((Global::Unchecked(_), _)) => {
+                (self.unit.module.own_imports).push((item.span, key.to_string()));
+            }
+            Some((global, span)) => self.note_found(item.span, key, global, span),
+            None => {}
+        }
+    }
+
+    /// Notes the import items that name the module's own declarations, once
+    /// those are checked. (A namespace replayed from the check cache has its
+    /// declarations before its imports are read, so [`Self::note_import`]
+    /// notes them there.)
+    pub(crate) fn note_own_imports(&mut self) {
+        for (item, key) in std::mem::take(&mut self.unit.module.own_imports) {
+            if let Some((global, span)) = self.scope.get(&key) {
+                self.note_found(item, &key, global, span);
+            }
         }
     }
 
