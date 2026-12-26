@@ -594,6 +594,9 @@ pub struct Budget {
     work_limit: Cell<u64>,
     /// The steps the operation may take: `u64::MAX` outside one.
     limit: Cell<u64>,
+    /// The limit [`Budget::tighten`] set, for the [`Budget::tentative`]
+    /// running, if it did.
+    tightened: Cell<Option<u64>>,
     /// The lowest stack address the operation may reach: 0 outside one.
     stack_floor: Cell<usize>,
     /// `usize::MAX` outside an operation.
@@ -672,6 +675,7 @@ impl Default for Budget {
             visits: Cell::new(0),
             work_limit: Cell::new(u64::MAX),
             limit: Cell::new(u64::MAX),
+            tightened: Cell::new(None),
             stack_floor: Cell::new(0),
             frame_limit: Cell::new(usize::MAX),
             limits: Cell::new(None),
@@ -1415,6 +1419,58 @@ impl Budget {
         result.map(Some)
     }
 
+    /// Runs `f`, a way of doing something that has another way to fall back
+    /// to once it calls [`Budget::tighten`]: from there on it is allowed that
+    /// many more steps. `Ok(None)` if it then took more, or recursed too
+    /// deeply: the operation carries on, with the steps `f` took still
+    /// charged. Without that call this is `f`.
+    pub fn tentative<T, E>(
+        &self,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<Option<T>, E> {
+        if self.exhausted.get().is_some() {
+            return f().map(Some);
+        }
+        let outer = self.limit.get();
+        let around = self.tightened.replace(None);
+        let result = f();
+        let Some(cap) = self.tightened.replace(around) else {
+            return result.map(Some);
+        };
+        let ran_out = match self.exhausted.get() {
+            // Not where the limit is another's: a tightening inside
+            // [`Budget::limited`] ends with it.
+            Some(ResourceError::Work) => {
+                cap < outer && self.limit.get() == cap && self.work.get() > cap
+            }
+            Some(ResourceError::Depth) => true,
+            _ => false,
+        };
+        self.limit.set(outer);
+        if ran_out {
+            self.exhausted.set(None);
+            self.out_of_stack.set(false);
+            self.ran_out_in.set(None);
+        }
+        self.arm();
+        match ran_out {
+            true => Ok(None),
+            false => result.map(Some),
+        }
+    }
+
+    /// Allows the [`Budget::tentative`] around this at most `steps` more
+    /// steps, and at most half of what the operation has left.
+    pub fn tighten(&self, steps: u64) {
+        if self.exhausted.get().is_some() {
+            return;
+        }
+        let cap = self.work.get() + steps.min(self.work_left() / 2);
+        self.limit.set(cap);
+        self.tightened.set(Some(cap));
+        self.arm();
+    }
+
     /// Runs `f` within `steps` steps and as much big-number work as takes
     /// about as long ([`read_words`] for 2 million steps): [`Budget::limited`]
     /// and [`Budget::limited_words`] together, `Ok(None)` where it needs more
@@ -1875,6 +1931,33 @@ mod tests {
     use stitchwort_syntax::Kind;
 
     use super::*;
+
+    /// Going over what [`Budget::tighten`] allows ends the attempt only, and
+    /// the operation carries on; without it an attempt has the operation's
+    /// limit, and one that runs out of that is out (SW-8550).
+    #[test]
+    fn a_tightened_attempt_that_runs_out_is_taken_back() {
+        let budget = Budget::default();
+        budget.limit.set(1000);
+        budget.arm();
+        let take = |steps: u64| (0..steps).try_for_each(|_| budget.step());
+        assert_eq!(budget.tentative(|| take(100)), Ok(Some(())));
+        let tightened = budget.tentative(|| {
+            budget.tighten(50);
+            take(60)
+        });
+        assert_eq!(tightened, Ok(None));
+        assert_eq!(budget.exhausted(), None);
+        // At most half of what is left.
+        let half = budget.tentative(|| {
+            budget.tighten(100_000);
+            take(600)
+        });
+        assert_eq!(half, Ok(None));
+        assert_eq!(take(100), Ok(()));
+        assert_eq!(budget.tentative(|| take(1000)), Err(ResourceError::Work));
+        assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+    }
 
     /// Each resource error becomes an `E-RESOURCE` diagnostic of its own
     /// kind, and the kind isn't in the `Debug` form (SW-1972).

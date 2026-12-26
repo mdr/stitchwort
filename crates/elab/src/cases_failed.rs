@@ -64,7 +64,7 @@ pub(crate) struct Asked {
 
 struct FailedTry {
     asked: Asked,
-    unfold_path: bool,
+    unfold_path: (bool, bool),
     as_written: bool,
     question: Question,
     found: Found,
@@ -143,7 +143,7 @@ impl FailedCases {
 pub(crate) fn known(cx: &Ctx, asked: Asked, goal: &Value) -> Option<Found> {
     let here = |t: &FailedTry| {
         t.asked == asked
-            && t.unfold_path == crate::unfold_path::enabled()
+            && t.unfold_path == crate::unfold_path::searches()
             && t.as_written == cx.parts_as_written
             && t.question.variables.len() == cx.level()
     };
@@ -165,7 +165,7 @@ pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found, lines: us
         (cx.e.decl.case_lines.borrow_mut()).keep(lines, defs);
         cx.e.decl.failed_cases.borrow_mut().tries.push(FailedTry {
             asked,
-            unfold_path: crate::unfold_path::enabled(),
+            unfold_path: crate::unfold_path::searches(),
             as_written: cx.parts_as_written,
             question,
             found,
