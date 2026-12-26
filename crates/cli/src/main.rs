@@ -4923,6 +4923,40 @@ fn use_cache(session: &mut Session, cache: &CacheArgs, base: &Path) {
     }
 }
 
+/// [`use_cache`] for a session that will load the whole library: from the
+/// first file with no entry on, other threads check the rest with it, and
+/// standard error says how far they are, until what this returns is
+/// dropped. `session` is one of [`new_session`]`(false)`.
+fn use_cache_for_library(
+    session: &mut Session,
+    cache: &CacheArgs,
+    base: &Path,
+) -> Option<stitchwort_driver::library_fill::LibraryFill> {
+    use stitchwort_driver::check_cache::{CheckCache, LibraryOnly};
+    use stitchwort_elab::cache::Store;
+    let dir = cache_dir(cache, base)?;
+    let library_only = cache.no_project_cache;
+    Some(stitchwort_driver::library_fill::LibraryFill::new(
+        session,
+        stitchwort_driver::library_fill::Help {
+            workers: jobs_asked(None),
+            stack: STACK,
+            make_session: || new_session(false),
+            make_store: std::sync::Arc::new(move || -> std::rc::Rc<dyn Store> {
+                let store = CheckCache::at(&dir);
+                if library_only {
+                    std::rc::Rc::new(LibraryOnly(store))
+                } else {
+                    std::rc::Rc::new(store)
+                }
+            }),
+            tell: |ready, files| {
+                eprintln!("note: {ready} of the standard library's {files} files are ready");
+            },
+        },
+    ))
+}
+
 /// The test results' cache.
 fn test_cache(cache: &CacheArgs, base: &Path) -> Cache {
     cache_dir(cache, base).map_or_else(Cache::disabled, Cache::at)
@@ -6200,7 +6234,7 @@ fn search_at(
         }
     };
     let mut session = new_session(false);
-    use_cache(&mut session, cache, Path::new("."));
+    let fill = use_cache_for_library(&mut session, cache, Path::new("."));
     let context = file_mode_context(path, &text, "searched");
     let folder = path
         .parent()
@@ -6247,6 +6281,7 @@ fn search_at(
         report(&session.sources, &diagnostics);
         return ExitCode::from(2);
     }
+    drop(fill);
     // The proofs are checked in a session with only the file loaded, as it
     // is when one is pasted in (the search's has the whole library).
     let mut checking = new_session(false);
@@ -7067,9 +7102,11 @@ fn search(
         }
     }
     let mut session = new_session(false);
+    // Held until the library is loaded.
+    let fill;
     let scope = match file {
         Some(path) => {
-            use_cache(&mut session, cache, Path::new("."));
+            fill = use_cache_for_library(&mut session, cache, Path::new("."));
             let text = match std::fs::read_to_string(path) {
                 Ok(text) => text,
                 Err(err) => {
@@ -7107,7 +7144,7 @@ fn search(
                     strip = (project.dir.canonicalize().ok()).and_then(|dir| {
                         dir.file_name().map(|n| format!("{}/", n.to_string_lossy()))
                     });
-                    use_cache(&mut session, cache, &project.dir);
+                    fill = use_cache_for_library(&mut session, cache, &project.dir);
                     session.include_from(std::rc::Rc::new(DiskFiles {
                         root: project.dir.clone(),
                     }));
@@ -7180,7 +7217,7 @@ fn search(
                     }
                 }
                 None => {
-                    use_cache(&mut session, cache, Path::new("."));
+                    fill = use_cache_for_library(&mut session, cache, Path::new("."));
                     Scope::Project(Vec::new())
                 }
             }
@@ -7190,6 +7227,7 @@ fn search(
         report(&session.sources, &diagnostics);
         return ExitCode::from(2);
     }
+    drop(fill);
     if let Some(namespace) = duplicates {
         return finish_duplicates(session, namespace, &scope, json, strip);
     }
