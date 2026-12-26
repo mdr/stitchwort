@@ -449,6 +449,23 @@ def Http.Client.withHeaders (to: Http.Origin) (headers: List (Text, Text))
           | Ok request => resume (Http.Client.send { call | request })
           | Err why => resume (Err (Http.Unanswered.BadCall why))
 
+--| Runs `prog` with one limit of time for all its calls together, beside
+--| the one that each has: `Client.allWithin (Duration.ofSeconds 8) (() => Client.pages …)`.
+--| A call gets what is left of it if that is less than its own `within`, and
+--| with nothing left it is `NotSent`. The time starts when `prog` does, and
+--| whatever `prog` does between its calls counts.
+def Http.Client.allWithin (total: Duration) (prog: () → {Http.Client, Clock | e} a): {Http.Client, Clock | e} a :=
+  let deadline := (Clock.elapsed ()).toMicros + total.toMicros
+  handle prog() with
+    | return result => result
+    | Http.Client.send call, resume =>
+      let left := deadline - (Clock.elapsed ()).toMicros
+      if left == 0 then
+        resume (Err (Http.Unanswered.NotSent "the ${total.toMillis} ms for all the calls together had gone"))
+      else
+        let within := Duration.ofMicros (Nat.min call.within.toMicros left)
+        resume (Http.Client.send { call | within })
+
 -- Typed calls
 
 --| The target of a request made from a path, if the path was given a slash
@@ -771,35 +788,41 @@ def Http.Response.nextLink (response: Http.Response): Result (Option Text) Text 
         | [target, ..others] =>
           if others.all (== target) then Ok (Some target) else Err "the link header has two next pages"
 
---| One page of [`Http.Client.linkedPages`]: its items, and the call for the
---| page after it, whose address goes as the other side wrote it.
-def Http.Client.linkedPage (call: Http.Call) (b: Type) [auto codec: Json.Codec b]:
-    {Http.Client} Result (List b, Option Http.Call) Http.Problem :=
+--| One page of [`Http.Client.linkedPages`], and the call for the page after
+--| it, whose address goes as the other side wrote it.
+def Http.Client.linkedPage (call: Http.Call) (page: Type) [auto codec: Json.Codec page]:
+    {Http.Client} Result (page, Option Http.Call) Http.Problem :=
   match Http.Client.sent call with
     | Err problem => Err problem
     | Ok response =>
-      let misread := (why: Text) => Misread { asked = call.line, status = Some response.status, why }
-      match (Http.Client.reads call.line response (List b), response.nextLink) with
+      let misread := (why shown: Text) => Misread { asked = call.line, status = Some response.status, why, shown }
+      match (Http.Client.reads call.line response page, response.nextLink) with
         | (Err problem, _) => Err problem
-        | (_, Err why) => Err (misread why)
-        | (Ok items, Ok None) => Ok (items, None)
-        | (Ok items, Ok (Some next)) =>
+        | (_, Err why) => Err (misread why "the link header names no one next page")
+        | (Ok read, Ok None) => Ok (read, None)
+        | (Ok read, Ok (Some next)) =>
           match call.to.follow next with
-            | Some (path, query, target) => Ok (items, Some { call | request = { call.request | path, query }, target })
-            | None => Err (misread "the next page isn't an address under ${call.to}: ${Json.encodeText next}")
+            | Some (path, query, target) => Ok (read, Some { call | request = { call.request | path, query }, target })
+            | None =>
+              let outside := (address: Text) => "the next page isn't an address under ${call.to}: ${address}"
+              Err (misread (outside (Json.encodeText next)) (outside "\"***\""))
 
---| The items of a list that an API gives a page at a time, each page a JSON
---| list, with the next page's address in a `link` header marked
---| `rel="next"` (RFC 8288), as GitHub does:
---| `Client.linkedPages (most := 20) tracker Tracker.issues name Issue`. Each
---| page is asked for once, with a GET, and no more than `most` of them.
+--| The items of a list that an API gives a page at a time, with the next
+--| page's address in a `link` header marked `rel="next"` (RFC 8288). `page`
+--| is the type of a page and `items` finds the items in one, as in
+--| [`Http.Client.pages`]:
+--| `Client.linkedPages (most := 20) tracker Tracker.issues name IssuePage (.data)`.
+--| Where each page is a bare JSON list, as GitHub's are, the page is the
+--| items: `Client.linkedPages (most := 20) tracker Tracker.issues name (List Issue) id`, with `import Std (id)`.
+--| Each page is asked for once, with a GET, and no more than `most` of them.
 --|
 --| A header that doesn't read, or a next page that isn't under the origin
 --| ([`Http.Origin.follow`]), ends it with a `Misread`: no other machine is
 --| ever asked. `within`, `mostBody` and `headers` are for each page
---| ([`Http.Client.call`]).
-def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type)
-    [auto codec: Json.Codec b] (within: Duration := Duration.ofSeconds 5)
+--| ([`Http.Client.call`]); a limit for all of them together is
+--| [`Http.Client.allWithin`].
+def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (holes: a) (page: Type)
+    [auto codec: Json.Codec page] (items: page → List b) (within: Duration := Duration.ofSeconds 5)
     (mostBody: Nat := Http.Call.usualBody) (headers: List (Text, Text) := [])
     [auto settable: Http.Client.headerFaults (headers.map (.fst)) = []]:
     {Http.Client} Result (List b) (Http.Unfinished b) :=
@@ -808,7 +831,7 @@ def Http.Client.linkedPages (most: Nat) (to: Http.Origin) (path: Http.Path a) (h
     match first.request.withHeaders headers with
       | Ok request =>
         let start := { first | request, target = to.slashed path request }
-        Http.Client.pages most (next => Http.Client.linkedPage (next.getOr start) b) (.fst) (.snd)
+        Http.Client.pages most (next => Http.Client.linkedPage (next.getOr start) page) (read => items read.fst) (.snd)
       | Err why => Err (Broken [] (BadCall why first.line))
   else Err (Broken [] (BadCall Http.Client.noAddress first.line))
 
@@ -1016,6 +1039,23 @@ test "Http.Client.call: the time limit is always there, and is the one given" :=
       [codec := Json.digits]
       (within := Duration.ofSeconds 30)
   limits (() => Http.Tests.Client.get "a") ++ limits slow == [5000, 30000]
+
+test "Http.Client.allWithin: each call gets what is left of the time, and with none left isn't sent" :=
+  let (given, said) := Emit.toList (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      handle Http.Client.allWithin (Duration.ofSeconds 6) (() =>
+        [1, 2, 3, 4].map (_ => "${Http.Tests.Client.get "a"}")) with
+        | return result => result
+        | Http.Client.send call, resume =>
+          Emit.emit call.within.toMillis
+          Clock.pause (Duration.ofMillis 2500)
+          resume (Ok (Http.okText "application/json" "7"))))
+  (given, said)
+    == (
+      [5000, 3500, 1000],
+      ["Ok 7", "Ok 7", "Ok 7",
+        "Err (GET https://api.example.com/v2/items/a?key=***: not sent: the 6000 ms for all the calls together had gone)"]
+    )
 
 test "Http.Client.callWhole: an answer with no body" :=
   Http.Client.answeredBy (_ => Http.noContent) (() =>
@@ -1232,7 +1272,8 @@ test "Http.Client: the limit on an answer's body is always there, and is the one
         Http.Tests.Client.api
         items
         ()
-        Text
+        (List Text)
+        id
         (mostBody := 8)
         (headers := [("x-a", "1")])
     ())
@@ -1287,7 +1328,7 @@ test "Http.Response.nextLink: one of the relations in any case, no anchor, and n
 test "Http.Client.linkedPages: every page in order, and never one outside the origin" :=
   let read := (third: Text) =>
     let (calls, result) := Http.Tests.Client.watched (Http.Tests.Client.linked third) (() =>
-      Http.Client.linkedPages (most := 5) Http.Tests.Client.api (Http.Path.from "items").path () Text)
+      Http.Client.linkedPages (most := 5) Http.Tests.Client.api (Http.Path.from "items").path () (List Text) id)
     match result with
       | Ok items => (calls.length, items, "")
       | Err unfinished => (calls.length, unfinished.items, unfinished.describe)
@@ -1300,3 +1341,22 @@ test "Http.Client.linkedPages: every page in order, and never one outside the or
         "GET https://api.example.com/v2/items?page=***: 200, and the answer doesn't read: the next page isn't an address under https://api.example.com/v2: \"***\" (after 2 items)"
       )
     ]
+
+@[json]
+type Http.Tests.Client.Page = { data: List Text }
+
+test "Http.Client.linkedPages: pages that are objects, with the items in a field" :=
+  let respond := (request: Http.Request) =>
+    let page := (data: List Text) => Http.ok ({ data }: Http.Tests.Client.Page)
+    if request.query == [] then (page ["a", "b"]).withHeader "link" "</v2/items?page=2>; rel=next" else page ["c"]
+  let read := () =>
+    Http.Client.linkedPages
+      (most := 5)
+      Http.Tests.Client.api
+      (Http.Path.from "items").path
+      ()
+      Http.Tests.Client.Page
+      (.data)
+  match Http.Client.answeredBy respond read with
+    | Ok items => items == ["a", "b", "c"]
+    | Err _ => False

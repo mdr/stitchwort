@@ -439,7 +439,7 @@ test "Http.Client.overNet: a next page's address goes as the server wrote it" :=
   let api := Http.Origin.of "http://a.example/v2"
   Http.Tests.OverNet.asked
     [page "link: <http://a.example/v2/items/?q=foo+bar&raw&t=a:b/c,d%2F>; rel=next\r\n", page ""]
-    (() => Http.Client.linkedPages (most := 5) api (Http.Path.from "items").path () Text)
+    (() => Http.Client.linkedPages (most := 5) api (Http.Path.from "items").path () (List Text) id)
     == ["GET /v2/items HTTP/1.1", "GET /v2/items/?q=foo+bar&raw&t=a:b/c,d%2F HTTP/1.1"]
 
 test "Http.Client.overNet: a path that says it ends in a slash, and a line end in a query's value as %0A" :=
