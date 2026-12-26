@@ -643,7 +643,7 @@ The second list is the natives: definitions of numbers, text and bytes that the 
 
 ## Calling an HTTP API
 
-`Http.Client` calls another service, or somebody else's API: its other side needn't be written in Stitchwort. **It doesn't reach a real network yet.** You can write the calls and test them today; the handler that sends them, and `https`, are still to come, so a `main` can't perform `Http.Client`.
+`Http.Client` calls another service, or somebody else's API: its other side needn't be written in Stitchwort. You write the calls and test them with no network, and a handler in `main` [sends them](#sending-the-calls). **It speaks `http` only, so far**: a call to an `https` address is not sent.
 
 A call is made from three things: where the API is (an `Origin`, checked when compiled), a path with holes, which is the same `Path` that routes are made from, and the type the answer is read as:
 
@@ -676,7 +676,7 @@ def repo (name: Text): {Client} Result Repo Problem := Client.call Get tracker T
 - `Refused`: an answer that isn't a 2xx, with all of the response.
 - `Misread`: an answer that isn't what you said it would be, with where and why.
 
-A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and whatever the answer's body held, so a token doesn't end up in it.
+A caller with nothing to decide writes `Client.callOrFail` instead, which gives the `Repo` or fails. `problem.describe` is one line for a log. It leaves out headers, the values in a query and the values in the answer's body, so a token doesn't end up in it.
 
 An API has its own shape for a refusal, and `refusedWith` reads it as a type of yours (`refusedAs` does, whatever the status; `problem.code` is for services that refuse as this chapter's do):
 
@@ -792,9 +792,116 @@ test "the tracker is down, and what a log is told of it" :=
 
 A call can't be made inside a database transaction: it would hold the transaction open for as long as the other side takes, and couldn't be taken back. The compiler refuses it (`E-ABILITY`), and says to make the call before or after. The example is [examples/issue-tracker.sw](examples/issue-tracker.sw).
 
-## A service that calls another
+### Sending the calls
 
-A service that asks another machine for something makes the connection itself, with `Net.connect` (chapter 8), and says so in `main`. This one answers how many of an item are in stock by asking a warehouse service, which takes a line and answers with one. The asking is an ability of the program's own, `Stock`, with a handler that performs it over the network:
+`Client.overNet` sends the calls. Here it is in a service: a shop that tells its own callers what a delivery costs, and asks this chapter's parcel service for the price.
+
+<!-- snippet: shop.sw#asking -->
+```stitchwort
+@[json]
+type Ask = { postcode: Text, grams: SafeNat }
+
+@[json]
+type Quote = { @[json.digits] pence: Nat }
+
+def Parcels.quotes: Path Ask := Path.from "quotes" |> .body Ask
+
+--| What the parcel service at `parcels` asks for a kilogram sent there.
+def quoted (parcels: Origin) (postcode: Text): {Client} Result Quote Problem :=
+  Client.call Post parcels Parcels.quotes { postcode, grams = 1000 } Quote (within := Duration.ofSeconds 2)
+```
+
+<!-- snippet: shop.sw#respond -->
+```stitchwort
+@[json]
+type Delivery = { postcode: Text, @[json.digits] pence: Nat }
+
+def Paths.delivery: Path Text := Path.from "delivery" |> .hole (Hole.text "postcode")
+
+def delivery (parcels: Origin) (postcode: Text): {Client, Throw ApiError} Delivery := match quoted parcels postcode with
+  | Ok quote => { postcode, pence = quote.pence }
+  | Err problem =>
+    if problem.code == Some "no_delivery" then
+      Http.refuse Status.unprocessable "no_delivery" "we don't deliver to ${postcode}"
+    Throw.throw {
+      status = Status.serviceUnavailable,
+      code = "no_price",
+      message = "we can't say what delivery costs just now",
+      details = Json.JNull,
+      reason = Some problem.describe
+    }
+
+def respond (parcels: Origin) (request: Request): {Client, Throw ApiError, Fail} Response :=
+  Http.Routes.respond [Route.on Get Paths.delivery (postcode => Http.ok (delivery parcels postcode))] request
+```
+
+The parcel service's "we don't deliver there" becomes an answer of the shop's own. Everything else that can go wrong is a 503. Its `reason` isn't sent to the caller: the server prints it.
+
+<!-- snippet: shop.sw#main -->
+```stitchwort
+def main(): {IO, Fail, Partial} () := Net.real (() =>
+  Clock.real (() =>
+    Env.real (() =>
+      let parcels := Origin.fromEnv "PARCELS_URL"
+      let port := ((Env.getOr "PORT" "8081").toNat).orFail "PORT: expected a number"
+      Client.overNet (() => Http.serveWith (port := port) (respond parcels)))))
+```
+
+`Net.real` and `Clock.real` are outermost, and everything that needs the network or the clock uses those. `Client.overNet` goes round the server, so that a call made in a route leaves the server and is sent out there. In a program that is no service it goes round whatever makes the calls: `Net.real (() => Clock.real (() => Client.overNet program))`.
+
+With both services running:
+
+```sh
+$ PORT=8080 stitchwort run quotes.sw
+$ PARCELS_URL=http://localhost:8080 stitchwort run shop.sw
+$ curl localhost:8081/delivery/IV27
+{"postcode":"IV27","pence":320}
+```
+
+Stop the parcel service and ask again: the answer is a 503, and the shop prints `503 GET /delivery/IV27: no_price: POST http://localhost:8080/quotes: not sent: connection refused`.
+
+What to know of a call that is sent:
+
+- **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows.
+- **It has a connection of its own**, closed afterwards. It is sent once, whatever happens.
+- **`NotSent` means that nothing can have arrived.** If any of the request may have, it is `NoAnswer`.
+- **The answer's body has a limit**, 1 MiB. For another, make the call by hand: `Client.sent { to, request, mostBody = … }`.
+- **An answer that isn't clearly one answer is refused**, as `NoAnswer`: two lengths that disagree, say, or a body that is compressed.
+- **Over `http` anybody on the way can read it**, a token included.
+
+A service with a database has one handler more, and still one network and one clock. This one asks for the price and then saves the order:
+
+<!-- snippet: shop-orders.sw#order -->
+```stitchwort
+--| Asks for the price first, and then saves the order: the number it got.
+def order (parcels: Origin) (ask: Ask): {Client, Sql Shop, Throw ApiError, Fail} Nat :=
+  match Client.call Post parcels (Path.from "quotes" |> .body Ask) ask Quote (within := Duration.ofSeconds 2) with
+    | Err problem => problem.fail
+    | Ok quote =>
+      match (Orders.table.add (id => { id, postcode = ask.postcode, pence = quote.pence })).save with
+        | Ok id => id
+        | Err _ => Http.refuse Status.conflict "not_saved" "the order was not saved"
+```
+
+<!-- snippet: shop-orders.sw#main -->
+```stitchwort
+def main(): {IO, Fail, Partial} () := Net.real (() =>
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let parcels := Origin.fromEnv "PARCELS_URL"
+        let database := Postgres.Settings.fromEnv "SHOP_DB"
+        Sql.overPostgres database Schema.current (tables := [Orders.table.described]) (() =>
+          Client.overNet (() => Http.serveWith (respond parcels)))))))
+```
+
+`Sql.overPostgres` is [chapter 14](14-a-service-with-a-database.md)'s. It and `Client.overNet` can go either way round. `stitchwort audit` lists `net.connect` for both services, since each `main` puts `Net.real` on, and `entropy.bytes` for this one, whose database sign-in needs randomness.
+
+A test runs the whole shop on a scripted network, where the parcel service refuses the connection, says nothing or hangs up half-way: [Testing both sides](#testing-both-sides-with-no-network), below, shows how. The examples, with their tests, are [examples/shop.sw](examples/shop.sw) and [examples/shop-orders.sw](examples/shop-orders.sw).
+
+## A service that speaks another protocol
+
+Not everything speaks HTTP. A service that asks another machine for something in another protocol makes the connection itself, with `Net.connect` (chapter 8), and says so in `main`. This one answers how many of an item are in stock by asking a warehouse service, which takes a line and answers with one. The asking is an ability of the program's own, `Stock`, with a handler that performs it over the network:
 
 <!-- snippet: calling-service.sw#stock -->
 ```stitchwort
@@ -949,7 +1056,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 
 ## What it can't do yet
 
-- The HTTP client has no network yet: [its calls](#calling-an-http-api) can be written and tested, and not sent. Until then a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
+- The HTTP client has no `https` yet, keeps no connection for the next call and makes one call at a time. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No log unless you ask: the server prints a line when it starts and one for each 500. [A line for each request](#a-line-for-each-request) is a function of yours, as above.
