@@ -1403,6 +1403,9 @@ pub(crate) struct CallSite {
     /// Whether the body around it wants a proof (`Some(true)`) or a value
     /// (`Some(false)`), when that is easy to see.
     pub proof: Option<bool>,
+    /// Whether the name stands on its own where a value is wanted that isn't
+    /// a function: what takes an argument can't be meant.
+    pub value: bool,
 }
 
 impl Elaborator {
@@ -3492,7 +3495,13 @@ impl Elaborator {
     /// name writes, when every one is positional: enough to tell apart
     /// library names of different arities (SW-3978).
     pub(crate) fn unknown(&self, name: &ast::Name, argc: Option<usize>) -> Diagnostic {
-        self.unknown_in_call(name, CallSite { argc, proof: None })
+        self.unknown_in_call(
+            name,
+            CallSite {
+                argc,
+                ..CallSite::default()
+            },
+        )
     }
 
     /// [`Self::unknown`], with what the call site tells about the name.
@@ -3503,7 +3512,7 @@ impl Elaborator {
     }
 
     fn unknown_in_call_worded(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
-        let CallSite { argc, proof } = call;
+        let CallSite { argc, proof, value } = call;
         if let Resolved::Found { global, key, .. } = self.resolve_any(&name.text)
             && !self.unit.loading_prelude
             && self.is_internal(global)
@@ -3875,6 +3884,9 @@ impl Elaborator {
                 })
                 .collect();
             keys.sort_by_key(|k| self.written_in_full(k));
+            if value && let Some(index) = self.library_index() {
+                keys.retain(|k| index.explicit_arity(k).is_none_or(|arity| arity == 0));
+            }
             // Where the call stands tells a definition from a theorem: a
             // proof is wanted in a theorem's body, a value in a definition's
             // (`split ',' line` is `Text.split`, not the theorem

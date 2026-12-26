@@ -876,6 +876,7 @@ pub enum PlaceholderText {
 /// `levels` (by level, outermost first) is shown as `name` applied to the
 /// rest. For a metavariable, those first arguments are hidden whatever
 /// they are.
+#[derive(Clone)]
 pub struct PrintLabel {
     pub head: Term,
     pub name: Name,

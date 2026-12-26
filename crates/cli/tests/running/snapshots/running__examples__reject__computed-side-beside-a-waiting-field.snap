@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/computed-side-beside-a-waiting-field.sw:7:3 ]
+   │
+ 7 │   byComputing
+   │   ─────┬─────  
+   │        ╰─────── `if a == b then 1 else 2` and `3` aren't equal
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = ""
+   │           b = ""
+   │         `(if a == b then 1 else 2) = 3` is false at those values:
+   │           left:  1
+   │           right: 3
+   │ 
+   │ Note 2: computing the left side gives `if a.chars == b.chars then 1 else 2`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯

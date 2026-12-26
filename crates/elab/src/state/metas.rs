@@ -460,15 +460,38 @@ impl MetaStore {
         self.metas_taken_back();
     }
 
-    /// `f` with no metavariables, for values kept from an attempt that is
-    /// over: one in them is unknown, and not what has its number now.
-    pub(crate) fn without_metas<T>(&self, f: impl FnOnce() -> T) -> T {
-        let metas = self.metas.take();
+    /// Exchanges the metavariables and every table beside them with
+    /// `other`'s, for [`super::Attempt::without_unknowns`]. The counters stay:
+    /// they never repeat, whichever tables are in use.
+    pub(super) fn exchange(&self, other: &MetaStore) {
+        let MetaStore {
+            metas,
+            meta_trail,
+            trail_stamps,
+            frozen_metas,
+            subject_log,
+            field_log,
+            lifted_calls,
+            closed_solutions,
+            mirrors,
+            print_labels,
+            stamps_given: _,
+            trail_undos: _,
+            fallbacks_given: _,
+            meta_epoch: _,
+            label_subscripts: _,
+        } = self;
+        metas.swap(&other.metas);
+        meta_trail.swap(&other.meta_trail);
+        trail_stamps.swap(&other.trail_stamps);
+        frozen_metas.swap(&other.frozen_metas);
+        subject_log.swap(&other.subject_log);
+        field_log.swap(&other.field_log);
+        lifted_calls.swap(&other.lifted_calls);
+        closed_solutions.swap(&other.closed_solutions);
+        mirrors.exchange(&other.mirrors);
+        print_labels.swap(&other.print_labels);
         self.metas_taken_back();
-        let out = f();
-        self.metas.replace(metas);
-        self.metas_taken_back();
-        out
     }
 
     /// Records that metavariable solutions have been taken back (see
@@ -754,6 +777,23 @@ impl QueueMirrors {
         unfilled.borrow_mut().clear();
         syntax.borrow_mut().clear();
         literals.borrow_mut().clear();
+    }
+
+    /// For [`MetaStore::exchange`].
+    fn exchange(&self, other: &QueueMirrors) {
+        let QueueMirrors {
+            unfilled,
+            syntax,
+            literals,
+        } = self;
+        unfilled.swap(&other.unfilled);
+        syntax.swap(&other.syntax);
+        literals.swap(&other.literals);
+    }
+
+    /// Notes what `other` shows its placeholders as, for messages.
+    pub(super) fn show_as(&self, other: &QueueMirrors) {
+        self.syntax.borrow_mut().clone_from(&other.syntax.borrow());
     }
 
     /// The keys of the three tables, sorted, for tests.

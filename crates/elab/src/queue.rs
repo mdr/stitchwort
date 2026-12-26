@@ -404,6 +404,23 @@ impl Queue {
         self.log.borrow_mut().clear();
     }
 
+    /// Exchanges the queued checks with `other`'s, for
+    /// `Attempt::without_unknowns`: between resume points, so there is no
+    /// frame running and nothing being settled.
+    pub(crate) fn exchange(&self, other: &Queue) {
+        let Queue {
+            items,
+            states,
+            log,
+            settling: _,
+            frames: _,
+            no_names: _,
+        } = self;
+        items.swap(&other.items);
+        states.swap(&other.states);
+        log.swap(&other.log);
+    }
+
     /// Tells the unifier which placeholders aren't filled yet
     /// (`QueueMirrors::unfilled`): they are frozen until filled
     /// (D2016), and a comparison that fails at one is counted
@@ -2627,6 +2644,45 @@ mod tests {
         e.clear_metas();
         assert_eq!(e.attempt.queue.len(), 0);
         assert!(e.attempt.queue.log.borrow().is_empty());
+    }
+
+    /// Invariant 1 where the metavariables are set aside
+    /// (`Attempt::without_unknowns`), or dropped partway through a
+    /// declaration (`Elaborator::rewind_globals`): the queue goes with them,
+    /// so an attempt made and undone meanwhile finds no item whose
+    /// placeholder is gone, and the terms filled in before are kept.
+    #[test]
+    fn the_queue_goes_where_its_placeholders_go() {
+        let mut e = crate::Elaborator::test_elaborator();
+        let globals = e.kernel.mark();
+        let log = Log::default();
+        {
+            let mut cx = Ctx::new(&e, span());
+            let (blocker, needs) = unknown(&cx);
+            let filled = push(&cx, probe("a", &log, anything()), needs);
+            let (_, needs) = unknown(&cx);
+            push(&cx, probe("b", &log, anything()), needs);
+            e.attempt.store.solve_meta(blocker, ty(1));
+            e.resume_from(0).unwrap();
+            let kept = |e: &Elaborator| {
+                (e.attempt.store.lifted_calls.borrow()).contains_key(&meta_of(&filled))
+            };
+            assert!(done(&e, 0) && waiting(&e, 1) && kept(&e));
+            let mirrors = e.attempt.store.mirrors.keys();
+            e.attempt.without_unknowns(|| {
+                assert_eq!(e.attempt.queue.len(), 0);
+                let undone = crate::undo::attempt(&mut cx, |cx| {
+                    let (_, needs) = unknown(cx);
+                    push(cx, probe("c", &log, anything()), needs);
+                    Err::<(), _>(error("c"))
+                });
+                assert!(undone.unwrap().is_none());
+            });
+            assert!(done(&e, 0) && waiting(&e, 1) && kept(&e));
+            assert_eq!(e.attempt.store.mirrors.keys(), mirrors);
+        }
+        e.rewind_globals(&globals);
+        assert_eq!(e.attempt.queue.len(), 0);
     }
 
     /// States: an item resumed that meets another unknown waits again, on

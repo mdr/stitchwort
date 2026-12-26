@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+    ╭─[ reject/service-let-without-its-type.sw:11:44 ]
+    │
+ 11 │ def bumpAnswer (by: Nat): {Throw ApiError, Fail, State Nat} Response :=
+    │                                            ──┬─  
+    │                                              ╰─── nothing here performs `Fail`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/service-let-without-its-type.sw:39:43 ]
+    │
+ 34 │       let service := () => answer ()
+    │           ───┬───  
+    │              ╰───── taken to perform nothing
+    │ 
+ 39 │       Http.Route.onKeeps _ _ _ _ _ (by => bumpGrows request count by) (error bad => cases),
+    │                                           ─────────────┬────────────  
+    │                                                        ╰────────────── this has the `found` type below
+    │ 
+    │ Note 1: expected: _holds (_ => _handler by)
+    │            found: count ≤ (State.run count (_ => Http.answer (_ => bumpAnswer by) request)).fst
+    │ 
+    │ Note 2: `_holds` is `Http.Route.onKeeps`'s `_` for `holds`, not worked out
+    │ 
+    │ Note 3: `_handler` is `Http.Route.onKeeps`'s `_` for `handler`, not worked out
+    │ 
+    │ Note 4: the call's own type `count ≤ (State.run count (_ => Http.answer (_ => (match …) (_ => Http.Routes.respondUnchecked _routes request) ()) request)).fst` also does not match the expected type `count ≤ (State.run count (_ => Http.answer (request => respond request) request)).fst`
+    │ 
+    │ Note 5: `(match …)` is a `match` in this declaration's body; the rest of the body computes with it only once it's finished and calls nothing unfinished, such as `respondGrows`
+    │ 
+    │ Note 6: `service` has no type written, and what it calls has abilities that aren't known there, so both are taken to perform nothing; if they perform something, write the type, with the abilities: `let service: … → {…} … := …`
+────╯
