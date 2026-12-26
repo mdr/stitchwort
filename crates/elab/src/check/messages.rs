@@ -1794,9 +1794,18 @@ fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String 
         [row] => format!("straight to `{row}`"),
         rows => format!("to `{}`", rows.join("`, then to `")),
     };
-    let carried = carrying_law(cx, moves).map_or_else(String::new, |law| {
-        format!(", or prove it for the handler's own abilities and carry it over with `{law}`")
-    });
+    let carried = match (carrying_law(cx, moves), &moves.left[..], &moves.right[..]) {
+        (Some(law), ..) => {
+            format!(", or prove it for the handler's own abilities and carry it over with `{law}`")
+        }
+        // The law is about one move and more after it, against one.
+        (None, [_], [_, _, ..]) | (None, [_, _, ..], [_]) => {
+            ", or prove it with `Effect.passesInto run cases`, where `run` is the function that \
+             makes the moves after the first"
+                .to_string()
+        }
+        (None, ..) => String::new(),
+    };
     format!(
         "`{}` is moved between abilities in different ways: {} {}; {} {}. A call that isn't \
          known yet can't be compared across different moves: state this for a known \
