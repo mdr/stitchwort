@@ -1,5 +1,5 @@
 {
-  "next": 8683,
+  "next": 8685,
   "tickets": [
     {
       "id": 47,
@@ -89815,7 +89815,7 @@
     {
       "id": 8675,
       "title": "No law for a worker's loop that calls another service: collect is proved for one order, round over all of them isn't; and prove the bakery's routes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89823,7 +89823,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8665. Guide chapter 16 says that both are missing. Sql.StepsCalling.bind and .noCalls are used by no example yet.",
+      "body": "From SW-8665. Guide chapter 16 says that both are missing. Sql.StepsCalling.bind and .noCalls are used by no example yet.\n\nDone on lane/SW-8675 (36b1c635cf, 351aea81c0), statements read by the orchestrator; in batch 79. The bakery's worker (roundKeepsPaid), its service with the webhook (everyRequest) and any mixture of the two, stopped anywhere (staysPaid, staysOrdered), keep a paid order paid; no change to the program. Library: map, filterMap, forEach, bind and noCalls for Sql.WorkerSteps and Sql.StepsCalling, Sql.keepsMap. Model result: Opus, worked, 27 min (est. 70).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89855,7 +89855,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.",
+      "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.\n\nFrom SW-8675's lane: a function used in a wider row is moved there, and two moves aren't the same term as one while the program is unknown, so a law general in the row still wouldn't take the proofs of the parts. It waits on moves that join (option F in docs/proposals/laws-across-abilities.md), not on better implicit arguments.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -89936,6 +89936,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8664; not the rows_known retry.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8683,
+      "title": "Laws that shorten a handler's proof: 'a write that keeps the rule, then the rest' and 'refuse, or go on'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8675. bakery.sw has match saved: (settle …).apply now with … five times with only the arguments changed, and guarded/heard, two functions used only by proofs, since match on signedBy key request gives W-MATCH-UNCONFIRMED (the goal is too large with the signature computed). Look at shop, workshop and signing-in too.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8684,
+      "title": "toldKeeps with its cases written in place takes 7 s, one way of checking failing before another works; as its own theorem 0.3 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8675, docs/guide/examples/bakery.sw (heardKeeps as guardedKeeps's argument).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
