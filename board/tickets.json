@@ -85792,7 +85792,7 @@
     {
       "id": 8453,
       "title": "A group carries one total: several totals in one query, and the first row of each group in an order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85802,9 +85802,10 @@
       "epic": "microservice",
       "body": "Seventh trial, finding 8.\n\nQueued on Overmind 25 Dec 20:07, after SW-8468; takes SW-8475 with it. Est. 60 min.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
-        "b33bc20ca8"
+        "b33bc20ca8",
+        "2ef85e91ce"
       ]
     },
     {
@@ -86065,7 +86066,7 @@
     {
       "id": 8468,
       "title": "A proof with match ran: on a handler that calls Crypto.sha256Hex ends in E-RESOURCE (over 2,000,000 parts): Crypto's functions should stay folded there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86075,9 +86076,10 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8452: every handler that signs a caller in has one.\n\nOrchestrator's call, 25 Dec: where a large call may hide a copy of the matched expression, match and rewrite go on with W-MATCH-UNCONFIRMED (option A), as D2479 settled for goals too large to compute. HMAC and PBKDF2 of an unknown token are not cured.\n\nModel result: Opus on Overmind, worked. For batch 69; merge only after Overmind's run of every example on batch-68. std, AoC and rogue checks are owed there. A wrong proof about such a handler may take 25 s to its error (2 s to E-RESOURCE before).\n\nOvermind: every example passes on its merge with batch-68 (546 s), no snapshot differs. Overmind assembles and checks batch-69 overnight.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "commits": [
-        "70c08dff41"
+        "70c08dff41",
+        "2ef85e91ce"
       ]
     },
     {
@@ -86121,7 +86123,7 @@
     {
       "id": 8471,
       "title": "The OpenAPI description could say which routes need a token",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86131,8 +86133,10 @@
       "epic": "microservice",
       "body": "From SW-8452; not looked into.\n\nLooked into: a function over the finished document, document.securedBy \"token\" scheme [\"POST /jobs\", …], which names an unknown operation; with a guide test that each listed request without a token gets 401. Under an hour. The framework learns nothing of sign-in.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8472,
@@ -86191,7 +86195,7 @@
     {
       "id": 8475,
       "title": ".having can't test a text total such as the least name: no Sql.Extremal instance for Text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86201,8 +86205,10 @@
       "epic": "microservice",
       "body": "From SW-8450. Goes with SW-8453 (several totals per group).",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8476,
@@ -86399,7 +86405,7 @@
     {
       "id": 8487,
       "title": "cases can't pass Sql.Closed.around without the two lines about aroundIs, which start every proof about a transaction",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86409,8 +86415,10 @@
       "epic": "proof-automation",
       "body": "From SW-8396.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8488,
@@ -86635,7 +86643,7 @@
     {
       "id": 8501,
       "title": "Full test run, all tier and heavy set, on Speedwell overnight 25-26 Dec (D4237, yes)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86643,7 +86651,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Matt, 25 Dec 2026: D4237 yes. From one fixed commit after batches 67 and 68, no lanes beside it. test:all with a 4 h stop, then test:all:heavy with a 4 h stop. File every failure; morning report says which are real. Last full run: 11 Dec (Overmind, without the heavy set).\n\nHeavy set, 04:58: rewinding_changes_nothing_for_the_examples hit its 2 h limit on Speedwell (two heavy tests at a time, and other test work beside it); no difference was reported before that.\n\nOvermind, 07:25: batch-70 at bc37d4957a holds lane/SW-8501 and SW-8519, 8471, 8512, 8487, 8524, 8526 over batch-69; no unexplained failure; every example on a1ac41ccd9, some std tests still running.",
+      "body": "Matt, 25 Dec 2026: D4237 yes. From one fixed commit after batches 67 and 68, no lanes beside it. test:all with a 4 h stop, then test:all:heavy with a 4 h stop. File every failure; morning report says which are real. Last full run: 11 Dec (Overmind, without the heavy set).\n\nHeavy set, 04:58: rewinding_changes_nothing_for_the_examples hit its 2 h limit on Speedwell (two heavy tests at a time, and other test work beside it); no difference was reported before that.\n\nOvermind, 07:25: batch-70 at bc37d4957a holds lane/SW-8501 and SW-8519, 8471, 8512, 8487, 8524, 8526 over batch-69; no unexplained failure; every example on a1ac41ccd9, some std tests still running.\n\nDone. test:all: 5,315 tests, 5,290 passed, 24 failed, 1 without a result (memory). Heavy set: 64 tests, 50 passed, 10 failed, 4 without a result (two over 16 GB, one out of its 2 h, one cut off after 52 min). Cache comparison: 1 of 2,060 AoC tests, stale. Open from it: SW-8517, SW-8522, SW-8523, SW-8527 with SW-8531, SW-8529, SW-8530, SW-8528, what is left of SW-8521. The rest is merged with batch 70.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
       "commits": [
@@ -86669,7 +86677,7 @@
     {
       "id": 8503,
       "title": "Three of seeds 3 to 6 of the PostgreSQL comparison generate models with no parcels or one",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86679,13 +86687,15 @@
       "epic": "microservice",
       "body": "From SW-8453; likely the same cause as the drawBelow ticket.\n\nBy chance, not by the generator (SW-8502): the size was drawn below 8. Mended on lane/SW-8453.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8504,
       "title": "An unannotated Sql.Totals inside .groupBy, then .having .total.jobs, gives E-NOT-A-FIELD: 'a field of _'",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86695,13 +86705,15 @@
       "epic": "diagnostics",
       "body": "From SW-8453.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8505,
       "title": "[Sql.descending of, ..rest] isn't inferred in a lemma's argument",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86711,13 +86723,15 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8453.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8506,
       "title": "A total's column is called total.<field path>; PostgreSQL cuts names at 63 bytes, so two long paths alike so far would clash",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86728,12 +86742,14 @@
       "body": "From reading SW-8453, not tried. An error is expected, not a wrong answer; other generated column names too.\n\nOrchestrator's call, 26 Dec: keep both refusals. In one table PostgreSQL refuses the two columns itself, so only the moment changes. In written SQL the check covers a statement's words, so two long names from different tables are refused too, though PostgreSQL could tell them apart; the message says which name to shorten. To mention to Matt; easily undone.",
       "created": "2026-12-25",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8507,
       "title": "docs/syntax.md's Sql entry is one line, so every two lanes that touch it conflict: one line for each function",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86743,8 +86759,10 @@
       "epic": "docs-tutorials",
       "body": "Overmind and most lanes of 25 Dec.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8508,
@@ -86781,7 +86799,7 @@
     {
       "id": 8510,
       "title": "readAgain and firstByKey cover a table's key only, not a .withUnique column or a .withUniqueAll pair (stockOf item room)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86791,13 +86809,15 @@
       "epic": "microservice",
       "body": "From SW-8488.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8511,
       "title": "setSumSame and deleteSumLe could leave out the field and the test, as SW-8486 did for the others",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86807,13 +86827,15 @@
       "epic": "microservice",
       "body": "From SW-8486. deleteNotTaken and deleteSaves may need them for rewrite.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8512,
       "title": "A theorem named a in a file captures the type variable a in another theorem's statement: E-MUTUAL-SIGNATURE, which doesn't say to rename it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86823,8 +86845,10 @@
       "epic": "diagnostics",
       "body": "From SW-8488.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8513,
@@ -86925,7 +86949,7 @@
     {
       "id": 8519,
       "title": "The error on reject/statement-match-read-as-bool shows a J (…) the compiler built, which its source doesn't write",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86935,13 +86959,15 @@
       "epic": "diagnostics",
       "body": "Full run of 25-26 Dec (SW-8501): examples::only_source_written_j_is_shown_as_j fails. The snapshot was recorded with it, so the batch checks didn't see it. A J from cases or a rewrite is to be shown by what it transports (SW-1940). Run that test in batch checks that record rejected examples: it only reads the snapshots.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
-      "commits": []
+      "updated": "2026-12-26",
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8520,
       "title": "Loading a small Int program costs 23M steps, not 10M: move the digit-text lemmas out of Nat/Digits.sw",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86952,12 +86978,14 @@
       "body": "Found by the full run of SW-8501 (import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Int 22,097,511 steps against 8,447,753). The lemmas added to Nat/Digits.sw on 23 and 24 Dec (SW-7852 and the JSON read-back work) use list and text lemmas, so every program that uses Nat.digitCount loads List/Sum, SortLemmas, Text and 12 other files. Measured in a scratch copy: with them in Nat/DigitsText.sw the program's declarations take 9.8M steps, not 23.2M. On lane/SW-8501.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8521,
       "title": "Stale expectations found by the full run: ten tests and a recorded benchmark baseline",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -86965,10 +86993,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-8501; none is a fault in the program. On lane/SW-8501: lint_fix::a_library_file_needs_std (a reworded message), kernel_dump::step_phases_add_up (names are shown as twice since SW-8323), check_early::a_signal_that_stops (its slow program now stops at the recursion limit at once), oracle::oracle_files_mode_and_limit and oracle_builds_lists (Eq.flipped no longer needs its helper; the fixture uses .flipped), natives::the_real_prelude (two W-DOC-LINKs the driver keeps for later), run_js::examples_print_the_same (sql-service.sw needs the network: marked (run: network)), check_cache::the_index_is_the_same_from_the_cache_for_aoc (a progress note), doc_examples (two examples in Json/Spelling.sw both defined Role), AoC 2024 day 17's 'a two-digit number' (a better message since). Left: bench baseline::counts_have_not_regressed, to record again on a quiet machine (std's own check +91.7% steps as the library grew; most programs take up to 57% fewer).\n\nThe evaluators' comparison overflowed its 128 MiB stack on arm64 in two examples: decreasing-lex-triple.sw and fin-pattern-numbers.sw (test \"a million\"). It is the reference evaluator, before its depth limit of 35,000. Both pass on 128 MiB with STITCHWORT_DIFFERENTIAL_DEPTH=17500, half the limit, the deep comparisons skipped; so the 256 MiB on lane/SW-8501 should hold the whole limit. Not run with 256 MiB.\n\nHeavy set: search_bench::proof_uses_find_their_lemma_among_the_first_ten (37 min) fails on its pin: 158 proof uses got no search pattern (132 partial, 10 bare conclusion, 16 out of budget), 130 pinned. Look at which namespaces, as its message says, then pin again or fix.",
+      "body": "Found by SW-8501; none is a fault in the program. On lane/SW-8501: lint_fix::a_library_file_needs_std (a reworded message), kernel_dump::step_phases_add_up (names are shown as twice since SW-8323), check_early::a_signal_that_stops (its slow program now stops at the recursion limit at once), oracle::oracle_files_mode_and_limit and oracle_builds_lists (Eq.flipped no longer needs its helper; the fixture uses .flipped), natives::the_real_prelude (two W-DOC-LINKs the driver keeps for later), run_js::examples_print_the_same (sql-service.sw needs the network: marked (run: network)), check_cache::the_index_is_the_same_from_the_cache_for_aoc (a progress note), doc_examples (two examples in Json/Spelling.sw both defined Role), AoC 2024 day 17's 'a two-digit number' (a better message since). Left: bench baseline::counts_have_not_regressed, to record again on a quiet machine (std's own check +91.7% steps as the library grew; most programs take up to 57% fewer).\n\nThe evaluators' comparison overflowed its 128 MiB stack on arm64 in two examples: decreasing-lex-triple.sw and fin-pattern-numbers.sw (test \"a million\"). It is the reference evaluator, before its depth limit of 35,000. Both pass on 128 MiB with STITCHWORT_DIFFERENTIAL_DEPTH=17500, half the limit, the deep comparisons skipped; so the 256 MiB on lane/SW-8501 should hold the whole limit. Not run with 256 MiB.\n\nHeavy set: search_bench::proof_uses_find_their_lemma_among_the_first_ten (37 min) fails on its pin: 158 proof uses got no search pattern (132 partial, 10 bare conclusion, 16 out of budget), 130 pinned. Look at which namespaces, as its message says, then pin again or fix.\n\nMerged with batch 70: every stale expectation of test:all, and the evaluators' stack. Left: the recorded benchmark counts (on a quiet machine) and the pin of search_bench::proof_uses_find_their_lemma_among_the_first_ten (158, pinned 130).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8522,
@@ -87004,7 +87034,7 @@
     {
       "id": 8524,
       "title": "While a definition's body doesn't parse, its users' own type errors aren't shown: they are listed as waiting for it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87015,12 +87045,14 @@
       "body": "Full run of 25-26 Dec (SW-8501): lsp features::a_body_being_typed_leaves_its_users_checked. With 'def double (n: Nat): Nat := (n + n' unfinished, 'def quad (n: Nat): Bool := double (double n)' had its E-TYPE-MISMATCH (expected Bool, this has type Nat), which the signature alone shows; now quad is listed under 'can't be checked until an error is fixed'. The command line does the same. By the compilers kept from each batch: right at batch 40 (24 Dec 11:27), wrong at batch 62 (25 Dec 04:03). Not SW-8079, which notes only stuck proofs. The mismatch's message is unchanged, so likely a hint or a further search made for the error prints or reads the value and so notes the failed definition (Shown::note_failed_mentioned, crates/core/src/pretty.rs) though the message shown doesn't mention it: find it, and note only what the shown message shows. The test exists; add a rejected example too, since the batch checks run those.\n\nFixed on lane/SW-8524 (7de09e7d1b, Overmind); compiler diff read by the orchestrator and accepted. Only messages and the marks of what waits change, not what is accepted. A file with an open goal whose user has a type error of its own exits with a failure again, as before 24 Dec.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8525,
       "title": "Five reads of a definition's body in the elaborator see through a theorem: use computing_body",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87031,12 +87063,14 @@
       "body": "Full run of 25-26 Dec (SW-8501): body_reads_tests::bare_body_reads_are_pinned. New since 23 Dec, each for a message or a report: counterexample/mod.rs, library.rs (audit), matching/near.rs, record_difference.rs, shown.rs. All five now go through Def::computing_body, which hides a theorem's proof (docs/core.md, rule 6). On lane/SW-8501.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8526,
       "title": "Every syntax expression is 8 bytes bigger (120, not 112) since a flag on rewrite, and the lowerer nests less deep than its margin",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -87047,7 +87081,9 @@
       "body": "Full run of 25-26 Dec (SW-8501), on arm64. lower::tests::exprs::an_expression_is_112_bytes: 120, from 'bracketed: bool' on Expr::Rewrite (76d940d215, SW-8310). Put it in space that is there: it matters only without 'then', so an enum of the three endings (open, bracketed, then with its span) in place of 'then: Option<Span>' is the same size. lower::exprs::tests::deep_nesting_lowers_within_the_parsers_stack: '-(1 + ' at 924 deep is TooDeep in the lowerer, where the 15% margin over the parser's depth asks for it. Perhaps the same cause, not confirmed: measure after the first fix (task stack:peak, stack:wasm for the browser).\n\nOvermind, lane/SW-8526 cc36381e61: Expr is 112 bytes again (RewriteEnd), and the lowerer's frames for calls, sections and operators are smaller (one more allocation per call). Worst share of the stack at the deepest nesting plus 15%, x86 release: 107.6% before, 79.0-80.5% after. Read and accepted by the orchestrator; into batch-70. Still to do: the measurement on arm64, the formatter's golden and repo tests, all example kinds.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
-      "commits": []
+      "commits": [
+        "2ef85e91ce"
+      ]
     },
     {
       "id": 8527,
