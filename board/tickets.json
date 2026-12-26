@@ -1,5 +1,5 @@
 {
-  "next": 8726,
+  "next": 8727,
   "tickets": [
     {
       "id": 47,
@@ -90536,7 +90536,7 @@
     {
       "id": 8711,
       "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90544,7 +90544,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8707's lane. Matching on next separately checks.",
+      "body": "From SW-8707's lane. Matching on next separately checks.\n\nDone (360b1fb79f), read by the orchestrator, in batch 83: where nothing else proves the goal, auto gives arithmetic the fact that the member is smaller than its own list, within limits of its own. Model result: Opus, worked, 26 min with SW-8712 (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90552,7 +90552,7 @@
     {
       "id": 8712,
       "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90560,7 +90560,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8707's lane. Array needs a size lemma, as List has.",
+      "body": "From SW-8707's lane. Array needs a size lemma, as List has.\n\nDone (beccb43a48), in batch 83: Array and Option (List T) check with a measure and attach, List (Text, T) and a type with a field called size with a second function; the message gives each. Nothing generated for a type changes.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90632,7 +90632,7 @@
     {
       "id": 8717,
       "title": "A union with json.other (these words or another) can't be a column or a query parameter, and neither error says what to do",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90769,6 +90769,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8726,
+      "title": "node.kids.attach without a pattern is refused under decreasing Node.size node; and E-DECREASING shows Succ (1 + (helper 2 of Node.size) kids) as what the user's decreasing says",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8712's lane. Unfolding the size of a record variable may be enough for the first. Also: fields.attach on a list of pairs would need a size lemma generated for a list whose elements hold T in a pair.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
