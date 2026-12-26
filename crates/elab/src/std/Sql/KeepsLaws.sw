@@ -1,3 +1,6 @@
+import Effect.AlwaysTreeOf (AlwaysCall)
+import Sql.Answer (Known)
+import Sql.Mark (Begin, Unmeant)
 import Sql.Pieces (Last, Then, Stuck)
 import Sql.Turn (Arrives, GoesOn, Stops)
 import Sql.Way (Kept, Reversed)
@@ -208,6 +211,72 @@ theorem Sql.Pieces.Keeps.keeps ∀ [rule: db → Prop] [holds: db → a → Prop
     [prog: () → {Sql db} a] (kept: Sql.keepsAnswering rule holds start way prog):
     Sql.keeps rule start way prog :=
   kept.weaken (left answer both => both.left)
+
+--| For the proof of [`Sql.keepsMap`]: where a step has room in a piece, or
+--| begins the next, so has another in its place.
+theorem Sql.Pieces.World.nextInstead ∀ (inside: Sql.Pieces.World db) (one: Sql.Pieces.World db → Sql.Pieces db a)
+    (other: Sql.Pieces.World db → Sql.Pieces db b) (rule: db → Prop)
+    (instead: ∀ (inside: Sql.Pieces.World db) => (one inside).Keeps rule (left _ => rule left)
+      → (other inside).Keeps rule (left _ => rule left)) (kept: (inside.next one).Keeps rule (left _ => rule left)):
+    (inside.next other).Keeps rule (left _ => rule left) :=
+  match inside with
+    | { world = { now, kept = [], way }, used = True } =>
+      (kept.left, (later isRuled => instead _ (kept.right later isRuled)))
+    | { world = { now, kept = [], way }, used = False } => instead _ kept
+    | { world = { now, kept = [first, ..rest], way }, used = True } => instead _ kept
+    | { world = { now, kept = [first, ..rest], way }, used = False } => instead _ kept
+
+--| For the proof of [`Sql.keepsMap`]: the same from the middle of a piece. Proof
+--| idea: induction on the program, whose operations, and so whose pieces, are
+--| the same until it answers.
+theorem Sql.keepsMapFrom ∀ (rule: db → Prop) (prog: () → {Sql db} a) (f: a → b)
+    (tree: Effect.AlwaysTree (x => Unit) (prog ()))
+    (inside: Sql.Pieces.World db) (kept: (Sql.piecesFrom prog inside).Keeps rule (left _ => rule left)):
+    (Sql.piecesFrom (() => f (prog ())) inside).Keeps rule (left _ => rule left) :=
+  match reify prog with
+    | return x => kept
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later =>
+          inside.nextInstead _ _ rule
+            (on kept => Sql.keepsMapFrom rule (() => k (Known on.world.now on.world.way)) f (later _) _ kept)
+            kept
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later =>
+          inside.nextInstead _ _ rule
+            (on kept =>
+              match write.apply on.world.now with
+                | Ok after => Sql.keepsMapFrom rule (() => k (Ok (Ok ()))) f (later _) _ kept
+                | Err clash => Sql.keepsMapFrom rule (() => k (Ok (Err clash))) f (later _) _ kept)
+            kept
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later =>
+          inside.nextInstead _ _ rule
+            (on kept =>
+              match add.onModel on.world.way on.world.now with
+                | Ok (key, after) => Sql.keepsMapFrom rule (() => k (Ok (Ok key))) f (later _) _ kept
+                | Err clash => Sql.keepsMapFrom rule (() => k (Ok (Err clash))) f (later _) _ kept)
+            kept
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => kept
+            | Begin _ =>
+              inside.nextInstead _ _ rule (on kept => Sql.keepsMapFrom rule (() => k (Ok ())) f (later _) _ kept) kept
+            | _ => Sql.keepsMapFrom rule (() => k (Ok ())) f (later _) _ kept
+
+--| A program keeps a rule whatever is made of its answer, which
+--| [`Sql.keeps`] doesn't look at. [`Sql.everyMixtureKeeps`] is about programs
+--| that all answer alike; for a service and the worker beside it, whose answers
+--| differ, let `serve` throw each answer away, and take the proof of each with
+--| `Sql.keepsMap (_ => ())`. The guide's chapter 16 does.
+theorem Sql.keepsMap ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [prog: () → {Sql db} a]
+    (f: a → b) (kept: Sql.keeps rule start way prog):
+    Sql.keeps rule start way (() => f (prog ())) :=
+  Sql.keepsMapFrom rule prog f (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ()))) _ kept
 
 --| No rule is kept, as far as [`Sql.keeps`] can say, by a program that
 --| fetches an SQL text with no meaning: not even the rule that asks
