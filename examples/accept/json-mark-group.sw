@@ -24,11 +24,9 @@ test "a file" :=
 
 test "where a refusal is" :=
   (Json.decodeText "{\"name\":\"a\",\"files\":[{\"name\":\"b\",\"archive\":{\"name\":7,\"files\":[]}}]}": Result Folder
-      Json.Error)
-    == Err
-      (Json.Error.Mismatch
-        [Json.Step.AtKey "files", Json.Step.AtIndex 0, Json.Step.AtKey "archive", Json.Step.AtKey "name"]
-        "expected text, found 7")
+      Json.Error).mapError
+    (.message)
+    == Err "files[0].archive.name: expected text, found 7"
 
 -- a tree whose branches are a type of their own, over any marked type
 
@@ -74,8 +72,9 @@ test "a statement back" :=
 test "lines back" := Json.decodeText (Json.encodeText program.lines) == Ok program.lines
 test "the default" := Json.decodeText "{}" == Ok ({ note = None, lines = Lines [] }: Block)
 test "a proof is checked again" :=
-  (Json.decodeText "{\"lines\":[{\"do\":\"repeat\",\"times\":0,\"block\":{}}]}": Result Block Json.Error)
-    == Err (Json.Error.Mismatch [Json.Step.AtKey "lines", Json.Step.AtIndex 0] "`Statement` needs 0 < times.value")
+  (Json.decodeText "{\"lines\":[{\"do\":\"repeat\",\"times\":0,\"block\":{}}]}": Result Block Json.Error).mapError
+    (.message)
+    == Err "lines[0]: `Statement` needs 0 < times.value"
 test "the outline" :=
   Json.outline Block
     == "Block = {note?: Text, lines?: [Statement = Say {text: Text} | repeat {times: SafeNat, block: Block} | Choose {options: [[Statement]?]}]}"

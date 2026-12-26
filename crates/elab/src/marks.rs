@@ -2267,7 +2267,7 @@ impl<'a> Gen<'a> {
                             cond: Box::new(field.ty.clone()),
                             then: Box::new(body),
                             otherwise: Box::new(
-                                self.call("Std.Described.refuse", vec![self.str(&why)]),
+                                self.call("Std.Described.refuseRule", vec![self.str(&why)]),
                             ),
                             span: field.ty.span(),
                         };
