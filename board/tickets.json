@@ -1,5 +1,5 @@
 {
-  "next": 8629,
+  "next": 8630,
   "tickets": [
     {
       "id": 47,
@@ -88142,7 +88142,7 @@
     {
       "id": 8584,
       "title": "A lambda whose expected type isn't known yet is checked again later (lambda_late), and nested testing … (_ => …) steps repeat it at every level: paidKeeps takes 1,579M steps and 123 s with 84 retries",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88150,7 +88150,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8550. voidedKeeps 236M steps, 19 retries; both in docs/reviews/eighth-database-trial/app. In paidKeeps 1,066M steps go on unifying and 495M on reading goals back.\n\nImproved on lane/SW-8551 (f0a49eefe2), not cured: a wrong rule about three tests and a write is refused in 29 s, was 65; with one test it is a little slower (3.0 s, was 2.0). Orchestrator's call: the last try the old way stays, so that nothing accepted is refused. The rest: the ticket after this one.",
+      "body": "From SW-8550. voidedKeeps 236M steps, 19 retries; both in docs/reviews/eighth-database-trial/app. In paidKeeps 1,066M steps go on unifying and 495M on reading goals back.\n\nImproved on lane/SW-8551 (f0a49eefe2), not cured: a wrong rule about three tests and a write is refused in 29 s, was 65; with one test it is a little slower (3.0 s, was 2.0). Orchestrator's call: the last try the old way stays, so that nothing accepted is refused. The rest: the ticket after this one.\n\nOpus review (scratchpad review-8584/review.md): f0a49eefe2 refuses a true theorem that batch 73 accepts, reproduced by the orchestrator (p/g1.sw): a failure remembered inside a comparison of arguments answers for the same pair outside, where a further rule applies. In batch-74 only, not main. Batch 74 doesn't go into main before the mend (lane/SW-8584, started 26 Dec 14:55). 3529571d62 is fine.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88864,6 +88864,22 @@
       ],
       "epic": "microservice",
       "body": "D4229, Matt, 26 Dec 2026: 'yes, I'd like to support one unified definition of an API call from both client and server in Stitchwort, but the design should also support just the client or server definitions in the cases that there isn't a Stitchwort server/client on the other end (as is often the case)'. Design: docs/proposals/http-client.md §4, with the refusal's type in it (docs/proposals/typed-http-client.md §3). After SW-8608. About 40 min, and 45 for the law that a call against a fake of the same endpoint gets back what the fake answered.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8629,
+      "title": "https by rustls: measure the size and the build first",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4228, Matt, 26 Dec 2026: 'D4228 yes' (yes, starting with the measurement). docs/proposals/http-client.md §7.2. 45 min for figures: program size, build time, licences and engine (C or not), macOS and Linux, a container. It stops there if they are bad; Matt sees them before anything is built in. Then 1 to 2 h to build, with a review.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
