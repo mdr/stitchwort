@@ -24,7 +24,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::bound_names::{self, Known, Stands};
 use crate::check::{
-    Arg, Ctx, Result, apply_args, implicit_arg_for_call, infer, insert, note_origin,
+    Arg, Ctx, Result, apply_args, implicit_arg_for_call, infer, insert, next_argument, note_origin,
 };
 use crate::named::Slot;
 use crate::reads::Ask;
@@ -2022,8 +2022,9 @@ enum Fallback {
     Found(DefId, DefId, String),
     /// Several fit: their names as shown, sorted.
     Ambiguous(Vec<String>),
-    /// Some fit, but the receiver's type still has this unknown in it: the
-    /// call waits rather than choose an alias that would settle it.
+    /// Some fit, but one of them only by settling this unknown in the
+    /// receiver's type: the call waits rather than choose an alias that
+    /// would settle it.
     Unsettled(usize),
     Nothing,
 }
@@ -2075,8 +2076,8 @@ struct AliasFit {
 
 /// The aliases' functions that fit a receiver of `receiver_ty`, whose view
 /// has tried `tried`: those called `name`, or every one if it is `None`
-/// (completion). The second is the unknown still in the receiver's type,
-/// if one is.
+/// (completion). The second is an unknown still in the receiver's type, if
+/// one of them fits only by settling some.
 fn alias_fits(
     cx: &Ctx,
     name: Option<&str>,
@@ -2152,13 +2153,16 @@ fn alias_fits(
         Ty::Term(term, env) => eval(&g, env, term)?,
     };
     let mut fits: Vec<AliasFit> = Vec::new();
+    let mut unsettled = None;
     for (alias, f, depth, owner, member, seen) in candidates {
         let own =
-            crate::reads::unrecorded_unless(seen, &cx.e.kernel.env, || -> Result<Option<bool>> {
-                if !takes_receiver(cx, f, depth, &receiver)? {
-                    return Ok(None);
-                }
-                Ok(match cx.e.resolve_short(scope::short(&owner), false) {
+            crate::reads::unrecorded_unless(seen, &cx.e.kernel.env, || -> Result<Option<_>> {
+                let settles = match takes_receiver(cx, f, depth, &receiver)? {
+                    Takes::No => return Ok(None),
+                    Takes::AsItIs => None,
+                    Takes::Settling(unknown) => Some(unknown),
+                };
+                let own = match cx.e.resolve_short(scope::short(&owner), false) {
                     scope::Resolved::Found {
                         global: Global::Def(id),
                         level,
@@ -2169,11 +2173,13 @@ fn alias_fits(
                         _ => None,
                     },
                     _ => None,
-                })
+                };
+                Ok(own.map(|own| (own, settles)))
             })?;
-        let Some(own) = own else {
+        let Some((own, settling)) = own else {
             continue;
         };
+        unsettled = unsettled.or(settling);
         let key = format!("{owner}.{member}");
         let shown = cx.e.shortest_written(&key);
         fits.push(AliasFit {
@@ -2185,10 +2191,6 @@ fn alias_fits(
             key,
         });
     }
-    let unsettled = match fits.is_empty() {
-        true => None,
-        false => unsolved_in(cx, &receiver),
-    };
     Ok((fits, unsettled))
 }
 
@@ -2237,42 +2239,78 @@ fn is_alias(g: &Ev, id: DefId) -> bool {
     })
 }
 
+/// Whether the file can name `alias`, whose key is `owner`, by its short name
+/// alone, as [`alias_fits`] asks: its own namespace's, or an imported one.
+fn sees_short(cx: &Ctx, owner: &str, alias: DefId) -> bool {
+    matches!(
+        cx.e.resolve_short(scope::short(owner), false),
+        scope::Resolved::Found { global: Global::Def(id), .. } if id == alias
+    )
+}
+
+/// Whether a function takes a receiver first ([`takes_receiver`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Takes {
+    No,
+    /// Whatever the unknowns in the receiver's type turn out to be: `Routes
+    /// e`, which is `List (Route e)`, takes a `List (Route ?r)`.
+    AsItIs,
+    /// Only by settling this one, and perhaps others: `Barcode`, which is
+    /// `List Stripe`, takes a `List ?a`.
+    Settling(usize),
+}
+
 /// Whether `receiver` unifies with the type of `f`'s parameter at `depth`
 /// (its first explicit one), with unknowns for the parameters before it.
 /// What the comparison solved is taken back.
-fn takes_receiver(cx: &Ctx, f: DefId, depth: usize, receiver: &Value) -> Result<bool> {
+fn takes_receiver(cx: &Ctx, f: DefId, depth: usize, receiver: &Value) -> Result<Takes> {
     let g = cx.g();
     let all = params(&g, f);
     let mark = cx.e.attempt.mark();
-    let result = (|| -> Result<bool> {
+    let unknowns = unsolved_all(cx, receiver);
+    let result = (|| -> Result<Takes> {
         let mut env = Vec::with_capacity(depth);
         for _ in 0..depth {
             env.push(cx.eval(&cx.fresh_meta())?);
         }
         let param = eval(&g, &env, &all[depth].ty)?;
-        Ok(crate::unify::unify(
-            &cx.u_typed(),
-            cx.level(),
-            &param,
-            receiver,
-        )?)
+        if !crate::unify::unify(&cx.u_typed(), cx.level(), &param, receiver)? {
+            return Ok(Takes::No);
+        }
+        // An unknown may have been given the function's own instead of the
+        // other way round, which settles nothing as long as no two were
+        // given the same.
+        let mut left = Vec::new();
+        for m in unknowns {
+            let mut value = Value::Neutral(Head::Meta(m), Default::default());
+            value = force(&g, value)?;
+            match value {
+                Value::Neutral(Head::Meta(now), _) if !left.contains(&now) => left.push(now),
+                _ => return Ok(Takes::Settling(m)),
+            }
+        }
+        Ok(Takes::AsItIs)
     })();
     cx.e.restore_attempt(mark);
     match result {
-        Ok(fits) => Ok(fits),
+        Ok(takes) => Ok(takes),
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => Ok(false),
+        Err(_) => Ok(Takes::No),
     }
 }
 
 /// An unknown not yet solved in `value`, if there is one.
 fn unsolved_in(cx: &Ctx, value: &Value) -> Option<usize> {
-    let g = cx.g();
-    let term = crate::check::quote_folded(&g, cx.level(), value).ok()?;
-    term.subterms().find_map(|(t, _)| match t {
-        Term::Meta(m) if g.meta_solution(*m).is_none() => Some(*m),
-        _ => None,
-    })
+    unsolved_all(cx, value).first().copied()
+}
+
+/// The unknowns not yet solved in `value`, each once. Not by reading it back:
+/// a receiver's type may hold stand-ins for a call's implicit arguments
+/// ([`receiver_type`]), which are no variables of the context.
+fn unsolved_all(cx: &Ctx, value: &Value) -> Vec<usize> {
+    (crate::check::unknowns_in(cx, value).into_iter().flatten())
+        .filter_map(|(m, solution)| solution.is_none().then_some(m))
+        .collect()
 }
 
 /// `E-AMBIGUOUS`: the functions of several visible aliases fit a value
@@ -2485,6 +2523,7 @@ fn unknown_member_worded(
         full,
         param_heads,
         more,
+        import,
     }) = elsewhere
     {
         let rest = if more { " …" } else { "" };
@@ -2508,6 +2547,15 @@ fn unknown_member_worded(
                 format!("`{full}` takes a `{owner}` first: write {call}")
             }
         });
+        if let Some((ns, name)) = import {
+            d = d
+                .with_note(format!(
+                    "with `{name}` imported, `import {ns} ({name})`, `.{}` is found on this \
+                     value as it is",
+                    field.text
+                ))
+                .with_import(ns, name);
+        }
     }
     if let Some(place) = in_scope_taking(cx, field, tried) {
         let owner = scope::display(&ns);
@@ -2574,6 +2622,10 @@ struct Elsewhere {
     param_heads: Vec<TyHead>,
     /// Whether explicit parameters follow the receiver's.
     more: bool,
+    /// Where the parameter is an alias that the file doesn't see by its short
+    /// name, and the call would be found if it did: the namespace to import
+    /// it from, and the alias.
+    import: Option<(String, String)>,
 }
 
 /// A definition `U.field` in another namespace whose first explicit
@@ -2627,12 +2679,20 @@ fn elsewhere_taking(
                 if !hs.iter().any(|h| tried.contains(h)) {
                     return None;
                 }
+                let mut import = None;
                 if let Some(&TyHead::Def(alias)) = hs.first()
-                    && settled
                     && is_alias(&g, alias)
-                    && !takes_receiver(cx, f, depth, &receiver).ok()?
                 {
-                    return None;
+                    let takes = takes_receiver(cx, f, depth, &receiver).ok()?;
+                    if settled && takes == Takes::No {
+                        return None;
+                    }
+                    if takes == Takes::AsItIs
+                        && !sees_short(cx, owner, alias)
+                        && let Some((ns, name)) = owner.rsplit_once('.')
+                    {
+                        import = Some((ns.to_string(), name.to_string()));
+                    }
                 }
                 let more = all[depth + 1..].iter().any(|p| p.icit == Icit::Explicit);
                 Some((
@@ -2641,6 +2701,7 @@ fn elsewhere_taking(
                         full: cx.e.shortest_written(key),
                         param_heads: hs,
                         more,
+                        import,
                     },
                 ))
             })
@@ -3067,7 +3128,7 @@ fn call(
             unreachable!("the receiver's parameter is in the signature");
         };
         if icit.is_implicit() {
-            let meta = implicit_arg_for_call(cx, icit, &dom, Some(f));
+            let meta = implicit_arg_for_call(cx, icit, &dom, next_argument(&term));
             // So a mismatch that names this unknown can say whose it is.
             note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
             let value = cx.eval(&meta)?;

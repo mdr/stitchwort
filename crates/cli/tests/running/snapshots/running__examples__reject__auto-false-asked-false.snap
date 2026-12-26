@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-FALSE] Error: `(open 5 && locked 5) = False` is false, so `Probe.quiet` can't be called
-    ╭─[ reject/auto-false-asked-false.sw:13:17 ]
+    ╭─[ reject/auto-false-asked-false.sw:13:23 ]
     │
  13 │ def use: Nat := quiet 5
-    │                 ───┬───  
-    │                    ╰───── this needs a proof that can't exist
+    │                       ┬  
+    │                       ╰── the condition that is false is about this
 ────╯

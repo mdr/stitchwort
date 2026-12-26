@@ -15,14 +15,16 @@
 use num_bigint::BigUint;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force};
-use stitchwort_core::{DataId, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, BinOp, Decl, Expr, Name, NodeId};
 
 use crate::Elaborator;
+use crate::Global;
 use crate::Result;
 use crate::check::Ctx;
 use crate::derive_ord::Src;
+use crate::search::Item;
 
 /// The name of the definition that records `with literals`.
 pub(crate) const LITERALS: &str = "%literals";
@@ -206,6 +208,78 @@ fn written(cx: &Ctx, d: DataId) -> String {
     cx.e.ctor_qualified(d, 0).unwrap_or(short)
 }
 
+/// Which way a function goes between a `new` type and its field's type.
+#[derive(Clone, Copy)]
+enum Way {
+    /// From the field's type to the `new` type, as its constructor does.
+    In,
+    /// From the `new` type to its field's type, as `.value` does.
+    Out,
+}
+
+/// The functions of `new` type `d` (at `args`) that take one written
+/// argument and go `way`, each with its last name: what to use where `d` hides
+/// its constructor and `.value`. `Secret.reveal`, `Out`; `Secret.of`, `In`.
+/// One that performs an ability, or gives an `Option`, isn't among them.
+fn functions(cx: &Ctx, d: DataId, args: &[Value], way: Way) -> Result<Vec<(String, DefId)>> {
+    let new_type = cx.show(&Value::Data(d, args.to_vec().into()));
+    let field = cx.show(&base(cx, d, args)?);
+    let (from, to) = match way {
+        Way::In => (field, new_type),
+        Way::Out => (new_type, field),
+    };
+    let prefix = format!("{}.", cx.e.data_key(d));
+    let mut members: Vec<String> = (cx.e.scope.keys())
+        .filter_map(|key| key.strip_prefix(&prefix))
+        .filter(|member| !member.contains('.') && !member.starts_with('%'))
+        .map(str::to_string)
+        .collect();
+    members.sort_unstable();
+    let g = cx.g();
+    let mut found = Vec::new();
+    for member in members {
+        let key = format!("{prefix}{member}");
+        let Some((Global::Def(id), _)) = cx.e.scope.get(&key) else {
+            continue;
+        };
+        let def = g.def(id);
+        if cx.e.scope.is_member(&key) || def.theorem() || def.instance() {
+            continue;
+        }
+        let mut ty = force(&g, eval(&g, &[], def.ty())?)?;
+        // Its type parameters are the type's own, in order.
+        for arg in args {
+            let Value::Pi(_, icit, _, cod, _) = &ty else {
+                break;
+            };
+            if !icit.is_implicit() {
+                break;
+            }
+            ty = force(&g, cod.apply(&g, arg.clone())?)?;
+        }
+        if let Value::Pi(_, Icit::Explicit, dom, cod, _) = &ty
+            && cx.show(dom) == from
+            && cx.show(&cod.apply(&g, cx.fresh_var(dom))?) == to
+        {
+            found.push((member, id));
+        }
+    }
+    Ok(found)
+}
+
+/// How to make a `T` of `arg`, as it is written here: `T arg`, or where `T`
+/// hides its constructor the functions of its that do, `T.of arg`. `None`
+/// if it has none.
+fn wrapped(cx: &Ctx, d: DataId, args: &[Value], arg: &str) -> Result<Option<String>> {
+    if cx.e.abstract_outside(d).is_none() {
+        return Ok(Some(format!("`{} {arg}`", written(cx, d))));
+    }
+    let made: Vec<String> = (functions(cx, d, args, Way::In)?.iter())
+        .map(|(_, f)| format!("`{} {arg}`", cx.e.write_item(Item::Def(*f))))
+        .collect();
+    Ok((!made.is_empty()).then(|| crate::scope::or_list(&made)))
+}
+
 /// A literal where `new` type `T` is expected: with `with literals`, `T`
 /// applied to `literal` checked at the field's type; without, the error
 /// that names the constructor, `shown` being how the literal is written.
@@ -227,11 +301,12 @@ pub(crate) fn literal(
         let value = check_field(cx, &field)?;
         return Ok(Some(Term::ctor(d, 0, vec![value])));
     }
-    let ctor = written(cx, d);
     let ty = cx.show(expected);
-    Err(cx.mismatch(expected, &field).with_note(format!(
-        "a literal isn't a `{ty}` on its own: write `{ctor} {shown}`"
-    )))
+    let error = cx.mismatch(expected, &field);
+    Err(match wrapped(cx, d, &args, shown)? {
+        Some(made) => error.with_note(format!("a literal isn't a `{ty}` on its own: write {made}")),
+        None => error,
+    })
 }
 
 /// [`literal`] for the numeral `k`, or `-k`.
@@ -254,7 +329,8 @@ pub(crate) fn numeral(
 /// A note for a type mismatch at `expr`: where a `T` is expected and a
 /// value of its field's type is given, `wrap it: \`GuardId n\``; where the
 /// field's type is expected and a variable holding a `T` is given,
-/// `\`n.value\``. `None` when neither.
+/// `\`n.value\``. Where `T` hides these, its functions that do the same
+/// (`Secret.of text`, `secret.reveal`). `None` when neither.
 pub(crate) fn mismatch_note(
     cx: &mut Ctx,
     expr: &Expr,
@@ -283,13 +359,10 @@ pub(crate) fn mismatch_note(
         if cx.show(&field) != found_shown {
             return None;
         }
-        let ctor = written(cx, d);
-        let arg = match &text {
-            Some(text) => text.clone(),
-            None => "(…)".into(),
-        };
+        let arg = text.as_deref().unwrap_or("(…)");
+        let made = wrapped(cx, d, &args, arg).ok()??;
         return Some(format!(
-            "a `{found_shown}` isn't a `{}`: wrap it, `{ctor} {arg}`",
+            "a `{found_shown}` isn't a `{}`: wrap it, {made}",
             cx.show(expected)
         ));
     }
@@ -305,10 +378,22 @@ pub(crate) fn mismatch_note(
     let (d, args) = new_type_of(cx, &ty).ok()??;
     let field = base(cx, d, &args).ok()?;
     let expected_shown = cx.show(expected);
-    (cx.show(&field) == expected_shown).then(|| {
+    if cx.show(&field) != expected_shown {
+        return None;
+    }
+    let readers = if cx.e.abstract_outside(d).is_none() {
+        vec!["value".to_string()]
+    } else {
+        let found = functions(cx, d, &args, Way::Out).ok()?;
+        found.into_iter().map(|(member, _)| member).collect()
+    };
+    let read: Vec<String> = (readers.iter())
+        .map(|f| format!("`{}.{f}`", name.text))
+        .collect();
+    (!read.is_empty()).then(|| {
         format!(
-            "a `{found_shown}` isn't a `{expected_shown}`: take its value, `{}.value`",
-            name.text
+            "a `{found_shown}` isn't a `{expected_shown}`: take its value, {}",
+            crate::scope::or_list(&read)
         )
     })
 }

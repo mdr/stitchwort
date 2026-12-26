@@ -1,7 +1,7 @@
 //! Sockets as host operations: the bodies of `net.listen`, `net.accept`,
-//! `net.connect`, `net.receive`, `net.send`, `net.finish`, `net.close` and
-//! `net.stopListening` (docs/proposals/net.md §2, §3), which the library's `Net.real`
-//! calls.
+//! `net.connect`, `net.receive`, `net.send`, `net.sendWatching`,
+//! `net.finish`, `net.close` and `net.stopListening`
+//! (docs/proposals/net.md §2, §3), which the library's `Net.real` calls.
 //!
 //! **Handles.** A program holds a listener or a connection as a number: a
 //! slot of [`Net`]'s table in the low [`SLOT_BITS`] bits; above them, in 64
@@ -18,7 +18,8 @@
 //! waits on the listener and the stop pipe together, so that asking the
 //! program to stop wakes it. `send` waits on its socket and that pipe: a
 //! stop doesn't end it, but it then has no longer than the stop allows
-//! ([`super::stop::due`]). An interrupted wait starts again with the time
+//! ([`super::stop::due`]). `sendWatching` waits for something to receive
+//! as well. An interrupted wait starts again with the time
 //! left.
 //!
 //! **Connecting.** `connect` has one time limit for all of it. The system's
@@ -60,8 +61,8 @@ pub const MAX_OPEN: usize = 1 << SLOT_BITS;
 /// The most bytes one `net.receive` answers with.
 pub const MAX_RECEIVE: usize = 64 * 1024;
 
-/// The longest `net.receive` or `net.send` waits, in milliseconds: a day.
-/// A longer limit is this one.
+/// The longest `net.receive`, `net.send` or `net.sendWatching` waits, in
+/// milliseconds: a day. A longer limit is this one.
 pub const MAX_WAIT_MILLIS: u64 = 24 * 60 * 60 * 1000;
 
 /// The most lookups of a name that may be under way at once, those a
@@ -606,25 +607,52 @@ impl Net {
     /// under way or is begun afterwards: `TooSlow` then too. Being asked
     /// ends nothing by itself.
     pub fn send(&mut self, argument: Wire) -> Wire {
+        match self.send_pieces("net.send", argument, false) {
+            Ok(_) => Wire::Number(0.into()),
+            Err(failed) => failed,
+        }
+    }
+
+    /// `net.sendWatching`: [`Net::send`], but where it would wait for the
+    /// other side to take more it also stops as soon as there is something
+    /// to receive, a hang-up included. Answers how many bytes the system
+    /// took, `Number taken`: all of them, or fewer if it stopped. It looks
+    /// for something to receive only when it has to wait, so what goes at
+    /// once goes whole.
+    pub fn send_watching(&mut self, argument: Wire) -> Wire {
+        match self.send_pieces("net.sendWatching", argument, true) {
+            Ok(taken) => Wire::Number(taken.into()),
+            Err(failed) => failed,
+        }
+    }
+
+    /// Sends the pieces of `operation`'s `argument`: how many bytes went,
+    /// which is fewer than all only if `watching` and something came.
+    fn send_pieces(
+        &mut self,
+        operation: &str,
+        argument: Wire,
+        watching: bool,
+    ) -> Result<usize, Wire> {
         let Wire::Items(items) = argument else {
-            return wrong_shape("net.send");
+            return Err(wrong_shape(operation));
         };
         let [handle, Wire::Items(pieces), Wire::Number(millis)] = items.as_slice() else {
-            return wrong_shape("net.send");
+            return Err(wrong_shape(operation));
         };
         // Before anything is sent: a malformed call sends nothing.
         if !pieces.iter().all(|piece| matches!(piece, Wire::Bytes(_))) {
-            return wrong_shape("net.send");
+            return Err(wrong_shape(operation));
         }
         let Some(mut until) = deadline(millis) else {
-            return wrong_shape("net.send");
+            return Err(wrong_shape(operation));
         };
         // Watched until it is written to, which is for good: only a program
         // that heeds has anyone to write to it. A negative descriptor is
         // one `poll` skips.
         let mut stop = self.stop_fd().filter(|_| self.heeds).unwrap_or(-1);
         let Some(Open::Socket(stream)) = self.find(handle) else {
-            return stale();
+            return Err(stale());
         };
         let mut stream: &TcpStream = stream;
         // The pieces go to the system together, so that a short answer is
@@ -637,27 +665,39 @@ impl Net {
             })
             .collect();
         let mut rest = pieces.as_mut_slice();
+        let mut taken = 0;
+        let events = if watching {
+            libc::POLLOUT | libc::POLLIN
+        } else {
+            libc::POLLOUT
+        };
         // As in `receive`: woken and then refused, the limit is looked at.
         let mut woken = false;
         while !rest.is_empty() {
             // A caller who has left is an error here, not a signal:
             // `SIGPIPE` is ignored by every program that runs this.
             match stream.write_vectored(rest) {
-                Ok(0) => return failure("PeerGone", "the connection takes no more bytes"),
+                Ok(0) => return Err(failure("PeerGone", "the connection takes no more bytes")),
                 // Some of it went: on with what is left, which never
                 // starts with an empty piece.
-                Ok(count) => IoSlice::advance_slices(&mut rest, count),
+                Ok(count) => {
+                    taken += count;
+                    IoSlice::advance_slices(&mut rest, count);
+                }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     if woken && Instant::now() >= until {
-                        return failure("TooSlow", "the caller didn't take the bytes in time");
+                        return Err(failure(
+                            "TooSlow",
+                            "the caller didn't take the bytes in time",
+                        ));
                     }
-                    let mut fds = [
-                        watch(stream.as_raw_fd(), libc::POLLOUT),
-                        watch(stop, libc::POLLIN),
-                    ];
+                    let mut fds = [watch(stream.as_raw_fd(), events), watch(stop, libc::POLLIN)];
                     match wait(&mut fds, Some(until)) {
                         Ok(true) => {
+                            if watching && fds[0].revents & libc::POLLIN != 0 {
+                                return Ok(taken);
+                            }
                             if fds[1].revents != 0 {
                                 stop = -1;
                                 until = super::stop::due().map_or(until, |due| due.min(until));
@@ -667,9 +707,12 @@ impl Net {
                             woken = true;
                         }
                         Ok(false) => {
-                            return failure("TooSlow", "the caller didn't take the bytes in time");
+                            return Err(failure(
+                                "TooSlow",
+                                "the caller didn't take the bytes in time",
+                            ));
                         }
-                        Err(error) => return system_failure(&error),
+                        Err(error) => return Err(system_failure(&error)),
                     }
                 }
                 // What macOS sometimes says of a write to a connection that
@@ -677,12 +720,12 @@ impl Net {
                 // issue 51538, Ruby bug 14713).
                 #[cfg(target_vendor = "apple")]
                 Err(error) if error.raw_os_error() == Some(libc::EPROTOTYPE) => {
-                    return failure("PeerGone", error.to_string());
+                    return Err(failure("PeerGone", error.to_string()));
                 }
-                Err(error) => return system_failure(&error),
+                Err(error) => return Err(system_failure(&error)),
             }
         }
-        Wire::Number(0.into())
+        Ok(taken)
     }
 
     /// `net.finish`: a connection's `Number handle`. Says we will send no
@@ -1310,6 +1353,126 @@ mod tests {
         // More than the two socket buffers hold, whatever their size.
         let pieces: Vec<&[u8]> = (0..64).map(|_| megabyte.as_slice()).collect();
         assert_eq!(code(&send(&mut net, &socket, &pieces, 50)), "TooSlow");
+    }
+
+    fn send_watching(net: &mut Net, socket: &Wire, bytes: &[u8], millis: u64) -> Wire {
+        net.send_watching(Wire::Items(vec![
+            socket.clone(),
+            Wire::Items(vec![Wire::Bytes(bytes.to_vec())]),
+            number(millis),
+        ]))
+    }
+
+    /// A caller that says "no" at once and doesn't read: a send that watches
+    /// stops long before its limit, says how much went, and what came is
+    /// received. The caller then finds exactly that much.
+    #[test]
+    fn a_send_that_watches_stops_when_something_arrives_and_says_how_much_went() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let mut caller = call(port);
+        let socket = net.accept(listener);
+        caller.write_all(b"no").expect("write");
+        let much = vec![7u8; 64 << 20];
+        let started = Instant::now();
+        let Wire::Number(taken) = send_watching(&mut net, &socket, &much, 60_000) else {
+            panic!("not a count")
+        };
+        assert!(started.elapsed() < Duration::from_secs(20));
+        let taken = usize::try_from(&taken).expect("a count");
+        assert!(taken > 0 && taken < much.len(), "{taken}");
+        assert_eq!(receive(&mut net, &socket, 0), Wire::Bytes(b"no".to_vec()));
+        net.close(socket);
+        let mut got = Vec::new();
+        caller.read_to_end(&mut got).expect("read to the end");
+        assert_eq!(got.len(), taken);
+    }
+
+    /// With nothing to receive it is a send: whole to a caller who reads,
+    /// late or not, and `TooSlow` at the limit to one who never does. A
+    /// hang-up is something to receive.
+    #[test]
+    fn a_send_that_watches_and_hears_nothing_is_a_send() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let much = vec![7u8; 64 << 20];
+
+        let mut caller = call(port);
+        let socket = net.accept(listener.clone());
+        // Said before a short send: what goes at once goes whole.
+        caller.write_all(b"early").expect("write");
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(send_watching(&mut net, &socket, b"hi", 5000), number(2u64));
+        assert_eq!(send_watching(&mut net, &socket, b"", 5000), number(0u64));
+        assert_eq!(
+            receive(&mut net, &socket, 0),
+            Wire::Bytes(b"early".to_vec())
+        );
+        let size = much.len();
+        let reader = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            let mut got = vec![0; size + 2];
+            caller.read_exact(&mut got).expect("every byte");
+            got
+        });
+        assert_eq!(
+            send_watching(&mut net, &socket, &much, 60_000),
+            number(size as u64)
+        );
+        assert!(reader.join().expect("the reader")[2..] == much);
+
+        let _silent = call(port);
+        let socket = net.accept(listener.clone());
+        assert_eq!(
+            code(&send_watching(&mut net, &socket, &much, 50)),
+            "TooSlow"
+        );
+
+        let ending = call(port);
+        let socket = net.accept(listener);
+        ending
+            .shutdown(std::net::Shutdown::Write)
+            .expect("no more to say");
+        assert!(matches!(
+            send_watching(&mut net, &socket, &much, 60_000),
+            Wire::Number(_)
+        ));
+        assert_eq!(receive(&mut net, &socket, 0), number(0u64));
+    }
+
+    /// What had arrived is received after a send that failed: one that ran
+    /// out of time, and one to a caller who said it and hung up with the
+    /// bytes unread, which resets the connection.
+    #[test]
+    fn what_had_arrived_is_received_after_a_failed_send() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let much = vec![7u8; 64 << 20];
+        for leaves in [false, true] {
+            let mut caller = call(port);
+            let socket = net.accept(listener.clone());
+            caller.write_all(b"too much").expect("write");
+            let caller = if leaves {
+                let leaver = std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(200));
+                    drop(caller);
+                });
+                Err(leaver)
+            } else {
+                Ok(caller)
+            };
+            let limit = if leaves { 60_000 } else { 100 };
+            let answer = send(&mut net, &socket, &[&much], limit);
+            assert_eq!(code(&answer), if leaves { "PeerGone" } else { "TooSlow" });
+            assert_eq!(
+                receive(&mut net, &socket, 0),
+                Wire::Bytes(b"too much".to_vec()),
+                "the caller left: {leaves}"
+            );
+            if let Err(leaver) = caller {
+                leaver.join().expect("the caller");
+            }
+        }
     }
 
     /// A program that heeds, with `limit` to stop in, a caller connected to

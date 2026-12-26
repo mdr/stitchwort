@@ -446,6 +446,16 @@ def Http.ResponseReader.finished (reader: Http.ResponseReader): Option (Result H
     | Finished read => Some read
     | _ => None
 
+--| The status of the response, once its headers have ended, or of one that
+--| was refused, if its status line was read. An interim response's isn't it.
+def Http.ResponseReader.status (reader: Http.ResponseReader): Option Http.Status := match reader.stage with
+  | AtHead head _ => head.whole.map (.status)
+  | ToLength response _ => Some response.status
+  | ToLastChunk response _ => Some response.status
+  | ToClose response => Some response.status
+  | Finished (Ok response) => Some response.status
+  | Finished (Err _) => reader.seen
+
 --| What there is once the other side has closed the connection, in order:
 --| the response, if that is how its body ends, and otherwise that it was
 --| cut short.

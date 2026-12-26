@@ -5,7 +5,7 @@ expression: output
 [E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/new-type-range-inner-error.sw:8:39 ]
    │
- 8 │ def span (m: Minute): List Minute := (Minute 1 + true) ..< m
+ 8 │ def span (m: Minute): List Minute := (Minute 1 + True) ..< m
    │                                       ───────┬───────  
    │                                              ╰───────── but `Minute` is expected here
    │ 

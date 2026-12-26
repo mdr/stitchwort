@@ -1536,7 +1536,7 @@ impl<'e> Ctx<'e> {
     /// definition's `@[auto.help]` gives, if it has one.
     pub(crate) fn auto_help(&self, d: Diagnostic) -> Diagnostic {
         match &self.auto_call {
-            Some(crate::auto::Wanted::Call(id)) => match self.e.tables.auto_helps.get(id) {
+            Some(crate::auto::Wanted::Call(call)) => match self.e.tables.auto_helps.get(&call.to) {
                 Some(help) => d.with_note(help.as_str()),
                 None => d,
             },

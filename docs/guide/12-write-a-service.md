@@ -1009,6 +1009,7 @@ What to know of a call that is sent:
 
 - **It has one time limit**, for finding the machine, connecting (2 seconds of it at most), sending and receiving. A server that sends a byte now and then is cut off at the limit too. The service answers nobody else meanwhile, so keep the limit short, and well under the 8 seconds that a clean stop allows ([chapter 16](16-somebody-elses-api.md#why-the-route-doesnt-call) has a way round).
 - **It has a connection of its own**, closed afterwards. It is sent once, unless `Client.signedIn` renews its token after a 401 and sends it again.
+- **An answer can come before the whole request has gone.** A server that refuses a long body from its headers alone, with a 413 say, is heard at once: from a status of 300 or over, no more of the request is sent. After a success the rest is still sent.
 - **`NotSent` means that nothing can have arrived**, because the network didn't get there. If any of the request may have, it is `NoAnswer`.
 - **The answer's body has a limit**, 1 MiB. For another, `(mostBody := 8 * 1048576)` after the type, beside `within`. A longer answer is a `Misread`.
 - **An answer that isn't clearly one answer is refused**, as a `Misread`: two lengths that disagree, say, or a body that is compressed.

@@ -468,13 +468,11 @@ def Bakery.PaidBy (id: Nat) (payment: Text) (bakery: Bakery): Prop :=
 
 --| `settle` keeps the rule, whichever order the news is about and whatever it says.
 def KeptBySettle (rule: Bakery → Prop): Prop :=
-  ∀ (bakery after: Bakery) (order: Nat) (standing: Standing) (payment: Option Text) => rule bakery
-    → (settle order standing payment).apply bakery = Ok after
-    → rule after
+  ∀ (order: Nat) (standing: Standing) (payment: Option Text) => (settle order standing payment).Keeps rule
 
 --| No news changes a paid order: `settle` leaves it alone.
 theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy id paid) :=
-  bakery after order standing payment before done =>
+  order standing payment bakery after before done =>
     match before with
       | (o, there, isIt, isPaid, by) =>
         rewrite (settle order standing payment).savedIs bakery after done then
@@ -487,7 +485,7 @@ theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy 
           (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
 ```
 
-`KeptBySettle rule` says that `settle` keeps `rule`, for any order and any news. `settleKeepsPaid` proves it of our rule, as [chapter 15](15-a-rule-about-every-request.md#the-writes) does for a write. The proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
+`write.Keeps rule` says that `write` keeps `rule`: if the rule held in the bakery that the write was saved in, it holds after. So `KeptBySettle rule` says that `settle` keeps `rule`, for any order and any news. `settleKeepsPaid` proves it of our rule, as [chapter 15](15-a-rule-about-every-request.md#the-writes) does for a write. The proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.
 
 All that follows is about any `rule` that `settle` keeps. The worker and the service are then gone through once, whatever the rule.
 
@@ -510,9 +508,7 @@ theorem collectSteps ∀ [rule: Bakery → Prop]
           | False => time =>
             match time.since row.placed > patience with
               | True => now kept =>
-                match saved: (settle order Unsure None).apply now with
-                  | Ok after => (settles now after order Unsure None kept saved, byComputing)
-                  | Err _ => _ => byComputing
+                (settles order Unsure None).step kept (saved := byComputing) (refused := _ => .impossible)
               | False =>
                 Sql.WorkerSteps.call
                   [call := () => ask api row]
@@ -533,7 +529,11 @@ theorem roundKeepsPaid ∀ (api: Origin) (id: Nat) (paid: Text) (bakery: Bakery)
   (roundSteps (settleKeepsPaid id paid) api).keeps before
 ```
 
-In `collectSteps`, `answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name. `answeredSteps`, in the file, has a case for each answer.
+In `collectSteps`, `answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name.
+
+At a write, the fact about it does the work. `(settles order Unsure None).step` says that the write keeps the rule, and asks for the rest of the program: `saved` is what follows a write that was saved, and `refused` what follows a clash. Nothing here uses the database after its write. So `saved` is `byComputing`; and after a clash `written` fails, which ends the program, for which the proof is `_ => .impossible`.
+
+`answeredSteps`, in the file, takes the answer the same way. Where the API answered with a payment, it names the two things that `hear` decides by, the order's number and the payment's status, and `cases about, status then …` gives the same line to each case that writes.
 
 `round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof.
 
@@ -545,25 +545,23 @@ For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'
 
 The others are the service. It writes with `settle`, in the webhook, and it adds orders. So its theorem asks for one fact more, that a new order keeps the rule:
 
-<!-- snippet: bakery.sw@KeptByAdding,toldKeeps,everyRequest -->
+<!-- snippet: bakery.sw@KeptByAdding,placedSteps,toldSteps,everyRequest -->
 ```stitchwort
-def KeptByAdding (rule: Bakery → Prop): Prop :=
-  ∀ (bakery after: Bakery) (new: NewOrder) (now: Instant) (id: Nat) => rule bakery
-    → (adding new now).Allows bakery (Ok (id, after))
-    → rule after
+def KeptByAdding (rule: Bakery → Prop): Prop := ∀ (new: NewOrder) (now: Instant) => (adding new now).Keeps rule
 
-theorem toldKeeps ∀ [rule: Bakery → Prop]
+theorem placedSteps ∀ [rule: Bakery → Prop]
+    (adds: KeptByAdding rule) (new: NewOrder):
+    Sql.StepsWithClock rule (() => placed new) :=
+  time now way kept => (adds new time).step kept (saved := _ => byComputing) (refused := _ => .impossible)
+
+theorem toldSteps ∀ [rule: Bakery → Prop]
     (settles: KeptBySettle rule)
-    (key: Secret) (request: Request) (bakery: Bakery) (way: Sql.Way) (now: Instant) (before: rule bakery):
-    Sql.keeps rule bakery way (Sql.outcomeAt now (() => told key request)) :=
-  guardedKeeps
-    (!(signedBy key request)) _
-    (heard request)
-    bakery
-    way
-    now
-    before
-    (heardKeeps settles request bakery way now before)
+    (key: Secret) (request: Request):
+    Sql.Steps rule (() => told key request) :=
+  Sql.Steps.ifElse
+    (whenTrue := .impossible)
+    (whenFalse := cases then (now kept =>
+      (settles _ _ _).step kept (saved := byComputing) (refused := _ => .impossible)))
 
 theorem everyRequest ∀ [rule: Bakery → Prop]
     (settles: KeptBySettle rule)
@@ -574,20 +572,18 @@ theorem everyRequest ∀ [rule: Bakery → Prop]
     (answer => Sql.keeps rule bakery way (Sql.outcomeAt now (() => answer ())))
     (error => before)
     (
-      Route.handles (new =>
-        match ran: (adding new now).onModel way bakery with
-          | Ok (id, after) => adds bakery after new now id before (Sql.Add.onModelSaved _ way bakery after id ran)
-          | Err _ => before),
-      Route.handles (id =>
-        match (orderBy id).first.means way bakery with
-          | Some _ => before
-          | None => before),
-      Route.fixedHandles (toldKeeps settles key request bakery way now before),
+      Route.handles (new => (placedSteps adds new).keeps before),
+      Route.handles (id => cases),
+      Route.fixedHandles (Sql.keepsWithClock ((toldSteps settles key request).keeps before)),
       ()
     )
 ```
 
-`adding` is the add that `placed` makes, under a name. `everyRequest` is chapter 15's [whole service](15-a-rule-about-every-request.md#the-service), with one proof for each route. The webhook's follows `told` case by case, in `heardKeeps` in the file. `key` is any key and `request` any request, so `toldKeeps` covers a message with a good signature, a forged one, and one signed by somebody who stole the key. None of them changes a paid order.
+`adding` is the add that `placed` makes, under a name. `everyRequest` is chapter 15's [whole service](15-a-rule-about-every-request.md#the-service), with one proof for each route. `placedSteps` and `toldSteps` say of a handler that each of its steps keeps the rule, and `.keeps before` makes chapter 15's `Sql.keeps` of that. `toldSteps` is a `Sql.Steps`, since `told` doesn't read the clock, and `Sql.keepsWithClock` carries it into a service that does.
+
+`told` begins with a test that may refuse. `Sql.Steps.ifElse` takes a proof for each branch, and never looks into the test itself, so how a signature is made stays out of the proof. The refusal ends the program, again `.impossible`. In the other branch `cases` goes through what `told` reads and decides, down to each write, where `settles` has the answer. If one of those writes didn't keep the rule, such a `cases` can look for a quarter of a minute before it says so. Then stop it, and go by `match` as chapter 15 does until you see which write it is.
+
+`key` is any key and `request` any request, so `toldSteps` covers a message with a good signature, a forged one, and one signed by somebody who stole the key. None of them changes a paid order.
 
 ### Both together
 

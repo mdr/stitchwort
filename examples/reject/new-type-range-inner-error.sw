@@ -5,4 +5,4 @@ import Std (List, Nat)
 
 type Minute = new Nat
 
-def span (m: Minute): List Minute := (Minute 1 + true) ..< m
+def span (m: Minute): List Minute := (Minute 1 + True) ..< m

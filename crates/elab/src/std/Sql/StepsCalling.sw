@@ -51,28 +51,21 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --|
 --|     --| Any rule that a new job keeps is kept.
 --|     theorem advisedSteps ∀ (rule: Shop → Prop) (expert: Origin) (id: Nat)
---|         (added: ∀ (shop after: Shop) (advice: Text) (before: rule shop)
---|             (done: (Jobs.table.insert { id, advice }).apply shop = Ok after) =>
---|           rule after):
+--|         (added: ∀ (advice: Text) => (Jobs.table.insert { id, advice }).Keeps rule):
 --|         Sql.StepsCalling rule (() => advised expert id) :=
 --|       Sql.StepsCalling.call [call := () => Client.call Get expert Expert.advice id Text] [next := noted id] (match
 --|         | Err _ => _ _ _ => byComputing
---|         | Ok advice => _ _ now kept =>
---|           match saved: (Jobs.table.insert { id, advice }).apply now with
---|             | Ok after => (added now after advice kept saved, byComputing)
---|             | Err _ => _ => byComputing)
+--|         | Ok advice => _ _ now kept => (added advice).step kept (saved := byComputing) (refused := _ => .impossible))
 --|
 --|     --| Many jobs in one request, and how many there were.
 --|     def advisedAll (expert: Origin) (ids: List Nat): {Client, Clock, Sql Shop, Fail, Throw Text} Nat :=
 --|       (ids.map (id => advised expert id)).length
 --|
 --|     theorem advisedAllSteps ∀ (rule: Shop → Prop) (expert: Origin) (ids: List Nat)
---|         (added: ∀ (shop after: Shop) (id: Nat) (advice: Text) (before: rule shop)
---|             (done: (Jobs.table.insert { id, advice }).apply shop = Ok after) =>
---|           rule after):
+--|         (added: ∀ (id: Nat) (advice: Text) => (Jobs.table.insert { id, advice }).Keeps rule):
 --|         Sql.StepsCalling rule (() => advisedAll expert ids) :=
 --|       Sql.StepsCalling.bind
---|         (Sql.StepsCalling.map (id => advisedSteps rule expert id (shop after => added shop after id)))
+--|         (Sql.StepsCalling.map (id => advisedSteps rule expert id (added id)))
 --|         (all _ _ => byComputing)
 --|
 --| `(advisedSteps …).keeps before` is then [`Sql.keeps`]. Where nothing is
@@ -227,6 +220,16 @@ theorem Sql.StepsCalling.bind ∀ [rule: db → Prop] [first: () → {Http.Clien
       (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
       (steps answers made)
       after
+
+--| [`Sql.Steps.ifElse`] for a program that calls other services.
+theorem Sql.StepsCalling.ifElse ∀ [rule: db → Prop]
+    [asked: Bool] [yes no: () → {Http.Client, Clock, Sql db, Fail, Throw r} a]
+    (whenTrue: Sql.StepsCalling rule yes)
+    (whenFalse: Sql.StepsCalling rule no):
+    Sql.StepsCalling rule (() => if asked then yes () else no ()) :=
+  match asked with
+    | True => whenTrue
+    | False => whenFalse
 
 --| Answering the calls of a program does nothing to one without any.
 theorem Sql.Stepping.answeredNone ∀ (answers: Http.Client.Answers)

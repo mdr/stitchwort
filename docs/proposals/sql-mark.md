@@ -313,6 +313,15 @@ the small fix's fault, which refuses every renamed column, by one for a link
 that misses the name; tests of the two swapped names; a real PostgreSQL
 through every kind of statement; and the attribute.
 
+**Where that branch stands (SW-8669, 26 December 2026).** `@[sql.names
+"snake_case"]` needs the same work first: without it every table it renames
+is a fault (`Sql.table` in `Sql.sw`). Conditions, orders, groups, totals,
+keys, unique and made columns and links take their names from the field.
+The branch (e62ad220da) conflicts with main in `Sql`, `Join`, `Totals`,
+`Made` and `ExistingLaws`. Newer than it, and not examined: `Paging`,
+`PagingKeys`, `Search`, `Keyed`, `KeyedWrites`, `First`, `FindsOne`,
+`Steps` and most of `Verify`, `Migrate` and `Totals`.
+
 ## 6. What is left
 
 Q4, if it is wanted: the rest of the branch above, and the attribute (a

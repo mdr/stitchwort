@@ -206,6 +206,11 @@ pub struct Detail {
     /// shows the sides too, and these are then dropped, so the list is
     /// shown once.
     pub listed_sides: Vec<String>,
+    /// For `E-AUTO-FALSE`: the argument that the false condition is about.
+    /// The label is moved to it once the declaration's errors are finished
+    /// ([`Diagnostic::mark_argument`]), since which errors are the same one,
+    /// and which a retry may put right, is told by where they are.
+    pub false_of: Option<FalseOf>,
     /// For a missing instance: the one of its notes that says where an
     /// instance can be declared, which a caller with better advice leaves
     /// out.
@@ -286,6 +291,14 @@ pub struct Detail {
     /// Set on "this needs the prelude's `X`": a built-in used before the
     /// prelude has bound it, so the loader can say which file is misordered.
     pub needs_prelude: bool,
+}
+
+/// [`Detail::false_of`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FalseOf {
+    /// The call that asks for the condition, where the label is at first.
+    pub call: Span,
+    pub argument: Span,
 }
 
 /// [`Detail::nested_arm`]. An arm's span is from its `|`.
@@ -497,6 +510,20 @@ impl Diagnostic {
     /// The index data, to set: made when first needed.
     pub fn detail_mut(&mut self) -> &mut Detail {
         self.detail.get_or_insert_with(Default::default)
+    }
+
+    /// Moves the label at a call whose condition is false to the argument the
+    /// condition is about ([`Detail::false_of`]), if that is known.
+    pub fn mark_argument(&mut self) {
+        let Some(of) = self.detail.as_ref().and_then(|d| d.false_of.clone()) else {
+            return;
+        };
+        if let Some(label) = self.labels.first_mut()
+            && label.span == of.call
+        {
+            label.span = of.argument;
+            label.message = "the condition that is false is about this".to_string();
+        }
     }
 
     pub fn goal_data(&self) -> Option<&GoalData> {
