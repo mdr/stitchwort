@@ -3061,6 +3061,7 @@ stitchwort audit                       # every theorem of the project
 stitchwort audit Aoc.Year2024.Day06    # a namespace's theorems, and those under it
 stitchwort audit Rogue.Proofs.renderCell Rogue.Proofs.clearHead   # theorems by full name
 stitchwort audit proofs.sw [NAME...]   # a file's theorems, or the ones named in it
+stitchwort audit Shop.Desk.main        # what a project's program trusts (below)
 stitchwort audit Std.List              # the standard library's
 stitchwort audit --coverage Std.List   # which definitions have theorems or tests
 ```
@@ -3106,7 +3107,7 @@ For each theorem:
 
 It prints a line for each theorem with a finding (`✗` fails, `!` warns; `--verbose`: every theorem, with its axioms and the search's verdict), then `audited N theorems: F failed, W with warnings, P passed`, with `(A rely on open goals, E rely on errors, U not checked)` after it when there are any (`rely on errors`: checked assuming the statement of a declaration with an error). The count before the colon is of theorems written in source; when the compiler generated lemmas too, the line names them apart: `audited N theorems and M generated lemmas: …` (singular `lemma` for one). `F`, `W` and `P` count every audited declaration, written and generated. `--json` prints one object instead, for agents: `version` (2), `ok`, `strict`, `allowed_axioms`, `searched`, `summary` (`theorems` and `generated`, the written and generated counts; `failed`, `warned` and `passed` over all; `assuming` and `unfinished`, how many theorems rely on open goals and how many wait for one; `errors`, the declarations with an error in what was loaded), and `theorems`, each with `name`, `generated` (whether the compiler made it), `status` (`checked`, `assuming`, `unfinished`, `waiting` or `failed`), `openGoals` (the `declaration`, `file`, `line`, `column` and `kind` of each gap it relies on or waits for: `goal` for an open goal, `error` for a declaration with an error, whose statement stands in for it), `axioms`, `search` (`verdict`, `line`, `tried`, `held`, `refutes`) and `findings` (`check`: `axioms`, `unfinished`, `failed`, `waiting`, `counterexample` or `vacuous`; `severity`: `fail` or `warn`; `message`). It exits with 1 if any theorem fails, or with `--strict` if any warns, or if the project has any error, or if the targets can't be loaded at all; 2 for a bad `--allowed-axioms`.
 
-**What a program trusts, `stitchwort audit FILE` and `--trust`** (SW-7606). For a file with a `main`, the audit also answers "what can this program touch?", before the summary line:
+**What a program trusts, `stitchwort audit FILE` and `--trust`** (SW-7606). For a file with a `main`, or a project's program, the audit also answers "what can this program touch?", before the summary line:
 
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
@@ -3116,6 +3117,8 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Effect.bind, Effect.bindD, Effect.foldComp, Effect.lift, Effect.runPure, Nat.add, Nat.equal,
     Nat.toText, Text.append, Text.decEq, Text.splitList, Text.toList
 ```
+
+In a project (SW-8650) the list is headed by the program's full name, `Shop.Desk.main:`. `stitchwort audit Shop.Desk` lists the `main` of that namespace, or, if it has none, the one `main` in the namespaces under it; `stitchwort audit` looks in the whole project; and `stitchwort audit Shop.Desk.main` asks for one program by its full name, as `stitchwort run` does. Of several programs none is chosen: a note names them and says how to ask for one. A note also says when there is no `main`, or why one that can't be run has no list. In `--json`, `trust` has an object for each program listed (`program`, the full name of its `main`; `file`; `partial`, `operations`, `unnamed`, `natives` and `meanings`), and `unlisted_programs` the full names of those left out for being several.
 
 When the type of `main` says `Partial`, one line comes before the lists (SW-8110):
 

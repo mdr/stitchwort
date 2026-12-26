@@ -245,7 +245,10 @@ command line itself (a refused argument, an unknown name). `stitchwort check` pr
   search, and warns on theorems that look vacuous. Read every `✗` and `!`.
   For a vacuity warning, add a closed example theorem that applies it to
   arguments for every hypothesis (`theorem fooExample: … := foo 3
-  byComputing`). Example: `stitchwort audit Shop.Cart`.
+  byComputing`). Example: `stitchwort audit Shop.Cart`. For a namespace with
+  a `main` it also lists what the program can do outside itself and which
+  code runs as the runtime's own; `stitchwort audit Shop.Desk.main --trust`
+  explains each.
 - **`stitchwort audit --coverage [NAMESPACE…]`** lists each written
   definition as `proved` (a theorem's statement mentions it), `tested` (only
   a test does) or `untouched`, so you can see what has no statement yet.
