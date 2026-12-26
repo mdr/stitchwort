@@ -1,5 +1,5 @@
 {
-  "next": 8592,
+  "next": 8593,
   "tickets": [
     {
       "id": 47,
@@ -81336,9 +81336,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Today the arm checked first decides, so swapping which case holds the and changes what the statement means (SW-8048). Count the statements of std, aoc, rogue and tools/fmt that would change, then a question for Matt; the lane recommends yes.\n\nCounted: no statement in std, aoc, rogue, tools/fmt, the guide or docs/reviews has such an arm at the top; 8 examples do, 2 read as a Bool today, both failing already. Paper: docs/proposals/statement-branches.md (eaf7eb61e5). Waits for D4219. Model result: Opus, worked, 55 min for three (est. 70).",
+      "body": "Today the arm checked first decides, so swapping which case holds the and changes what the statement means (SW-8048). Count the statements of std, aoc, rogue and tools/fmt that would change, then a question for Matt; the lane recommends yes.\n\nCounted: no statement in std, aoc, rogue, tools/fmt, the guide or docs/reviews has such an arm at the top; 8 examples do, 2 read as a Bool today, both failing already. Paper: docs/proposals/statement-branches.md (eaf7eb61e5). Waits for D4219. Model result: Opus, worked, 55 min for three (est. 70).\n\n26 Dec: a let does the same (SW-8570); D4219 on the page now asks for match, if and let. Count the let statements first if yes.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "commits": []
     },
     {
@@ -87213,7 +87213,7 @@
     {
       "id": 8533,
       "title": "search refuses an unknown library name in a pattern (List.filterr) only after it has checked the library: say it before where no project or file is given",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87221,7 +87221,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8448. Needs care with generated names, which the library's index may not have.",
+      "body": "From SW-8448. Needs care with generated names, which the library's index may not have.\n\nDone on lane/SW-8585 (aa6184ce14): Nat.powr is refused in about a second with an empty cache, only where the library alone gives names a meaning and one is near.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -87857,7 +87857,7 @@
     {
       "id": 8570,
       "title": "(A = B) ∧ (C = D) under a let in a theorem's statement: the second half is taken as a Bool",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87865,7 +87865,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.",
+      "body": "From SW-8557: the error shows only '….holds = True'. Reproduce first; the lane restated its theorem with one equation.\n\nDone on lane/SW-8585 (d6eab5df2c): both halves are read as a Bool, as in a match (SW-8048); the failed proof now says so and gives the cure. Whether it should be read so at all is D4219, which now covers let.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88113,7 +88113,7 @@
     {
       "id": 8585,
       "title": "check_early::an_error_said_early_is_in_the_report fails: the line '`even` depends on `odd`' isn't printed, by batch 71's compiler either",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88121,7 +88121,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8550. No batch check ran check_early::, so find which change dropped the line; and add check_early:: to the batches that touch when errors are said.",
+      "body": "From SW-8550. No batch check ran check_early::, so find which change dropped the line; and add check_early:: to the batches that touch when errors are said.\n\nDone on lane/SW-8585 (bad1c609a2), in batch-73: no error was lost. Since SW-8524 (046a49f068, read from its diff) a type mismatch that holds whatever a failed theorem becomes is said itself, where it only waited before; the test expected the old line. It now has a theorem that does wait. Model result: Opus, worked, 36 min for three tickets (est. 60).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -88218,6 +88218,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8590, whose three faults no test looked for. With Overmind, on batch-73, independently of the mend. Its first test is to find the three known ways.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8592,
+      "title": "a_search_from_a_file_stops_when_cancelled_part_way loads the whole library without search_bench's cache: over 60 s each run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8585. search_bench.rs's loader is pub(crate) now. no_name_of_the_library_is_taken_for_a_misspelling takes 90 s cold, 3 s warm.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
