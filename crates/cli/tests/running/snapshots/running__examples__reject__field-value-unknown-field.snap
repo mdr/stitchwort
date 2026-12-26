@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which record `.jobs` is a field of
+    ╭─[ reject/field-value-unknown-field.sw:12:33 ]
+    │
+ 12 │ def name: Text := nameOf .total.jobs
+    │                                 ──┬─  
+    │                                   ╰─── the type of the field `total` isn't known here
+    │ 
+    │ Note: say what `total` holds where it is made: give that value a name and a type, or annotate the record written for it, as in `({ grams }: Weight)`
+────╯
