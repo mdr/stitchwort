@@ -51,8 +51,9 @@
 //! the program's arguments, so that the optimiser can't see them. The
 //! answer is compared with the evaluator's too.
 //!
-//! **Known causes** ([`KNOWN_GAPS`]) are set apart by their mend, not by
-//! their look: a program is run again with one cause taken out of it and
+//! **Known causes** ([`FAULTS`]) are mended (SW-8590), so any uncharged copy
+//! is new. For a compiler that has them, `FUZZ_KNOWN=all` sets them apart, by
+//! their mend and not by their look: a program is run again with one cause taken out of it and
 //! nothing else changed (every function given as a value written as a
 //! lambda, its rings and chains cut short, its instances' methods without
 //! calls, its applied lambdas written as `let`s, nothing read out of its
@@ -65,8 +66,7 @@
 //! `FUZZ_CASES` and `FUZZ_SEED` (decimal or `0x…`) set another run, whose
 //! first case is `FUZZ_FROM`, `FUZZ_CHANGED` says how many of them are
 //! changed too,
-//! `FUZZ_KNOWN=none` counts every cause as new and makes every program with
-//! all of them, for a compiler that has them mended,
+//! `FUZZ_KNOWN=all` sets the known causes apart, for a compiler that has them,
 //! `FUZZ_ONLY=n` runs case `n` alone and prints it, and `FUZZ_DUMP=1`
 //! writes every program to `target/fuzz-copies/`, where finds are written
 //! too. `task fuzz:copies` passes them.
@@ -223,11 +223,12 @@ impl Cause {
     }
 }
 
-/// The causes that are known and not mended, each with the smallest program
-/// that shows it: `fc0'` of one array. The fuzzer takes these causes out of
-/// its programs and no others. A program here that is charged for its
-/// copies fails [`the_known_gaps_are_still_there`], and its row goes.
-const KNOWN_GAPS: &[(Cause, &str)] = &[
+/// The causes found so far, all mended, each with the smallest program that
+/// shows it: `fc0'` of one array ([`the_faults_found_are_mended`]). The fuzzer
+/// takes these causes out of its programs, and no others, if [`known`] says
+/// so. A cause that is found and can't be mended at once needs a list of its
+/// own.
+const FAULTS: &[(Cause, &str)] = &[
     (
         Cause::NamedFunction,
         "def fc0' (a: Array Nat): Nat := (call (setAt 0) a).size + a.size\n",
@@ -286,13 +287,13 @@ fn ring() -> String {
     out
 }
 
-/// The known causes: none if `FUZZ_KNOWN=none`, which counts every uncharged
-/// copy as new.
+/// The causes to set apart: [`FAULTS`] if `FUZZ_KNOWN=all`, for a compiler
+/// that has them. Otherwise none, and every uncharged copy is new.
 fn known() -> &'static [(Cause, &'static str)] {
-    if std::env::var("FUZZ_KNOWN").is_ok_and(|v| v == "none") {
-        &[]
+    if std::env::var("FUZZ_KNOWN").is_ok_and(|v| v == "all") {
+        FAULTS
     } else {
-        KNOWN_GAPS
+        &[]
     }
 }
 
@@ -971,20 +972,18 @@ fn report(tally: &Tally, cases: usize, seed: u64, seconds: f64) -> String {
     out
 }
 
-/// Each row of [`KNOWN_GAPS`] copies an array nobody is charged for; with
-/// `FUZZ_KNOWN=none`, each is charged. One that says otherwise after a mend
-/// is a row to take out.
+/// Each row of [`FAULTS`] copies an array, and its time charges for it.
 #[test]
-fn the_known_gaps_are_still_there() {
+fn the_faults_found_are_mended() {
     let mut wrong = String::new();
     let outcomes = with_stack(STACK, || {
-        let programs: Vec<Program> = (KNOWN_GAPS.iter())
+        let programs: Vec<Program> = (FAULTS.iter())
             .map(|(_, source)| Program::fixed(&source.replace('@', &ring())))
             .collect();
         measure(&programs)
     });
-    assert_eq!(outcomes.len(), KNOWN_GAPS.len());
-    for ((cause, _), outcome) in KNOWN_GAPS.iter().zip(&outcomes) {
+    assert_eq!(outcomes.len(), FAULTS.len());
+    for ((cause, _), outcome) in FAULTS.iter().zip(&outcomes) {
         eprintln!("{cause:?}: {outcome:?}");
         // No time at all is a mend too, as `cause` has it.
         let mended = match outcome {
@@ -995,10 +994,8 @@ fn the_known_gaps_are_still_there() {
                 continue;
             }
         };
-        if known().is_empty() && !mended {
+        if !mended {
             let _ = writeln!(wrong, "{cause:?} isn't mended: {outcome:?}");
-        } else if !known().is_empty() && mended {
-            let _ = writeln!(wrong, "{cause:?} is mended: take its row out of KNOWN_GAPS");
         }
     }
     assert!(wrong.is_empty(), "{wrong}");
