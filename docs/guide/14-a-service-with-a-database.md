@@ -1257,10 +1257,7 @@ def newOwner (name tokenHash: Text): Sql.Add Shop := Owners.table.add (id => { i
 --| Takes an owner on. The answer is the only time the token is shown.
 def signUp (new: NewOwner): {Entropy, Sql Shop, Fail} Response :=
   let token := newToken ()
-  signUpWith token (Crypto.sha256Hex token) new
-
-def signUpWith (token tokenHash: Text) (new: NewOwner): {Sql Shop, Fail} Response :=
-  match (newOwner new.name tokenHash).save with
+  match (newOwner new.name (Crypto.sha256Hex token)).save with
     | Ok _ => Http.created ({ token }: SignedUp)
     | Err _ => Fail.fail "the owner could not be added"
 ```

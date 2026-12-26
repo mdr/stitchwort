@@ -1,7 +1,7 @@
 -- Chapter 14: signing in. An owner signs up, is given a token once, and with
 -- it books bicycles in and sees their own jobs and nobody else's. Chapter 15:
--- the rule kept by a handler that makes a token. Only the tables these need
--- are here.
+-- the rule kept by a handler that makes a token, and by the whole service. Only
+-- the tables these need are here.
 import Std (Bytes, Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
@@ -42,10 +42,7 @@ def newOwner (name tokenHash: Text): Sql.Add Shop := Owners.table.add (id => { i
 --| Takes an owner on. The answer is the only time the token is shown.
 def signUp (new: NewOwner): {Entropy, Sql Shop, Fail} Response :=
   let token := newToken ()
-  signUpWith token (Crypto.sha256Hex token) new
-
-def signUpWith (token tokenHash: Text) (new: NewOwner): {Sql Shop, Fail} Response :=
-  match (newOwner new.name tokenHash).save with
+  match (newOwner new.name (Crypto.sha256Hex token)).save with
     | Ok _ => Http.created ({ token }: SignedUp)
     | Err _ => Fail.fail "the owner could not be added"
 -- end sign-up
@@ -157,12 +154,17 @@ theorem newOwnerHomed ∀ (shop after: Shop) (name hash: Text) (id: Nat)
     (job member => match before job member with | Witness owner (there, same) => Witness owner (Inr there, same))
 
 -- begin sign-up-keeps
---| Signing up keeps the rule, whatever the token and its hash.
-theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: NewOwner) (before: shop.Homed):
-    Sql.keeps Shop.Homed shop way (Sql.outcome [r := ApiError] (() => signUpWith token hash new)) :=
-  match ran: (newOwner new.name hash).onModel way shop with
-    | Err _ => before
-    | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
+--| Signing up keeps the rule, whatever the system gives for a token.
+theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source) (new: NewOwner) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcomeFrom [r := ApiError] source (() => signUp new)) :=
+  match source 0 32 with
+    | None => before
+    | Some bytes =>
+      let hash := Crypto.sha256Hex (Crypto.hex bytes)
+      match ran: (newOwner new.name hash).onModel way shop with
+        | Err _ => before
+        | Ok (id, after) =>
+          newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
 -- end sign-up-keeps
 
 --| The write `booked` makes, named for the proof.
@@ -203,3 +205,53 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (new: New
                   (ownerFound shop way token owner found)
                   (Sql.Add.onModelSaved _ way shop after id ran)
 -- end booked-keeps
+
+--| Looking at a job changes nothing, whoever asks.
+theorem shownKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (id: Nat) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome (() => signedIn request (shown id))) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match request.bearer with
+      | None => before
+      | Some token =>
+        match (ownerBy token).first.means way shop with
+          | None => before
+          | Some owner =>
+            match (Jobs.table.all |> .whereIs .id id |> .whereIs .owner owner.id).first.means way.asked shop with
+              | None => before
+              | Some _ => before
+
+-- begin every-request
+--| Whatever is asked of the service, and whatever the system gives for a token,
+--| every job is still for an owner there is.
+theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (source: Entropy.Source)
+    (request: Request) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source (() => respond request)) :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Entropy, Sql Shop, Fail, Throw ApiError} Response := () => answer ()
+      Sql.keeps Shop.Homed shop way (Sql.outcomeFrom source service))
+    before
+    (allowed => before)
+    (
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Http.Route.onKeeps _ _ _ _ _ (new => signUpKeeps shop way source new before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        (new => Sql.keepsWithEntropy (bookedKeeps shop way request new before))
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        (id => Sql.keepsWithEntropy (shownKeeps shop way request id before))
+        (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+-- end every-request
+
+-- begin every-mixture
+--| However many requests come at once, each with random bytes of its own.
+theorem everyMixtureKeeps ∀ (shop: Shop) (turns: List (Sql.Turn (Entropy.Source, Request))) (before: shop.Homed):
+    (Sql.mixed ((source, request) => Sql.outcomeFrom source (() => respond request)) shop turns).now.Homed :=
+  Sql.everyMixtureKeeps Shop.Homed _ shop turns
+    ((source, request) way now => everyRequestKeeps now way source request)
+    before
+-- end every-mixture
