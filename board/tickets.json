@@ -93010,7 +93010,7 @@
     {
       "id": 8843,
       "title": "Laws for 'at least one' rules: a sum of Nats above 0 has an element whose part is above 0; a row there before a set is there after it, changed or not",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93042,7 +93042,7 @@
     {
       "id": 8845,
       "title": "audit doesn't name a wrong order for text: .orderBy [ranked := Sql.Worded.ranked [a := Text]] .name passes, though PostgreSQL sorts that column by its own collation",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93050,7 +93050,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.",
+      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.\n\nStarted 13:52 on 27 Dec with SW-8843 and SW-8846, Opus, est. 45 min, stop at 65; lane/SW-8845 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93058,7 +93058,7 @@
     {
       "id": 8846,
       "title": "Paging by a column with a type of its own needs a hand-written Sql.Ranked.Apart: it should follow from Sql.Stored's back law",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
