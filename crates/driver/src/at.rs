@@ -1371,18 +1371,22 @@ impl Session {
     }
 
     /// [`Session::expansion_at_text`] for a file of a project, read as
-    /// [`Session::context_at_project`] reads one, but without the check
-    /// cache, which doesn't check the units it answers for.
+    /// [`Session::context_at_project`] reads one: only its own namespace is
+    /// checked whatever the check cache holds.
     pub fn expansion_at_project(
         &mut self,
         project: &str,
         files: &dyn Files,
         path: &str,
+        cache: Option<&std::path::Path>,
         at: usize,
     ) -> Option<Result<(std::ops::Range<usize>, String), String>> {
         self.elab.record_expansions();
-        let (text, _, file) = self.probe_project(project, files, path, None, |_, _, _| ())?;
+        let loaded = self.probe_project(project, files, path, cache, |e, file, _| {
+            e.check_afresh(file)
+        });
         let found = self.elab.take_expansions();
+        let (text, _, file) = loaded?;
         stitchwort_elab::expand_call(&text, file, &found, at)
     }
 }

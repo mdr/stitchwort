@@ -214,6 +214,9 @@ pub struct Options {
     /// The projects whose library is still being checked, and whether their
     /// first answers have been published ([`Growing`]).
     growing: Arc<Mutex<BTreeMap<PathBuf, bool>>>,
+    /// How many documents the checker has been told of and has yet to open,
+    /// by the project they are in ([`Opening`]).
+    opening: Arc<Mutex<BTreeMap<PathBuf, usize>>>,
     /// Set when the server stops for good: a library load in progress ends.
     stop: Arc<AtomicBool>,
 }
@@ -221,6 +224,37 @@ pub struct Options {
 /// The most threads that check the rest of the library for a project
 /// ([`Growing::share`]): each comes to hold all of it.
 const LIBRARY_WORKERS: usize = 3;
+
+/// While it lives, the project at this folder is in [`Options::opening`]. It
+/// goes to the checker in the [`Edit::Open`] of a document, and so ends with
+/// that, whatever becomes of it: opened, in no project after all, given up in
+/// a panic, or never read since the checker has stopped.
+struct Opening {
+    projects: Arc<Mutex<BTreeMap<PathBuf, usize>>>,
+    root: PathBuf,
+}
+
+impl Opening {
+    fn new(projects: &Arc<Mutex<BTreeMap<PathBuf, usize>>>, root: PathBuf) -> Self {
+        *lock(projects).entry(root.clone()).or_default() += 1;
+        Opening {
+            projects: projects.clone(),
+            root,
+        }
+    }
+}
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        let mut projects = lock(&self.projects);
+        if let Some(documents) = projects.get_mut(&self.root) {
+            *documents -= 1;
+            if *documents == 0 {
+                projects.remove(&self.root);
+            }
+        }
+    }
+}
 
 /// While it lives, the project at this folder is in [`Options::growing`].
 struct Growing {
@@ -685,6 +719,7 @@ impl Options {
             faults: Arc::default(),
             fills: Arc::default(),
             growing: Arc::default(),
+            opening: Arc::default(),
             stop: Arc::default(),
         }
     }
@@ -893,6 +928,7 @@ pub fn serve_from(
         formatter_bugs: Default::default(),
         searches,
         to_searches,
+        opening: options.opening.clone(),
         document_changes,
         faults: options.faults.clone(),
         notices,
@@ -1029,11 +1065,13 @@ fn library_uri(std: &str) -> Option<Url> {
 
 /// What the main thread tells the checker.
 enum Edit {
-    /// A document is open with this text.
+    /// A document is open with this text. `opening` holds its project's
+    /// searches back until this is applied.
     Open {
         path: PathBuf,
         text: String,
         version: i32,
+        opening: Option<Opening>,
     },
     Change {
         path: PathBuf,
@@ -1170,17 +1208,24 @@ impl Search {
     /// declarations, which this thread would otherwise check from source
     /// too, at the same time, in a second session. What is asked of a place
     /// in the file needs only what the file uses, and that is ready once the
-    /// project's first answers are.
+    /// project's first answers are. Any of them waits for the checker to
+    /// open the project, which is when it is known whether the library is
+    /// there.
     fn waits(&self, options: &Options) -> bool {
-        let growing = (self.target.project.as_ref()).and_then(|(root, ..)| options.growing(root));
+        let Some((root, ..)) = &self.target.project else {
+            return false;
+        };
+        if lock(&options.opening).contains_key(root) {
+            return true;
+        }
+        let growing = options.growing(root);
         match self.kind {
             SearchKind::ContextAt { .. }
             | SearchKind::Members { .. }
             | SearchKind::Split { .. }
-            | SearchKind::SplitHole { .. } => growing == Some(false),
-            SearchKind::Proofs { .. } | SearchKind::Expand { .. } | SearchKind::Types { .. } => {
-                growing.is_some()
-            }
+            | SearchKind::SplitHole { .. }
+            | SearchKind::Expand { .. } => growing == Some(false),
+            SearchKind::Proofs { .. } | SearchKind::Types { .. } => growing.is_some(),
         }
     }
 
@@ -1391,10 +1436,11 @@ fn expand_action(
             let name = root
                 .file_name()
                 .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
-            with_project_session(server, None, false, cancel, |session| {
-                session.expansion_at_project(&name, &files, &relative, at)
+            let cache = source.project_cache(&root);
+            with_probe_session(server, &root, cache.as_deref(), cancel, |session| {
+                session.expansion_at_project(&name, &files, &relative, cache.as_deref(), at)
             })
-            .flatten()
+            .and_then(|(found, _)| found)
         }
         None => {
             let mut session = search_session(server);
@@ -1981,6 +2027,8 @@ struct Main {
     formatter_bugs: std::cell::RefCell<FormatterBugsShown>,
     searches: Arc<Searches>,
     to_searches: Sender<SearchJob>,
+    /// [`Options::opening`].
+    opening: Arc<Mutex<BTreeMap<PathBuf, usize>>>,
     /// Whether the client applies versioned `documentChanges` edits.
     document_changes: bool,
     faults: Arc<Faults>,
@@ -2779,6 +2827,15 @@ impl Main {
         sources_hold(&sources, &relative).then_some((root, relative))
     }
 
+    /// If the checker will open the project of the document `path` because of
+    /// it, holds the project's searches back until it has: one that ran before
+    /// would check the library itself, beside the checker.
+    fn opening(&self, path: &Path) -> Option<Opening> {
+        let (root, _) = self.source_project(path)?;
+        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+        (!nav.workspaces.contains_key(&root)).then(|| Opening::new(&self.opening, root))
+    }
+
     /// Queues a search for request `id` about `uri`, to a worker. A newer
     /// request of the same `kind` for the document supersedes the older
     /// ones. `make` gets the document's version and makes the work to do.
@@ -2943,7 +3000,9 @@ impl Main {
                     .insert(p.text_document.uri.clone(), p.text_document.text.clone());
                 self.document_moved(&p.text_document.uri, Some(p.text_document.version));
                 if let Some(path) = path(&p.text_document.uri) {
+                    let opening = self.opening(&path);
                     self.edit(Edit::Open {
+                        opening,
                         path,
                         text: p.text_document.text,
                         version: p.text_document.version,
@@ -5796,6 +5855,7 @@ impl Checker {
                 path,
                 text,
                 version,
+                ..
             }
             | Edit::Change {
                 path,
@@ -5863,7 +5923,12 @@ impl Checker {
         self.drop_held();
     }
 
-    fn apply_edit(&mut self, edit: Edit) {
+    fn apply_edit(&mut self, mut edit: Edit) {
+        // Its project's searches wait until this returns, or unwinds.
+        let _opening = match &mut edit {
+            Edit::Open { opening, .. } => opening.take(),
+            _ => None,
+        };
         if let Edit::Rename(job) = edit {
             self.rename_job(job);
             return;
@@ -5917,6 +5982,7 @@ impl Checker {
                 path,
                 text,
                 version,
+                ..
             }
             | Edit::Change {
                 path,
@@ -6378,6 +6444,7 @@ impl Inline {
             formatter_bugs: Default::default(),
             searches: Arc::default(),
             to_searches,
+            opening: options.opening.clone(),
             document_changes: false,
             faults: options.faults.clone(),
             notices,
@@ -7598,6 +7665,7 @@ mod tests {
             );
             checker.waiting = Some(edits.clone());
             checker.apply(Edit::Open {
+                opening: None,
                 path: path.clone(),
                 text: "namespace Lone\n\ndef broken: Nat := \"a\"\n".to_string(),
                 version: 1,

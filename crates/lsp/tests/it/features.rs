@@ -4219,3 +4219,123 @@ fn a_project_of_several_namespaces_gets_the_open_files_errors_early() {
         assert!(far.contains("E-TYPE-MISMATCH"), "{far}");
     });
 }
+
+/// "Expand rewrite repeatedly" in a project is answered from what the file
+/// uses of the library, while the rest is still being checked, and with all
+/// of it there from the check cache, though the cache has the file's own
+/// namespace, whose steps only checking it gives (SW-8869, SW-8895).
+#[test]
+fn expand_in_a_project_checks_no_library_file_that_the_file_does_not_use() {
+    big_stack(|| {
+        let text = "namespace Demo\n\nimport Std (Eq, List, Nat)\n\n\
+                    rules appends := [List.appendAssoc, List.appendNil]\n\n\
+                    theorem regroup ∀ (xs ys zs: List Nat): ((xs ++ ys) ++ zs) ++ [] = \
+                    xs ++ (ys ++ zs) := rewrite repeatedly [appends]\n";
+        let part = without_vec("expand");
+        let kept = |unit: &str| {
+            (std::fs::read_dir(part.join("check")).unwrap())
+                .any(|e| (e.unwrap().file_name().to_string_lossy()).contains(unit))
+        };
+        let at = text.lines().nth(6).unwrap().find("repeatedly").unwrap();
+        let ask = |server: &mut Inline, id: u32| {
+            let at = json!({"line": 6, "character": at});
+            let mut sent = receive(
+                server,
+                &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/codeAction",
+                        "params": {"textDocument": {"uri": URI}, "range": {"start": at, "end": at},
+                                   "context": {"diagnostics": []}}}),
+            );
+            sent.extend(values(server.tick().0));
+            let actions = result(&sent, id).expect("answered at once");
+            (actions.as_array().into_iter().flatten())
+                .find(|a| a["title"] == "Expand rewrite repeatedly")
+                .unwrap_or_else(|| panic!("not offered: {actions}"))
+                .clone()
+        };
+        let (mut server, _) = opened(part.clone(), text);
+        let _ = work(&mut server, |m| {
+            m["method"] == "textDocument/publishDiagnostics"
+        });
+        let early = ask(&mut server, 5);
+        assert!(!kept("-std.Vec."), "the rest of the library was checked");
+        assert!(early.to_string().contains("List.appendAssoc"), "{early}");
+
+        let (_, more) = work(&mut server, |_| false);
+        assert!(!more);
+        assert!(kept("-ns.Demo+nav"), "the namespace has no entry");
+        assert_eq!(ask(&mut server, 6), early);
+        let _ = std::fs::remove_dir_all(&part);
+    });
+}
+
+/// A search sent right after the file is opened, before the checker has come
+/// to it, waits for the checker to check the library rather than checking it
+/// itself (SW-8895).
+#[test]
+fn a_search_before_the_project_is_open_leaves_the_library_to_the_checker() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ndef three: Nat := 3\n";
+        let part = without_vec("first");
+        let (mut server, _) = opened(part.clone(), text);
+        let mut sent = receive(
+            &mut server,
+            &json!({"jsonrpc": "2.0", "id": 5, "method": "stitchwort/search", "params": {
+                "textDocument": {"uri": URI}, "query": "Vec a n → List a", "limit": 5}}),
+        );
+        sent.extend(work(&mut server, |m| m["id"] == 5).0);
+        let _ = std::fs::remove_dir_all(&part);
+        let found = result(&sent, 5).expect("answered");
+        assert!(found["results"].to_string().contains("Vec."), "{found}");
+        assert_eq!(published(&sent), [json!([])], "the errors came first");
+        let kinds = progress(&sent).0;
+        assert_eq!(kinds.last().map(String::as_str), Some("end"), "{kinds:?}");
+    });
+}
+
+/// Nothing is waited for that doesn't come: the search is answered when the
+/// project turns out not to be readable, when opening it panics, and when it
+/// was open already (SW-8895).
+#[test]
+fn a_search_does_not_wait_for_a_project_that_does_not_open() {
+    big_stack(|| {
+        let _ = common::cached_memory(STACK);
+        let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let root = std::path::PathBuf::from("/memory/proj");
+        let search = json!({"jsonrpc": "2.0", "id": 5, "method": "stitchwort/search", "params": {
+            "textDocument": {"uri": URI}, "query": "\"three\"", "limit": 5}});
+        let text = "namespace Demo\n\ndef three: Nat := 3\n";
+        for broken in ["unreadable", "panics"] {
+            let memory = Arc::new(Memory::with_cache(full.clone()));
+            memory.add(MemoryProject {
+                root: root.clone(),
+                sources: vec!["src".into()],
+                files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
+            });
+            let options = Options::new(STACK);
+            let fault = match broken {
+                "unreadable" => &options.faults.project_unreadable,
+                _ => &options.faults.load_panic,
+            };
+            *fault.lock().unwrap() = Some(root.clone());
+            let mut server = Inline::new(options, memory).unwrap();
+            let open = json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+                "textDocument": {"uri": URI, "languageId": "stitchwort", "version": 1,
+                                 "text": text}}});
+            let _ = receive(&mut server, &open);
+            let mut sent = receive(&mut server, &search);
+            // With threads the checker is started again; here it goes on.
+            let first = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| server.tick()));
+            sent.extend(first.map(|(out, _)| values(out)).unwrap_or_default());
+            sent.extend(work(&mut server, |m| m["id"] == 5).0);
+            assert!(result(&sent, 5).is_some(), "{broken}: {sent:?}");
+        }
+        let (mut server, _) = opened(full, text);
+        let _ = work(&mut server, |_| false);
+        let again = json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": URI, "languageId": "stitchwort", "version": 2, "text": text}}});
+        let _ = receive(&mut server, &again);
+        let mut sent = receive(&mut server, &search);
+        sent.extend(values(server.tick().0));
+        assert!(result(&sent, 5).is_some(), "{sent:?}");
+    });
+}
