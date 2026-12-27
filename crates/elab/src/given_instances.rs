@@ -167,7 +167,7 @@ impl Elaborator {
                 Term::Data(i, _) => return self.is_interface(*i).then_some(*i),
                 Term::Def(synonym) if !seen.contains(synonym) => {
                     seen.push(*synonym);
-                    ty = self.kernel.def(*synonym).body()?;
+                    ty = self.kernel.def(*synonym).computing_body()?;
                     while let Term::Lam(_, _, inner, _) = ty.strip_loc() {
                         ty = inner;
                     }
@@ -202,7 +202,7 @@ impl Elaborator {
         let none = Rc::new(Around::default());
         let mut pending = vec![(def.ty(), none.clone(), false)];
         // The body's first lambdas bind the definition's own parameters.
-        if let Some(body) = def.body().filter(|_| !def.proof()) {
+        if let Some(body) = def.computing_body().filter(|_| !def.proof()) {
             let (mut body, mut ty, mut around) = (body.strip_loc(), def.ty().strip_loc(), none);
             while let (Term::Lam(x, _, inner, _), Term::Pi(_, _, domain, codomain, _)) = (body, ty)
             {
