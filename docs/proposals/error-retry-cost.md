@@ -1153,7 +1153,15 @@ The error is better too. With 3 laws the first pass points at the arm with the m
 third law (`` `way` here, but `way.asked.asked` is expected ``), a guess of the second pass that
 nobody wrote.
 
-**Recommended: idea 2.** What it could refuse is a program where an outer lambda has to succeed
+**No longer recommended: idea 2** (27 December, after the lane). Over the three projects
+[measured by Overmind], `lambdas_held` never runs in `aoc/` or `games/rogue/`; in `tools/fmt/` it
+runs 41 times and rescues one proof, `Syntax.GoodItemProofs.readsAtFraction`, which is nested laws
+written with no thought of it. Without the second pass that proof would be refused as written
+[inferred from the trace, not tried in a build]. What is left to try is a second pass that costs
+less, or a bound that the two known rescues stay well inside; neither is measured. The reasoning
+for idea 2 as the lane left it follows.
+
+What it could refuse is a program where an outer lambda has to succeed
 *before* the goal is known, by holding an inner one, for its application to be typed at all. In the
 one such program we have, naming the inner call's implicit says what the trial would have. Before
 it is merged, `STITCHWORT_RETRY_METRICS` over `aoc/`, `games/rogue/` and `tools/fmt/` should show no
