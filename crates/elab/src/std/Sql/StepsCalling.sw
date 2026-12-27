@@ -353,6 +353,9 @@ def Sql.Stepping.unclocked (prog: () → {Http.Client, Sql db, Fail, Throw r} a)
 --|     Http.Routes.everyHandler _ request
 --|       (answer => Sql.keeps rule shop way (Sql.outcomeCallingNoClock now answers answer))
 --|       …
+@[
+  auto.help "for a handler that reads the clock as well, `Sql.outcomeCalling now answers (() => …)`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeCallingNoClock (now: Instant)
     (answers: Http.Client.Answers) (service: () → {Http.Client, Sql db, Fail, Throw r} a):
     () → {Sql db} Result (Result a r) Text :=

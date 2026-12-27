@@ -2064,6 +2064,55 @@ pub(super) struct ArgFrame {
     dom: Value,
 }
 
+/// `e`, an ability that an argument of a call of `head` performs and the
+/// argument's row hasn't, with the definition's `@[auto.help]`, if it has one,
+/// in place of the advice for any function: that says to add the ability to a
+/// type, and the row is the parameter's (SW-8812).
+fn ability_help(cx: &Ctx, head: &Term, mut e: Diagnostic) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    let Some(refused) = e.refused_ability() else {
+        return e;
+    };
+    if !cx.has_help(*id) {
+        return e;
+    }
+    let advice = refused.advice.min(e.notes.len());
+    e.notes.drain(..advice);
+    e.detail_mut().refused_ability = None;
+    cx.help_of(*id, e)
+}
+
+/// [`ability_help`] for a function given by its name, `Sql.outcome read`,
+/// where `e` is that its type performs an ability the parameter's hasn't: the
+/// help after what `e` says of it.
+fn function_ability_help(
+    cx: &mut Ctx,
+    head: &Term,
+    value: &Expr,
+    dom: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    if !cx.has_help(*id) || e.primary_span() != Some(value.span()) {
+        return e;
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let marks = crate::auto::Marks::of(cx.e);
+    let performs = infer(cx, value)
+        .and_then(|(term, ty)| insert(cx, term, ty))
+        .and_then(|(_, found)| effects::abilities_not_allowed(cx, dom, &found));
+    snapshot.restore(cx);
+    marks.put_back(cx.e);
+    match performs {
+        Ok(Some(_)) => cx.help_of(*id, e),
+        _ => e,
+    }
+}
+
 impl crate::queue::ErrorFrame for ArgFrame {
     fn map(&self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
         let (head, value, dom) = (&self.head, &self.value, &self.dom);
@@ -2080,11 +2129,15 @@ impl crate::queue::ErrorFrame for ArgFrame {
         {
             return cx.help_of(*id, e);
         }
+        if e.kind == Kind::Ability {
+            return ability_help(cx, head, e);
+        }
         match e.code {
             "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {
                 let e = local_signature(cx, head, e);
                 let e = total_callback_note(cx, head, value, dom, e);
+                let e = function_ability_help(cx, head, value, dom, e);
                 sibling_note(cx, head, value, dom, e)
             }
             "E-PARTIAL" => {

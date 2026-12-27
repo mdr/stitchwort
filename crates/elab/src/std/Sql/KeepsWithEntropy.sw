@@ -24,6 +24,9 @@ namespace Sql
 -- The rows here are written out, as `Sql.outcome`'s is, and each is the row of
 -- the service itself: a handler moved from row to row in two steps isn't, by
 -- computing, the one moved in one step.
+@[
+  auto.help "for a handler that reads the clock as well, `Sql.outcomeAtFrom now source (() => …)`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeFrom (source: Entropy.Source) (service: () → {Throw r, Fail, Entropy, Sql db} a):
     () → {Sql db} Result (Result a r) Text :=
   Sql.outcome (() => Entropy.given source service)

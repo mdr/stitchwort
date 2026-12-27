@@ -117,7 +117,8 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// settled, a proof that stays undecided or an instance that doesn't fit the
 /// others ([`Elaborator::auto_help`]), or that `cases`, written as an argument
 /// of the call, doesn't prove it. Not for one that is false or that there
-/// is no instance for, which the error says itself.
+/// is no instance for, which the error says itself. Also for an ability that
+/// an argument performs and its parameter's type hasn't.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 
 /// One attribute the compiler knows.
