@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/http-wrong-route-proof.sw:36:67 ]
+    │
+ 36 │     (Route.handles (count => asks count), Route.handles (count => asks count), ())
+    │                                                                   ─────┬────  
+    │                                                                        ╰────── this has the `found` type below
+    │ 
+    │ Note 1: expected: rule shop
+    │            found: Sql.keeps rule shop way (Sql.outcomeAt now (_ => Client.given answers (_ => asked api count)))
+    │ 
+    │ Note 2: `Sql.keeps rule shop way (Sql.outcomeAt now (_ => Client.given answers (_ => counted count)))` is `rule shop`
+────╯
