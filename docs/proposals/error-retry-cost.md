@@ -1386,10 +1386,21 @@ load 25, where the right proof takes 3.3 s.
 - **The first check itself.** `takeThen` is checked four times over in it, 260 M steps for each
   reading of its propositions, and a failing comparison costs 10 M to 43 M. `propositions_body` can't
   be left out by the argument above: it reads the hypotheses differently.
-- **The project's message** doesn't name the changed test. The test there reads the database,
-  `(reservedOn shelf product).fetch + … > …`. The error's note shows the comparison in the goal, but
-  `near.rs` finds none in the folded goal that it searches, probably since the read isn't computed
-  there. The same in a small
-  program with one `.total(…).fetch` in the test. A larger limit of steps or size doesn't help.
 - **A project's namespace that fails is checked twice** with more than one job, once by a
   worker and once for the report (`parallel.rs`).
+
+**The project's message** (SW-8824). It didn't name the changed test, `(reservedOn shelf
+product).fetch + … > …`, though the comparison was in the goal [measured, by printing what `near.rs`
+is given]. Three things hid it, none of them the read itself:
+
+- `a > b` with an `a` that is computed is elaborated as `(x => b < x) a`, which has no argument
+  to open. It is reduced first now. With plain operands there is no such lambda, so a plain test was
+  named.
+- The scrutinee is the proposition `Int.LessThan b a`, and a goal computed past an earlier step has
+  the `Bool` that decides it, `Int.less b a`. Both are looked for.
+- The project's goal is over 50,000 parts, more than a search for a message may read back. The
+  goal is then not read; what it waits for still is, which takes one small part of it. The
+  note says no more than that: "the goal's next test is …, not this one".
+
+Where the test is the program's first step, the goal isn't computed yet and the read is still to come
+in it. There too the test is found as what the goal waits for.
