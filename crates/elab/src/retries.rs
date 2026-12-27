@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-six sites do:
+//! last, came out in a form to improve. Twenty-seven sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -31,6 +31,7 @@
 //! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537) |
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
+//! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -85,9 +86,10 @@ pub(crate) enum Site {
     RowsKnown,
     CheckedFurther,
     LambdasHeld,
+    HolesByArguments,
 }
 
-const N: usize = 26;
+const N: usize = 27;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -116,6 +118,7 @@ const NAMES: [&str; N] = [
     "rows_known",
     "checked_further",
     "lambdas_held",
+    "holes_by_arguments",
 ];
 
 #[derive(Clone, Copy, Default)]

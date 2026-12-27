@@ -19,6 +19,10 @@ other half was mostly one cause, found and mended in
 [§11](#11-when-is-a-part-put-aside-compared-again-26-december-2026): arguments
 that failed were compared again in the calls' unfoldings.
 
+Three refusals that were still slow are counted in
+[§12](#12-what-the-three-slow-refusals-spend-their-steps-on-26-december-2026)
+(SW-8621): a retry that no metric counted elaborated a failing law about a handler twice.
+
 How claims are marked:
 
 - **[measured]**: from two runs of the release binary on the repro below
@@ -894,7 +898,7 @@ rules in force.
 |---|---|---|
 | the bakery's `toldSteps` | 313 M | 17 tries of one `cases … then`, 11 to 21 M each. `pure_first` and `lambda_late`, which fire most, cost under 1 M each |
 | `settledByKeeps` | 344 M | one lambda (231:30) checked 32 times, half of them where it stands and half once its goal is known, each half with the *same* goal every time |
-| `paidKeeps` | none after 170 s | the same, with seven laws nested where `settledByKeeps` has three |
+| `paidKeeps` | none after 170 s | the same, with more laws nested |
 
 [measured]
 
@@ -922,8 +926,9 @@ each later argument with its parameter's type by the arguments of the two calls,
 to learn what the `_` is. It is meant to run only where an argument could say so
 (`written_later_mentions_it`). But a lambda counts as such an argument, and
 lambdas are never compared that way: `by_arguments_first` is asked by
-`explicit_arg`, and a lambda goes to `lambda_arg`. A handler's law is just that
-shape: `testing _ _ _ (_ => before) (_ => …)`.
+`explicit_arg`, and a lambda goes to `lambda_arg`. A handler's law that names its
+test is just that shape: `testing (sum > most) _ _ (_ => before) (_ => …)`. With `_`
+for the test too, the goal is propagated first and none of this happens.
 
 **When the second attempt must fail as the first did.** It differs from the first
 in three things only [read: every use of `Decl::holes_by_arguments`,
@@ -943,3 +948,32 @@ Its error is thrown away today in any case. What it leaves behind is what the fi
 left, which is undone as before. A search inside a later `rewrite` may take steps
 in proportion to those already taken, so the steps left out are counted there as if
 they had been taken (`known_arms::steps`): no limit gets smaller.
+
+One thing more: a failure inside that the first attempt puts off passes on its error
+as it was, where the second may word it better (`check/written_argument.rs`). That
+only turns one `E-TYPE-MISMATCH` into another, and what is done next goes by an
+error's code and kind, not its words.
+
+**What is built**: just that (`fallback_with_holes` in `check/compare.rs`), and
+`STITCHWORT_RETRY_METRICS` counts the retry. Steps, with the same errors shown
+[measured]:
+
+| program | before | after |
+|---|---|---|
+| `settledByKeeps` | 343.5 M | 138.6 M |
+| `paidKeeps` | no verdict in 170 s | no verdict in 420 s, over 4,000 M |
+| the bakery's `toldSteps` | 313.4 M | 313.4 M |
+| a wrong rule after one, two, three tests (`handler-rule-false.sw`) | 15.4, 83.5, 200.9 M | 14.5, 82.6, 200.1 M |
+| three laws around a false claim, no database (the test) | 7.6 M | 4.9 M |
+
+As a check, a compiler that made every attempt left out after all was run on
+`settledByKeeps` and on the library: 12 of them, and every one failed again with
+the message of the first. The library has none; its hashes are the same.
+
+**What is left.** `paidKeeps` is still refused by nothing but patience.
+`lambdas_held` tries each lambda in place and, when that fails, again once its goal
+is known, and both hold the next lambda in, tried twice in the same way: the steps
+double with each law. The memo above ends it, at 4,646 M steps, but by itself that is
+six minutes. A small program has the same trouble: `examples/accept/lambda-laws-nested.sw`
+with its last arm answered by `kept` and one of its three steps left out has no
+verdict in 60 s.

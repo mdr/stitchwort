@@ -300,6 +300,40 @@ fn nested_laws_are_checked_in_steps_for_each() {
     assert!(steps < 80_000_000, "{steps} steps");
 }
 
+/// Three laws nested in lambdas, each with a `_` that only its lambda's type
+/// mentions, and a proof inside them that fails wherever it is checked.
+const FAILS_UNDER_LAWS: &str = "\
+import Std (Bool, Nat)
+
+def slow: Nat -> Nat
+  | Zero => 0
+  | Succ n => slow n
+
+--| `slow n` is known only once it is computed.
+def Runs (n: Nat): Prop := slow n + n = n
+
+theorem asking ∀ (asks: Bool) (rest: Nat) (no: asks = False → Runs rest) (yes: Runs 0):
+    Runs (if asks then 0 else rest) :=
+  match asks with
+    | True => yes
+    | False => no byComputing
+
+theorem nested (a b c: Bool) (zero: Runs 0):
+    Runs (if a then 0 else if b then 0 else if c then 0 else 3000) :=
+  asking a _ (_ => asking b _ (_ => asking c _ (_ =>
+    (byComputing: slow 3000 = 1)) zero) zero) zero
+";
+
+/// A call with a `_` that fails isn't elaborated again to learn the `_` from a
+/// later argument where that argument is a lambda, which can't say: this takes
+/// 4.9 million steps, and took 7.6 (SW-8621).
+#[test]
+fn a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say() {
+    let (codes, steps) = codes_and_steps(FAILS_UNDER_LAWS);
+    assert_eq!(codes, vec!["E-REFL"]);
+    assert!(steps < 6_000_000, "{steps} steps");
+}
+
 /// The errors of `text`, and the evaluation steps it takes in a session that
 /// has loaded all but its last theorem before, in another namespace: the first
 /// load brings in the library's files that it uses, whose steps aren't what is
