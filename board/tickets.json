@@ -93587,7 +93587,7 @@
     {
       "id": 8876,
       "title": "Small finds of trial 18: a sum law for setExisting as there is for set, one for the others and this one; List.join's note offers Sql.Piece.join, not joinWith; def main: {IO} Unit should say write ()",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93595,7 +93595,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93619,7 +93619,7 @@
     {
       "id": 8878,
       "title": "Small finds of SW-8874: auto doesn't prove p ↔ p; countWhere after .whereIs has no ready law for its count as a sum (toComeIs, 8 lines); Sql.transaction asks for Throw where nothing is thrown",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93627,7 +93627,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From the guide's meeting-rooms.sw, 27 Dec.",
+      "body": "From the guide's meeting-rooms.sw, 27 Dec.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
