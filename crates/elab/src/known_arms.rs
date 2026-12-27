@@ -145,10 +145,13 @@ pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
 }
 
 /// `f`, whose steps [`taken`] and [`steps`] leave out: work that only words
-/// an error, which may be caught, so it mustn't raise a limit set by them.
+/// an error, which may be caught, so it mustn't raise a limit set by them. Nor
+/// does it leave a note for a second check ([`crate::further`]).
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let before = cx.e.kernel.machine.budget.total_work();
+    let noted = cx.e.decl.further.noted_so_far();
     let out = f(cx);
+    cx.e.decl.further.put_back(noted);
     leave_out(cx.e, before);
     out
 }

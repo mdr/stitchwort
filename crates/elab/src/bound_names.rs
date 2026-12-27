@@ -26,7 +26,12 @@
 //! the receivers of its dot calls tell ([`filled_type_of`]). That is used
 //! for one thing: a name found to be of a data type known in full, with no
 //! computation in it, performs nothing alone ([`Binding::plain`]). So are
-//! the two halves of a proof of `p ∧ q`, whatever `p` and `q` are.
+//! the two halves of a proof of `p ∧ q`, whatever `p` and `q` are. And the
+//! type is kept ([`Binding::filled`]), so that a field or a method of such a
+//! name, `row.pieces`, is known to perform nothing where what it gives is a
+//! plain value too ([`plain_field`]); a proof that says `pieces > row.pieces`
+//! again, as the program does, was checked a second time for that alone
+//! (SW-8809).
 //!
 //! **What a type was read through.** The memo ([`crate::performs_memo`])
 //! reuses an answer once a name the walk went past is in the context, unless
@@ -50,7 +55,7 @@ use std::cell::RefCell;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force};
-use stitchwort_core::{DataId, Value};
+use stitchwort_core::{DataId, Term, Value};
 use stitchwort_syntax::ast::{Bracket, Decl, Expr, LocalDef, Name, Pattern, Scrutinee};
 
 use crate::Global;
@@ -100,6 +105,8 @@ struct Binding {
     /// Whether it is known to be a proof or a value with no computation in
     /// it, though `ty` doesn't say (the module doc).
     plain: bool,
+    /// The type of such a value: the one it has once it is in the context.
+    filled: Option<Value>,
 }
 
 /// A few names, by their hashes.
@@ -265,6 +272,7 @@ pub(crate) fn push(cx: &Ctx, name: &str, known: Known, read: ReadType) -> Result
             roots,
             verdicts: Vec::new(),
             plain: false,
+            filled: None,
         })
     });
     Ok(())
@@ -364,19 +372,63 @@ fn note_plain(cx: &Ctx, pattern: &Pattern, scrutinee: &Expr, first: usize) -> Re
     let mut plain = Vec::with_capacity(found.len());
     for binding in found {
         plain.push(match (binding.known, binding.ty) {
-            (Known::Proof, _) => true,
-            (_, Some(ty)) => {
-                known_in_full(cx, ty.clone())? && !effects::holds_computation(cx, &ty)?
-            }
-            _ => false,
+            (Known::Proof, _) => (true, None),
+            (_, Some(ty)) if is_plain(cx, &ty)? => (true, Some(ty)),
+            _ => (false, None),
         });
     }
     NAMES.with_borrow_mut(|names| {
-        for (binding, plain) in names[first..].iter_mut().zip(plain) {
+        for (binding, (plain, filled)) in names[first..].iter_mut().zip(plain) {
             binding.plain = plain;
+            binding.filled = filled;
         }
     });
     Ok(())
+}
+
+/// Whether `ty`, a type read off, is a data type known in full with no
+/// computation in it.
+fn is_plain(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(known_in_full(cx, ty.clone())? && !effects::holds_computation(cx, ty)?)
+}
+
+/// Whether `recv.field`, given `explicit` arguments, is known to give a plain
+/// value and to perform nothing, where the type of `recv` can't be read off
+/// but can be filled in ([`Binding::filled`]).
+#[inline(never)]
+pub(crate) fn plain_field(cx: &Ctx, recv: &Expr, field: &Name, explicit: usize) -> Result<bool> {
+    let Some(receiver) = filled_type_of(cx, recv)? else {
+        return Ok(false);
+    };
+    Ok(match filled_field(cx, recv, field, explicit, receiver)? {
+        Some(ty) => is_plain(cx, &ty)?,
+        None => false,
+    })
+}
+
+/// The type of `recv.field` given `explicit` arguments, for a `recv` of the
+/// type `receiver`, if that is a plain value's and the call performs nothing.
+fn filled_field(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &Name,
+    explicit: usize,
+    receiver: Value,
+) -> Result<Option<Value>> {
+    if !is_plain(cx, &receiver)? {
+        return Ok(None);
+    }
+    let Some(id) = crate::dot::target_on(cx, recv, field, receiver.clone()) else {
+        return Ok(None);
+    };
+    let ty = crate::kernel::def_ty(&cx.g(), id)?;
+    // One with parameter defaults may be given more than is written.
+    if crate::defaults::of_head(cx, &Term::Def(id)).is_some()
+        || !effects::gives_value(cx, ty.clone(), explicit + 1)?
+    {
+        return Ok(None);
+    }
+    effects::given_to(cx, ty, explicit + 1, Some(receiver))
 }
 
 /// [`type_of`], with the parameters of a dot call's type that its receiver's
@@ -395,9 +447,18 @@ fn filled_type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
     }
     match head {
         Expr::Bracketed(inner, _) if explicit == 0 => filled_type_of(cx, inner),
+        Expr::Var(name)
+            if explicit == 0
+                && let Some(filled) = filled_name(cx, &name.text) =>
+        {
+            Ok(Some(filled))
+        }
         Expr::Field(recv, field, _) if crate::dot::helper(cx, recv, field).is_none() => {
             let Some(id) = crate::dot::target(cx, recv, field)? else {
-                return Ok(None);
+                return match filled_type_of(cx, recv)? {
+                    Some(receiver) => filled_field(cx, recv, field, explicit, receiver),
+                    None => Ok(None),
+                };
             };
             let receiver = filled_type_of(cx, recv)?;
             let ty = crate::kernel::def_ty(&cx.g(), id)?;
@@ -405,6 +466,20 @@ fn filled_type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
         }
         _ => type_of(cx, expr),
     }
+}
+
+/// The type of the bound `name` where only filling it in tells
+/// ([`Binding::filled`]). The name has that type once it is in the context, so
+/// what is read off it has no roots; but the name itself is read.
+fn filled_name(cx: &Ctx, name: &str) -> Option<Value> {
+    let filled = NAMES.with_borrow(|names| {
+        let binding = names.iter().rfind(|b| b.name == name)?;
+        binding.filled.clone()
+    })?;
+    let mut read = Names::default();
+    read.add(crate::check::name_hash(name));
+    note_names(cx, &read, &Names::default());
+    Some(filled)
 }
 
 /// Goes past the variables of `pattern`, which matches a value of the type

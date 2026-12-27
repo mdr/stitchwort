@@ -192,6 +192,17 @@ Steps of the checker, measured; the account is in
   programs, which this doesn't change.
 - **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
   `mulWholeCross` goes from 435 to 486 thousand.
+### A proof that matches on a test since changed (SW-8809)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), section 19.
+
+- **A second check for nothing**, again. A field of an arm's name (`row.pieces`) counted as a call
+  that can't be judged, and so did what the search for a better message elaborated. The trial's
+  program: 681 M to 119.5 M; the guard: 47.4 M to 16.8 M. Right proofs: unchanged.
+- **Tried and dropped:** more steps and size for the search that names the changed test. The
+  project's message stayed as it was, for 28 M steps more.
+
 ### A mistake in nested local functions is found once (SW-8761)
 
 - **Problem:** in a function that performs, each `let level := () => …` around a mistake had

@@ -840,18 +840,48 @@ fn unused(on: &[On], alts: &[Alt], e: &Diagnostic) -> bool {
     !(given.iter()).any(|name| crate::lint::mentions_variable(body, name))
 }
 
+/// The names that patterns bind on the way to an expression.
+type Bound = std::rc::Rc<Vec<String>>;
+
+/// Adds the right-hand sides of `alts` to `pending`, the first one last, each
+/// with `bound` and the names of its own patterns.
+fn past<'a>(alts: &'a [Alt], bound: &Bound, pending: &mut Vec<(&'a Expr, Bound)>) {
+    for alt in alts.iter().rev() {
+        if let Some(body) = &alt.body {
+            let mut names = Vec::clone(bound);
+            for pattern in &alt.patterns {
+                crate::autobind::pattern_vars(pattern, &mut names);
+            }
+            pending.push((body, Bound::new(names)));
+        }
+    }
+}
+
 /// What the `match`es in the alternatives `alts` are on, in the source's order,
-/// [`LATER`] of them at the most.
+/// [`LATER`] of them at the most. Not one that names what a pattern on the way
+/// to it binds: it means nothing where the search is made.
 fn later(alts: &[Alt]) -> Vec<&Expr> {
     let mut out = Vec::new();
-    let mut pending: Vec<&Expr> = alts.iter().rev().filter_map(|a| a.body.as_ref()).collect();
-    while let Some(expr) = pending.pop() {
-        if let Expr::Match { scrutinees, .. } = expr {
-            out.extend(scrutinees.iter().map(|s| &s.expr));
+    let mut pending = Vec::new();
+    past(alts, &Bound::default(), &mut pending);
+    while let Some((expr, bound)) = pending.pop() {
+        if let Expr::Match {
+            scrutinees, alts, ..
+        } = expr
+        {
+            let scrutinees = scrutinees.iter().map(|s| &s.expr);
+            out.extend(
+                (scrutinees.clone()).filter(|on| {
+                    !(bound.iter()).any(|name| crate::lint::mentions_variable(on, name))
+                }),
+            );
+            past(alts, &bound, &mut pending);
+            pending.extend(scrutinees.rev().map(|on| (on, bound.clone())));
+            continue;
         }
         let mut inside = Vec::new();
         crate::proof_chain::sub_expressions(expr, &mut inside);
-        pending.extend(inside.into_iter().rev());
+        pending.extend(inside.into_iter().rev().map(|e| (e, bound.clone())));
     }
     out.truncate(LATER);
     out

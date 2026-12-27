@@ -1327,3 +1327,69 @@ each level reads its arms' goal, where what the unknown is applied to does show.
 
 **What is left.** In a function that performs nothing, the same nesting makes `pure_first`
 run 3ⁿ⁻¹ times: 9 at 3 levels, 243 at 6. That is another retry, in the second check.
+
+## 19. A `match` on a test that the program no longer makes (27 December 2026)
+
+SW-8809, from trial 16. Somebody changes an `if` in a service that has proofs,
+`pieces > row.pieces` to `pieces > row.pieces + 1`, and the proof still matches on the old
+test. The right error was known after 4 s and printed after 85 s in the trial's small program;
+in its project nothing was printed in 590 s.
+
+**What the steps went on** [measured, `movedKeeps`, five `match`es deep, batch 89's compiler]:
+
+| | the body as | M steps |
+|---|---|---|
+| first check | written, with the `match_named` retry of each `match` | 30 |
+| | `variables_body` | 30 |
+| | `propositions_body`, both of these again | 60 |
+| `checked_further` | all of it once more, each `match` also as plain code (`pure_first`, 2,144 times) | 561 |
+
+Every retry failed. The last row, four fifths, was made for nothing: the second check is for a
+declaration with a call that can't be judged (§14), and there was none. Two things said there was:
+
+- **A field of an arm's name.** §14 lets `row` alone be judged, and left `row.pieces`. A proof
+  about a changed test says `row.pieces` again, so it always met this.
+- **The search for a better message.** To say what the goal waits for, `near.rs` reads what the
+  later `match`es are on. One of them named a variable of the arm between, which means nothing
+  outside it, so its call couldn't be judged; and that was noted as if the program had it.
+
+**What is built.**
+
+- `bound_names.rs` keeps the type that §14 reads for its *no*, and `row.pieces` performs nothing
+  where the receiver's type and the field's are both data types known in full with no computation
+  in them, and the field takes no default. As in §14 it only ever says *no*.
+- The search leaves out a `match` that names what an arm on the way binds; and whatever a search
+  that only words an error notes for the second check is dropped (`known_arms::uncounted`).
+
+**Why nothing accepted is refused.** The first check already takes a call it can't judge to perform
+nothing, so it is the same check as before. The second differs from the first in running such calls,
+and in trying further where a tactic noted that there was more to try. With no such call and no such
+note from the program itself, it would be the first check again. What is left to argue is a field
+that was run in the second check and isn't now: it is a value of a data type, and there is nothing in it
+to run. That was also checked: [SW-8809-shadow.patch.txt](../reviews/SW-8809-shadow.patch.txt) makes the
+old second check wherever the new rules leave it out or differ in it, and says if it succeeds. It
+never did, over 79 small programs and 17 of the examples; those that reach the rule are in
+[SW-8809-probes.sw.txt](../reviews/SW-8809-probes.sw.txt).
+
+| M steps | right | before | after |
+|---|---|---|---|
+| `failed_arm_cost/stale.sw` | 2.4 | 47.4 | 16.8 |
+| the trial's `stale.sw` | 3.8 | 681 | 119.5 |
+| the same, its test and writes in helpers | | over 500, not ended | 185 |
+| the project's `takeThen` | 30 | not ended in 268 s | 527 |
+
+[measured] `takeThen` was measured alone, with the laws after it left out: 59 s on a machine at
+load 25, where the right proof takes 3.3 s.
+
+**What is left.**
+
+- **The first check itself.** `takeThen` is checked four times over in it, 260 M steps for each
+  reading of its propositions, and a failing comparison costs 10 M to 43 M. `propositions_body` can't
+  be left out by the argument above: it reads the hypotheses differently.
+- **The project's message** doesn't name the changed test. The test there reads the database,
+  `(reservedOn shelf product).fetch + … > …`. The error's note shows the comparison in the goal, but
+  `near.rs` finds none in the folded goal that it searches, probably since the read isn't computed
+  there. The same in a small
+  program with one `.total(…).fetch` in the test. A larger limit of steps or size doesn't help.
+- **A project's namespace that fails is checked twice** with more than one job, once by a
+  worker and once for the report (`parallel.rs`).

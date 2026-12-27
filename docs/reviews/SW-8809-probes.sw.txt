@@ -1,0 +1,99 @@
+-- Programs that reach the rule of SW-8809 (docs/proposals/error-retry-cost.md, section 19):
+-- a field of a name that an arm binds, in a declaration that performs nothing.
+-- The first six are right and are accepted only by the second check, which the call of
+-- `pickOr table other` or `table.getOr other` asks for. Each in the comment at the end is
+-- refused, before and after, with the same error.
+import Std (Bool, Fail, List, Nat, Option, Text)
+
+type Inner = { width: Nat, run: Nat → {Fail} Nat }
+type Row = { size: Nat, act: Nat → {Fail} Nat, plain: Nat → Nat, inner: Inner, next: Option Inner, all: List Nat }
+type Box (a: Type) = { item: a, spare: Option a }
+
+def Box.look (box: Box a) (n: Nat): Option a := if n == 0 then box.spare else Some box.item
+def Box.both (box: Box a) (n: Nat): (a, a) := (box.item, box.item)
+def Row.area (row: Row): Nat := row.size * row.size
+def Row.times (row: Row) (n: Nat): Nat := row.size * n
+def Row.grown (row: Row) (by: Nat := 1): Nat := row.size + by
+def Row.tried (row: Row) (n: Nat): {Fail} Nat := if n > row.size then Fail.fail "no" else n
+def Row.with (row: Row) (f: Nat → {e} Nat): {e} Nat := f row.size
+def Row.self (row: Row): Row := row
+def Row.give (row: Row) (x: a): a := x
+
+def boxOf (n: Nat): Box Row :=
+  let inner := { width = n, run = m => m }
+  let row := { size = n, act = m => m, plain = m => m, inner = inner, next = Some inner, all = [n] }
+  { item = row, spare = None }
+
+def tryIt (n: Nat): {Fail} Nat := if n > 9 then Fail.fail "big" else n
+def other (n: Nat): {Fail} Nat := n + 1
+def table: Option (Nat → {Fail} Nat) := Some tryIt
+def pickOr (found: Option a) (fallback: a): a := match found with
+  | Some value => value
+  | None => fallback
+def add (a b: Nat): Nat := a + b
+def run (g: () → {Fail} Nat): Nat := handle g() with
+  | return x => x
+  | Fail.stop _, _ => 0
+def kept (n: Nat) (g: () → {Fail} Nat): Nat := n + run g
+
+def right1 (n: Nat): Nat := match (boxOf n).look 1 with
+  | Some row => row.size + run (() => table.getOr other row.size + row.area)
+  | None => 0
+
+def right2 (n: Nat): Nat := match (boxOf n).look 1 with
+  | Some row => kept row.size (() => add row.size (pickOr table other row.inner.width))
+  | None => 0
+
+def right3 (n: Nat): Nat := match (boxOf n).look 1 with
+  | Some row => if row.size > 2 then run (() => row.size + pickOr table other 1) else row.area
+  | None => 0
+
+def right4 (n: Nat): Text := match (boxOf n).look 1 with
+  | Some row => "${row.size} ${run (() => row.size + table.getOr other row.size)}"
+  | None => ""
+
+def right5 (n: Nat): List Nat := match (boxOf n).look 1 with
+  | Some row => row.all.map (x => row.size + run (() => x + pickOr table other row.size))
+  | None => []
+
+def right6 (n: Nat): Nat := match (boxOf n).look 1 with
+  | Some row => (row.self.size + run (() => row.self.inner.width + pickOr table other 1)) + row.area
+  | None => 0
+
+-- Refused, each alone in place of the ones above:
+--
+-- def wrong1 (n: Nat): Text := match (boxOf n).look 1 with
+--   | Some row => row.size + 1
+--   | None => ""
+--
+-- def wrong2 (n: Nat) (q: Bool): Nat := match (boxOf n).look 1 with
+--   | Some row => row.size + (if q then tryIt else other) row.size
+--   | None => 0
+--
+-- def wrong3 (n: Nat): Nat := match (boxOf n).look 1 with
+--   | Some row => row.size + pickOr table other row.size
+--   | None => 0
+--
+-- def wrong4 (n: Nat): Text := match (boxOf n).look 1 with
+--   | Some row => add row.size row.area
+--   | None => ""
+--
+-- def wrong5 (n: Nat): Text := match (boxOf n).look 1 with
+--   | Some row => row.inner.width
+--   | None => ""
+--
+-- def wrong6 (n: Nat): Nat := match (boxOf n).look 1 with
+--   | Some row => add row.size (row.next)
+--   | None => 0
+--
+-- def wrong7 (n: Nat): Bool := match (boxOf n).look 1 with
+--   | Some row => row.size == row.self
+--   | None => True
+--
+-- def wrong8 (n: Nat): Nat := match (boxOf n).look 1 with
+--   | Some row => kept row.next (() => pickOr table other row.size)
+--   | None => 0
+--
+-- def wrong9 (n: Nat): Text := match (boxOf n).look 1 with
+--   | Some row => row.size + run (() => row.size + pickOr table other row.size)
+--   | None => ""

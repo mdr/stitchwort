@@ -4692,7 +4692,9 @@ fn dot_performs(
         return def_performs_after(cx, f, explicit);
     }
     let Some(f) = crate::dot::target(cx, recv, field)? else {
-        return Ok(crate::dot::unread(cx, recv, field)? && unjudged(cx));
+        return Ok(crate::dot::unread(cx, recv, field)?
+            && !bound_names::plain_field(cx, recv, field, explicit)?
+            && unjudged(cx));
     };
     // A function with parameter defaults reaches the defaulted parameters
     // the call leaves out too, as it does called by its name
@@ -4897,6 +4899,15 @@ fn def_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<After> {
 /// row (`{e} b`) doesn't count.
 fn performs_after(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
     Ok(after(cx, ty, explicit)? == After::Computation)
+}
+
+/// Whether a function of type `ty`, given `explicit` arguments, gives a value,
+/// a computation in a bare row counted as none.
+pub(crate) fn gives_value(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
+    let before = cx.e.decl.bare_rows_pure.replace(false);
+    let after = after(cx, ty, explicit);
+    cx.e.decl.bare_rows_pure.set(before);
+    Ok(after? == After::Value)
 }
 
 /// [`performs_after`] for a call the pre-pass judges, where the type may not
