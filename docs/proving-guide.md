@@ -1636,7 +1636,7 @@ Each was run on the example named; the output is quoted, shortened.
     makes a later step fail (the body, an arm) with its own error, never
     makes a wrong proof check (`examples/accept/as-written-unconfirmed.sw`,
     `examples/reject/as-written-unconfirmed-copy.sw`). Neither is given
-    where copies can be ruled out, as beside `Crypto.sha256Hex token` for a
+    where copies can be ruled out, as beside a large `digest token` for a
     `match` that isn't only about `token`
     (`examples/accept/match-beside-too-large.sw`). To get the full
     search back, make the large argument a variable. A near miss the goal

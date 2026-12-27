@@ -1,9 +1,9 @@
--- Each of these handlers looks a person up by the hash of a token nobody
--- knows. Computed in full, the hash is too large to write out, so every case
+-- Each of these handlers looks a person up by the digest of a token nobody
+-- knows. Computed in full, the digest is too large to write out, so every case
 -- of a proof about the handler is. `cases` then splits on what the handler
 -- branches on in a goal computed but for the calls that can't hold that, as a
 -- written `match` does (match-beside-too-large.sw). (docs/syntax.md, "cases".)
-import Std (Bool, Crypto, Fail, Http, List, Nat, Option, Sql, Text, Throw)
+import Std (Bool, Fail, Http, List, Nat, Option, Sql, Text, Throw)
 import Std.Http (Request)
 
 @[sql]
@@ -13,7 +13,14 @@ type Shop = { owners: List Owner }
 
 def Owners.table: Sql.Table Shop Owner := Sql.table .owners (key := .id)
 
-def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+def doubled: (times: Nat) → (text: Text) → Text
+  | Zero, text => text
+  | Succ times, text => doubled times (text ++ text)
+
+--| A digest of the kind that isn't one: two million copies of the token.
+def digest (token: Text): Text := doubled 21 token
+
+def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (digest token)
 
 def named (token: Text): {Sql Shop, Fail, Throw Text} Text := match (ownerBy token).first.fetch with
   | None => Throw.throw "nobody"
