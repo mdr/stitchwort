@@ -1,5 +1,5 @@
 {
-  "next": 8773,
+  "next": 8774,
   "tickets": [
     {
       "id": 47,
@@ -90590,7 +90590,7 @@
     {
       "id": 8710,
       "title": "Review: the unifier's older records of failed pairs (CallMemo) don't ask that nothing was solved since the last undo; a kept unfolding may be stuck where a new one computes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90601,7 +90601,11 @@
       "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.\n\nThe worry was right (2c8662fab6), in batch 86: a record of a pair found different outlived the unfoldings it was made with, and refused a true theorem, examples/accept/calls-compared-again-after-undo.sw. The records of calls and sums are now also filed under epoch_adds_nothing. +0.002 % steps over std, hashes the same. Shadow run over std, all rejects and accepts and tools/fmt: the new example is the only different answer. Patch kept in the scratchpad, keep-8710. Model result: Opus, worked, 88 min with the shadow runs (est. 60 and the runs).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3ba75f72fd",
+        "2c8662fab6",
+        "63e1d05f7c"
+      ]
     },
     {
       "id": 8711,
@@ -91227,7 +91231,7 @@
     {
       "id": 8745,
       "title": "Http.Route.handles for a Route.serving route: chapters 15 and 16 don't meet (a rule about every request can't be proved of a service made from endpoints)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91238,12 +91242,19 @@
       "body": "Trial 13, obstacle 1, 14 min and not solved. Smallest program in docs/reviews/SW-8739-trial-13-parcels.md. Written out as Route.on endpoint.method endpoint.path (x => endpoint.write (f x)) it checks, but the trial's own POST /sync route still failed, with terms that differ at Std.Effect.noInject: find why (keep-8739/src).\n\nDone (5abfb51d46, b420e4adab, 44d1f999b7), statements read one by one by the orchestrator, in batch 86. Route.on and Route.serving are both Http.Route.described, and Route.handles is about both; keepsMapAnswer and the mapAnswer laws lead from a handler's answer to its response. Trial 13's program now has noRequestLosesANote, about 16 lines on everyRequest's 20 (keep-8745/src). POST /sync failed by a fault of the elaborator: a row whose unknown rest came to nothing kept a different term; the further attempt covers it. Still refused: docs/reviews/SW-8745-open-row.sw.txt. Model result: Opus, worked, 62 min with SW-8746 (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "95d0cade00",
+        "4497f7869c",
+        "62f28e8622",
+        "44d1f999b7",
+        "b420e4adab",
+        "5abfb51d46"
+      ]
     },
     {
       "id": 8746,
       "title": "Sql.StepsCalling.noCalls and Sql.Steps.withClock want Clock and Throw in the row of a function that uses neither; the error doesn't mention the row",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91254,12 +91265,16 @@
       "body": "Trial 13, obstacle 2: the program then needs @[allow unused-ability]. A proof shouldn't decide a program's types: accept the narrower row.\n\nDone (5abfb51d46), in batch 86: noCallsOrClock, noCallsOrThrow and onlySql carry the proof of a part that performs less. Seven of the trial's functions have their own narrow rows again and no unused-ability lint is silenced.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "4497f7869c",
+        "44d1f999b7",
+        "5abfb51d46"
+      ]
     },
     {
       "id": 8747,
       "title": "A literal such as 1000 as a loop's bound in a theorem's program is unrolled: over 100 s and no error; name the number",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91270,12 +91285,19 @@
       "body": "Trial 13, obstacle 3, met twice. With the number as a parameter it takes seconds. At least say it in the note about steps so far and in the guide.\n\nA message (cae2db81b8, 080b80175c), in batch 86: it names the recursion, the literal and where it is written, and says to make it a parameter or an opaque def. The core record is write only: steps identical, no measurable time. The unrolling itself is SW-8757.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "95d0cade00",
+        "017e6abcec",
+        "e3c329a738",
+        "080b80175c",
+        "cae2db81b8",
+        "969470ae8d"
+      ]
     },
     {
       "id": 8748,
       "title": "search inside a project checks the project first (90 s with a slow failing theorem in it), and doesn't look in the documentation's text",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91286,7 +91308,11 @@
       "body": "Trial 13, obstacle 4: answer from the library at once. 'next page' finds nothing though Client.linkedPages' doc has the words.\n\nDone (d79a34a49d), read by the orchestrator, in batch 86: a search gives the project's uncached proofs 3 s in all and names what it left out; with a slow failing theorem 5.6 s where there was no answer in 200 s. Quoted and plain words are found in docs too, below names, with the sentence. Model result: Opus, worked, 71 min with SW-8747 and 8753 (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "017e6abcec",
+        "d79a34a49d",
+        "969470ae8d"
+      ]
     },
     {
       "id": 8749,
@@ -91355,7 +91381,7 @@
     {
       "id": 8753,
       "title": "The accept examples test ignores a warning that an example doesn't declare, so a new false warning passes unseen",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91366,12 +91392,16 @@
       "body": "From SW-8408's lane, 27 Dec. task example:run (dev/example-run) follows the same rule.\n\nDone (670f7a0158), in batch 86: 89 examples had undeclared warnings; they are pinned in warning_pins.tsv, a new one fails, in the test and in task example:run.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "017e6abcec",
+        "670f7a0158",
+        "969470ae8d"
+      ]
     },
     {
       "id": 8754,
       "title": "When a call's argument doesn't fit after a retry, the message can name another argument that does fit (linesKeep, for allowed); and the unifier drops a solution found from the arguments when the unfoldings fail, unless the unknown is a whole argument",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91382,7 +91412,13 @@
       "body": "From SW-8744, 27 Dec. Small program: examples/accept/unknown-waited-for-several-calls-down.sw with batch 84's first compiler (ver-batch84). The second would cover chains deeper than 16 calls; a wider change.\n\nDone (2823eb72c1, 0e6185b436), read by the orchestrator, in batch 86: when a call's second try stops at an argument the first try got past, the first try's error is given. 17 shapes blamed an argument that fits; none does now. No existing snapshot moves (1,795 rejects). On falling back to the arguments' solution when two calls' unfoldings fail: sound, but not in the unifier (callers use its failures); if ever, record_by_arguments in check/compare.rs widened, asked last. Wait for a refused program that needs it. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3128a8d0a6",
+        "0e6185b436",
+        "2823eb72c1",
+        "3ba75f72fd",
+        "67519b4410"
+      ]
     },
     {
       "id": 8755,
@@ -91563,7 +91599,7 @@
     {
       "id": 8766,
       "title": "A guard has slipped: a mistake under nested matches adds 61.8 M steps against a limit of 25 M (14 M after SW-8326); failed_arm_cost::an_error_under_nested_matches_is_found_in_a_few_checks fails on batch 86's base",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91571,7 +91607,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8749's lane, 27 Dec, and not its doing. The batch checks didn't run failed_arm_cost: they do from batch 87 on. See first whether lane/SW-8725 mends it. Beside it: routes written out cost seven times what _ does; trying rows_known before settle_body when the failure is under an open row might halve that (estimate).\n\nLane started 04:21 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "body": "Found by SW-8749's lane, 27 Dec, and not its doing. The batch checks didn't run failed_arm_cost: they do from batch 87 on. See first whether lane/SW-8725 mends it. Beside it: routes written out cost seven times what _ does; trying rows_known before settle_body when the failure is under an open row might halve that (estimate).\n\nLane started 04:21 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (67e6c68689, 3dd2f43c9c), read by the orchestrator, in batch 87. Brought by SW-8527 (batch 75): a name of an arm that is a plain value was taken for a possible computation, so every failed proof under such a match was checked twice. The mistake now adds 17 M steps (61.8 M; limit 25 M). A body that fails with its rows unknown is checked with them known first: the trial's routes written out 238 to 124 M steps, http-endpoint-rule 659 to 103 M. No library hash moves. Model result: Opus, worked, 67 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91668,6 +91704,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8773,
+      "title": "Small test tools: task example:run should ignore the 'still checking' note, which appears on a loaded machine; dev/run-test stops a whole group for one name that matches nothing; stitchwort test keeps every file's results, 4.6 GB for 14 guide programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8766's lane and batch 86's check, 27 Dec. Routes written out still cost four to seven times what _ does (error-retry-cost.md, section 15).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
