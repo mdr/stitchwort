@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/safe-nat-of-a-length.sw:12:51 ]
+    │
+ 12 │ def report (names: List Text): Report := { kept = names.length }
+    │                                                   ──────┬─────  
+    │                                                         ╰─────── expected `SafeNat`, but this has type `Nat`
+    │ 
+    │ Note: a `Nat` becomes a `SafeNat` with `SafeNat.ofNat`, whose answer is `None` over 2^53 - 1; for a count, `SafeNat.capped xs.length` stops at that and is no `Option`
+────╯

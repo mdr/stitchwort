@@ -29,8 +29,27 @@ import Json.Tried (Good, Bad)
 --| page is a `List (Json.Tried Issue)`.
 --|
 --| To its description it is any JSON at all, so an OpenAPI document says
---| nothing of the item and [`Json.unread`] doesn't look inside: ask that of
---| the item's own type.
+--| nothing of the item, and [`Json.unread`] doesn't look inside: it says
+--| `issues[] (read by hand)`. To ask it of the items too, give the page its
+--| item's type as a parameter, and ask it of the page of plain items:
+--|
+--| ```stitchwort
+--|   import Std (Json, List, Option, Text)
+--|
+--|   @[json]
+--|   type Step = { name: Text, note: Option Text }
+--|
+--|   @[json]
+--|   type Listing (item: Type) = { steps: List item }
+--|
+--|   --| What the program reads.
+--|   type Steps = Listing (Json.Tried Step)
+--|
+--|   test "a misspelt name shows, also inside the items" :=
+--|     let shown := "{\"steps\":[{\"name\":\"a\",\"notes\":\"b\"}]}"
+--|     Json.unread (Listing Step) shown == Ok ["steps[].notes"]
+--|       ∧ Json.unread Steps shown == Ok ["steps[] (read by hand)"]
+--| ```
 
 --| A value that was read (`Good`), or the JSON that couldn't be, with the
 --| reason (`Bad`). `Bad` prints with [`Json.Error.shown`], so nothing of the

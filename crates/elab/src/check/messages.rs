@@ -359,7 +359,33 @@ impl<'e> Ctx<'e> {
         let before = store.label_subscripts.replace(true);
         let d = self.mismatch_worded(term, expected, found);
         store.label_subscripts.set(before);
-        d
+        match self.safe_number_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        }
+    }
+
+    /// For a `Nat` where a `SafeNat` is expected, or an `Int` where a
+    /// `SafeInt` is: how to make the one of the other.
+    fn safe_number_note(&self, expected: &Value, found: &Value) -> Option<&'static str> {
+        let g = self.g();
+        let is = |value: &Value, which| {
+            matches!(force(&g, value.clone()), Ok(Value::Data(d, _))
+                if g.env.registry().loaded_data(which) == Some(d))
+        };
+        if is(expected, Builtin::SafeNat) && is(found, Builtin::Nat) {
+            Some(
+                "a `Nat` becomes a `SafeNat` with `SafeNat.ofNat`, whose answer is `None` over \
+                 2^53 - 1; for a count, `SafeNat.capped xs.length` stops at that and is no `Option`",
+            )
+        } else if is(expected, Builtin::SafeInt) && is(found, Builtin::Int) {
+            Some(
+                "an `Int` becomes a `SafeInt` with `SafeInt.ofInt`, whose answer is `None` \
+                 further from 0 than 2^53 - 1",
+            )
+        } else {
+            None
+        }
     }
 
     /// Whether `value` is a `Bool` fact `e = True` at the top level: `Some(true)`

@@ -117,7 +117,8 @@ def Json.Unread.inFields (scope: Described.Scope) (hand: Bool) (inside: Text)
 --| out what it needs, nobody can tell what it skips. The list then says so,
 --| `customer (read by hand)`, where the text has a key there: `Ok []` is
 --| never said of what wasn't looked at. A test that knows of it has that
---| line in its list.
+--| line in its list. (The items of a list of `Json.Tried` are such a place;
+--| its doc shows how to ask of them too.)
 def Json.unread (a: Type) [auto codec: Json.Codec a] (text: Text): Result (List Text) Text :=
   match (Json.parse text, (Json.decodeText text: Result a Json.Error)) with
     | (Ok json, Ok _) => Ok (Json.Unread.inJson Described.Scope.empty False "" codec.described.shape json).unique
