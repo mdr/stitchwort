@@ -56,6 +56,7 @@ use crate::check::{
     insert,
 };
 use crate::let_facts::Twin;
+use crate::rows::End;
 use crate::rows::RowMeta;
 
 /// An ability declared with `ability`.
@@ -2253,10 +2254,14 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     if !seeded.is_empty() {
         let rest = match closed {
             true => None,
-            false => Some(cx.eval(&crate::rows::fresh_row(cx))?),
+            false => Some(crate::rows::fresh_row(cx)),
         };
-        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
+        let end = rest.as_ref().map(|rest| cx.eval(rest)).transpose()?;
+        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, end)? {
             cx.unify(&value, &row)?;
+        }
+        if let Some(rest) = &rest {
+            crate::rows::note_rest(cx, rest, false);
         }
     }
     cx.e.attempt.row_births.borrow_mut().push(RowBirth {
@@ -2491,11 +2496,23 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     if from_open && to_open && !same_tail {
         // `{A | ?f}` into `{B | ?t}`: with a fresh `?r`, `?f` is `B∖A | ?r`
         // and `?t` is `A∖B | ?r`.
-        let fresh = crate::rows::fresh_row(cx);
-        let fresh = cx.eval(&fresh)?;
+        let end = |row: &Row| match &row.tail {
+            Some(tail) => crate::rows::end_of(cx, tail),
+            None => Ok(End::Other),
+        };
+        let (given, wanted) = (end(&from)?, end(&to)?);
+        let unknown = crate::rows::fresh_row(cx);
+        let fresh = cx.eval(&unknown)?;
         let (for_from, for_to) = (missing_in(&from, &to), missing_in(&to, &from));
         extend_with(cx, &from, for_from, fresh.clone())?;
         extend_with(cx, &to, for_to, fresh)?;
+        // A parameter given the row of a call inside, itself worked out from
+        // what it was given (a handler's), has that one's rest. Given a row
+        // nothing says, it has no answer of its own.
+        if wanted != End::Other {
+            let unsaid = given != End::Rest || wanted == End::Unsaid;
+            crate::rows::note_rest(cx, &unknown, unsaid);
+        }
         from = refresh(cx, &from)?;
         to = refresh(cx, &to)?;
     } else if from_open && !same_tail {
@@ -3095,14 +3112,17 @@ pub fn close_inferred_divergence(cx: &Ctx, row: &Value, divergence: &Value) -> R
 /// more (the unknown becomes `extra` and a fresh unknown). Returns the
 /// wider row.
 fn extend(cx: &mut Ctx, row: &Row, extra: Vec<Label>) -> Result<Option<Row>> {
-    match &row.tail {
-        Some(tail) if is_unknown(cx, tail)? => {}
+    let end = match &row.tail {
+        Some(tail) if is_unknown(cx, tail)? => crate::rows::end_of(cx, tail)?,
         _ => return Ok(None),
-    }
+    };
     let fresh = crate::rows::fresh_row(cx);
-    let fresh = cx.eval(&fresh)?;
-    if !extend_with(cx, row, extra, fresh)? {
+    let rest = cx.eval(&fresh)?;
+    if !extend_with(cx, row, extra, rest)? {
         return Ok(None);
+    }
+    if matches!(end, End::Parameter | End::Rest) {
+        crate::rows::note_rest(cx, &fresh, false);
     }
     Ok(Some(refresh(cx, row)?))
 }

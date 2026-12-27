@@ -111,6 +111,86 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
     !divergence
 }
 
+/// The unknown an implicit row parameter ends in now that it was given the
+/// abilities of a computation run there: `?r` once `?e` is `{Emit Text | ?r}`.
+///
+/// Nothing may ever solve it. In `Open (() => prog ())`, for a proposition
+/// `Open [e: Effects] (prog: () → {Fail | e} a)`, the call has no row of its
+/// own to take `?e`'s from, and `?r` is the empty row: `e` is what the
+/// program performs besides `Fail`. It is kept apart from the parameters
+/// because it is defaulted later ([`Elaborator::default_rests`]).
+#[derive(Clone)]
+pub(crate) struct RowRest {
+    row: RowMeta,
+    /// Whether it is also what a call's row ends in that nothing says: the
+    /// `f` of `anyRow: Nat → {Fail | f} Nat`, run where `Emit Text` may be
+    /// performed, can have it or not. Then it isn't defaulted.
+    unsaid: bool,
+}
+
+/// What an unknown that a row ends in is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// An implicit row parameter ([`note_row_meta`]) given nothing yet.
+    Parameter,
+    /// What a parameter ends in after the abilities it was given.
+    Rest,
+    /// One that a call's row nothing says ends in too ([`RowRest::unsaid`]).
+    Unsaid,
+    /// None of these: a lambda's own row, say.
+    Other,
+}
+
+/// The unknown `item` stands for, if it still is one.
+fn still_unknown(g: &Ev, item: &RowMeta) -> Result<Option<usize>> {
+    Ok(match force(g, eval(g, &item.env, &item.meta)?)? {
+        Value::Neutral(Head::Meta(m), _) => Some(m),
+        _ => None,
+    })
+}
+
+/// What `tail`, the end of a row, is.
+pub(crate) fn end_of(cx: &Ctx, tail: &Value) -> Result<End> {
+    let g = cx.g();
+    let Value::Neutral(Head::Meta(unknown), _) = force(&g, tail.clone())? else {
+        return Ok(End::Other);
+    };
+    let mut end = End::Other;
+    for rest in cx.e.attempt.row_rests.borrow().iter() {
+        if still_unknown(&g, &rest.row)? == Some(unknown) {
+            if rest.unsaid {
+                return Ok(End::Unsaid);
+            }
+            end = End::Rest;
+        }
+    }
+    if end == End::Rest {
+        return Ok(end);
+    }
+    for item in cx.e.attempt.row_metas.borrow().iter().rev() {
+        if !item.divergence && still_unknown(&g, item)? == Some(unknown) {
+            return Ok(End::Parameter);
+        }
+    }
+    Ok(End::Other)
+}
+
+/// Records `rest` ([`RowRest`]).
+pub(crate) fn note_rest(cx: &Ctx, rest: &Term, unsaid: bool) {
+    cx.e.attempt.row_rests.borrow_mut().push(RowRest {
+        row: RowMeta {
+            env: cx.env.clone(),
+            types: cx.types.clone(),
+            names: cx.names.clone(),
+            meta: rest.clone(),
+            span: cx.span,
+            divergence: false,
+            settled_empty: false,
+        },
+        unsaid,
+    });
+}
+
 /// Whether `v` mentions an unknown that nothing has solved, and each one it
 /// mentions is one the end of the body settles, if nothing else does: a row
 /// unknown (an ability row or a divergence) made in this attempt, or one
@@ -431,16 +511,20 @@ impl Elaborator {
     pub(crate) fn settle_rows(&self, stuck: Option<stitchwort_syntax::Diagnostic>) -> Result<()> {
         while self.retry_rows()? {}
         let mut defaulted = self.default_rows()?;
-        if !defaulted.is_empty() {
-            let after = self.solve_obligations().and_then(|()| {
-                while self.retry(0, true)? {}
-                Ok(())
-            });
-            after.map_err(|d| explain_defaulted(d, &defaulted))?;
-        } else if let Some(d) = stuck {
-            self.attempt.obligations.borrow_mut().clear();
-            return Err(d);
-        } else {
+        let stuck = match defaulted.is_empty() {
+            true => Ok(stuck),
+            false => self.solve_obligations_to_the_end(),
+        };
+        let after = stuck.and_then(|stuck| {
+            if let Some(d) = stuck {
+                self.settle_rests(d)?;
+            }
+            while self.retry(0, true)? {}
+            Ok(())
+        });
+        after.map_err(|d| explain_defaulted(d, &defaulted))?;
+        if self.default_rests()? {
+            self.solve_obligations()?;
             while self.retry(0, true)? {}
         }
         let first = self.attempt.row_constraints.borrow().first().cloned();
@@ -454,7 +538,47 @@ impl Elaborator {
             return Err(explain_defaulted(d, &defaulted));
         }
         self.attempt.row_metas.borrow_mut().clear();
+        self.attempt.row_rests.borrow_mut().clear();
         Ok(())
+    }
+
+    /// Finds the instances that are left waiting, with `stuck` for an error,
+    /// by [`Elaborator::default_rests`]. If that doesn't, `stuck` it is.
+    fn settle_rests(&self, stuck: stitchwort_syntax::Diagnostic) -> Result<()> {
+        if self.default_rests()? {
+            let marks = crate::auto::Marks::of(self);
+            match self.solve_obligations() {
+                Err(d) if !crate::undo::fatal(&d) => {
+                    marks.put_back(self);
+                }
+                settled => return settled,
+            }
+        }
+        self.attempt.obligations.borrow_mut().clear();
+        Err(stuck)
+    }
+
+    /// Sets what the row parameters given abilities end in ([`RowRest`]) to
+    /// the empty row, where nothing solved it: whether any was. Last, after
+    /// the defaults of [`Elaborator::default_rows`] and what they solve, so
+    /// that it only decides a row that would be reported as unsolved.
+    fn default_rests(&self) -> Result<bool> {
+        let rests = std::mem::take(&mut *self.attempt.row_rests.borrow_mut());
+        let (unsaid, rests): (Vec<_>, Vec<_>) = rests.into_iter().partition(|rest| rest.unsaid);
+        let mut kept = Vec::new();
+        for rest in &unsaid {
+            kept.extend(still_unknown(&self.ev(), &rest.row)?);
+        }
+        let mut any = false;
+        for rest in rests {
+            match still_unknown(&self.ev(), &rest.row)? {
+                Some(m) if !kept.contains(&m) => any |= self.default_row_of(rest.row)?,
+                _ => {}
+            }
+        }
+        // For another call, after what this one settled.
+        self.attempt.row_rests.borrow_mut().extend(unsaid);
+        Ok(any)
     }
 
     /// Where each row unknown set to the empty row by [`settling_empty`] was

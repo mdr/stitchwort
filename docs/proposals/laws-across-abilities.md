@@ -290,6 +290,8 @@ since the part that calls is in a row of its own **[measured,
 2. **Using it.** For a program in `{Client, Clock, Sql db, Fail, Emit Text}`
    the checker doesn't work out `e`, and a program can't write a row as an
    argument **[measured, `logging`, `E-UNSOLVED` and `E-ABILITY`]**.
+   *(SW-8727, 27 December 2026: the checker works out `e` now, so `logging`
+   checks. A row still can't be written as an argument.)*
 
 **What a general law needs.** One of:
 

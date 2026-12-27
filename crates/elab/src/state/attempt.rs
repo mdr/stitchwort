@@ -52,6 +52,9 @@ pub(crate) struct Attempt {
     /// nothing else decides them (docs/proposals/effect-polymorphism.md
     /// §5.C.1, D1123).
     pub(crate) row_metas: RefCell<Vec<rows::RowMeta>>,
+    /// What each of those that was given abilities ends in, defaulted after
+    /// everything else.
+    pub(crate) row_rests: RefCell<Vec<rows::RowRest>>,
     /// Row comparisons put aside until more is known (`unify_postponing`),
     /// retried with the obligations.
     pub(crate) row_constraints: RefCell<Vec<rows::Postponed>>,
@@ -259,6 +262,7 @@ pub(crate) struct Mark {
     store: MetasMark,
     obligations: usize,
     row_metas: usize,
+    row_rests: usize,
     row_constraints: usize,
     queue: queue::Mark,
     awaiting_helpers: usize,
@@ -312,6 +316,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -362,6 +367,7 @@ impl Attempt {
             store: store.mark(),
             obligations: obligations.borrow().len(),
             row_metas: row_metas.borrow().len(),
+            row_rests: row_rests.borrow().len(),
             row_constraints: row_constraints.borrow().len(),
             queue: queue.mark(),
             awaiting_helpers: awaiting_helpers.borrow().len(),
@@ -384,6 +390,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -437,6 +444,7 @@ impl Attempt {
         parameter_metas.borrow_mut().retain(|m, _| *m < metas);
         obligations.borrow_mut().truncate(mark.obligations);
         row_metas.borrow_mut().truncate(mark.row_metas);
+        row_rests.borrow_mut().truncate(mark.row_rests);
         row_constraints.borrow_mut().truncate(mark.row_constraints);
         queue.restore(mark.queue, store, metas);
         awaiting_helpers
@@ -487,6 +495,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -533,6 +542,7 @@ impl Attempt {
         store.exchange(&other.store);
         obligations.swap(&other.obligations);
         row_metas.swap(&other.row_metas);
+        row_rests.swap(&other.row_rests);
         row_constraints.swap(&other.row_constraints);
         queue.exchange(&other.queue);
         awaiting_helpers.swap(&other.awaiting_helpers);
@@ -560,6 +570,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -615,6 +626,7 @@ impl Attempt {
         local_defaults.borrow_mut().clear();
         obligations.borrow_mut().clear();
         row_metas.borrow_mut().clear();
+        row_rests.borrow_mut().clear();
         row_constraints.borrow_mut().clear();
         queue.clear();
         awaiting_helpers.borrow_mut().clear();
@@ -634,6 +646,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -679,6 +692,7 @@ impl Attempt {
         store.clear_metas();
         obligations.get_mut().clear();
         row_metas.get_mut().clear();
+        row_rests.get_mut().clear();
         row_constraints.get_mut().clear();
         row_births.get_mut().clear();
         queue.clear();
