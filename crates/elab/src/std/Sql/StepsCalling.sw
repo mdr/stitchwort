@@ -64,17 +64,16 @@ def Sql.outcomeCalling (now: Instant)
 --|           | Err _ => Throw.throw "that job has its advice"
 --|
 --|     --| Asks another service, then saves what it said.
---|     @[allow "unused-ability"] -- the clock is there for `advisedSteps`, which needs this row
---|     def advised (expert: Origin) (id: Nat): {Client, Clock, Sql Shop, Fail, Throw Text} Text :=
+--|     def advised (expert: Origin) (id: Nat): {Client, Sql Shop, Fail, Throw Text} Text :=
 --|       noted id (Client.call Get expert Expert.advice id Text)
 --|
 --|     --| Any rule that a new job keeps is kept.
 --|     theorem advisedSteps ∀ (rule: Shop → Prop) (expert: Origin) (id: Nat)
 --|         (added: ∀ (advice: Text) => (Jobs.table.insert { id, advice }).Keeps rule):
 --|         Sql.StepsCalling rule (() => advised expert id) :=
---|       Sql.StepsCalling.call [call := () => Client.call Get expert Expert.advice id Text] [next := noted id] (match
---|         | Err _ => _ _ _ => byComputing
---|         | Ok advice => _ _ now kept => (added advice).step kept (saved := byComputing) (refused := _ => .impossible))
+--|       Sql.StepsCalling.callThenSql [call := () => Client.call Get expert Expert.advice id Text] [next := noted id] (match
+--|         | Err _ => _ => byComputing
+--|         | Ok advice => now kept => (added advice).step kept (saved := byComputing) (refused := _ => .impossible))
 --|
 --|     --| Many jobs in one request, and how many there were.
 --|     def advisedAll (expert: Origin) (ids: List Nat): {Client, Clock, Sql Shop, Fail, Throw Text} Nat :=
@@ -87,7 +86,7 @@ def Sql.outcomeCalling (now: Instant)
 --|         (Sql.StepsCalling.map (id => advisedSteps rule expert id (added id)))
 --|         (all _ _ => byComputing)
 --|
---| `(advisedSteps …).keeps before` is then [`Sql.keeps`]. Where nothing is
+--| `(advisedAllSteps …).keeps before` is then [`Sql.keeps`]. Where nothing is
 --| called, `_ _ now kept => …` goes on as for [`Sql.Steps`]: the first two are
 --| the answers and how many calls were made. A `_ => byComputing` is a program
 --| that has refused or failed.
@@ -97,9 +96,11 @@ def Sql.outcomeCalling (now: Instant)
 --| step. [`Sql.keepsThenCalling`] joins a proof of it as a whole to a
 --| `Sql.StepsCalling` of what the handler does next.
 --|
---| **The program's row** has to be this one, `Clock` and `Throw` included, or
---| [`Sql.WorkerSteps`]'s: with fewer, the laws don't fit it. A part that makes
---| no calls keeps the type it has, and is proved with the laws for that:
+--| **The program's row** has to be this one, or [`Sql.WorkerSteps`]'s: with
+--| fewer, most of the laws don't fit it. For one that calls and reads no clock,
+--| `{Client, Sql db, Fail, Throw r}`, there are [`Sql.StepsCalling.callThenSql`],
+--| as above, and [`Sql.StepsCalling.callNoClock`]. A part that makes no calls
+--| keeps the type it has, and is proved with the laws for that:
 --|
 --| | The part performs | Its proof | Carried here by |
 --| |---|---|---|
@@ -339,6 +340,80 @@ theorem Sql.StepsCalling.mapAnswer ∀ [rule: db → Prop]
     Sql.StepsCalling rule (() => f (prog ())) :=
   Sql.StepsCalling.bind [next := x => f x] steps (_ _ _ => byComputing)
 
+--| A program that calls and reads no clock, in the row of [`Sql.StepsCalling`].
+def Sql.Stepping.unclocked (prog: () → {Http.Client, Sql db, Fail, Throw r} a) ():
+    {Http.Client, Clock, Sql db, Fail, Throw r} a :=
+  prog ()
+
+--| [`Sql.outcomeCalling`] for a service of which no handler reads the clock, so
+--| that its type names none. For one such handler of a service that does read it,
+--| [`Sql.outcomeCalling`] says the same, and the laws named `NoClock` fit both.
+--| It is where all the routes are gone through that this one has to be written:
+--|
+--|     Http.Routes.everyHandler _ request
+--|       (answer => Sql.keeps rule shop way (Sql.outcomeCallingNoClock now answers answer))
+--|       …
+def Sql.outcomeCallingNoClock (now: Instant)
+    (answers: Http.Client.Answers) (service: () → {Http.Client, Sql db, Fail, Throw r} a):
+    () → {Sql db} Result (Result a r) Text :=
+  Sql.outcomeCalling now answers (Sql.Stepping.unclocked service)
+
+--| For the proof of [`Sql.StepsCalling.callNoClock`], as
+--| [`Sql.StepsCalling.callFrom`].
+theorem Sql.StepsCalling.callNoClockFrom ∀ (rule: db → Prop)
+    (call: () → {Http.Client} b) (next: b → {Http.Client, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (call ()))
+    (after: ∀ (x: b) => Sql.StepsCalling rule (() => next x)):
+    Sql.StepsCalling rule (Sql.Stepping.unclocked (() => next (call ()))) :=
+  answers made =>
+    match reify call with
+      | return x => after x answers made
+      | Http.Client.send asked, k =>
+        match tree with
+          | AlwaysCall later =>
+            Sql.StepsCalling.callNoClockFrom rule (() => k (answers made asked)) next (later _) after answers (made + 1)
+
+--| [`Sql.StepsCalling.call`] for a program whose type names no `Clock`,
+--| `{Http.Client, Sql db, Fail, Throw r}`. If nothing after the call calls
+--| again, [`Sql.StepsCalling.callThenSql`] asks for less.
+theorem Sql.StepsCalling.callNoClock ∀ [rule: db → Prop]
+    [call: () → {Http.Client} b] [next: b → {Http.Client, Sql db, Fail, Throw r} a]
+    (after: ∀ (x: b) => Sql.StepsCalling rule (() => next x)):
+    Sql.StepsCalling rule (Sql.Stepping.unclocked (() => next (call ()))) :=
+  Sql.StepsCalling.callNoClockFrom rule call next
+    (Effect.Always.tree (x => Unit) (call ()) (Effect.alwaysUnit (call ())))
+    after
+
+--| [`Sql.Stepping.answered`] for a program that reads no clock.
+def Sql.Stepping.answeredUnclocked (answers: Http.Client.Answers) (made: Nat)
+    (prog: () → {Http.Client, Sql db, Fail, Throw r} a) ():
+    {Clock, Sql db, Fail, Throw r} a :=
+  Sql.Stepping.answered answers made (Sql.Stepping.unclocked prog) ()
+
+--| [`Sql.Stepping.answeredTimed`], moved by way of the row without a clock.
+theorem Sql.Stepping.answeredUnclockedNone ∀ (answers: Http.Client.Answers)
+    (made: Nat) (prog: () → {Sql db, Fail, Throw r} a):
+    Sql.Stepping.answeredUnclocked answers made (() => prog ()) () = Sql.Stepping.toldTime prog () :=
+  Effect.passesInto (Sql.Stepping.answeredUnclocked answers made) cases
+
+--| A handler that calls another service, and after that only uses the database:
+--| `linked id (ask api id)`, say. Its type is
+--| `{Http.Client, Sql db, Fail, Throw r}` and `next`'s is
+--| `{Sql db, Fail, Throw r}`, so that neither names what it doesn't do, and
+--| `after` is a [`Sql.Steps`] for whatever the call came to. Name both parts,
+--| `[call := () => ask api id] [next := linked id]`.
+--|
+--| A handler that also reads the clock, or that calls again, has
+--| [`Sql.StepsCalling.call`].
+theorem Sql.StepsCalling.callThenSql ∀ [rule: db → Prop]
+    [call: () → {Http.Client} b] [next: b → {Sql db, Fail, Throw r} a]
+    (after: ∀ (x: b) => Sql.Steps rule (() => next x)):
+    Sql.StepsCalling rule (Sql.Stepping.unclocked (() => next (call ()))) :=
+  Sql.StepsCalling.callNoClock [next := x => next x] (x answers made =>
+    let steps: Sql.StepsWithClock rule (() => Sql.Stepping.answeredUnclocked answers made (() => next x) ()) :=
+      rewrite Sql.Stepping.answeredUnclockedNone answers made (() => next x) then Sql.Steps.withClock (after x)
+    steps)
+
 --| A program that is a `map` whose function calls other services: each step
 --| keeps the rule if each step of the function does, for any element, whatever
 --| its calls are answered.
@@ -574,6 +649,55 @@ theorem Sql.WorkerSteps.onlySql ∀ [rule: db → Prop] [prog: () → {Sql db, F
     let kept: Sql.StepsWithClock rule (() => Sql.Stepping.workedInRow answers made (() => prog ()) ()) :=
       rewrite Sql.Stepping.workedInRowNone answers made prog then Sql.StepsWithClock.onlySql steps
     kept
+
+--| A worker that calls and reads no clock, in the row of [`Sql.WorkerSteps`].
+def Sql.Stepping.unclockedWork (work: () → {Http.Client, Sql db, Fail} a) (): {Http.Client, Clock, Sql db, Fail} a :=
+  work ()
+
+--| For the proof of [`Sql.WorkerSteps.callNoClock`], as
+--| [`Sql.WorkerSteps.callFrom`].
+theorem Sql.WorkerSteps.callNoClockFrom ∀ (rule: db → Prop)
+    (call: () → {Http.Client} b) (next: b → {Http.Client, Sql db, Fail} a)
+    (tree: Effect.AlwaysTree (x => Unit) (call ()))
+    (after: ∀ (x: b) => Sql.WorkerSteps rule (() => next x)):
+    Sql.WorkerSteps rule (Sql.Stepping.unclockedWork (() => next (call ()))) :=
+  answers made =>
+    match reify call with
+      | return x => after x answers made
+      | Http.Client.send asked, k =>
+        match tree with
+          | AlwaysCall later =>
+            Sql.WorkerSteps.callNoClockFrom rule (() => k (answers made asked)) next (later _) after answers (made + 1)
+
+--| [`Sql.StepsCalling.callNoClock`] for a worker, `{Http.Client, Sql db, Fail}`.
+theorem Sql.WorkerSteps.callNoClock ∀ [rule: db → Prop]
+    [call: () → {Http.Client} b] [next: b → {Http.Client, Sql db, Fail} a]
+    (after: ∀ (x: b) => Sql.WorkerSteps rule (() => next x)):
+    Sql.WorkerSteps rule (Sql.Stepping.unclockedWork (() => next (call ()))) :=
+  Sql.WorkerSteps.callNoClockFrom rule call next
+    (Effect.Always.tree (x => Unit) (call ()) (Effect.alwaysUnit (call ())))
+    after
+
+--| [`Sql.Stepping.workedInRow`] for a worker that reads no clock.
+def Sql.Stepping.workedUnclocked (answers: Http.Client.Answers) (made: Nat)
+    (work: () → {Http.Client, Sql db, Fail} a) ():
+    {Clock, Sql db, Fail, Throw Empty} a :=
+  Sql.Stepping.worked answers made (Sql.Stepping.unclockedWork work) ()
+
+--| [`Sql.Stepping.workedInRowNone`], moved by way of the row without a clock.
+theorem Sql.Stepping.workedUnclockedNone ∀ (answers: Http.Client.Answers) (made: Nat) (prog: () → {Sql db, Fail} a):
+    Sql.Stepping.workedUnclocked answers made (() => prog ()) () = prog () :=
+  Effect.passesInto (Sql.Stepping.workedUnclocked answers made) cases
+
+--| [`Sql.StepsCalling.callThenSql`] for a worker: it calls, and after that only
+--| uses the database. The two parts are `{Http.Client}` and `{Sql db, Fail}`.
+theorem Sql.WorkerSteps.callThenSql ∀ [rule: db → Prop] [call: () → {Http.Client} b] [next: b → {Sql db, Fail} a]
+    (after: ∀ (x: b) => Sql.Steps [r := Empty] rule (() => next x)):
+    Sql.WorkerSteps rule (Sql.Stepping.unclockedWork (() => next (call ()))) :=
+  Sql.WorkerSteps.callNoClock [next := x => next x] (x answers made =>
+    let steps: Sql.StepsWithClock rule (() => Sql.Stepping.workedUnclocked answers made (() => next x) ()) :=
+      rewrite Sql.Stepping.workedUnclockedNone answers made (() => next x) then Sql.StepsWithClock.onlySql (after x)
+    steps)
 
 --| [`Sql.StepsCalling.mapAnswer`] for a worker.
 theorem Sql.WorkerSteps.mapAnswer ∀ [rule: db → Prop] [prog: () → {Http.Client, Clock, Sql db, Fail} a] [f: a → b]

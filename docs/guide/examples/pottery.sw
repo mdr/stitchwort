@@ -66,12 +66,11 @@ def linked (id: Nat) (answer: Result Payment Problem): {Sql Course, Fail, Throw 
       | Err clash => Fail.fail "place ${id}: the address wasn't saved: ${clash}"
 
 --| Asks for the payment of a place, and writes down where.
-@[allow "unused-ability"] -- the clock is in the row of the law that `asked` is proved with
-def asked (api: Origin) (id: Nat): {Client, Clock, Sql Course, Fail, Throw ApiError} Response := linked id (ask api id)
+def asked (api: Origin) (id: Nat): {Client, Sql Course, Fail, Throw ApiError} Response := linked id (ask api id)
 
 --| Holds a place, asks for the payment, and writes down where to pay.
 @[allow "split-transaction"] -- a call can't be in a transaction, and the second write takes no place
-def booked (api: Origin) (new: NewPlace): {Client, Clock, Sql Course, Fail, Throw ApiError} Response :=
+def booked (api: Origin) (new: NewPlace): {Client, Sql Course, Fail, Throw ApiError} Response :=
   asked api (held new.guest)
 -- end handler
 
@@ -81,7 +80,7 @@ def shown (id: Nat): {Sql Course, Fail, Throw ApiError} Response :=
     | Some { pay = Some pay, .. } => Http.ok { place = id, pay }
     | _ => Http.refuse Status.notFound "no_address" "no place with that number has an address to pay at"
 
-def respond (api: Origin) (request: Request): {Client, Clock, Sql Course, Fail, Throw ApiError} Response :=
+def respond (api: Origin) (request: Request): {Client, Sql Course, Fail, Throw ApiError} Response :=
   Http.Routes.respond
     [
       Route.on Post (Path.from "places" |> .body NewPlace) (booked api),
@@ -162,9 +161,9 @@ theorem heldGives ∀ (course: Course) (way: Sql.Way) (guest: Text) (before: cou
 -- begin asked-steps
 --| What comes after it keeps the rule, from any course that does.
 theorem askedSteps ∀ (api: Origin) (id: Nat): Sql.StepsCalling Course.Fits (() => asked api id) :=
-  Sql.StepsCalling.call [call := () => ask api id] [next := linked id] (match
-    | Err _ => _ _ => .impossible
-    | Ok payment => _ _ now kept =>
+  Sql.StepsCalling.callThenSql [call := () => ask api id] [next := linked id] (match
+    | Err _ => .impossible
+    | Ok payment => now kept =>
       (paidAtFits id payment.address).step kept (saved := byComputing) (refused := _ => .impossible))
 -- end asked-steps
 
@@ -172,7 +171,7 @@ theorem askedSteps ∀ (api: Origin) (id: Nat): Sql.StepsCalling Course.Fits (()
 theorem bookedKeeps ∀ (api: Origin) (new: NewPlace) (course: Course) (way: Sql.Way) (now: Instant)
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => booked api new)) :=
-  Sql.keepsThenCalling [next := asked api] (heldGives course way new.guest before) (id _ => askedSteps api id)
+  Sql.keepsThenCallingNoClock [next := asked api] (heldGives course way new.guest before) (id _ => askedSteps api id)
 -- end booked-keeps
 
 -- begin every-request
@@ -183,11 +182,11 @@ theorem neverOverfull ∀ (api: Origin) (request: Request) (course: Course) (way
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => respond api request)) :=
   Http.Routes.everyHandler _ request
-    (answer => Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => answer ())))
+    (answer => Sql.keeps Course.Fits course way (Sql.outcomeCallingNoClock now answers answer))
     (error => before)
     (
       Route.handles (new => bookedKeeps api new course way now answers before),
-      Route.handles (id => Sql.keepsWithCalls ((shownReads id).keeps before)),
+      Route.handles (id => Sql.keepsWithCallsNoClock ((shownReads id).keeps before)),
       ()
     )
 -- end every-request

@@ -47,8 +47,7 @@ def answered (place: (Nat, Nat)) (answer: Result Text Problem): {Sql Course, Fai
   | Err problem => Throw.throw problem.describe
   | Ok pay => linked place pay
 
-@[allow "unused-ability"] -- the clock is in the row of the law that `asked` is proved with
-def asked (api: Origin) (place: (Nat, Nat)): {Client, Clock, Sql Course, Fail, Throw Text} Text :=
+def asked (api: Origin) (place: (Nat, Nat)): {Client, Sql Course, Fail, Throw Text} Text :=
   answered place (addressOf api place.fst)
 
 --| No more places are held than there are, and none of guest `other`'s has an address.
@@ -119,13 +118,13 @@ theorem linkedSteps ∀ (other: Nat) (place: (Nat, Nat)) (pay: Text)
 theorem askedSteps ∀ (other: Nat) (api: Origin) (place: (Nat, Nat))
     (not: place.snd ≠ other):
     Sql.StepsCalling (course => Kept other course) (() => asked api place) :=
-  Sql.StepsCalling.call [call := () => addressOf api place.fst] [next := answered place] (match
-    | Err _ => _ _ => .impossible
-    | Ok pay => Sql.StepsCalling.noCallsOrClock (linkedSteps other place pay not))
+  Sql.StepsCalling.callThenSql [call := () => addressOf api place.fst] [next := answered place] (match
+    | Err _ => .impossible
+    | Ok pay => linkedSteps other place pay not)
 
 --| Given the time.
 @[allow "split-transaction"] -- the second write takes no place
-def booked (api: Origin) (guest: Nat) (now: Instant): {Client, Clock, Sql Course, Fail, Throw Text} Text :=
+def booked (api: Origin) (guest: Nat) (now: Instant): {Client, Sql Course, Fail, Throw Text} Text :=
   asked api (held guest now)
 
 theorem bookedKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (time: Instant) (course: Course) (way: Sql.Way)
@@ -133,7 +132,7 @@ theorem bookedKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (time: Instant) 
     (not: guest ≠ other)
     (before: Kept other course):
     Sql.keeps (course => Kept other course) course way (Sql.outcomeCalling now answers (() => booked api guest time)) :=
-  Sql.keepsThenCalling [next := asked api] (heldGives other course way guest time before) (place theirs =>
+  Sql.keepsThenCallingNoClock [next := asked api] (heldGives other course way guest time before) (place theirs =>
     askedSteps other api place (rewrite theirs then not))
 
 --| Asks the time itself.
@@ -197,41 +196,48 @@ def told (guest id: Nat) (answer: Result Text Problem): {Sql Course, Fail} () :=
       | Ok _ => ()
       | Err _ => Fail.fail "not saved"
 
-@[allow "unused-ability"] -- as for `asked`
-def tell (api: Origin) (guest: Nat): (place: Option Nat) → {Client, Clock, Sql Course, Fail} ()
+def tell (api: Origin) (guest: Nat): (place: Option Nat) → {Client, Sql Course, Fail} ()
   | None => ()
   | Some id => told guest id (addressOf api id)
 
 @[allow "split-transaction"] -- the second write takes no place
-def offered (api: Origin) (guest: Nat) (now: Instant): {Client, Clock, Sql Course, Fail} () :=
+def offered (api: Origin) (guest: Nat) (now: Instant): {Client, Sql Course, Fail} () :=
   tell api guest (claimed guest now)
+
+theorem claimedGives ∀ (other: Nat) (course: Course) (way: Sql.Way) (guest: Nat) (now: Instant)
+    (before: Kept other course):
+    Sql.keepsGiving
+      (course => Kept other course)
+      (_ => Unit)
+      course
+      way
+      (Sql.outcome [r := Empty] (() => claimed guest now)) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match free: taken.value course ≥ wheels with
+      | True => (before, ())
+      | False =>
+        match ran: (holding guest now).onModel way.asked course with
+          | Err _ => (before, ())
+          | Ok (id, after) => (
+            holdingKeeps other course after guest now id before free (Sql.Add.onModelSaved _ _ course after id ran),
+            ()
+          )
+
+theorem tellSteps ∀ (other: Nat) (api: Origin) (guest: Nat) (place: Option Nat)
+    (not: guest ≠ other):
+    Sql.WorkerSteps (course => Kept other course) (() => tell api guest place) :=
+  match place with
+    | None => _ _ => byComputing
+    | Some id => Sql.WorkerSteps.callThenSql [call := () => addressOf api id] [next := told guest id] (match
+      | Err _ => byComputing
+      | Ok pay => now kept =>
+        (paidAtKeeps other guest id pay not).step kept (saved := byComputing) (refused := _ => .impossible))
 
 theorem offeredKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (time: Instant) (course: Course) (way: Sql.Way)
     (now: Instant) (answers: Client.Answers)
     (not: guest ≠ other)
     (before: Kept other course):
     Sql.keeps (course => Kept other course) course way (Sql.workerOutcome now answers (() => offered api guest time)) :=
-  let claim: Sql.keepsGiving
-    (course => Kept other course)
-    (_ => Unit)
-    course
-    way
-    (Sql.outcome [r := Empty] (() => claimed guest time)) :=
-    let (closed, same) := Sql.Closed.aroundIs
-    rewrite same then
-      match free: taken.value course ≥ wheels with
-        | True => (before, ())
-        | False =>
-          match ran: (holding guest time).onModel way.asked course with
-            | Err _ => (before, ())
-            | Ok (id, after) => (
-              holdingKeeps other course after guest time id before free (Sql.Add.onModelSaved _ _ course after id ran),
-              ()
-            )
-  Sql.keepsThenWorking [next := tell api guest] claim (place _ =>
-    match place with
-      | None => _ _ => byComputing
-      | Some id => Sql.WorkerSteps.call [call := () => addressOf api id] [next := told guest id] (match
-        | Err _ => _ _ => byComputing
-        | Ok pay => _ _ now kept =>
-          (paidAtKeeps other guest id pay not).step kept (saved := byComputing) (refused := _ => .impossible)))
+  Sql.keepsThenWorkingNoClock [next := tell api guest] (claimedGives other course way guest time before) (place _ =>
+    tellSteps other api guest place not)
