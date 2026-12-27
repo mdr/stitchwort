@@ -1,0 +1,252 @@
+-- SW-8821, 27 December 2026, compiler of batch 89. Steps for a row that ends in `e`, with one induction over the
+-- computation itself. Two files of a scratch copy of the library: this one as std/Sql/Follow.sw, and from the second
+-- `namespace` line on, std/Sql/Handled.sw. Both check. Used by open-row-worker.sw.txt.
+namespace Sql.Follow
+import Effect (Comp, Effects, SigMap, Plus, translate, bind, foldComp)
+import Effect.AlwaysTreeOf (AlwaysCall)
+import Sql.Answer (Known)
+import Sql.Mark (Begin, Unmeant)
+
+--| Nobody performs it. No program has exactly the row of `Steps`, so every program is moved into it.
+ability Sql.Follow.Beside where
+  nothing: () → {Sql.Follow.Beside} ()
+
+--| `o` by itself, in the row of `like`.
+def Sql.Follow.onceIn [op: Type] [res: op → Type] [d: Type] (like: () → Comp op res d) (o: op): () → Comp op res (res o) :=
+  () => Comp.Call o (y => Comp.Done y)
+
+--| What is asked of a program that only uses the database: each write keeps `rule`,
+--| from any state that does, and `ends` holds of what it comes to.
+def Sql.Follow.asking (rule: db → Prop) (ends: a → Prop) (prog: () → {Sql db} a): Prop :=
+  handle prog() with
+    | return x => ends x
+    | Sql.ask _, resume => ∀ (now: db) (way: Sql.Way) => rule now → resume (Known now way)
+    | Sql.write write, resume =>
+      ∀ (now: db) => rule now
+        → (match write.apply now with
+          | Ok after => (rule after ∧ resume (Ok (Ok ())): Prop)
+          | Err clash => resume (Ok (Err clash)))
+    | Sql.add add, resume =>
+      ∀ (now: db) (way: Sql.Way) => rule now
+        → (match add.onModel way now with
+          | Ok saved => (rule saved.snd ∧ resume (Ok (Ok saved.fst)): Prop)
+          | Err clash => resume (Ok (Err clash)))
+    | Sql.mark mark, resume =>
+      match mark with
+        | Unmeant text => Sql.NeedsMeaning text
+        | _ => resume (Ok ())
+
+--| The one law that knows the database's operations.
+theorem Sql.Follow.askingOn ∀ [rule: db → Prop] [was goesOn: a → Prop]
+    (on: ∀ (y: a) => was y → goesOn y)
+    (prog: () → {Sql db} a) (tree: Effect.AlwaysTree (x => Unit) (prog ()))
+    (held: Sql.Follow.asking rule was prog):
+    Sql.Follow.asking rule goesOn prog :=
+  match reify prog with
+    | return y => on y held
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          Sql.Follow.askingOn on (() => k (Known now way)) (later _) (held now way kept)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let asked := held now kept
+          match write.apply now with
+            | Ok _ => (asked.left, Sql.Follow.askingOn on (() => k (Ok (Ok ()))) (later _) asked.right)
+            | Err clash => Sql.Follow.askingOn on (() => k (Ok (Err clash))) (later _) asked
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let asked := held now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (asked.left, Sql.Follow.askingOn on (() => k (Ok (Ok key))) (later _) asked.right)
+            | Err clash => Sql.Follow.askingOn on (() => k (Ok (Err clash))) (later _) asked
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => held
+            | _ => Sql.Follow.askingOn on (() => k (Ok ())) (later _) held
+
+def Sql.Follow.folded [op: Type] [res: op → Type] [a: Type] (prog: Comp op res a) (ends: a → Prop)
+    (asks: (o: op) → (res o → Prop) → Prop): Prop :=
+  foldComp ends asks prog
+
+--| Each write of `prog` keeps `rule`, whatever everything else is answered, and `ends`
+--| holds of what it comes to. A fold of the program into a proposition: `e` is never computed with.
+def Sql.Follow.To [e: Effects] (rule: db → Prop) (ends: a → Prop) (prog: () → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} a): Prop :=
+  let like: () → {Sql db} () := () => ()
+  Sql.Follow.folded (prog ()) ends (o goesOn => match o with
+    | Plus.L _ => ∀ y => goesOn y
+    | Plus.R (Plus.L _) => ∀ y => goesOn y
+    | Plus.R (Plus.R (Plus.L asked)) => Sql.Follow.asking rule goesOn (Sql.Follow.onceIn like (Plus.L asked))
+    | Plus.R (Plus.R (Plus.R _)) => ∀ y => goesOn y)
+
+def Sql.Follow.Steps [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} a): Prop :=
+  Sql.Follow.To [e := e] rule (_ => True) prog
+
+--| At an operation, what is asked follows from what was, if what was asked of the rest does.
+theorem Sql.Follow.stepOn ∀ [e: Effects] [r: Type] [rule: db → Prop] [endsB: b → Prop] [endsA: a → Prop]
+    (o: Plus _ (Plus _ (Plus _ (Plus _ _))))
+    (was: _ → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} b) (goesOn: _ → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} a)
+    (on: ∀ (y: _) => Sql.Follow.To [e := e] rule endsB (() => was y) → Sql.Follow.To [e := e] rule endsA (() => goesOn y))
+    (held: Sql.Follow.To [e := e] rule endsB (() => Comp.Call o was)):
+    Sql.Follow.To [e := e] rule endsA (() => Comp.Call o goesOn) :=
+  let like: () → {Sql db} () := () => ()
+  match o with
+    | Plus.L _ => y => on y (held y)
+    | Plus.R (Plus.L _) => y => on y (held y)
+    | Plus.R (Plus.R (Plus.L asked)) =>
+      Sql.Follow.askingOn on (Sql.Follow.onceIn like (Plus.L asked)) (Effect.Always.tree (x => Unit) _ (Effect.alwaysUnit _)) held
+    | Plus.R (Plus.R (Plus.R _)) => y => on y (held y)
+
+--| The one induction over the computation: a first part, and what follows it for whatever it comes to.
+theorem Sql.Follow.bindFrom ∀ [e: Effects] [r: Type] [rule: db → Prop] [endsB: b → Prop] [endsA: a → Prop]
+    (first: Comp (Plus _ (Plus _ (Plus _ (Plus _ _)))) _ b) (next: b → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} a)
+    (steps: Sql.Follow.To [e := e] rule endsB (() => first))
+    (after: ∀ (x: b) => endsB x → Sql.Follow.To [e := e] rule endsA (() => next x)):
+    Sql.Follow.To [e := e] rule endsA (() => bind first next) :=
+  match first with
+    | Done x => after x steps
+    | Call o rest =>
+      Sql.Follow.stepOn o rest (y => bind (rest y) next) (y held => Sql.Follow.bindFrom (rest y) next held after) steps
+
+--| A program moved into the row.
+def Sql.Follow.Moved [op: Type] [res: op → Type] [op2: Type] [res2: op2 → Type] [a: Type]
+    (of: (() → Comp op2 res2 a) → Prop) (moving: SigMap op res op2 res2) (program: Comp op res a): Prop :=
+  of (() => translate moving program)
+
+theorem Sql.Follow.stepsBind ∀ [e: Effects] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [first: Comp op res b] [next: b → Comp op res a]
+    (steps: Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving first)
+    (after: ∀ (x: b) => Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (next x)):
+    Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (bind first next) :=
+  rewrite Effect.translateBind moving next first then
+    Sql.Follow.bindFrom (translate moving first) _ steps (x _ => after x)
+
+--| `o`, by itself, is asked the same in the row of the part's theorem (`own`) as in the handler's (`inner`, then `outer`).
+--| The two rows may have different `e`s.
+def Sql.Follow.Same [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type]
+    [op: Type] [res: op → Type] [op3: Type] [res3: op3 → Type]
+    (asked: (x: Type) → (x → Prop) → (() → Comp op2 res2 x) → Prop)
+    (wanted: (x: Type) → (x → Prop) → (() → Comp op3 res3 x) → Prop)
+    (own: SigMap op1 res1 op2 res2) (inner: SigMap op1 res1 op res) (outer: SigMap op res op3 res3) (o: op1): Prop :=
+  ∀ (ends: res1 o → Prop) =>
+    asked (res1 o) ends (() => translate own (Comp.Call o (y => Comp.Done y)))
+    = wanted (res1 o) ends (() => translate outer (translate inner (Comp.Call o (y => Comp.Done y))))
+
+--| A part, whose theorem is in a row with another `e`.
+theorem Sql.Follow.partFrom ∀ [e1 e2: Effects] [r: Type] [rule: db → Prop] [ends: a → Prop]
+    [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type]
+    [own: SigMap op1 res1 _ _] [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _]
+    (part: Comp op1 res1 a)
+    (steps: Sql.Follow.Moved (Sql.Follow.To [e := e1] [r := r] rule ends) own part)
+    (each: ∀ (o: op1) =>
+      Sql.Follow.Same (x => Sql.Follow.To [e := e1] [r := r] [a := x] rule) (x => Sql.Follow.To [e := e2] [r := r] [a := x] rule)
+        own inner outer o):
+    Sql.Follow.Moved (Sql.Follow.To [e := e2] [r := r] rule ends) outer (translate inner part) :=
+  match part with
+    | Done x => steps
+    | Call o rest =>
+      let was: res1 o → Prop := y => Sql.Follow.Moved (Sql.Follow.To [e := e1] [r := r] rule ends) own (rest y)
+      let once: Sql.Follow.Moved (Sql.Follow.To [e := e2] [r := r] rule was) outer (translate inner (Comp.Call o (y => Comp.Done y))) :=
+        rewrite <- each o was then steps
+      Sql.Follow.bindFrom (translate outer (translate inner (Comp.Call o (y => Comp.Done y))))
+        (y => translate outer (translate inner (rest y))) once (y held => Sql.Follow.partFrom (rest y) held each)
+
+theorem Sql.Follow.stepsPart ∀ [e1 e2: Effects] [r: Type] [rule: db → Prop]
+    [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type]
+    [own: SigMap op1 res1 _ _] [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _]
+    [part: Comp op1 res1 a]
+    (steps: Sql.Follow.Moved (Sql.Follow.Steps [e := e1] [r := r] rule) own part)
+    (each: ∀ (o: op1) =>
+      Sql.Follow.Same (x => Sql.Follow.To [e := e1] [r := r] [a := x] rule) (x => Sql.Follow.To [e := e2] [r := r] [a := x] rule)
+        own inner outer o):
+    Sql.Follow.Moved (Sql.Follow.Steps [e := e2] [r := r] rule) outer (translate inner part) :=
+  Sql.Follow.partFrom part steps each
+
+--| A part that never touches the database: `each` says so of each of its operations.
+theorem Sql.Follow.stepsOutside ∀ [e: Effects] [r: Type] [rule: db → Prop]
+    [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type]
+    [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _] [part: Comp op1 res1 a]
+    (each: ∀ (o: op1) =>
+      Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) outer (translate inner (Comp.Call o (y => Comp.Done y)))):
+    Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) outer (translate inner part) :=
+  match part with
+    | Done x => byComputing
+    | Call o rest =>
+      Sql.Follow.bindFrom [endsB := _ => True] (translate outer (translate inner (Comp.Call o (y => Comp.Done y))))
+        (y => translate outer (translate inner (rest y))) (each o) (y _ => Sql.Follow.stepsOutside [part := rest y] each)
+
+theorem Sql.Follow.stepsForEach ∀ [e: Effects] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [xs: List a] [f: a → Effect.CompIn (Effect.Effects.Ops op res) ()]
+    (each: ∀ (x: a) => Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (f x)):
+    Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (xs.forEach [e := Effect.Effects.Ops op res] f) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Sql.Follow.stepsBind [first := f x] [next := _ => rest.forEach [e := Effect.Effects.Ops op res] f]
+        (each x) (_ => Sql.Follow.stepsForEach [f := f] each)
+
+theorem Sql.Follow.stepsFilterMap ∀ [e: Effects] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [xs: List a] [f: a → Effect.CompIn (Effect.Effects.Ops op res) (Option b)]
+    (each: ∀ (x: a) => Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (f x)):
+    Sql.Follow.Moved (Sql.Follow.Steps [e := e] [r := r] rule) moving (xs.filterMap [e := Effect.Effects.Ops op res] f) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Sql.Follow.stepsBind [first := f x]
+        [next := y => bind (rest.filterMap [e := Effect.Effects.Ops op res] f) (ys => Comp.Done (List.consSome y ys))]
+        (each x) (y =>
+          Sql.Follow.stepsBind [first := rest.filterMap [e := Effect.Effects.Ops op res] f]
+            [next := ys => Comp.Done (List.consSome y ys)] (Sql.Follow.stepsFilterMap [f := f] each) (_ => byComputing))
+
+-- std/Sql/Handled.sw
+namespace Sql.Handled
+import Effect (Comp, Effects, Plus)
+
+--| One induction for every handler: `run` turns what `asked` says of a program into what `wanted` says of what it
+--| leaves, if it does at each operation.
+theorem Sql.Handled.runAny ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (asked: (() → Comp op1 res1 a) → Prop) (wanted: (() → Comp op2 res2 b) → Prop)
+    (run: (() → Comp op1 res1 a) → () → Comp op2 res2 b)
+    (ends: ∀ (x: a) => wanted (run (() => Comp.Done x)))
+    (each: ∀ (o: op1) (rest: res1 o → Comp op1 res1 a) =>
+      (∀ (y: res1 o) => asked (() => rest y) → wanted (run (() => rest y)))
+        → asked (() => Comp.Call o rest) → wanted (run (() => Comp.Call o rest)))
+    (program: Comp op1 res1 a) (holds: asked (() => program)):
+    wanted (run (() => program)) :=
+  match program with
+    | Done x => ends x
+    | Call o rest => each o rest (y => Sql.Handled.runAny asked wanted run ends each (rest y)) holds
+
+--| `program` with each line of its log written by `write`.
+def Sql.Handled.writing [e: Effects] (write: c → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} ())
+    (program: () → {Emit c, Sql db, Fail, Throw r, Sql.Follow.Beside | e} a): () → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} a :=
+  () => Emit.forEach write program
+
+--| The steps are kept if `write` keeps the rule. It may use the database itself.
+theorem Sql.Handled.logged ∀ [e: Effects] [rule: db → Prop] [r: Type]
+    [write: c → {Sql db, Fail, Throw r, Sql.Follow.Beside | e} ()]
+    [program: () → {Emit c, Sql db, Fail, Throw r, Sql.Follow.Beside | e} a]
+    (writes: ∀ (line: c) => Sql.Follow.Steps [e := e] rule (() => write line))
+    (steps: Sql.Follow.Steps rule (() => program ())):
+    Sql.Follow.Steps [e := e] rule (Sql.Handled.writing write (() => program ())) :=
+  Sql.Handled.runAny
+    ((program: () → {Emit c, Sql db, Fail, Throw r, Sql.Follow.Beside | e} a) => Sql.Follow.Steps [r := r] rule (() => program ()))
+    (program => Sql.Follow.Steps [e := e] [r := r] rule program)
+    (Sql.Handled.writing write)
+    (_ => byComputing)
+    (o rest later held => match o with
+      | Plus.L _ => y => later y (held y)
+      | Plus.R (Plus.L _) => y => later y (held y)
+      | Plus.R (Plus.R (Plus.L emitted)) =>
+        cases emitted then Sql.Follow.bindFrom (write _) _ (writes _) (_ _ => later () (held ()))
+      | Plus.R (Plus.R (Plus.R (Plus.L asked))) =>
+        let like: () → {Sql db} () := () => ()
+        Sql.Follow.askingOn later (Sql.Follow.onceIn like (Plus.L asked))
+          (Effect.Always.tree (x => Unit) _ (Effect.alwaysUnit _)) held
+      | Plus.R (Plus.R (Plus.R (Plus.R (Plus.L _)))) => y => later y (held y)
+      | Plus.R (Plus.R (Plus.R (Plus.R (Plus.R _)))) => y => later y (held y))
+    (program ()) steps
