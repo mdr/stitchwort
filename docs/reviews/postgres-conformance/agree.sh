@@ -1,11 +1,10 @@
 #!/bin/sh
 # `task test:postgres`: does each statement of Std.Sql mean on a real
-# PostgreSQL what it means on the model (SW-7995)? Starts a throwaway
-# server on 127.0.0.1, runs agreement.sw against a database in the C
-# locale and one in an ICU locale, and stops the server it started, however
-# it ends. PostgreSQL's tools must be on PATH:
+# PostgreSQL what it means on the model (SW-7995)? Runs agreement.sw
+# against a database in the C locale and one in an ICU locale, on the
+# server that dev/with-postgres makes for it:
 #
-#   nix shell nixpkgs#postgresql -c sh docs/reviews/postgres-conformance/agree.sh STITCHWORT [SEED] [COUNT] [PORT]
+#   dev/with-postgres -- sh docs/reviews/postgres-conformance/agree.sh STITCHWORT [SEED] [COUNT]
 #
 # STITCHWORT is the compiler's binary; SEED (default 1) chooses the
 # generated models and statements, and COUNT (default 40) how many queries
@@ -19,33 +18,23 @@
 # status is 0 when nothing differed and every kind of operation was
 # compared; a failure says the seed to run again.
 set -u
+: "${WITH_POSTGRES_LOG:?run this under dev/with-postgres, on a server of its own}"
 stitchwort=$1
 seed=${2:-1}
 count=${3:-40}
-port=${4:-55495}
 here=$(cd "$(dirname "$0")" && pwd)
+# The program runs in a folder of its own, so that its check cache isn't left here.
 work=$(mktemp -d "${TMPDIR:-/tmp}/sw-postgres.XXXXXX") || exit 1
-data=$work/data
-started=no
-
-finish() {
-  if [ "$started" = yes ]; then pg_ctl stop -m immediate -D "$data" > /dev/null 2>&1; fi
-  rm -rf "$work"
-}
-trap finish EXIT
+trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
-initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" 2>&1 || { cat "$work/initdb.log"; exit 1; }
-pg_ctl start -w -D "$data" -l "$work/server.log" \
-  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories= -c fsync=off" > /dev/null \
-  || { cat "$work/server.log"; exit 1; }
-started=yes
-createdb -h 127.0.0.1 -p "$port" -U desk agree_c || exit 1
-createdb -h 127.0.0.1 -p "$port" -U desk --template=template0 --locale-provider=icu --icu-locale=en-US agree_icu || exit 1
+createuser --superuser desk || exit 1 # agreement.sw signs in as desk
+createdb -O desk agree_c || exit 1
+createdb -O desk --template=template0 --locale-provider=icu --icu-locale=en-US agree_icu || exit 1
 
 status=0
 for database in agree_c agree_icu; do
-  (cd "$work" && "$stitchwort" run "$here/agreement.sw" -- "$port" "$database" "$seed" "$count") || status=1
+  (cd "$work" && "$stitchwort" run "$here/agreement.sw" -- "$PGPORT" "$database" "$seed" "$count") || status=1
 done
 if [ "$status" != 0 ]; then
   echo "test:postgres failed: run it again with SEED=$seed COUNT=$count"
