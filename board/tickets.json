@@ -1,5 +1,5 @@
 {
-  "next": 8871,
+  "next": 8872,
   "tickets": [
     {
       "id": 47,
@@ -93485,6 +93485,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8871,
+      "title": "Batch 92's four failing tests: nested dot calls with an error dearer (dot_prefix), on-call-apart.sw only warns, shelfIsNew's doc example, apartThrough in the list of decision procedures",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
