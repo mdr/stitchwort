@@ -45,6 +45,9 @@ impl Metas for One {
     fn epoch(&self) -> u64 {
         1
     }
+    fn solved(&self) -> u64 {
+        0
+    }
 }
 
 /// The spine paths: `J` stuck on `?0`, then `?0` solved with a number. Forcing

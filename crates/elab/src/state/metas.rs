@@ -235,6 +235,10 @@ impl stitchwort_core::Metas for MetaStore {
     fn epoch(&self) -> u64 {
         self.meta_epoch.get()
     }
+
+    fn solved(&self) -> u64 {
+        self.stamps_given.get()
+    }
 }
 
 /// How many metavariables there were and how long the trail was: where a
@@ -449,8 +453,8 @@ impl MetaStore {
 
     /// Whether nothing has been solved since the [`MetaStore::meta_epoch`]
     /// began: then every call's kept unfolding that may be used now was
-    /// computed with exactly the solutions there are now. Otherwise one may
-    /// be stuck on an unknown solved since.
+    /// computed with exactly the solutions there are now. Otherwise a value
+    /// taken out of one may be stuck on an unknown solved since.
     pub(crate) fn epoch_adds_nothing(&self) -> bool {
         self.solved_in.get() != self.meta_epoch.get()
     }

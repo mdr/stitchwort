@@ -490,11 +490,13 @@ pub(super) enum Task {
 // record ends with the outermost comparison.
 //
 // Unfoldings kept from before (SW-8710). The solutions aren't quite all that
-// was solved: a call keeps its unfolding, and one kept since before the latest
-// solution may be stuck where one made now computes. `stale` and `afresh` mend
-// that only a few calls deep. Once anything is taken back every unfolding is
-// made anew (`MetaStore::meta_epoch`), so the same solutions can then give
-// another answer, and a pair found different before has to be compared again:
+// was solved. A call's stuck unfolding is made again once anything is solved
+// (`Kept::stuck_at` in the kernel's `value.rs`, SW-8755), but a value already
+// taken out of one, a definition stuck on its arguments, stays as it was, and
+// `stale` and `afresh` mend that only a few calls deep. Once anything is taken
+// back every unfolding is made anew (`MetaStore::meta_epoch`), so the same
+// solutions can then give another answer, and a pair found different before has
+// to be compared again:
 // `examples/accept/calls-compared-again-after-undo.sw` was refused. So whether
 // anything has been solved since solutions were last taken back
 // (`MetaStore::epoch_adds_nothing`) is part of what a pair is filed under.
