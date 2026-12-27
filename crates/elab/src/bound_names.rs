@@ -16,6 +16,18 @@
 //! parameter it doesn't tell is a variable at a level the context hasn't
 //! reached (a *stand-in*), which may be anything ([`stands_in`]).
 //!
+//! **A name of an arm that is a plain value.** The type a field is declared
+//! with has its data type's parameters in it, so `hold` in
+//! `match (holdById id).first.means way db with | Some hold => …` has a
+//! stand-in for its type, and so would be taken for a computation that may
+//! have to be run: every proof that failed under such a `match` was checked
+//! a second time, both ways at each `match` (SW-8766). So where an arm leaves
+//! such a name, the type matched is read once more with the parameters that
+//! the receivers of its dot calls tell ([`filled_type_of`]). That is used
+//! for one thing: a name found to be of a data type known in full, with no
+//! computation in it, performs nothing alone ([`Binding::plain`]). So are
+//! the two halves of a proof of `p ∧ q`, whatever `p` and `q` are.
+//!
 //! **What a type was read through.** The memo ([`crate::performs_memo`])
 //! reuses an answer once a name the walk went past is in the context, unless
 //! the answer read it. An answer can depend on a name it doesn't read:
@@ -85,6 +97,9 @@ struct Binding {
     /// What that was read through (the module doc).
     roots: Names,
     verdicts: Verdicts,
+    /// Whether it is known to be a proof or a value with no computation in
+    /// it, though `ty` doesn't say (the module doc).
+    plain: bool,
 }
 
 /// A few names, by their hashes.
@@ -249,6 +264,7 @@ pub(crate) fn push(cx: &Ctx, name: &str, known: Known, read: ReadType) -> Result
             ty,
             roots,
             verdicts: Vec::new(),
+            plain: false,
         })
     });
     Ok(())
@@ -289,12 +305,106 @@ pub(crate) fn push_let(cx: &Ctx, name: &str, written: Option<&Expr>, value: &Exp
     push(cx, name, known, read)
 }
 
-/// Goes past an arm's `patterns`, which match values of `types`.
-pub(crate) fn push_patterns(cx: &Ctx, patterns: &[Pattern], types: &[ReadType]) -> Result<()> {
+/// Goes past an arm's `patterns`, which match the values of `scrutinees`, of
+/// `types`.
+pub(crate) fn push_patterns(
+    cx: &Ctx,
+    patterns: &[Pattern],
+    scrutinees: &[Scrutinee],
+    types: &[ReadType],
+) -> Result<()> {
     for (i, pattern) in patterns.iter().enumerate() {
+        let first = NAMES.with_borrow(Vec::len);
         push_pattern(cx, pattern, types.get(i).cloned().unwrap_or_default())?;
+        if let Some(scrutinee) = scrutinees.get(i)
+            && some_type_unread(cx, first)?
+        {
+            note_plain(cx, pattern, &scrutinee.expr, first)?;
+        }
     }
     Ok(())
+}
+
+/// Whether the type of a name gone past since there were `first` isn't known.
+fn some_type_unread(cx: &Ctx, first: usize) -> Result<bool> {
+    let types: Vec<_> = NAMES.with_borrow(|names| {
+        let since = names[first..].iter();
+        since.map(|b| b.ty.clone()).collect()
+    });
+    for ty in types {
+        let known = match ty {
+            Some(ty) => !stands_in(cx, &ty)?,
+            None => false,
+        };
+        if !known {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Notes which of the names of `pattern`, those from `first` on, are plain
+/// values ([`Binding::plain`]), by the type of `scrutinee` filled in.
+#[inline(never)]
+fn note_plain(cx: &Ctx, pattern: &Pattern, scrutinee: &Expr, first: usize) -> Result<()> {
+    let (ty, read) = reading(|| filled_type_of(cx, scrutinee))?;
+    // Only a type that is the same in the context.
+    if ty.is_none() || read.numeral || read.roots.any || !read.roots.hashes.is_empty() {
+        return Ok(());
+    }
+    // The same names again, in the same order, with the types this gives.
+    let mark = Mark::new();
+    let again = mark.0;
+    let filled = ReadType {
+        ty,
+        ..ReadType::default()
+    };
+    push_pattern(cx, pattern, filled)?;
+    let found = NAMES.with_borrow_mut(|names| names.split_off(again));
+    let mut plain = Vec::with_capacity(found.len());
+    for binding in found {
+        plain.push(match (binding.known, binding.ty) {
+            (Known::Proof, _) => true,
+            (_, Some(ty)) => {
+                known_in_full(cx, ty.clone())? && !effects::holds_computation(cx, &ty)?
+            }
+            _ => false,
+        });
+    }
+    NAMES.with_borrow_mut(|names| {
+        for (binding, plain) in names[first..].iter_mut().zip(plain) {
+            binding.plain = plain;
+        }
+    });
+    Ok(())
+}
+
+/// [`type_of`], with the parameters of a dot call's type that its receiver's
+/// type tells in their places.
+fn filled_type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+    // Depth: brackets and receivers, whose nesting the parser limits.
+    let mut explicit = 0;
+    let mut head = expr;
+    while let Expr::App(f, a) = head {
+        match &**a {
+            Expr::NamedArg(.., Bracket::Square) => {}
+            Expr::NamedArg(.., Bracket::Round) => return Ok(None),
+            _ => explicit += 1,
+        }
+        head = f;
+    }
+    match head {
+        Expr::Bracketed(inner, _) if explicit == 0 => filled_type_of(cx, inner),
+        Expr::Field(recv, field, _) if crate::dot::helper(cx, recv, field).is_none() => {
+            let Some(id) = crate::dot::target(cx, recv, field)? else {
+                return Ok(None);
+            };
+            let receiver = filled_type_of(cx, recv)?;
+            let ty = crate::kernel::def_ty(&cx.g(), id)?;
+            effects::given_to(cx, ty, explicit + 1, receiver)
+        }
+        _ => type_of(cx, expr),
+    }
 }
 
 /// Goes past the variables of `pattern`, which matches a value of the type
@@ -323,6 +433,17 @@ fn push_pattern(cx: &Ctx, pattern: &Pattern, read: ReadType) -> Result<()> {
         Pattern::Or(alternatives, _) => {
             for p in alternatives {
                 push_pattern(cx, p, read.part(None))?;
+            }
+        }
+        // Each half is a proof.
+        Pattern::Tuple(a, b, _) if param(Builtin::And, 0).is_some() => {
+            for (i, half) in [a, b].into_iter().enumerate() {
+                match &**half {
+                    Pattern::Var(name) => {
+                        push(cx, &name.text, Known::Proof, ReadType::default())?;
+                    }
+                    half => push_pattern(cx, half, read.part(param(Builtin::And, i)))?,
+                }
             }
         }
         Pattern::Tuple(a, b, _) => {
@@ -527,6 +648,8 @@ pub(crate) struct Bound {
     pub(crate) ty: Option<Value>,
     /// Its place in the list.
     pub(crate) at: usize,
+    /// [`Binding::plain`].
+    pub(crate) plain: bool,
 }
 
 /// Notes, for the memo, a read of a bound name that matters: it is asked
@@ -599,6 +722,7 @@ pub(crate) fn stands_for(name: &str) -> Stands {
                         known: known.clone(),
                         ty: names[at].ty.clone(),
                         at,
+                        plain: names[at].plain,
                     });
                 }
             }

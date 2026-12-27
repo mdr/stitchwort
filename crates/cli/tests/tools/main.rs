@@ -17,6 +17,7 @@ mod codes;
 mod dead_branch_big_number;
 mod dev_cache;
 mod dev_doc;
+mod dev_hashes;
 mod dev_term;
 mod dev_tree;
 mod doc;

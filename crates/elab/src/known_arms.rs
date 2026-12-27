@@ -775,6 +775,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         moved_open: _,
         // The same all through an attempt at a body.
         outer_rows: _,
+        settle_off: _,
         // Only a message reads it.
         let_rows: _,
         row_joins: _,
@@ -812,8 +813,10 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         guard_nodes: _,
         arounds: _,
         read_backs: _,
-        // Set and taken by one `match`, as it fails.
+        // Set and taken by one `match`, as it fails or is made again.
         unfound: _,
+        laws_kept: _,
+        laws_first: _,
         // For messages, warnings, the editor and what is made once the
         // declaration has checked.
         written_expected: _,

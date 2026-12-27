@@ -179,6 +179,24 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 27 Dec 2026
+
+### A failed proof under matches, and a service's routes written out (SW-8766)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), sections 14 and 15.
+
+- **A second check for nothing.** SW-8527 checks a failed declaration once more if a call in
+  it can't be judged. A name bound by an arm under a generic field counted as one, though its
+  type can be read. The guard's mistake: 63.6 M to 18.8 M (18.5 M in batch 71). The right proof:
+  1.772 M to 1.773 M.
+- **Known rows first.** A body that fails with its rows unknown is checked with them known
+  before the other retries. The trial's routes written out: 238 M to 124 M; the example's:
+  659 M to 103 M; with `_`: 34.5 M to 29.3 M and 21.3 M to 15.3 M.
+- **Tried and mended on the way.** The first version checked a wrong proof with its rows known
+  twice, 382 M to 544 M; keeping that failure brings it back to 382 M.
+- **Not enough by itself:** SW-8725's marks for unavoidable errors leave the guard at 63.6 M.
+
 ## 26 Dec 2026
 
 ### SW-8621: a call that fails isn't elaborated again where the second attempt is the first
@@ -223,9 +241,41 @@ batch 78's compiler; `–`: this size or a smaller one not finished in 6 to 8 s)
 | an `if` in an argument | – / – | 2,221 / 6,528 |
 | a `match` in an argument | – / – | 4,590 / 16,618 |
 
-**Still doubling with each level (SW-8725).** A wrongly typed argument under
-computed calls (`(if c then f else f) (… (xs.take "a"))`), and an unknown field
-in a lambda under lambdas applied in place or under `if`s in arguments.
+### SW-8725: so are a wrongly typed argument and an unknown field in a lambda (27 Dec 2026)
+
+**What.** Three causes of the same doubling that SW-8704 left:
+
+- The error of an argument of another data type than its parameter's
+  (`xs.take "a"`) wasn't marked as one that a run can't avoid.
+- An error in a lambda depends on the lambda's variable, so it was never found
+  unavoidable around the lambda; and an error found under a lambda wasn't
+  looked at at all in an argument with an `if` in it. What a call with nothing
+  expected of it depends on is now read from the names in it.
+- A call in a bare row (`xs.map f`) is tried both ways in a declaration's first
+  check too, where nothing was marked.
+
+**Measured.** Evaluation steps of the declaration, at 4, 8, 16 and 32 levels
+(before: with SW-8704 and SW-8701; `–`: not finished in 5 s):
+
+| Shape | Before | After |
+|---|---|---|
+| `xs.take "a"` under computed calls | 52,328 / – / – / – | 1,671 / 2,279 / 3,495 / 5,927 |
+| `(xs.map (x => x.nope)).reverse` under lambdas applied in place | 81,651 / – / – / – | 2,222 / 2,686 / 3,806 / 6,814 |
+| the same in the arguments of calls | 17,253 / 47,339 / – / – | 3,264 / 5,158 / 9,474 / 20,218 |
+| the same under `if`s in arguments | – / – / – / – | 5,392 / 11,186 / 31,286 / 118,080 |
+| the same under `match`es in arguments | – / – / – / – | 8,058 / 21,462 / 79,384 / 387,808 |
+
+The last two still grow about as the square of the nesting, as a wrongly typed
+argument there does: the type of each branch is compared again at each level.
+
+**Still doubling with each level.** Any error in a lambda under other lambdas
+(`xs.flatMap (q => …)`), and the call `List.map (x => x.nope) xs` under lambdas
+applied in place: a call whose arguments fail with the expected type known is
+elaborated again without it (`propagate_failed`, `check/compare.rs`), where the
+lambda's type may be another. A lambda with an error, passed straight to a
+call with something expected of it, under `if`s. And under computed calls an
+argument that is a numeral, a list or a constructor's call where another type
+is wanted.
 
 ### SW-8701: the effects memo rereads what a type was read through (26 Dec 2026)
 

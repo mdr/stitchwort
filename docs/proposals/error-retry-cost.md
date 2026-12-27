@@ -977,3 +977,105 @@ double with each law. The memo above ends it, at 4,646 M steps, but by itself th
 six minutes. A small program has the same trouble: `examples/accept/lambda-laws-nested.sw`
 with its last arm answered by `kept` and one of its three steps left out has no
 verdict in 60 s.
+
+## 13. A wrong proof of one route (27 December 2026)
+
+`Http.Routes.everyHandler` takes a tuple with a proof for each route of a service. A wrong
+one took 30 to 95 s in a trial (SW-8739), and the error was at the first route, whose
+proof was right. Two causes, both mended (SW-8749):
+
+- **A tuple compared with a stuck call.** Where the routes are `_`, the type of the
+  proofs, `List.All … ?routes`, is stuck until they are known. That counted as a pair
+  that comparing might settle, so after a failure `holes_by_arguments` elaborated the
+  call once more. A tuple gives such a type nothing: it is left out
+  (`tuple_against_stuck` in `check/apply.rs`).
+- **The first attempt over again.** The first attempt at these theorems fails at the
+  first route whatever the proofs are, because the handlers' row isn't known yet, and
+  `rows_known` then has the body checked with the row. When that failed too, the first
+  attempt was run again for its error. Now a failure further on in the file than the
+  first one is the one reported (`further_on` in `lib.rs`).
+
+The trial's six routes, in M steps, with the routes as `_` and written out [measured]:
+
+| the proofs | before, `_` | after, `_` | before, written out | after, written out |
+|---|---|---|---|---|
+| all right | 46.4 | 34.5 | 225.7 | 238.4 |
+| route 4 has another handler's proof | 223.5 | 99.8 | 575.3 | 382.1 |
+| route 3 without `mapAnswer` | 116.9 | 47.4 | 469.2 | 278.3 |
+| route 3 without `noCallsOrClock` | 88.1 | 33.0 | 431.4 | 238.0 |
+| route 1 with the wrong hypothesis | 32.0 | 16.1 | 16.7 | 16.7 |
+
+Route 4's costs twice what the right proofs do: its proof is a function of a pattern,
+which `match_named` elaborates twice, and `settle_body` checks the whole body again.
+
+**What is left.** Written out, the list costs five times what `_` does, right or wrong.
+The first attempt, with the open row, compares the first route's handler with its proof
+by unfolding both: about 5 s each time, and it happens four times (`propagate_failed`'s
+argument and the plain one, in each of `settle_body`'s two passes). None can succeed
+before the row is known; with the row, the whole body takes 1.4 s. Trying `rows_known`
+before `settle_body` when the failure is under an open row would save half [estimated].
+Until then, `_` for the routes is the quicker way to write it.
+
+## 14. A second check for a name that was a plain value (27 December 2026)
+
+SW-8766. The mistake in `failed_arm_cost/handler.sw` added 14 M steps after SW-8326. It
+added 17 M with batch 71's compiler, and 60 to 62 M with those of batches 78, 80, 85 and 87
+[measured]. SW-8527 (batch 75) brought it: a call the effects pre-pass can't judge is taken
+to perform nothing in a declaration's first check, and if that fails there is a second,
+which tries each `match` as plain code and then runs it.
+
+Here nothing had to be judged. The proof matches `(holdById id).first.means way theatre`
+with `Some hold`, and `means` is a field of `Sql.Reading db out`, declared to give an `out`.
+The pre-pass read that `out`, not the `Option Hold` it stands for, so `hold` might have been
+a computation. Any use of the name then asked for the second check, 45 M of the 62 M steps.
+Any failing proof with an arm under such a call paid the same.
+
+**What is built** (`bound_names.rs`, "A name of an arm that is a plain value"): where an arm
+binds a name whose type isn't known, the type matched is read again with the parameters
+that the receivers' types tell. It is used only to say *no*: a name of a data type known in
+full, with no computation in it, performs nothing alone; nor do the halves of a proof of
+`p ∧ q`. A name found to be a computation, or a function, is judged as before.
+
+| `droppedKeeps`, M steps | before | after |
+|---|---|---|
+| right | 1.772 | 1.773 |
+| with the mistake | 63.6 | 18.8 |
+
+[measured] SW-8725's marks for errors that no run avoids don't help here: they are for data
+arguments, and this error is a proof's.
+
+**What is left.** A method of such a name (`hold.id.max 1`) still can't be judged, since the
+type is kept only for the *no* above.
+
+## 15. Known rows first (27 December 2026)
+
+SW-8766, the end of §13: the routes of a service written out, not found with `_`. The body
+fails while its handlers' row is unknown, whatever the proofs are, and `rows_known` then
+checks it with the row. Before that, `settle_body` checked it once more with the row still
+unknown, and where the row's abilities came out of order, `row_order` checked it twice more
+in each of those two passes: up to six passes that couldn't succeed.
+
+**What is built.** If the body failed with a computation moved between rows partly unknown,
+`settle_retried` and `rows_in_order` leave their further ways for later, and `rows_known`
+tries first (`state::SettleOff`, `lib.rs`). If that checks, it is the answer. If not, the
+ways left are made after all, and it goes on as it did before, so nothing is refused that
+was accepted. A failure with the rows known is kept meanwhile (`FailedEarly`), so that a
+wrong proof doesn't pay for that pass twice.
+
+A body that both ways could save now has the term of the known rows. The terms of the
+programs below kept their sizes.
+
+Steps of `everyRequest`, in M [measured]:
+
+| program | before | after |
+|---|---|---|
+| the trial's four routes, written out | 238.4 | 124.5 |
+| the same, with `_` | 34.5 | 29.3 |
+| the same, written out, route 4 with another handler's proof | 382.1 | 381.7 |
+| `http-endpoint-rule.sw`, its three routes written out | 658.9 | 102.6 |
+| the same, with `_`, as it stands | 21.3 | 15.3 |
+
+**What is left.** Written out still costs four to seven times what `_` does. The one pass
+with the row unknown compares the handlers twice, for `propagate_failed`'s argument and the
+plain one, about 12 s each for the trial's under load. A wrong proof pays for all the ways,
+as before.

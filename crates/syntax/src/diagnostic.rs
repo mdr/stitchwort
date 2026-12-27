@@ -316,6 +316,9 @@ pub struct Unavoidable {
     /// The number of the receiver it is about: a later one was looked at
     /// later.
     pub receiver: usize,
+    /// Whether it is about types known to hold no computation, which a run
+    /// of what they are read from leaves as they are.
+    pub of_values: bool,
 }
 
 impl Unavoidable {
@@ -325,6 +328,7 @@ impl Unavoidable {
         levels: usize::MAX,
         solutions: usize::MAX,
         receiver: 0,
+        of_values: false,
     };
 }
 

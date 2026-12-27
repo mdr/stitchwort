@@ -52,6 +52,9 @@ pub(crate) struct Attempt {
     /// nothing else decides them (docs/proposals/effect-polymorphism.md
     /// §5.C.1, D1123).
     pub(crate) row_metas: RefCell<Vec<rows::RowMeta>>,
+    /// What each of those that was given abilities ends in, defaulted after
+    /// everything else.
+    pub(crate) row_rests: RefCell<Vec<rows::RowRest>>,
     /// Row comparisons put aside until more is known (`unify_postponing`),
     /// retried with the obligations.
     pub(crate) row_constraints: RefCell<Vec<rows::Postponed>>,
@@ -337,6 +340,7 @@ impl Attempt {
             lossy: _,
             // Cut with the metavariables.
             row_births: _,
+            row_rests: _,
             // Not restored (see the fields).
             rigid_divergence: _,
             lambda_rows: _,
@@ -384,6 +388,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -428,6 +433,7 @@ impl Attempt {
         let (metas, trail) = (mark.store.metas, mark.store.trail);
         lossy.borrow_mut().retain(|(_, at)| *at < trail);
         row_births.borrow_mut().retain(|b| b.unknown < metas);
+        row_rests.borrow_mut().retain(|r| r.unknown < metas);
         local_metas.borrow_mut().retain(|m, _| *m < metas);
         operator_dictionaries.borrow_mut().retain(|m, _| *m < metas);
         local_dictionaries.borrow_mut().retain(|_, at| *at < trail);
@@ -487,6 +493,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -533,6 +540,7 @@ impl Attempt {
         store.exchange(&other.store);
         obligations.swap(&other.obligations);
         row_metas.swap(&other.row_metas);
+        row_rests.swap(&other.row_rests);
         row_constraints.swap(&other.row_constraints);
         queue.exchange(&other.queue);
         awaiting_helpers.swap(&other.awaiting_helpers);
@@ -560,6 +568,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -615,6 +624,7 @@ impl Attempt {
         local_defaults.borrow_mut().clear();
         obligations.borrow_mut().clear();
         row_metas.borrow_mut().clear();
+        row_rests.borrow_mut().clear();
         row_constraints.borrow_mut().clear();
         queue.clear();
         awaiting_helpers.borrow_mut().clear();
@@ -634,6 +644,7 @@ impl Attempt {
             store,
             obligations,
             row_metas,
+            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -679,6 +690,7 @@ impl Attempt {
         store.clear_metas();
         obligations.get_mut().clear();
         row_metas.get_mut().clear();
+        row_rests.get_mut().clear();
         row_constraints.get_mut().clear();
         row_births.get_mut().clear();
         queue.clear();

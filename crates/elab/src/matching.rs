@@ -36,6 +36,7 @@ use crate::trace::case_phase;
 use crate::{Row, check_tree_here};
 
 mod as_written;
+mod laws_first;
 mod near;
 mod one_by_one;
 mod untouched;
@@ -878,6 +879,9 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
         Err(e) => {
             cx.statement_arms = statement_arms;
             cx.reset(mark);
+            if laws_first::noted(cx, span) {
+                return laws_first::again_or(cx, expr, goal, before, reported, e);
+            }
             return one_by_one::nested_or(cx, expr, goal, before, reported, e);
         }
         result => result,
@@ -3250,7 +3254,13 @@ fn bind_usual(
                     if let Some(found) = with_proofs_taken(cx, exprs, today, base, span)? {
                         return Ok((found, false));
                     }
+                    if laws_first::now(cx)
+                        && let Some(found) = with_fields_taken(cx, exprs, today, base, span)?
+                    {
+                        return Ok((found, false));
+                    }
                     if let Some(found) = decided_with_proof(cx, &named, today, base, span)? {
+                        laws_first::note(cx, today, base, span)?;
                         *exprs = named;
                         return Ok((found, false));
                     }

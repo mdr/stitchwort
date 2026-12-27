@@ -1036,7 +1036,22 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     if let Some(decision) = decide_listed_membership(cx, &written, depth)? {
         return from_yes(cx, &written, decision);
     }
-    let decision = match decide(cx, &goal, depth) {
+    // A membership in a long range is proved from the bounds or not at all:
+    // the search below takes it for a disjunction of one equation for each
+    // number, and its cost grows with their cube.
+    let asked = force_solved(&cx.g(), written.clone())?;
+    let range = crate::omega::is_range_member(cx, &asked)?;
+    let long_range = crate::omega::long_range(cx, &asked)?;
+    if long_range.is_some()
+        && let Some(proof) = from_bounds(cx, &asked, RANGE_STEPS)?
+    {
+        return Ok(proof);
+    }
+    let decided = match &long_range {
+        Some(long) => decide_range(cx, long, depth)?,
+        None => None,
+    };
+    let decision = match decided.map_or_else(|| decide(cx, &goal, depth), Ok) {
         Ok(decision) => decision,
         // No decision for a call of a sealed `def … : Prop` of an abstract
         // type's home, which computes to an equation only inside it.
@@ -1049,7 +1064,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         },
         Err(e) => return Err(e),
     };
-    let shown = cx.show(&goal);
+    let shown = cx.show(if range { &asked } else { &goal });
     match verdict(cx, &decision)? {
         Some(true) => from_yes(cx, &goal, decision),
         Some(false) => Err(false_goal(cx, &goal, &written, None)?),
@@ -1059,13 +1074,17 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             }
             // A goal decided false as written is still left to the steps
             // below: a contradiction among the facts in scope proves it.
-            let false_as_written = match decide_as_written(cx, &goal, depth)? {
+            let as_written = match long_range {
+                Some(_) => AsWritten::Unknown,
+                None => decide_as_written(cx, &goal, depth)?,
+            };
+            let false_as_written = match as_written {
                 AsWritten::Yes(proof) => return Ok(proof),
                 AsWritten::No => true,
                 AsWritten::Unknown => false,
             };
-            let mut cut_short = false;
-            if let Some(proof) = from_facts(cx, &goal, &mut cut_short)? {
+            let mut left = crate::omega::Left::default();
+            if let Some(proof) = from_facts(cx, &goal, &mut left)? {
                 return Ok(proof);
             }
             let latest_first: Vec<usize> = (0..cx.level()).rev().collect();
@@ -1091,6 +1110,12 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 return Ok(proof);
             }
             if let Some(proof) = same_sides(cx, &goal)? {
+                return Ok(proof);
+            }
+            if (range || left.range)
+                && long_range.is_none()
+                && let Some(proof) = from_bounds_further(cx, &asked)?
+            {
                 return Ok(proof);
             }
             if false_as_written {
@@ -1166,7 +1191,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             .with_kind(Kind::StuckGoal);
             // Not inside `cases`, which takes the failure as a sign to split
             // further and has `arithmetic` of its own.
-            let written_out = cut_short
+            let written_out = left.cut_short
                 && depth == 0
                 && cx.cases.is_none()
                 && crate::omega::proves_written_out(cx, &goal, cx.span)?;
@@ -2234,9 +2259,9 @@ const FACT_LEMMAS: &[(&str, usize)] = &[("Std.Nat.nonzeroOfSuccLe", 2), ("Std.Na
 /// `d ≠ 0` from a fact `Succ k ≤ d` (`0 < d`, `1 ≤ d`, `2 ≤ d`, …) or from
 /// `Nat.toInt d ≠ 0`'s `d ≠ 0`, or, in a module that loads `arithmetic`'s library,
 /// an arithmetic goal `arithmetic` proves from them within a small budget
-/// (`cut_short` is set where it gave up at that), with what a membership says
+/// (`left` says if it gave up at that), with what a membership says
 /// about sizes ([`crate::size_measure`]) if it can't without.
-fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option<Term>> {
+fn from_facts(cx: &mut Ctx, goal: &Value, left: &mut crate::omega::Left) -> Result<Option<Term>> {
     if let Some(proof) = attempt(cx, |cx| nonzero_from_positive(cx, goal))? {
         return Ok(Some(proof));
     }
@@ -2247,16 +2272,83 @@ fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option
     if !cx.e.arithmetic_for_auto() {
         return Ok(None);
     }
-    if let Some(proof) = crate::omega::prove_for_auto(cx, goal, cx.span, Vec::new(), cut_short)? {
+    if let Some(proof) = crate::omega::prove_for_auto(cx, goal, cx.span, Vec::new(), false, left)? {
         return Ok(Some(proof));
     }
     if members.is_empty() {
         return Ok(None);
     }
-    if let Some(proof) = from_sizes(cx, goal, &members, false, cut_short)? {
+    if let Some(proof) = from_sizes(cx, goal, &members, false, left)? {
         return Ok(Some(proof));
     }
-    from_sizes(cx, goal, &members, true, cut_short)
+    from_sizes(cx, goal, &members, true, left)
+}
+
+/// The most steps that `arithmetic` may take for `auto` where it reads ranges.
+const RANGE_STEPS: u64 = 2_000_000;
+
+/// `goal`, as written, by `arithmetic` where it reads a membership in a range
+/// as its bounds, and what isn't in one too, within `steps`.
+fn from_bounds(cx: &mut Ctx, goal: &Value, steps: u64) -> Result<Option<Term>> {
+    if !cx.e.arithmetic_for_auto() || interfaces::has_unsolved(cx, goal)? {
+        return Ok(None);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let tried = crate::omega::within_try(cx, crate::omega::try_limits(steps), |cx| {
+        let mut left = crate::omega::Left::default();
+        crate::omega::prove_for_auto(cx, goal, cx.span, Vec::new(), true, &mut left)
+    });
+    tried.unwrap_or_else(|| {
+        snapshot.restore(cx);
+        cx.e.decl.further.ran_out();
+        Ok(None)
+    })
+}
+
+/// [`from_bounds`] where the rest of the search failed, in the second check of
+/// a body or a statement ([`crate::further`]): the first only notes that
+/// there is more to try.
+fn from_bounds_further(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+    if !cx.e.arithmetic_for_auto() {
+        return Ok(None);
+    }
+    let (at, total) = (cx.span, crate::known_arms::steps(cx.e));
+    let Some(steps) = (cx.e.decl.further).allowed(at, total, RANGE_STEPS) else {
+        return Ok(None);
+    };
+    let before = cx.g().machine.budget.total_work();
+    let found = from_bounds(cx, goal, steps)?;
+    let took = cx.g().machine.budget.total_work() - before;
+    (cx.e.decl.further).tried(at, found.is_some(), took);
+    Ok(found)
+}
+
+/// A decision of a membership in a long range, or of its negation, by the test
+/// of membership (`List.decMem`) rather than one test for each number.
+fn decide_range(
+    cx: &mut Ctx,
+    long: &crate::omega::LongRange,
+    depth: usize,
+) -> Result<Option<Term>> {
+    let named = |cx: &Ctx, name: &str| match cx.e.named(name) {
+        Some((Global::Def(id), _)) => Some(*id),
+        _ => None,
+    };
+    let (Some(dec_mem), Some(not)) = (named(cx, "Std.List.decMem"), named(cx, "Std.Decidable.not"))
+    else {
+        return Ok(None);
+    };
+    let Some(decision) = settled_as_written(cx, &long.member, depth, &[dec_mem], None)?.0 else {
+        return Ok(None);
+    };
+    Ok(Some(match long.refuted {
+        true => {
+            let member = cx.quote_folded(&long.member)?;
+            let not = Term::app_icit(Term::Def(not), member, Icit::Implicit);
+            Term::app(not, decision)
+        }
+        false => decision,
+    }))
 }
 
 /// `goal` by `arithmetic` with the sizes of the lists' `members`, and with
@@ -2271,7 +2363,7 @@ fn from_sizes(
     goal: &Value,
     members: &[(DataId, Term, Value)],
     apart: bool,
-    cut_short: &mut bool,
+    left: &mut crate::omega::Left,
 ) -> Result<Option<Term>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let tried = crate::omega::within_try(cx, crate::omega::try_limits(SIZES_TRY), |cx| {
@@ -2290,7 +2382,7 @@ fn from_sizes(
         if sizes.is_empty() {
             return Ok(None);
         }
-        crate::omega::prove_for_auto(cx, goal, cx.span, sizes, cut_short)
+        crate::omega::prove_for_auto(cx, goal, cx.span, sizes, false, left)
     });
     tried.unwrap_or_else(|| {
         snapshot.restore(cx);

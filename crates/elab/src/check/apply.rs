@@ -977,8 +977,11 @@ pub(super) fn explicit_arg<'a>(
     match checked {
         Ok(checked) => explicit_arg_checked(cx, ready, value, checked),
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(e) => explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
-            .map(|applied| (applied, None)),
+        Err(e) => {
+            let e = crate::unavoidable::argument(cx, &ready.term, value, &ready.dom, e)?;
+            explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
+                .map(|applied| (applied, None))
+        }
     }
 }
 
@@ -1435,6 +1438,7 @@ pub(super) fn by_arguments_first(
     if matches!(value, Expr::Hole(_))
         || !(waiting || after_holes)
         || !crate::interfaces::has_unsolved(cx, &ready.dom)?
+        || tuple_against_stuck(cx, value, &ready.dom)?
     {
         return Ok(None);
     }
@@ -1443,6 +1447,22 @@ pub(super) fn by_arguments_first(
         return Ok(None);
     }
     by_arguments_in_place(cx, &ready.term, &ready.cod, value, &ready.dom)
+}
+
+/// Whether `value` is a tuple and `dom` a call that can't be computed yet, as
+/// `List.All p ?routes` is: a tuple's own type is a pair or an `∧`, never such a
+/// call. Its parts, which may be long proofs, needn't be inferred to know that
+/// the two don't match.
+fn tuple_against_stuck(cx: &Ctx, value: &Expr, dom: &Value) -> Result<bool> {
+    let mut value = value;
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    Ok(matches!(value, Expr::Tuple(..))
+        && matches!(
+            force(&cx.g(), dom.clone())?,
+            Value::Neutral(Head::Def(_), _)
+        ))
 }
 
 /// The argument `value` of the application `term`, whose parameter type is

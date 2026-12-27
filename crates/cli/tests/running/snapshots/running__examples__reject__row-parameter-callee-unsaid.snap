@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/row-parameter-callee-unsaid.sw:12:93 ]
+    │
+ 12 │ def use (prog: () → {Fail, Emit Text} Nat): Prop := Open (() => (let x := prog (); let y := anyRow 3; x + y))
+    │                                                                                             ────┬───  
+    │                                                                                                 ╰───── the compiler couldn't work out what goes here
+    │ 
+    │ Note: supply it explicitly with `f [x := …]`, or add a type annotation
+────╯

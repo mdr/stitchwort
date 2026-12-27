@@ -16,8 +16,8 @@
 use super::*;
 
 /// How `arithmetic` as written treats what only its second try reads: types
-/// of one number, and some facts about ranges
-/// ([`Reader::read_range_further`]).
+/// of one number, some facts about ranges ([`Reader::read_range_further`]),
+/// and `¬(p ∧ q)` ([`Reader::read_not_both`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Further {
     /// Not read, and none met so far.

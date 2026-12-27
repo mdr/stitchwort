@@ -1639,12 +1639,14 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
     // with the membership, which `auto` decides far faster than the chain of
     // equations it computes to (`auto.rs`, `decide_listed_membership`). And
     // `arithmetic` for one in a range with numbers for ends, `x ∈ 1 ..= 31`,
-    // which it proves from the two bounds, not from that chain.
+    // which it proves from the two bounds, not from that chain. So does
+    // `byFacts`, for a range only.
     if (matches!(expr, Expr::Var(name) if !name.text.starts_with(char::is_uppercase))
-        || matches!(expr, Expr::Omega { .. }))
+        || matches!(expr, Expr::Omega { .. } | Expr::Facts(_)))
         && let written @ Value::Call(id, ..) =
             stitchwort_core::value::force_solved(&g, named.clone())?
         && g.env.registry().is_def(Builtin::ListMem, id)
+        && (!matches!(expr, Expr::Facts(_)) || crate::omega::is_range_member(cx, &written)?)
     {
         return Ok(Special::Value(written));
     }

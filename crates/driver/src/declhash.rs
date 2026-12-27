@@ -140,10 +140,22 @@ pub fn parse_hash(text: &str) -> Option<ContentHash> {
 /// The declarations a session added after `first` (data types, definitions),
 /// in the order they were added, datas first.
 pub fn session_hashes(session: &Session, first: (usize, usize)) -> Vec<DeclHash> {
+    session_hashes_where(session, first, |_| true)
+}
+
+/// [`session_hashes`] of the declarations whose full name `wanted` picks.
+pub fn session_hashes_where(
+    session: &Session,
+    first: (usize, usize),
+    wanted: impl Fn(&str) -> bool,
+) -> Vec<DeclHash> {
     let g = &session.elab.ev();
     let _op = g.machine.budget.operation(session.elab.options.limits);
     let mut out = Vec::new();
     for i in first.0..g.env.datas().len() {
+        if !wanted(g.env.datas()[i].path().as_ref()) {
+            continue;
+        }
         let mut ran_out = false;
         out.push(DeclHash {
             kind: DeclKind::Data,
@@ -158,6 +170,9 @@ pub fn session_hashes(session: &Session, first: (usize, usize)) -> Vec<DeclHash>
     }
     for i in first.1..g.env.defs().len() {
         let def = &g.env.defs()[i];
+        if !wanted(def.path().as_ref()) {
+            continue;
+        }
         let mut ran_out = false;
         out.push(DeclHash {
             kind: if def.theorem() {

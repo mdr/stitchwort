@@ -247,6 +247,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span, ast};
 
 use check::{Ctx, check, check_type, infer};
 use module::Phase;
+use state::SettleOff;
 
 /// The core's text this process uses: the files of `std/core/`, joined
 /// (see [`std_dir`] for where it is read from).
@@ -4131,7 +4132,23 @@ impl Elaborator {
         {
             self.mark_abstract(d);
         }
-        self.data_attributes(decl, d)?;
+        // A type whose attribute is wrong is still the type: it gets its fields
+        // and the rest, so that what uses it has no error of its own.
+        let attributes = self.data_attributes(decl, d);
+        let rest = self.after_data_attributes(decl, d);
+        attributes.and(rest)
+    }
+
+    /// [`Self::after_data`], once the type's attributes are read.
+    fn after_data_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
+        let Decl::Data {
+            name: data_name,
+            ctors,
+            ..
+        } = decl
+        else {
+            unreachable!()
+        };
         if let Decl::Data {
             new_type: Some(new_type),
             ..
@@ -4553,7 +4570,18 @@ impl Elaborator {
     ///
     /// Settling is on only in the first attempt here: nowhere else
     /// (signatures, expressions typed in) is there a retry.
+    ///
+    /// While [`Self::rows_known`] has a way of its own to try first, the
+    /// second attempt here waits for it (`state::SettleOff`).
     fn settle_retried<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
+        if self.decl.settle_off.get() == SettleOff::Alone {
+            let outer = self.decl.settled.take();
+            let outer_settling = self.decl.settling.replace(false);
+            let result = attempt(self);
+            self.decl.settling.set(outer_settling);
+            self.decl.settled.replace(outer);
+            return result;
+        }
         let outer = self.decl.settled.take();
         let outer_settling = self.decl.settling.replace(true);
         let warnings = self.unit.warnings.len();
@@ -4572,6 +4600,13 @@ impl Elaborator {
                 return first;
             }
         };
+        if self.waits_for_rows(&e) {
+            if self.decl.settle_off.get() == SettleOff::MayWait {
+                self.decl.settle_off.set(SettleOff::Waited);
+            }
+            self.decl.settling.set(outer_settling);
+            return Err(e);
+        }
         let outer_part = self.failed_part_retrying(&e, branch_errors);
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
@@ -4612,6 +4647,16 @@ impl Elaborator {
             }
             again => again,
         }
+    }
+
+    /// Whether another way to check a body that failed with `e` waits for the
+    /// one with its rows known ([`Self::rows_known`]).
+    fn waits_for_rows(&self, e: &Diagnostic) -> bool {
+        !matches!(
+            self.decl.settle_off.get(),
+            SettleOff::AtOnce | SettleOff::Alone
+        ) && e.kind != Kind::OpenGoal
+            && effects::some_row_moved_open(self)
     }
 
     /// Before an attempt at the body of the declaration `key`: forgets the
@@ -4689,6 +4734,10 @@ impl Elaborator {
         let Some(at) = seeds.first().map(|seed| seed.span) else {
             return first;
         };
+        if matches!(&first, Err(e) if self.waits_for_rows(e)) {
+            self.decl.settle_off.set(SettleOff::OrderWaited);
+            return first;
+        }
         drop(first);
         let mut again = |e: &mut Self| {
             e.drop_goals_since(0);
@@ -4752,7 +4801,16 @@ impl Elaborator {
     /// Outside the body's other retries, so a body one of them saves is as
     /// it was, and one that checks keeps its terms. If no further attempt
     /// checks, but for goals left open (`?`), the first is run again and its
-    /// error is the answer.
+    /// error is the answer; or an attempt's own error is, if it is further on
+    /// than the first's ([`further_on`]): what the first failed at was right,
+    /// and this is what is wrong.
+    ///
+    /// The rows known are tried before the body with no type argument settled
+    /// ([`Self::settle_retried`]) and the one with its rows in order
+    /// ([`Self::rows_in_order`]), which compare the same programs with their
+    /// rows unknown again, up to five times more: for a service's routes
+    /// written out, most of the work (SW-8766). If they don't help, those are
+    /// made after all, and what follows is as if they had been made at once.
     fn rows_known<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         use effects::OuterRows;
         // Not inside another body's further attempt.
@@ -4769,23 +4827,9 @@ impl Elaborator {
         );
         let outer = self.decl.moved_open.replace(Some(Vec::new()));
         let outer_rows = self.decl.outer_rows.replace(OuterRows::Plain);
-        let first = attempt(self);
-        let settled = self.decl.outer_rows.replace(OuterRows::Plain) == OuterRows::Settled;
-        let mut seeds = effects::rows_moved_open(self);
-        let first_error = match first {
-            Err(e)
-                if (settled || !seeds.is_empty())
-                    && !undo::fatal(&e)
-                    && e.kind != Kind::OpenGoal =>
-            {
-                e
-            }
-            first => {
-                *self.decl.moved_open.borrow_mut() = outer;
-                self.decl.outer_rows.set(outer_rows);
-                return first;
-            }
-        };
+        let outer_off = self.decl.settle_off.replace(SettleOff::MayWait);
+        let mut first = attempt(self);
+        let waited = self.decl.settle_off.replace(SettleOff::AtOnce);
         let mut again = |e: &mut Self| {
             // Pending since `attempt`'s first `clear_metas`, so all its own.
             e.drop_goals_since(0);
@@ -4804,13 +4848,93 @@ impl Elaborator {
             let _ = e.kernel.machine.budget.restore_attempt(saved);
             result
         };
-        let telling = progress::retrying(self, &first_error);
         // A goal left open is no failure of this kind: then what the body has
         // is what is left to prove.
         let answers = |result: &Result<T>| match result {
             Ok(_) => true,
             Err(e) => e.kind == Kind::OpenGoal,
         };
+        let mut early = None;
+        // Another of the body's retries may have saved it since.
+        first = match first {
+            Err(e) if matches!(waited, SettleOff::Waited | SettleOff::OrderWaited) => {
+                // The rows known first, then what waited: from here on all is as
+                // if it had been done at once.
+                let settled = self.decl.outer_rows.get();
+                let seeds = effects::rows_moved_open(self);
+                let telling = progress::retrying(self, &e);
+                let fired = retries::fire(retries::Site::RowsKnown, None, &e);
+                effects::trace_seeds(self, &seeds);
+                *self.decl.row_seeds.borrow_mut() = seeds.clone();
+                let seeded = again(self);
+                let held = effects::seeded_rows_hold_their_seeds(self);
+                fired.outcome(&seeded);
+                self.decl.row_seeds.borrow_mut().clear();
+                if held && answers(&seeded) {
+                    *self.decl.moved_open.borrow_mut() = outer;
+                    self.decl.outer_rows.set(outer_rows);
+                    self.decl.settle_off.set(outer_off);
+                    return seeded;
+                }
+                if let Err(error) = seeded
+                    && held
+                    && !undo::fatal(&error)
+                {
+                    early = Some(FailedEarly {
+                        seeds: seeds.clone(),
+                        error,
+                        warnings: self.unit.warnings.split_off(warnings),
+                        lambda_warnings: (self.attempt.lambda_warnings.borrow_mut())
+                            .split_off(lambda_warnings),
+                        branch_errors: (self.attempt.branch_errors.borrow_mut())
+                            .split_off(branch_errors),
+                        failed_mentioned: self.decl.failed_mentioned.get(),
+                        stuck: self.stuck_goals(&self.decl.stuck_on_goal.borrow()),
+                    });
+                }
+                self.decl.moved_open.replace(Some(seeds));
+                self.decl.outer_rows.set(settled);
+                if waited == SettleOff::OrderWaited {
+                    // All of the first attempt again, with every retry.
+                    self.decl.moved_open.replace(Some(Vec::new()));
+                    let first = again(self);
+                    drop(telling);
+                    first
+                } else {
+                    self.decl.settle_off.set(SettleOff::Alone);
+                    let fired = retries::fire(retries::Site::SettleBody, None, &e);
+                    let alone = again(self);
+                    drop(telling);
+                    fired.outcome(&alone);
+                    self.decl.settle_off.set(SettleOff::AtOnce);
+                    match alone {
+                        Err(alone) if !undo::fatal(&alone) && settled_error_first(&e, &alone) => {
+                            Err(e)
+                        }
+                        alone => alone,
+                    }
+                }
+            }
+            first => first,
+        };
+        let settled = self.decl.outer_rows.replace(OuterRows::Plain) == OuterRows::Settled;
+        let mut seeds = effects::rows_moved_open(self);
+        let first_error = match first {
+            Err(e)
+                if (settled || !seeds.is_empty())
+                    && !undo::fatal(&e)
+                    && e.kind != Kind::OpenGoal =>
+            {
+                e
+            }
+            first => {
+                *self.decl.moved_open.borrow_mut() = outer;
+                self.decl.outer_rows.set(outer_rows);
+                self.decl.settle_off.set(outer_off);
+                return first;
+            }
+        };
+        let telling = progress::retrying(self, &first_error);
         let mut known = None;
         for rows in [OuterRows::Plain, OuterRows::Run] {
             if rows == OuterRows::Run {
@@ -4830,6 +4954,29 @@ impl Elaborator {
             if seeds.is_empty() {
                 continue;
             }
+            // It failed with these before, and would again.
+            if rows == OuterRows::Plain
+                && let Some(early) = early.take_if(|early| early.seeds == seeds)
+            {
+                seeds.clear();
+                if !further_on(&early.error, &first_error) {
+                    continue;
+                }
+                self.unit.warnings.truncate(warnings);
+                self.unit.warnings.extend(early.warnings);
+                {
+                    let mut lambda = self.attempt.lambda_warnings.borrow_mut();
+                    lambda.truncate(lambda_warnings);
+                    lambda.extend(early.lambda_warnings);
+                    let mut branches = self.attempt.branch_errors.borrow_mut();
+                    branches.truncate(branch_errors);
+                    branches.extend(early.branch_errors);
+                }
+                self.decl.failed_mentioned.set(early.failed_mentioned);
+                self.restore_stuck_goals(&early.stuck);
+                known = Some(Err(early.error));
+                break;
+            }
             let fired = retries::fire(retries::Site::RowsKnown, None, &first_error);
             effects::trace_seeds(self, &seeds);
             *self.decl.row_seeds.borrow_mut() = std::mem::take(&mut seeds);
@@ -4838,7 +4985,8 @@ impl Elaborator {
             let held = effects::seeded_rows_hold_their_seeds(self);
             fired.outcome(&seeded);
             self.decl.row_seeds.borrow_mut().clear();
-            if answers(&seeded) && held {
+            let past = matches!(&seeded, Err(e) if !undo::fatal(e) && further_on(e, &first_error));
+            if held && (answers(&seeded) || past) {
                 known = Some(seeded);
                 break;
             }
@@ -4846,7 +4994,9 @@ impl Elaborator {
         drop(telling);
         *self.decl.moved_open.borrow_mut() = outer;
         self.decl.outer_rows.set(outer_rows);
-        known.unwrap_or_else(|| again(self))
+        let known = known.unwrap_or_else(|| again(self));
+        self.decl.settle_off.set(outer_off);
+        known
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
@@ -8824,6 +8974,27 @@ fn leaf_checked(
         );
     }
     leave_leaf(cx, tree, open, result)
+}
+
+/// What a body left that failed with its rows known, tried before its other
+/// ways ([`Elaborator::rows_known`]): its error is reported after all if they
+/// fail too and it is further on.
+struct FailedEarly {
+    seeds: Vec<effects::RowSeed>,
+    error: Diagnostic,
+    warnings: Vec<Diagnostic>,
+    lambda_warnings: Vec<Diagnostic>,
+    branch_errors: Vec<Diagnostic>,
+    failed_mentioned: bool,
+    stuck: Vec<stitchwort_core::globals::Assumption>,
+}
+
+/// Whether `error` is written after all of what `first` is at, in the same file.
+fn further_on(error: &Diagnostic, first: &Diagnostic) -> bool {
+    match (error.primary_span(), first.primary_span()) {
+        (Some(error), Some(first)) => error.file == first.file && error.start >= first.end,
+        _ => false,
+    }
 }
 
 /// The error the arm of the leaf `tree` is known to fail with here, in an

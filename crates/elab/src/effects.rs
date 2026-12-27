@@ -56,6 +56,7 @@ use crate::check::{
     insert,
 };
 use crate::let_facts::Twin;
+use crate::rows::End;
 use crate::rows::RowMeta;
 
 /// An ability declared with `ability`.
@@ -2153,6 +2154,7 @@ pub(crate) struct RowBirth {
 /// abilities it ended with the first time, in a written row's order. The
 /// row is found again by where it is made, as the `nth` made there of those
 /// not undone, since the second check numbers its unknowns afresh.
+#[derive(Clone, PartialEq)]
 pub(crate) struct RowSeed {
     pub(crate) span: Span,
     /// Whether the row is a lambda's own, not a call's row argument.
@@ -2253,10 +2255,14 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     if !seeded.is_empty() {
         let rest = match closed {
             true => None,
-            false => Some(cx.eval(&crate::rows::fresh_row(cx))?),
+            false => Some(crate::rows::fresh_row(cx)),
         };
-        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
+        let end = rest.as_ref().map(|rest| cx.eval(rest)).transpose()?;
+        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, end)? {
             cx.unify(&value, &row)?;
+        }
+        if let Some(rest) = &rest {
+            crate::rows::note_rest(cx, rest, false);
         }
     }
     cx.e.attempt.row_births.borrow_mut().push(RowBirth {
@@ -2408,6 +2414,13 @@ pub(crate) fn rows_moved_open(e: &crate::Elaborator) -> Vec<RowSeed> {
     }
 }
 
+/// Whether [`rows_moved_open`] would find any, taking none.
+pub(crate) fn some_row_moved_open(e: &crate::Elaborator) -> bool {
+    keep_moved_open(e, 0);
+    let kept = e.decl.moved_open.borrow();
+    (kept.iter().flatten()).any(|seed| seed.moved_open)
+}
+
 /// Before a lambda's body is checked: what is noted from here on is its own.
 /// Returns where the lambda around it, if any, ran something partial, for
 /// [`end_lambda_row`].
@@ -2495,11 +2508,23 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     if from_open && to_open && !same_tail {
         // `{A | ?f}` into `{B | ?t}`: with a fresh `?r`, `?f` is `B∖A | ?r`
         // and `?t` is `A∖B | ?r`.
-        let fresh = crate::rows::fresh_row(cx);
-        let fresh = cx.eval(&fresh)?;
+        let end = |row: &Row| match &row.tail {
+            Some(tail) => crate::rows::end_of(cx, tail),
+            None => Ok(End::Other),
+        };
+        let (given, wanted) = (end(&from)?, end(&to)?);
+        let unknown = crate::rows::fresh_row(cx);
+        let fresh = cx.eval(&unknown)?;
         let (for_from, for_to) = (missing_in(&from, &to), missing_in(&to, &from));
         extend_with(cx, &from, for_from, fresh.clone())?;
         extend_with(cx, &to, for_to, fresh)?;
+        // A parameter given the row of a call inside, itself worked out from
+        // what it was given (a handler's), has that one's rest. Given a row
+        // nothing says, it has no answer of its own.
+        if wanted != End::Other {
+            let unsaid = given != End::Rest || wanted == End::Unsaid;
+            crate::rows::note_rest(cx, &unknown, unsaid);
+        }
         from = refresh(cx, &from)?;
         to = refresh(cx, &to)?;
     } else if from_open && !same_tail {
@@ -3099,14 +3124,17 @@ pub fn close_inferred_divergence(cx: &Ctx, row: &Value, divergence: &Value) -> R
 /// more (the unknown becomes `extra` and a fresh unknown). Returns the
 /// wider row.
 fn extend(cx: &mut Ctx, row: &Row, extra: Vec<Label>) -> Result<Option<Row>> {
-    match &row.tail {
-        Some(tail) if is_unknown(cx, tail)? => {}
+    let end = match &row.tail {
+        Some(tail) if is_unknown(cx, tail)? => crate::rows::end_of(cx, tail)?,
         _ => return Ok(None),
-    }
+    };
     let fresh = crate::rows::fresh_row(cx);
-    let fresh = cx.eval(&fresh)?;
-    if !extend_with(cx, row, extra, fresh)? {
+    let rest = cx.eval(&fresh)?;
+    if !extend_with(cx, row, extra, rest)? {
         return Ok(None);
+    }
+    if matches!(end, End::Parameter | End::Rest) {
+        crate::rows::note_rest(cx, &fresh, false);
     }
     Ok(Some(refresh(cx, row)?))
 }
@@ -4356,7 +4384,7 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     continue;
                 };
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(cx, &alt.patterns, &types)?;
+                bound_names::push_patterns(cx, &alt.patterns, scrutinees, &types)?;
                 if may_perform(cx, body)? {
                     return Ok(true);
                 }
@@ -4925,7 +4953,58 @@ const STAND_INS: usize = 256;
 /// The type of what a function of type `ty` returns given `explicit`
 /// arguments, or `ty` itself, with what it performs run; `None` if it doesn't
 /// say. The parameters gone past are stand-ins ([`crate::bound_names`]).
-pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Option<Value>> {
+pub(crate) fn given(cx: &Ctx, ty: Value, explicit: usize) -> Result<Option<Value>> {
+    given_filled(cx, ty, explicit, &[])
+}
+
+/// [`given`] for a dot call, whose receiver, the first explicit argument, is
+/// of type `receiver`: a parameter that stands by itself as an argument of
+/// the data type the function takes there is what that type has in its place.
+pub(crate) fn given_to(
+    cx: &Ctx,
+    ty: Value,
+    explicit: usize,
+    receiver: Option<Value>,
+) -> Result<Option<Value>> {
+    let g = cx.g();
+    let level = cx.level();
+    let mut filled = Vec::new();
+    let mut at = ty.clone();
+    let dom = loop {
+        match force(&g, at)? {
+            Value::Pi(_, icit, _, cod, binder) if icit.is_implicit() => {
+                at = cod.open(&g, level + filled.len(), binder)?;
+                filled.push(None);
+            }
+            Value::Pi(_, _, dom, ..) => break Some(dom),
+            _ => break None,
+        }
+    };
+    if let (Some(dom), Some(receiver)) = (dom, receiver)
+        && let (Value::Data(takes, params), Value::Data(of, args)) =
+            (force(&g, (*dom).clone())?, force(&g, receiver)?)
+        && takes == of
+        && params.len() == args.len()
+    {
+        for (param, arg) in params.iter().zip(args.iter()) {
+            if let Value::Neutral(Head::Var(var, ..), spine) = force(&g, param.clone())?
+                && spine.is_empty()
+                && let Some(place) = var.checked_sub(level).and_then(|i| filled.get_mut(i))
+            {
+                *place = Some(arg.clone());
+            }
+        }
+    }
+    given_filled(cx, ty, explicit, &filled)
+}
+
+/// [`given`], where the parameters gone past first are what `filled` has.
+fn given_filled(
+    cx: &Ctx,
+    mut ty: Value,
+    mut explicit: usize,
+    filled: &[Option<Value>],
+) -> Result<Option<Value>> {
     let g = cx.g();
     let mut level = cx.level();
     loop {
@@ -4938,7 +5017,10 @@ pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Opti
                 if !icit.is_implicit() {
                     explicit -= 1;
                 }
-                ty = cod.open(&g, level, binder)?;
+                ty = match filled.get(level - cx.level()) {
+                    Some(Some(value)) => cod.apply(&g, value.clone())?,
+                    _ => cod.open(&g, level, binder)?,
+                };
                 level += 1;
             }
             end => return Ok((explicit == 0).then_some(end)),
@@ -4951,6 +5033,7 @@ pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Opti
 fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Result<bool> {
     let ty = match bound.known {
         Known::Proof => return Ok(false),
+        Known::Unknown if explicit == 0 && bound.plain => return Ok(false),
         Known::Written(ty) => return Ok(written_after(cx, &ty, explicit)?.performs(cx)),
         Known::Value(_) | Known::Result if explicit == 0 => return Ok(false),
         // Applied to these arguments.
@@ -6339,7 +6422,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(cx, &alt.patterns, &[])?;
+                bound_names::push_patterns(cx, &alt.patterns, &[], &[])?;
                 if let Some(body) = &alt.body
                     && ends(body)?
                 {
@@ -6945,7 +7028,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
-                Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => {
+                Err(e) if crate::unavoidable::unavoidable(began, &e) => {
                     said.again(cx);
                     Err(e)
                 }
@@ -6977,7 +7060,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Running it is no way out.
-        Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
+        Err(e) if crate::unavoidable::unavoidable(began, &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -8033,8 +8116,7 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
     let types = places.asking.take().unwrap_or_default();
     if types.is_empty()
         || matches!(&found, Err(e) if crate::undo::fatal(e)
-            || (cx.level() == level
-                && crate::unavoidable::unavoidable(cx, began, e)))
+            || crate::unavoidable::unavoidable(began, e))
     {
         return found;
     }

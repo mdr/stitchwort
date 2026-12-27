@@ -556,9 +556,34 @@ fn note_redundant_items(
 /// `arithmetic` as a step of another tactic (`byFacts`): a proof of `goal`
 /// from the facts in scope, if `goal` is arithmetic `arithmetic` reads
 /// directly (not any goal by contradiction), and `None` if it isn't, if
-/// `arithmetic` can't prove it, or if its library isn't loaded.
-pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, search::LIMITS, |_| {}, &[], &mut false)
+/// `arithmetic` can't prove it, or if its library isn't loaded. It reads
+/// ranges too if `ranges`: a goal `x ∈ a ..< b`, and what is known not to be
+/// in one ([`Further`]). `left` says whether there was one that it didn't
+/// read.
+pub(crate) fn prove_premise(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    ranges: bool,
+    left: &mut Left,
+) -> Result<Option<Term>> {
+    let set = |lib: &mut Lib| reading_ranges(lib, ranges);
+    prove_premise_within(cx, goal, span, search::LIMITS, set, &[], left)
+}
+
+/// What a try for `auto` or `byFacts` that found no proof has left.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Left {
+    /// It gave up at one of its limits.
+    pub(crate) cut_short: bool,
+    /// The goal or a fact is about a range, and wasn't read as its bounds.
+    pub(crate) range: bool,
+}
+
+fn reading_ranges(lib: &mut Lib, ranges: bool) {
+    if ranges {
+        lib.further.set(Further::Read);
+    }
 }
 
 /// [`prove_premise`] for a premise of a `rewrite` rule left unknown
@@ -568,7 +593,8 @@ pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Op
 /// it was left would no longer close.
 pub(crate) fn prove_rule_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
     let set = |lib: &mut Lib| lib.arms = false;
-    prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut false)
+    let mut left = Left::default();
+    prove_premise_within(cx, goal, span, search::LIMITS, set, &[], &mut left)
 }
 
 /// The search limits of `arithmetic` for an `auto` argument: smaller than those
@@ -584,14 +610,14 @@ const AUTO_LIMITS: search::Limits = search::Limits {
 
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as
 /// [`prove_premise`], within [`AUTO_LIMITS`], and from `facts` too, proofs
-/// with their types. `cut_short` is set where it gave up at one of the
-/// limits.
+/// with their types. It reads ranges if `ranges`, as [`prove_premise`] does.
 pub(crate) fn prove_for_auto(
     cx: &mut Ctx,
     goal: &Value,
     span: Span,
     facts: Vec<(Term, Value)>,
-    cut_short: &mut bool,
+    ranges: bool,
+    left: &mut Left,
 ) -> Result<Option<Term>> {
     let facts: Vec<Extra> = (facts.into_iter())
         .map(|(term, ty)| Extra {
@@ -606,9 +632,12 @@ pub(crate) fn prove_for_auto(
         goal,
         span,
         AUTO_LIMITS,
-        |lib| lib.auto_goal = Some(goal.clone()),
+        |lib| {
+            lib.auto_goal = Some(goal.clone());
+            reading_ranges(lib, ranges);
+        },
         &facts,
-        cut_short,
+        left,
     )
 }
 
@@ -617,7 +646,9 @@ pub(crate) fn prove_for_auto(
 /// is undone, and more work than [`HINT_TRY`] is "no".
 pub(crate) fn proves_written_out(cx: &mut Ctx, goal: &Value, span: Span) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    let tried = within_try(cx, HINT_TRY, |cx| prove_premise(cx, goal, span));
+    let tried = within_try(cx, HINT_TRY, |cx| {
+        prove_premise(cx, goal, span, true, &mut Left::default())
+    });
     snapshot.restore(cx);
     match tried {
         Some(proof) => Ok(proof?.is_some()),
@@ -632,7 +663,7 @@ fn prove_premise_within(
     limits: search::Limits,
     set: impl FnOnce(&mut Lib),
     facts: &[Extra],
-    cut_short: &mut bool,
+    left: &mut Left,
 ) -> Result<Option<Term>> {
     // One that computes to `a = a`, such as `2 <= 2`.
     if let Value::Eq(_, l, r) = force(&cx.g(), goal.clone())?
@@ -670,18 +701,91 @@ fn prove_premise_within(
         }
     };
     if !arithmetic {
-        return Ok(None);
+        // `Void` is asked for only from a fact about a range.
+        if !is_range_member(cx, goal)? && !is_data(cx, goal, lib.void)? {
+            return Ok(None);
+        }
+        if lib.further.get() != Further::Read {
+            left.range = true;
+            return Ok(None);
+        }
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     match prove_goal(cx, &lib, goal, facts, span) {
         Ok(proof) => Ok(Some(proof)),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
-            *cut_short = lib.cut_short.get();
+            left.cut_short = lib.cut_short.get();
+            left.range |= lib.range_unread.get();
             snapshot.restore(cx);
             Ok(None)
         }
     }
+}
+
+/// Whether `goal`, as written, is `x ∈ xs` with `xs` a range or a name for
+/// one.
+pub(crate) fn is_range_member(cx: &Ctx, goal: &Value) -> Result<bool> {
+    let Value::Call(id, ..) = goal else {
+        return Ok(false);
+    };
+    if !cx.g().env.registry().is_def(Builtin::ListMem, *id) {
+        return Ok(false);
+    }
+    let Some(ranges) = Ranges::new(cx) else {
+        return Ok(false);
+    };
+    let found = match ranges.parts(cx, goal)? {
+        None => ranges.named_parts(cx, goal)?,
+        found => found,
+    };
+    Ok(found.is_some_and(|(kind, _)| !matches!(kind, RangeKind::Step)))
+}
+
+/// A goal `x ∈ xs` or `x ∉ xs` with `xs` a long range.
+pub(crate) struct LongRange {
+    /// `x ∈ xs`.
+    pub(crate) member: Value,
+    pub(crate) refuted: bool,
+}
+
+/// `goal`, as written, if it is `x ∈ xs` or `x ∉ xs` with `xs` a range (or a
+/// name for one) of so many numbers that taking the membership for the
+/// disjunction it computes to, one equation for each, costs far more than
+/// its bounds.
+pub(crate) fn long_range(cx: &Ctx, goal: &Value) -> Result<Option<LongRange>> {
+    let member = match goal {
+        Value::Call(id, spine, _) if cx.g().env.registry().is_def(Builtin::Not, *id) => {
+            match &stitchwort_core::value::call_args(spine)[..] {
+                [(p, _)] => p.clone(),
+                _ => return Ok(None),
+            }
+        }
+        Value::Pi(_, Icit::Explicit, dom, cod, _) => {
+            let result = cod.apply(&cx.g(), cx.fresh_var(dom))?;
+            if !is_data(cx, &result, builtin_data(cx, Builtin::Void)?)? {
+                return Ok(None);
+            }
+            (**dom).clone()
+        }
+        _ => goal.clone(),
+    };
+    if !is_range_member(cx, &member)? {
+        return Ok(None);
+    }
+    let refuted = !is_range_member(cx, goal)?;
+    let g = cx.g();
+    let or = builtin_data(cx, Builtin::Or)?;
+    let mut rest = force(&g, member.clone())?;
+    for _ in 0..=WRITTEN_OUT {
+        rest = match &rest {
+            Value::Data(d, params) if *d == or && params.len() == 2 => {
+                force(&g, params[1].clone())?
+            }
+            _ => return Ok(None),
+        };
+    }
+    Ok(Some(LongRange { member, refuted }))
 }
 
 /// `arithmetic` at a case `cases` can't split further (`cases.rs`): a proof of

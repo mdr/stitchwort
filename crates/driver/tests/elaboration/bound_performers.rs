@@ -433,6 +433,66 @@ fn a_computed_function_is_run_in_an_operand() {
     assert_accepted(COMPUTED, "zork");
 }
 
+/// Parts whose plain way fails, and which are right once run, by an
+/// argument's type or by what a lambda's variable is: such an error isn't one
+/// that a run can't avoid (`unavoidable.rs`, SW-8725).
+const RIGHT_WHEN_RUN: &[&str] = &[
+    // An argument of another type, before it is run.
+    "xs.take (CALL)",
+    "idl [CALL, 1]",
+    "orNone (Some (CALL))",
+    "xs.take n",
+    "n.min 2 |> xs.take",
+    // The function, before it is run.
+    "((if c then taker else taker) ()) 2",
+    "((k: Nat → List Nat) => k 2) ((if c then taker else taker) ())",
+    // A lambda's variable, a computation before the list is run.
+    "([CALL, CALL].map (x => x.max 1)).reverse",
+    "(((if c then lists else lists) ()).map (x => x.length)).reverse",
+    "((xs.map asks).map (x => x.max 1)).reverse",
+    "((xs.map (if c then asks else asks)).map (x => x.max 1)).reverse",
+    "(xs.map (x => (CALL).max x)).reverse",
+    "(xs.map (x => x.max n)).reverse",
+];
+
+#[test]
+fn a_part_that_is_right_when_run_is_run_however_deep() {
+    let mut programs = Vec::new();
+    for part in RIGHT_WHEN_RUN {
+        let part = part.replace("CALL", "(if c then helper else helper) ()");
+        for (before, after) in [
+            ("", ""),
+            ("(if c then idl else idl) ((if c then idl else idl) (", "))"),
+            ("((q: Nat) => ((q: Nat) => ", ") 1) 1"),
+            ("idl (if c then xs else idl (if c then xs else ", "))"),
+            ("(xs.flatMap (q => ", ")).reverse"),
+        ] {
+            programs.push(format!(
+                "def idl (ys: List Nat): List Nat := ys
+def orNone (o: Option Nat): List Nat := match o with | Some x => [x] | None => []
+def lists(): {{Ask}} List (List Nat) := [[ask()]]
+def asks (n: Nat): {{Ask}} Nat := ask() + n
+def taker(): {{Ask}} (Nat → List Nat) :=
+  let n := ask()
+  k => [n, k]
+def TEST (c: Bool) (xs: List Nat): {{Ask}} List Nat :=
+  let n := (if c then helper else helper) ()
+  {before}{part}{after}"
+            ));
+        }
+    }
+    let names = ["idl", "orNone", "lists", "asks", "taker"];
+    let programs: Vec<String> = (programs.iter())
+        .map(|p| {
+            names
+                .iter()
+                .fold(p.clone(), |p, n| p.replace(n, &format!("TEST_{n}")))
+        })
+        .collect();
+    let programs: Vec<&str> = programs.iter().map(String::as_str).collect();
+    assert_accepted(&programs, "zork");
+}
+
 /// [`ASKS`] for `call`, each body alone and after [`SECOND`]: a function, and
 /// a theorem that says how often it asks.
 fn asking(call: &str) -> Vec<String> {

@@ -2488,6 +2488,15 @@ fn unknown_member_worded(
                 .with_replacement(right);
         }
     }
+    // `impossible` belongs to `Void` and `Empty`; an equation that can't hold
+    // is a proof of neither, though `cases` closes a goal by it.
+    if last == TyHead::Eq && field.text == "impossible" {
+        d = d.with_note(
+            "`impossible` is for a proof of `Void` or `Empty`, and this proves an equation. If \
+             its two sides can never be equal, give it a name (`let clash := …`) and prove the \
+             goal by `cases`",
+        );
+    }
     // The derived enumeration index is left out of a module that declares
     // one of its names (docs/proposals/enum-index.md §5.2).
     if crate::derive_index::NAMES.contains(&field.text.as_str()) {

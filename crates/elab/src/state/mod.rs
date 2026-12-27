@@ -47,7 +47,7 @@ pub(crate) use caches::Mark as CachesMark;
 pub(crate) use caches::{Caches, TimeSkip};
 pub(crate) use decl::{
     AppExpected, ComputedMatch, Conjunction, ContextMentions, Decl, HolesRetry, LambdaWaits,
-    LoggedHole, RepeatArm, Settled, WatchedHole,
+    LoggedHole, RepeatArm, SettleOff, Settled, WatchedHole,
 };
 pub use journal::JournalStats;
 pub(crate) use journal::{Checkpoint, Journal, Logged, LoggedSet, Logs, Transaction};

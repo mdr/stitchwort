@@ -26,7 +26,7 @@
 //! proved further out is cut.
 //!
 //! **A further search** ([`further_search`]), only where that failed, with
-//! six things more:
+//! seven things more:
 //!
 //! - the facts of the case it stands in, `p n = False` in a case of `cases b`
 //!   for `b := p n`, which have no name a person can write (SW-8265);
@@ -44,7 +44,9 @@
 //! - what the unnamed `match`es around it learned, `(n < 5) = True` below
 //!   `let True := n < 5 else …`. A search with their equations only asks
 //!   them to check their arms again with those in scope ([`wants_equations`],
-//!   SW-8499).
+//!   SW-8499);
+//! - `arithmetic` reads a part `x ∈ a ..< b`, and a fact `x ∉ a ..< b`, as
+//!   the bounds (SW-8752).
 //!
 //! It is made only in the second check of a definition that fails without
 //! ([`crate::further`], SW-8340).
@@ -1299,13 +1301,54 @@ impl<'a> Search<'a> {
                 }
             }
         }
-        if is_arithmetic(&force(&cx.g(), goal.clone())?)
+        let now = force(&cx.g(), goal.clone())?;
+        if (is_arithmetic(&now)
+            || crate::omega::is_range_member(cx, goal)?
+            || self.refutes_range(cx, &now)?)
             && self.count()
-            && let Some(term) =
-                crate::undo::attempt(cx, |cx| crate::omega::prove_premise(cx, goal, self.span))?
-                    .flatten()
+            && let Some(term) = self.arithmetic(cx, goal)?
         {
             return Ok(Some((term, self.arithmetic_text(cx))));
+        }
+        Ok(None)
+    }
+
+    /// Whether `goal`, computed, is `Void` with a membership in a range among
+    /// the facts, as `x ∉ a ..< b` is once it is introduced: `arithmetic`
+    /// may refute it from the bounds.
+    fn refutes_range(&self, cx: &Ctx, goal: &Value) -> Result<bool> {
+        let Value::Data(d, _) = goal else {
+            return Ok(false);
+        };
+        if *d != crate::check::builtin_data(cx, Builtin::Void)? {
+            return Ok(false);
+        }
+        for fact in &self.facts {
+            if crate::omega::is_range_member(cx, &cx.types[fact.level])? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// `goal` by `arithmetic`; in a further search, and only where that
+    /// fails, reading ranges as their bounds.
+    fn arithmetic(&mut self, cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+        let mut left = crate::omega::Left::default();
+        for ranges in [false, true] {
+            let found = crate::undo::attempt(cx, |cx| {
+                crate::omega::prove_premise(cx, goal, self.span, ranges, &mut left)
+            })?;
+            if let Some(proof) = found.flatten() {
+                return Ok(Some(proof));
+            }
+            if !left.range {
+                break;
+            }
+            if !self.further {
+                self.has_more = true;
+                break;
+            }
         }
         Ok(None)
     }

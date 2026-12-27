@@ -54,12 +54,15 @@
 //! [`Checks::ran_out`] if it was for want of steps. Four do: `byFacts`
 //! searches further ([`crate::facts`]), `arithmetic` reads a type of one
 //! number as its number (`omega/one_field.rs`, SW-8311) and what `x ∉ a ..< b`
-//! says of the bounds (`omega/read.rs`, SW-8408), and takes the sides
-//! of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
+//! says of the bounds (`omega/read.rs`, SW-8408), or `¬(p ∧ q)` of its two
+//! sides (the same, SW-8752), and takes the sides of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
 //! asks the unnamed `match`es around it for their equations
-//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499), and a `match`
+//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499) and has
+//! `arithmetic` read ranges as their bounds (`auto.rs`,
+//! `from_bounds_further`, SW-8752), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
-//! SW-8587).
+//! SW-8587) or with the laws of the goal's records taken out
+//! (`matching/laws_first.rs`, SW-8752).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
@@ -119,8 +122,12 @@ pub(crate) struct Checks {
     /// rows, with those that can't be judged counted as performing
     /// (`effects::performs_in_bare_rows_alone`).
     pub(crate) unjudged_counted: Cell<bool>,
-    /// How many receivers the second check has looked at (`unavoidable.rs`).
+    /// How many receivers, and arguments of another type than their
+    /// parameter's, this check has looked at (`unavoidable.rs`).
     pub(crate) receivers: Cell<usize>,
+    /// The last expression found to be of another data type than the one
+    /// wanted of it (`unavoidable::another_type`).
+    pub(crate) another_type: Cell<Option<Span>>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
