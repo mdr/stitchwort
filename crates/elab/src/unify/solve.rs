@@ -499,6 +499,11 @@ pub(super) type Renamed<T> = std::result::Result<T, Fail>;
 /// calls as calls, as where it is too large. That may need the work too (an
 /// argument that can't be written has its call unfolded), and then the value
 /// is written as it would be with no bound: one here never refuses a solution.
+///
+/// Nor is a literal's recursion written out: `pages 1000`, or `Effect.bind
+/// (pages 1000) k`, steps at once, and so does what it steps to, a thousand
+/// times. So a value that takes more than [`UNROLLED_STEPS`] steps to write
+/// is written with its calls as calls too, by the same rule (SW-8757).
 pub(super) fn rename(
     g: &Unifier<'_>,
     m: usize,
@@ -526,14 +531,23 @@ pub(super) fn rename(
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
     let as_written = g.attempt.calls_as_written.get();
-    let first = match budget.limited_words(CHEAP_WORDS, || read(as_written)) {
+    let trail = g.store.meta_trail.borrow().len();
+    let cheap = |at_once_as_written: bool| {
+        let read = budget
+            .limited_words(CHEAP_WORDS, || {
+                let mut steps = if as_written { u64::MAX } else { UNROLLED_STEPS };
+                budget.limited(&mut steps, || read(at_once_as_written))
+            })
+            .map(Option::flatten);
+        if matches!(read, Ok(None)) {
+            undo_since(g, trail);
+        }
+        read
+    };
+    let first = match cheap(as_written) {
         Ok(None) => {
             let noted = budget.take_too_large();
-            let calls = if as_written {
-                Ok(None)
-            } else {
-                budget.limited_words(CHEAP_WORDS, || read(true))
-            };
+            let calls = if as_written { Ok(None) } else { cheap(true) };
             match calls {
                 // No solution, or the operation itself ran out.
                 Err(e) if !matches!(e, Fail::Out(ResourceError::Size(_))) => Err(e),
@@ -576,6 +590,12 @@ pub(super) fn rename(
         other => other,
     }
 }
+
+/// The steps [`rename`] gives to writing a solution with the calls that step
+/// at once unfolded, and then to writing it with them as calls: as many as
+/// an ordinary read-back is given first
+/// ([`stitchwort_core::budget::FIRST_READ_STEPS`]).
+const UNROLLED_STEPS: u64 = stitchwort_core::budget::FIRST_READ_STEPS;
 
 /// How many nodes [`rename`] has written, of how many it may.
 pub(super) struct Sized {
