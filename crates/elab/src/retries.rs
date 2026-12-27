@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-seven sites do:
+//! last, came out in a form to improve. Thirty-one sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -34,6 +34,7 @@
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
+//! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
@@ -97,10 +98,11 @@ pub(crate) enum Site {
     LambdasHeld,
     HolesByArguments,
     CasesFollowed,
+    LoopMoved,
     SaidWhere,
 }
 
-const N: usize = 30;
+const N: usize = 31;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -132,6 +134,7 @@ const NAMES: [&str; N] = [
     "lambdas_held",
     "holes_by_arguments",
     "cases_followed",
+    "loop_moved",
     "said_where",
 ];
 
@@ -228,6 +231,7 @@ impl Site {
             | Site::LambdasHeld
             | Site::HolesByArguments
             | Site::CasesFollowed
+            | Site::LoopMoved
             | Site::SaidWhere => true,
         }
     }

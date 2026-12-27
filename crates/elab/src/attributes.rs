@@ -125,6 +125,12 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// ([`crate::given_instances`]).
 pub(crate) const GIVEN: &str = "audit.given";
 
+/// `@[loop.moved]`, in the standard library only: the theorem is an equation
+/// `translate m (F … f …) = F … (x => translate m (f x)) …` of a loop `F`, by which a law
+/// about loops fits one that was moved whole into a larger row
+/// ([`crate::moved_loop`]). The name is provisional.
+pub(crate) const LOOP_MOVED: &str = "loop.moved";
+
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
@@ -377,6 +383,15 @@ pub(crate) const REGISTRY: &[Spec] = &[
               others, later and each by itself, as a server does, so for \
               `L-SPLIT-TRANSACTION` a check that only decides whether it starts is not a read \
               that their writes rest on",
+    },
+    Spec {
+        name: LOOP_MOVED,
+        targets: &[Target::Theorem],
+        argument: "",
+        doc: "in the standard library only: an equation that moves a loop from its function's \
+              abilities to a larger row, `translate m (xs.map f) = xs.map (x => translate m (f \
+              x))`, by which a law about the loop fits `rows.map .view` where `view` performs \
+              less than the program",
     },
     Spec {
         name: BY_WORD,
@@ -946,6 +961,9 @@ impl Elaborator {
             self.library_only(a)?;
         }
         if let Some((a, _)) = checked.get(SHARED_APART) {
+            self.library_only(a)?;
+        }
+        if let Some((a, _)) = checked.get(LOOP_MOVED) {
             self.library_only(a)?;
         }
         Ok(DefinitionAttributes {

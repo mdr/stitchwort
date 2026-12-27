@@ -22,16 +22,43 @@ pub(super) fn fallback_named(
     {
         return fallback_pipe(cx, value, f, expected, named);
     }
-    // The call's arguments stand on this frame: the retry and the notes are
+    // The call's arguments stand on this frame: the retries and the notes are
     // out of line (SW-8575).
-    let result = match holes_retry_key(expr) {
-        Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
-        None => fallback_once(cx, expr, expected, named).0,
+    let result = match crate::moved_loop::tries(cx, expr) {
+        true => fallback_moving(cx, expr, (expected, named))?,
+        false => match holes_retry_key(expr) {
+            Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
+            None => fallback_once(cx, expr, expected, named).0,
+        },
     };
     match result {
         Ok(term) => Ok(term),
         Err(e) => Err(fallback_notes(cx, expr, (expected, named), e)),
     }
+}
+
+/// [`fallback_named`] of what may be a law, tried again if it fails where its
+/// goal has a loop that was moved whole ([`crate::moved_loop`]). The outer error
+/// is as [`fallback_with_holes`]'s.
+#[inline(never)]
+fn fallback_moving(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (expected, named): (&Value, &Value),
+) -> Result<Result<Term>> {
+    let before = Box::new(crate::undo::Snapshot::take(cx));
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let result = match holes_retry_key(expr) {
+        Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
+        None => fallback_once(cx, expr, expected, named).0,
+    };
+    Ok(match result {
+        Err(first) => {
+            crate::moved_loop::again_or(cx, expr, named, *before, (warned, errors), first)
+        }
+        result => result,
+    })
 }
 
 /// [`fallback_named`], once, and whether that was [`fallback_inferred`]
@@ -103,6 +130,7 @@ fn fallback_notes(
     (expected, named): (&Value, &Value),
     e: Diagnostic,
 ) -> Diagnostic {
+    crate::moved_loop::note(cx, expr, named, &e);
     if let Some(mistaken) = super::written_argument::mistaken(cx, expr, named, &e) {
         return mistaken;
     }

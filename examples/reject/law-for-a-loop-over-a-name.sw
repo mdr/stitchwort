@@ -1,9 +1,10 @@
 -- expect-error: E-TYPE-MISMATCH
--- The law of a loop, for `jobs.forEach note`: the loop has the abilities of
--- `note`, whatever row the program's type names, and is moved to that row. The
--- note says to write the lambda, and for `inside`, whose type lacks the row too,
--- both (SW-8790). `written` has what it says, and checks.
-import Std (Clock, Fail, List, Nat, Sql, Text, byComputing)
+-- The law of a loop, for `jobs.forEach note`, which has the abilities of `note`
+-- and is moved to the program's as a whole. That isn't what is wrong, since the
+-- law is tried with the loop moved too: what is given for an item doesn't prove
+-- it, and the error marks that (SW-8873). Where trying that takes too many steps,
+-- as `cases` does over a write, it says so.
+import Std (Clock, Fail, List, Nat, Sql, Text, Throw, byComputing)
 import Std.Http (Client)
 
 @[sql]
@@ -21,23 +22,19 @@ theorem noteSteps ∀ [rule: Shop → Prop] (keeps: ∀ (job: Job) => (Jobs.tabl
     Sql.WorkerSteps rule (() => note job) :=
   Sql.WorkerSteps.onlySql (now kept => (keeps job).step kept (saved := byComputing) (refused := _ => .impossible))
 
-def noteLambda (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := jobs.forEach (job => note job)
-
-theorem written ∀ [rule: Shop → Prop]
-    (keeps: ∀ (job: Job) => (Jobs.table.insertOrChange job).Keeps rule) (jobs: List Job):
-    Sql.WorkerSteps rule (() => noteLambda jobs) :=
-  Sql.WorkerSteps.forEach (job => noteSteps keeps job)
-
 def noteAll (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := jobs.forEach note
 
-theorem byName ∀ [rule: Shop → Prop]
-    (keeps: ∀ (job: Job) => (Jobs.table.insertOrChange job).Keeps rule) (jobs: List Job):
+-- The fact is about `one` and not about the item.
+theorem another ∀ [rule: Shop → Prop] (keeps: ∀ (job: Job) => (Jobs.table.insertOrChange job).Keeps rule)
+    (jobs: List Job) (one: Job):
     Sql.WorkerSteps rule (() => noteAll jobs) :=
-  Sql.WorkerSteps.forEach (job => noteSteps keeps job)
+  Sql.WorkerSteps.forEach (job => noteSteps keeps one)
 
-def noteStored (jobs: List Job): {Sql Shop, Fail} () := jobs.forEach note
+-- Whether the write of `note` keeps the rule is what nothing says.
+theorem unproved ∀ [rule: Shop → Prop] (jobs: List Job): Sql.WorkerSteps rule (() => noteAll jobs) :=
+  Sql.WorkerSteps.forEach (job => cases)
 
-theorem inside ∀ [rule: Shop → Prop]
-    (keeps: ∀ (job: Job) => (Jobs.table.insertOrChange job).Keeps rule) (jobs: List Job):
-    Sql.WorkerSteps rule (() => noteStored jobs) :=
-  Sql.WorkerSteps.forEach (job => noteSteps keeps job)
+def noteEach (jobs: List Job): {Sql Shop, Fail, Throw Text} () := jobs.forEach note
+
+-- It writes, so it doesn't only read.
+theorem reads ∀ (jobs: List Job): Sql.OnlyReads (() => noteEach jobs) := rule => Sql.Steps.forEach (job => cases)
