@@ -63,11 +63,6 @@ code existed. So no theorem can be made true or false by the library code;
 what the library code can do is make a *running* program differ from what
 was proved about it, as any native can.
 
-`Crypto.sha256` was written another way after the natives were reviewed, so
-that a proof about an unknown message stays small (SW-8771), and the three
-natives over it were pinned again. That it is the same function is proved,
-in [reviews/SW-8771-same-sha256.sw.txt](reviews/SW-8771-same-sha256.sw.txt).
-
 One path does run the library code while a file is being checked: the
 search for a counterexample to a statement that failed. The driver hands
 the elaborator a function into the runtime (`counterexample_runner`,
