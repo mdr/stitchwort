@@ -71,9 +71,21 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --| `(advisedSteps …).keeps before` is then [`Sql.keeps`]. Where nothing is
 --| called, `_ _ now kept => …` goes on as for [`Sql.Steps`]: the first two are
 --| the answers and how many calls were made. A `_ => byComputing` is a program
---| that has refused or failed. The program's row has to be this one, `Clock`
---| and `Throw` included, or [`Sql.WorkerSteps`]'s: with fewer, the laws don't
---| fit it.
+--| that has refused or failed.
+--|
+--| **The program's row** has to be this one, `Clock` and `Throw` included, or
+--| [`Sql.WorkerSteps`]'s: with fewer, the laws don't fit it. A part that makes
+--| no calls keeps the type it has, and is proved with the laws for that:
+--|
+--| | The part performs | Its proof | Carried here by |
+--| |---|---|---|
+--| | `{Clock, Sql db, Fail, Throw r}` | [`Sql.StepsWithClock`] | [`Sql.StepsCalling.noCalls`] |
+--| | `{Sql db, Fail, Throw r}` | [`Sql.Steps`] | [`Sql.StepsCalling.noCallsOrClock`] |
+--| | `{Clock, Sql db, Fail}` | [`Sql.StepsWithClock`] | [`Sql.StepsCalling.noCallsOrThrow`] |
+--| | `{Sql db, Fail}` | [`Sql.Steps`] | [`Sql.StepsCalling.onlySql`] |
+--|
+--| Take one of them, and not one after another: a part that is moved twice is
+--| another program to the checker.
 def Sql.StepsCalling (rule: db → Prop) (prog: () → {Http.Client, Clock, Sql db, Fail, Throw r} a): Prop :=
   ∀ (answers: Http.Client.Answers) (made: Nat) => Sql.StepsWithClock rule (Sql.Stepping.answered answers made prog)
 
@@ -243,6 +255,65 @@ theorem Sql.StepsCalling.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, S
     (steps: Sql.StepsWithClock rule prog):
     Sql.StepsCalling rule (() => prog ()) :=
   answers made => rewrite Sql.Stepping.answeredNone answers made prog then steps
+
+--| `prog` in the row of a program that reads the clock and calls other services
+--| as well.
+def Sql.Stepping.calling (prog: () → {Sql db, Fail, Throw r} a) (): {Http.Client, Clock, Sql db, Fail, Throw r} a :=
+  prog ()
+
+--| `prog` in the row of a handler that calls other services.
+def Sql.Stepping.callingTimed (prog: () → {Clock, Sql db, Fail, Throw r} a) ():
+    {Http.Client, Clock, Sql db, Fail, Throw r} a :=
+  prog ()
+
+--| Answering the calls of a program that makes none and doesn't read the clock
+--| leaves the program.
+theorem Sql.Stepping.answeredTimed ∀ (answers: Http.Client.Answers) (made: Nat) (prog: () → {Sql db, Fail, Throw r} a):
+    Sql.Stepping.answered answers made (() => prog ()) () = Sql.Stepping.toldTime prog () :=
+  Effect.passesInto (Sql.Stepping.answered answers made) cases
+
+--| A program that never refuses, moved by way of the row of one that may.
+theorem Sql.Stepping.callingSame ∀ [r: Type] (prog: () → {Sql db, Fail} a):
+    Sql.Stepping.calling [r := r] (() => prog ()) () = prog () :=
+  Effect.passesInto (Sql.Stepping.calling [r := r]) cases
+
+--| [`Sql.Stepping.callingSame`] for one that reads the clock.
+theorem Sql.Stepping.callingTimedSame ∀ [r: Type] (prog: () → {Clock, Sql db, Fail} a):
+    Sql.Stepping.callingTimed [r := r] (() => prog ()) () = prog () :=
+  Effect.passesInto (Sql.Stepping.callingTimed [r := r]) cases
+
+--| [`Sql.StepsCalling.noCalls`] for a part that doesn't read the clock either.
+--| Its own type says no more than it does, `{Sql db, Fail, Throw r}`, and its
+--| proof is a [`Sql.Steps`].
+theorem Sql.StepsCalling.noCallsOrClock ∀ [rule: db → Prop] [prog: () → {Sql db, Fail, Throw r} a]
+    (steps: Sql.Steps rule prog):
+    Sql.StepsCalling rule (() => prog ()) :=
+  answers made => rewrite Sql.Stepping.answeredTimed answers made prog then Sql.Steps.withClock steps
+
+--| [`Sql.StepsCalling.noCalls`] for a part that never refuses,
+--| `{Clock, Sql db, Fail}`. The laws about loops don't fit such a part (see
+--| [`Sql.Steps`]).
+theorem Sql.StepsCalling.noCallsOrThrow ∀ [r: Type] [rule: db → Prop] [prog: () → {Clock, Sql db, Fail} a]
+    (steps: Sql.StepsWithClock [r := r] rule (() => prog ())):
+    Sql.StepsCalling [r := r] rule (() => prog ()) :=
+  rewrite <- Sql.Stepping.callingTimedSame [r := r] prog then Sql.StepsCalling.noCalls steps
+
+--| [`Sql.StepsCalling.noCalls`] for a part that does nothing but use the
+--| database, `{Sql db, Fail}`: it reads no clock and never refuses. The laws
+--| about loops don't fit such a part (see [`Sql.Steps`]).
+theorem Sql.StepsCalling.onlySql ∀ [r: Type] [rule: db → Prop] [prog: () → {Sql db, Fail} a]
+    (steps: Sql.Steps [r := r] rule (() => prog ())):
+    Sql.StepsCalling [r := r] rule (() => prog ()) :=
+  rewrite <- Sql.Stepping.callingSame [r := r] prog then Sql.StepsCalling.noCallsOrClock steps
+
+--| A program keeps the rule whatever is made of its answer: what an
+--| [`Http.Route.serving`] does with its handler's, say, which it writes as the
+--| endpoint says. [`Sql.keepsMap`], for the steps.
+theorem Sql.StepsCalling.mapAnswer ∀ [rule: db → Prop]
+    [prog: () → {Http.Client, Clock, Sql db, Fail, Throw r} a] [f: a → b]
+    (steps: Sql.StepsCalling rule prog):
+    Sql.StepsCalling rule (() => f (prog ())) :=
+  Sql.StepsCalling.bind [next := x => f x] steps (_ _ _ => byComputing)
 
 --| A program that is a `map` whose function calls other services: each step
 --| keeps the rule if each step of the function does, for any element, whatever
@@ -458,6 +529,33 @@ theorem Sql.WorkerSteps.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, Sq
     (steps: Sql.StepsWithClock [r := Empty] rule (() => prog ())):
     Sql.WorkerSteps rule (() => prog ()) :=
   answers made => rewrite Sql.Stepping.workedNone answers made prog then steps
+
+--| [`Sql.Stepping.worked`] in the row that [`Sql.StepsWithClock`] is about.
+def Sql.Stepping.workedInRow (answers: Http.Client.Answers) (made: Nat)
+    (work: () → {Http.Client, Clock, Sql db, Fail} a) ():
+    {Clock, Sql db, Fail, Throw Empty} a :=
+  Sql.Stepping.worked answers made work ()
+
+--| [`Sql.Stepping.workedNone`] for a part that doesn't read the clock either.
+theorem Sql.Stepping.workedInRowNone ∀ (answers: Http.Client.Answers) (made: Nat) (prog: () → {Sql db, Fail} a):
+    Sql.Stepping.workedInRow answers made (() => prog ()) () = prog () :=
+  Effect.passesInto (Sql.Stepping.workedInRow answers made) cases
+
+--| [`Sql.StepsCalling.onlySql`] for a worker: a part that does nothing but use
+--| the database, `{Sql db, Fail}`.
+theorem Sql.WorkerSteps.onlySql ∀ [rule: db → Prop] [prog: () → {Sql db, Fail} a]
+    (steps: Sql.Steps [r := Empty] rule (() => prog ())):
+    Sql.WorkerSteps rule (() => prog ()) :=
+  answers made =>
+    let kept: Sql.StepsWithClock rule (() => Sql.Stepping.workedInRow answers made (() => prog ()) ()) :=
+      rewrite Sql.Stepping.workedInRowNone answers made prog then Sql.StepsWithClock.onlySql steps
+    kept
+
+--| [`Sql.StepsCalling.mapAnswer`] for a worker.
+theorem Sql.WorkerSteps.mapAnswer ∀ [rule: db → Prop] [prog: () → {Http.Client, Clock, Sql db, Fail} a] [f: a → b]
+    (steps: Sql.WorkerSteps rule prog):
+    Sql.WorkerSteps rule (() => f (prog ())) :=
+  Sql.WorkerSteps.bind [next := x => f x] steps (_ _ _ => byComputing)
 
 --| [`Sql.StepsCalling.map`] for a worker.
 theorem Sql.WorkerSteps.map ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail} b]
