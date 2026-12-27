@@ -181,6 +181,18 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### A solution with a literal in it is written with its calls as calls (SW-8757)
+
+Steps of the checker, measured; the account is in
+[folded-calls.md](../proposals/folded-calls.md), "Programs with a literal in them".
+
+- **An unknown solved with `() => pages 5000`:** 390.9 M to 21 thousand (49.5 s to 2 ms). With
+  1,000 rounds, 17.8 M to 21 thousand.
+- **A lemma about `sync 1000`:** 154.7 M to 121.3 M. The rest is the handler run over both
+  programs, which this doesn't change.
+- **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
+  `mulWholeCross` goes from 435 to 486 thousand.
+
 ### A failed proof under matches, and a service's routes written out (SW-8766)
 
 Steps of the checker, measured; the account is in
