@@ -93038,7 +93038,7 @@
     {
       "id": 8844,
       "title": "A throwaway PostgreSQL for lanes: a script that starts one on a free port and always stops it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93046,7 +93046,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.",
+      "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.\n\nStarted 14:40 on 27 Dec, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8844 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
