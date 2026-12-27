@@ -1,5 +1,5 @@
 {
-  "next": 8840,
+  "next": 8842,
   "tickets": [
     {
       "id": 47,
@@ -91916,7 +91916,7 @@
     {
       "id": 8780,
       "title": "A wrong argument nested in computed calls still doubles the steps a level: 151,217 at 4 levels, 2,605,241 at 8",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91924,7 +91924,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.\n\nRead by the orchestrator, nothing wrong found: the error is kept in one place, emptied by any undoing, and given again only with the same call, solutions, attempt, context and rules. Merging it after SW-8796 clashes in state/attempt.rs (both add Mark::branch_errors).",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.\n\nRead by the orchestrator, nothing wrong found: the error is kept in one place, emptied by any undoing, and given again only with the same call, solutions, attempt, context and rules. Merging it after SW-8796 clashes in state/attempt.rs (both add Mark::branch_errors).\n\nLane done: 74dfb684a2 (mend 0045d0ef7a, then the note with the editor measured). hash --std equal over 31,438 hashes; its counting test fails without the mend. Suites on Overmind from about 13:50; merge after SW-8796. Model result: Opus (Overmind), worked, 80 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92801,7 +92801,7 @@
     {
       "id": 8831,
       "title": "A check stopped early shows the errors that follow from a syntax error in an imported file, and not the syntax error itself; it also advises importing another library's name",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92809,7 +92809,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.",
+      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.\n\nGiven to Overmind's lane at 13:19 on 27 Dec, est. 60 min, stop at 90; lane/SW-8831 from batch 92 (323f564d68).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92940,6 +92940,38 @@
       ],
       "epic": "microservice",
       "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8840,
+      "title": "In the editor an error in nested dot calls still doubles with each level: 7.7 M steps at 12 levels against 0.75 M in check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8780, 27 Dec: with navigation on, a receiver that fails leaves pending_refs and pending_local_types, so its error isn't kept (undo.rs, left_only_warnings). References can be kept as warnings are; types may mention unknowns that the undo drops, so they'd be printed first. At 4 levels it costs a fifth more. Test: steps with check --index, and hover and go-to-definition on the failing line.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8841,
+      "title": "An error in calls nested in lambdas, lf (xs.map (x => (..).length)), is very dear: 409,280 steps at 2 levels, no verdict in a minute at 4",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
