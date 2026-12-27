@@ -1,0 +1,58 @@
+note: found an error at again/src/Warehouse/Needed.sw:14:76 (E-UNKNOWN-NAME: unknown name `Short`); still checking, the full report comes at the end
+note: found an error at again/src/Warehouse/Needed.sw:22:66 (E-UNKNOWN-NAME: unknown name `Short`); still checking, the full report comes at the end
+note: found an error at again/src/Warehouse/Needed.sw:38:77 (E-UNKNOWN-NAME: unknown name `Short`); still checking, the full report comes at the end
+note: still checking `Warehouse.Needed.lowestKeeps`, for 4 s so far: one way of checking it failed at again/src/Warehouse/Needed.sw:119:32, and others are being tried (stop the check to see its error)
+note: still checking `Warehouse.Needed.lowestKeeps`: over 250,000,000 evaluation steps so far, trying other ways after one failed at again/src/Warehouse/Needed.sw:119:32, 3 more retries inside it, unfolding `Warehouse.House.House.shortages` (each way of checking it stops at 10,000,000,000, so the total may be more)
+[E-FAILED-DEPENDENCY] Error: `beginOnce` has errors
+     ╭─[ again/src/Warehouse/Orders.sw:385:31 ]
+     │
+ 385 │   wholeKeeps everyRequestOnce beginOnce settleKeeps api house turns before
+     │                               ────┬────  
+     │                                   ╰────── `beginOnce` has errors
+     │ 
+     │ Note: this can't be accepted until the errors in `beginOnce` are fixed
+─────╯
+[E-UNKNOWN-NAME] Error: unknown name `Short`
+    ╭─[ again/src/Warehouse/Needed.sw:14:76 ]
+    │
+ 14 │   ∀ (row ∈ house.shortages) => row.over = False → row.standing = Waiting → Short house row.product
+    │                                                                            ──┬──  
+    │                                                                              ╰──── not in scope
+    │ 
+    │ Note: the library has `Std.Postgres.Cut.Short`: write it in full, or `import Std.Postgres.Cut (Short)`
+────╯
+try: add `import Std.Postgres.Cut (Short)`
+[E-UNKNOWN-NAME] Error: unknown name `Short`
+    ╭─[ again/src/Warehouse/Needed.sw:22:66 ]
+    │
+ 22 │ theorem shortStill ∀ (house after: House) (product: Nat) (short: Short house product)
+    │                                                                  ──┬──  
+    │                                                                    ╰──── not in scope
+    │ 
+    │ Note: the library has `Std.Postgres.Cut.Short`: write it in full, or `import Std.Postgres.Cut (Short)`
+────╯
+try: add `import Std.Postgres.Cut (Short)`
+[E-UNKNOWN-NAME] Error: unknown name `Short`
+    ╭─[ again/src/Warehouse/Needed.sw:38:77 ]
+    │
+ 38 │ theorem lowestShort ∀ (house after: House) (product least any: Nat) (short: Short house any)
+    │                                                                             ──┬──  
+    │                                                                               ╰──── not in scope
+    │ 
+    │ Note: the library has `Std.Postgres.Cut.Short`: write it in full, or `import Std.Postgres.Cut (Short)`
+────╯
+try: add `import Std.Postgres.Cut (Short)`
+4 errors found before the check was stopped
+[E-TYPE-MISMATCH] Warning: one way of checking Warehouse.Needed.lowestKeeps failed: type mismatch
+     ╭─[ again/src/Warehouse/Needed.sw:119:32 ]
+     │
+ 119 │ ╭─▶                       needed = row listed open waits =>
+     ┆ ┆   
+ 127 │ ├─▶                           (arithmetic [same row.product])
+     │ │                                                               
+     │ ╰─────────────────────────────────────────────────────────────── this is a function, but the expected type is `?`
+     │     
+     │     Note: the check was stopped while it was trying other ways: this is an error in Warehouse.Needed.lowestKeeps only if they fail too
+─────╯
+5 namespaces checked before it was stopped: `Warehouse.Schema`, `Warehouse.House`, `Warehouse.Service` and 2 more
+check stopped early: stopped by SIGTERM, while checking Warehouse.Needed.lowestKeeps
