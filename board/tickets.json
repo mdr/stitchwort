@@ -90913,7 +90913,7 @@
     {
       "id": 8727,
       "title": "A definition whose row ends in | e, called by a program with one more ability, gives E-UNSOLVED, and [e := Emit Text] is E-ABILITY",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90921,7 +90921,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.\n\nMended by Overmind (18cd1292ec, lane/SW-8727); NOT to merge before its full checks, started 03:32. A row's rest that nothing says is set to empty last, only where it would have been unsolved. A row still can't be written as an argument, [e := {Emit Text}]: left (the orchestrator's call; it would be new syntax, Matt's, and nothing needs it now).",
+      "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.\n\nMended by Overmind (18cd1292ec, lane/SW-8727); NOT to merge before its full checks, started 03:32. A row's rest that nothing says is set to empty last, only where it would have been unsolved. A row still can't be written as an argument, [e := {Emit Text}]: left (the orchestrator's call; it would be new syntax, Matt's, and nothing needs it now).\n\nOvermind at 18cd1292ec: the examples in full (18 of 20, both failures known on its base), roguelike, fmt (150) and AoC (369) show nothing against it. In batch 87; to go into main only once its elaboration binary, unit set, clippy and hashes are in. Read by the orchestrator.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
