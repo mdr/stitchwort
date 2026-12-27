@@ -534,6 +534,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/numbers.rs", "why.code == \"E-FAILED-DEPENDENCY\"", 1, "CHOOSES: an operator waits for an instance that failed"),
     ("elab/src/numbers.rs", "if e.code == \"E-TYPE-MISMATCH\"", 1, "CHOOSES: a number that doesn't fit its group is put off"),
     ("elab/src/numbers.rs", "", 5, "adds a note, or words the error"),
+    ("elab/src/progress.rs", "", 2, "report: which errors are shown early, as driver/src/project.rs shows them at the end"),
     ("elab/src/quot.rs", "", 1, "words the refusal"),
     ("elab/src/records.rs", "", 3, "adds a note, or words the error"),
     ("elab/src/rewrite.rs", "Err(e) if e.code == \"E-REWRITE-NOTHING\" && refined_by_guard", 2, "CHOOSES: a rule with nothing to rewrite is skipped where a guard did it"),
