@@ -897,11 +897,12 @@ type Http.Route (e: Effect.Effects) = {
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
---| The route for `method` at `path`, answered by `handler`, which takes
---| what the path's holes hold: `Route.on Get Paths.zone (id => …)`,
---| `Route.on Get Paths.event ((id, seq) => …)`.
-def Http.Route.on (method: Http.Method)
-    (path: Http.Path a) (handler: a → {Throw Http.ApiError, Fail | e} Http.Response):
+--| What [`Http.Route.on`] and [`Http.Route.serving`] make, so that a law
+--| about routes, such as [`Http.Route.handles`], is about both: the route for
+--| `method` at `path`, answered by `handler`, with what it says of its answers
+--| to a description of the service.
+def Http.Route.described (method: Http.Method) (path: Http.Path a)
+    (handler: a → {Throw Http.ApiError, Fail | e} Http.Response) (answersWith: List Http.Route.Answer):
     Http.Route e :=
   {
     method,
@@ -914,8 +915,17 @@ def Http.Route.on (method: Http.Method)
         | Fits (value, []) => Fits (() => handler value)
         | Fits _ => NoFit
         | Refused error => Refused error
-        | NoFit => NoFit
+        | NoFit => NoFit,
+    answersWith
   }
+
+--| The route for `method` at `path`, answered by `handler`, which takes
+--| what the path's holes hold: `Route.on Get Paths.zone (id => …)`,
+--| `Route.on Get Paths.event ((id, seq) => …)`.
+def Http.Route.on (method: Http.Method)
+    (path: Http.Path a) (handler: a → {Throw Http.ApiError, Fail | e} Http.Response):
+    Http.Route e :=
+  Http.Route.described method path handler []
 
 --| The route for `method` at a path with no holes:
 --| `Route.fixed Get (Path.from "health") (() => Http.ok "up")`.

@@ -240,7 +240,7 @@ Main.Currency.mapFaithful 317f3f042a4afb304cf3084459704cff9926a88768bd06d445b7ff
 Main.test "a style, and a word that isn't known" 8569da490b72e0e784d26ea8fbc08683de7981e330885e847b8ec6e5ef15a8ec
 Main.test "a key instance of the type's own" 8a7f0b1acc6bc15997bffdf26f9cef7b91facc12658f739c8d6e231c38d219c7
 Main.test "a type that wraps one is a key by it" cfd2fac291304e6e9c818073f402cdb37dd91d00d3c187edef23c0364a30a59d
-Main.routes afc67190a7fb5736939c82e0e19bf7c4d2647a7db5924e9ee29a57e58a7bd12f
+Main.routes a1f9131bf9e5c448892bfbbd33fc55a68354adcc9372f72c8233abd8bcd4b903
 Main.routes.%proof1 26a18d5e49367258b8067d87296d6bd6732201b19d638b48414ab7365ace7c3e
 Main.routes.%proof2 55f5b3a4d9e93fa3cb38cc77aba30752194e44d51906aae07f808c31fe9c2fa7
-Main.test "a route that takes one says its name" 34393327dc1c126993e612e6e1a97d2f74e81e89a6e81088ae40a850cbec7a39
+Main.test "a route that takes one says its name" 9aea900266ef4b053dcfb7a2803747dd5284fbf17bd4597c5cf0f3e9599f893f

@@ -452,7 +452,8 @@ fn a_check_that_is_stopped_reports_the_namespaces_it_finished() {
     ] {
         assert!(seen.contains(line), "no `{line}` in:\n{seen}");
     }
-    assert!(!seen.contains("proj/src/Second.sw"), "{seen}");
+    // A note of what is still being checked may name a place there.
+    assert!(!seen.contains("─[ proj/src/Second.sw"), "{seen}");
     let off = "sources: [src]\nlint:\n  levels:\n    unused-import: off\n";
     let seen = run("finished-off", off);
     assert!(!seen.contains("imported but not used"), "{seen}");

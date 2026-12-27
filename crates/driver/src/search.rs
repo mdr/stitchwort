@@ -6,7 +6,8 @@
 //!
 //! A query is comma-separated parts (commas inside brackets or quotes don't
 //! split):
-//! - `"text"`: the full name contains `text`;
+//! - `"text"`: the full name contains `text`; with nothing but such parts, a
+//!   declaration whose doc has the words is found too, after those;
 //! - a name on its own (`List.length`, `Ord`): the type mentions it;
 //! - a pattern, at most one: an expression or type in which `_` is any term,
 //!   `?x` a named hole (each `?x` the same term), a lowercase name that
@@ -645,36 +646,93 @@ fn plain_words(text: &str) -> Option<Vec<String>> {
         .then(|| words.iter().map(|w| w.to_lowercase()).collect())
 }
 
-/// How well a declaration fits all of `words`, less being better: each is a
-/// part of its name; or begins a word of its name or of its doc's summary;
-/// or of its doc at all. `None` if one is in none of them.
-fn words_fit(
-    words: &[String],
-    path: &str,
-    doc: Option<&stitchwort_syntax::docs::Doc>,
-) -> Option<u8> {
-    let path = path.to_lowercase();
-    let left: Vec<&String> = words
-        .iter()
-        .filter(|w| !path.contains(w.as_str()))
-        .collect();
-    if left.is_empty() {
-        return Some(0);
+/// Something looked for in names and docs: a `"text"` part, or a plain word.
+struct Sought {
+    /// What a name has to contain.
+    text: String,
+    /// Whether a name may have it in another case.
+    any_case: bool,
+    /// Its words, in lower case: a doc has them one after another, each the
+    /// beginning of a word there.
+    words: Vec<String>,
+}
+
+/// The words of `text` in lower case: its runs of letters and digits.
+fn lower_words(text: &str) -> Vec<String> {
+    (text.split(|c: char| !c.is_alphanumeric()))
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+impl Sought {
+    fn new(text: &str, any_case: bool) -> Sought {
+        Sought {
+            text: text.to_string(),
+            any_case,
+            words: lower_words(text),
+        }
     }
-    let doc = doc?;
-    let all_in = |text: &str| {
-        let text = text.to_lowercase();
-        let begins = |word: &str| {
-            text.split(|c: char| !c.is_alphanumeric())
-                .any(|t| t.starts_with(word))
-        };
-        left.iter().all(|w| begins(w))
+
+    fn in_name(&self, path: &str) -> bool {
+        path.contains(&self.text) || (self.any_case && path.to_lowercase().contains(&self.text))
+    }
+
+    /// Whether prose whose [`lower_words`] are `prose` has it.
+    fn in_prose(&self, prose: &[String]) -> bool {
+        !self.words.is_empty()
+            && (prose.windows(self.words.len())).any(|at| {
+                at.iter()
+                    .zip(&self.words)
+                    .all(|(w, begins)| w.starts_with(begins))
+            })
+    }
+}
+
+/// Where a declaration has everything sought, the better place first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum FoundIn {
+    Name,
+    /// What its name lacks is in its doc's summary.
+    Summary,
+    /// Or in its doc, not all of it in the summary.
+    Doc,
+}
+
+fn found_in<'d>(
+    sought: &[Sought],
+    path: &str,
+    doc: impl FnOnce() -> Option<&'d stitchwort_syntax::docs::Doc>,
+) -> Option<FoundIn> {
+    let left: Vec<&Sought> = sought.iter().filter(|s| !s.in_name(path)).collect();
+    if left.is_empty() {
+        return Some(FoundIn::Name);
+    }
+    let doc = doc()?;
+    let all_in = |prose: &str| {
+        let prose = lower_words(prose);
+        left.iter().all(|s| s.in_prose(&prose))
     };
     if all_in(&doc.summary) {
-        Some(1)
+        Some(FoundIn::Summary)
     } else {
-        all_in(&doc.text).then_some(2)
+        all_in(&doc.text).then_some(FoundIn::Doc)
     }
+}
+
+/// The sentence of a doc's `text` that has most of what `path` lacks of
+/// `sought`, the first of those that have as much.
+fn matching_sentence(sought: &[Sought], path: &str, text: &str) -> Option<String> {
+    let left: Vec<&Sought> = sought.iter().filter(|s| !s.in_name(path)).collect();
+    let mut best: Option<(usize, String)> = None;
+    for sentence in stitchwort_syntax::docs::sentences(text) {
+        let words = lower_words(&sentence);
+        let has = left.iter().filter(|s| s.in_prose(&words)).count();
+        if has > best.as_ref().map_or(0, |(most, _)| *most) {
+            best = Some((has, sentence));
+        }
+    }
+    best.map(|(_, sentence)| sentence)
 }
 
 /// A name that would be a named hole if nothing else means it: one
@@ -766,8 +824,12 @@ pub struct Result1 {
     pub file: String,
     pub line: usize,
     /// The first sentence of its doc (docs/proposals/documentation.md §4), or
-    /// `null` without one. Shown, never matched.
+    /// `null` without one.
     pub summary: Option<String>,
+    /// For a query of words or `"text"` alone, when neither the name nor the
+    /// summary has it all: the sentence of the doc that has most of the rest.
+    #[serde(rename = "docSentence", skip_serializing_if = "Option::is_none")]
+    pub doc_sentence: Option<String>,
     /// The import line that brings the name into scope as `name` without
     /// `Std.`, or `null` when none is needed (a declaration of the file
     /// searched).
@@ -998,13 +1060,14 @@ impl Session {
         let all = options.all;
         let helpers = partial_helpers(g);
         let (within, within_warning) = resolve_within(g, &options.within);
+        let texts_only = query.pattern.is_none() && query.mentions.is_empty();
         let candidates = self.elab.search_candidates(&|item, path| {
             options.kinds.allows(item.kind(g))
                 && (all
                     || !(hidden(path)
                         || helpers.contains(path)
                         || matches!(item, Item::Def(id) if self.elab.is_local_helper(id))))
-                && query.names.iter().all(|n| path.contains(n.as_str()))
+                && (texts_only || query.names.iter().all(|n| path.contains(n.as_str())))
                 && in_namespaces(path, &within)
         });
         let keep = |c: &Candidate| {
@@ -1110,32 +1173,46 @@ impl Session {
         };
         let pattern = !readings.is_empty();
         let mut docs = DocCache::default();
-        let mut found = if let Some(words) = &words {
+        let sought: Vec<Sought> = match &words {
+            Some(words) => words.iter().map(|w| Sought::new(w, true)).collect(),
+            None if texts_only => (query.names.iter())
+                .map(|text| Sought::new(text, false))
+                .collect(),
+            None => Vec::new(),
+        };
+        let stack = self.elab.options.limits.stack;
+        let mut found = if !sought.is_empty() {
             let mut stats = Stats::default();
-            let hits = list(g, &candidates, &keep, &mut stats);
-            let stack = self.elab.options.limits.stack;
-            let mut fitting: Vec<((u8, usize), Hit)> = hits
+            let mut hits = list(g, &candidates, &keep, &mut stats);
+            if texts_only {
+                // A name that is the text itself first (D2154).
+                exact_name_first(g, &mut hits, &query.names);
+            }
+            let mut fitting: Vec<((FoundIn, usize), Hit)> = hits
                 .into_iter()
                 .filter_map(|hit| {
                     let path = hit.item.path(g);
-                    // A constructor's span is its type's, as in `result`.
-                    let doc = match hit.item {
-                        Item::Ctor(..) => None,
-                        item => docs.doc(&self.sources, item.span(g), &path, stack),
-                    };
-                    let fit = words_fit(words, &path, doc)?;
+                    let place = found_in(&sought, &path, || {
+                        docs.item_doc(&self.sources, g, hit.item, stack)
+                    })?;
                     // Of names that hold every word the one with least else in
                     // it first: `insertOrChange`, then the theorems about it.
                     let name = path.rsplit('.').next().unwrap_or(&path);
-                    Some(((fit, if fit == 0 { name.len() } else { 0 }), hit))
+                    let length = match place {
+                        FoundIn::Name if words.is_some() => name.len(),
+                        _ => 0,
+                    };
+                    Some(((place, length), hit))
                 })
                 .collect();
             fitting.sort_by_key(|(rank, _)| *rank);
-            warnings.push(format!(
-                "`{}` was searched for as words, in names and their docs; a pattern has a type's \
-                 or a definition's name in it",
-                words.join(" ")
-            ));
+            if let Some(words) = &words {
+                warnings.push(format!(
+                    "`{}` was searched for as words, in names and their docs; a pattern has a \
+                     type's or a definition's name in it",
+                    words.join(" ")
+                ));
+            }
             Found {
                 hits: fitting.into_iter().map(|(_, hit)| hit).collect(),
                 tier: SearchTier::Unfiltered,
@@ -1145,12 +1222,7 @@ impl Session {
             merge(g, readings.into_iter().map(|(_, _, f)| f).collect())
         } else {
             let mut stats = Stats::default();
-            let mut hits = list(g, &candidates, &keep, &mut stats);
-            // Only `"text"` parts: a name that is the text itself first
-            // (D2154).
-            if query.mentions.is_empty() {
-                exact_name_first(g, &mut hits, &query.names);
-            }
+            let hits = list(g, &candidates, &keep, &mut stats);
             Found {
                 hits,
                 tier: SearchTier::Unfiltered,
@@ -1205,7 +1277,17 @@ impl Session {
         }
         let results = (found.hits.iter())
             .take(options.limit)
-            .map(|hit| self.result(hit, pattern, options.rewrite, scope, &mut docs))
+            .map(|hit| {
+                let mut result = self.result(hit, pattern, options.rewrite, scope, &mut docs);
+                let g = &self.elab.ev();
+                let path = hit.item.path(g);
+                if let Some(doc) = docs.item_doc(&self.sources, g, hit.item, stack)
+                    && found_in(&sought, &path, || Some(doc)) == Some(FoundIn::Doc)
+                {
+                    result.doc_sentence = matching_sentence(&sought, &path, &doc.text);
+                }
+                result
+            })
             .collect();
         Ok(Report {
             version: 1,
@@ -1481,17 +1563,8 @@ impl Session {
         let g = &self.elab.ev();
         let item = hit.item;
         let (file, line) = crate::render::location(&self.sources, item.span(g));
-        // A constructor's span is its type's, so its doc would be the type's:
-        // none is shown.
-        let summary = match item {
-            Item::Ctor(..) => None,
-            _ => docs.summary(
-                &self.sources,
-                item.span(g),
-                &item.path(g),
-                self.elab.options.limits.stack,
-            ),
-        };
+        let summary = (docs.item_doc(&self.sources, g, item, self.elab.options.limits.stack))
+            .map(|doc| doc.summary.clone());
         let path = item.path(g);
         Result1 {
             kind: item.kind(g).name(),
@@ -1499,6 +1572,7 @@ impl Session {
             file,
             line,
             summary,
+            doc_sentence: None,
             import: import_line(g, item, scope),
             relation: pattern.then(|| hit.relation.name()),
             place: pattern.then(|| hit.place.name()),
@@ -1524,15 +1598,19 @@ impl Session {
 pub(crate) struct DocCache(HashMap<FileId, BTreeMap<u32, stitchwort_syntax::docs::Doc>>);
 
 impl DocCache {
-    /// The summary of the doc of the declaration whose name starts at `span`.
-    fn summary(
+    /// The doc of `item`. A constructor has none: its span is its type's, so
+    /// the doc there is the type's.
+    fn item_doc(
         &mut self,
         sources: &SourceMap,
-        span: Span,
-        path: &str,
+        g: &Ev,
+        item: Item,
         stack: usize,
-    ) -> Option<String> {
-        (self.doc(sources, span, path, stack)).map(|doc| doc.summary.clone())
+    ) -> Option<&stitchwort_syntax::docs::Doc> {
+        match item {
+            Item::Ctor(..) => None,
+            _ => self.doc(sources, item.span(g), &item.path(g), stack),
+        }
     }
 
     /// The doc of the declaration whose name starts at `span`.
