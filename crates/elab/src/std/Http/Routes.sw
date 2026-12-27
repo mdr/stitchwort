@@ -210,6 +210,25 @@ def Http.Hole.spelled (name: Text) (spelling: Spelling a)
     shape = SWords None spelling.words
   }
 
+--| A hole that takes one of the known words of a [`Spelling.Open`] or any
+--| other text: `Hole.openSpelled "status" Status.spelling` reads
+--| `?status=pending` as `Pending` and `?status=lost` as `Other "lost"`. So a
+--| misspelt word is no error, as it is for [`Http.Hole.spelled`]. As a
+--| segment it takes what [`Http.Hole.text`] does. A listing shows the words
+--| and that others are taken, `{status: pending|succeeded|Text}`, and an
+--| OpenAPI document gives them as examples. A value that was read is read
+--| back from what the hole shows ([`Http.Hole.openSpelledReadShow`]).
+def Http.Hole.openSpelled (name: Text) (spelling: Spelling.Open a): Http.Hole a := {
+  name,
+  kind = spelling.words ++ ["Text"] |> .joinWith "|",
+  expects = "text",
+  anyText = True,
+  read = text => if Http.Link.isSegment text then Some (spelling.read text) else None,
+  readQuery = text => Some (spelling.read text),
+  show = spelling.word,
+  shape = SOpenWords None spelling.words
+}
+
 --| One piece of a route's path, as data. A `Typed` piece keeps its reader's
 --| verdict on a text (`takes`), so routes can be compared without running
 --| handlers.
@@ -1154,6 +1173,18 @@ theorem Http.Hole.spelledReadShow ∀ (name: Text) (spelling: Spelling a)
     let hole := Http.Hole.spelled name spelling
     (hole.read (hole.show value) = Some value) ∧ (hole.readQuery (hole.show value) = Some value) :=
   Both (spelling.readWord value) (spelling.readWord value)
+
+--| A hole of words that may grow reads back what it shows, as a query
+--| parameter, and as a segment if the word can be one, whatever the value is
+--| but one that holds a known word in the other constructor: `reads` is
+--| [`Spelling.Open.readBack`] for a value that was read from a text, and
+--| [`Spelling.Open.readBackKnown`] for a known one.
+theorem Http.Hole.openSpelledReadShow ∀ (name: Text) (spelling: Spelling.Open a) (value: a)
+    (reads: spelling.read (spelling.word value) = value):
+    let hole := Http.Hole.openSpelled name spelling
+    (hole.readQuery (hole.show value) = Some value)
+      ∧ (Http.Link.isSegment (spelling.word value) = True → hole.read (hole.show value) = Some value) :=
+  Both (Eq.cong Some reads) (segment => rewrite segment, reads)
 
 --| A wrapped hole reads back what it shows, when the hole under it does
 --| and `unwrap` undoes `wrap`.

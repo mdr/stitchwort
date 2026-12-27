@@ -424,7 +424,8 @@ instance Sql.Stored.safeInt: Sql.Stored SafeInt := Sql.Stored.ofPlain
 --|
 --| Every value of the other type must be one of yours. A type that takes
 --| only some of them says so in its own `read`, as [`Sql.Plain.ofSafeNat`]
---| does (`OutOfRange`); a closed set of words has [`Spelling.stored`]. For an `Option` of the type in a column that may be
+--| does (`OutOfRange`); a closed set of words has [`Spelling.stored`], and words
+--| that may grow [`Spelling.Open.stored`]. For an `Option` of the type in a column that may be
 --| null, [`Sql.Plain.through`].
 def Sql.Stored.through [auto stored: Sql.Stored b] (to: a → b) (from: b → a)
     (same: ∀ (x: a) => from (to x) = x):
@@ -1150,7 +1151,7 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (rows: F
 @[
   mark "sql",
   mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record",
-  mark.words "Sql.Stored Spelling.stored, Sql.Plain Spelling.plain"
+  mark.words "Sql.Stored Spelling.stored Spelling.Open.stored, Sql.Plain Spelling.plain Spelling.Open.plain"
 ]
 interface Sql.Columns (row: Type) = {
   shape: Sql.Shape row row,

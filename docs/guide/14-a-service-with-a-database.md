@@ -934,6 +934,41 @@ def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
 
 `.where .role (Sql.is Mechanic)` then works as for any column. For a column that may be null, an `Option Role`, add `instance Role.plain: Sql.Plain Role := Role.spelling.plain`.
 
+**Words that somebody else may add to.** The words of another company's API may grow, so their type has a constructor for the rest, `@[json.other]` ([chapter 6](06-namespaces-and-library.md)). Its spelling is one line, a `Spelling.Open`, with the words that `@[json]` gives it ([examples/words-that-grow.sw](examples/words-that-grow.sw)):
+
+<!-- snippet: words-that-grow.sw#column -->
+```stitchwort
+--| What became of a refund. The payment company may add words to these.
+@[json, json.names "snake_case"]
+type Status = | Pending | Succeeded | @[json.other] Other (word: Text)
+
+def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+
+instance Status.stored: Sql.Stored Status := Status.spelling.stored
+
+--| In the migration: `status text not null`, with no check that lists the words.
+@[sql]
+type Refund = { id: Text, status: Status }
+
+type Desk = { refunds: List Refund }
+
+def Refunds.table: Sql.Table Desk Refund := Sql.table .refunds (key := .id)
+
+def Paths.refunds: Path (Option Status) := Path.from "refunds" |> .query (Hole.openSpelled "status" Status.spelling)
+```
+
+Write the line as it is here: your constructor's name, then `cases`, which proves that every other constructor is one of the known words. Conditions are those of any column: `.whereIs .status Pending`. `Hole.openSpelled` takes any word, so a misspelt `?status=pendign` is a search that finds nothing, and not a 400.
+
+One value has no word of its own: `Other "pending"`. Stored as `pending` it would come back as `Pending`, so a column refuses it, as it does a number that is too large. To make a value from a text, use `Status.spelling.read`, which never gives one:
+
+<!-- snippet: words-that-grow.sw#refused -->
+```stitchwort
+test "any word is stored, but `Pending` isn't written as another word" :=
+  ["pending", "under_review"].map Status.spelling.read == [Pending, Other "under_review"]
+    ∧ (Refunds.table.insert { id = "rf_1", status = Other "under_review" }).refused == None
+    ∧ (Refunds.table.insert { id = "rf_1", status = Other "pending" }).refused == Some (CantHold "refunds" "status")
+```
+
 **Some of the words.** For a query about a few of the roles, don't list them in the query. `Sql.isIn [Owner, Mechanic]` is right today, and says nothing on the day a role is added: the new one is left out, and no check, theorem or test need notice. Write a function that answers for each role, and filter the type's own values with it:
 
 <!-- snippet: crew.sw#some -->

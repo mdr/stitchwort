@@ -1324,6 +1324,7 @@ impl AskedField {
         let words = match &wanted {
             Value::Data(held, _) => {
                 interfaces::words_note(cx.e, missing, *held, unmarked.is_some())
+                    .or_else(|| interfaces::open_words_note(cx, missing, *held))
             }
             _ => None,
         };

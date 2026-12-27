@@ -26,6 +26,9 @@
 --| - [`Http.Hole.spelled`]: a segment of an address or a query parameter.
 --|
 --| Each refuses any other text, with the words there are.
+--|
+--| For words that somebody else may add to, a type with a constructor that
+--| holds any other word, there is [`Spelling.Open`].
 type Spelling (a: Type) = {
   word: a → Text,
   values: List a,

@@ -2054,14 +2054,89 @@ pub(crate) fn words_note(
         return None;
     }
     e.declare_marks();
-    let (interface, function) = crate::marks::all().flat_map(|mark| mark.words).find(
-        |(name, _)| matches!(e.scope.get(name), Some((Global::Data(d), _)) if d == interface),
-    )?;
+    let words = words_for(e, interface)?;
     let ctors: Vec<&str> = (data.ctors().iter())
         .map(|ctor| ctor.name.rsplit('.').next().unwrap_or(&ctor.name))
         .collect();
     let spelled = e.has_spelling(held);
-    crate::marks::words(data.name(), &ctors, interface, function, spelled, marked)
+    crate::marks::words(
+        data.name(),
+        &ctors,
+        words.interface,
+        words.closed,
+        spelled,
+        marked,
+    )
+}
+
+/// What a mark says of `interface` for a type of words.
+fn words_for(e: &Elaborator, interface: DataId) -> Option<&'static crate::marks::Words> {
+    crate::marks::all().flat_map(|mark| mark.words).find(
+        |words| matches!(e.scope.get(words.interface), Some((Global::Data(d), _)) if d == interface),
+    )
+}
+
+/// [`words_note`] for a type with one more constructor, which holds a text:
+/// any word that is none of the others'. For an interface that a type of
+/// words has, or for one that a call of the function that spells a closed
+/// type asks for (`Finite`), where only the open spelling is shown.
+pub(crate) fn open_words_note(cx: &Ctx, interface: DataId, held: DataId) -> Option<String> {
+    let e = cx.e;
+    let data = e.kernel.data(held);
+    let key = e.data_key(held);
+    if key.starts_with("Std.") || !data.params().is_empty() {
+        return None;
+    }
+    let is_text = |ty: &Term| match ty.strip_loc() {
+        Term::Data(d, _) => e.data_key(*d) == "Std.Text",
+        _ => false,
+    };
+    let mut known = Vec::new();
+    let mut other = None;
+    for ctor in data.ctors() {
+        let name = ctor.name.rsplit('.').next().unwrap_or(&ctor.name);
+        match &ctor.fields[..] {
+            [] => known.push(name),
+            [(_, ty)] if other.is_none() && is_text(ty) => other = Some(name),
+            _ => return None,
+        }
+    }
+    let other = other.filter(|_| !known.is_empty())?;
+    e.declare_marks();
+    let (shown, words) = match words_for(e, interface) {
+        Some(words) => (Some(words.interface), words),
+        None => {
+            let Some(crate::auto::Wanted::Call(call)) = &cx.auto_call else {
+                return None;
+            };
+            let called = |words: &crate::marks::Words| {
+                crate::marks::Words::maker(words.closed).is_some_and(
+                    |make| matches!(e.scope.get(&make), Some((Global::Def(d), _)) if d == call.to),
+                )
+            };
+            let words = (crate::marks::all().flat_map(|mark| mark.words))
+                .find(|words| !words.open.is_empty() && called(words))?;
+            (None, words)
+        }
+    };
+    if words.open.is_empty() {
+        return None;
+    }
+    // A mark that writes the type as words makes it a map's key too, which
+    // one that writes it as an object doesn't.
+    let by_mark = crate::marks::all().find(|mark| {
+        !mark.open_spelling.is_empty()
+            && matches!(e.scope.get(mark.key.interface), Some((Global::Data(key), _))
+                if e.has_written_instance(held, key) && !e.has_instance_by_hand(held, key))
+    });
+    let open = crate::marks::OpenWords {
+        ty: data.name(),
+        known: &known,
+        other,
+        by_mark: by_mark.map(|mark| mark.open_spelling),
+        spelled: shown.is_some() && e.has_spelling(held),
+    };
+    crate::marks::open_words(&open, shown, words.open)
 }
 
 /// `E-INSTANCE-NONE` for `goal`, that of `ob`, with what might help.
@@ -2242,7 +2317,10 @@ fn none(
                 d.detail_mut().declare_note = Some(note.clone());
                 d = d.with_note(note);
             }
-            if user && let Some(note) = words_note(e, interface, h, gives.is_some()) {
+            if user
+                && let Some(note) = words_note(e, interface, h, gives.is_some())
+                    .or_else(|| open_words_note(cx, interface, h))
+            {
                 d = d.with_note(note);
             }
         }

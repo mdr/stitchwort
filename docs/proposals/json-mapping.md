@@ -185,7 +185,17 @@ type Source = | @[json.name "card"] Card (last4: Text) | @[json.other] Other (ta
 - Without it nothing changes: an unknown word is refused with the list, as today (`data[0].status: expected "requires_payment_method", … or "succeeded", found "requires_review"`, run). So our own services, whose lists are closed, don't get it by accident.
 - *Law:* `Other "completed"` is written `"completed"` and read back as `Completed`. So the law holds for every value except an `Other` holding a known word (§3.4). By hand today it is eight lines a type ([github.sw](json-mapping/github.sw), `ReasonOr`), with the same hole and no theorem at all.
 - *OpenAPI:* a string, with the known words given as examples; `enum` would promise a closed list. *Error:* none for an unknown word, which is the point; a number there is still `expected text`.
-- *With the others:* the known words follow the type's style; the kept text is never changed. Such a type has no `Spelling` (it isn't finite), so it can't be a map's key by `Spelling.jsonKey`; a hand-written `Json.Key` can.
+- *With the others:* the known words follow the type's style; the kept text is never changed. Such a type has no `Spelling` (it isn't finite). The mark makes it a map's key (built since), and it is a column and a query parameter by a `Spelling.Open` (SW-8717, below).
+- *As a column (SW-8717, 26 December 2026; built).* A column wants a proof that every value reads back, and `Other "pending"` is written `pending` and read as `Pending`. Weighed:
+
+  | | What the user writes | What is proved | `Other "pending"` |
+  |---|---|---|---|
+  | (a) The column refuses that one value | nothing for it | every value reads back from what the column has for it, with no condition; every value read from a text fits | `CantHold`, before anything is sent, as a number over `bigint` is; a condition on it finds nothing, in the model and on the server |
+  | (b) The value is put right as it is made: a proof in `Other` | a second field, and a proof or an `if` at every place that makes one; `@[json.other]` would have to allow the field (a change of the mark) | that there is no such value | can't be written |
+  | (b') The value is put right by the column: `Other "pending"` stored as `pending` | nothing | reading back only with a condition, so `Sql.Stored`'s law would be weaker for every type | quietly another value |
+  | (c) An open spelling beside `Spelling` | `def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases`, then a line for each use, as with `Spelling` | that every text is read, and is the word of what is read | as each use says |
+
+  Taken: (c), with (a) for its column. The column's text for `Other "pending"` is the word with U+0000 before it: a text of its own, so the law holds as it stands, and one that no database can hold, so the write is refused by the rule that was there and every condition means the same on both sides. Nothing in `Sql` changes, and no new text is ever sent. An address and JSON have no way to refuse, and write the word, which is what anybody else would read it as; `Status.spelling.read` never gives such a value. The words are taken from the mark and not written again. No new mark: one that gave the column too (`@[json, sql]` on a union, say) would save two lines and is Matt's to want.
 
 **(d) A codec at the field: `@[json.as VALUE]`.** Question 3.
 

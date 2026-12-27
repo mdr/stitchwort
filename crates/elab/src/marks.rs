@@ -142,11 +142,35 @@ pub struct Mark {
     /// What a field's type must be and what to do with one that isn't, for
     /// the error about it; the declaration's `@[mark.help]`, or empty.
     pub help: &'static str,
-    /// How a type whose constructors have no fields can be written as words:
-    /// for each interface a field may need, the library's function that gives
-    /// its instance from the type's words ([`words`]). A library mark's
+    /// How a type of words can be written as them, for each interface a field
+    /// may need ([`words`], [`open_words`]). A library mark's
     /// `@[mark.words]`, or none.
-    pub words: &'static [(&'static str, &'static str)],
+    pub words: &'static [Words],
+    /// The library's function that makes the open spelling ([`Words::open`])
+    /// of a type of words with a constructor of [`Self::other`], from that
+    /// constructor and a proof that `cases` finds.
+    pub open_spelling: &'static str,
+}
+
+/// The library's functions that give a type of words its instance of an
+/// interface.
+#[derive(Clone, Copy, Debug)]
+pub struct Words {
+    pub interface: &'static str,
+    /// From the words of a type whose constructors have no fields.
+    pub closed: &'static str,
+    /// From those of a type with one more constructor, which holds any other
+    /// word; empty if there is none.
+    pub open: &'static str,
+}
+
+impl Words {
+    /// The library's type of a type's words, `Std.Spelling` of
+    /// `Std.Spelling.stored`, and its function that makes one from a
+    /// function to each value's word: `Std.Spelling.of`.
+    pub fn maker(function: &str) -> Option<String> {
+        Some(format!("{}.of", function.rsplit_once('.')?.0))
+    }
 }
 
 /// How a mark's instance is made from the declaration.
@@ -314,9 +338,18 @@ pub const MARKS: &[Mark] = &[Mark {
     ],
     help: "",
     words: &[
-        ("Std.Json.Codec", "Std.Spelling.json"),
-        ("Std.Json.Key", "Std.Spelling.jsonKey"),
+        Words {
+            interface: "Std.Json.Codec",
+            closed: "Std.Spelling.json",
+            open: "",
+        },
+        Words {
+            interface: "Std.Json.Key",
+            closed: "Std.Spelling.jsonKey",
+            open: "",
+        },
     ],
+    open_spelling: "Std.Json.openSpelling",
 }];
 
 /// The marks the standard library declares, kept for as long as the process
@@ -330,8 +363,9 @@ pub const MARK: &str = "mark";
 pub const MARK_HELP: &str = "mark.help";
 
 /// The attribute beside it that says how a type of plain constructors can be
-/// written as words: `"Sql.Stored Spelling.stored, …"`, each interface with
-/// the function that gives its instance ([`Mark::words`]).
+/// written as words: `"Sql.Stored Spelling.stored Spelling.Open.stored, …"`,
+/// each interface with the function that gives its instance, and the one that
+/// gives it where one more constructor holds any other word ([`Words`]).
 pub const MARK_WORDS: &str = "mark.words";
 
 /// Every mark.
@@ -394,18 +428,25 @@ pub fn declare(module: &Module) {
             words: attr(attrs, MARK_WORDS)
                 .and_then(|a| a.arg.as_ref())
                 .map_or(&[], |(words, _)| declared_words(words)),
+            open_spelling: "",
         })));
     }
 }
 
-/// The pairs of a `@[mark.words]`, by their full names.
-fn declared_words(text: &str) -> &'static [(&'static str, &'static str)] {
+/// The entries of a `@[mark.words]`, by their full names.
+fn declared_words(text: &str) -> &'static [Words] {
     let full = |name: &str| -> &'static str { format!("Std.{name}").leak() };
-    let pairs: Vec<_> = (text.split(", "))
-        .filter_map(|pair| pair.split_once(' '))
-        .map(|(interface, function)| (full(interface), full(function)))
+    let entries: Vec<_> = (text.split(", "))
+        .filter_map(|entry| {
+            let mut names = entry.split(' ');
+            Some(Words {
+                interface: full(names.next()?),
+                closed: full(names.next()?),
+                open: names.next().map_or("", full),
+            })
+        })
         .collect();
-    pairs.leak()
+    entries.leak()
 }
 
 /// What to write for the type `ty`, whose constructors `ctors` have no
@@ -430,18 +471,7 @@ pub fn words(
             "`{ty}.spelling` gives it, one word for each value:\n  {instance}"
         ));
     }
-    const SHOWN: usize = 6;
-    let mut arms: Vec<String> = (ctors.iter().take(SHOWN))
-        .map(|ctor| {
-            let mut chars = ctor.chars();
-            let first = chars.next().map(|c| c.to_ascii_lowercase());
-            let word: String = first.into_iter().chain(chars).collect();
-            format!("| {ctor} => \"{word}\"")
-        })
-        .collect();
-    if ctors.len() > SHOWN {
-        arms.push("| …".to_string());
-    }
+    let arms = word_arms(ctors);
     let why = if marked {
         format!(
             "for words that a column or a query parameter has too, write a `{holder}` instead \
@@ -455,8 +485,82 @@ pub fn words(
     };
     Some(format!(
         "{why}:\n  def {ty}.spelling: {holder} {ty} := \
-         {holder}.of (match {})\n  {instance}",
-        arms.join(" ")
+         {holder}.of (match {arms})\n  {instance}"
+    ))
+}
+
+/// How many constructors an example of a type's words shows.
+const WORDS_SHOWN: usize = 6;
+
+/// The arms of a `match` that gives each of `ctors` a word.
+fn word_arms(ctors: &[&str]) -> String {
+    let mut arms: Vec<String> = (ctors.iter().take(WORDS_SHOWN))
+        .map(|ctor| {
+            let mut chars = ctor.chars();
+            let first = chars.next().map(|c| c.to_ascii_lowercase());
+            let word: String = first.into_iter().chain(chars).collect();
+            format!("| {ctor} => \"{word}\"")
+        })
+        .collect();
+    if ctors.len() > WORDS_SHOWN {
+        arms.push("| …".to_string());
+    }
+    arms.join(" ")
+}
+
+/// A type whose constructors have no fields but for one, which holds a text:
+/// any word that is none of the others'.
+pub struct OpenWords<'a> {
+    pub ty: &'a str,
+    pub known: &'a [&'a str],
+    pub other: &'a str,
+    /// The function of a mark on the type that makes its open spelling
+    /// ([`Mark::open_spelling`]), if one gives it words.
+    pub by_mark: Option<&'static str>,
+    /// Whether its words are already written, as `ty.spelling`.
+    pub spelled: bool,
+}
+
+/// [`words`] for a type of `open` words, whose library function is
+/// `function` ([`Words::open`]). Without an `interface` only the spelling is
+/// shown.
+pub fn open_words(open: &OpenWords, interface: Option<&str>, function: &str) -> Option<String> {
+    let OpenWords { ty, other, .. } = open;
+    let bare = |name: &'static str| name.strip_prefix("Std.").unwrap_or(name);
+    let (holder, method) = function.rsplit_once('.')?;
+    let holder = holder.strip_prefix("Std.").unwrap_or(holder);
+    let instance = interface.map_or(String::new(), |interface| {
+        let interface = interface.strip_prefix("Std.").unwrap_or(interface);
+        format!("\n  instance {ty}.{method}: {interface} {ty} := {ty}.spelling.{method}")
+    });
+    if open.spelled {
+        return Some(format!(
+            "`{ty}.spelling` gives it, one word for each value:{instance}"
+        ));
+    }
+    let made = match open.by_mark {
+        Some(make) => format!("{} {other} cases", bare(make)),
+        None => {
+            let mut known: Vec<&str> = open.known.iter().copied().take(WORDS_SHOWN).collect();
+            if open.known.len() > WORDS_SHOWN {
+                known.push("…");
+            }
+            format!(
+                "{holder}.of [{}] (match {} | {other} word => word) {other} cases",
+                known.join(", "),
+                word_arms(open.known)
+            )
+        }
+    };
+    let root = |name: &str| name.split('.').next().unwrap_or(name).to_string();
+    let mut imports = vec![root(holder)];
+    if let Some(make) = open.by_mark {
+        imports.insert(0, root(bare(make)));
+    }
+    Some(format!(
+        "`{other}` can hold any word, so each value of `{ty}` can be written as one, by a \
+         `{holder}` (`import Std ({})`):\n  def {ty}.spelling: {holder} {ty} := {made}{instance}",
+        imports.join(", ")
     ))
 }
 

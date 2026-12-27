@@ -1,0 +1,95 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Refund` is marked `@[sql]`, and its field `status` doesn't fit: no `Sql.Stored` instance for `Status`
+    ╭─[ reject/spelling-open-mark.sw:22:35 ]
+    │
+ 21 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 22 │ type Refund = { id: Text, status: Status }
+    │                                   ───┬──  
+    │                                      ╰──── this needs `Sql.Stored Status`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Other` can hold any word, so each value of `Status` can be written as one, by a `Spelling.Open` (`import Std (Json, Spelling)`):
+    │           def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+    │           instance Status.stored: Sql.Stored Status := Status.spelling.stored
+────╯
+[E-MARK-FIELD] Error: `Payment` is marked `@[sql]`, and its field `status` doesn't fit: no `Sql.Plain` instance for `Status`
+    ╭─[ reject/spelling-open-mark.sw:25:36 ]
+    │
+ 24 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 25 │ type Payment = { id: Text, status: Option Status }
+    │                                    ──────┬──────  
+    │                                          ╰──────── this needs `Sql.Plain Status`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Other` can hold any word, so each value of `Status` can be written as one, by a `Spelling.Open` (`import Std (Json, Spelling)`):
+    │           def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+    │           instance Status.plain: Sql.Plain Status := Status.spelling.plain
+────╯
+[E-MARK-FIELD] Error: `Car` is marked `@[sql]`, and its field `colour` doesn't fit: no `Sql.Stored` instance for `Colour`
+    ╭─[ reject/spelling-open-mark.sw:28:32 ]
+    │
+ 27 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 28 │ type Car = { id: Text, colour: Colour }
+    │                                ───┬──  
+    │                                   ╰──── this needs `Sql.Stored Colour`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Named` can hold any word, so each value of `Colour` can be written as one, by a `Spelling.Open` (`import Std (Spelling)`):
+    │           def Colour.spelling: Spelling.Open Colour := Spelling.Open.of [Red, Blue] (match | Red => "red" | Blue => "blue" | Named word => word) Named cases
+    │           instance Colour.stored: Sql.Stored Colour := Colour.spelling.stored
+────╯
+[E-MARK-FIELD] Error: `Train` is marked `@[sql]`, and its field `delay` doesn't fit: no `Sql.Stored` instance for `Delay`
+    ╭─[ reject/spelling-open-mark.sw:31:33 ]
+    │
+ 30 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 31 │ type Train = { id: Text, delay: Delay }
+    │                                 ──┬──  
+    │                                   ╰──── this needs `Sql.Stored Delay`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Delay.spelling` gives it, one word for each value:
+    │           instance Delay.stored: Sql.Stored Delay := Delay.spelling.stored
+────╯
+[E-MARK-FIELD] Error: `Room` is marked `@[sql]`, and its field `lamp` doesn't fit: no `Sql.Stored` instance for `Lamp`
+    ╭─[ reject/spelling-open-mark.sw:34:31 ]
+    │
+ 33 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 34 │ type Room = { id: Text, lamp: Lamp }
+    │                               ──┬─  
+    │                                 ╰─── this needs `Sql.Stored Lamp`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Broken` can hold any word, so each value of `Lamp` can be written as one, by a `Spelling.Open` (`import Std (Spelling)`):
+    │           def Lamp.spelling: Spelling.Open Lamp := Spelling.Open.of [On] (match | On => "on" | Broken word => word) Broken cases
+    │           instance Lamp.stored: Sql.Stored Lamp := Lamp.spelling.stored
+────╯
+[E-MARK-FIELD] Error: `Parcel` is marked `@[sql]`, and its field `load` doesn't fit: no `Sql.Stored` instance for `Load`
+    ╭─[ reject/spelling-open-mark.sw:40:33 ]
+    │
+ 39 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 40 │ type Parcel = { id: Text, load: Load }
+    │                                 ──┬─  
+    │                                   ╰─── this needs `Sql.Stored Load`
+    │ 
+    │ Note: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+────╯

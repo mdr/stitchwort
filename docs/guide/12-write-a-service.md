@@ -101,7 +101,7 @@ test "a role is its word in JSON, and another word is refused" :=
 
 A map by role, `Map Role SafeNat`, needs one more line here, since the mark isn't there to give it: `instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey`. An OpenAPI document then lists the words as the map's `propertyNames`.
 
-The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
+The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. (For words that somebody else may add to there is `Hole.openSpelled`: [chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words).) `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
 
 <!-- snippet: crew.sw#query -->
 ```stitchwort
