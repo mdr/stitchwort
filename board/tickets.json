@@ -1,5 +1,5 @@
 {
-  "next": 8864,
+  "next": 8865,
   "tickets": [
     {
       "id": 47,
@@ -93366,6 +93366,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8861, 27 Dec: main's was six weeks old and lacked every test added since; --run rebuilds it only when a rule selects nothing. fuzz_copies (SW-8590) may need a rule or a NOT_REACHED entry after the rebuild; not checked.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8864,
+      "title": "Trial 18: room bookings that never overlap, written from the guide, proved for any interleaving and tried on PostgreSQL with requests at once",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "27 Dec. A rule between rows (no two bookings of a room overlap), which a check before an add breaks under concurrency as in the doctors example (SW-8839). Uses dev/with-postgres (SW-8844).\n\nStarted 15:30 on 27 Dec, Opus, est. 60 min, stop at 90, no compiler build; lane/SW-8864 from batch 93, compiler of batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
