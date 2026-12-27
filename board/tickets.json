@@ -90574,7 +90574,7 @@
     {
       "id": 8711,
       "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90584,13 +90584,17 @@
       "epic": "proof-automation",
       "body": "From SW-8707's lane. Matching on next separately checks.\n\nDone (360b1fb79f), read by the orchestrator, in batch 83: where nothing else proves the goal, auto gives arithmetic the fact that the member is smaller than its own list, within limits of its own. Model result: Opus, worked, 26 min with SW-8712 (est. 50).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "86d2de534f",
+        "d3d339c1c6",
+        "360b1fb79f"
+      ]
     },
     {
       "id": 8712,
       "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90600,13 +90604,17 @@
       "epic": "diagnostics",
       "body": "From SW-8707's lane. Array needs a size lemma, as List has.\n\nDone (beccb43a48), in batch 83: Array and Option (List T) check with a measure and attach, List (Text, T) and a type with a field called size with a second function; the message gives each. Nothing generated for a type changes.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "86d2de534f",
+        "d3d339c1c6",
+        "beccb43a48"
+      ]
     },
     {
       "id": 8713,
       "title": "Trial 12: a service that keeps a table in step with somebody else's API (sign-in by a form, pages, rate limits, bad items) and offers its own API, defined once for server and client",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90616,8 +90624,11 @@
       "epic": "microservice",
       "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.\n\nDone on lane/SW-8713 (79e190b80f), read by the orchestrator; in batch 83. Verdict: yes, on a private network and for a small desk. Proved: storing the same list twice leaves the tables as once did. Eleven findings, filed as SW-8716 to SW-8723. Finding 4 (the sync holds up every other caller: 3 s measured) is D4247's question. Model result: Opus, worked, 13 min (est. 100).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "ad734b3ab0",
+        "79e190b80f"
+      ]
     },
     {
       "id": 8714,
@@ -90654,7 +90665,7 @@
     {
       "id": 8716,
       "title": "Sql: a write that inserts a row or replaces the one with its key, in one statement, with its laws",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90664,8 +90675,13 @@
       "epic": "microservice",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 1. The one write a sync needs; typed-database.md expected it. The trial used delete then insert, refused once another table refers to the row, and most of its proof's 115 lines are about it. Provisional yes, the orchestrator's (Matt, 24 Dec: provisional database decisions).\n\nDone (23d8b94235), its statements read one by one by the orchestrator, in batch 83. table.insertOrChange row: one insert … on conflict (key) do update. Laws: what it leaves, keeps every rule, when it is saved, twice is once (one row, and a list), references still found; Sql.Write.thenSaves for two joined writes (finding 7). 6,174 comparisons with PostgreSQL 18.6 in each of two locales, no new difference; 300 race rounds, none unexplained. Trial 12's proof 115 lines to 31. The name is the orchestrator's provisional call (the other: upsert). Model result: Opus, worked, 41 min (est. 60).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "86d2de534f",
+        "0d4d11eb3b",
+        "23d8b94235",
+        "ad734b3ab0"
+      ]
     },
     {
       "id": 8717,
@@ -90686,7 +90702,7 @@
     {
       "id": 8718,
       "title": "Sql.WorkerSteps refuses a worker that performs another ability, such as Emit for its log",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90696,13 +90712,18 @@
       "epic": "microservice",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 3. The laws with other abilities in the row, or a sentence in chapter 16 before the reader writes the program.\n\nDone as documentation and a paper (660e89c9c1, ffd03b120b), in batch 83: bind, which every loop law rests on, needs a closed row, so the laws don't generalise as stated. Chapter 16 says to return the log lines; laws-across-abilities.md section 8 has what a general law needs.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "e850235879",
+        "9c40c4c263",
+        "660e89c9c1",
+        "ffd03b120b"
+      ]
     },
     {
       "id": 8719,
       "title": "Chapter 16's written fails on any refused write: with somebody else's data one row the database can't hold ends every sync there; and a law that two joined writes are saved when each is",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90712,8 +90733,11 @@
       "epic": "microservice",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, findings 5 and 7. The bakery saves the company's payment id the same way. thenSaved goes only from the joined write to its parts.\n\nDone (ffd03b120b), in batch 83: the bakery asks .refused before the write, logs the order and goes on. The law for two joined writes is SW-8716's.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "e850235879",
+        "ffd03b120b"
+      ]
     },
     {
       "id": 8720,
@@ -90734,7 +90758,7 @@
     {
       "id": 8721,
       "title": "Emit.forEach IO.printError (() => work ()) in {IO, Fail} is refused with advice already followed; with a lambda for the function it checks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90744,8 +90768,11 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 8. Akin to SW-7737. The function's own doc shows the refused form.\n\nDone (9c40c4c263), read by the orchestrator, in batch 83: a body refused after a named function that fixed a call's row is checked once more with a lambda in the name's place; if that fails, the first error stands. The batch runs all the reject examples.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "e850235879",
+        "9c40c4c263"
+      ]
     },
     {
       "id": 8722,
@@ -90766,7 +90793,7 @@
     {
       "id": 8723,
       "title": "Http.Client.signedIn needs a token to begin with; an example of an OAuth sign-in by a form, kept for the whole program; expires_in can't be used",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90776,8 +90803,15 @@
       "epic": "microservice",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 10. The commonest sign-in there is. The trial gave a false token and let the 401 fetch a real one, at each sync.\n\nDone (e46cf05e8f, 5da8ae3e0c), read by the orchestrator, in batch 83. Client.signedInBy signs in at the first call, again shortly before the token runs out and after a 401; signedIn is only for a key that stays the same (renew is gone). OAuth client credentials are a guide example (chapter 12), not in the library. Model result: Opus, worked, 40 min with SW-8718, 8719 and 8721 (est. 60).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "86d2de534f",
+        "e850235879",
+        "9c40c4c263",
+        "5da8ae3e0c",
+        "e46cf05e8f",
+        "ad734b3ab0"
+      ]
     },
     {
       "id": 8724,
