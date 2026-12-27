@@ -1,5 +1,5 @@
 {
-  "next": 8772,
+  "next": 8773,
   "tickets": [
     {
       "id": 47,
@@ -91339,7 +91339,7 @@
     {
       "id": 8752,
       "title": "Left of range and match work: auto and byFacts fail on x ∈ 0 ..< 1000; arithmetic doesn't read ¬(p ∧ q) as ¬p ∨ ¬q (yes, in the second try only, once its cost is measured: orchestrator's call); cases then arithmetic on a clamp into a range of 1000 runs out; a match on an expression with an if inside a record with laws needs rewrite",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91347,7 +91347,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nReading ¬(p ∧ q), orchestrator's call: taken, in the second try only, if that runs at most once per declaration. Measured by the lane: none of 310 failing declarations in the examples gets dearer; four goals that have a ¬(p ∧ q) and fail take 43 to 180 % more steps, under 6 ms each.",
+      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nReading ¬(p ∧ q), orchestrator's call: taken, in the second try only, if that runs at most once per declaration. Measured by the lane: none of 310 failing declarations in the examples gets dearer; four goals that have a ¬(p ∧ q) and fail take 43 to 180 % more steps, under 6 ms each.\n\nDone (31079771b7, 49693b715d, 3d5be687c6, f2235a935c), read by the orchestrator, in batch 87. auto and byFacts prove x in a ..< b and not in it; a clamp into 1 ..= 1000 by cases then arithmetic, 122 M steps refused to 60 k proved; not (p and q) read in the second try, about twice the steps where it fails at any depth; a match on a record's field whose law is proved by cases. Probed by the orchestrator with 17 long-range goals: all that batch 85 accepts still checks, five more do, with and without arithmetic loaded. Model result: Opus, worked, 86 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91627,7 +91627,7 @@
     {
       "id": 8770,
       "title": "A mismatch whose two sides print the same must always say what differs: the note about a moved program comes only sometimes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91635,7 +91635,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.",
+      "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.\n\nLane started 05:09 on 27 Dec, Opus, est. 60 min, stop at 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91652,6 +91652,22 @@
       ],
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8772,
+      "title": "auto on a range needs arithmetic's library loaded, and the error doesn't say so; a failing clamp ends in E-CASES-BUDGET after 60 M steps without naming the end that is wrong; a clamp in a hypothesis isn't read after cases; E-REFL's note suggests rewrite %tested, which nobody can write",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
