@@ -1,5 +1,5 @@
 {
-  "next": 8902,
+  "next": 8904,
   "tickets": [
     {
       "id": 47,
@@ -93579,7 +93579,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.\n\nCause: rows.map .view is List.map at {Fail}, moved as a whole into the program's row; with room => room.view each call is moved. The two are equal by induction only. Making the section elaborate as the lambda (A) refuses theorems accepted today (bySection, byName): not done, would be Matt's. The orchestrator's call: moving a loop's goal by proved equations, tried only after a law or cases has failed (B), with a mark for the library alone; its page comes from this lane (docs/reviews/SW-8873-moved-loops.md). Now only the hint L-METHOD-SECTION is left out where the two aren't the same.\n\nThe hints L-METHOD-SECTION and L-COMPOSE are quiet where the row round the lambda has more in it than the functions perform (e591eafb8a, e6d7371855); example suite queued. The gap itself stays open: docs/reviews/SW-8873-moved-loops.md has the design, its five equations proved, est. 2.5 h, first a pilot by hand. rule => cases alone proves neither form; with the lambda, rule => cases then Sql.Steps.mapThen (room => cases) (views => cases) does.\n\nOption B started 20:19 on 27 Dec, Opus, est. 150 min (pilot by hand 25 first), stop at 225; lane/SW-8873-move from batch 94.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.\n\nCause: rows.map .view is List.map at {Fail}, moved as a whole into the program's row; with room => room.view each call is moved. The two are equal by induction only. Making the section elaborate as the lambda (A) refuses theorems accepted today (bySection, byName): not done, would be Matt's. The orchestrator's call: moving a loop's goal by proved equations, tried only after a law or cases has failed (B), with a mark for the library alone; its page comes from this lane (docs/reviews/SW-8873-moved-loops.md). Now only the hint L-METHOD-SECTION is left out where the two aren't the same.\n\nThe hints L-METHOD-SECTION and L-COMPOSE are quiet where the row round the lambda has more in it than the functions perform (e591eafb8a, e6d7371855); example suite queued. The gap itself stays open: docs/reviews/SW-8873-moved-loops.md has the design, its five equations proved, est. 2.5 h, first a pilot by hand. rule => cases alone proves neither form; with the lambda, rule => cases then Sql.Steps.mapThen (room => cases) (views => cases) does.\n\nOption B started 20:19 on 27 Dec, Opus, est. 150 min (pilot by hand 25 first), stop at 225; lane/SW-8873-move from batch 94.\n\nOption B is built: 50010677fa, read by the orchestrator. Five equations (Std.Effect.translateMap, ForEach, FilterMap, FlatMap, FoldLeft), found by a library-only mark @[loop.moved] (name provisional). Tried only in the second check of a declaration that has failed (further.rs), so nothing accepted changes. Passes now: .view, Room.view, forEach, nested, moved twice; by name 5.7 M steps for Sql.Steps.map (lambda 0.5 M). cases then law: 149 M steps, 13 s. A law whose item isn't proved costs more to refuse: 32 -> 71 M, 34 -> 87 M, 1.5 -> 15.7 M. Orchestrator's call: cases then law doesn't try the moved loop before splitting further, since a proof that passes today would get another term. Model result: Opus, worked, 67 min (est. 150).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -94062,6 +94062,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8823's lane, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8902,
+      "title": "After cases then law over a moved loop whose item isn't proved, the error shows the inner cases on _f room and not the item",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8873, 27 Dec. See also SW-8888.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8903,
+      "title": "Small finds of SW-8873: cases on an item that writes takes 36 M steps to fail on a moved call; loops in the empty row or a bare {e} have no equation (loop.moved); moved_loop.rs reads a label's text to word a note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8873, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
