@@ -571,7 +571,41 @@ At a write, the fact about it does the work. `(settles order Unsure None).step` 
 
 `roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 
-For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler. With `Emit` in the list as well, the statement is refused with `E-ABILITY`; that is why this worker [returns its lines](#the-worker).
+For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. A function that calls has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler. With `Emit` in the list as well, the statement is refused with `E-ABILITY`; that is why this worker [returns its lines](#the-worker).
+
+A part that calls nobody keeps the type it has. Prove it with the law for its own abilities, and carry the proof into the handler:
+
+| The part performs | Prove it with | Carry it with |
+|---|---|---|
+| `{Clock, Sql db, Fail, Throw r}` | `Sql.StepsWithClock` | `Sql.StepsCalling.noCalls` |
+| `{Sql db, Fail, Throw r}` | `Sql.Steps` | `Sql.StepsCalling.noCallsOrClock` |
+| `{Clock, Sql db, Fail}` | `Sql.StepsWithClock` | `Sql.StepsCalling.noCallsOrThrow` |
+| `{Sql db, Fail}` | `Sql.Steps` | `Sql.StepsCalling.onlySql` |
+
+In a worker the last is `Sql.WorkerSteps.onlySql`, and `Sql.WorkerSteps.noCalls` is for a part that reads the clock too. Take one of them, not two in a row. Here `saved` only saves, and `looked` calls the carrier first ([http-endpoint-rule.sw](../../examples/accept/http-endpoint-rule.sw)):
+
+<!-- snippet: ../../../examples/accept/http-endpoint-rule.sw@saved,savedSteps,lookedSteps -->
+```stitchwort
+def saved (id: Nat) (found: Place): {Sql Shop, Fail} () := match (moving id found.place).save with
+  | Ok _ => ()
+  | Err clash => Fail.fail "the place wasn't saved: ${clash}"
+
+theorem savedSteps ∀ [r: Type] [rule: Shop → Prop] (id: Nat) (found: Place) (moves: (moving id found.place).Keeps rule):
+    Sql.Steps [r := r] rule (() => saved id found) :=
+  now kept => moves.step kept (saved := byComputing) (refused := _ => .impossible)
+
+theorem lookedSteps ∀ [rule: Shop → Prop] (carrier: Origin)
+    (id: Nat) (moves: ∀ (place: Text) => (moving id place).Keeps rule):
+    Sql.StepsCalling rule (() => looked carrier id) :=
+  Sql.StepsCalling.call [call := () => Carrier.place.call carrier id] [next := heard id] (match
+    | Err _ => _ _ => .impossible
+    | Ok found =>
+      Sql.StepsCalling.bind
+        [first := () => saved id found]
+        [next := _ => found]
+        (Sql.StepsCalling.onlySql (savedSteps id found (moves found.place)))
+        (_ _ _ => byComputing))
+```
 
 ### The service
 
