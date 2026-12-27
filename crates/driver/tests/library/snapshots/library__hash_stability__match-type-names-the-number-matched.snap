@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.count 385f2904c5c7a023f236862c88569d3d2ef821eab2316cf4b4cf7403eefef54d
+Main.count.eq1 a9bb49acf5ef95df233f696a52312127fc899d99b6bdebbbca66271c364e9032
+Main.count.eq2 c425bccf3d435a1e280895b70e6175e50928de03096c0a2e54e754d0e07e31c4
+Main.seats f118d6200fdb247bc87618bfd826e5ab52ac8d5b4d4dde5d8b7e24d2e30e5970
+Main.seats.%match1 4ced8780624ef73482aff142727db8426c82616dc21752cb8fb58ddebb30280d
+Main.test "one is found at every number" 48fc7cf8511637ba0602e7ec5211bdcdbb0c1e0ce5133337da595e40774e70a0
