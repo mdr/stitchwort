@@ -1,5 +1,5 @@
 {
-  "next": 8821,
+  "next": 8822,
   "tickets": [
     {
       "id": 47,
@@ -91962,7 +91962,7 @@
     {
       "id": 8783,
       "title": "The laws about handlers multiply with their rows: SW-8776 added eight names for 'no Clock' alone. Look at docs/proposals/laws-across-abilities.md again for a way that needs one law; and a law for a loop whose items each decide in a transaction (needs 'leaves no transaction open')",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91970,11 +91970,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.\n\nPaper lane started 10:32 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8783 from batch 91.\n\nPaper done (e419469816), docs/proposals/one-law-of-each-kind.md, in batch 91: one wide run with around, laws about any move, .part; 101 names become 28; three programs check without a kernel change. Asked as D4255. A Fable review is running. Stage 1 (the compiler proves that two moves are one) is useful by itself. Model result: Opus, worked, 51 min (est. 45).",
+      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.\n\nPaper lane started 10:32 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8783 from batch 91.\n\nPaper done (e419469816), docs/proposals/one-law-of-each-kind.md, in batch 91: one wide run with around, laws about any move, .part; 101 names become 28; three programs check without a kernel change. Asked as D4255. A Fable review is running. Stage 1 (the compiler proves that two moves are one) is useful by itself. Model result: Opus, worked, 51 min (est. 45).\n\nFable review (ea45baa6be, docs/reviews/SW-8783-one-law-review.md, in batch 91): build it, changed. The statements are right, proved for four members; a handler that only uses the database can keep today's Sql.outcome, carried by one equation (A'); the wide run's cost grows faster than the abilities; transaction and OnlyReads come from today's laws by two bridges; the errors round .part are the real work. D4255 rewritten to recommend A'. Before stage 2: probe the open row. Model result: Fable, review, 20 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "e419469816"
+        "e419469816",
+        "ea45baa6be"
       ]
     },
     {
@@ -92558,7 +92559,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/one-law-of-each-kind.md, section 7. Library-only automatic arguments; no new syntax, nothing trusted. Alone it removes the cases after every Effect.passes. Wait for the review of the paper.",
+      "body": "docs/proposals/one-law-of-each-kind.md, section 7. Library-only automatic arguments; no new syntax, nothing trusted. Alone it removes the cases after every Effect.passes. Wait for the review of the paper.\n\nAfter the review: the fact is provable today by the phrase o => cases o then byComputing (16 to 38 M steps); so stage 1 is mostly messages: .part forgotten (a mismatch between names of moves) and one too many (a minute, then E-CASES-BUDGET), and what happens where a row isn't known. A special case for three library definitions or a default worked out at the call: the latter is a language change, Matt's; decide when D4255 is answered.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92607,6 +92608,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8807's lane, 27 Dec: 25 min of its 83 were queueing. S/shim/cargo is the orchestrator's script.\n\nDone by the orchestrator in the queue script (scratchpad): BUILT=1 skips the queue, with one compile job. In the common brief.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8821,
+      "title": "Probe: laws about steps for a row that ends in e, by one induction over the computation: would replace the three wide inductions and the ability nobody performs, and let a worker log",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8783-one-law-review.md, finding 8 and 'What must change before stage 2'. A probe only; nothing in the library changes.\n\nLane started 11:44 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8821 from batch 91; no builds.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
