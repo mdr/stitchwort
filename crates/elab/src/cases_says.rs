@@ -87,7 +87,6 @@ const DEPTH: usize = 16;
 ///
 /// `facts` are the levels of the variables that can be referred to.
 pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize]) -> Result<bool> {
-    let (cx, part) = &cx.copied(part)?;
     let g = cx.g();
     let mut known = Vec::new();
     for level in (0..cx.level()).filter(|&l| crate::cases::is_equation(cx, l)) {

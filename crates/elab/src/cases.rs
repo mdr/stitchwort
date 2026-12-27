@@ -2445,12 +2445,6 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
     node_leave(cx, run, goal, entered, result)
 }
 
-/// `value`, for the trace: read from a copy, or the trace would change what the
-/// search takes ([`Ctx::copied`]).
-fn shown_apart(cx: &Ctx, value: &Value) -> String {
-    (cx.copied(value)).map_or_else(|_| "…".into(), |(cx, value)| cx.show(&value))
-}
-
 /// What [`node_enter`] gives: how many variables the case has, what the run
 /// was doing, and whether a part had been left open by then.
 type Entered = (usize, Doing, bool);
@@ -2459,11 +2453,7 @@ type Entered = (usize, Doing, bool);
 #[inline(never)]
 fn node_enter(cx: &Ctx, run: &Run, goal: &Value) -> Entered {
     crate::trace::case_begins(&cx.g(), || {
-        // Of a copy, or the trace would change what the search takes.
-        match cx.copied(goal) {
-            Ok((copy, goal)) => crate::case_path::shown(&copy, &path_levels(cx), &[&goal]),
-            Err(_) => vec!["…".to_string()],
-        }
+        crate::case_path::shown(cx, &path_levels(cx), &[goal])
     });
     let was = run.turn_to(cx, Doing::Reading);
     run.reached.set(true);
@@ -2628,7 +2618,7 @@ fn through_seal(
         },
         span: run.span,
     };
-    crate::trace::case_goes_past(&cx.g(), || shown_apart(cx, call));
+    crate::trace::case_goes_past(&cx.g(), || cx.show(call));
     run.past_seals.set(run.past_seals.get() + 1);
     run.reached.set(false);
     let result = crate::rewrite::rewrite_goal_once_only(cx, &rewrite, goal);
@@ -2638,7 +2628,7 @@ fn through_seal(
     match result {
         // The rewrite leaves a goal too large to read to a later try.
         Err(e) if crate::undo::recoverable(cx, &e) => {
-            crate::trace::case_stays_before(&cx.g(), || shown_apart(cx, call), &e);
+            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
             Err(too_large_here(cx, run))
         }
         Ok(term) => Ok(Some(
@@ -2650,7 +2640,7 @@ fn through_seal(
         Err(e) if crate::undo::fatal(&e) || run.reached.get() => Err(e),
         Err(e) => {
             snapshot.restore(cx);
-            crate::trace::case_stays_before(&cx.g(), || shown_apart(cx, call), &e);
+            crate::trace::case_stays_before(&cx.g(), || cx.show(call), &e);
             Ok(None)
         }
     }
@@ -4318,7 +4308,7 @@ fn open_case(
         .ok()
         .flatten();
     let why = why.map(|(why, part, predicate)| {
-        let settled = is_settled(cx, &part, predicate);
+        let settled = is_settled(cx, run, &part, predicate);
         (why, settled)
     });
     d = d.with_cases_failure(match &why {
@@ -4401,8 +4391,13 @@ fn open_case(
     ))
 }
 
-/// [`settled`], on the side.
-fn is_settled(cx: &Ctx, part: &Value, predicate: usize) -> bool {
+/// [`settled`], on the side. Not asked in a look inside a program's calls: what
+/// that says is never reported, since a proof that fails after one is checked
+/// again without looks.
+fn is_settled(cx: &Ctx, run: &Run, part: &Value, predicate: usize) -> bool {
+    if matches!(run.early, Early::Looks(_)) {
+        return false;
+    }
     let settled = crate::known_arms::uncounted_note(cx.e, || {
         (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
             settled(cx, part, predicate, &visible(cx))
@@ -4413,16 +4408,17 @@ fn is_settled(cx: &Ctx, part: &Value, predicate: usize) -> bool {
 
 /// The part of `goal`, which a `cases` that ran out was asked, that nothing can
 /// prove however it is split, if it has one: it may have run out before it left
-/// a case open that shows it. Read on the side, from a copy, since the proof may
-/// go on another way.
+/// a case open that shows it.
 fn unprovable_part(cx: &Ctx, run: &Run, goal: &Value) -> Option<OpenPart> {
+    if matches!(run.early, Early::Looks(_)) {
+        return None;
+    }
     crate::known_arms::uncounted_note(cx.e, || {
         (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
-            let (cx, goal) = cx.copied(goal).ok()?;
-            let (why, part, predicate) = unknown_predicate_note(&cx, run, &goal).ok()??;
-            is_settled(&cx, &part, predicate).then(|| OpenPart {
+            let (why, part, predicate) = unknown_predicate_note(cx, run, goal).ok()??;
+            is_settled(cx, run, &part, predicate).then(|| OpenPart {
                 span: run.span,
-                goal: CasePath::goal(&cx, run.span, &part, cx.show(&part)),
+                goal: CasePath::goal(cx, run.span, &part, cx.show(&part)),
                 why: Some((why, true)),
                 path: CasePath::default(),
                 outer: CasePath::default(),

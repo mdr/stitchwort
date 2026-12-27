@@ -888,27 +888,6 @@ impl<'e> Ctx<'e> {
         Ok(out)
     }
 
-    /// This context and `value`, a value in it, with values of their own, for
-    /// reading or showing something on the side. A value keeps what it was
-    /// opened to, so reading the context's own ones would make what is done
-    /// with them after that take fewer steps (SW-8889).
-    pub(crate) fn copied(&self, value: &Value) -> Result<(Ctx<'e>, Value)> {
-        let g = self.g();
-        let env: Vec<Value> = (0..self.level())
-            .map(|l| self.var_at(l, &self.types[l]))
-            .collect();
-        let copy = |value: &Value| -> Result<Value> {
-            let term = stitchwort_core::value::quote_as_written(&g, self.level(), value)?;
-            Ok(stitchwort_core::value::eval(&g, &env, &term)?)
-        };
-        let value = copy(value)?;
-        let types = self.types.iter().map(copy).collect::<Result<Vec<_>>>()?;
-        let mut cx = self.kept().open(self.e, self.span);
-        cx.env = Frozen(env);
-        cx.types = Frozen(types);
-        Ok((cx, value))
-    }
-
     /// The context as it is now, for [`KeptCtx::open`].
     pub(crate) fn kept(&self) -> KeptCtx {
         KeptCtx {
