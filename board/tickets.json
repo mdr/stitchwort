@@ -1,5 +1,5 @@
 {
-  "next": 8865,
+  "next": 8866,
   "tickets": [
     {
       "id": 47,
@@ -92448,7 +92448,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).\n\nThe example suite passes on 674d6ea14b (12:26); in batch 92; Overmind's shadow run by about 15:15.\n\nTrial 17 (batch 91's compiler, without this mend): exchanged arguments in the theorem over all routes took 96 s to be refused, the line being known after 9 s (keep-8826/probes/swap.log). Try it on batch 92.",
+      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).\n\nThe example suite passes on 674d6ea14b (12:26); in batch 92; Overmind's shadow run by about 15:15.\n\nTrial 17 (batch 91's compiler, without this mend): exchanged arguments in the theorem over all routes took 96 s to be refused, the line being known after 9 s (keep-8826/probes/swap.log). Try it on batch 92.\n\n27 Dec, Overmind's shadow run so far: no wrong skip in right1-6, wrong1-9, tools/fmt and the roguelike; a control that skips every second check is reported in all ten programs that need one. std, AoC, the accept examples and trials 13 to 15 to come.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -93382,6 +93382,22 @@
       ],
       "epic": "microservice",
       "body": "27 Dec. A rule between rows (no two bookings of a room overlap), which a check before an add breaks under concurrency as in the doctors example (SW-8839). Uses dev/with-postgres (SW-8844).\n\nStarted 15:30 on 27 Dec, Opus, est. 60 min, stop at 90, no compiler build; lane/SW-8864 from batch 93, compiler of batch 92.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8865,
+      "title": "auto.rs (SW-8079) may mark a proof held back by a failed definition as failed itself, for a goal auto leaves stuck, and so cost other namespaces retries",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
