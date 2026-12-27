@@ -91964,7 +91964,7 @@
     {
       "id": 8783,
       "title": "The laws about handlers multiply with their rows: SW-8776 added eight names for 'no Clock' alone. Look at docs/proposals/laws-across-abilities.md again for a way that needs one law; and a law for a loop whose items each decide in a transaction (needs 'leaves no transaction open')",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91977,7 +91977,10 @@
       "updated": "2026-12-27",
       "commits": [
         "e419469816",
-        "ea45baa6be"
+        "ea45baa6be",
+        "2a31c266f2",
+        "5cf27809b5",
+        "0dc4c917a7"
       ]
     },
     {
@@ -92190,7 +92193,7 @@
     {
       "id": 8795,
       "title": "A right program is refused: [[1], [(if c then helper else other) ()]].length, with two performing helpers, recurses without end (E-RESOURCE)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92202,7 +92205,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "f12f3fae88"
+        "f12f3fae88",
+        "4050281ed8"
       ]
     },
     {
@@ -92224,7 +92228,7 @@
     {
       "id": 8797,
       "title": "[H] == xs and [H, n].sort, where H is a computation, leave it unrun and report a type mismatch instead of saying it must be run",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92236,7 +92240,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "f12f3fae88"
+        "f12f3fae88",
+        "4050281ed8"
       ]
     },
     {
@@ -92393,7 +92398,7 @@
     {
       "id": 8807,
       "title": "When a retry runs out of steps, the user gets E-RESOURCE and the real error already found is lost",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92407,13 +92412,14 @@
       "commits": [
         "24e9b0683a",
         "41029d99dd",
-        "19e5e90f4c"
+        "19e5e90f4c",
+        "0f06b5cadd"
       ]
     },
     {
       "id": 8808,
       "title": "No accepted example needs match_apart's second way: add three or four of the 72 right programs that Overmind's lane made for SW-8761",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92425,7 +92431,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "6052678bc9"
+        "6052678bc9",
+        "676f8f9a51"
       ]
     },
     {
@@ -92449,7 +92456,7 @@
     {
       "id": 8810,
       "title": "Guide: a new rule and the rows that are there already; now way kept or now kept; name a small handler instead of writing it in the route list; Sql.outcomeAt when a handler begins to read the clock",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92462,7 +92469,8 @@
       "updated": "2026-12-27",
       "commits": [
         "3ef843b8d2",
-        "c89adb31fc"
+        "c89adb31fc",
+        "0dc4c917a7"
       ]
     },
     {
@@ -92876,7 +92884,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.",
+      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.\n\nBy itself the test passed in 132 s on batch 91 (27 Dec, load under 10).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
