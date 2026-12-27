@@ -516,7 +516,7 @@ def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
     request
 ```
 
-These are the routes of chapters [8](08-abilities.md#routes) and [12](12-write-a-service.md). (`newest` is the query in [SQL text](#sql-text).) The one thing to notice is `respond`'s row: `Sql Shop` is still in it. Something outside must handle it, and a test does so with the model:
+These are the routes of chapters [8](08-abilities.md#routes) and [12](12-write-a-service.md). (`newest` is the query in [SQL text](#sql-text).) Each handler that writes, however small, has a name and a type of its own, which [a proof about it](15-a-rule-about-every-request.md#the-handlers) will need. The one thing to notice is `respond`'s row: `Sql Shop` is still in it. Something outside must handle it, and a test does so with the model:
 
 <!-- snippet: workshop.sw#served -->
 ```stitchwort
@@ -602,16 +602,20 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
+@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
         Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
+          if uncharged.any.fetch then Fail.fail "a finished job has no charge: put that right first"
           Http.serveWith (port := settings.port) (request => respond request))))))
 ```
 
 `Sql.overPostgres settings schema (tables := …) body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server. That is why the server is `Http.serveWith`, which takes a function from a request. `Http.serve` takes a list of routes, and can't be used when the handlers perform an ability handled round the server.
+
+The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. The line with `@[allow …]` answers a lint that warns of a read and a later write with no transaction round them. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
 
 **Settings.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads five variables:
 
@@ -706,6 +710,8 @@ The first file has run, so it is never edited again. What to do now, in order:
    ```
 
 5. Start the new service.
+
+If the change brings a new rule, the old rows may break it, and no step above says so: [The rows that are there](15-a-rule-about-every-request.md#the-rows-that-are-there).
 
 Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run. The old service can also go on running during step 4, beside most migrations that only add something: [When it is in use](#when-it-is-in-use) says which.
 

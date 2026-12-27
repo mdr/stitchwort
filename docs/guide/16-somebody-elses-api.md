@@ -563,6 +563,16 @@ theorem roundKeepsPaid ∀ (api: Origin) (id: Nat) (paid: Text) (bakery: Bakery)
 
 In `collectSteps`, `answers` is any function from a call to an answer or a failure. Up to the call the proof goes on as in chapter 15, a case for each thing `collect` decides. At the call, `Sql.WorkerSteps.call` takes a function: for any `answer`, the rest keeps the rule. `call` is the part that only calls, `next` is the part after it. That is why `answered` is a function of its own in the program: `next` needs a name.
 
+**What a step gives the proof** depends on the step:
+
+| The program's step | In the proof |
+|---|---|
+| a read (any `fetch`), or an add | `now way kept =>` |
+| any other write | `now kept =>` |
+| `Clock.now ()` | `time =>` |
+
+`now` is the state the step finds, and `kept` that the rule holds there. `way` is what the database may choose, the order of the rows or an add's new number, and another write leaves it no choice. With a name too many the error is "this is a function, but the expected type is `(match …`".
+
 At a write, the fact about it does the work. `(settles order Unsure None).step` says that the write keeps the rule, and asks for the rest of the program: `saved` is what follows a write that was saved, and `refused` what follows a clash. Nothing here uses the database after its write. So `saved` is `byComputing`; and after a clash `written` fails, which ends the program, for which the proof is `_ => .impossible`.
 
 `answeredSteps`, in the file, takes the answer the same way. Where the API answered with a payment, it names the two things that `hear` decides by, the order's number and the payment's status, and `cases about, status then …` gives the same line to each case that writes.
