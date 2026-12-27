@@ -94124,7 +94124,7 @@
     {
       "id": 8905,
       "title": "Research: the Blood language and its ecosystem, and which of its ideas Stitchwort might borrow",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94132,10 +94132,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.",
+      "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.\n\nThe paper: docs/research/SW-8905-blood.md (55c64bf49e), read by the orchestrator. Best ideas: a model library whose verdict is a theorem (pilot, D4256 asked in chat), property tests that record their draws (into stage 4 of counterexample search), a flat line for several handlers (a proposal first). Nothing is built before Matt answers. Model result: Fable, worked, 8 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "55c64bf49e"
+      ]
     },
     {
       "id": 8906,
