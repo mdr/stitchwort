@@ -1,5 +1,5 @@
 {
-  "next": 8887,
+  "next": 8888,
   "tickets": [
     {
       "id": 47,
@@ -93617,7 +93617,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.\n\nDone but for one mend (e72b946423, with SW-8878), read by the orchestrator: laws Sql.Query.countWhereAll, Sql.Table.setThatSum, setExistingThatSum, othersSum (names provisional), toComeIs 8 lines -> 1; .join's note offers joinWith; {IO} Unit says write (). auto proves p ↔ p: its comparison must have steps of its own, sent back for that. Sql.transaction's Throw stays: Throw.never (() => Sql.transaction …) is the way.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93780,6 +93780,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8873, 27 Dec; docs/reviews/SW-8873-moved-loops.md.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8887,
+      "title": "A circle of library files is reported as E-INTERNAL, the loader's reference analysis missed this use: name the files of the circle",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8876, 27 Dec: SumLaws.sw needs Keyed.sw, which needs ExistingLaws.sw; a law in ExistingLaws.sw that used SumLaws.sw closed the circle.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
