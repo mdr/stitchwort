@@ -463,6 +463,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_ENV_METRICS` | `1` counts how long closure environments are when extended; the `--timings` report prints the table. | `1` | `check` | |
 | `STITCHWORT_EVAL_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the evaluator's sources into the binary (cache key for test results). | build-time | `test` | |
 | `STITCHWORT_EVAL_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_EVAL_FINGERPRINT` covers. | build-time | `test` | |
+| `STITCHWORT_EXAMPLES_DIR` | The `examples/` folder `hash_stability`'s `examples` and `projects` read, for a test binary built in another checkout (`dev/run-test --binary`). | folder | tests | |
 | `STITCHWORT_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the sources into the binary; part of every cache key. | build-time | `check` | |
 | `STITCHWORT_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_FINGERPRINT` covers. | build-time | `check` | |
 | `STITCHWORT_FULL_TERMS` | Messages show terms in full, not cut with `…`. | switch | `check` | |

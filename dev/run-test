@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Run tests of a test binary that is already built (`task test:ready`),
+without cargo, so without its queue.
+
+  dev/run-test [--binary PATH] [--package NAME] [--update] BIN TEST...
+
+BIN is the binary's name (`library`, `running`, `stitchwort_elab` for a
+crate's unit tests); --package says whose, where several crates have one of
+that name (`it`). TEST is a test's whole name (`hash_stability::examples`), or
+a part of several names. The tests run as nextest runs them here: in the
+crate's folder, two at a time (STITCHWORT_TEST_THREADS), at low priority, with
+.cargo/config.toml's variables, and snapshots compared but not written
+(--update writes them).
+
+It refuses a binary with a source newer than it, and a TEST that matches no
+test. --binary names one built in another checkout, whose tests it runs on
+this checkout's examples, snapshots and library: only hash_stability's
+`examples` and `projects` read all of these where they are told to, and
+whether its sources are the same as here is for you to know.
+
+Exit code: the tests' own (0 passed, 101 failed), or 2 if there is no such
+binary or test, or it is out of date.
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import built  # noqa: E402
+
+ROOT = built.ROOT
+
+
+def refuse(why):
+    print(f"run-test: {why}", file=sys.stderr)
+    sys.exit(2)
+
+
+def candidates(name, package):
+    """The builds of the test binary `name`, newest first, each with its
+    package."""
+    release = ROOT / "target" / os.environ.get("CARGO_BUILD_TARGET", "") / "release"
+    found = []
+    for path in (release / "deps").glob(f"{name}-*"):
+        if not re.fullmatch(r"[0-9a-f]{16}", path.name.removeprefix(f"{name}-")):
+            continue
+        digest = path.name[-16:]
+        for folder in (release / ".fingerprint").glob(f"*-{digest}"):
+            owner = folder.name.removesuffix(f"-{digest}")
+            is_test = any(folder.glob("test-*"))
+            if is_test and package in (None, owner):
+                found.append((path, owner))
+    return sorted(found, key=lambda f: f[0].stat().st_mtime, reverse=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--binary", type=Path)
+    parser.add_argument("--package")
+    parser.add_argument("--update", action="store_true")
+    parser.add_argument("bin")
+    parser.add_argument("tests", nargs="+")
+    args = parser.parse_args()
+
+    if args.binary:
+        if not args.package:
+            refuse("--binary needs --package, whose folder the tests run in")
+        binary, package = args.binary.resolve(), args.package
+        if not binary.is_file():
+            refuse(f"no file {binary}")
+    else:
+        found = candidates(args.bin, args.package)
+        owners = sorted({owner for _, owner in found})
+        if not found:
+            refuse(f"no test binary `{args.bin}` is built here")
+        if len(owners) > 1:
+            refuse(f"several crates have a `{args.bin}`: name one, {' or '.join(owners)}")
+        binary, package = found[0]
+        newer = built.newer_sources(binary, package, dev=True)
+        # The command line's tests also run the compiler beside them.
+        compiler = binary.parent.parent / "stitchwort"
+        if not newer and package == "stitchwort-cli" and compiler.is_file():
+            newer = built.newer_sources(compiler, package, dev=False)
+        if newer:
+            refuse(f"{binary.relative_to(ROOT)} is older than its sources ({built.named(newer)}):"
+                   " build it")
+
+    env = dict(os.environ)
+    config = tomllib.loads((ROOT / ".cargo/config.toml").read_text())
+    for key, value in config["env"].items():
+        if isinstance(value, dict):
+            env.setdefault(key, value["value"])
+        else:
+            env.setdefault(key, value)
+    env.setdefault("STITCHWORT_TEST_THREADS", "2")
+    env["INSTA_WORKSPACE_ROOT"] = str(ROOT)
+    env["INSTA_UPDATE"] = "always" if args.update else "no"
+    if args.binary:
+        env["STITCHWORT_EXAMPLES_DIR"] = str(ROOT / "examples")
+        env.setdefault("STITCHWORT_STD_DIR", str(ROOT / "crates/elab/src/std"))
+    folder = ROOT / "crates" / package.removeprefix("stitchwort-")
+
+    def run(*flags, **how):
+        return subprocess.run([str(binary), *flags], cwd=folder, env=env, **how)
+
+    listed = run("--list", "--format", "terse", capture_output=True, text=True).stdout
+    names = [line.removesuffix(": test") for line in listed.splitlines() if line.endswith(": test")]
+    for test in args.tests:
+        if not any(test in name for name in names):
+            refuse(f"{args.bin} has no test whose name contains `{test}`")
+    exact = ["--exact"] if all(test in names for test in args.tests) else []
+    os.nice(19)
+    print(f"run-test: {binary}", file=sys.stderr, flush=True)
+    return run(*args.tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
