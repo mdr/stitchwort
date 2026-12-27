@@ -119,8 +119,12 @@ pub(crate) struct Checks {
     /// rows, with those that can't be judged counted as performing
     /// (`effects::performs_in_bare_rows_alone`).
     pub(crate) unjudged_counted: Cell<bool>,
-    /// How many receivers the second check has looked at (`unavoidable.rs`).
+    /// How many receivers, and arguments of another type than their
+    /// parameter's, this check has looked at (`unavoidable.rs`).
     pub(crate) receivers: Cell<usize>,
+    /// The last expression found to be of another data type than the one
+    /// wanted of it (`unavoidable::another_type`).
+    pub(crate) another_type: Cell<Option<Span>>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.

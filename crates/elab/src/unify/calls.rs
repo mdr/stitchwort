@@ -17,7 +17,7 @@ pub(crate) struct CallMemo {
     /// failed late" in `run.rs`).
     late: ShapeMemo<CallKey>,
     aside: HashMap<ShapeKey<CallKey>, Vec<Rc<[Aside]>>>,
-    sums: (Effects, nat_add::Unread),
+    sums: ((Effects, bool), nat_add::Unread),
     /// The pairs found equal with nothing solved ("Pairs found equal" in
     /// `run.rs`).
     equal: ShapeMemo<CallKey>,
@@ -152,8 +152,11 @@ pub(super) type OpenCalls = (ShapeKey<CallKey>, Value, Value);
 
 /// What a pair of calls in a [`CallMemo`] is filed under besides its
 /// shapes: level, the definition called, what had been solved and put aside
-/// when it was compared ([`Effects`]), and the rules in force ([`Rules`]).
-pub(super) type CallKey = (usize, DefId, Effects, Rules);
+/// when it was compared ([`Effects`]), the rules in force ([`Rules`]), and
+/// whether every unfolding kept was made with the solutions there are
+/// ([`MetaStore::epoch_adds_nothing`](crate::state::MetaStore::epoch_adds_nothing);
+/// "Unfoldings kept from before" in `run.rs`).
+pub(super) type CallKey = (usize, DefId, Effects, Rules, bool);
 
 /// The rules in force that differ from place to place within one outermost
 /// comparison. A pair that fails by the narrower may be equal by the others,
@@ -195,9 +198,10 @@ pub(super) fn effects(g: &Unifier<'_>) -> Effects {
 /// `value` read by rule E (`nat_add::reread`), the sums found to have
 /// nothing to read kept in the outermost comparison's [`CallMemo`] while
 /// nothing is solved, taken back or put aside: a solution can give such a
-/// sum's bottom something to unfold.
+/// sum's bottom something to unfold, and so can an unfolding made anew, as
+/// for [`CallKey`].
 pub(super) fn reread_sum(g: &Unifier<'_>, value: &Value) -> Result<Option<Value>> {
-    let now = effects(g);
+    let now = (effects(g), g.store.epoch_adds_nothing());
     // Taken out of the memo while the walk evaluates, and put back after.
     let mut unread = match g.attempt.call_memo.borrow_mut().as_mut() {
         Some(memo) if memo.sums.0 == now => std::mem::take(&mut memo.sums.1),
@@ -205,7 +209,7 @@ pub(super) fn reread_sum(g: &Unifier<'_>, value: &Value) -> Result<Option<Value>
     };
     let read = nat_add::reread(g, value, force, |x| unfold_folded(g, x), &mut unread)?;
     if let Some(memo) = g.attempt.call_memo.borrow_mut().as_mut()
-        && effects(g) == now
+        && effects(g) == now.0
     {
         memo.sums = (now, unread);
     }
@@ -231,8 +235,9 @@ pub(super) fn call_key(
     let Some(memo) = memo.as_mut() else {
         return Ok(None);
     };
+    let new = g.store.epoch_adds_nothing();
     memo.calls
-        .file(&g.ev, (level, *i1, effects(g), rules(g)), a, b)
+        .file(&g.ev, (level, *i1, effects(g), rules(g), new), a, b)
         .map(Some)
 }
 

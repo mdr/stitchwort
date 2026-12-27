@@ -992,6 +992,66 @@ fn a_long_check_says_what_it_is_computing_while_it_runs() {
         long.iter().any(|n| n.contains("unfolding `replicate`")),
         "{long:?}"
     );
+    assert!(
+        long.iter().any(|note| note.contains(&format!(
+            "`replicate` is unfolded a step at a time, counting down from {n}, written at long.sw:"
+        ))),
+        "{long:?}"
+    );
+}
+
+/// SW-8747: a proof about a program with a large number in it runs out of
+/// steps where the same proof about any number takes few, and the error
+/// names the recursion and the number it began at.
+#[test]
+fn a_proof_that_unrolls_a_literal_says_which() {
+    let source = |theorem: &str| {
+        format!(
+            "import Std (Clock, Instant, List, Nat)\n\n\
+             def pages (left: Nat): {{Clock}} List Instant := match left with\n  \
+             | 0 => []\n  \
+             | Succ left =>\n    \
+             let now := Clock.now ()\n    \
+             let rest := pages left\n    \
+             [now, ..rest]\n\n\
+             def Fine (prog: () → {{Clock}} a): Prop :=\n  \
+             ∀ (at: Instant) => Clock.fixed at prog = Clock.fixed at prog\n\n\
+             theorem Fine.bind ∀ [a: Type] [b: Type]\n    \
+             [first: () → {{Clock}} a] [next: a → {{Clock}} b]\n    \
+             (one: Fine first) (other: ∀ (x: a) => Fine (() => next x)):\n    \
+             Fine (() => next (first ())) := _ => byComputing\n\n\
+             def sync (most: Nat): {{Clock}} Nat :=\n  \
+             let all := pages most\n  \
+             all.length\n\n\
+             {theorem}\n"
+        )
+    };
+    stitchwort_syntax::record_sources();
+    let check = |theorem: &str| {
+        let mut session = Session::new();
+        session.elab.options.limits.work = 5_000_000;
+        session.load("a.sw", &source(theorem))
+    };
+    let proof = |most: &str| {
+        format!("Fine.bind [first := () => pages {most}] (_ => byComputing) (_ _ => byComputing)")
+    };
+    check(&format!(
+        "theorem fine ∀ (most: Nat): Fine (() => sync most) := {}",
+        proof("most")
+    ))
+    .expect("any number is quick");
+    let errors = check(&format!(
+        "theorem fine: Fine (() => sync 1000) := {}",
+        proof("1000")
+    ))
+    .expect_err("a thousand is not");
+    assert!(
+        errors[0].is_resource()
+            && (errors[0].notes.iter()).any(|note| note.starts_with(
+                "`pages` is unfolded a step at a time, counting down from 1000, written at a.sw:"
+            )),
+        "{errors:?}"
+    );
 }
 
 const SEARCH: &str = "import Std (List, Nat, Option)\n\n\

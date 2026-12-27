@@ -447,9 +447,14 @@ pub(crate) fn pure_first(
             Err(e)
         }
         Err(e) => {
+            let drafted = began.drafted(cx);
             let said = snapshot.restore_saying(cx);
+            let e = match expected {
+                None if !drafted => crate::unavoidable::inferred(cx, expr, began, e)?,
+                _ => e,
+            };
             // Nor is it run where that gives the same error (SW-8704).
-            if crate::unavoidable::unavoidable(cx, began, &e) {
+            if crate::unavoidable::needs_no_run(cx, expr, began, &e)? {
                 said.again(cx);
                 return Err(e);
             }

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Eq` has no field or function `impossible`
+   ╭─[ reject/equation-impossible.sw:6:64 ]
+   │
+ 6 │ theorem fromClash ∀ (n: Nat) (clash: [n] = []): n = 0 := clash.impossible
+   │                                                                ─────┬────  
+   │                                                                     ╰────── looked in `Eq`
+   │ 
+   │ Note: `impossible` is for a proof of `Void` or `Empty`, and this proves an equation. If its two sides can never be equal, give it a name (`let clash := …`) and prove the goal by `cases`
+───╯

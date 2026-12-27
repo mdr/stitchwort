@@ -977,3 +977,41 @@ double with each law. The memo above ends it, at 4,646 M steps, but by itself th
 six minutes. A small program has the same trouble: `examples/accept/lambda-laws-nested.sw`
 with its last arm answered by `kept` and one of its three steps left out has no
 verdict in 60 s.
+
+## 13. A wrong proof of one route (27 December 2026)
+
+`Http.Routes.everyHandler` takes a tuple with a proof for each route of a service. A wrong
+one took 30 to 95 s in a trial (SW-8739), and the error was at the first route, whose
+proof was right. Two causes, both mended (SW-8749):
+
+- **A tuple compared with a stuck call.** Where the routes are `_`, the type of the
+  proofs, `List.All … ?routes`, is stuck until they are known. That counted as a pair
+  that comparing might settle, so after a failure `holes_by_arguments` elaborated the
+  call once more. A tuple gives such a type nothing: it is left out
+  (`tuple_against_stuck` in `check/apply.rs`).
+- **The first attempt over again.** The first attempt at these theorems fails at the
+  first route whatever the proofs are, because the handlers' row isn't known yet, and
+  `rows_known` then has the body checked with the row. When that failed too, the first
+  attempt was run again for its error. Now a failure further on in the file than the
+  first one is the one reported (`further_on` in `lib.rs`).
+
+The trial's six routes, in M steps, with the routes as `_` and written out [measured]:
+
+| the proofs | before, `_` | after, `_` | before, written out | after, written out |
+|---|---|---|---|---|
+| all right | 46.4 | 34.5 | 225.7 | 238.4 |
+| route 4 has another handler's proof | 223.5 | 99.8 | 575.3 | 382.1 |
+| route 3 without `mapAnswer` | 116.9 | 47.4 | 469.2 | 278.3 |
+| route 3 without `noCallsOrClock` | 88.1 | 33.0 | 431.4 | 238.0 |
+| route 1 with the wrong hypothesis | 32.0 | 16.1 | 16.7 | 16.7 |
+
+Route 4's costs twice what the right proofs do: its proof is a function of a pattern,
+which `match_named` elaborates twice, and `settle_body` checks the whole body again.
+
+**What is left.** Written out, the list costs five times what `_` does, right or wrong.
+The first attempt, with the open row, compares the first route's handler with its proof
+by unfolding both: about 5 s each time, and it happens four times (`propagate_failed`'s
+argument and the plain one, in each of `settle_body`'s two passes). None can succeed
+before the row is known; with the row, the whole body takes 1.4 s. Trying `rows_known`
+before `settle_body` when the failure is under an open row would save half [estimated].
+Until then, `_` for the routes is the quicker way to write it.

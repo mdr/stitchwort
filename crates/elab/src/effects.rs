@@ -56,6 +56,7 @@ use crate::check::{
     insert,
 };
 use crate::let_facts::Twin;
+use crate::rows::End;
 use crate::rows::RowMeta;
 
 /// An ability declared with `ability`.
@@ -2253,10 +2254,14 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     if !seeded.is_empty() {
         let rest = match closed {
             true => None,
-            false => Some(cx.eval(&crate::rows::fresh_row(cx))?),
+            false => Some(crate::rows::fresh_row(cx)),
         };
-        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
+        let end = rest.as_ref().map(|rest| cx.eval(rest)).transpose()?;
+        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, end)? {
             cx.unify(&value, &row)?;
+        }
+        if let Some(rest) = &rest {
+            crate::rows::note_rest(cx, rest, false);
         }
     }
     cx.e.attempt.row_births.borrow_mut().push(RowBirth {
@@ -2321,8 +2326,10 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
 
 /// The seeds for the rows that the unknowns from number `from` on stand for:
 /// those left out of order ([`rows_out_of_order`]), and with `moved_open`
-/// those that a computation was moved between before all their abilities were
-/// known ([`note_moved_open`]).
+/// those that a computation was moved between while the rest of them was
+/// unknown ([`note_moved_open`]), whether that came to more abilities or to
+/// none: a move out of an open row is another term than one out of the row it
+/// comes to.
 fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSeed> {
     // A copy: reading a row may note what stands beside it (`note_beside`).
     let births = e.attempt.row_births.borrow().clone();
@@ -2351,8 +2358,10 @@ fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSee
         }
         let mut sorted = abilities.clone();
         sorted.sort_by(|&a, &b| (e.tables.abilities[a].order).cmp(&e.tables.abilities[b].order));
-        let grew = moved_open && birth.moved_open.is_some_and(|n| n < abilities.len());
-        if (sorted == abilities && !grew) || birth.beside.iter().any(|a| abilities.contains(a)) {
+        // Its unknown came to more abilities, or to none.
+        let settled = moved_open
+            && (birth.moved_open).is_some_and(|n| n < abilities.len() || row.tail.is_none());
+        if (sorted == abilities && !settled) || birth.beside.iter().any(|a| abilities.contains(a)) {
             continue;
         }
         seeds.push(RowSeed {
@@ -2360,8 +2369,8 @@ fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSee
             own: birth.own,
             nth,
             abilities: sorted,
-            closed: grew && row.tail.is_none(),
-            moved_open: grew,
+            closed: settled && row.tail.is_none(),
+            moved_open: settled,
         });
     }
     seeds
@@ -2491,11 +2500,23 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     if from_open && to_open && !same_tail {
         // `{A | ?f}` into `{B | ?t}`: with a fresh `?r`, `?f` is `B∖A | ?r`
         // and `?t` is `A∖B | ?r`.
-        let fresh = crate::rows::fresh_row(cx);
-        let fresh = cx.eval(&fresh)?;
+        let end = |row: &Row| match &row.tail {
+            Some(tail) => crate::rows::end_of(cx, tail),
+            None => Ok(End::Other),
+        };
+        let (given, wanted) = (end(&from)?, end(&to)?);
+        let unknown = crate::rows::fresh_row(cx);
+        let fresh = cx.eval(&unknown)?;
         let (for_from, for_to) = (missing_in(&from, &to), missing_in(&to, &from));
         extend_with(cx, &from, for_from, fresh.clone())?;
         extend_with(cx, &to, for_to, fresh)?;
+        // A parameter given the row of a call inside, itself worked out from
+        // what it was given (a handler's), has that one's rest. Given a row
+        // nothing says, it has no answer of its own.
+        if wanted != End::Other {
+            let unsaid = given != End::Rest || wanted == End::Unsaid;
+            crate::rows::note_rest(cx, &unknown, unsaid);
+        }
         from = refresh(cx, &from)?;
         to = refresh(cx, &to)?;
     } else if from_open && !same_tail {
@@ -3095,14 +3116,17 @@ pub fn close_inferred_divergence(cx: &Ctx, row: &Value, divergence: &Value) -> R
 /// more (the unknown becomes `extra` and a fresh unknown). Returns the
 /// wider row.
 fn extend(cx: &mut Ctx, row: &Row, extra: Vec<Label>) -> Result<Option<Row>> {
-    match &row.tail {
-        Some(tail) if is_unknown(cx, tail)? => {}
+    let end = match &row.tail {
+        Some(tail) if is_unknown(cx, tail)? => crate::rows::end_of(cx, tail)?,
         _ => return Ok(None),
-    }
+    };
     let fresh = crate::rows::fresh_row(cx);
-    let fresh = cx.eval(&fresh)?;
-    if !extend_with(cx, row, extra, fresh)? {
+    let rest = cx.eval(&fresh)?;
+    if !extend_with(cx, row, extra, rest)? {
         return Ok(None);
+    }
+    if matches!(end, End::Parameter | End::Rest) {
+        crate::rows::note_rest(cx, &fresh, false);
     }
     Ok(Some(refresh(cx, row)?))
 }
@@ -6941,7 +6965,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
-                Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => {
+                Err(e) if crate::unavoidable::unavoidable(began, &e) => {
                     said.again(cx);
                     Err(e)
                 }
@@ -6973,7 +6997,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Running it is no way out.
-        Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
+        Err(e) if crate::unavoidable::unavoidable(began, &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -8029,8 +8053,7 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
     let types = places.asking.take().unwrap_or_default();
     if types.is_empty()
         || matches!(&found, Err(e) if crate::undo::fatal(e)
-            || (cx.level() == level
-                && crate::unavoidable::unavoidable(cx, began, e)))
+            || crate::unavoidable::unavoidable(began, e))
     {
         return found;
     }

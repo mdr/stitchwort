@@ -21,6 +21,7 @@ pub mod driver;
 pub mod fingerprint;
 pub mod fixes;
 pub mod float_gate;
+pub mod hash_snapshot;
 pub mod hint_quote;
 pub mod library_fill;
 pub mod lint;

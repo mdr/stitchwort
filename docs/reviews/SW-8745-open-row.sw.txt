@@ -1,0 +1,35 @@
+-- Refused still, after SW-8745's mend for examples/accept/http-routes-written-out.sw:
+-- here the rest of the open row isn't known to be nothing until `its` is compared,
+-- and that comparison is undone when it fails, so the further attempt
+-- (`rows_known` in crates/elab/src/lib.rs) starts with rows that are open again.
+-- STITCHWORT_RETRY_METRICS=trace shows its seeds. With `law _ …` for the item it
+-- doesn't check either.
+import Std (Clock, Effect, Fail, Instant, Nat, State, Throw)
+
+type Item (e: Effect.Effects) = { run: () → {Throw Nat, Fail | e} Nat }
+
+def item (run: () → {Throw Nat, Fail | e} Nat): Item e := { run }
+
+type Handles (e: Effect.Effects) (item: Item e) (holds: (() → {Throw Nat, Fail | e} Nat) → Prop): Prop =
+  | Given (answers: holds (() => item.run ()))
+
+theorem handles ∀ [e: Effect.Effects] [run: () → {Throw Nat, Fail | e} Nat]
+    [holds: (() → {Throw Nat, Fail | e} Nat) → Prop]
+    (answers: holds (() => run ())):
+    Handles e (item run) holds :=
+  Handles.Given answers
+
+theorem law ∀ (item: Item e) (holds: (() → {Throw Nat, Fail | e} Nat) → Prop) (each: Handles e item holds):
+    holds (() => item.run ()) :=
+  match each with
+    | Handles.Given answers => answers
+
+def count (n: Nat): {Throw Nat, Fail, Clock, State Nat} Nat := match n with
+  | 0 => State.get ()
+  | Succ n => count n + 1
+
+type Kept (prog: () → {Throw Nat, Fail, State Nat} Nat): Prop = | Is
+
+theorem written ∀ (now: Instant) (n: Nat) (its: Kept (() => Clock.fixed now (() => count n))):
+    Kept (() => Clock.fixed now (() => (item (() => count n)).run ())) :=
+  law (item (() => count n)) (answer => Kept (() => Clock.fixed now (() => answer ()))) (handles its)

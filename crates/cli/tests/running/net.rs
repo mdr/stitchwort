@@ -909,10 +909,12 @@ fn stop_sources(name: &str) -> std::path::PathBuf {
 /// A send already under way when the stop is asked for (docs/proposals/net.md
 /// §3): to a caller who takes none of it, it ends when the stop is due, not
 /// after its own 10 seconds, so the service ends well; to one who starts to
-/// read a second after the signal, it is finished.
+/// read a second after the signal, it is finished. That one's service has a
+/// minute to stop, not [`SHORT_STOP`]: how fast 48 MB are read on a busy
+/// machine isn't what is tested.
 fn sending_at_a_stop(how: &str, start: Start) {
-    let begin = || {
-        let server = Server::start_saying(how, start("routes"), "listening on 127.0.0.1:");
+    let begin = |mode: &str| {
+        let server = Server::start_saying(how, start(mode), "listening on 127.0.0.1:");
         let mut caller = server.call();
         caller.write_all(BIG.as_bytes()).expect("write");
         // The answer has begun, and is more than a connection holds.
@@ -920,27 +922,29 @@ fn sending_at_a_stop(how: &str, start: Start) {
         caller.read_exact(&mut first).expect("the first byte");
         (server, caller)
     };
-    let (deaf, unread) = begin();
-    let (slow, mut late) = begin();
+    let (slow, mut late) = begin("patient");
+    let (deaf, unread) = begin("routes");
     std::thread::sleep(Duration::from_millis(200));
     let since = std::time::Instant::now();
     deaf.ask_to_stop();
     slow.ask_to_stop();
 
-    std::thread::sleep(Duration::from_secs(1));
-    let mut rest = Vec::new();
-    late.read_to_end(&mut rest).expect("read the answer");
-    // Hung up, so that the service has nothing more to wait for.
-    drop(late);
-    let xs = rest.iter().rev().take_while(|byte| **byte == b'x').count();
-    assert_eq!(xs, 48_000_000, "{how}: the answer read late");
-    slow.stopped(how);
+    let reader = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        // Hung up at the end, so that the service has nothing more to wait for.
+        to_the_end(&mut late)
+    });
 
     deaf.stopped(how);
     let took = since.elapsed();
     assert!(took >= SHORT_STOP, "{how}: given up on early, {took:?}");
     assert!(took < Duration::from_secs(9), "{how}: {took:?}");
     drop(unread);
+
+    let rest = reader.join().expect("read the answer");
+    let xs = rest.iter().rev().take_while(|byte| **byte == b'x').count();
+    assert_eq!(xs, 48_000_000, "{how}: the answer read late");
+    slow.stopped(how);
 }
 
 #[test]
@@ -1174,13 +1178,14 @@ fn answered_early(how: &str, start: Start) {
     });
     assert_eq!(said, "413 no\nin time\n", "{how}: closed");
 
-    // It is slow, and says nothing until it has the whole body.
+    // It is slow, and says nothing until it has the whole body. A pause for
+    // each MiB, not each read: how much a read gives is the system's choice,
+    // and the time it all takes must stay far under the call's limit.
     let said = posting(how, start, move |mut caller| {
-        let mut left = body;
         let mut buffer = vec![0; 1 << 20];
-        while left > 0 {
-            std::thread::sleep(Duration::from_millis(20));
-            left -= caller.read(&mut buffer).expect("the body");
+        for _ in 0..body >> 20 {
+            std::thread::sleep(Duration::from_millis(100));
+            caller.read_exact(&mut buffer).expect("the body");
         }
         caller.write_all(TAKEN).expect("write");
     });

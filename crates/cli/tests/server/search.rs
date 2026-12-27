@@ -309,6 +309,41 @@ fn a_theorem_with_an_error_is_not_offered() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// SW-8748: a theorem whose proof would take hours doesn't hold up a search:
+/// it is left out, and named on stderr, and what is above and below it is
+/// searched.
+#[test]
+fn a_search_leaves_out_a_theorem_that_takes_too_long() {
+    let dir = project("slow");
+    let file = dir.join("src/shapes.sw");
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    text.push_str(
+        "\ndef fib: Nat → Nat\n  \
+           | 0 => 0\n  \
+           | 1 => 1\n  \
+           | Succ (Succ n) => fib (Succ n) + fib n\n\n\
+         theorem slow: fib 60 = 0 := byComputing\n\n\
+         theorem Shape.scaleTwice: (s: Shape) → Shape.scale 1 (Shape.scale 1 s) = s\n  \
+           | Circle r => byComputing\n  \
+           | Square a => byComputing\n",
+    );
+    std::fs::write(&file, text).unwrap();
+    let (code, out, err) = search(&dir, &["Shape.scale _ _ = _"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("scaleOne") && out.contains("scaleTwice"),
+        "{out}"
+    );
+    assert!(
+        err.contains("note: 1 theorem of the project left out") && err.contains("`Shapes.slow`"),
+        "{err}"
+    );
+    assert!(!err.contains("doesn't check"), "{err}");
+    let (code, out, _) = search(&dir, &["\"Shapes.slow\""]);
+    assert_eq!(code, 1, "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn rewrite_mode_takes_iff_sides_and_conditional_equations() {
     let dir = folder("rewrite");
@@ -586,7 +621,7 @@ fn a_concrete_instance_matches_an_instance_argument() {
 
 /// A result's summary (docs/proposals/documentation.md §5.2): the first
 /// sentence of its doc, on a line after the location in the text and as
-/// `summary` in the JSON, `null` without a doc. It is shown, never matched.
+/// `summary` in the JSON, `null` without a doc.
 #[test]
 fn a_result_shows_the_summary_of_its_doc() {
     let dir = folder("summary");
@@ -634,15 +669,64 @@ def noDocHere (n: Nat): Nat := n
         result(&report, "Main.noteOnly")["summary"].is_null(),
         "{report}"
     );
-    // A library definition's summary is the doc above it, and a summary isn't
-    // searched: no result matches words only a doc has.
+    // A library definition's summary is the doc above it.
     let (_, report) = json(&dir, &["\"filterMap\"", "--definitions"]);
     assert_eq!(
         result(&report, "Std.List.filterMap")["summary"],
         "Keeps the `Some` results, in order."
     );
-    let (code, _, _) = search(&dir, &["\"zyxwv\"", "a.sw"]);
-    assert_eq!(code, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// SW-8748: a query of `"text"` alone finds what has it in its doc too, after
+/// what has it in its name, and shows the sentence when the summary hasn't
+/// it. The words of a text are looked for together; beside a pattern or a
+/// name a text is still only the name's.
+#[test]
+fn quoted_words_are_found_in_docs_after_names() {
+    let dir = folder("doc-words");
+    let file = "\
+--| Its summary. Then a qwxz
+--| vbnm, e.g. this one. The end.
+def inText (n: Nat): Nat := n
+
+--| A Qwxz Vbnms summary.
+def inSummary (n: Nat): Nat := n + 1
+
+--| A vbnm, and a qwxz apart.
+def apart (n: Nat): Nat := n + 2
+
+def qwxzNamed (n: Nat): Nat := n + 3
+";
+    std::fs::write(dir.join("a.sw"), file).unwrap();
+    let (code, report) = json(&dir, &["\"qwxz vbnm\"", "a.sw"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(names(&report), ["Main.inSummary", "Main.inText"]);
+    assert!(
+        result(&report, "Main.inSummary")
+            .get("docSentence")
+            .is_none(),
+        "{report}"
+    );
+    assert_eq!(
+        result(&report, "Main.inText")["docSentence"],
+        "Then a qwxz vbnm, e.g. this one."
+    );
+    let (_, out, _) = search(&dir, &["\"qwxz vbnm\"", "a.sw"]);
+    assert!(
+        out.contains("    Its summary.\n    in its doc: Then a qwxz vbnm, e.g. this one.\n"),
+        "{out}"
+    );
+    let (_, report) = json(&dir, &["\"qwxz\"", "a.sw"]);
+    assert_eq!(names(&report)[0], "Main.qwxzNamed", "{report}");
+    assert_eq!(report["total"], 4, "{report}");
+    let (code, report) = json(&dir, &["\"qwxz vbnm\", Nat", "a.sw"]);
+    assert_eq!(code, 1, "{report}");
+    let (_, report) = json(&dir, &["\"next page\"", "--limit", "100"]);
+    assert!(
+        names(&report).contains(&"Std.Http.Client.linkedPages"),
+        "{report}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

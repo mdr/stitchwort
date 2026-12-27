@@ -161,6 +161,11 @@ impl RecordedSources {
         SourceMap { files }
     }
 
+    /// Every file recorded.
+    pub fn files(&self) -> impl Iterator<Item = FileId> {
+        (0..self.0.len() as u32).map(FileId)
+    }
+
     /// The file `id`, if it is known.
     pub fn file(&self, id: FileId) -> Option<&SourceFile> {
         self.0.get(id.index()).map(|file| &**file)

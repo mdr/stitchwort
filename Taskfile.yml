@@ -991,21 +991,23 @@ tasks:
       Records the new hashes into the `.snap` files and lists what changed.
       NAME is part of an example or project folder name: it takes example
       file names (e.g. float-times), not snapshot names (e.g.
-      extract-float-times). It runs only `hash_stability`'s `examples` and
-      `projects` tests, filtered to those names, and takes seconds;
-      SOURCE=1 checks the whole library from source first (minutes, the
-      same hashes; see `task test:hashes --summary`). Without NAME it runs all
-      of `hash_stability::`, which is what a
-      std change needs. PRELUDE=1 runs only the prelude test
-      (`hash_stability::prelude`) and shows `git diff --stat` of its
-      snapshot, `crates/driver/tests/library/snapshots/
+      extract-float-times). This checkout's compiler makes them, if it is up
+      to date (`stitchwort dev hashes`, by dev/hash-run): seconds, and no test
+      binary. COMPILER=PATH names another, with STD_DIR for its library. Only
+      if it is out of date are `hash_stability`'s `examples` and `projects`
+      tests run, on those names alone, and built if need be. SOURCE=1 runs
+      them with the whole library checked from source first (minutes, the same
+      hashes; see `task test:hashes --summary`). Without NAME it runs all of
+      `hash_stability::`, which is what a std change needs. PRELUDE=1 records
+      the library's snapshot alone, by the compiler too, which checks the
+      whole library from source (minutes), and shows `git diff --stat` of it,
+      `crates/driver/tests/library/snapshots/
       library__hash_stability__prelude.snap`: a std change usually adds to
       the prelude and should leave the rest of the snapshot alone.
       To check without recording, run `task test:hashes` instead.
 
-      With NAME nothing is built if this checkout's `library` test binary is
-      as new as its sources, or if TEST_BINARY=PATH names one built in
-      another checkout from the same Rust sources.
+      TEST_BINARY=PATH runs the tests of a `library` test binary built in
+      another checkout from the same Rust sources instead.
     env:
       STITCHWORT_TIER: all
       EXAMPLES: '{{.NAME}}'
@@ -1015,13 +1017,26 @@ tasks:
       - |
         export INSTA_UPDATE=always
         if [ "${PRELUDE}" = "1" ]; then
+          prelude='crates/driver/tests/library/snapshots/library__hash_stability__prelude.snap'
+          if [ -z '{{.TEST_BINARY}}' ]; then
+            # By the compiler if it is up to date (exit 3: it isn't).
+            code=0
+            {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update --prelude --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+            if [ "$code" != 3 ]; then git diff --stat -- "$prelude"; exit $code; fi
+          fi
           {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library -E 'test(/hash_stability::prelude/)'
-          git diff --stat -- 'crates/driver/tests/library/snapshots/library__hash_stability__prelude.snap'
+          git diff --stat -- "$prelude"
         else
           if [ -z "${NAME}" ]; then
             filter='test(/^hash_stability::/)'
           else
             if [ '{{.SOURCE}}' != 1 ]; then
+              if [ -z '{{.TEST_BINARY}}' ]; then
+                # By the compiler if it is up to date (exit 3: it isn't).
+                code=0
+                {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --update '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+                if [ "$code" != 3 ]; then git status --short -- '*.snap'; exit $code; fi
+              fi
               export STITCHWORT_TIER=broad
               # Without cargo when the test binary is up to date, or is given
               # (exit 2: there is none to use).
@@ -1037,14 +1052,22 @@ tasks:
 
   test:hashes:
     deps: [quiet:gate]
-    desc: 'Check the hash snapshots of some examples without updating them (NAME=part of an example file name, or a comma-separated list; ALL=1 for every hash)'
+    desc: 'Check the hash snapshots of some examples without updating them, with the compiler already built (NAME=part of an example file name, or a comma-separated list; BASE=PATH, an older compiler, says which were stale before your change; ALL=1 for every hash)'
     summary: |
-      The read-only counterpart of `snap:hashes`: runs `hash_stability`'s
-      `examples` and `projects` tests for the examples and project folders
-      whose names contain NAME (part of a file name, or a comma-separated
-      list: task test:hashes NAME=reads-named-parser). Named examples are
-      never sampled out. Only the library files they use are loaded, from
-      the test std cache where it has them, so an example takes seconds
+      The read-only counterpart of `snap:hashes`: compares the hashes
+      of the examples and project folders whose names contain NAME (part of a
+      file name, or a comma-separated list: task test:hashes
+      NAME=reads-named-parser) with their snapshots, and names what moved. It
+      asks this checkout's compiler, or COMPILER=PATH (with STD_DIR), as
+      `snap:hashes` does, and runs the tests only if that is out of date.
+
+      BASE=PATH names a compiler from before your change, such as
+      scratchpad/ver-batchN/stitchwort (its library is the folder `std` beside
+      it, or BASE_STD=DIR): each snapshot that isn't as recorded is then said
+      to be moved by your change, or to have been stale before it.
+
+      Named examples are never sampled out. Only the library files they use
+      are loaded, from a cache where it has them, so an example takes seconds
       (docs/testing.md, "The test std cache"); SOURCE=1 checks the whole
       library from source first, as the all tier does, which takes minutes
       and gives the same hashes. INSTA_UPDATE=no makes a changed
@@ -1073,6 +1096,12 @@ tasks:
           filter='test(/^hash_stability::/)'
         else
           if [ '{{.SOURCE}}' != 1 ]; then
+            if [ -z '{{.TEST_BINARY}}' ]; then
+              # By the compiler if it is up to date (exit 3: it isn't).
+              code=0
+              {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}' || code=$?
+              if [ "$code" != 3 ]; then exit $code; fi
+            fi
             export STITCHWORT_TIER=broad
             # Without cargo when the test binary is up to date, or is given
             # (exit 2: there is none to use).
