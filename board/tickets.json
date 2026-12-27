@@ -1,5 +1,5 @@
 {
-  "next": 8827,
+  "next": 8829,
   "tickets": [
     {
       "id": 47,
@@ -92569,7 +92569,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/one-law-of-each-kind.md, section 7. Library-only automatic arguments; no new syntax, nothing trusted. Alone it removes the cases after every Effect.passes. Wait for the review of the paper.\n\nAfter the review: the fact is provable today by the phrase o => cases o then byComputing (16 to 38 M steps); so stage 1 is mostly messages: .part forgotten (a mismatch between names of moves) and one too many (a minute, then E-CASES-BUDGET), and what happens where a row isn't known. A special case for three library definitions or a default worked out at the call: the latter is a language change, Matt's; decide when D4255 is answered.",
+      "body": "docs/proposals/one-law-of-each-kind.md, section 7. Library-only automatic arguments; no new syntax, nothing trusted. Alone it removes the cases after every Effect.passes. Wait for the review of the paper.\n\nAfter the review: the fact is provable today by the phrase o => cases o then byComputing (16 to 38 M steps); so stage 1 is mostly messages: .part forgotten (a mismatch between names of moves) and one too many (a minute, then E-CASES-BUDGET), and what happens where a row isn't known. A special case for three library definitions or a default worked out at the call: the latter is a language change, Matt's; decide when D4255 is answered.\n\nSW-8821's messages for a forgotten .part: 'Empty here, but {Client} is expected' and two statements that print almost alike; one too many: 'o can't be split: its type _op1 isn't data'.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92625,7 +92625,7 @@
     {
       "id": 8821,
       "title": "Probe: laws about steps for a row that ends in e, by one induction over the computation: would replace the three wide inductions and the ability nobody performs, and let a worker log",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92633,10 +92633,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8783-one-law-review.md, finding 8 and 'What must change before stage 2'. A probe only; nothing in the library changes.\n\nLane started 11:44 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8821 from batch 91; no builds.",
+      "body": "docs/reviews/SW-8783-one-law-review.md, finding 8 and 'What must change before stage 2'. A probe only; nothing in the library changes.\n\nLane started 11:44 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8821 from batch 91; no builds.\n\nDone (ef8c1cf446), section 9 of docs/proposals/one-law-of-each-kind.md, in batch 92: yes for the laws about steps, for {Sql db, Fail, Throw r | e}, by one induction, with nothing new in the language; a worker with a log of its own is proved. Steps becomes a fold into a proposition; Beside stays in the laws' row; the wide run isn't helped. Stage 2 is built on it once D4255 is answered. Model result: Opus, worked, 46 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "ef8c1cf446"
+      ]
     },
     {
       "id": 8822,
@@ -92714,6 +92716,38 @@
       ],
       "epic": "microservice",
       "body": "The warehouse of trial 16 (keep-8802), its author's report not shown. Est. 60 min.\n\nStarted 12:26 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8826 from batch 92, compiler ver-batch91.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8827,
+      "title": "check on a loose file says 'checked' although a library file that it imports has errors: only check --std finds them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8821, 27 Dec, with --std-dir COPY: a file full of holes passed. Concerns those who work on the library.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8828,
+      "title": "An ability's operations can't be patterns in a match on an operation (| Sql.ask _ is E-PARSE); Steps.bind doesn't fit where the first operation is already known, and the error doesn't say so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8821, 27 Dec. The first is new syntax: Matt's.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
