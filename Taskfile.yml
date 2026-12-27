@@ -768,6 +768,21 @@ tasks:
     cmds:
       - python3 dev/with-postgres_test.py
 
+  test:dev-tools:
+    desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about 15 s, no build)
+    summary: |
+      Two slow ones have tasks of their own: dev/with-postgres_test.py (task
+      test:with-postgres) and dev/bundle-projects_test.py (task test:bundles).
+    cmds:
+      - |
+        failed=
+        for test in dev/*_test.py; do
+          case $test in dev/with-postgres_test.py | dev/bundle-projects_test.py) continue ;; esac
+          echo "== $test"
+          python3 -W ignore "$test" || failed="$failed $test"
+        done
+        [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
+
   test:bundles:
     desc: Check the playground project manifests (web/bundle-projects.sh; no WebAssembly build or browser)
     cmds:
