@@ -56,15 +56,33 @@ fn a_budget_error_exits_one_without_an_early_stop_line() {
     );
 }
 
-/// A resource limit (a value too large to write out) stopped the check, and
-/// the line says which declaration it was checking.
-const RESOURCE: &str = "import Std (Eq, Nat)\n\n\
-                        type Tree =\n  | Leaf (n: Nat)\n  | Node (left: Tree) (right: Tree)\n\n\
-                        def grow: Nat → Tree → Tree\n  | Zero, tree => tree\n  \
-                        | Succ n, tree => grow n (Node tree tree)\n\n\
-                        theorem big (x: Nat) (t: Tree) (same: t = grow 30 (Leaf x)) \
-                        (p: Tree → Prop) (h: p t): p (grow 30 (Leaf x)) :=\n\
-                        \x20 rewrite same then h\n";
+/// A value too large to write out in `big`, then a false theorem.
+const TOO_LARGE: &str = "import Std (Eq, Nat)\n\n\
+                         type Tree =\n  | Leaf (n: Nat)\n  | Node (left: Tree) (right: Tree)\n\n\
+                         def grow: Nat → Tree → Tree\n  | Zero, tree => tree\n  \
+                         | Succ n, tree => grow n (Node tree tree)\n\n\
+                         theorem big (x: Nat) (t: Tree) (same: t = grow 30 (Leaf x)) \
+                         (p: Tree → Prop) (h: p t): p (grow 30 (Leaf x)) :=\n\
+                         \x20 rewrite same then h\n\n\
+                         theorem wrong: 1 = 2 := byComputing\n";
+
+/// A value too large to write out uses no limit up: the rest of the file is
+/// checked, so the check finished (SW-8714).
+#[test]
+fn a_value_too_large_to_write_out_does_not_stop_the_check() {
+    let dir = project("too-large", &[("large.sw", TOO_LARGE)]);
+    let out = stitchwort(&dir, &["check", FRESH, "large.sw"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    for line in ["too large to write out", "2 errors: in `big` and `wrong`"] {
+        assert!(stderr.contains(line), "no `{line}` in:\n{stderr}");
+    }
+    assert!(!stderr.contains("check stopped early:"), "{stderr}");
+}
+
+/// A resource limit stopped the check, and the line says which declaration
+/// it was checking.
+const RESOURCE: &str = include_str!("../../../../examples/reject/resource-steps-unfolding.sw");
 
 #[test]
 fn a_check_stopped_by_a_resource_limit_says_where_and_exits_three() {
@@ -77,7 +95,7 @@ fn a_check_stopped_by_a_resource_limit_says_where_and_exits_three() {
         "no line saying it ran out:\n{stderr}"
     );
     assert!(
-        stderr.contains("while checking `big`"),
+        stderr.contains("while checking `"),
         "the declaration isn't named:\n{stderr}"
     );
 }

@@ -1,9 +1,8 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 700
 expression: output
 ---
-[E-DECREASING] Error: can't show that `(m + 1, j)` comes before `(m, Succ j)` here, which `decreasing (m, Succ j)` needs for this call
+[E-DECREASING] Error: can't show that `(m + 1, j)` comes before `(m, Succ j)` here, which `decreasing (m, n)` needs for this call
     ╭─[ reject/decreasing-lex-increase.sw:13:17 ]
     │
  13 │     | Succ j => grow (m + 1) j

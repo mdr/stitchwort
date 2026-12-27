@@ -9,5 +9,7 @@ expression: output
    │     ──┬──  
    │       ╰──── only the standard library can name this
    │ 
-   │ Note: effect rows are made by the compiler from `{e}` and `{A | e}` in types; a program can pass an effect-row parameter on, but not build or inspect one
+   │ Note 1: effect rows are made by the compiler from `{e}` and `{A | e}` in types; a program can pass an effect-row parameter on, but not build or inspect one
+   │ 
+   │ Note 2: if you meant `Std.Empty`, add `import Std (Empty)`, or write `Std.Empty`
 ───╯

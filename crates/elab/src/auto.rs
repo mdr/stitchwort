@@ -2027,7 +2027,7 @@ fn text_with_variable(cx: &Ctx, written: &Value) -> Option<String> {
 /// takes its step at once, so the goal can't be shown as written), a note
 /// saying what it is: a helper generated for nested type `Packet`
 /// (`derive_induct.rs`), which can't be written in source.
-fn hidden_name_note(shown: &str) -> Option<String> {
+pub(crate) fn hidden_name_note(shown: &str) -> Option<String> {
     let start = shown.find("(helper ")?;
     let inner = &shown[start + 1..start + shown[start..].find(')')?];
     let function = inner.split_once(" of ")?.1;
@@ -2253,12 +2253,38 @@ fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option
     if members.is_empty() {
         return Ok(None);
     }
-    // Within limits of its own, so that this try never makes a goal that
-    // isn't proved one that ran out of resources, which stops what asked.
+    if let Some(proof) = from_sizes(cx, goal, &members, false, cut_short)? {
+        return Ok(Some(proof));
+    }
+    from_sizes(cx, goal, &members, true, cut_short)
+}
+
+/// `goal` by `arithmetic` with the sizes of the lists' `members`, and with
+/// `apart` also those of the values the lists are read from by their fields
+/// (`node.kids`), which a pattern hasn't taken apart
+/// ([`crate::size_measure::taken_apart`]); `None` at once if there are none.
+///
+/// Within limits of its own, so that this try never makes a goal that
+/// isn't proved one that ran out of resources, which stops what asked.
+fn from_sizes(
+    cx: &mut Ctx,
+    goal: &Value,
+    members: &[(DataId, Term, Value)],
+    apart: bool,
+    cut_short: &mut bool,
+) -> Result<Option<Term>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let tried = crate::omega::within_try(cx, crate::omega::try_limits(SIZES_TRY), |cx| {
         let mut sizes = Vec::new();
-        for (t, proof, ty) in &members {
+        if apart {
+            for (t, _, ty) in members {
+                sizes.extend(crate::size_measure::taken_apart(cx, *t, ty)?);
+            }
+            if sizes.is_empty() {
+                return Ok(None);
+            }
+        }
+        for (t, proof, ty) in members {
             sizes.extend(crate::size_measure::facts(cx, *t, proof, ty)?);
         }
         if sizes.is_empty() {
@@ -2272,7 +2298,7 @@ fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option
     })
 }
 
-/// The steps that a goal's second try may take, with the sizes of the members
+/// The steps that each later try of a goal may take, with the sizes of the members
 /// of lists among the facts.
 const SIZES_TRY: u64 = 500_000;
 
@@ -3161,7 +3187,8 @@ fn premises_filled(
 /// T.size x`. The proof is `T.%C%i%sizeMem` (generated for each field `i` of
 /// `C` that's a `List T`), its arguments found by unification. Where a
 /// pattern has taken more of the measure apart, or the list is inside
-/// something else, the list's own lemma is a fact for `arithmetic` instead
+/// something else, or nothing has taken the value apart, the list's own
+/// lemma is a fact for `arithmetic` instead
 /// ([`crate::size_measure`]).
 fn size_from_member(
     cx: &mut Ctx,

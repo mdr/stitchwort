@@ -319,7 +319,7 @@ test "fields" := Json.total (Object [("a", Amount 1), ("b", Object [("c", Amount
 
 The same goes for a list in a type with a field of its own called `size`, as there is no other `size` then. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
 
-For a list, without the measure or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`. An `Array` field does as well, with `items.toList.attach`, and so does a list in an `Option`, once a `match` has named it.
+For a list, without the measure or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list may be one that a pattern names, as `items` is here, or, for a record, a field read with a dot, `node.kids.attach`. An `Array` field does as well, with `items.toList.attach`, and so does a list in an `Option`, once a `match` has named it.
 
 ## Asking for a loop: `@[tailrec]`
 

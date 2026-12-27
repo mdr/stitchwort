@@ -14,7 +14,9 @@ use stitchwort_cli::render::{ColorChoice, render};
 use stitchwort_cli::run::Main;
 use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
-use stitchwort_syntax::{Diagnostic, FileId, Severity, SourceMap, parse_namespace_line};
+use stitchwort_syntax::{
+    Diagnostic, FileId, Kind, Limit, Severity, SourceMap, parse_namespace_line,
+};
 
 /// Whether anything was printed to standard output, and the `error:` lines
 /// printed to standard error: what `json_contract` needs to give a failed
@@ -3116,13 +3118,14 @@ fn exit(ok: bool) -> ExitCode {
 const STOPPED_EARLY: u8 = 3;
 
 /// The first diagnostic saying a resource limit stopped the check before it
-/// finished: evaluation steps, time, depth, or size. Other errors, including
-/// an internal budget that gave up (`cases`, `rewrite repeatedly`, an
-/// instance search), are ordinary failures of a check that finished.
+/// finished: evaluation steps, time or depth. Other errors are ordinary
+/// failures of a check that finished: an internal budget that gave up
+/// (`cases`, `rewrite repeatedly`, an instance search), and a value too large
+/// to write out, which uses no limit up, so what comes after it is checked.
 fn stopped_early(diagnostics: &[Diagnostic]) -> Option<&Diagnostic> {
-    diagnostics
-        .iter()
-        .find(|d| d.severity == Severity::Error && d.is_resource())
+    diagnostics.iter().find(|d| {
+        d.severity == Severity::Error && d.is_resource() && d.kind != Kind::Resource(Limit::Size)
+    })
 }
 
 /// Says in one line that `check` stopped before finishing, and why; `at` is
@@ -3742,7 +3745,15 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
             "to use the project, build the namespace: `stitchwort build --js {}`",
             n.path.text
         ),
-        (None, _) => "to use the project, start the file with `namespace Name` and use the name, as in `stitchwort run Name.main`".to_string(),
+        (None, _) => {
+            // Not one the project has: the file would be a part of that.
+            let guess = own_namespace(path).filter(|name| !namespaces.contains(name));
+            let name = guess.as_deref().unwrap_or("Name");
+            format!(
+                "to use the project, start the file with `namespace {name}` and use the name, as \
+                 in `stitchwort run {name}.main`"
+            )
+        }
     };
     Some(FileModeContext {
         file: path.display().to_string(),
@@ -3753,6 +3764,11 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
             .collect(),
         note,
     })
+}
+
+/// The namespace to suggest for the file at `path`, which has none.
+fn own_namespace(path: &Path) -> Option<String> {
+    stitchwort_driver::project::namespace_for(path.file_name()?.to_str()?)
 }
 
 /// [`file_mode_context`] for a file in no project, or in one (`project`)
@@ -3805,7 +3821,8 @@ fn beside_context(
         "built" => "build --js",
         _ => "check",
     };
-    let name = own.as_deref().unwrap_or("Name");
+    let guess = own_namespace(path);
+    let name = own.as_deref().or(guess.as_deref()).unwrap_or("Name");
     let named = match verb {
         "run" => format!("{name}.main"),
         _ => name.to_string(),

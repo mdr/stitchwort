@@ -2,12 +2,16 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-DECREASING] Error: can't show `part.value.size < Succ (1 + (helper 2 of Node.size) kids✝)` here, which `decreasing Succ (1 + (helper 2 of Node.size) kids✝)` needs for this call
+[E-DECREASING] Error: can't show `part.value.size < node.size` here, which `decreasing node.size` needs for this call
     ╭─[ reject/recursion-under-computed-size.sw:13:58 ]
     │
  13 │     | { next = None, .. } => (others.attach.map (part => Node.others part.value others)).sum
     │                                                          ──────────────┬──────────────  
     │                                                                        ╰──────────────── this recursive call
     │ 
-    │ Note: give a proof with `[decreasing := …]`, or test it with `if part.value.size < Succ (1 + (helper 2 of Node.size) kids✝) then … else …`
+    │ Note 1: give a proof with `[decreasing := …]`, or test it with `if part.value.size < node.size then … else …`
+    │ 
+    │ Note 2: `node.size` has computed to `Succ (1 + (helper 2 of Node.size) kids✝)` here
+    │ 
+    │ Note 3: `(helper 2 of Node.size)` is a helper the compiler generates for `Node` (part of `Node.size`, `Node.induct` or their lemmas); it can't be written in source
 ────╯

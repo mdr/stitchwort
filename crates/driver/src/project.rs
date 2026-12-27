@@ -2015,21 +2015,7 @@ fn analyse_units(
 /// `E-NO-NAMESPACE`: a file in a project that doesn't start with a
 /// namespace line.
 fn no_namespace(project: &str, path: &str, display: &str) -> Diagnostic {
-    let stem = path
-        .rsplit('/')
-        .next()
-        .unwrap_or(path)
-        .trim_end_matches(".sw");
-    let word: String = stem
-        .chars()
-        .take_while(char::is_ascii_alphanumeric)
-        .collect();
-    let guess = match word.chars().next() {
-        Some(c) if c.is_ascii_alphabetic() => {
-            format!("{}{}", c.to_ascii_uppercase(), &word[1..])
-        }
-        _ => "Name".to_string(),
-    };
+    let guess = namespace_for(path).unwrap_or_else(|| "Name".to_string());
     Diagnostic::error(
         "E-NO-NAMESPACE",
         format!("`{display}` is in the project {project}/ but doesn't say its namespace"),
@@ -2037,6 +2023,17 @@ fn no_namespace(project: &str, path: &str, display: &str) -> Diagnostic {
     .with_note(format!(
         "start the file with `namespace Name`, such as `namespace {guess}`"
     ))
+}
+
+/// A namespace that the file at `path` could have by its name: `Day05` for
+/// `src/day05.sw`. `None` where the name doesn't start with a letter.
+pub fn namespace_for(path: &str) -> Option<String> {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    let word: String = (file.trim_end_matches(".sw").chars())
+        .take_while(char::is_ascii_alphanumeric)
+        .collect();
+    let first = word.chars().next().filter(char::is_ascii_alphabetic)?;
+    Some(format!("{}{}", first.to_ascii_uppercase(), &word[1..]))
 }
 
 /// `E-NAMESPACE-CLASH`: a declaration of namespace `P` that is, or is
