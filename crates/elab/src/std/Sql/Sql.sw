@@ -515,9 +515,13 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
 --| sides can agree on is not the dictionary's. It is asked for by name,
 --| at the call: [`Sql.ByCodePoint`].
 --|
---| An instance for a type of your own must give the order of the values as
---| they are written in the column ([`Sql.Stored`]'s `write`), and nothing
---| checks that it does. A `Severity` held as the texts `low`, `medium` and
+--| A type of your own that is held as another type is, such as a
+--| `type JobId = new Nat`, has that type's order: [`Sql.Ranked.through`]
+--| gives it, and is checked.
+--|
+--| Any other instance for a type of your own must give the order of the
+--| values as they are written in the column ([`Sql.Stored`]'s `write`), and
+--| nothing checks that it does. A `Severity` held as the texts `low`, `medium` and
 --| `high` can't be ranked from low to high: the database puts `high` first.
 --| Hold it as a number whose order is the one you mean. `stitchwort audit`
 --| names a program's own instances under the theorems that rest on them.
@@ -543,6 +547,36 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
     | Some x => ranked.rank x
     | None => (1, [])
 }
+
+--| The order of a type of your own that a column holds as it holds another
+--| type: that type's order. So a column of `RiderId`s can be sorted and compared
+--| as one of numbers is.
+--|
+--|   import Std (List, Nat, Sql, byComputing)
+--|
+--|   type RiderId = new Nat
+--|   instance RiderId.stored: Sql.Stored RiderId := Sql.Stored.through (.value) RiderId (id => byComputing)
+--|   instance RiderId.ranked: Sql.Ranked RiderId := Sql.Ranked.through (.value) (id => byComputing)
+--|
+--|   @[sql]
+--|   type Lap = { id: Nat, rider: RiderId }
+--|
+--|   type Race = { laps: List Lap }
+--|
+--|   def Laps.table: Sql.Table Race Lap := Sql.table .laps (key := .id)
+--|
+--|   def byRider: Sql.Ordered Race Lap Lap := Laps.table.all.orderBy .rider
+--|
+--| `same` says that a value `x` is written in its column just as `to x` is in
+--| a column of the other type, so the database puts the two in the same
+--| order. An instance made this way is no word of yours that `stitchwort
+--| audit` has to name. If the other type's order is such a word, it is named.
+--| Leave `ranked` to be found. [`Sql.Worded.ranked`] given by hand is not the
+--| order that the database sorts a text column in, and `audit` doesn't name it.
+def Sql.Ranked.through [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b] (to: a → b)
+    (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))):
+    Sql.Ranked a :=
+  { rank = ranked.rank ∘ to }
 
 --| A text's place in code point order: each character's number and one
 --| more, then 0. The 0 puts a text before every longer text that starts
