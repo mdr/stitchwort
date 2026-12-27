@@ -2427,6 +2427,7 @@ impl Elaborator {
         self.flush_navigation();
         self.flush_goals();
         self.drop_lint_map_elements();
+        self.drop_lint_moved_lambdas();
         self.attempt.reset();
     }
 
@@ -2447,6 +2448,7 @@ impl Elaborator {
             None => self.zonk(term, level)?,
         };
         self.settle_lint_map_elements();
+        self.settle_lint_moved_lambdas();
         // The zonk can solve an unknown with its fallback
         // (`zonk_reporting`), settling a motive the check above skipped.
         self.check_kept_motives()?;
