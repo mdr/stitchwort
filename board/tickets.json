@@ -92467,7 +92467,7 @@
     {
       "id": 8811,
       "title": "Sql.Closed.aroundIs runs out of budget (E-REWRITE-BUDGET) when the handler reads the clock itself and has a transaction of three helpers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92475,7 +92475,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.\n\nLane started 10:44 on 27 Dec with SW-8812, Opus, est. 70 min, stop at 105; lane/SW-8811 from batch 91.\n\nBuilt (7436418bca, lane/SW-8811), read by the orchestrator: the search that opens calls on the way to the transaction spent its 64 tries inside arguments; when it and the ordinary one have failed, calls are opened nearest first, on the same budget. The trial's handler rewrites in 4,875 steps. The example suite on 7cd3df66b5 is running. Model result: Opus, worked, 148 min with SW-8812 (est. 70, stop 105 passed without a report; 35 to 40 queueing).",
+      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.\n\nLane started 10:44 on 27 Dec with SW-8812, Opus, est. 70 min, stop at 105; lane/SW-8811 from batch 91.\n\nBuilt (7436418bca, lane/SW-8811), read by the orchestrator: the search that opens calls on the way to the transaction spent its 64 tries inside arguments; when it and the ordinary one have failed, calls are opened nearest first, on the same budget. The trial's handler rewrites in 4,875 steps. The example suite on 7cd3df66b5 is running. Model result: Opus, worked, 148 min with SW-8812 (est. 70, stop 105 passed without a report; 35 to 40 queueing).\n\nThe example suite passes on 7cd3df66b5 (13:19); in batch 92 (7ba1a72164).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92485,7 +92485,7 @@
     {
       "id": 8812,
       "title": "Small finds of trial 16: steps.keeps before can't work out the service (probes/keeps.sw); an imported function named ask is taken for an operation in a theorem; E-ABILITY for Clock in a theorem about Sql.outcome should name Sql.outcomeAt; import N (.., X) isn't read; a law that the number an add makes is new",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92493,7 +92493,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacles 6 and 7.\n\nBuilt (59b691807c, 71f3ebda4e, 160389830e, d827c4f0c1, 7cd3df66b5), read by the orchestrator: steps.keeps before finds its handler, tried only where an error was about to be reported and undone if it fails; ask says which import hides which; Sql.outcome on a handler with a clock names Sql.outcomeAt now; import N (.., Tables) says to write two lines; the law Sql.Table.addNewNumber (name provisional). hash --std: one line added, none moved.",
+      "body": "Trial 16 (SW-8802), obstacles 6 and 7.\n\nBuilt (59b691807c, 71f3ebda4e, 160389830e, d827c4f0c1, 7cd3df66b5), read by the orchestrator: steps.keeps before finds its handler, tried only where an error was about to be reported and undone if it fails; ask says which import hides which; Sql.outcome on a handler with a clock names Sql.outcomeAt now; import N (.., Tables) says to write two lines; the law Sql.Table.addNewNumber (name provisional). hash --std: one line added, none moved.\n\nThe example suite passes on 7cd3df66b5 (13:19); in batch 92 (7ba1a72164).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
