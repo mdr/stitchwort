@@ -92010,7 +92010,7 @@
     {
       "id": 8789,
       "title": "A right proof that runs 110 s with no verdict, and checks when its transaction's part is a theorem of its own; a third way (Sql.keepsWithCalls in a branch) ran past 170 s. When stopped, check shows an error of a way it was only trying",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92018,7 +92018,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.",
+      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
