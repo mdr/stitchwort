@@ -1,5 +1,5 @@
 {
-  "next": 8898,
+  "next": 8902,
   "tickets": [
     {
       "id": 47,
@@ -92637,7 +92637,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8807, 27 Dec: keep-8807/F.sw at a limit of 9,000,000. The note needs other words than SW-8807's. Also: with 3 wrong laws the first pass finds the mistake at the right line and lambdas_held replaces it with a worse error (see SW-8740).",
+      "body": "From SW-8807, 27 Dec: keep-8807/F.sw at a limit of 9,000,000. The note needs other words than SW-8807's. Also: with 3 wrong laws the first pass finds the mistake at the right line and lambdas_held replaces it with a worse error (see SW-8740).\n\nA wrong arm beside one that ran out is reported in place of E-RESOURCE, with a note that not everything has been checked. With SW-8823.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92704,7 +92704,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.",
+      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93998,6 +93998,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8869's lane, 27 Dec; the second is not tested.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8898,
+      "title": "Mark more kinds of arm error as unavoidable, with what each depends on: the 34 of 1,223 wrong arms still not told all stand beside a main error that no run can avoid",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8823, 27 Dec. Needs a design: running the code to find out would bring the exponential retries back (docs/proposals/error-retry-cost.md 23).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8899,
+      "title": "if c then wrong else wrong tells only the first branch's mistake",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8823's lane, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8900,
+      "title": "A pure definition can blame a right arm: the pure check's error is kept where a run would have mended that arm (probe onlyLast: line 11 blamed, only line 13 is wrong)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8823's lane, 27 Dec; old behaviour, 1 of 1,223 arms in the random test.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8901,
+      "title": "Small finds of SW-8823: arms after one that ran out are never checked (no steps are left); a first arm that is wrong can fix the type of a match with no expected type, so the right arms are blamed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8823's lane, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
