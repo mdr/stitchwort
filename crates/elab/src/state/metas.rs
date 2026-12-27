@@ -64,10 +64,11 @@ pub struct Meta {
     /// `meta_epoch` and the solution trail's length then
     /// (`unify::meta_mark`).
     pub mark: std::cell::Cell<Option<(u64, usize, stitchwort_core::ProofMark)>>,
-    /// A solution to take if nothing else solves it, rather than report it
-    /// unsolved: the argument of a call that its unfolding never read
-    /// (`unify::fill_arguments`). Mentions no metavariable.
-    pub fallback: Option<Fallback>,
+    /// Solutions to choose from if nothing else solves it, rather than
+    /// report it unsolved, oldest first: arguments of calls that their
+    /// unfoldings never read (`unify::fill_arguments`; `unify::fallback`
+    /// chooses).
+    pub fallbacks: Vec<Fallback>,
     /// The value this unknown is part of the type of, when one was checked
     /// against it: a note for `E-INSTANCE-UNKNOWN-TYPE` says to annotate
     /// that value (`(Set.empty: Set _)`).
@@ -102,7 +103,8 @@ pub struct MetaSubject {
 pub enum FieldUndo {
     Type(usize, usize, Option<(Value, usize)>),
     Instance(usize, usize, Option<InstanceType>),
-    Fallback(usize, usize, Option<Fallback>),
+    /// The value being how many [`Meta::fallbacks`] there were.
+    Fallback(usize, usize, usize),
 }
 
 impl FieldUndo {
@@ -140,7 +142,7 @@ pub struct MetaStore {
     /// The `meta_epoch` in which the last solution was made
     /// ([`MetaStore::epoch_adds_nothing`]).
     solved_in: Cell<u64>,
-    /// How many fallbacks have been given ([`MetaStore::set_meta_fallback`]):
+    /// How many fallbacks have been given ([`MetaStore::add_meta_fallback`]):
     /// they aren't on the trail.
     pub(crate) fallbacks_given: Cell<u64>,
     /// Metavariables standing for a lifted `match` whose helper isn't made
@@ -156,7 +158,7 @@ pub struct MetaStore {
     /// they may name a metavariable that no longer exists. Cleared with
     /// `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
-    /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallback`] held before a write to a
+    /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallbacks`] held before a write to a
     /// metavariable that wasn't the newest, with how many metavariables
     /// there were then: such a value can only mention those, so
     /// [`MetaStore::restore`] to fewer puts back what was there. (A write
@@ -241,15 +243,28 @@ impl stitchwort_core::Metas for MetaStore {
     }
 }
 
-/// A [`Meta::fallback`].
+/// One of [`Meta::fallbacks`].
 #[derive(Clone, Debug)]
 pub struct Fallback {
+    /// Mentions no metavariable.
     pub(crate) solution: Value,
-    /// Whether it was found while trying to unify two calls' arguments. The
-    /// try may fail after, and what it solved is taken back but not this
-    /// (SW-8755), so the unknown may have nothing to do with it: its value
-    /// may even be of another type.
-    pub(crate) in_a_try: bool,
+    /// Its type: [`Meta::ty`], in the same context, with the solutions there
+    /// were when it was found. They are taken back after, so the unknown may
+    /// turn out to be of another type. `None` if the type isn't recorded,
+    /// mentions a metavariable even then, or is too large to tell.
+    pub(crate) ty: Option<Value>,
+}
+
+impl Fallback {
+    fn same(&self, other: &Fallback) -> bool {
+        use stitchwort_core::value::same_value;
+        same_value(&self.solution, &other.solution)
+            && match (&self.ty, &other.ty) {
+                (Some(a), Some(b)) => same_value(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
 }
 
 /// How many metavariables there were and how long the trail was: where a
@@ -285,7 +300,7 @@ impl MetaStore {
             context: None,
             instance: None,
             mark: std::cell::Cell::new(None),
-            fallback: None,
+            fallbacks: Vec::new(),
             subject: None,
         });
         metas.len() - 1
@@ -316,16 +331,18 @@ impl MetaStore {
         }
     }
 
-    /// Records `fallback` as `m`'s [`Meta::fallback`], unless it was found in
-    /// a try and `m` has one that wasn't.
-    pub(crate) fn set_meta_fallback(&self, m: usize, fallback: Fallback) {
+    /// Adds `fallback` to `m`'s [`Meta::fallbacks`], unless it is the last of
+    /// them already.
+    pub(crate) fn add_meta_fallback(&self, m: usize, fallback: Fallback) {
         self.fallbacks_given.set(self.fallbacks_given.get() + 1);
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
-        if fallback.in_a_try && metas[m].fallback.as_ref().is_some_and(|f| !f.in_a_try) {
+        let fallbacks = &mut metas[m].fallbacks;
+        if fallbacks.last().is_some_and(|last| last.same(&fallback)) {
             return;
         }
-        let old = metas[m].fallback.replace(fallback);
+        let old = fallbacks.len();
+        fallbacks.push(fallback);
         if m + 1 < made {
             self.field_log
                 .borrow_mut()
@@ -662,7 +679,7 @@ impl MetaStore {
                 }
                 FieldUndo::Fallback(m, _, old) => {
                     if let Some(meta) = metas.get_mut(m) {
-                        meta.fallback = old;
+                        meta.fallbacks.truncate(old);
                     }
                 }
             }

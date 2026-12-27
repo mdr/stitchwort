@@ -2510,15 +2510,10 @@ impl Elaborator {
         // the call's unfolding never read it (`unify::fill_arguments`):
         // its fallback, rather than an error.
         while let Err(unify::ZonkError::Unsolved(m)) = &zonked {
-            let fallback = {
-                let metas = self.attempt.store.metas.borrow();
-                match &metas[*m] {
-                    meta if meta.solution.is_none() => meta.fallback.clone(),
-                    _ => None,
-                }
+            let Some(fallback) = unify::fallback(&self.unifier(), *m)? else {
+                break;
             };
-            let Some(fallback) = fallback else { break };
-            self.attempt.store.solve_meta(*m, fallback.solution);
+            self.attempt.store.solve_meta(*m, fallback);
             zonked = unify::zonk_in(&self.unifier(), level, term, keep, lets);
         }
         zonked.map_err(|e| match e {

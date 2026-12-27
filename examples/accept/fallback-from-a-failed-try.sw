@@ -1,9 +1,10 @@
--- A fallback found while two calls' arguments are tried never replaces one
--- found outside such a try, whose comparison held (SW-8755). In `use`, the
--- first equation gives `x` the fallback `True`, since `ignores a x 3` computes
--- to `True` whatever `x` is. The second tries `outer`'s arguments, and `wrap 3`
--- suggests `5` for `x` before `1` meets `2` and the try fails. The last
--- argument then says that `a` is `Bool`, and `5` was refused as not a `Bool`.
+-- An unknown that only calls ignoring it say anything of keeps every value they
+-- suggest, and takes the newest of the right type (SW-8755). In `use`, the
+-- first equation suggests `True` for `x`, since `ignores a x 3` computes to
+-- `True` whatever `x` is. The second tries `outer`'s arguments, and `wrap 3`
+-- suggests `5` before `1` meets `2` and the try fails. The last argument then
+-- says that `a` is `Bool`; only the newest was kept, and `5` was refused as not
+-- a `Bool`. `fallback-of-the-type-found-later.sw` is the same with a `Nat`.
 
 def ignores (a: Type) (x: a) (n: Nat): Bool := match n with
   | Zero => True
