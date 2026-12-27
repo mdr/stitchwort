@@ -12,7 +12,7 @@ instance Code.stored: Sql.Stored Code := {
   read = match
     | Some text => Ok (Code text)
     | None => Err Sql.Wrong.IsNull,
-  fits = _ => True,
+  unheld = _ => None,
   back = code => byComputing
 }
 

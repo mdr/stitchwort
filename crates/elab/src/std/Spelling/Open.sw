@@ -30,7 +30,7 @@
 --|
 --| - [`Spelling.Open.stored`] and [`Spelling.Open.plain`], a column of a
 --|   database: it is refused, as a number too large for the column is
---|   (`Sql.Clash.CantHold`), so what is stored is always read back.
+--|   (`Sql.Clash.CantHold`, which names the word), so what is stored is always read back.
 --| - [`Http.Hole.openSpelled`], a segment of an address or a query
 --|   parameter: it is written as its word.
 --| - `Json.Codec` and `Json.Key`, which `@[json]` gives: the same.

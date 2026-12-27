@@ -460,7 +460,9 @@ test "an answer that can't be saved is logged, and the next order still gets its
   let (bakery, lines) := Sql.onModel { orders = [order 1, order 2] } Kept (() =>
     Clock.fixed noon (() => Fail.toResult (() => Client.given answers (() => round api))))
   bakery.orders.map .standing == [Waiting, Paid]
-    ∧ lines == Ok ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\""]
+    ∧ lines
+      == Ok
+        ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\": a text with the character U+0000, which no database's text can hold"]
 
 test "402 is an answer: the card is declined" :=
   (after (Asking (_ _ => Ok (Response.empty (Status.of 402))))).orders.map .standing == [Declined]

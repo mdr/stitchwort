@@ -1,11 +1,12 @@
--- `fits` says that no column can hold a value which columns do hold. The
+-- `unheld` says that no column can hold a value which columns do hold. The
 -- library then sends a comparison that nothing passes.
 import Std (IO, List, Nat, Option, Sql)
 
 type Ticket = new Nat
 
-instance Ticket.stored: Sql.Stored Ticket :=
-  { Sql.Stored.through (.value) Ticket (ticket => byComputing) | fits = ticket => ticket.value < 1000 }
+instance Ticket.stored: Sql.Stored Ticket := { Sql.Stored.through (.value) Ticket (ticket => byComputing) |
+  unheld = ticket => if ticket.value < 1000 then None else Some Sql.Unheld.OutsideBigint
+}
 
 @[sql]
 type Seat = { id: Nat, ticket: Ticket }

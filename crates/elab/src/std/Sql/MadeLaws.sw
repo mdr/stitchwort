@@ -53,7 +53,7 @@ theorem Sql.Made.insertSaved ∀ (made: Sql.Made db row) (make: Nat → row) (st
     | True =>
       match ever: made.broken make with
         | None =>
-          match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+          match fit: made.table.unheld (made.row make key) with
             | None =>
               match kept: made.table.broken (made.row make key) with
                 | None =>

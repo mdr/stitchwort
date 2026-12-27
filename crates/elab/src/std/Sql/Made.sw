@@ -216,7 +216,7 @@ theorem Sql.Made.insertedIs ∀ (made: Sql.Made db row) (make: Nat → row) (key
     | True =>
       match ever: made.broken make with
         | None =>
-          match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+          match fit: made.table.unheld (made.row make key) with
             | None =>
               match kept: made.table.broken (made.row make key) with
                 | None => made.table.settleIs state after _ saved
@@ -385,16 +385,16 @@ test "Sql: a write then an add that is refused before sending: nothing is sent, 
   let both :=
     (Sql.Example.table.insert { a = 1, b = None }).thenAdd
       (Sql.Example.numbered.add (a => { a, b = Some 9223372036854775808 }))
-  both.refused == Some (Sql.Clash.CantHold "pairs" "b")
+  both.refused == Some (Sql.Clash.CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ both.before.isEmpty
-    ∧ both.run 0 [{ a = 1, b = None }] == Err (Sql.Clash.CantHold "pairs" "b")
+    ∧ both.run 0 [{ a = 1, b = None }] == Err (Sql.Clash.CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
 
 test "Sql: an add whose later write can't be held says so once the number is known" :=
   let add :=
     Sql.Example.numbered.add (a => { a, b = None })
       |> .then (a => Sql.Example.table.insert { a = a + 1, b = Some 9223372036854775808 })
   add.refused == None
-    ∧ add.unfit 2 == Some (Sql.Clash.CantHold "pairs" "b")
+    ∧ add.unfit 2 == Some (Sql.Clash.CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ (add.rest 2).isEmpty
-    ∧ add.run 0 [{ a = 1, b = None }] == Err (Sql.Clash.CantHold "pairs" "b")
+    ∧ add.run 0 [{ a = 1, b = None }] == Err (Sql.Clash.CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ (Sql.Example.numbered.add (a => { a, b = None })).unfit 2 == None

@@ -43,7 +43,7 @@ test "the statement sends the word, and never a value that would be read as anot
 
 test "a write of a known word held as another is refused, and nothing else is" :=
   [Pending, Other "lost", Other "", Other "pending"].map (status => (Refunds.table.insert (refund "d" status)).refused)
-    == [None, None, None, Some (Sql.Clash.CantHold "refunds" "status")]
+    == [None, None, None, Some (Sql.Clash.CantHold "refunds" "status" (Sql.Unheld.WordOfAnother "pending"))]
 
 --| What was read from a text that a database can hold is a value that a column can hold.
 theorem Status.storable ∀ (word: Text)
