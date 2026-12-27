@@ -92171,7 +92171,7 @@
     {
       "id": 8794,
       "title": "Findings of SW-8788: the note 'X is the law that fits here' appears only when an argument doesn't fit, not when the conclusion doesn't; jobs.forEach note could be elaborated in the program's own row, so that the loop laws fit; hiredAtKeeps (trial 15) takes 180 M steps for two tests around a transaction; no law carries a Sql.outcome proof into Sql.workerOutcome for a worker that calls nobody",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92179,7 +92179,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.\n\nBuilt (8c32b48a56, lane/SW-8814): a law whose arguments fit and whose conclusion is about another program names the law that fits (up to 8 tried, 3 M steps each, only after an error); five laws' docs begin with what they are for, and five searches that found little now find them (the docs were worded with those phrasings in view). Not built: jobs.forEach note, which would move the terms of such calls; .part of the one-law design covers it (D4255). Not done: hiredAtKeeps's 180 M steps; a law from Sql.outcome to Sql.workerOutcome.\n\nSuite on 8c32b48a56: one rejected example of all failed, piped-match-no-refine: the new note recommends Nat.zeroLe for a type that only another arm gave the match. Back with the lane at 12:57 on 27 Dec: no such note where the expected type was made up from another arm. SW-8814 waits with it.\n\nMended (d5d1364bdd): no law is named for a type that another branch made up; the match or if keeps that type on record while its arms are checked, and the types are compared. The older 'carries it over' had the same fault. The suite runs again. Model result for both: Opus, needed one fix, 84 min in all (est. 50).",
+      "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.\n\nBuilt (8c32b48a56, lane/SW-8814): a law whose arguments fit and whose conclusion is about another program names the law that fits (up to 8 tried, 3 M steps each, only after an error); five laws' docs begin with what they are for, and five searches that found little now find them (the docs were worded with those phrasings in view). Not built: jobs.forEach note, which would move the terms of such calls; .part of the one-law design covers it (D4255). Not done: hiredAtKeeps's 180 M steps; a law from Sql.outcome to Sql.workerOutcome.\n\nSuite on 8c32b48a56: one rejected example of all failed, piped-match-no-refine: the new note recommends Nat.zeroLe for a type that only another arm gave the match. Back with the lane at 12:57 on 27 Dec: no such note where the expected type was made up from another arm. SW-8814 waits with it.\n\nMended (d5d1364bdd): no law is named for a type that another branch made up; the match or if keeps that type on record while its arms are checked, and the types are compared. The older 'carries it over' had the same fault. The suite runs again. Model result for both: Opus, needed one fix, 84 min in all (est. 50).\n\nThe example suite passes on d5d1364bdd; in batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92524,7 +92524,7 @@
     {
       "id": 8814,
       "title": "L-SPLIT-TRANSACTION fires on a main that asks a question before it serves, which the guide now recommends: stay quiet when the read only decides whether to stop?",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92532,7 +92532,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.\n\nLane started 11:40 on 27 Dec with SW-8794, Opus, est. 50 min, stop at 75; lane/SW-8814 from batch 91.\n\nBuilt (231589eb3c, lane/SW-8814), read by the orchestrator: Http.serve and Http.serveWith carry @[shared.apart], a mark only the standard library may use (orchestrator's call, name provisional), so a check that only decides whether the server starts isn't a read that its handlers' writes rest on. A value read before and used in a handler, main's own writes, a handler's own read then write and an unmarked retry are still reported (lint-split-serves.sw). Not marked, though they run a handler alike: Http.serveNaming, Http.serveOver, Http.Test.serve. The example suite on 8c32b48a56 is to come. Model result: Opus, worked, 60 min with SW-8794 (est. 50; 15 queueing).",
+      "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.\n\nLane started 11:40 on 27 Dec with SW-8794, Opus, est. 50 min, stop at 75; lane/SW-8814 from batch 91.\n\nBuilt (231589eb3c, lane/SW-8814), read by the orchestrator: Http.serve and Http.serveWith carry @[shared.apart], a mark only the standard library may use (orchestrator's call, name provisional), so a check that only decides whether the server starts isn't a read that its handlers' writes rest on. A value read before and used in a handler, main's own writes, a handler's own read then write and an unmarked retry are still reported (lint-split-serves.sw). Not marked, though they run a handler alike: Http.serveNaming, Http.serveOver, Http.Test.serve. The example suite on 8c32b48a56 is to come. Model result: Opus, worked, 60 min with SW-8794 (est. 50; 15 queueing).\n\nThe example suite passes on d5d1364bdd; in batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92836,7 +92836,7 @@
     {
       "id": 8833,
       "title": "A new rule that rests on an old one: no law joins them, so 150 lines of the inherited proofs were changed to hand the old rule on",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92844,7 +92844,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.",
+      "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.\n\nStarted 13:26 on 27 Dec with SW-8838, Opus, est. 50 min, stop at 75; lane/SW-8833 from batch 92, library only.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92916,7 +92916,7 @@
     {
       "id": 8838,
       "title": "Columns with a new type: a general law for Sql.isHolds, and a checked Sql.Ranked.through as Sql.Stored has, so that audit needn't name the instance",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
