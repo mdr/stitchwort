@@ -1,5 +1,5 @@
 {
-  "next": 8883,
+  "next": 8886,
   "tickets": [
     {
       "id": 47,
@@ -93527,10 +93527,12 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.\n\nStarted 16:33 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8872 from batch 93.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.\n\nStarted 16:33 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8872 from batch 93.\n\nFinished (4f09f8debc), read by the orchestrator, no fault found; its example suite is queued. A failed match on what only a hypothesis has is looked at once more when the proof has failed for good, only as far as that match, and the error's label names what the goal asks there. Works for the four small programs (+2 to 4 % steps where the proof fails); trial 18's real one still gets no verdict in 600 s, so nobody sees the message there: filed apart. Model result: Opus, worked for the small cases, 42 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "4f09f8debc"
+      ]
     },
     {
       "id": 8873,
@@ -93690,6 +93692,54 @@
       ],
       "epic": "test-infra",
       "body": "",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8883,
+      "title": "Trial 18's C1: a proof on the wrong query goes on for over 600 s and 4,000 M steps after its first way of checking failed at the right place in 58 s: say which match is wrong at that moment, and end sooner",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8884,
+      "title": "W-MATCH-NOT-FOUND names a correct match that comes after the mistaken one (wrong-query-four.sw): leave it out where an outer match is marked as deciding nothing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8872, 27 Dec. Also without a label: an expression that no hypothesis has as written (under a ∀) where every arm uses the match's equation or variables.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8885,
+      "title": "example:run records and compares the still checking lines, which depend on time: drop them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8872, 27 Dec: UPDATE=1 wrote one into a new snapshot; handler-rule-false differs by one.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
