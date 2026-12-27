@@ -91587,7 +91587,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).\n\nFinal code b75b066998, probes 461d5202bc. Looks at a watched unknown are now noted outside comparisons too. Shadow run so far: tools/fmt and the roguelike never meet the skip; std, AoC, the examples and projects are running, and the examples, core and projects on b75b066998. Left: x => match x with ..., nested, still doubles (7 at 3 levels, 63 at 6); unit_parameter's exemption rests on an argument, not a test.\n\nIn batch 90 (3ec52ec441); read by the orchestrator. The second way is left out only where nothing the two ways differ in was looked at; the exempt looks (Ctx::form, unit_parameter) have their reasons in the code. The shadow run found no wrong skip, but no real program or example meets the skip or the second way, so the evidence is the argument, 708 made programs and 6,000 random definitions. Left: x => match x with ..., nested, still doubles. Model result: Opus (Overmind), worked.",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).\n\nFinal code b75b066998, probes 461d5202bc. Looks at a watched unknown are now noted outside comparisons too. Shadow run so far: tools/fmt and the roguelike never meet the skip; std, AoC, the examples and projects are running, and the examples, core and projects on b75b066998. Left: x => match x with ..., nested, still doubles (7 at 3 levels, 63 at 6); unit_parameter's exemption rests on an argument, not a test.\n\nIn batch 90 (3ec52ec441); read by the orchestrator. The second way is left out only where nothing the two ways differ in was looked at; the exempt looks (Ctx::form, unit_parameter) have their reasons in the code. The shadow run found no wrong skip, but no real program or example meets the skip or the second way, so the evidence is the argument, 708 made programs and 6,000 random definitions. Left: x => match x with ..., nested, still doubles. Model result: Opus (Overmind), worked.\n\nShadow run over the seven trial apps done: no wrong skip; the skip and the second way never came up.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92079,7 +92079,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.\n\nMended (f55d77812c what a stopped check says, 62effd0d1f the search), read by the orchestrator: the old compiler was on its way to refusing a right proof. After a date test the goal is computed out and keeps a field of a written-out record, { id = 1, starts, ends }.starts, which match's search didn't see as starts; now such fields are taken in both before it gives up. one-part: no verdict past 500 M steps, now accepted in 300 M (42 s); the small version (examples/accept/match-saved-add-after-date-test.sw) refused in 109 M, now accepted in 12.1 M (1 s). A stopped check now says 'one way of checking X failed' as a warning. Suite running on 62effd0d1f. The third way (Sql.keepsWithCalls in a branch, past 170 s) not tried again. Model result: Opus, worked, 63 min (est. 60).\n\nThe example suite passes on 62effd0d1f (09:08); in batch 90.",
+      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.\n\nMended (f55d77812c what a stopped check says, 62effd0d1f the search), read by the orchestrator: the old compiler was on its way to refusing a right proof. After a date test the goal is computed out and keeps a field of a written-out record, { id = 1, starts, ends }.starts, which match's search didn't see as starts; now such fields are taken in both before it gives up. one-part: no verdict past 500 M steps, now accepted in 300 M (42 s); the small version (examples/accept/match-saved-add-after-date-test.sw) refused in 109 M, now accepted in 12.1 M (1 s). A stopped check now says 'one way of checking X failed' as a warning. Suite running on 62effd0d1f. The third way (Sql.keepsWithCalls in a branch, past 170 s) not tried again. Model result: Opus, worked, 63 min (est. 60).\n\nThe example suite passes on 62effd0d1f (09:08); in batch 90.\n\nOvermind on batch 90: Std.Parse.readsLineEnd 347 to 586 thousand steps and readsFinalLineBreaks 757 to 1,019 thousand; not from SW-8762 or SW-8761; probably this ticket's saved adds in goals with a written-out record's field (not tested). 0.55 M steps in all: left.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92395,7 +92395,7 @@
     {
       "id": 8808,
       "title": "No accepted example needs match_apart's second way: add three or four of the 72 right programs that Overmind's lane made for SW-8761",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92403,10 +92403,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8761, 27 Dec: without them a wrong skip would pass every suite we have.",
+      "body": "From SW-8761, 27 Dec: without them a wrong skip would pass every suite we have.\n\nBuilt by Overmind's lane (6052678bc9), four examples, accepted by batch 90's compiler, in batch 91. That each is refused with the second way off comes with the lane's report on SW-8796.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "6052678bc9"
+      ]
     },
     {
       "id": 8809,
