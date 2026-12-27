@@ -139,7 +139,6 @@ pub(crate) struct Noted {
     tries: Vec<Span>,
     ran_out: u64,
     unjudged: bool,
-    another_type: Option<Span>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
@@ -198,7 +197,6 @@ impl Checks {
             tries: self.tries.borrow().clone(),
             ran_out: self.ran_out.get(),
             unjudged: self.unjudged.get(),
-            another_type: self.another_type.get(),
         }
     }
 
@@ -210,7 +208,6 @@ impl Checks {
         self.tries.replace(before.tries);
         self.ran_out.set(before.ran_out);
         self.unjudged.set(before.unjudged);
-        self.another_type.set(before.another_type);
     }
 
     /// Whether this check, the first or the second, has met one.
