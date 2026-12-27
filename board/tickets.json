@@ -93707,7 +93707,7 @@
     {
       "id": 8882,
       "title": "dot_prefix::dot_calls_have_the_hash_of_their_prefix_forms takes 194 s here and over nine minutes on Overmind; examples that use Sql take minutes each in the reject test, as the library is checked afresh",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93715,7 +93715,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 17:27 on 27 Dec, one Opus lane for both, est. 60 min, stop at 90; lane/SW-8882 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93755,7 +93755,7 @@
     {
       "id": 8885,
       "title": "example:run records and compares the still checking lines, which depend on time: drop them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93763,7 +93763,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8872, 27 Dec: UPDATE=1 wrote one into a new snapshot; handler-rule-false differs by one.",
+      "body": "From SW-8872, 27 Dec: UPDATE=1 wrote one into a new snapshot; handler-rule-false differs by one.\n\nStarted 17:27 on 27 Dec, one Opus lane for both, est. 60 min, stop at 90; lane/SW-8882 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
