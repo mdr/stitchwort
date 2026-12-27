@@ -1,5 +1,5 @@
 {
-  "next": 8754,
+  "next": 8755,
   "tickets": [
     {
       "id": 47,
@@ -91136,7 +91136,7 @@
     {
       "id": 8744,
       "title": "examples/accept/sql-keeps-list.sw is refused since SW-8731: linesKeep doesn't fit Sql.Table.Keeps.addEach, after 500 M steps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91144,7 +91144,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by batch 84's check. The compiler isn't the cause: the one of 9c359c090e accepts it with the library of 9f02cf41a7, and refuses it with later libraries; batch 83's compiler refuses it too with batch 84's library. Holds batch 84 back.",
+      "body": "Found by batch 84's check. The compiler isn't the cause: the one of 9c359c090e accepts it with the library of 9f02cf41a7, and refuses it with later libraries; batch 83's compiler refuses it too with batch 84's library. Holds batch 84 back.\n\nMended in the elaborator (84e4ff212b), read by the orchestrator, in batches 84 and 85: the look for an unknown that a call waits for stopped three calls down; now the argument each call's own match is stuck on is followed, 16 calls down. It can only delay an answer 'different'. placedKeeps 17.8 M steps (17.9 M before SW-8731); 1,480 declarations in 55 files with proofs about tables: +0.8 % in all. Hashes of all std the same. Model result: Opus, worked, 42 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91289,6 +91289,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8408's lane, 27 Dec. task example:run (dev/example-run) follows the same rule.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8754,
+      "title": "When a call's argument doesn't fit after a retry, the message can name another argument that does fit (linesKeep, for allowed); and the unifier drops a solution found from the arguments when the unfoldings fail, unless the unknown is a whole argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8744, 27 Dec. Small program: examples/accept/unknown-waited-for-several-calls-down.sw with batch 84's first compiler (ver-batch84). The second would cover chains deeper than 16 calls; a wider change.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
