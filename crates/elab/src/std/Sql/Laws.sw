@@ -50,9 +50,22 @@ theorem Sql.isNullFinds ∀ (of: FieldOf row (Option a)) (r: row)
 theorem Sql.notNullHolds ∀ (of: FieldOf row (Option a)) (r: row): (Sql.notNull.on of).holds r = (of.get r).isSome :=
   match value: of.get r with | None | Some _ => byComputing
 
+--| A row passes `(Sql.is x).on field` exactly when the column is `x` there, for
+--| a column of any type that is never written as null. For a type of your own,
+--| such as a `type JobId = new Nat`, `never` is `_ => byComputing`:
+--|
+--|     rewrite Sql.isHolds .job job task (_ => byComputing) then …
+--|
+--| For the library's types there are laws that don't ask, such as
+--| [`Sql.isHoldsNat`]. Where a value may be null only one half is true,
+--| [`Sql.isSound`]: a null isn't equal to itself.
+theorem Sql.isHolds ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf row a) (x: a) (r: row)
+    (never: ∀ (y: a) => (stored.write y).isNull = False):
+    ((Sql.is x).on of).holds r = (of.get r == x) :=
+  match same: of.get r == x with | True | False => rewrite never x, never (of.get r)
+
 --| A row passes `(Sql.is x).on field`, for a column of numbers, exactly when the
---| column is `x` there. ([`Sql.isSound`] is one half of this for
---| every type; the other half fails where a value may be null.)
+--| column is `x` there. For a column of another type, [`Sql.isHolds`].
 theorem Sql.isHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.is x).on of).holds r = (of.get r == x) := cases
 
 --| A row passes `(Sql.atLeast x).on field`, for a column of numbers, exactly

@@ -935,7 +935,9 @@ The wrong order is now an error where it is written, in a route or in a proof:
 Do this from the start if your handlers take numbers of two things or more: later it means changing nearly every signature that has one. In a service with one kind of number there is nothing to exchange, and a `Nat` is simpler. (The workshop's other programs keep to `Nat`, to stay short.) Some things to know:
 
 - **A key that the database numbers stays a `Nat`**, because `.withMade` takes no other column. A link from a `JobId` to it is allowed. Where the program goes from one to the other you say so: `JobId job.id` for a job you have read, and `.whereIs .id task.job.value` to find a task's job.
-- **To sort by such a column** takes one more line, `instance JobId.ranked: Sql.Ranked JobId := { rank = id => Sql.Ranked.nat.rank id.value }`. Nothing checks that this is the database's order, so `stitchwort audit` names it under the theorems that rest on it. A column that may be null takes [an instance of `Sql.Plain`](../../examples/accept/sql-own-types.sw).
+- **To sort by such a column, or compare it with `Sql.atLeast` and its like,** takes one more line, `instance JobId.ranked: Sql.Ranked JobId := Sql.Ranked.through .value (id => byComputing)`. The proof in it says that a `JobId` is written in its column as its number is, so the database sorts the two alike.
+- **In a proof**, `Sql.isHolds .job job task (_ => byComputing)` says that a query for one job finds a task just when `task.job == job`, as `Sql.isHoldsNat` says it of a plain number.
+- **A column that may be null** takes [an instance of `Sql.Plain`](../../examples/accept/sql-own-types.sw).
 - **Two numbers of one kind can still change places**, such as the two shelves of a move. For those there is only a test, with [numbers that differ](15-a-rule-about-every-request.md#a-service-that-somebody-else-proved).
 
 ### A rule about one row

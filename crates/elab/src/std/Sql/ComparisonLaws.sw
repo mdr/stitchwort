@@ -87,6 +87,14 @@ theorem Sql.notMoreThanHoldsInt ∀ (of: FieldOf row Int) (x: Int) (r: row):
     ((Sql.moreThan x).on of).not.holds r = (of.get r ≤ x) :=
   cases
 
+--| A row passes the opposite of `(Sql.is x).on field` exactly when the column
+--| isn't `x`, for a column of any type that is never written as null, as
+--| [`Sql.isHolds`] has it.
+theorem Sql.notIsHolds ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf row a) (x: a) (r: row)
+    (never: ∀ (y: a) => (stored.write y).isNull = False):
+    ((Sql.is x).on of).not.holds r = !(of.get r == x) :=
+  match same: of.get r == x with | True | False => rewrite never x, never (of.get r)
+
 --| A row passes `(Sql.is moment).on field` exactly when the column is that
 --| moment.
 theorem Sql.isHoldsInstant ∀ (of: FieldOf row Instant) (moment: Instant) (r: row):
