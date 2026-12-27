@@ -845,9 +845,10 @@ pub(crate) fn effectful_equation_note(
         )
     };
     error.labels.clear();
-    Ok(error
+    let error = error
         .with_label(*at, format!("this `{op}` compares values"))
-        .with_note(note))
+        .with_note(note);
+    Ok(effects::marked_unrun(cx, &ty, error))
 }
 
 /// Where [`decision_blocker`] looks for a placeholder.

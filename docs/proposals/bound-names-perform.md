@@ -402,9 +402,10 @@ that it met one, and a *maybe* in the second, which is made only if the first
 fails (`further.rs`, SW-8340). So a program the first check accepts was
 checked as plain code throughout, whichever place asked. If both checks fail,
 the first's errors are shown, which are those of the same program under a
-fresh name; but if one says that a computation has no such field, as the call
-was taken to perform nothing, and the second check ran the call, the second's
-are (SW-8734). In the second check plain code is still tried first for a maybe,
+fresh name; but if one says that a computation has no such field, can't be
+compared or isn't what the patterns match, as the call was taken to perform
+nothing, and the second check ran the call, the second's are (SW-8734,
+SW-8762). In the second check plain code is still tried first for a maybe,
 at every place that would run it.
 
 **The place decides whether it runs.** Plain code can be *accepted* and mean

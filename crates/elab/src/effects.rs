@@ -3614,6 +3614,19 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
     })
 }
 
+/// `e`, the error that something of type `ty` isn't what its place needs,
+/// marked if that is a computation left as written
+/// ([`Diagnostic::with_unrun`]). Only where the declaration has a call that
+/// can't be judged before it is elaborated: every other computation is run
+/// where its result is wanted.
+pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
+    if cx.e.decl.further.met_unjudged() && is_comp_type(cx, ty).unwrap_or(false) {
+        e.with_unrun()
+    } else {
+        e
+    }
+}
+
 /// A parameter of a call's head, for [`param_types`].
 pub(crate) struct ParamSlot {
     pub(crate) name: Name,

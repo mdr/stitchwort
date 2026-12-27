@@ -10537,7 +10537,8 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
                     )? {
                         return Ok(CaseStart::Done(term));
                     }
-                    return Err(case_mismatch(cx, *d, *span, *tuple, &other));
+                    let e = case_mismatch(cx, *d, *span, *tuple, &other);
+                    return Err(effects::marked_unrun(cx, &other, e));
                 }
             };
             effects::unpin_goal(cx, goal, *x)?;
@@ -10755,7 +10756,10 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             let nat = g.env.builtins().nat;
             match force(&g, cx.types[*x].clone())? {
                 Value::Data(d, params) if Some(d) == nat && params.is_empty() => {}
-                other => return Err(num_case_mismatch(cx, *span, &other)),
+                other => {
+                    let e = num_case_mismatch(cx, *span, &other);
+                    return Err(effects::marked_unrun(cx, &other, e));
+                }
             }
             effects::unpin_goal(cx, goal, *x)?;
             check::unpin_parameter_types(cx, *x)?;

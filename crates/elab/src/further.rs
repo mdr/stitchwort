@@ -316,10 +316,10 @@ impl Elaborator {
     /// a further try succeeded and each tactic they are at has its proof now:
     /// then what is wrong is elsewhere, be it that the steps ran out, and the
     /// second check found it. Or unless the second says the same better
-    /// ([`Checks::says_more`]). Or unless the first is that a computation has
-    /// no such field, because a call that can't be judged was taken to perform
-    /// nothing, and the second ran it
-    /// ([`stitchwort_syntax::Detail::unrun_receiver`]).
+    /// ([`Checks::says_more`]). Or unless the first is that a computation
+    /// isn't what its place needs, because a call that can't be judged was
+    /// taken to perform nothing, and the second ran it
+    /// ([`stitchwort_syntax::Detail::unrun`]).
     ///
     /// The second check has the steps that were left at the start of the
     /// first, so what checks in one checks in two. It leaves no part of a
@@ -401,10 +401,10 @@ impl Elaborator {
             let others = others.get(before.branch_errors..).unwrap_or_default();
             let unrun = |first, others: &[Diagnostic]| {
                 (std::iter::once(first).chain(others))
-                    .filter(|e| e.has_unrun_receiver())
+                    .filter(|e| e.is_unrun())
                     .count()
             };
-            !undo::fatal(again) && unrun(again, others) < unrun(&e, &first_branches)
+            !undo::stops_arms(again) && unrun(again, others) < unrun(&e, &first_branches)
         });
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {

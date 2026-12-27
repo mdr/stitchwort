@@ -2312,6 +2312,7 @@ impl crate::queue::Check for NumberGroup {
                 title,
                 format!("but this is on `{}`", cx.show(&t)),
             );
+            let error = crate::effects::marked_unrun(cx, &t, error);
             return Err(notes.into_iter().fold(error, Diagnostic::with_note));
         }
         let (term, _) = finish(
@@ -2516,6 +2517,7 @@ fn unsupported_leaf(cx: &Ctx, g: &Group, i: usize, ty: &Value, why: Unsupported)
     let error = Diagnostic::error("E-TYPE-MISMATCH", title)
         .with_label(span, format!("this is `{}`", cx.show(ty)));
     let error = cx.with_text_fixed_use_label(error, span);
+    let error = crate::effects::marked_unrun(cx, ty, error);
     notes.into_iter().fold(error, Diagnostic::with_note)
 }
 
