@@ -1924,9 +1924,9 @@ fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
     };
     format!(
         "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
-         isn't printed; the {other} type is about a program that isn't moved. A law like that \
-         fits this program at `{from}`, its own abilities: prove the fact there, then carry it \
-         over to `{to}`"
+         isn't printed; the {other} type is about a program that isn't moved. Name `{to}` in the \
+         program's own type and nothing is moved, or prove the fact at `{from}`, where such a \
+         law fits it, and carry it over to `{to}`"
     )
 }
 

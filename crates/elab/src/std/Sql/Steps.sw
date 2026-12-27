@@ -109,6 +109,10 @@ def Sql.Stepping.StepsWithClock [e: Effects] (failing: Bool)
 --| proved this way, though it may keep it; nor is one that breaks the rule
 --| inside a transaction and mends it before the end. `e` is nothing: it lets
 --| the program's abilities be named here.
+--|
+--| A program whose type has no `Throw` is moved to a type that has one, and
+--| the laws about loops fit no program that was moved. Give its type a `Throw r`,
+--| or write it as `Throw.never (() => …)` and prove it with [`Sql.Steps.never`].
 def Sql.Steps [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r | e} a): Prop :=
   Sql.Stepping.Steps [e := e] False rule prog
 
