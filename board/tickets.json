@@ -1,5 +1,5 @@
 {
-  "next": 8819,
+  "next": 8821,
   "tickets": [
     {
       "id": 47,
@@ -92365,7 +92365,7 @@
     {
       "id": 8806,
       "title": "A declaration that runs out of steps in a worker is checked again in full by the main thread, so the wait doubles (87 s, then 82 s)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -92373,7 +92373,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8800, 27 Dec: SW-8789's onePart on batch 88's compiler.",
+      "body": "From SW-8800, 27 Dec: SW-8789's onePart on batch 88's compiler.\n\nBy design: workers hand over cache entries only, a failed namespace has none, and step counts depend on what a session replayed (parallel-checking.md 9.4), so handing over the failure could change the messages. Design (SW-8807's lane): a worker drops a namespace once a declaration has a program error and has spent a set number of steps more on other ways (say 1,000 M). Saving not measured. The orchestrator's call: waits; SW-8809 may make it needless.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92389,10 +92389,14 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.",
+      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.\n\nDone (24e9b0683a, 41029d99dd, 19e5e90f4c), read by the orchestrator: a resource error of a later way still stops the elaborator, but carries the first way's error, which is reported with a note that the check isn't finished. Seven retries whose first way fails for right programs too keep E-RESOURCE. The suite is running. Model result: Opus, worked, 83 min (est. 50; 25 of them queueing).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "24e9b0683a",
+        "41029d99dd",
+        "19e5e90f4c"
+      ]
     },
     {
       "id": 8808,
@@ -92571,6 +92575,38 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8783, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8819,
+      "title": "One arm of a match has failed for good and another runs out of steps: the user sees only E-RESOURCE (stops_arms in matching.rs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8807, 27 Dec: keep-8807/F.sw at a limit of 9,000,000. The note needs other words than SW-8807's. Also: with 3 wrong laws the first pass finds the mistake at the right line and lambdas_held replaces it with a worse error (see SW-8740).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8820,
+      "title": "Build queue: cargo nextest run waits for a build slot even when everything is built (14 min once): let tests that are built skip it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8807's lane, 27 Dec: 25 min of its 83 were queueing. S/shim/cargo is the orchestrator's script.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
