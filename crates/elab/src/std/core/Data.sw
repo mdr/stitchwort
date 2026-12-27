@@ -6,6 +6,7 @@
 
 -- Numbers
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A natural number: 0, 1, 2 and so on, as `Zero` and `Succ` of the number
 --| before. Numbers are stored compactly, but mean exactly this. [`Nat.add`], [`Nat.sub`],
 --| [`Nat.mul`], [`Nat.leq`], [`Nat.equal`] and [`Nat.divFuel`] also have native
@@ -14,6 +15,7 @@
 --| definitions.
 type Nat: Type = | Zero | Succ (n: Nat)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 -- The kernel also computes `Nat.add` on its second argument (rules R1-R3,
 -- `m + 0 → m` among them): see crates/core/src/nat_add.rs.
 --| `a + b` means `Nat.add a b`. It recurses on its first argument, so
@@ -24,6 +26,7 @@ def Nat.add: (m: Nat) → (n: Nat) → Nat
   | Zero, n => n
   | Succ m, n => Succ (Nat.add m n)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `a - b`, stopping at zero: `3 - 5 = 0`.
 @[tailrec]
 def Nat.sub: (m: Nat) → (n: Nat) → Nat
@@ -31,6 +34,7 @@ def Nat.sub: (m: Nat) → (n: Nat) → Nat
   | Zero, Succ _ => Zero
   | Succ m, Succ n => Nat.sub m n
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `a * b`: multiplication of numbers.
 def Nat.mul: (m: Nat) → (n: Nat) → Nat
   | Zero, _ => 0
@@ -57,6 +61,7 @@ def Bool.ifThenElse: [a: Type] → (cond: Bool) → (ifTrue: Unit → a) → (if
   | True, thenBranch, _ => thenBranch Trivial
   | False, _, elseBranch => elseBranch Trivial
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `m <= n`, as a `Bool`.
 @[tailrec]
 def Nat.leq: (m: Nat) → (n: Nat) → Bool
@@ -72,6 +77,7 @@ def Nat.LessThan (m n: Nat): Prop := Nat.leq (Succ m) n = True
 
 -- Lists
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A sequence of values of one type: `[1, 2, 3]` is `Cons 1 (Cons 2 (Cons 3 Nil))`.
 type List (a: Type): Type = | Nil | Cons (head: a) (tail: List a)
 

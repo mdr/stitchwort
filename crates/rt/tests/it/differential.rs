@@ -47,7 +47,19 @@ pub fn on_backend(program: &Program, limits: Limits, input: &[u8]) -> Run {
     crate::backend::run(program, limits, input)
 }
 
+/// Fails if a library definition loaded here has lost its native: comparing
+/// the runtime with the reference evaluator would then compare that
+/// definition with itself.
+pub fn assert_natives_on(session: &Session) {
+    let off = stitchwort_rt::natives::unbound(&session.elab.ev()).expect("hashes");
+    assert!(
+        off.is_empty(),
+        "nothing to compare, natives are off: {off:?}"
+    );
+}
+
 pub fn lowered(session: &Session, main: &Main, what: &str) -> Program {
+    assert_natives_on(session);
     let g = &session.elab.ev();
     // The functions nothing reaches stay, for the tests that look up the
     // optimiser's copies by name.

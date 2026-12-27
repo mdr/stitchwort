@@ -11,6 +11,7 @@
 def Char.isScalar (n: Nat): Bool :=
   if Nat.leq 55296 n then (if Nat.leq n 57343 then False else Nat.leq n 1114111) else True
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A Unicode scalar value. `'a'` is a `Char`; the compiler proves `valid` for
 --| a literal by computation, and the kernel checks it.
 type Char: Type = | MkChar (code: Nat) (valid: Char.isScalar code = True)

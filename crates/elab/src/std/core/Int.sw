@@ -6,11 +6,13 @@
 
 -- Integers (docs/proposals/integers.md)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| An integer: `OfNat n` is `n`, and `NegSucc n` is `-(n + 1)`, so each
 --| integer has exactly one form. The definitions compute through `Nat`'s, so
 --| they're as compact as `Nat` is, and the kernel needs nothing new.
 type Int: Type = | OfNat (n: Nat) | NegSucc (n: Nat)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `-x`: the integer with the other sign.
 def Int.neg: (x: Int) → Int
   | OfNat Zero => OfNat Zero
@@ -27,6 +29,7 @@ def Int.subNatNatFrom (m n: Nat): (diff: Nat) → Int
 --| `m - n` for naturals, as an integer: negative when `n` is bigger.
 def Int.subNatNat (m n: Nat): Int := Int.subNatNatFrom m n (n - m)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `a + b`: addition of integers.
 def Int.add: (x: Int) → (y: Int) → Int
   | OfNat m, OfNat n => OfNat (m + n)
@@ -34,9 +37,11 @@ def Int.add: (x: Int) → (y: Int) → Int
   | NegSucc m, OfNat n => Int.subNatNat n (Succ m)
   | NegSucc m, NegSucc n => NegSucc (Succ (m + n))
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `a - b`: subtraction of integers, which can go below zero.
 def Int.sub (a b: Int): Int := Int.add a (Int.neg b)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `a * b`: multiplication of integers. By constructors first, so `OfNat m * OfNat n` is `OfNat (m * n)`.
 def Int.mul: (x: Int) → (y: Int) → Int
   | OfNat m, OfNat n => OfNat (m * n)
@@ -44,11 +49,13 @@ def Int.mul: (x: Int) → (y: Int) → Int
   | NegSucc m, OfNat n => Int.neg (OfNat (Succ m * n))
   | NegSucc m, NegSucc n => OfNat (Succ m * Succ n)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `|x|`, as a `Nat`.
 def Int.natAbs: (x: Int) → Nat
   | OfNat n => n
   | NegSucc n => Succ n
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x` if it isn't negative, otherwise `0`.
 def Int.toNat: (x: Int) → Nat
   | OfNat n => n
@@ -79,6 +86,7 @@ def Int.decOfNat (m n: Nat) (dec: Decidable (m = n)): Decidable (OfNat m = OfNat
 def Int.decNegSucc (m n: Nat) (dec: Decidable (m = n)): Decidable (NegSucc m = NegSucc n) :=
   Decidable.map dec (Eq.cong NegSucc) (p => Int.negSuccInjective p)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Its test is [`Nat.equal`] on the numbers, for two of the same sign, so it
 --| runs natively however big they are.
 def Int.decEq: (a: Int) → (b: Int) → Decidable (a = b)
@@ -87,6 +95,7 @@ def Int.decEq: (a: Int) → (b: Int) → Decidable (a = b)
   | NegSucc m, OfNat n => Decidable.no (Int.negSuccNotOfNat m n)
   | NegSucc m, NegSucc n => Int.decNegSucc m n (Nat.decEq m n)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `a <= b`, as a `Bool`. Every negative is below every non-negative; among negatives the
 --| order flips, since `NegSucc n` is `-(n+1)`.
 def Int.leq: (x: Int) → (y: Int) → Bool
@@ -95,6 +104,7 @@ def Int.leq: (x: Int) → (y: Int) → Bool
   | NegSucc _, OfNat _ => True
   | NegSucc m, NegSucc n => Nat.leq n m
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `a < b`, as a `Bool`.
 def Int.less: (x: Int) → (y: Int) → Bool
   | OfNat m, OfNat n => Nat.leq (Succ m) n
@@ -138,6 +148,7 @@ instance Int.decLessEq (a: Int) (b: Int): Decidable (Int.LessEq a b) := Bool.dec
 
 instance Int.decLessThan (a: Int) (b: Int): Decidable (Int.LessThan a b) := Bool.decTrue (Int.less a b)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| How `x` compares with `y`: `Int.compare (-3) 2` is `Less`.
 def Int.compare: (x: Int) → (y: Int) → Ordering
   | OfNat m, OfNat n => Nat.compare m n
@@ -145,11 +156,13 @@ def Int.compare: (x: Int) → (y: Int) → Ordering
   | NegSucc _, OfNat _ => Less
   | NegSucc m, NegSucc n => Nat.compare n m
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Decimal, with a `-` in front of a negative: `"-42"`. Never `"-0"`.
 def Int.toText: (x: Int) → Text
   | OfNat n => Nat.toText n
   | NegSucc n => MkText ['-', ..Text.toList (Nat.toText (Succ n))]
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `dividend / divisor`, Euclidean: the remainder it leaves is at least 0 and below `|divisor|`, so `-18 / 100` is `-1`.
 --| (`Int.divAddMod`, `Int.modNonneg`, `Int.modLtAbs`.)
 --| With [`Int.mod`], `dividend = divisor * (dividend / divisor) + dividend % divisor`
@@ -162,6 +175,7 @@ def Int.div: (dividend: Int) → (divisor: Int) → Int
   | OfNat m, NegSucc n => Int.neg (OfNat (m / Succ n))
   | NegSucc m, NegSucc n => OfNat (Succ (m / Succ n))
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `dividend % divisor`, Euclidean: never negative, and below `|divisor|`, so `-18 % 100` is `82`.
 --| The remainder of dividing by 0 is the dividend: `x % 0 = x`, negative or not.
 -- For `NegSucc m`, `m % Succ n <= n`, so the subtraction doesn't stop at

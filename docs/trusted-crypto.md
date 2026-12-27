@@ -12,7 +12,7 @@ program's own list is in `stitchwort audit --trust`, under "cryptography".
 | Where | What it is | Why it is trusted |
 |---|---|---|
 | `crates/rt/src/crypto.rs` | Five functions of our own, about 40 lines: they pass bytes to the crates below, and loop (PBKDF2's rounds) and exclusive-or. No `unsafe`. | It is the code that answers in place of the definitions. Tested against them; not proved. |
-| `crates/rt/src/natives.rs` (`BYTES_NATIVES`, the five `Crypto` rows) | Which definition each native replaces, by the definition's content hash. | A wrong row would run the wrong function. A row whose hash no longer matches switches the native off (the definition runs as written), and `pinned_hashes` fails until somebody has looked. |
+| `crates/rt/src/natives.rs` (`BYTES_NATIVES`, the five `Crypto` rows) | Which definition each native replaces, by the definition's content hash. | A wrong row would run the wrong function. A row whose hash no longer matches switches the native off (the definition runs as written): `stitchwort` warns whoever edited the library, and `pinned_hashes` and the comparisons below fail until somebody has looked. The steps are in [natives.md](natives.md). |
 | `crates/rt/src/prims.rs` (`bytes`, the five arms) | Reads the arguments and calls `crypto.rs`. | Argument order. Covered by the same tests. |
 | `crates/rt/src/host/table.rs` (`entropy.bytes`) | Reads `/dev/urandom`; under `--js`, `crypto.getRandomValues`. | A SCRAM nonce must be unguessable. It can't be tested for that; the code is ten lines and answers nothing rather than fewer bytes. |
 | crate `sha2` 0.11.3 (MIT OR Apache-2.0, RustCrypto) | SHA-256, with the processor's SHA instructions where it has them. | The hash itself. |
@@ -44,7 +44,9 @@ Tested, never proved:
   (`crypto/forged.sw`), each refused.
 - `crates/rt/src/crypto.rs`'s unit tests, and `std/Crypto/Tests.sw`.
 - `pinned_hashes` (`crates/driver/tests/library/pinned_hashes.rs`): each
-  native applies to the definition it was written against.
+  native applies to the definition it was written against. While one
+  doesn't, the comparisons above fail too: they would compare a definition
+  with itself.
 
 Under `--js` and in the reference evaluator there is no library code: the
 definitions run as written (slowly: a 4,096-round PBKDF2 takes

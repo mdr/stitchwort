@@ -79,6 +79,7 @@ def Bool.IsFalse: (b: Bool) → Prop
 theorem Bool.falseNotTrue: False ≠ True
   | ()
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether two numbers are equal, as a `Bool`.
 @[tailrec]
 def Nat.equal: (m: Nat) → (n: Nat) → Bool

@@ -142,6 +142,18 @@ impl Fresh for Command {
         if let Some(dir) = self.get_current_dir() {
             command.current_dir(dir);
         }
-        (command.stdin(Stdio::null()).output()).expect("run stitchwort")
+        let output = (command.stdin(Stdio::null()).output()).expect("run stitchwort");
+        assert_natives_on(&output);
+        output
     }
+}
+
+/// Fails if the run said that a library definition's native is off: a test
+/// that compares natives with their definitions then compared nothing.
+pub fn assert_natives_on(output: &Output) {
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !errors.contains(stitchwort_driver::natives_off::NATIVES_OFF),
+        "nothing to compare: {errors}"
+    );
 }

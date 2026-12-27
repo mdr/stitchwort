@@ -895,7 +895,8 @@ added after a lane missed it and a batch failed:
   in the `projects` binary of `stitchwort-driver`; naming the binaries stops
   `dev/test-scope` building the whole workspace); if it fails, check the
   computation is unchanged and repin the hash in
-  `crates/rt/src/natives.rs`". Natives bind by content hash, so
+  `crates/rt/src/natives.rs`" (the steps in order: [natives.md](natives.md)).
+  Natives bind by content hash, so
   editing a definition or anything it depends on unbinds one with no build
   error: on 6 Nov 2026 SW-1558 made an `Int` lemma's arguments implicit and
   `DecEqInt` silently stopped binding (SW-1582 repinned it; SW-1586 is the

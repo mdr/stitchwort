@@ -32,6 +32,7 @@ pub fn lowered_for(source: &str, stack: usize) -> (Program, Limits) {
     session
         .load("test.sw", source)
         .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+    crate::differential::assert_natives_on(&session);
     let main = session.main().expect("`main` has the right type");
     let program = lower_main(
         &session.elab.ev(),

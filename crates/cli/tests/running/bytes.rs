@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use crate::library::{FRESH, Fresh as _};
+use crate::library::{FRESH, Fresh as _, assert_natives_on};
 
 /// What the program prints when every native agrees with its definition.
 const EXPECTED: &str = include_str!("bytes/agree.out");
@@ -82,6 +82,7 @@ fn bytes_natives_agree_with_their_definitions_under_optimize() {
             b"",
         );
         assert!(built.status.success(), "{how}: {}", text(&built.stderr));
+        assert_natives_on(&built);
         let ran = run_executable(&dir.join(&out), b"");
         assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
         assert_eq!(text(&ran.stdout), EXPECTED, "built with {how}");

@@ -40,6 +40,7 @@ def Float.isValid (n: Nat): Bool :=
   (Nat.leq n 9218868437227405312 ∨ Nat.equal n 9221120237041090560)
     ∨ (Nat.leq 9223372036854775808 n ∧ Nat.leq n 18442240474082181120)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A 64-bit IEEE 754 double, as the record of its bits (`Float.isValid`): `1.5`, `-0.0` and the NaN are `Float`s.
 type Float = { bits: Nat, valid: Float.isValid bits = True }
 
@@ -54,6 +55,7 @@ def Float.nan: Float := Float.make 9221120237041090560 byComputing
 --| +infinity, above every finite double.
 def Float.infinity: Float := Float.make 9218868437227405312 byComputing
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `x` is the NaN.
 def Float.isNaN (x: Float): Bool := Nat.equal x.bits 9221120237041090560
 
@@ -85,6 +87,7 @@ theorem Float.bitsNe ∀ (x y: Float) (h: x.bits ≠ y.bits): x ≠ y := e => h 
 def Float.decEqFrom (x y: Float) (bitsEq: Decidable (x.bits = y.bits)): Decidable (x = y) :=
   Decidable.map bitsEq (Float.bitsExt x y) (e => Eq.cong (k => k.bits) e)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `==`: the same double. Its test is [`Nat.equal`] on the bits; the runtimes
 --| replace it with a native comparison.
 def Float.decEq (x y: Float): Decidable (x = y) := Float.decEqFrom x y (Nat.decEq x.bits y.bits)
@@ -94,6 +97,7 @@ instance Float.instDecEq: DecEq Float := { decide = Float.decEq }
 --| Whether `x` is `0.0` or `-0.0`.
 def Float.isZero (x: Float): Bool := Nat.equal x.bits 0 ∨ Nat.equal x.bits 9223372036854775808
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| JavaScript's `===`: the NaN is not equal to itself, and `0.0` equals `-0.0`.
 def Float.ieeeEq (x y: Float): Bool := ¬(Float.isNaN x) ∧ (Nat.equal x.bits y.bits ∨ (Float.isZero x ∧ Float.isZero y))
 
@@ -211,10 +215,12 @@ def Float.negFrom (x: Float): (b: Bool) → (h: Float.isNaN x = b) → Float
   | True, _ => Float.nan
   | False, e => Float.make (Float.flipSignBits x.bits) (Float.flipValid x.bits x.valid e)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `-x`: the sign flipped, and the NaN for the NaN (flipping its sign bit
 --| would give a pattern `isValid` refuses).
 def Float.neg (x: Float): Float := Float.negFrom x (Float.isNaN x) byComputing
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `Math.abs`: the sign cleared.
 def Float.abs (x: Float): Float := Float.make (Float.clearSignBits x.bits) (Float.clearValid x.bits x.valid)
 
@@ -248,31 +254,38 @@ def Float.ofBitsFrom (n: Nat): (b: Bool) → (h: Float.isValid n = b) → Float
 --| The double with bits `n`, or the NaN if they aren't a valid pattern.
 def Float.ofBits (n: Nat): Float := Float.ofBitsFrom n (Float.isValid n) byComputing
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x + y`, exact then rounded (`Float.Model.addBits`). Stuck until both
 --| records are known, so `x + y` stays as written on unknowns.
 def Float.add: (x: Float) → (y: Float) → Float
   | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.addBits a b)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x - y`: `x + (-y)`, rounded once.
 def Float.sub (x y: Float): Float := Float.add x (Float.neg y)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x * y`, exact then rounded (`Float.Model.mulBits`): `-0.0 * 1.0` is
 --| `-0.0`, and `Float.infinity * 0.0` the NaN.
 def Float.mul: (x: Float) → (y: Float) → Float
   | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.mulBits a b)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The double nearest the integer, ties to even, or an infinity beyond the
 --| largest (JS's `Number(n)` of a `bigint`); `0.0` for 0.
 def Float.ofInt (i: Int): Float := Float.ofBits (Float.Model.ofIntBits i)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The double nearest the number, ties to even, or +infinity beyond the largest.
 def Float.ofNat (n: Nat): Float := Float.ofInt (OfNat n)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x / y`, exact then rounded (`Float.Model.divBits`): `1.0 / 0.0` is
 --| +infinity, `1.0 / -Float.infinity` is `-0.0`, and `0.0 / 0.0` the NaN.
 def Float.div: (x: Float) → (y: Float) → Float
   | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.divBits a b)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| JS's `%`: the remainder of truncating division, with the sign of the
 --| dividend (`-5.5 % 2.0` is `-1.5`). Exact, like `floor`.
 def Float.rem: (x: Float) → (y: Float) → Float
@@ -281,23 +294,28 @@ def Float.rem: (x: Float) → (y: Float) → Float
 -- JS's `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round`: a whole
 -- double (NaN, the infinities and the zeros as they are).
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The largest whole double at most `x` (JS's `Math.floor`): `floor (-1.5)` is `-2.0`.
 def Float.floor: (x: Float) → Float
   | { bits = a, valid = _ } => Float.ofBits (Float.Model.floorBits a)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The smallest whole double at least `x` (JS's `Math.ceil`): `ceil 1.2` is `2.0`.
 def Float.ceil: (x: Float) → Float
   | { bits = a, valid = _ } => Float.ofBits (Float.Model.ceilBits a)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `x` with its fraction dropped, towards zero (JS's `Math.trunc`): `trunc (-1.5)` is `-1.0`.
 def Float.trunc: (x: Float) → Float
   | { bits = a, valid = _ } => Float.ofBits (Float.Model.truncBits a)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The nearest whole double, a half going up towards +infinity (JS's `Math.round`).
 --| `round (-2.5)` is `-2.0`, and the sign of a zero result is kept (`round (-0.4)` is `-0.0`).
 def Float.round: (x: Float) → Float
   | { bits = a, valid = _ } => Float.ofBits (Float.Model.roundBits a)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The square root of `x`, correctly rounded as IEEE 754 requires (JS's
 --| `Math.sqrt`, which the standard makes exact too, so every runtime gives the
 --| same bits): `sqrt 4.0` is `2.0`, `sqrt 2.0` is `1.4142135623730951`. A
@@ -312,6 +330,7 @@ def Float.sqrt: (x: Float) → Float
 -- (docs/proposals/float.md §2.6)
 def Float.toText: (x: Float) → Text
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Neither infinite nor the NaN.
 def Float.isFinite (x: Float): Bool := ¬(Nat.leq 9218868437227405312 (Float.clearSignBits x.bits))
 
@@ -340,14 +359,17 @@ theorem Float.orderKeyInjective ∀ (x y: Float) (e: Float.orderKey x = Float.or
       byComputing
       e)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The total order: what `<`, `<=`, sorting, `Map Float` and `Set Float`
 --| use. `-0.0 < 0.0`, and the NaN is above everything, equal to itself.
 def Float.compare (x y: Float): Ordering := Int.compare (Float.orderKey x) (Float.orderKey y)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The total order's `<=` as a `Bool`: what `x <= y` on `Float` computes (not
 --| JS's, `Float.ieeeLe`).
 def Float.leq (x y: Float): Bool := Int.leq (Float.orderKey x) (Float.orderKey y)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The total order's `<` as a `Bool`: what `x < y` on `Float` computes (not
 --| JS's, `Float.ieeeLt`).
 def Float.less (x y: Float): Bool := Int.less (Float.orderKey x) (Float.orderKey y)
@@ -406,6 +428,7 @@ theorem Float.leLessTrans ∀ (a b c: Float) (h1: a ≤ b) (h2: b < c): a < c :=
 --| `<` then `<=` is `<`.
 theorem Float.lessLeTrans ∀ (a b c: Float) (h1: a < b) (h2: b ≤ c): a < c := Ord.lessLeTrans a b c h1 h2
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| JavaScript's `<`: false when either is the NaN, and `0.0` and `-0.0` are
 --| equal. Port `a > b` as `Float.ieeeLt b a` (docs/syntax.md).
 def Float.ieeeLt (x y: Float): Bool :=
@@ -414,6 +437,7 @@ def Float.ieeeLt (x y: Float): Bool :=
     ∧ ¬(Float.isZero x ∧ Float.isZero y)
     ∧ Int.less (Float.orderKey x) (Float.orderKey y)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| JavaScript's `<=`: false when either is the NaN, and `0.0` and `-0.0` are equal.
 def Float.ieeeLe (x y: Float): Bool :=
   ¬(Float.isNaN x)
@@ -916,6 +940,7 @@ def Float.toIntFrom (negative: Bool) (e m: Nat): Option Int :=
   else if Nat.equal e 0 then (if Nat.equal m 0 then Some (OfNat 0) else None)
   else Float.wholeMagnitude e (m - (e - 1) * 4503599627370496) |> .map (Float.withSign negative)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The integer the double is, if it is a whole number: `None` for a
 --| fraction, the infinities and the NaN. Every whole double, of any size:
 --| `Float.toInt 1e100` is the integer 1e100's bits stand for, which isn't

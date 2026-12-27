@@ -87,6 +87,78 @@ fn a_std_from_another_version_says_where_it_was_read_and_what_to_do() {
     }
 }
 
+/// An edited definition that has a native runs as written, and whoever
+/// edited it is told by the check of the file and by a run (SW-8785). The
+/// library as it is says nothing.
+#[test]
+fn an_edited_definition_that_loses_its_native_is_named() {
+    let scratch = scratch_dir("std-native-off");
+    // Where an executable in `scratch/bin` has its library installed.
+    let std = scratch.join("share/stitchwort/std");
+    std::fs::create_dir_all(std.parent().unwrap()).unwrap();
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let program = scratch.join("xor.sw");
+    std::fs::write(
+        &program,
+        "import Std (Bytes, Crypto, IO)\n\n\
+         def main (): {IO} () := IO.print (Crypto.hex (Crypto.xor \"a\".utf8 \"b\".utf8))\n",
+    )
+    .unwrap();
+    let cache = scratch.join("cache").display().to_string();
+    let program = program.display().to_string();
+    let run = |args: &[&str]| {
+        let mut args = args.to_vec();
+        args.extend(["--cache-dir", &cache]);
+        let output = stitchwort_with_std_dir(&std.display().to_string(), &args);
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        assert!(output.status.success(), "{args:?}:\n{stderr}");
+        stderr
+    };
+    let commands: [&[&str]; 2] = [
+        &["check", "--std", "Crypto/Crypto.sw"],
+        &["run", "--machine", &program],
+    ];
+    let off = stitchwort_driver::natives_off::NATIVES_OFF;
+    for command in commands {
+        let stderr = run(command);
+        assert!(!stderr.contains(off), "{command:?}:\n{stderr}");
+    }
+
+    // The same function by another term.
+    let file = std.join("Crypto/Crypto.sw");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let body = "Bytes.fromNats (List.zipWith a.toNats b.toNats Nat.xor)";
+    assert_eq!(source.matches(body).count(), 1, "`Crypto.xor` has changed");
+    let same = "Bytes.fromNats (List.zipWith a.toNats b.toNats (x y => Nat.xor y x))";
+    std::fs::write(&file, source.replace(body, same)).unwrap();
+    for command in commands {
+        let stderr = run(command);
+        assert_eq!(stderr.matches(off).count(), 1, "{command:?}:\n{stderr}");
+        for wanted in ["  Crypto.xor, now ", "docs/natives.md"] {
+            assert!(stderr.contains(wanted), "{command:?}, {wanted}:\n{stderr}");
+        }
+        assert!(!stderr.contains("Crypto.sha256"), "{command:?}:\n{stderr}");
+    }
+
+    // Nobody who uses an installed `stitchwort` is told, whatever its state.
+    let installed = scratch.join("bin/stitchwort");
+    std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_stitchwort"), &installed).unwrap();
+    let output = Command::new(&installed)
+        .args(["run", "--machine", &program, "--cache-dir", &cache])
+        .env_remove("STITCHWORT_STD_DIR")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains(off), "{stderr}");
+}
+
 /// A library without a lemma that `arithmetic`'s proofs apply is refused as
 /// the run starts, once and with the lemma named, where a program's
 /// `arithmetic` was blamed with E-ARITHMETIC-INTERNAL (SW-8390). With the
