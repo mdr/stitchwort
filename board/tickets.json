@@ -1,5 +1,5 @@
 {
-  "next": 8716,
+  "next": 8731,
   "tickets": [
     {
       "id": 47,
@@ -88430,7 +88430,7 @@
     {
       "id": 8596,
       "title": "A wrong proof about a handler gives no verdict: 2.4 s with one test before the write, 20.5 s with two, none in 25 s with three; the rest of the handler left as _ is what the trial blames",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88440,8 +88440,12 @@
       "epic": "microservice",
       "body": "From the ninth trial (SW-8589), docs/reviews/ninth-database-trial.md, finding 1. With lane/SW-8551, beside SW-8584. The time to a refusal is what counts.\n\nThe trial's five planted faults, whole programs, are kept in the scratchpad's keep-8596 (handler: paid tests the total before the payment).\n\nMeasured on lane/SW-8601 (68dc0192e7; docs/proposals/error-retry-cost.md, section 10), nothing changed: one, two, three tests before the write take 14.6M, 216M, 582M steps to refuse. Remembering failed comparisons would only halve it, and is risky. Most of it is one comparison that goes over the same stuck handler about 16 times. Next to try, not measured: don't compare a part put aside again unless an unknown it is stuck on has been solved.\n\nPartly mended on lane/SW-8596 (fa7fbd745f), diff read by the orchestrator; in batch 82. A pair that failed as the last of its run isn't compared again where its caller undoes it: two tests in a handler 216 to 82 M steps, three 582 to 199 M. Not better: settledByKeeps (325 to 305 M), paidKeeps (no verdict after 2,000 M), the bakery (313 M). Waiting for an unknown, the ticket's first idea, would save 5 % at most: not built. What is left: SW-8621 and the tickets filed with this. Model result: Opus, worked in part, 112 min (est. 100).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "b09fca9471",
+        "4fd6b013f6",
+        "fa7fbd745f"
+      ]
     },
     {
       "id": 8597,
@@ -89057,7 +89061,7 @@
     {
       "id": 8630,
       "title": "let x := Some (E), used later as an Option Nat, is refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89067,13 +89071,16 @@
       "epic": "elaborator-kernel",
       "body": "From Overmind (SW-8531's lane), older than it: batch 73 too. No program given; ask it or make one: an elaborated let's type is fixed before the later use says Nat.\n\nNot reproduced: about 40 variants of let x := Some (E) used as an Option Nat check on batch 78. Needs Overmind's program.\n\nReproduced from Overmind's program (scratchpad keep-8630/a.sw): def t (r: Rec): {Ask} Nat := let x := Some ((if r.size == 1 then r.run else r.run) ()); wants x, with wants (o: Option Nat). E-TYPE-MISMATCH at x: expected Option Nat, but Option ({Ask} Nat). The call's function must be worked out (an if, or a lambda called in place) and the later use typed Option Nat; a match on x, or let x: Option Nat := …, is accepted. A call by name in the same place runs, so decide first whether this should too; if not, the message should say that the let keeps the computation and suggest the type.\n\nDone (766b68e549), in batch 82: the mismatch says x holds a computation, and the type to write on the let.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "7cf78061db",
+        "766b68e549"
+      ]
     },
     {
       "id": 8631,
       "title": "Warnings of a first match attempt (W-MATCH-NOT-FOUND) can survive beside the second's error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89083,13 +89090,16 @@
       "epic": "diagnostics",
       "body": "From SW-8600's lane: when a wrapper round a match retries it, the first attempt's warnings stay. Avoided for the nested match; the cause remains.\n\nDone (19f58fc2f7), read by the orchestrator, in batch 82: undoing an attempt drops its W-MATCH-NOT-FOUND, once, in undo.rs; a caller that reports the undone attempt's error says them again. SW-6994's example no longer expects such a warning: its match is there for the fact its arms use.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "650d46c5b6",
+        "19f58fc2f7"
+      ]
     },
     {
       "id": 8632,
       "title": "No 'try: add' for a missing case in a match written on one line, where fmt itself puts a one-arm match",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89099,8 +89109,11 @@
       "epic": "diagnostics",
       "body": "From SW-8600's lane.\n\nDone (d58ad230d7), in batch 82: the missing case is offered as fmt would print it.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "650d46c5b6",
+        "d58ad230d7"
+      ]
     },
     {
       "id": 8633,
@@ -89180,7 +89193,7 @@
     {
       "id": 8637,
       "title": "A command that runs the examples in one library file's docs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90271,7 +90284,7 @@
     {
       "id": 8695,
       "title": "E-TERMINATION on content.map (.plain): its advice leads to a second E-TERMINATION, and neither names attach or decreasing by size",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90281,8 +90294,11 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 10. The answer is decreasing Node.size node and content.attach.map (part => Node.plain part.value), in the guide's chapter 7.\n\nDone (bc62640ca9), in batch 82: both messages give the measure and the attach form in the program's own names. Taking the plain form would need a law for each function (map, sumBy, foldLeft …) and node.content to count as part of node.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "7cf78061db",
+        "bc62640ca9"
+      ]
     },
     {
       "id": 8696,
@@ -90306,7 +90322,7 @@
     {
       "id": 8697,
       "title": "stitchwort search 'Text → Text' was still running after two minutes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90316,13 +90332,17 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 12. With --in Std.Http another search took 6 s. On batch 79's compiler, load moderate.\n\nDone (a9dabae793), in batch 82. Not a search that never ends: with a cold cache it first checks the library's 318 files, on one thread and in silence. Now up to four threads and a line every 15 s: 141 s to 89 s cold, at 3.2 GB of memory for 1.65; same answers. search --at in a project still has one thread. Model result: Opus, worked, 57 min for five tickets (est. 75).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "b09fca9471",
+        "7cf78061db",
+        "a9dabae793"
+      ]
     },
     {
       "id": 8698,
       "title": "Small findings of the eleventh trial: sw check src/A.sw beside src/B.sw doesn't say the path means a loose file; n + 1 in a tuple pattern lacks its note; json.as takes no generic codec with an argument",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90332,8 +90352,11 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-8692-trial-11-real-apis.md, finding 13.\n\nDone (16f4839a00), in batch 82, but json.as with a generic codec, which wasn't in the brief: see its own ticket.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "7cf78061db",
+        "16f4839a00"
+      ]
     },
     {
       "id": 8699,
@@ -90392,7 +90415,7 @@
     {
       "id": 8702,
       "title": "Fuzzer case 1911 of seed 0x9e3779b9 (fuzz:copies): a match over Some (Map.fromList [(1, a18)]) is refused with E-UNSOLVED though it looks valid",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90402,13 +90425,16 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8699's lane, not looked into.\n\nDone (ca31cf157d), read by the orchestrator, in batch 82: a waiting match has a last default, an empty row for the call it is on, after all other defaults. One must-reject program checks now and is an accept example.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "7cf78061db",
+        "ca31cf157d"
+      ]
     },
     {
       "id": 8703,
       "title": "json.text and its like on a field whose new type has a codec by hand: the note suggests a mark on the type, which would clash with its instance",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90418,8 +90444,11 @@
       "epic": "diagnostics",
       "body": "From SW-8693's lane: it should say to change the instance.\n\nDone (3f93852e80), in batch 82.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "650d46c5b6",
+        "3f93852e80"
+      ]
     },
     {
       "id": 8704,
@@ -90432,7 +90461,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.",
+      "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.\n\nMended by Overmind on lane/SW-8701 (575622972f), read by the orchestrator, not merged yet: 8 calls 16,894 steps to 758. It asks may_perform, whose memo SW-8701 mends, so the two go in together. Open: may an error be marked unavoidable where a helper admitted early would mend it?",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90440,7 +90469,7 @@
     {
       "id": 8705,
       "title": ".Rejected in a pattern says only 'expected a pattern', in an expression 'expected a name right after .': both could say to write Type.Rejected",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90450,13 +90479,16 @@
       "epic": "diagnostics",
       "body": "From SW-8696's lane; people from Swift or Lean will try it. The shorthand itself is SW-3398.\n\nDone (79de7df822), in batch 82: .Rejected without its type says to write Type.Rejected. Model result: Opus, worked, 38 min for five tickets (est. 60).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "650d46c5b6",
+        "79de7df822"
+      ]
     },
     {
       "id": 8706,
       "title": "match (match Some (1: Nat) with | Some m => [2] | None => []) with | x => 0 is refused with E-MATCH-MOTIVE; with [a] for [2] it checks",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90466,13 +90498,16 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8702's lane; a separate cause.\n\nDone (fe2315de22), read by the orchestrator, in batch 82: a match admitted early is compared with its goal at the end when the goal holds an unknown that a waiting default solves, as was so for rows.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "118cfb28c7",
+        "fe2315de22"
+      ]
     },
     {
       "id": 8707,
       "title": "Recursion through an Option field gets the old advice, and the guide's chapter 7 says the same holds for Option, with no size lemma for it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90482,13 +90517,16 @@
       "epic": "diagnostics",
       "body": "From SW-8695's lane. A size lemma for Option in std, then the same message as for a list.\n\nDone (42b569b54e), in batch 82: a direct match on the option works by structure, with no measure, so the message says that, in the program's own names; nothing added to std. Model result: Opus, worked, 17 min with SW-8706 (est. 50).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2026-12-27",
+      "commits": [
+        "118cfb28c7",
+        "42b569b54e"
+      ]
     },
     {
       "id": 8708,
       "title": "Small findings of SW-8697's lane: node.content.attach refused with E-DECREASING without saying to name the list in a pattern; messages that suggest names nobody can write ([%div.e := …]); the project note's Name could be the file's; json.as with a generic codec",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90536,7 +90574,7 @@
     {
       "id": 8711,
       "title": "Recursion under a measure: with next: Option Node, kids: List Node and decreasing Node.size node, the arm { next = None, kids } fails with E-DECREASING on kids.attach, as the size has computed to Succ (1 + …)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90544,7 +90582,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8707's lane. Matching on next separately checks.",
+      "body": "From SW-8707's lane. Matching on next separately checks.\n\nDone (360b1fb79f), read by the orchestrator, in batch 83: where nothing else proves the goal, auto gives arithmetic the fact that the member is smaller than its own list, within limits of its own. Model result: Opus, worked, 26 min with SW-8712 (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90552,7 +90590,7 @@
     {
       "id": 8712,
       "title": "Recursion through an Array field, List (Text, T), Option (List T), or in a type with a field called size: the old advice, and for Array no form that checks without a proof by hand",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90560,7 +90598,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8707's lane. Array needs a size lemma, as List has.",
+      "body": "From SW-8707's lane. Array needs a size lemma, as List has.\n\nDone (beccb43a48), in batch 83: Array and Option (List T) check with a measure and attach, List (Text, T) and a type with a field called size with a second function; the message gives each. Nothing generated for a type changes.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90568,7 +90606,7 @@
     {
       "id": 8713,
       "title": "Trial 12: a service that keeps a table in step with somebody else's API (sign-in by a form, pages, rate limits, bad items) and offers its own API, defined once for server and client",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90576,7 +90614,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.",
+      "body": "Uses what batch 81 brought: Http.Form, Client.waiting, Json.Tried, codecs by hand; and one definition for both sides (D4229). http only, against pretend servers, until D4246.\n\nDone on lane/SW-8713 (79e190b80f), read by the orchestrator; in batch 83. Verdict: yes, on a private network and for a small desk. Proved: storing the same list twice leaves the tables as once did. Eleven findings, filed as SW-8716 to SW-8723. Finding 4 (the sync holds up every other caller: 3 s measured) is D4247's question. Model result: Opus, worked, 13 min (est. 100).",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
@@ -90584,7 +90622,7 @@
     {
       "id": 8714,
       "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90609,6 +90647,246 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-8705. Both formatters refuse it as before; only the wording differs.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8716,
+      "title": "Sql: a write that inserts a row or replaces the one with its key, in one statement, with its laws",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 1. The one write a sync needs; typed-database.md expected it. The trial used delete then insert, refused once another table refers to the row, and most of its proof's 115 lines are about it. Provisional yes, the orchestrator's (Matt, 24 Dec: provisional database decisions).\n\nDone (23d8b94235), its statements read one by one by the orchestrator, in batch 83. table.insertOrChange row: one insert … on conflict (key) do update. Laws: what it leaves, keeps every rule, when it is saved, twice is once (one row, and a list), references still found; Sql.Write.thenSaves for two joined writes (finding 7). 6,174 comparisons with PostgreSQL 18.6 in each of two locales, no new difference; 300 race rounds, none unexplained. Trial 12's proof 115 lines to 31. The name is the orchestrator's provisional call (the other: upsert). Model result: Opus, worked, 41 min (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8717,
+      "title": "A union with json.other (these words or another) can't be a column or a query parameter, and neither error says what to do",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 2. Other \"pending\" reads back as Pending, so Sql.Stored.through's proof can't be given; needs a design.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8718,
+      "title": "Sql.WorkerSteps refuses a worker that performs another ability, such as Emit for its log",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 3. The laws with other abilities in the row, or a sentence in chapter 16 before the reader writes the program.\n\nDone as documentation and a paper (660e89c9c1, ffd03b120b), in batch 83: bind, which every loop law rests on, needs a closed row, so the laws don't generalise as stated. Chapter 16 says to return the log lines; laws-across-abilities.md section 8 has what a general law needs.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8719,
+      "title": "Chapter 16's written fails on any refused write: with somebody else's data one row the database can't hold ends every sync there; and a law that two joined writes are saved when each is",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, findings 5 and 7. The bakery saves the company's payment id the same way. thenSaved goes only from the joined write to its parts.\n\nDone (ffd03b120b), in batch 83: the bakery asks .refused before the write, logs the order and goes on. The law for two joined writes is SW-8716's.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8720,
+      "title": "match fits: (put row).refused with …, in a proof, is E-MATCH-MOTIVE; a helper theorem on any option gets round it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8721,
+      "title": "Emit.forEach IO.printError (() => work ()) in {IO, Fail} is refused with advice already followed; with a lambda for the function it checks",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 8. Akin to SW-7737. The function's own doc shows the refused form.\n\nDone (9c40c4c263), read by the orchestrator, in batch 83: a body refused after a named function that fixed a call's row is checked once more with a lambda in the name's place; if that fails, the first error stands. The batch runs all the reject examples.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8722,
+      "title": "A project whose name is also a type's: Desk.Cobalt.refund is looked for in the type, with no word that the import hid the namespace; and the type can have no methods outside its file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 9. Near SW-8136.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8723,
+      "title": "Http.Client.signedIn needs a token to begin with; an example of an OAuth sign-in by a form, kept for the whole program; expires_in can't be used",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 10. The commonest sign-in there is. The trial gave a false token and let the 401 fetch a real one, at each sync.\n\nDone (e46cf05e8f, 5da8ae3e0c), read by the orchestrator, in batch 83. Client.signedInBy signs in at the first call, again shortly before the token runs out and after a 401; signedIn is only for a key that stays the same (renew is gone). OAuth client credentials are a guide example (chapter 12), not in the library. Model result: Opus, worked, 40 min with SW-8718, 8719 and 8721 (est. 60).",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8724,
+      "title": "Small findings of trial 12: a codec by hand in chapters 12 to 16; a length for a SafeNat field; search upsert with several words, and --in Std.Sql finding nothing",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8725,
+      "title": "Still exponential in the nesting after SW-8704: a wrongly typed argument under computed calls; an unknown field in directly applied lambdas; an unknown field in a lambda under nested ifs or lambdas",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8726,
+      "title": "node.kids.attach without a pattern is refused under decreasing Node.size node; and E-DECREASING shows Succ (1 + (helper 2 of Node.size) kids) as what the user's decreasing says",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8712's lane. Unfolding the size of a record variable may be enough for the first. Also: fields.attach on a list of pairs would need a size lemma generated for a list whose elements hold T in a pair.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8727,
+      "title": "A definition whose row ends in | e, called by a program with one more ability, gives E-UNSOLVED, and [e := Emit Text] is E-ABILITY",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8728,
+      "title": "import Std.Effect (Effects) makes a bare Empty mean Effect.Effects.Empty, refused as internal to the library, with no word of Std.Empty",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8723's lane.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8729,
+      "title": "insertOrChange writes a row that hasn't changed again at every sync: skip it with where … is distinct from …?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8716's lane. The statement gets about twice as long. Weigh against leaving it out of the list in the program.",
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8730,
+      "title": "A loop of writes where some items are refused has no ready law that twice is once; and .step in a loop, in a program whose row lacks Throw, says 'this is a function, but the expected type is Always …'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
       "commits": []
