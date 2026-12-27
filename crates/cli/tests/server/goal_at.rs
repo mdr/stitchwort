@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
+use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
 
 const FILE: &str = "\
 import Std (Nat)
@@ -32,6 +33,8 @@ fn folder(name: &str) -> PathBuf {
 /// Runs `stitchwort goal ARGS` in `cwd`: (exit code, stdout, stderr).
 fn goal(cwd: &Path, args: &[&str]) -> (i32, String, String) {
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("goal-cache");
+    // Full already when nextest runs this (`dev/warm-server-tests`).
+    fill_library_cache(&cache, 64 << 20, LibraryReader::Goal).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .arg("goal")
         .args(args)

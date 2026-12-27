@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# nextest's setup step for the tests of crates/cli/tests/server that need the
+# whole library (.config/nextest.toml, "setup steps"): fills the caches they
+# share, unless they are full, so that no test's time limit covers minutes of
+# checking the library.
+#
+# Never fails the run. If there is nothing to run here, or the library doesn't
+# check, the tests that need a cache fill it themselves or say what is wrong,
+# and the others run.
+set -u
+
+# nextest names no build folder to a setup step, but the library folders that
+# it adds have the profile's (`target/release`) among them, which holds the
+# compiler that the tests run.
+paths="${NEXTEST_DYLD_FALLBACK_LIBRARY_PATH:-${NEXTEST_LD_LIBRARY_PATH:-${DYLD_FALLBACK_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}}}"
+IFS=: read -r -a folders <<<"$paths"
+for folder in ${folders[@]+"${folders[@]}"}; do
+  if [ -f "$folder/stitchwort" ] && [ -x "$folder/stitchwort" ]; then
+    "$folder/stitchwort" dev warm-server-tests "$(dirname "$folder")/tmp" ||
+      echo "warm-server-tests: the caches aren't full: the tests that need them say why" >&2
+    exit 0
+  fi
+done
+echo "warm-server-tests: no compiler in '$paths': the tests fill their caches" >&2
+exit 0
