@@ -1,0 +1,52 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Client` is declared but never performed
+    ╭─[ reject/law-for-a-loop-over-a-name.sw:31:32 ]
+    │
+ 31 │ def noteAll (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := jobs.forEach note
+    │                                ───┬──  
+    │                                   ╰──── nothing here performs `Client`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `Clock` is declared but never performed
+    ╭─[ reject/law-for-a-loop-over-a-name.sw:31:40 ]
+    │
+ 31 │ def noteAll (jobs: List Job): {Client, Clock, Sql Shop, Fail} () := jobs.forEach note
+    │                                        ──┬──  
+    │                                          ╰──── nothing here performs `Clock`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-for-a-loop-over-a-name.sw:36:3 ]
+    │
+ 36 │   Sql.WorkerSteps.forEach (job => noteSteps keeps job)
+    │   ─────────────────────────┬─────────────────────────  
+    │                            ╰─────────────────────────── expected `Sql.WorkerSteps rule (_ => noteAll jobs)`, but this has type `Sql.WorkerSteps _rule (_ => _xs.forEach _f)`
+    │ 
+    │ Note 1: `_rule` is `Sql.WorkerSteps.forEach`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │ 
+    │ Note 2: `_xs` is `Sql.WorkerSteps.forEach`'s implicit `xs`, not worked out; give it with `[xs := …]`
+    │ 
+    │ Note 3: `_f` is `Sql.WorkerSteps.forEach`'s implicit `f`, not worked out; give it with `[f := …]`
+    │ 
+    │ Note 4: `jobs.forEach note` is written for `{Fail, Sql Shop}`, and the expected type has it moved to `{Fail, Clock, Client, Sql Shop}`, which isn't printed; the found type is about a program that isn't moved. It has the abilities of `note`, which is given by its name: write the lambda `job => note job` in its place, and nothing is moved, or prove the fact at `{Fail, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Clock, Client, Sql Shop}`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-for-a-loop-over-a-name.sw:43:3 ]
+    │
+ 43 │   Sql.WorkerSteps.forEach (job => noteSteps keeps job)
+    │   ─────────────────────────┬─────────────────────────  
+    │                            ╰─────────────────────────── expected `Sql.WorkerSteps rule (_ => noteStored jobs)`, but this has type `Sql.WorkerSteps _rule (_ => _xs.forEach _f)`
+    │ 
+    │ Note 1: `_rule` is `Sql.WorkerSteps.forEach`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │ 
+    │ Note 2: `_xs` is `Sql.WorkerSteps.forEach`'s implicit `xs`, not worked out; give it with `[xs := …]`
+    │ 
+    │ Note 3: `_f` is `Sql.WorkerSteps.forEach`'s implicit `f`, not worked out; give it with `[f := …]`
+    │ 
+    │ Note 4: `noteStored jobs` is written for `{Fail, Sql Shop}`, and the expected type has it moved to `{Fail, Clock, Client, Sql Shop}`, which isn't printed; the found type is about a program that isn't moved. Name `{Fail, Clock, Client, Sql Shop}` in the program's own type, and in its body write the lambda `job => note job` in place of `note`, and nothing is moved, or prove the fact at `{Fail, Sql Shop}`, where such a law fits it, and carry it over to `{Fail, Clock, Client, Sql Shop}`
+────╯
