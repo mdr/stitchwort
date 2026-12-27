@@ -1,5 +1,5 @@
 {
-  "next": 8836,
+  "next": 8837,
   "tickets": [
     {
       "id": 47,
@@ -92317,7 +92317,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "A newcomer writes a stock service with two rules proved, then gets three change requests. On batch 89's compiler, library and guide.\n\nLane started 09:09 on 27 Dec, Opus, est. 75 min, stop at 105; program in scratchpad trial-16.\n\nDone (43247f0636), docs/reviews/SW-8802-trial-16-a-service-that-changes.md, in batch 90. All three changes made and proved again in 66 min, no theorem dropped, three planted bugs refused. What holds back: old rows that break a new rule go unnoticed; an off-by-one takes minutes to be refused; nothing asks for a new rule's proof. Program and probes kept in the orchestrator's keep-8802. Model result: Opus, worked, 66 min (est. 75).",
+      "body": "A newcomer writes a stock service with two rules proved, then gets three change requests. On batch 89's compiler, library and guide.\n\nLane started 09:09 on 27 Dec, Opus, est. 75 min, stop at 105; program in scratchpad trial-16.\n\nDone (43247f0636), docs/reviews/SW-8802-trial-16-a-service-that-changes.md, in batch 90. All three changes made and proved again in 66 min, no theorem dropped, three planted bugs refused. What holds back: old rows that break a new rule go unnoticed; an off-by-one takes minutes to be refused; nothing asks for a new rule's proof. Program and probes kept in the orchestrator's keep-8802. Model result: Opus, worked, 66 min (est. 75).\n\nCorrected by SW-8812: a def and a theorem don't differ in what ask means; the def was in the file that declares ask, the theorem in another, where import Std (Sql) comes before a (..) import.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92475,10 +92475,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.\n\nLane started 10:44 on 27 Dec with SW-8812, Opus, est. 70 min, stop at 105; lane/SW-8811 from batch 91.",
+      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.\n\nLane started 10:44 on 27 Dec with SW-8812, Opus, est. 70 min, stop at 105; lane/SW-8811 from batch 91.\n\nBuilt (7436418bca, lane/SW-8811), read by the orchestrator: the search that opens calls on the way to the transaction spent its 64 tries inside arguments; when it and the ordinary one have failed, calls are opened nearest first, on the same budget. The trial's handler rewrites in 4,875 steps. The example suite on 7cd3df66b5 is running. Model result: Opus, worked, 148 min with SW-8812 (est. 70, stop 105 passed without a report; 35 to 40 queueing).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "7436418bca"
+      ]
     },
     {
       "id": 8812,
@@ -92491,10 +92493,16 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacles 6 and 7.",
+      "body": "Trial 16 (SW-8802), obstacles 6 and 7.\n\nBuilt (59b691807c, 71f3ebda4e, 160389830e, d827c4f0c1, 7cd3df66b5), read by the orchestrator: steps.keeps before finds its handler, tried only where an error was about to be reported and undone if it fails; ask says which import hides which; Sql.outcome on a handler with a clock names Sql.outcomeAt now; import N (.., Tables) says to write two lines; the law Sql.Table.addNewNumber (name provisional). hash --std: one line added, none moved.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "59b691807c",
+        "71f3ebda4e",
+        "160389830e",
+        "d827c4f0c1",
+        "7cd3df66b5"
+      ]
     },
     {
       "id": 8813,
@@ -92866,6 +92874,22 @@
       ],
       "epic": "test-infra",
       "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8836,
+      "title": "Sql.Steps rule (() => read ()) is accepted for a handler that reads the clock and leaves a goal nobody can use: point to Sql.StepsWithClock",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8812, 27 Dec. As Sql.outcome's @[auto.help] now does.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
