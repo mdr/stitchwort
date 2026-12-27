@@ -1,0 +1,37 @@
+-- The same at two levels, one lambda's trial inside another's (docs/proposals/error-retry-cost.md
+-- §16, SW-8740): refused also by a second pass that holds lambdas inside one trial only. One more
+-- level would do the same for two.
+import Std (Nat, Pair)
+
+def Shape (b: Bool): Type := match b with
+  | True => (Nat, Nat)
+  | False => Nat
+
+type Tag (b c: Bool) = { at: Nat }
+
+type Out (b c d: Bool) (e: Nat) = { out: Nat }
+
+def step [b c d: Bool] (extra: Nat → Nat) (g: Shape d → Tag b c): Out b c d (extra 5) := { out = 1 }
+
+def given (n: Nat): Tag True True := { at = n }
+
+--| Is the same type for every `c`.
+def Got (b c: Bool) (e: Nat): Type := match c with
+  | True => Out b True True 10
+  | False => Out b True True 10
+
+def mid [b c: Bool] (extra: Nat → Nat) (h: Shape c → Nat) (f: Nat → Out b c True 10): Got b c (extra 5) := match c with
+  | True => { out = 1 }
+  | False => { out = 1 }
+
+--| Says nothing of `b`.
+def Claim (b: Bool) (n: Nat): Prop := match b with
+  | True => n = n
+  | False => n = n
+
+theorem law ∀ [b: Bool] (h: Shape b → Nat) (f: Nat → Got b False 10) (n: Nat): Claim b n := match b with
+  | True => byComputing
+  | False => byComputing
+
+theorem use ∀ (n: Nat): Claim False n :=
+  law (s => s.fst) (_ => mid (k => k * 2) (t => t.fst) (_ => step (k => k * 2) (s => given s.fst))) n
