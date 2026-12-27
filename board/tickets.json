@@ -1,5 +1,5 @@
 {
-  "next": 8737,
+  "next": 8738,
   "tickets": [
     {
       "id": 47,
@@ -90983,6 +90983,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind, 27 Dec. No known harm: 105 variants of 35 accepted programs were all accepted. The cost of clearing it isn't measured.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8737,
+      "title": "A project's own namespace used without its import: the quick fix offers import Std.Args (Spec) before the right import Shop (Spec)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From Overmind, 27 Dec: examples/projects/reject/import-namespace-item-alone, between batch 78 and 81. Its guess: Std.Map.Spec is no longer offered there, which leaves one library name, and a single one gets a quick fix. The snapshot is right; the output is wrong.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
