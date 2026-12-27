@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Check or record the hash snapshots of named examples with a compiler that
+is already built, with no test binary (`task test:hashes`, `snap:hashes`).
+
+  dev/hash-run [--update] [--compiler PATH] [--std-dir DIR]
+               [--base PATH [--base-std DIR]] (NAMES | --prelude)
+
+NAMES is what the tests' EXAMPLES takes: parts of the names of files in
+examples/accept and examples/extract (with their `.sw`) or of project folders in
+examples/projects/accept, separated by commas. --prelude is the library's own
+snapshot, whose check from source takes minutes. The lines come from
+`stitchwort dev hashes`, which makes them as the tests do.
+
+The compiler is this checkout's target/release/stitchwort, unless --compiler
+names one; the library is this checkout's unless --std-dir names another.
+
+--base names a compiler from before your change (scratchpad/ver-batchN/stitchwort),
+whose library is --base-std, or the folder `std` beside it. It is asked for the
+same examples, as they are now, to tell a snapshot that your change to the
+compiler or the library moved from one that was stale before it.
+
+An option given as '' is one left out.
+
+Exit code: 0 if every snapshot is as it should be, 1 if some aren't, 2 for a
+name that matches no example, or a compiler named that can't be used, and 3 if
+this checkout's can't: it isn't built, or a source is newer than it.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import built  # noqa: E402
+
+ROOT = built.ROOT
+
+
+def refuse(why, code):
+    print(f"hash-run: {why}", file=sys.stderr)
+    sys.exit(code)
+
+
+def matching(names):
+    """The examples with hashes whose names contain a part, from the root, and
+    the parts that no example's name contains."""
+    folders = ROOT / "examples"
+    hashed = [
+        *sorted((folders / "accept").glob("*.sw")),
+        *sorted((folders / "extract").glob("*.sw")),
+        *sorted(p for p in (folders / "projects/accept").iterdir() if p.is_dir()),
+    ]
+    everything = {p.name for p in folders.glob("projects/*/*")} | {
+        p.name for p in folders.rglob("*.sw") if "projects" not in p.relative_to(folders).parts
+    }
+    parts = [part.strip() for part in names.split(",") if part.strip()]
+    chosen = [p for p in hashed if any(part in p.name for part in parts)]
+    for part in parts:
+        if not any(part in p.name for p in chosen) and any(part in n for n in everything):
+            print(f"{part}: no hashes: only accepted and extract examples have them")
+    unknown = [part for part in parts if not any(part in name for name in everything)]
+    return [str(p.relative_to(ROOT)) for p in chosen], unknown
+
+
+def ask(compiler, std_dir, cache, how, targets):
+    """What `dev hashes` says of each target, by target, and its exit code."""
+    kept = {k: v for k, v in os.environ.items() if not k.startswith("STITCHWORT_")}
+    env = kept | {
+        "STITCHWORT_JOBS": os.environ.get("STITCHWORT_JOBS", "2"),
+        "STITCHWORT_STD_DIR": str(std_dir),
+    }
+    ran = subprocess.run(
+        [str(compiler), "dev", "hashes", how, "--cache-dir", str(cache), *targets],
+        cwd=ROOT, env=env, text=True, encoding="utf-8",
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+    )
+    if "unrecognized subcommand 'hashes'" in ran.stdout:
+        refuse(f"{compiler} has no `dev hashes`: it is from before SW-8743", 2)
+    said, target = {}, None
+    for line in ran.stdout.splitlines():
+        head = next((t for t in targets
+                     if line.startswith((f"{t}: ", f"error: {t}: "))), None)
+        target = head or target
+        if target is None:
+            print(line)
+        else:
+            said.setdefault(target, []).append(line)
+    if missing := [t for t in targets if t not in said]:
+        refuse(f"{compiler} (exit {ran.returncode}) said nothing of {', '.join(missing)}", 1)
+    return {t: "\n".join(lines) for t, lines in said.items()}, ran.returncode
+
+
+def verdict(target, now, before):
+    """What a base compiler's answer says of this one's."""
+    good = f"{target}: as recorded"
+    if now == good:
+        return "your change makes it as recorded" if before != good else None
+    if before == good:
+        return "YOUR CHANGE moved it: it was as recorded before"
+    if before == now:
+        return "STALE BEFORE your change, which doesn't move it"
+    return "stale before your change, WHICH MOVES IT TOO; before:\n" + before
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--update", action="store_true")
+    path_or_none = lambda text: Path(text) if text else None  # noqa: E731
+    for option in ("--compiler", "--std-dir", "--base", "--base-std"):
+        parser.add_argument(option, type=path_or_none)
+    parser.add_argument("--prelude", action="store_true")
+    parser.add_argument("names", nargs="?", default="")
+    args = parser.parse_args()
+
+    targets, unknown = matching(args.names)
+    if args.prelude:
+        targets.insert(0, "prelude")
+    if not targets:
+        for part in unknown:
+            print(f"hash-run: no example's name contains `{part}`", file=sys.stderr)
+        return 2 if unknown or not args.names else 0
+    base_std = args.base and (args.base_std or args.base.resolve().parent / "std")
+    if args.base and not (args.base.is_file() and base_std.is_dir()):
+        refuse(f"no compiler {args.base}, or no library {base_std} (BASE_STD=DIR)", 2)
+
+    # With no compiler named, the tasks go on to the test binary.
+    stale = 2 if args.compiler or args.base else 3
+    triple = os.environ.get("CARGO_BUILD_TARGET", "")
+    path = (args.compiler or ROOT / "target" / triple / "release/stitchwort").resolve()
+    if not path.is_file():
+        refuse(f"no compiler at {path}", stale)
+    if args.compiler is None:
+        newer = built.newer_sources(path, "stitchwort-cli", dev=False)
+        if newer:
+            refuse(f"{path} is older than its sources ({built.named(newer)})", stale)
+
+    os.nice(19)
+    cache = ROOT / ".stitchwort/cache"
+    before = {}
+    if args.base:
+        # First, since recording would change what it is compared with.
+        before, _ = ask(args.base.resolve(), base_std.resolve(), cache / "base",
+                        "--compare", targets)
+    now, code = ask(path, (args.std_dir or ROOT / "crates/elab/src/std").resolve(), cache,
+                    "--write" if args.update else "--compare", targets)
+    for target in targets:
+        print(now[target])
+        if before and not args.update and (why := verdict(target, now[target], before[target])):
+            print(f"  {why}")
+    if args.update and before:
+        for target in targets:
+            if before[target] != f"{target}: as recorded":
+                print(f"{target}: was stale before your change")
+    for part in unknown:
+        print(f"hash-run: no example's name contains `{part}`", file=sys.stderr)
+    return 2 if unknown else (1 if code else 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
