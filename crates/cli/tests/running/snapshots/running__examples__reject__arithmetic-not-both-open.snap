@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `5 ≤ b`
+   ╭─[ reject/arithmetic-not-both-open.sw:6:61 ]
+   │
+ 6 │ theorem second ∀ (a b: Nat) (h: ¬(a < 5 ∧ b < 5)): 5 ≤ b := arithmetic
+   │                                                             ─────┬────  
+   │                                                                  ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 5
+   │           b = 0
+   │         `¬(a < 5 ∧ b < 5)` holds
+   │         `5 ≤ b` is false
+   │ 
+   │ Note 2: facts: `¬(a ≤ 4)` (case)
+   │ 
+   │ Note 3: atoms: `b`, `a`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): b = 0, a = 5
+   │ 
+   │ Note 5: in the case `¬(a < 5)` of the disjunction from h
+───╯

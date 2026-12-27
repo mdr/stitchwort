@@ -39,7 +39,8 @@ pub(super) struct Lib {
     /// (`linear::arm_facts`).
     pub(super) arms: bool,
     /// Whether what only a second try reads is read: types that hold one
-    /// number, and what a range refutes ([`Reader::read_range_further`]).
+    /// number, what a range refutes ([`Reader::read_range_further`]) and
+    /// what is refuted of two comparisons ([`Reader::read_not_both`]).
     /// `cases` leaves it as it starts, not read.
     pub(super) further: std::cell::Cell<Further>,
     /// Set when what wasn't read, for [`Lib::further`], is about a range.
@@ -87,6 +88,10 @@ pub(super) struct Lib {
     pub(super) decidable: DataId,
     pub(super) refute: DefId,
     pub(super) decidable_not: DefId,
+    pub(super) decidable_and: DefId,
+    pub(super) decidable_or: DefId,
+    /// `Decidable.elimProof d (ifYes: p → a) (ifNo: ¬p → a): a`.
+    pub(super) elim_proof: DefId,
     pub(super) not_not_of: DefId,
     /// `Nat.decEq`, `Int.decEq` and `Bool.decEq`: the decisions of the
     /// equations a double negation is read through.
@@ -736,6 +741,9 @@ impl Lib {
                 .def(Builtin::Refute)
                 .ok_or_else(|| missing("Std.Decidable.refute"))?,
             decidable_not: def("Std.Decidable.not")?,
+            decidable_and: def("Std.Decidable.and")?,
+            decidable_or: def("Std.Decidable.or")?,
+            elim_proof: def("Std.Decidable.elimProof")?,
             not_not_of: def("Std.Decidable.notNotOf")?,
             dec_eq: [
                 def("Std.Nat.decEq")?,

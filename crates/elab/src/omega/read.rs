@@ -352,6 +352,69 @@ impl Reader<'_> {
         Ok(())
     }
 
+    /// `¬(p ∧ q)`, for `p` and `q` made of comparisons, as `¬p ∨ ¬q`, by a
+    /// decision of one of them: only in a second try ([`Further`]). The
+    /// `else` of `if h: p && q` holds one.
+    #[inline(never)]
+    fn read_not_both(&mut self, cx: &Ctx, p: &Value, q: &Value, from: Reading) -> Result<()> {
+        let lib = self.lib;
+        if !all_read(cx, lib, p)? || !all_read(cx, lib, q)? {
+            return Ok(());
+        }
+        if lib.further.get() != Further::Read {
+            lib.further.set(Further::Met);
+            return Ok(());
+        }
+        // The side decided: `¬` of it where it fails, and of the other, given
+        // it, where it holds.
+        let (side, decided) = match decision(cx, lib, p)? {
+            Some(decided) => (0, decided),
+            None => match decision(cx, lib, q)? {
+                Some(decided) => (1, decided),
+                None => return Ok(()),
+            },
+        };
+        let g = cx.g();
+        // Under `yes => no => …`, the two sides' proofs in order.
+        let (yes, no) = (Term::Var(1), Term::Var(0));
+        let pair = match side {
+            0 => vec![yes, no],
+            _ => vec![no, yes],
+        };
+        let pair = Term::ctor(lib.and, 0, pair);
+        // A `proof` made here takes its argument by substitution, as for
+        // `¬(p ∨ q)`.
+        let refuted = match from.proof.strip_loc() {
+            Term::Lam(_, Icit::Explicit, body, _) => {
+                body.shift(&g, 2, 1)?.instantiate(&g, &pair)?
+            }
+            _ => Term::app(from.proof.shift(&g, 2, 0)?, pair),
+        };
+        let lam = |name: &str, body: Term| {
+            Term::Lam(
+                name.into(),
+                Icit::Explicit,
+                Rc::new(body),
+                ProofMark::Unknown,
+            )
+        };
+        let holds = lam(
+            "yes",
+            Term::ctor(lib.or, 1 - side, vec![lam("no", refuted)]),
+        );
+        let fails = lam("not", Term::ctor(lib.or, side, vec![Term::Var(0)]));
+        let not = cx.eval(&Term::Def(lib.not))?;
+        let not = |p: &Value| stitchwort_core::value::apply(&g, not.clone(), p.clone());
+        let either = Value::Data(lib.or, vec![not(p)?, not(q)?].into());
+        let proof = [cx.quote_folded([p, q][side])?, cx.quote_folded(&either)?]
+            .into_iter()
+            .fold(Term::Def(lib.elim_proof), |f, arg| {
+                Term::app_icit(f, arg, Icit::Implicit)
+            });
+        let proof = apps(proof, vec![decided, holds, fails]);
+        self.read(cx, proof, &either, from.origin, from.depth + 1)
+    }
+
     /// What only a second try reads of a membership `member` in a range
     /// ([`Further`]), beside what its list says as computed:
     /// - `x ∉ a ..< b` (`refuted`: the fact is `Not member`) as `x < a ∨ b ≤
@@ -715,6 +778,9 @@ impl Reader<'_> {
                     let ty = stitchwort_core::value::apply(&g, not.clone(), side.clone())?;
                     self.read(cx, part, &ty, origin, depth + 1)?;
                 }
+            }
+            Value::Data(d, sides) if *d == lib.and && sides.len() == 2 => {
+                self.read_not_both(cx, &sides[0], &sides[1], from)?;
             }
             Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
                 self.facts.push(from.fact(Kind::Ne, false, a, b));

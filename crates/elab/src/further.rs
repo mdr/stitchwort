@@ -54,8 +54,8 @@
 //! [`Checks::ran_out`] if it was for want of steps. Four do: `byFacts`
 //! searches further ([`crate::facts`]), `arithmetic` reads a type of one
 //! number as its number (`omega/one_field.rs`, SW-8311) and what `x ∉ a ..< b`
-//! says of the bounds (`omega/read.rs`, SW-8408), and takes the sides
-//! of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
+//! says of the bounds (`omega/read.rs`, SW-8408), or `¬(p ∧ q)` of its two
+//! sides (the same, SW-8752), and takes the sides of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
 //! asks the unnamed `match`es around it for their equations
 //! ([`crate::auto::Obligation::wants_equation_of`], SW-8499) and has
 //! `arithmetic` read ranges as their bounds (`auto.rs`,
