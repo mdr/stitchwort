@@ -118,6 +118,8 @@ fn failed_before(g: &Unifier<'_>, key: LastKey, a: &Value, b: &Value) -> Result<
 /// those that took a while, and put no row constraint aside and gave no
 /// fallback since, neither of which their caller takes back.
 #[inline(never)]
+// `WORTH_FILING` is 0 in tests.
+#[allow(clippy::absurd_extreme_comparisons)]
 pub(super) fn record_last(g: &Unifier<'_>, pairs: &[LastPair]) -> Result<()> {
     let (_, postponed, fallbacks) = effects(g);
     let steps = g.machine.budget.total_work();
