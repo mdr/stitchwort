@@ -119,6 +119,9 @@ def Sql.Stepping.StepsWithClock [e: Effects] (failing: Bool)
 --| A program whose type has no `Throw` is moved to a type that has one, and
 --| the laws about loops fit no program that was moved. Give its type a `Throw r`,
 --| or write it as `Throw.never (() => …)` and prove it with [`Sql.Steps.never`].
+@[
+  auto.help "`Sql.Steps` is for a program that uses the database, `Fail` and `Throw`, and its laws fit no other: for one that reads the clock as well, state the theorem with `Sql.StepsWithClock rule (() => …)`, which is proved the same way, and for one that calls another service with `Sql.StepsCalling rule (() => …)`"
+]
 def Sql.Steps [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r | e} a): Prop :=
   Sql.Stepping.Steps [e := e] False rule prog
 
@@ -132,12 +135,18 @@ def Sql.Steps [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Thro
 --| proves either. In a transaction too the body's operations are followed from
 --| their failures. That asks more than is needed there, since nothing of a
 --| transaction with a failure in it is saved.
+@[
+  auto.help "`Sql.StepsThroughFailures` is for a program that uses the database, `Fail` and `Throw`, and its laws fit no other: for one that reads the clock as well, state the theorem with `Sql.StepsWithClockThroughFailures rule (() => …)`, which is proved the same way"
+]
 def Sql.StepsThroughFailures [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r | e} a): Prop :=
   Sql.Stepping.Steps [e := e] True rule prog
 
 --| [`Sql.Steps`] for a program that may read the clock as well. Its laws have
 --| the same names, and [`Sql.StepsWithClock.transaction`] goes from one to the
 --| other.
+@[
+  auto.help "`Sql.StepsWithClock` is for a program that uses the database, the clock, `Fail` and `Throw`, and its laws fit no other: for one that calls another service, state the theorem with `Sql.StepsCalling rule (() => …)`"
+]
 def Sql.StepsWithClock [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Clock, Throw r | e} a): Prop :=
   Sql.Stepping.StepsWithClock [e := e] False rule prog
 

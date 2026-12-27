@@ -3278,7 +3278,7 @@ fn call(
         }
         if !cx.unify(&rty, &dom)? {
             let span = recv.span();
-            return Err(Diagnostic::error(
+            let e = Diagnostic::error(
                 "E-TYPE-MISMATCH",
                 format!("{} doesn't fit `{key}`'s parameter", shown(recv)),
             )
@@ -3289,7 +3289,8 @@ fn call(
                     cx.show(&dom),
                     cx.show(&rty)
                 ),
-            ));
+            );
+            return Err(cx.with_other_abilities_help(e, &[&rty]));
         }
         // The receiver's value is computed only if the result type needs it
         // (docs/proposals/checker-evaluation.md).

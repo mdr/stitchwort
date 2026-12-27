@@ -125,7 +125,9 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// others ([`Elaborator::auto_help`]), or that `cases`, written as an argument
 /// of the call, doesn't prove it. Not for one that is false or that there
 /// is no instance for, which the error says itself. Also for an ability that
-/// an argument performs and its parameter's type hasn't.
+/// an argument performs and its parameter's type hasn't, and for a proof that
+/// doesn't fit, where a call of the definition is one of the two types and its
+/// own implicit row has been given abilities.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 
 /// One attribute the compiler knows.
