@@ -9,9 +9,10 @@
 //! double ([`stitchwort_core::budget::PROGRESS_FIRST`]): about 7 seconds,
 //! then 14, 28, and so on, until the check finishes or runs out. The count is
 //! of all the steps taken for the declaration. Its limit of 10 billion is for
-//! one way of checking it: a way tried after another failed has as many again,
-//! and what is tried on the side isn't counted in either, so that a proof
-//! accepted without a try isn't refused with it. So the total has no limit of
+//! one way of checking it: some of the ways tried after one failed share what
+//! is left of it, others have a limit of their own, and what is tried on the
+//! side isn't counted in either, so that a proof accepted without a try isn't
+//! refused with it. So the total has no limit of
 //! its own, and the note says so (SW-8800). Counting steps rather than time,
 //! the notes are the same on every run and need no thread or timer. Without a
 //! sink nothing is installed, and checking is as it was.
