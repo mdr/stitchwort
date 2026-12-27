@@ -1,5 +1,5 @@
 {
-  "next": 8843,
+  "next": 8845,
   "tickets": [
     {
       "id": 47,
@@ -89835,9 +89835,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.\n\nWhat sql.names waits for is in docs/proposals/sql-mark.md (0f673b4842, in batch 80). Waits for D4224.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, finding 7. Database decision, provisional by the orchestrator: yes, the same words as D4244.\n\nTaken back by the orchestrator, 26 Dec 20:18: the provisional yes was a mistake. Whether columns may have other names than their fields is D4224, open and Matt's (SW-8065, docs/proposals/sql-mark.md); and it needs every statement to take names from the table's shape first (lane/SW-8245-names, a WIP far behind main). Nothing built. To do after D4224, and after SW-8678.\n\nWhat sql.names waits for is in docs/proposals/sql-mark.md (0f673b4842, in batch 80). Waits for D4224.\n\nSW-8839 met it from the other side: a column on_call can't be a field onCall; @[sql.name \"on_call\"] is an unknown attribute and the message suggests js.name. A new mark is Matt's.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -92932,7 +92932,7 @@
     {
       "id": 8839,
       "title": "Example: doctors on call (write skew), proved: at least one is on call however requests interleave, and the split version shown to break it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92940,10 +92940,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.",
+      "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.\n\nDone (514628a326), read and its four tests run by the orchestrator, in batch 92: docs/guide/examples/on-call.sw and chapter 15's 'Two doctors on call'. alwaysCovered holds for any list of turns; leavingDoesNot proves that the version without a transaction doesn't keep the rule. On PostgreSQL 18.6: both commit at Read Committed and Repeatable Read, one is refused with 40001 at Serializable; the service at two requests a moment, 300 rounds: never nobody on call, against 248 rounds without the transaction. For batch 92's check: guide:: and warning_pins::guide_example_warnings_stay_within_their_pins. Model result: Opus, worked, 10 min (est. 35).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "514628a326"
+      ]
     },
     {
       "id": 8840,
@@ -92989,6 +92991,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8794, 27 Dec: byAName of law-that-carries-over.sw loses its note in a file without the theorem before it. Steps of its own for each law, as the new note has; try the nearest by shape first.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8843,
+      "title": "Laws for 'at least one' rules: a sum of Nats above 0 has an element whose part is above 0; a row there before a set is there after it, changed or not",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From SW-8839, 27 Dec: somebodyCounted and goOnCovered in docs/guide/examples/on-call.sw prove them by hand, and finishFair in workshop.sw builds the same mark function.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8844,
+      "title": "A throwaway PostgreSQL for lanes: a script that starts one on a free port and always stops it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
