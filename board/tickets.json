@@ -84992,7 +84992,7 @@
     {
       "id": 8408,
       "title": "arithmetic can't prove a membership in an Int range with literal bounds, even from the bounds",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85002,7 +85002,7 @@
       "epic": "proof-automation",
       "body": "From SW-8355.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90992,7 +90992,7 @@
     {
       "id": 8735,
       "title": "(x => []).reverse is told 'it is a proof for every x', about a plain function",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91104,7 +91104,7 @@
     {
       "id": 8742,
       "title": "W-MATCH-NOT-FOUND repeats what the arm's error says (sql-proof-lost-* gain up to 39 lines), and isn't given when an arm is written with a hole (h _); a match on an expression with an if inside a record with laws still needs rewrite in its arm",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
