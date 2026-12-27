@@ -92698,7 +92698,7 @@
     {
       "id": 8824,
       "title": "A changed test that reads the database, (reservedOn ..).fetch + .. > .., isn't named as the stale match: the search finds no such comparison in the folded goal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92706,7 +92706,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8809, 27 Dec: keep-8809/q/int.sw. More steps, a larger limit and simplifying lambdas didn't help. What is left of trial 16's obstacle 2: the project's error doesn't lead to the cause.\n\nStarted 13:22 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8824 from batch 92.\n\nDone (3cb89d2cca), read by the orchestrator; its example suite is running before the merge. The comparison was in the goal all along: a lambda round the operand, the proposition against its Bool, and in the project a goal too large to read hid it. Model result: Opus, worked, 71 min (est. 50).",
+      "body": "From SW-8809, 27 Dec: keep-8809/q/int.sw. More steps, a larger limit and simplifying lambdas didn't help. What is left of trial 16's obstacle 2: the project's error doesn't lead to the cause.\n\nStarted 13:22 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8824 from batch 92.\n\nDone (3cb89d2cca), read by the orchestrator; its example suite is running before the merge. The comparison was in the goal all along: a lambda round the operand, the proposition against its Bool, and in the project a goal too large to read hid it. Model result: Opus, worked, 71 min (est. 50).\n\nExample suite 5 of 5 on 3cb89d2cca; in batch 92 since 14:39.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
