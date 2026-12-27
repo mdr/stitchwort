@@ -1928,6 +1928,16 @@ impl Session {
         }
     }
 
+    /// The library files that `file`, loaded without errors, imports from by
+    /// name and that this check hasn't looked at, since the file uses nothing
+    /// they declare, nor an earlier one that found no errors
+    /// ([`stitchwort_elab::Elaborator::unchecked_imports`]).
+    pub fn unchecked_imports(&self, file: FileId) -> Vec<String> {
+        let text = &self.sources.get(file).text;
+        let (module, _) = parse_module_recovering(file, text, self.elab.options.limits.stack);
+        self.elab.unchecked_imports(&module)
+    }
+
     /// Loads several files of one namespace as one module: for tests, until
     /// projects load (`docs/proposals/multi-file.md` §4.4). Each file is
     /// `(name, text)`, and all must start with the same namespace line.

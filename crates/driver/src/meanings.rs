@@ -118,6 +118,9 @@ pub struct Marks {
     /// The definitions of the program that the elaborator made out of parts
     /// of others: a `match`, a local definition.
     helpers: Rc<HashMap<DefId, Helper>>,
+    /// What the compiler made for a definition of the program (`f.%body`,
+    /// `f.unfold`), with that definition.
+    made_for: Rc<HashMap<DefId, DefId>>,
     /// The interfaces marked `@[audit.given]` that each definition of the
     /// program passes an instance of by hand, other than the one found.
     given: Rc<HashMap<DefId, Vec<DataId>>>,
@@ -141,10 +144,12 @@ impl Marks {
             checked: g.env.registry().loaded_data(Builtin::SqlChecked),
             library_files: session.elab.std_file_count(),
             helpers: Rc::default(),
+            made_for: Rc::default(),
             given: Rc::default(),
         };
         if !marks.none() {
             marks.helpers = Rc::new(helpers(session, g, marks.library_files));
+            marks.made_for = Rc::new(made_for(g, marks.library_files));
             let program = programs(g, marks.library_files);
             marks.given = Rc::new(session.elab.given_instances(program, &marks.marked.given));
         }
@@ -277,21 +282,27 @@ impl Marks {
     }
 
     fn describe_one(&self, session: &Session, g: &Ev, id: DefId) -> Vec<Meaning> {
-        let def = g.def(self.helpers.get(&id).map_or(id, |h| h.named));
+        let named = self.helpers.get(&id).map_or(id, |h| h.named);
+        let named = self.made_for.get(&named).copied().unwrap_or(named);
+        let def = g.def(named);
+        let name = as_written(def.name()).to_string();
         let (file, line) = crate::render::location(&session.sources, def.span());
         let holds_text = |other: &DefId| matches!(g.def(*other).ty().strip_loc(), Term::Data(data, _) if Some(*data) == self.checked);
         let text = (g.def(id).body().into_iter())
             .flat_map(|body| body.subterms())
             .find_map(|(sub, _)| match sub {
-                Term::Def(other) if holds_text(other) => Some(g.def(*other).name().to_string()),
+                Term::Def(other) if holds_text(other) => {
+                    let other = self.made_for.get(other).unwrap_or(other);
+                    Some(as_written(g.def(*other).name()).to_string())
+                }
                 _ => None,
             })
-            .unwrap_or_else(|| def.name().to_string());
+            .unwrap_or_else(|| name.clone());
         let given = self.given_by(g, id);
         ([Kind::Text, Kind::Instance, Kind::Operation].into_iter())
             .map(|kind| Meaning {
                 kind,
-                name: def.name().to_string(),
+                name: name.clone(),
                 at: format!("{file}:{line}"),
                 text: (kind == Kind::Text).then(|| text.clone()),
                 by: (given.iter())
@@ -342,6 +353,39 @@ fn programs(g: &Ev, library_files: usize) -> impl Iterator<Item = DefId> {
     (0..g.env.def_count())
         .map(DefId)
         .filter(move |id| g.def(*id).span().file.index() >= library_files)
+}
+
+/// Those of the program's definitions that the compiler made for another one,
+/// each with that one. Such a definition's name extends the other's, and it has
+/// the other's own span ([`crate::audit::Generated`]).
+fn made_for(g: &Ev, library_files: usize) -> HashMap<DefId, DefId> {
+    let program = || programs(g, library_files);
+    let at: HashMap<&str, DefId> = program().map(|id| (&**g.def(id).path(), id)).collect();
+    program()
+        .filter_map(|id| {
+            let def = g.def(id);
+            let owner = std::iter::successors(outer(def.path()), |p| outer(p))
+                .filter_map(|p| at.get(p).copied())
+                .filter(|owner| g.def(*owner).span() == def.span())
+                .last()?;
+            Some((id, owner))
+        })
+        .collect()
+}
+
+/// The name that `path` extends by one part.
+fn outer(path: &str) -> Option<&str> {
+    path.rsplit_once('.').map(|(outer, _)| outer)
+}
+
+/// The part of a definition's name that a person wrote: `inDefault.order` for
+/// `inDefault.order%default`, the default of `inDefault`'s parameter `order`.
+/// `%` can't be written in a name.
+fn as_written(name: &str) -> &str {
+    match name.split_once('%') {
+        Some((written, _)) if !written.is_empty() => written.trim_end_matches('.'),
+        _ => name,
+    }
 }
 
 /// The program's helpers. One is named under what it was made out of

@@ -86,3 +86,16 @@ law once more, and carries the proof back with the equation. A proof that passes
 
 `Sql.Steps.mapMoved` and its like, about a moved loop. Small, and in the library alone, but one more name
 to learn for each loop and kind of handler, and `.view` still isn't the same to the law.
+
+## Since then: the message (SW-8886)
+
+`rule => Sql.Steps.map (room => cases)` now reports the law, with the note about the moved loop, and not
+the inner `cases` on `_f room`. The note was looked for already, by comparing the law's conclusion with the
+goal, but `Sql.Stepping.Steps _failing _rule (…)` computes to nothing while `_failing` is unknown, so the
+two had no part in common. The unknowns that fit the goal are now worked out for that comparison alone
+(`moved_apart`, crates/elab/src/check/apply.rs), and undone after it. The same step is what B above needs
+to compare the conclusion before the arguments.
+
+`rule => cases then Sql.Steps.mapThen (room => cases) (views => cases)` still shows the inner `cases`:
+`mapThen` proves something of `next (xs.map f)` with `next` unknown, which doesn't say where in the goal the
+loop is.

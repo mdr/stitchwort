@@ -1674,14 +1674,11 @@ impl Elaborator {
 
     /// What each `rewrite repeatedly` checked since
     /// [`Elaborator::record_expansions`] did, one per check of a call;
-    /// [`expansion_text`] writes the `rewrite` steps of a call.
+    /// [`expansion_text`] writes the `rewrite` steps of a call. Ends the
+    /// recording.
     pub fn take_expansions(&self) -> Vec<Expansion> {
-        self.session
-            .expansions
-            .borrow_mut()
-            .as_mut()
-            .map(std::mem::take)
-            .unwrap_or_default()
+        self.end_check_afresh();
+        self.session.expansions.take().unwrap_or_default()
     }
 
     /// The definition with key `key` (its full name), if there is one.

@@ -1,4 +1,5 @@
 use super::*;
+use stitchwort_core::value::{Elim, apply_icit, body_seen};
 
 pub(super) fn ctor_args<'a>(args: &[Arg<'a>]) -> Vec<CtorArg<'a>> {
     args.iter()
@@ -1748,13 +1749,14 @@ pub(super) fn finish_application(
                 // continuation cases it is for print types of 140 and 250
                 // characters, longer than the `decEq` type of the case it
                 // is noise in, so length cannot tell them apart.
-                // Not when the program was moved to more abilities: then no
-                // lambda could have fitted, and `mismatch` says why.
-                Some(_) if cx.moved_on_one_side(expected, &ty).is_some() => {
-                    cx.mismatch(expected, &ty)
-                }
                 Some(first) => {
-                    if first.code == "E-TYPE-MISMATCH" && !crate::numbers::all_unknown(cx, &ty)? {
+                    if let Some(moved) =
+                        moved_apart(cx, &first, (expected, expecting_named.as_ref()), &ty)
+                    {
+                        moved
+                    } else if first.code == "E-TYPE-MISMATCH"
+                        && !crate::numbers::all_unknown(cx, &ty)?
+                    {
                         (*first).with_note(format!(
                             "the call's own type `{}` also does not match the expected type `{}`",
                             cx.show(&ty),
@@ -1796,6 +1798,114 @@ pub(super) fn finish_application(
     }
     let own = own_dictionaries(&term);
     Ok((term, found_dictionaries(cx, &own, ty)?))
+}
+
+/// The error where an application's own type `ty` isn't what is expected of it
+/// because only one of the two moves the program to more abilities: then no
+/// argument could have fitted, and `first`, the error of the first that failed,
+/// is about unknowns that the move left open. `named` is what is expected before
+/// it was unfolded.
+///
+/// A law's other unknowns may hide the move: `Sql.Stepping.Steps _failing _rule
+/// _prog` computes to nothing until `_failing` is known, where the goal says
+/// `False`. So those that fit the goal are worked out for the comparison
+/// (SW-8886), unless `first` is of a kind that says what else to try.
+#[cold]
+#[inline(never)]
+fn moved_apart(
+    cx: &mut Ctx,
+    first: &Diagnostic,
+    (expected, named): (&Value, Option<&Value>),
+    ty: &Value,
+) -> Option<Diagnostic> {
+    if cx.moved_on_one_side(expected, ty).is_some() {
+        return Some(cx.mismatch(expected, ty));
+    }
+    let named = named.filter(|_| first.kind == Kind::Other)?;
+    // Not where nobody reads the error.
+    if cx.e.only_tested() || cx.e.decl.known_arms.failure_undone() {
+        return None;
+    }
+    let limits = stitchwort_core::Limits {
+        work: FITTING_STEPS,
+        ..crate::assume::side_limits()
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let left = crate::undo::LeftForRetries::note(cx);
+    let found = crate::known_arms::uncounted(cx, |cx| {
+        let elaborator = cx.e;
+        let budget = &elaborator.kernel.machine.budget;
+        let fitted = only_tested(cx, |cx| {
+            budget.aside(limits, || arguments_fitted(cx, named, ty))
+        });
+        if fitted.is_err() {
+            crate::undo::recovered(cx);
+        }
+        (matches!(fitted, Ok(true)) && cx.moved_on_one_side(named, ty).is_some())
+            .then(|| cx.mismatch(named, ty))
+    });
+    snapshot.restore(cx);
+    left.put_back(cx);
+    found
+}
+
+/// The most evaluation steps that [`arguments_fitted`] may take.
+const FITTING_STEPS: u64 = 3_000_000;
+
+/// The most names for one proposition that [`arguments_fitted`] opens.
+const NICKNAMES: usize = 4;
+
+/// Makes each argument of the proposition `ty` that can be the one that `named`
+/// gives in its place, where the two are calls of one definition once the names
+/// that `named` has for it are opened. Whether they are.
+fn arguments_fitted(cx: &mut Ctx, named: &Value, ty: &Value) -> Result<bool> {
+    let call = |value: &Value| match value {
+        Value::Call(id, spine, _) | Value::Neutral(Head::Def(id), spine) => {
+            Some((*id, spine.clone()))
+        }
+        _ => None,
+    };
+    let Some((law, proved)) = call(ty) else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    let mut named = named.clone();
+    for _ in 0..=NICKNAMES {
+        let Some((id, wanted)) = call(&named) else {
+            return Ok(false);
+        };
+        if id == law && wanted.len() == proved.len() {
+            for pair in proved.iter().zip(wanted.iter()) {
+                if let (Elim::App(a, _), Elim::App(b, _)) = pair {
+                    crate::undo::unify(cx, a, b)?;
+                }
+            }
+            return Ok(true);
+        }
+        // Only another name for a call: a case tree isn't run outside its
+        // definition.
+        let Some(body) = body_seen(&g, id).filter(|body| names_a_call(body)) else {
+            return Ok(false);
+        };
+        named = eval(&g, &[], body)?;
+        for elim in wanted.iter() {
+            let Elim::App(arg, icit) = elim else {
+                return Ok(false);
+            };
+            named = apply_icit(&g, named, arg.clone(), *icit)?;
+        }
+    }
+    Ok(false)
+}
+
+/// Whether a definition's `body` is a call of another one, under the
+/// definition's own parameters.
+fn names_a_call(body: &Term) -> bool {
+    let mut body = body.strip_loc();
+    while let Term::Lam(_, _, inner, _) = body {
+        body = inner.strip_loc();
+    }
+    matches!(body.spine().0.strip_loc(), Term::Def(_))
 }
 
 /// Whether `ty`, an application's own type, is `expected` once the proofs

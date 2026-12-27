@@ -50,6 +50,17 @@ struct Noted {
     arms: Vec<Span>,
     /// What its errors say of it already, if anything.
     said: Option<String>,
+    /// Whether the `match` is on nothing else.
+    alone: bool,
+}
+
+/// What the goal asks in place of what a `match` is on.
+pub(crate) struct Asked {
+    /// The label for the error.
+    pub(crate) text: String,
+    /// Whether no hypothesis has what it is on either, as far as was seen, so
+    /// that the `match` decides nothing at all.
+    pub(crate) idle: bool,
 }
 
 /// `state::Decl::said_where`.
@@ -63,7 +74,7 @@ pub(crate) struct SaidWhere {
     /// each with how often it may be.
     wanted: RefCell<Vec<(Span, usize)>>,
     /// What was found, and of which.
-    found: RefCell<Option<(Span, String)>>,
+    found: RefCell<Option<(Span, Asked)>>,
     /// Where the error is that it is for, while looking.
     looking: Cell<Option<Span>>,
 }
@@ -97,7 +108,7 @@ impl SaidWhere {
     ) -> Vec<Diagnostic> {
         let elsewhere = self.elsewhere.borrow();
         let within = |arms: &[Span], e: &Diagnostic| {
-            (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(*arm, at)))
+            (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(arm, at)))
         };
         let mut told_in: Vec<bool> = (elsewhere.iter())
             .map(|arms| told.iter().any(|e| within(arms, e)))
@@ -119,16 +130,18 @@ impl SaidWhere {
 
     /// Notes that a failed `match` is on the expression at `at`, which a
     /// hypothesis has and the goal, as far as was seen, hasn't; or that its
-    /// errors say `said` of it, which could be said better.
-    pub(crate) fn note(&self, at: Span, arms: impl Iterator<Item = Span>, said: Option<String>) {
+    /// errors say `said` of it, which could be said better. `alone`: it is on
+    /// nothing else.
+    pub(crate) fn note(&self, at: Span, arms: Vec<Span>, said: Option<String>, alone: bool) {
         let mut noted = self.noted.borrow_mut();
         if self.looking.get().is_some() || noted.iter().any(|n| n.at == at && n.said == said) {
             return;
         }
         noted.push(Noted {
             at,
-            arms: arms.collect(),
+            arms,
             said,
+            alone,
         });
     }
 
@@ -145,7 +158,7 @@ impl SaidWhere {
     /// What a look at the expression at `at` came to: `label`, or nothing to
     /// say, which is the last word unless the goal wasn't known (`unsettled`).
     /// Whether the check is done with.
-    pub(crate) fn looked(&self, at: Span, label: Option<String>, unsettled: bool) -> bool {
+    pub(crate) fn looked(&self, at: Span, label: Option<Asked>, unsettled: bool) -> bool {
         if let Some(label) = label {
             self.found.replace(Some((at, label)));
             return true;
@@ -184,7 +197,7 @@ impl Elaborator {
             .min_by_key(|at| at.start);
         let Some(blamed) = blamed else { return first };
         let around: Vec<&Noted> = (noted.iter())
-            .filter(|n| n.arms.iter().any(|arm| holds(*arm, blamed)))
+            .filter(|n| n.arms.iter().any(|arm| holds(arm, blamed)))
             .collect();
         if around.is_empty() {
             return first;
@@ -215,7 +228,7 @@ impl Elaborator {
         self.decl.local_helpers = helpers;
         self.put_back(before, aside);
         let found = self.decl.said_where.found.take();
-        let Some((at, text)) = found else {
+        let Some((at, Asked { text, idle })) = found else {
             return first;
         };
         let instead: Vec<&String> = (around.iter())
@@ -235,12 +248,40 @@ impl Elaborator {
                 None => {}
             }
         }
+        if idle {
+            let arms: Vec<Span> = (around.iter().filter(|n| n.at == at && n.alone))
+                .flat_map(|n| n.arms.iter().copied())
+                .collect();
+            let mut warnings = self.attempt.lambda_warnings.borrow_mut();
+            follows_from_outer(&mut warnings, &arms, || branches.iter().chain([&first]));
+        }
         drop(branches);
         first
     }
 }
 
-fn holds(arm: Span, at: Span) -> bool {
+/// Takes from `warnings` those that a `match` in one of `arms` didn't find its
+/// expression. `arms` are of a `match` that an error now says decides nothing:
+/// the goal in them is as it was, so a `match` that is right once the outer one
+/// is mended isn't found either, and the warning would send the reader to it
+/// (SW-8884). One that is wrong as well is warned about then. One of `errors`
+/// may point at such a warning, as that of a `match` with missing cases does;
+/// that warning stays.
+pub(crate) fn follows_from_outer<'d, E: Iterator<Item = &'d Diagnostic>>(
+    warnings: &mut Vec<Diagnostic>,
+    arms: &[Span],
+    errors: impl Fn() -> E,
+) {
+    warnings.retain(|w| {
+        let Some(at) = w.primary_span().filter(|_| w.kind == Kind::MatchNotFound) else {
+            return true;
+        };
+        !(arms.iter()).any(|arm| holds(arm, at))
+            || errors().any(|e| e.is_missing_unrefined() && e.labels.iter().any(|l| l.span == at))
+    });
+}
+
+fn holds(arm: &Span, at: Span) -> bool {
     arm.file == at.file && arm.start <= at.start && at.end <= arm.end
 }
 

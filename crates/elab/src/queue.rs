@@ -345,7 +345,7 @@ pub(crate) struct Queue {
 }
 
 /// The queue's lengths at a snapshot.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Mark {
     items: usize,
     log: usize,
