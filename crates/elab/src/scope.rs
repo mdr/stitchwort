@@ -1497,6 +1497,16 @@ impl Elaborator {
         self.root().strip_suffix('.')
     }
 
+    /// Whether no namespace of a program may start with `first`: `Std`,
+    /// `Main`, and what the library has.
+    pub fn is_reserved_namespace(&self, first: &str) -> bool {
+        let std = format!("{STD}.{first}");
+        first == STD
+            || first == "Main"
+            || self.scope.get(&std).is_some()
+            || self.scope.is_namespace(&std)
+    }
+
     /// Whether a file's namespace line may be used: not the library's, and
     /// not starting with the name of one of the library's namespaces.
     pub fn check_namespace_name(&self, decl: &ast::NamespaceDecl) -> Result<()> {
@@ -1517,8 +1527,7 @@ impl Elaborator {
             .with_label(decl.path.span, "`Main` is reserved")
             .with_note("choose another name for this file's namespace"));
         }
-        let std = format!("Std.{first}");
-        if self.scope.get(&std).is_some() || self.scope.is_namespace(&std) {
+        if self.is_reserved_namespace(first) {
             return Err(Diagnostic::error(
                 "E-NAMESPACE-RESERVED",
                 format!("`{first}` is a namespace of the standard library"),
