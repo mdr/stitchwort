@@ -26,7 +26,7 @@
 //! the goal is computed as far as it can be, which is then its next decision
 //! ([`Search::waits_for`]).
 
-use stitchwort_core::value::{Head, eval, force};
+use stitchwort_core::value::{Elim, Head, eval, force};
 use stitchwort_core::{DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
@@ -71,6 +71,8 @@ struct Place {
     term: Term,
     /// The unknown, as it stands in `term`.
     open: Term,
+    /// Its type.
+    ty: Value,
     /// The argument that was there.
     written: Term,
 }
@@ -374,6 +376,44 @@ impl<'c, 'e> Search<'c, 'e> {
         Ok(out)
     }
 
+    /// `on`, what the goal waits for ([`Search::waits_for`]), as `term`, of
+    /// type `ty`, with one call in it exchanged for a call of another
+    /// definition of the program's: `(taken shelf).any.value store` for
+    /// `(others id shelf).any.value store`. A goal that was computed has only
+    /// what the query comes to, which nobody wrote.
+    fn as_asked(&mut self, on: &Term, term: &Term, ty: &Value) -> Result<Option<Term>> {
+        let mut places = Vec::new();
+        self.opened(term, false, DEEPEST, &mut places)?;
+        places.truncate(PLACES);
+        places.retain(|place| {
+            let (head, args) = place.written.spine();
+            matches!(head, Term::Def(_)) && !args.is_empty()
+        });
+        if places.is_empty() {
+            return Ok(None);
+        }
+        let g = self.cx.g();
+        let program = self.program()?;
+        for place in &places {
+            for &id in &program {
+                let before = Snapshot::take(self.cx);
+                let (call, made) = self.applied(Term::Def(id), self.cx.eval(g.def(id).ty())?)?;
+                let asked = match crate::undo::unify(self.cx, &made, &place.ty) {
+                    Ok(true) => self.fit(&filled(&place.term, &place.open, &call), ty, on, false),
+                    Ok(false) => Ok(None),
+                    Err(e) => Err(e),
+                };
+                before.restore(self.cx);
+                match asked {
+                    Ok(None) => {}
+                    Err(e) if !crate::undo::fatal(&e) => {}
+                    asked => return asked,
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// What the goal has in place of `term`, of type `ty`, which it hasn't got:
     /// `term` with one other argument, each different one once.
     fn others(&mut self, term: &Term, ty: &Value) -> Result<Vec<Term>> {
@@ -456,18 +496,54 @@ impl<'c, 'e> Search<'c, 'e> {
         }
     }
 
+    /// [`Search::waits_for`], also where the goal says something of what waits
+    /// that isn't known, `rule (run program shop)` for any `rule`.
+    fn asks(&self, goal: &Value) -> Result<Option<Term>> {
+        let Value::Neutral(Head::Var(..), spine) = force(&self.cx.g(), goal.clone())? else {
+            return self.waits_for(goal);
+        };
+        for elim in spine.iter() {
+            if let Elim::App(arg, _) = elim
+                && let Some(on) = self.waits_for(arg)?
+            {
+                return Ok(Some(on));
+            }
+        }
+        Ok(None)
+    }
+
     /// `on`, what the goal waits for ([`Search::waits_for`]), as one would
-    /// write it. `later`: see [`Search::as_later`].
-    fn worded(&mut self, on: &Term, later: &[&Expr]) -> Result<Term> {
+    /// write it, and whether that has nothing of what the program computes to.
+    /// `later`: see [`Search::as_later`].
+    fn worded(&mut self, on: &Term, later: &[&Expr]) -> Result<(Term, bool)> {
         if let Some(on) = self.as_later(on, later)? {
-            return Ok(on);
+            return Ok((on, true));
         }
         let g = self.cx.g();
         let budget = &g.machine.budget;
         if let Some(Some(on)) = budget.limited_work(STEPS / 3, || self.as_field(on))? {
-            return Ok(on);
+            return Ok((on, true));
         }
-        self.written(on)
+        let on = self.written(on)?;
+        let computed = |t: &Term| matches!(t, Term::Lam(..));
+        let plain = !on.subterms().any(|(t, _)| computed(t));
+        Ok((on, plain))
+    }
+
+    /// Whether `on`, what the goal waits for, is what one of `readings`
+    /// computes to.
+    fn is_one_of(&mut self, on: &Term, readings: &[(Term, Value)]) -> Result<bool> {
+        let g = self.cx.g();
+        let kcx = &mut self.kcx;
+        let of = kernel::without_glue(&g, || kernel::infer(kcx, on))?.1;
+        let value = self.cx.eval(on)?;
+        for (term, ty) in readings {
+            // Values are compared at one type only.
+            if self.cx.conv_now(ty, &of)? && self.cx.conv_now(&self.cx.eval(term)?, &value)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// `on`, what the goal waits for ([`Search::waits_for`]), as one of
@@ -667,6 +743,7 @@ impl<'c, 'e> Search<'c, 'e> {
                     out.push(Place {
                         term: with(i, open.clone()),
                         open,
+                        ty: (*dom).clone(),
                         written: (*arg).clone(),
                     });
                 }
@@ -839,30 +916,29 @@ fn noted(
     let idle = unused(on, alts, &e) || others.borrow().iter().any(|e| unused(on, alts, e));
     let later = idle.then(|| later(alts));
     cx.reset(mark);
-    let before = Snapshot::take(cx);
-    let left = crate::undo::LeftForRetries::note(cx);
-    let found = crate::known_arms::uncounted(cx, |cx| {
-        crate::Elaborator::unnoted_in(cx, |cx| {
-            crate::check::only_tested(cx, |cx| {
-                let mut found = Vec::new();
-                for on in on {
-                    if let Some(place) =
-                        aside(cx, |cx| near_miss(cx, &on.read, goal, later.as_deref()))
-                    {
-                        found.push((on.at, place));
-                    }
-                }
-                found
-            })
-        })
+    let found = unnoticed(cx, |cx| {
+        let mut found = Vec::new();
+        for on in on {
+            if let Some(place) = aside(cx, |cx| near_miss(cx, &on.read, goal, later.as_deref())) {
+                found.push((on.at, place));
+            }
+        }
+        found
     });
-    before.restore(cx);
-    left.put_back(cx);
     let mut e = e;
     // An error that lists the `match`'s missing cases points at the warning.
     let warned_of = e.missing_data().is_some() && alternative(alts, &e).is_none();
+    let look_again = |at: Span, said: Option<String>| {
+        let arms = alts
+            .iter()
+            .filter_map(|alt| Some(alt.body.as_ref()?.span()));
+        cx.e.decl.said_where.note(at, arms, said);
+    };
     for (at, place) in found {
         let mut said = false;
+        if let InPlace::Next { text, plain: false } = &place {
+            look_again(at, Some(text.clone()));
+        }
         // The errors of the other alternatives are reported beside `e`, in
         // the source's order.
         let mut others = cx.e.attempt.branch_errors.borrow_mut();
@@ -870,8 +946,12 @@ fn noted(
         for e in others.chain([&mut e]) {
             match &place {
                 InPlace::Other(text) => label(e, at, text),
-                InPlace::Next(text) if unused(on, alts, e) => label(e, at, text),
-                InPlace::Next(_) => continue,
+                InPlace::Next { text, .. } if unused(on, alts, e) => label(e, at, text),
+                InPlace::Next { .. } => continue,
+                InPlace::Given => {
+                    look_again(at, None);
+                    break;
+                }
             }
             said = true;
         }
@@ -890,7 +970,165 @@ enum InPlace {
     Other(String),
     /// Nothing close: what the goal has next. Said only of an alternative
     /// that uses nothing of the `match` ([`unused`]).
-    Next(String),
+    Next {
+        text: String,
+        /// Whether that is written as the program or the proof writes it, not
+        /// as what it computes to.
+        plain: bool,
+    },
+    /// A hypothesis has it, which is reason enough for the `match`: nothing to
+    /// say here ([`crate::said_where`]).
+    Given,
+}
+
+/// Runs `search`, which is only for a message, and leaves no trace of it in
+/// the check.
+fn unnoticed<'e, T>(cx: &mut Ctx<'e>, search: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let before = Snapshot::take(cx);
+    let left = crate::undo::LeftForRetries::note(cx);
+    let found = crate::known_arms::uncounted(cx, |cx| {
+        crate::Elaborator::unnoted_in(cx, |cx| crate::check::only_tested(cx, search))
+    });
+    before.restore(cx);
+    left.put_back(cx);
+    found
+}
+
+/// Where the body is being checked only to look at the `match` `expr`
+/// ([`crate::said_where`]): looks for what `goal` asks in place of what it is
+/// on, and stops the check once there is no more to look at.
+#[inline]
+pub(super) fn looked_at(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<()> {
+    let (scrutinees, ..) = parts(expr);
+    match (scrutinees.iter()).any(|s| cx.e.decl.said_where.wants(s.expr.span())) {
+        true => look(cx, expr, goal),
+        false => Ok(()),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn look(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<()> {
+    let (scrutinees, alts, ..) = parts(expr);
+    let later = later(alts);
+    let decided =
+        cx.e.decl
+            .said_where
+            .blamed()
+            .is_some_and(|at| decided_there(alts, at));
+    for s in scrutinees {
+        let at = s.expr.span();
+        if !cx.e.decl.said_where.wants(at) {
+            continue;
+        }
+        if decided {
+            if cx.e.decl.said_where.looked(at, None, false) {
+                return Err(crate::said_where::done(at));
+            }
+            continue;
+        }
+        let mut unsettled = false;
+        let found = unnoticed(cx, |cx| {
+            aside(cx, |cx| {
+                asked_instead(cx, &s.expr, goal, &later, &mut unsettled)
+            })
+        });
+        if cx.e.decl.said_where.looked(at, found, unsettled) {
+            return Err(crate::said_where::done(at));
+        }
+    }
+    Ok(())
+}
+
+/// Whether the error at `at` is of a `cases` or a `byWalking` in one of
+/// `alts`, or in what is given to one: those decide what the goal asks by
+/// themselves.
+fn decided_there(alts: &[Alt], at: Span) -> bool {
+    let mut pending: Vec<&Expr> = alts.iter().filter_map(|alt| alt.body.as_ref()).collect();
+    while let Some(expr) = pending.pop() {
+        if !holds(expr.span(), at) {
+            continue;
+        }
+        match expr {
+            Expr::Cases { targets, .. } if targets.is_empty() => return true,
+            Expr::Walk(_) => return true,
+            _ => {}
+        }
+        crate::proof_chain::sub_expressions(expr, &mut pending);
+    }
+    false
+}
+
+/// What to say of the `match` on `expr`, which is no part of `goal` that was
+/// found: what the goal asks instead. `None` if it asks nothing, or something
+/// that one of `later`, the `match`es in the alternatives, is on: then this one
+/// is there for what it says of a hypothesis. `unsettled` is set where an
+/// unknown keeps the goal from being read.
+fn asked_instead(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: &Value,
+    later: &[&Expr],
+    unsettled: &mut bool,
+) -> Result<Option<String>> {
+    if matches!(expr, Expr::Var(_)) || !proposition(cx, goal)? {
+        return Ok(None);
+    }
+    let first = Snapshot::take(cx).metas();
+    let (term, ty) = infer(cx, expr)?;
+    let (term, ty) = insert(cx, term, ty)?;
+    let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
+    if has_unknown(&term) || crate::patlet::proposition(cx, &ty)? {
+        return Ok(None);
+    }
+    let term = term.beta_normal(&cx.g())?;
+    let mut readings = vec![(term, ty)];
+    readings.extend(decided(cx, expr, &readings[0].1)?);
+    // As the hypothesis has it: a name for the message.
+    let mut given = None;
+    'readings: for (term, _) in &readings {
+        let written = cx.quote_folded(&cx.eval(term)?)?;
+        for l in (0..cx.level()).rev() {
+            if super::occurs(&written, &cx.quote_folded(&cx.types[l])?) {
+                given = Some(cx.name_of_level(l).map(|name| format!("`{name}`")));
+                break 'readings;
+            }
+        }
+    }
+    let mut search = Search::new(cx, goal, first)?;
+    *unsettled = search.goal.as_ref().is_some_and(has_unknown);
+    for (term, ty) in &readings {
+        if search.has(term, ty)? {
+            return Ok(None);
+        }
+    }
+    let Some(next) = search.asks(goal)? else {
+        return Ok(None);
+    };
+    if search.is_one_of(&next, &readings)? || search.as_later(&next, later)?.is_some() {
+        return Ok(None);
+    }
+    let mut asked = None;
+    for (term, ty) in &readings {
+        if asked.is_none() {
+            asked = search.as_asked(&next, term, ty)?;
+        }
+    }
+    let asked = match asked {
+        Some(asked) => asked,
+        None => search.worded(&next, &[])?.0,
+    };
+    let asked = search.cx.show_term(&asked);
+    Ok(Some(match given {
+        Some(name) => format!(
+            "in {}, but the goal's next decision is on `{asked}`, which this `match` leaves open",
+            name.as_deref().unwrap_or("a hypothesis")
+        ),
+        None => format!(
+            "not in the goal, so this `match` decides nothing there: the goal's next decision is \
+             on `{asked}`"
+        ),
+    }))
 }
 
 fn label(e: &mut Diagnostic, at: Span, text: &str) {
@@ -1074,7 +1312,7 @@ fn near_miss(
         for l in 0..level {
             let ty = search.cx.quote_folded(&search.cx.types[l])?;
             if super::occurs(&written, &ty) {
-                return Ok(None);
+                return Ok(Some(InPlace::Given));
             }
         }
     }
@@ -1107,12 +1345,15 @@ fn near_miss(
     if others.is_empty()
         && let (Some(later), Some(next)) = (later, search.next.clone())
     {
-        let next = search.worded(&next, later)?;
-        return Ok(Some(InPlace::Next(format!(
-            "not in the goal, so this `match` decides nothing there: the goal's next decision is \
-             on `{}`",
-            search.cx.show_term(&next)
-        ))));
+        let (next, plain) = search.worded(&next, later)?;
+        return Ok(Some(InPlace::Next {
+            text: format!(
+                "not in the goal, so this `match` decides nothing there: the goal's next decision \
+                 is on `{}`",
+                search.cx.show_term(&next)
+            ),
+            plain,
+        }));
     }
     let cx = search.cx;
     Ok(some_of(cx, &others).map(|has| InPlace::Other(format!("not in the goal, which has {has}"))))

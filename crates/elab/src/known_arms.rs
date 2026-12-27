@@ -800,6 +800,8 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body, but for the `cases` that
         // ran out: the first check of the arm has noted those in it.
         cases_followed: _,
+        // Only a message reads it.
+        said_where: _,
         case_lines: _,
         failed_instance: _,
         type_names: _,
