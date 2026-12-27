@@ -9,7 +9,7 @@ expression: output
     │                                      ──────┬──────  
     │                                            ╰──────── `SafeNat` has no `parse`
     │ 
-    │ Note: the functions in `SafeNat` are `add`, `mul`, `ofBounded`, `ofNat`, `sub`, `sum`, `toFloat` and `toNat`
+    │ Note: the functions in `SafeNat` are `add`, `capped`, `mul`, `ofBounded`, `ofNat`, `sub`, `sum`, `toFloat` and `toNat`
 ────╯
 [E-UNKNOWN-NAME] Error: no function `parse` in `Example.Weight`
     ╭─[ reject/unknown-function-lists-functions.sw:18:33 ]
