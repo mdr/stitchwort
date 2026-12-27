@@ -17,6 +17,25 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
     {Clock, Sql db, Fail, Throw r} a :=
   Http.Client.givenFrom answers made prog
 
+--| [`Sql.outcomeAt`] for a handler that calls other services: at the time `now`,
+--| its calls answered by `answers`. It is
+--| `Sql.outcomeAt now (() => Client.given answers service)`, and a proof of one
+--| is a proof of the other where `service` is a handler with all of this row in
+--| its type.
+--|
+--| For a part that performs less, or a `() => …` that joins two parts, write this
+--| one. Its row is written out, so each part is moved to the row that the laws
+--| ([`Sql.StepsCalling`]) are about. Inside a `Client.given` the same text is moved
+--| to a row in another order, which is another program to the checker.
+-- `Client.given` is for any row `{Client | e}`, so what stands in it is moved to
+-- `Client` and then the rest, in one step; a handler with a written row is moved
+-- to that row, sorted, and from there to the other. Two moves are not one by
+-- computing where the program isn't known (SW-8769).
+def Sql.outcomeCalling (now: Instant)
+    (answers: Http.Client.Answers) (service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a):
+    () → {Sql db} Result (Result a r) Text :=
+  Sql.outcomeAt now (Sql.Stepping.answered answers 0 service)
+
 --| Each write and add of `prog` keeps `rule`, from any state that keeps it,
 --| whatever the other services it calls answer, or fail to:
 --| [`Sql.StepsWithClock`] for a handler that uses [`Http.Client`]. The calls may
@@ -72,6 +91,11 @@ def Sql.Stepping.answered (answers: Http.Client.Answers) (made: Nat)
 --| called, `_ _ now kept => …` goes on as for [`Sql.Steps`]: the first two are
 --| the answers and how many calls were made. A `_ => byComputing` is a program
 --| that has refused or failed.
+--|
+--| **A transaction that decides**, such as one that counts the places and takes
+--| the last, keeps the rule only from the state it counted, and so not step by
+--| step. [`Sql.keepsThenCalling`] joins a proof of it as a whole to a
+--| `Sql.StepsCalling` of what the handler does next.
 --|
 --| **The program's row** has to be this one, `Clock` and `Throw` included, or
 --| [`Sql.WorkerSteps`]'s: with fewer, the laws don't fit it. A part that makes
