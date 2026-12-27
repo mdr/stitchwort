@@ -91679,7 +91679,7 @@
     {
       "id": 8771,
       "title": "Small findings of trial 14: SHA-256 of an unknown text is worked out by rewrite and cases (E-RESOURCE, E-CASES-BUDGET); doc waits for the project's proofs; E-NO-NAMESPACE advises namespace Main, which is reserved; near names for JString, S n, Date.ofText, orFailWith, DecEq.eqSound; import Gym.Api (Paths.classes) accepted but not in scope; a row as Routes' argument is E-PARSE with no word of what to write; L-UNUSED-ABILITY on a handler that StepsCalling needs wide",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91687,7 +91687,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.",
+      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
