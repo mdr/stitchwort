@@ -91924,7 +91924,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.\n\nRead by the orchestrator, nothing wrong found: the error is kept in one place, emptied by any undoing, and given again only with the same call, solutions, attempt, context and rules. Merging it after SW-8796 clashes in state/attempt.rs (both add Mark::branch_errors).\n\nLane done: 74dfb684a2 (mend 0045d0ef7a, then the note with the editor measured). hash --std equal over 31,438 hashes; its counting test fails without the mend. Suites on Overmind from about 13:50; merge after SW-8796. Model result: Opus (Overmind), worked, 80 min (est. 75).\n\nShadow over all the corpora: the error given again 97 times, each the same as the inference left out; over 230 receivers that failed first and were right later were none of them given an old error. Trials 14 and 13 running.\n\n7ac571b286 has batch-94 merged in; its suites are running on Overmind. Section 21 of error-retry-cost.md.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.\n\nRead by the orchestrator, nothing wrong found: the error is kept in one place, emptied by any undoing, and given again only with the same call, solutions, attempt, context and rules. Merging it after SW-8796 clashes in state/attempt.rs (both add Mark::branch_errors).\n\nLane done: 74dfb684a2 (mend 0045d0ef7a, then the note with the editor measured). hash --std equal over 31,438 hashes; its counting test fails without the mend. Suites on Overmind from about 13:50; merge after SW-8796. Model result: Opus (Overmind), worked, 80 min (est. 75).\n\nShadow over all the corpora: the error given again 97 times, each the same as the inference left out; over 230 receivers that failed first and were right later were none of them given an old error. Trials 14 and 13 running.\n\n7ac571b286 has batch-94 merged in; its suites are running on Overmind. Section 21 of error-retry-cost.md.\n\nFor batch 94's check: SW-8876/8878, SW-8780 and SW-8848 all change dot.rs and meet there first: run dot_prefix:: and the unknown-field examples.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93500,7 +93500,7 @@
     {
       "id": 8870,
       "title": "cases splits the unknown rest of a program again and again: pottery's shownReads := rule => cases loses three tries of 20 M steps before the one that closes it in 1.65 M",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93667,7 +93667,7 @@
     {
       "id": 8879,
       "title": "In the editor, members after a dot and the goals panel's context wait for the whole library on an empty cache: load what they need, as for a file on its own; and share the rest of the library's check among threads (LibraryFill)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93707,7 +93707,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found on Overmind for SW-8866, 27 Dec: waiting_for_the_outermost (check/compare.rs:477) tries again if a lambda was put off (LambdaWaits::Used); a law tried by sibling_law's search can set that, and neither Snapshot nor LeftForRetries takes it back. FollowsDeclData.sw:82:15, five times, all failing. First count over all corpora whether such a try ever succeeds; if one does, stop: refusing it is Matt's.\n\nOn Overmind, lane/SW-8881 from 4cfd958903, est. 45 min, stop at 70.\n\nAlso to explain: reject/sql-only-reads-writes.sw reports another error once the law search is cheaper (SW-8866).\n\nAlso to look at: note_moved_lambda (lint.rs, SW-8873) infers functions for a hint with a plain Snapshot, without LeftForRetries, in declarations that pass; it should leave nothing either.\n\nMore places that elaborate for a hint or note in declarations that pass: note_composition and note_moved_lambda (lint.rs), the note on a piped match, the arm probe, W-NO-EFFECT, two trials for hints; and the 40 M pool that the last tries of cases share. Each is counted on batch 94's state; what can be put back exactly is, the pool only after its numbers are known.\n\nCount so far, with SW-8866 in: no second try set off only by a search or a hint in fmt (43 tries, one succeeded, all the program's own), AoC, roguelike, std. Accept examples and trials left. Hints take steps from the attempt round them in declarations that pass (note_moved_lambda 138 places in fmt, 50 in AoC; note_composition 15 and 46; arm probe 92): whether to set them apart is being measured.",
+      "body": "Found on Overmind for SW-8866, 27 Dec: waiting_for_the_outermost (check/compare.rs:477) tries again if a lambda was put off (LambdaWaits::Used); a law tried by sibling_law's search can set that, and neither Snapshot nor LeftForRetries takes it back. FollowsDeclData.sw:82:15, five times, all failing. First count over all corpora whether such a try ever succeeds; if one does, stop: refusing it is Matt's.\n\nOn Overmind, lane/SW-8881 from 4cfd958903, est. 45 min, stop at 70.\n\nAlso to explain: reject/sql-only-reads-writes.sw reports another error once the law search is cheaper (SW-8866).\n\nAlso to look at: note_moved_lambda (lint.rs, SW-8873) infers functions for a hint with a plain Snapshot, without LeftForRetries, in declarations that pass; it should leave nothing either.\n\nMore places that elaborate for a hint or note in declarations that pass: note_composition and note_moved_lambda (lint.rs), the note on a piped match, the arm probe, W-NO-EFFECT, two trials for hints; and the 40 M pool that the last tries of cases share. Each is counted on batch 94's state; what can be put back exactly is, the pool only after its numbers are known.\n\nCount so far, with SW-8866 in: no second try set off only by a search or a hint in fmt (43 tries, one succeeded, all the program's own), AoC, roguelike, std. Accept examples and trials left. Hints take steps from the attempt round them in declarations that pass (note_moved_lambda 138 places in fmt, 50 in AoC; note_composition 15 and 46; arm probe 92): whether to set them apart is being measured.\n\nCount through but for two slow accept examples (cases-follows-a-handler, cases-beside-too-large, running again): with SW-8866's search, no second try set off only by a search or a hint in fmt, AoC, roguelike, std, 1,421 of 1,423 accept examples, trials 14 and 13; the two that succeed are the programs' own. Main's old search leaked five times in FollowsDeclData, all failed. The mend for lambda_waits may be pushed.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93750,7 +93750,7 @@
     {
       "id": 8884,
       "title": "W-MATCH-NOT-FOUND names a correct match that comes after the mistaken one (wrong-query-four.sw): leave it out where an outer match is marked as deciding nothing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
