@@ -25,6 +25,36 @@
 //!
 //! **Where.** The bodies of definitions and theorems. Not one with a `?`:
 //! its goals are those of the first check.
+//!
+//! # Checked again without early looks
+//!
+//! The early look inside calls (`cases::inside_early`, SW-8870) can prove a
+//! `cases` before the try that would have. A declaration can then fail where
+//! it wouldn't have with that try's proof:
+//!
+//! - the kernel can refuse the type of a split (`cases::refused_split`);
+//! - `t` of a `cases then t` can call the theorem itself, in a case only one
+//!   of the two tries comes to, and not terminate;
+//! - the kernel's check, or a term, can run out of steps, size or depth;
+//! - what the rest of the body may take goes by what was taken before it: a
+//!   `rewrite`'s second try has more steps after a longer search
+//!   ([`crate::known_arms::steps`]).
+//!
+//! So whatever it failed with, in its body or in the kernel's check of the
+//! whole, it is checked again from its body, once, as it would have been
+//! without looks, with all the steps it had
+//! ([`Elaborator::starts_over`]), and that check's errors are its errors. One
+//! that fails then takes as long as it did without looks, and what the first
+//! check took on top.
+//!
+//! The last check of a body that ran out, above, makes no looks either: it isn't
+//! made a second time.
+//!
+//! Looks are made only where that can be done: in the body of a theorem that is
+//! in no group with others. The kernel refuses a group part by part, and what
+//! was admitted by then can't be taken back. And after the kernel's check more
+//! is made of a definition's body (its equations, its time), but nothing of a
+//! theorem's.
 
 use std::cell::{Cell, RefCell};
 
@@ -48,11 +78,45 @@ pub(crate) struct Followed {
     ran_out: RefCell<Vec<Span>>,
     /// Whether this is the second.
     again: Cell<bool>,
+    /// Whether an early look inside calls proved a `cases` in this check.
+    looked: Cell<bool>,
+    /// Whether early looks are made.
+    looks: Cell<bool>,
 }
 
 impl Followed {
     pub(crate) fn is_empty(&self) -> bool {
-        self.ran_out.borrow().is_empty() && !self.again.get()
+        self.ran_out.borrow().is_empty()
+            && !self.again.get()
+            && !self.looked.get()
+            && !self.looks.get()
+    }
+
+    /// A body's first check begins, with early looks or without.
+    fn begin(&self, looks: bool) {
+        self.ran_out.borrow_mut().clear();
+        self.looked.set(false);
+        self.looks.set(looks);
+    }
+
+    /// The bodies are done.
+    pub(crate) fn no_more_looks(&self) {
+        self.looks.set(false);
+    }
+
+    /// Whether `cases` may look inside calls early.
+    pub(crate) fn may_look(&self) -> bool {
+        self.looks.get()
+    }
+
+    /// Whether an early look inside calls proved a `cases` in this check.
+    pub(crate) fn looked(&self) -> bool {
+        self.looked.get()
+    }
+
+    /// Notes that one did.
+    pub(crate) fn note_look(&self) {
+        self.looked.set(true);
     }
 
     /// Notes that the `cases` at `at` failed, having run out.
@@ -74,16 +138,20 @@ pub(crate) struct BodyBefore {
     pub(crate) before: Before,
     pub(crate) local_helpers: Vec<(String, stitchwort_core::DefId, Span)>,
     pub(crate) work: u64,
+    /// [`crate::known_arms::taken`].
+    taken: u64,
 }
 
 impl Elaborator {
-    pub(crate) fn before_body(&self) -> BodyBefore {
-        self.decl.cases_followed.ran_out.borrow_mut().clear();
+    /// `looks`: whether `cases` may look inside calls early in it.
+    pub(crate) fn before_body(&self, looks: bool) -> BodyBefore {
+        self.decl.cases_followed.begin(looks);
         self.decl.said_where.forget();
         BodyBefore {
             before: self.before_check(),
             local_helpers: self.decl.local_helpers.clone(),
             work: self.kernel.machine.budget.total_work(),
+            taken: crate::known_arms::taken(self),
         }
     }
 
@@ -107,24 +175,71 @@ impl Elaborator {
         {
             return Err(first);
         }
-        let before = &at_start.before;
         let budget = &self.kernel.machine.budget;
         let took = budget.total_work().saturating_sub(at_start.work);
         let mut limits = budget.limits();
         limits.work = limits.work.min((took / 4).max(LEAST));
+        self.decl.cases_followed.again.set(true);
+        // Nothing would start this check over if it failed after a look.
+        let looks = self.decl.cases_followed.looks.replace(false);
+        let site = retries::Site::CasesFollowed;
+        let second = self.check_again(first, at_start, start, limits, site, attempt);
+        self.decl.cases_followed.again.set(false);
+        self.decl.cases_followed.looks.set(looks);
+        second
+    }
+
+    /// Whether the declaration, which failed with `first`, is to be checked
+    /// again from its body, without early looks inside calls: one proved a
+    /// `cases` in it ([the module](self)). If so, everything is as it was
+    /// `at_start`, with the kernel at `start` and all the steps there were.
+    pub(crate) fn starts_over(
+        &mut self,
+        first: &Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
+    ) -> bool {
+        // An error no other way avoids, and the goal of a `?`, which is one.
+        if !self.decl.cases_followed.looked.get()
+            || first.is_certain()
+            || !self.goals.borrow().pending.is_empty()
+            || !self.kernel.machine.budget.start_over(at_start.work)
+        {
+            return false;
+        }
+        crate::known_arms::leave_out_since(self, at_start.taken);
+        // What it ran out of, for messages.
+        drop(self.set_aside(&at_start.before));
+        self.forget_check(&at_start.before);
+        self.keep_nothing_since(start);
+        self.forget_failed_run();
+        (self.decl.local_helpers).clone_from(&at_start.local_helpers);
+        true
+    }
+
+    /// `attempt` once more from where things were before the first check of a
+    /// body, within `limits`; `first`, with what that check left, if it fails.
+    fn check_again<T>(
+        &mut self,
+        first: Diagnostic,
+        at_start: &BodyBefore,
+        start: KernelMark,
+        limits: stitchwort_core::Limits,
+        site: retries::Site,
+        attempt: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let before = &at_start.before;
         let aside = self.set_aside(before);
         self.forget_check(before);
         self.keep_nothing_since(start);
         self.forget_failed_run();
         (self.decl.local_helpers).clone_from(&at_start.local_helpers);
-        let fired = retries::fire(retries::Site::CasesFollowed, None, &first);
+        let fired = retries::fire(site, None, &first);
         let telling = progress::retrying(self, &first);
-        self.decl.cases_followed.again.set(true);
         let saved = self.kernel.machine.budget.start_attempt(limits);
         let second = attempt(self);
         // The declaration's time or stack, which end it.
         let ended = self.kernel.machine.budget.restore_attempt(saved);
-        self.decl.cases_followed.again.set(false);
         drop(telling);
         let second = fired.finish(second);
         if second.is_ok() || ended {

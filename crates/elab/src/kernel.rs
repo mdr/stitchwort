@@ -219,6 +219,25 @@ pub fn define_def(g: &mut Kernel, tables: &Tables, id: DefId, body: &Term) -> Re
 /// to a variable first reduced (`beta_members.rs`), and every partial
 /// occurrence of a member applied to all its parameters (`saturate.rs`).
 pub fn define_group(g: &mut Kernel, tables: &Tables, members: &[(DefId, Term)]) -> Result<()> {
+    define_group_by(g, tables, members, k::define_group)
+}
+
+/// [`define_group`], a refusal leaving the members pending
+/// ([`stitchwort_core::check::define_group_or_leave`]).
+pub fn define_group_or_leave(
+    g: &mut Kernel,
+    tables: &Tables,
+    members: &[(DefId, Term)],
+) -> Result<()> {
+    define_group_by(g, tables, members, k::define_group_or_leave)
+}
+
+fn define_group_by(
+    g: &mut Kernel,
+    tables: &Tables,
+    members: &[(DefId, Term)],
+    define: impl FnOnce(&mut Kernel, &[(DefId, Term)]) -> Result<()>,
+) -> Result<()> {
     let _scope = stitchwort_core::open_counts::scope("kernel");
     let members = crate::beta_members::reduce(&g.ev(), members)?;
     let (members, expanded) = crate::saturate::saturate(&g.ev(), &members)?;
@@ -226,7 +245,7 @@ pub fn define_group(g: &mut Kernel, tables: &Tables, members: &[(DefId, Term)]) 
     let declaration = members
         .first()
         .map_or(Span::NOWHERE, |(id, _)| g.def(*id).span());
-    timed(g, declaration, |g| k::define_group(g, &members)).map_err(|d| {
+    timed(g, declaration, |g| define(g, &members)).map_err(|d| {
         let own: Vec<HashKey> = members.iter().map(|(id, _)| HashKey::Def(*id)).collect();
         // A member's type was declared without its failed references being
         // refused: the kernel finds them here, with the body's.

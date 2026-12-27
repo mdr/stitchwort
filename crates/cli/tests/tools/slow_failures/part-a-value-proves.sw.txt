@@ -1,0 +1,24 @@
+import Std (Bool, List, Nat, Empty)
+
+--| Zero, found by two to the `n` additions.
+def slowZero (n: Nat) (b: Bool): Nat := match n with
+  | 0 => 0
+  | Succ m => slowZero m b + slowZero m (!b)
+
+type Same (n m: Nat) = { same: n = m }
+
+type Pears = { left: Nat, right: Nat, same: left = right }
+
+type Tiny = { only: Nat, small: only = 0 }
+
+theorem outside (rule: Nat → Prop) (n m: Nat) (s: Same n m) (h: rule n) (b: Bool):
+    rule m ∧ (if b then slowZero 22 b else 0) = 0 := cases
+
+theorem fields (rule: Nat → Prop) (p: Pears) (h: rule p.left) (b: Bool):
+    rule p.right ∧ (if b then slowZero 22 b else 0) = 0 := cases
+
+theorem tiny (rule: Nat → Prop) (t: Tiny) (h: rule 0) (b: Bool):
+    rule t.only ∧ (if b then slowZero 22 b else 0) = 0 := cases
+
+theorem never (rule: Nat → Prop) (n m: Nat) (f: Nat → Empty) (h: rule n) (b: Bool):
+    rule m ∧ (if b then slowZero 22 b else 0) = 0 := cases

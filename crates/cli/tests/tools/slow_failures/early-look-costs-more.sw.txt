@@ -1,0 +1,29 @@
+import Std (Bool, Nat)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def twice (prog: () → {Ask} Nat): Nat :=
+  let run: Nat → Nat :=
+    handle prog() with
+      | return _ => _ => 0
+      | ask _, k =>
+        match
+          | 0 => 0
+          | Succ rest => k 1 rest
+  run 2
+
+
+type Gate = { left: Bool, right: Bool }
+
+def gate (way: Gate) (prog: () → {Ask} Nat): {Ask} Nat := match way with
+  | { left = True, .. } => prog ()
+  | { right = True, .. } => prog ()
+  | _ => 0
+
+def nested (use: Nat → Nat) (read: Nat → Gate) (from: Nat) (prog: () → {Ask} Nat): Prop :=
+  use (twice (() => gate (read from) (() => gate (read (from + 1)) (() => gate (read (from + 2)) prog)))) = use 0
+
+theorem four ∀ (use: Nat → Nat) (read: Nat → Gate) (prog: () → {Ask} Nat):
+    (nested use read 0 prog ∧ nested use read 1 prog) ∧ (nested use read 2 prog ∧ nested use read 3 prog) :=
+  ((cases, cases), (cases, cases))

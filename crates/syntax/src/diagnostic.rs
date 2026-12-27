@@ -205,6 +205,18 @@ pub struct DiagnosticData {
     pub detail: Option<Box<Detail>>,
 }
 
+/// What the error of a `cases` that failed says ([`Detail::cases_failure`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CasesFailure {
+    /// It names a part of the goal that nothing can prove, however the case it
+    /// is in is split.
+    Unprovable,
+    /// A case is left open, with nothing left to split.
+    Open,
+    /// It ran out of its cases or steps.
+    RanOut,
+}
+
 /// The index data of a [`Diagnostic`] (its `detail`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Detail {
@@ -250,6 +262,9 @@ pub struct Detail {
     /// written, that a side of the case's goal or a value split on waits at,
     /// however the message shows it.
     pub waits_at: Vec<Span>,
+    /// For an error that a `cases` made of a case, or of running out: which it
+    /// is, for choosing among those of its tries.
+    pub cases_failure: Option<CasesFailure>,
     /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``, and for an
     /// ability of a row or an operation of a clause that nothing has: the name, which the report's
     /// failed-import checks compare (SW-1975).
@@ -710,6 +725,19 @@ impl Diagnostic {
         if !matches.is_empty() {
             self.detail_mut().waits_at.extend(matches);
         }
+        self
+    }
+
+    /// What it says, if it is of a `cases` that failed
+    /// ([`Detail::cases_failure`]).
+    pub fn cases_failure(&self) -> Option<CasesFailure> {
+        self.detail.as_ref().and_then(|d| d.cases_failure)
+    }
+
+    /// Marks this as the error of a `cases` that says `failure`
+    /// ([`Detail::cases_failure`]).
+    pub fn with_cases_failure(mut self, failure: CasesFailure) -> Self {
+        self.detail_mut().cases_failure = Some(failure);
         self
     }
 

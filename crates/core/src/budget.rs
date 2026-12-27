@@ -2009,6 +2009,23 @@ impl Budget {
         frames
     }
 
+    /// Lets the running operation do over what it did since
+    /// [`Budget::total_work`] was `since`: the steps are counted as done
+    /// [apart](Budget::apart), and what it ran out of it has again, the stack
+    /// too: nothing of what it did may be pending. `false`, and nothing
+    /// changes, if it was stopped (a deadline, a cancellation).
+    pub fn start_over(&self, since: u64) -> bool {
+        use ResourceError::{Cancelled, Deadline};
+        if matches!(self.exhausted.get(), Some(Deadline | Cancelled)) {
+            return false;
+        }
+        self.set_apart(self.total_work().saturating_sub(since));
+        self.exhausted.set(None);
+        self.out_of_stack.set(false);
+        self.arm();
+        true
+    }
+
     /// Stops the operation because `pass` can't go deeper. Returns the error
     /// to report: the first one, if the operation had already run out.
     #[cold]
