@@ -91264,7 +91264,7 @@
     {
       "id": 8752,
       "title": "Left of range and match work: auto and byFacts fail on x ∈ 0 ..< 1000; arithmetic doesn't read ¬(p ∧ q) as ¬p ∨ ¬q (yes, in the second try only, once its cost is measured: orchestrator's call); cases then arithmetic on a clamp into a range of 1000 runs out; a match on an expression with an if inside a record with laws needs rewrite",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91272,7 +91272,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.",
+      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
