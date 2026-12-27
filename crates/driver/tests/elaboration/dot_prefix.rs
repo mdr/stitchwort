@@ -12,7 +12,7 @@ use stitchwort_driver::driver::Session;
 fn dot_calls_have_the_hash_of_their_prefix_forms() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept/dot-prefix.sw");
     let text = std::fs::read_to_string(&path).unwrap();
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(errors) = session.load(&path.display().to_string(), &text) {
         panic!("{errors:#?}");
     }
@@ -160,6 +160,101 @@ fn an_error_deep_inside_an_argument_or_a_lambda_is_cheap() {
         println!("{said}");
         assert!(eight <= 4 * four && sixteen <= 4 * eight, "{said}");
     }
+}
+
+/// So is one in the arguments of functions that are worked out and perform,
+/// each result with a dot call on it. The receiver of each is elaborated to
+/// find the call's function and, where that fails, is wanted again as the
+/// call's: the error is kept for that (SW-8780). Elaborated twice, 8 levels
+/// take 17 times the steps of 4, and 16 aren't done in a minute.
+#[test]
+fn an_error_deep_inside_computed_calls_that_perform_is_cheap() {
+    let mut session = Session::new();
+    let names = "\
+import Std (List, Nat, Option)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def pick (o: Option a) (d: a): a := match o with
+  | Some x => x
+  | None => d
+
+def asked (): {Ask} List Nat := [Ask.ask ()]
+
+def more (xs: List Nat): {Ask} List Nat := [Ask.ask (), ..xs]
+";
+    if let Err(errors) = session.load("names.sw", names) {
+        panic!("{errors:#?}");
+    }
+    let mut programs = 0;
+    let mut steps = |n: usize, wrong: &str, code: &str| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let before = "((pick (Some more) more) (".repeat(n);
+        let after = ")).reverse".repeat(n);
+        let program = format!(
+            "def r{programs} (): {{Ask}} List Nat := {before}((pick (Some asked) asked) ()).{wrong}{after}\n"
+        );
+        let start = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("wrong.sw", &program).expect_err(&program);
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        assert_eq!(errors[0].code, code, "{errors:#?}");
+        session.elab.kernel.machine.budget.total_work() - start
+    };
+    for (wrong, code) in [
+        ("take \"a\"", "E-TYPE-MISMATCH"),
+        ("nope", "E-UNKNOWN-FIELD"),
+    ] {
+        // The first checks what the shape uses of the library.
+        let [_, four, eight] = [1, 4, 8].map(|n| steps(n, wrong, code));
+        let said = format!("`{wrong}`: 4 levels {four} steps, 8 levels {eight}");
+        println!("{said}");
+        assert!(eight <= 5 * four, "{said}");
+    }
+}
+
+/// What is told of a receiver that failed, whose error is given again: a call
+/// in it whose prefix form is already known to fail (`xs.take "a"`, noted in
+/// `Caches::dot_failed` as its receiver's head is looked for) is told about
+/// its argument, and the warning that explains an error is there, once.
+#[test]
+fn a_receiver_that_failed_is_told_of_once() {
+    let mut session = Session::new();
+    let source = "\
+import Std (Bool, List, Nat, Option)
+
+def known (xs: List Nat): List Nat := ((xs.take \"a\").reverse).append xs
+
+def look (rows: List Nat) (fromLeft: Bool) (n: Nat): Option Nat :=
+  if fromLeft then rows.find (row => row == n) else rows.reverse.find (row => row == n)
+
+def count (rows: List Nat) (n: Nat): Nat := match look rows False n with
+  | None => 0
+  | Some _ => 1
+
+theorem warned (rows others: List Nat) (n m: Nat) (h: count rows n = 0): count rows n = 0 :=
+  (match unrelated: look others False m with
+    | None => byComputing
+    | Some _ => h : count rows n = 0).flipped.flipped
+";
+    // Its warnings are among the errors, in the order of the source.
+    let all = session.load("told.sw", source).expect_err("both are wrong");
+    let told: Vec<(&str, &str)> = (all.iter())
+        .map(|d| {
+            let at = d.primary_span().expect("one of the source");
+            (d.code, &source[at.start as usize..at.end as usize])
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("E-TYPE-MISMATCH", "\"a\""),
+            ("W-MATCH-NOT-FOUND", "look others False m"),
+            ("E-REFL", "byComputing"),
+        ],
+        "{all:#?}"
+    );
 }
 
 /// A postponed dot call is checked again from a copy of its syntax. When

@@ -38,12 +38,17 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   which takes minutes. The library files that the open file uses come first,
   so its diagnostics follow as soon as `stitchwort check` would give them
   (SW-8868); then the rest of the library, and then the project's other
-  files. The editor shows "Checking the standard library" with the number of
+  files. Up to three threads share the rest (no more than `startupWorkers`,
+  and one when that is `off`), about 3 GB in all while they run. The editor shows "Checking the standard library" with the number of
   files done as work-done progress all the while (SW-8850). Until it ends, an
   edit is answered first, references are the project's own, a rename says to
-  try again in a moment, and a proof search, a search by type, the goals
-  panel's context and the members after a `.` wait, as they read all of the
-  library. A file on its own loads only what it uses, and shows nothing.
+  try again in a moment, and a proof search or a search by type waits, as
+  they read all of the library. The goals panel's context and the members
+  after a `.` come as soon as the diagnostics have (SW-8879): the context is
+  the one that the whole library would give, and the members are all sure to
+  be there, but those that library files not checked yet add have no type
+  beside them, and a few may be missing. The list then says that it isn't
+  complete, so the editor asks again at the next letter. A file on its own loads only what it uses, and shows nothing.
 - **Goals panel.** Run "Stitchwort: Show Goals" from the command palette: a
   panel opens beside the editor and follows the cursor, anywhere in the file
   (docs/proposals/goal-at-any-point.md, stages 1 and 3). It names the

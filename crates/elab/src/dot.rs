@@ -582,6 +582,18 @@ fn dotted(e: &Expr) -> Option<(String, stitchwort_syntax::Span)> {
 
 /// [`infer_dot`], with a stop at an unknown left to the caller.
 fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Result<Dotted> {
+    dot_or_block_knowing(cx, recv, field, args, None)
+}
+
+/// [`dot_or_block`], where the receiver is known to fail with an error if
+/// that is given.
+fn dot_or_block_knowing(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    fails: Option<Box<FailedReceiver>>,
+) -> Result<Dotted> {
     no_time(cx, recv, field)?;
     if field.text == crate::time::COST_SUFFIX
         && let Some((written, span)) = dotted(recv)
@@ -633,18 +645,28 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
     }
     let before = crate::undo::Snapshot::take(cx);
     let receiver = crate::unavoidable::receiver(cx, recv)?;
-    let (rterm, rty) = infer_receiver(cx, recv, field).map_err(|e| match &receiver {
+    let inferred = match fails {
+        Some(failed) => Err(failed.again(cx)),
+        None => infer_receiver(cx, recv, field),
+    };
+    let (rterm, rty) = inferred.map_err(|e| match &receiver {
         Some(receiver) => receiver.failed(cx, recv, e),
         None => e,
     })?;
     let (rterm, rty) = insert(cx, rterm, rty)?;
     let done = match dot_on(cx, recv, field, args, rterm.clone(), rty.clone()) {
-        Err(e)
-            if let Some(receiver) = &receiver
-                && !crate::undo::fatal(&e)
-                && lacks_member(cx, recv, field, &rterm, &rty)? =>
-        {
-            return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
+        Err(e) if !crate::undo::fatal(&e) => {
+            let in_every_way = of_signed_data(cx, recv, &rty)?;
+            if (receiver.is_some() || in_every_way) && lacks_member(cx, recv, field, &rterm, &rty)?
+            {
+                if in_every_way {
+                    return Err(e.with_certain());
+                }
+                if let Some(receiver) = &receiver {
+                    return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
+                }
+            }
+            return Err(e);
         }
         done => done?,
     };
@@ -657,6 +679,25 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
             error,
         })),
     })
+}
+
+/// Whether the receiver `recv`, of type `rty`, is of that data type in every
+/// way of checking the declaration, as a signature says so ([`Signed`]). Its
+/// functions are those in scope, the same in every way, so one that it lacks
+/// ([`lacks_member`]) it lacks in all of them, and the error is certain
+/// (SW-8849): trying the others took `noticedKeeps`, a proof of 40 lines, 476
+/// million steps.
+///
+/// Not where the type is only worked out: `x => x.stock` may be wrong in one
+/// way and right in the next, which has `x` of another type.
+///
+/// [`Signed`]: crate::signature_types::Signed
+fn of_signed_data(cx: &Ctx, recv: &Expr, rty: &Value) -> Result<bool> {
+    let Value::Data(found, _) = force(&cx.g(), rty.clone())? else {
+        return Ok(false);
+    };
+    let signed = crate::signature_types::Signed::of(cx, recv)?;
+    Ok(signed.and_then(|signed| signed.data(cx)) == Some(found))
 }
 
 /// Whether `recv.field`, whose receiver is `rterm` of type `rty`, fails
@@ -2560,10 +2601,11 @@ fn unknown_member_worded(
     near.sort();
     let near =
         cx.e.filter_by_wanted(near, |(_, member)| format!("{prefix}{member}"), wanted);
+    let mut elsewhere = elsewhere_taking(cx, field, tried, &receiver_ty);
     // A function that exists elsewhere is the better explanation (its own
     // note below), so a meaning-based guess would only be noise.
-    let explained = elsewhere_taking(cx, field, tried, &receiver_ty).is_some()
-        || in_scope_taking(cx, field, tried).is_some();
+    let taken_elsewhere = elsewhere.is_some();
+    let explained = taken_elsewhere || in_scope_taking(cx, field, tried).is_some();
     let meant = if explained {
         Vec::new()
     } else {
@@ -2580,8 +2622,20 @@ fn unknown_member_worded(
         d = d
             .with_note(format!("did you mean `{best}`?"))
             .with_replacement(best.as_str());
-    } else if !explained && !abstract_outside {
-        let alike = cx.e.otherwise_named(&ns, &field.text, wanted);
+    } else if !abstract_outside {
+        let mut alike = if explained {
+            Vec::new()
+        } else {
+            cx.e.otherwise_named(&ns, &field.text, wanted)
+        };
+        if alike.is_empty() {
+            alike = continuing(cx, &prefix, field);
+            // The type's own function goes before another's that wouldn't
+            // take this value.
+            if !alike.is_empty() {
+                elsewhere = elsewhere.filter(|e| e.fits);
+            }
+        }
         if !alike.is_empty() {
             let alike: Vec<String> = alike.iter().map(|m| format!("`{m}`")).collect();
             d = d.with_note(format!("did you mean {}?", scope::or_list(&alike)));
@@ -2656,11 +2710,10 @@ fn unknown_member_worded(
     {
         d = d.with_note(note);
     }
-    let elsewhere = elsewhere_taking(cx, field, tried, &receiver_ty);
     // Failing one the module sees, those of namespaces it doesn't import,
     // which a check of it alone hasn't loaded: their types are unknown, so
     // the note says what to look for. Writing the full path imports it.
-    if elsewhere.is_none() && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
+    if !taken_elsewhere && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
         let owner = scope::display(&ns);
         let owner = owner.rsplit('.').next().unwrap_or(owner);
         // Not an extension of a data type other than those looked in: it
@@ -2690,6 +2743,7 @@ fn unknown_member_worded(
         param_heads,
         more,
         import,
+        fits: _,
     }) = elsewhere
     {
         let rest = if more { " …" } else { "" };
@@ -2796,6 +2850,51 @@ struct Elsewhere {
     /// name, and the call would be found if it did: the namespace to import
     /// it from, and the alias.
     import: Option<(String, String)>,
+    /// Whether the parameter's whole type, not only its head, takes the
+    /// receiver.
+    fits: bool,
+}
+
+/// The functions of the namespace `prefix` (with its dot) whose names go on
+/// from `field` by whole words, `joinWith` for `join`, if they are three at
+/// most: more say little. Not the theorems about it.
+fn continuing(cx: &Ctx, prefix: &str, field: &AstName) -> Vec<String> {
+    const NAMED: usize = 3;
+    let index = cx.e.library_index();
+    let found: Vec<String> = cx
+        .e
+        .scope
+        .keys()
+        .filter(|key| {
+            key.strip_prefix(prefix).is_some_and(|member| {
+                !member.contains('.') && scope::continues_name(member, &field.text)
+            }) && !cx.e.tables.helper_keys.contains_key(key)
+                && match (&index, cx.e.scope.get(key)) {
+                    // A library function is offered whether its file is
+                    // loaded or not.
+                    (Some(index), _) if index.owner(key).is_some() => index.is_written(key, true),
+                    (_, Some((Global::Def(f), _))) => seen(cx, f),
+                    _ => false,
+                }
+        })
+        .map(|key| key[prefix.len()..].to_string())
+        .collect();
+    let mut found =
+        cx.e.without_proofs(found, |member| format!("{prefix}{member}"));
+    found.sort();
+    if found.len() > NAMED {
+        return Vec::new();
+    }
+    found
+}
+
+/// Whether the module sees `f` ([`crate::auto::visible`]), so that a note
+/// doesn't depend on what else the run checked.
+fn seen(cx: &Ctx, f: DefId) -> bool {
+    let paused = cx.e.kernel.env.pause_reads();
+    let seen = crate::auto::visible(cx.e, f);
+    cx.e.kernel.env.resume_reads(paused);
+    seen
 }
 
 /// A definition `U.field` in another namespace whose first explicit
@@ -2803,7 +2902,8 @@ struct Elsewhere {
 /// take the receiver: `Text.joinWith` for `.joinWith` on a `List`. Where
 /// that parameter is an alias, it must also unify with the receiver's type
 /// (as in [`alias_fallback`]), else the suggestion wouldn't check. The
-/// first such name in order, as written in messages.
+/// first such name in order, as written in messages, one that takes the
+/// receiver as it is before one that takes another `List`.
 fn elsewhere_taking(
     cx: &Ctx,
     field: &AstName,
@@ -2834,12 +2934,7 @@ fn elsewhere_taking(
                 let Some((Global::Def(f), _)) = cx.e.scope.get(key) else {
                     return None;
                 };
-                // Only what the module sees (`auto::visible`), so the note
-                // doesn't depend on what else the run checked.
-                let paused = cx.e.kernel.env.pause_reads();
-                let seen = crate::auto::visible(cx.e, f);
-                cx.e.kernel.env.resume_reads(paused);
-                if !seen {
+                if !seen(cx, f) {
                     return None;
                 }
                 let all = params(&g, f);
@@ -2850,11 +2945,12 @@ fn elsewhere_taking(
                     return None;
                 }
                 let mut import = None;
+                let takes = takes_receiver(cx, f, depth, &receiver).ok()?;
+                let fits = !(settled && takes == Takes::No);
                 if let Some(&TyHead::Def(alias)) = hs.first()
                     && is_alias(&g, alias)
                 {
-                    let takes = takes_receiver(cx, f, depth, &receiver).ok()?;
-                    if settled && takes == Takes::No {
+                    if !fits {
                         return None;
                     }
                     if takes == Takes::AsItIs
@@ -2872,12 +2968,12 @@ fn elsewhere_taking(
                         param_heads: hs,
                         more,
                         import,
+                        fits,
                     },
                 ))
             })
             .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.dedup_by(|a, b| a.0 == b.0);
+    found.sort_by(|a, b| (!a.1.fits, &a.0).cmp(&(!b.1.fits, &b.0)));
     found.into_iter().next().map(|(_, e)| e)
 }
 
@@ -3113,6 +3209,7 @@ pub(crate) fn prefix_form<'a>(
         found
     } else {
         let snapshot = crate::undo::Snapshot::take(cx);
+        let mut fails = None;
         // `Ok(None)`: the receiver elaborated and its view met no unknown,
         // but has no such member (`h.read` on a test fact, a field of what
         // a fact reads as). That is kept like a found head, so a chain
@@ -3136,7 +3233,10 @@ pub(crate) fn prefix_form<'a>(
                         crate::check::builtin_def(cx, Builtin::EqFlipped)?,
                     )));
                 }
-                Err(e) => return Err(e),
+                Err(e) => {
+                    fails = snapshot.left_only_warnings(cx).then(|| e.clone());
+                    return Err(e);
+                }
             };
             let (rterm, rty) = insert(cx, rterm, rty)?;
             // A comprehension source of another data type is read through
@@ -3157,7 +3257,7 @@ pub(crate) fn prefix_form<'a>(
                 Err(_) => Ok(None),
             }
         })();
-        snapshot.restore(cx);
+        let said = snapshot.restore_saying(cx);
         match found {
             Ok(found) => {
                 cx.e.caches.dot_heads.borrow_mut().insert(key, found);
@@ -3169,6 +3269,9 @@ pub(crate) fn prefix_form<'a>(
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => {
                 mark_failed(cx, key, None);
+                if let Some(e) = fails {
+                    FailedReceiver::note(cx, key, e, said);
+                }
                 return Ok(None);
             }
         }
@@ -3904,11 +4007,14 @@ fn call_or_block(
     id: &NodeId,
     args: &[Arg],
 ) -> Result<Dotted> {
-    if let Some(first) = known_failure(cx, call_key(id)) {
-        return as_dot_notation(cx, recv, field, args, first);
+    let key = call_key(id);
+    if let Some(first) = known_failure(cx, key) {
+        let fails = FailedReceiver::known(cx, key);
+        return as_dot_notation(cx, recv, field, args, first, fails);
     }
     let Some((head, full)) = prefix_form(cx, recv, field, id, args)? else {
-        return dot_or_block(cx, recv, field, args);
+        let fails = FailedReceiver::known(cx, key);
+        return dot_or_block_knowing(cx, recv, field, args, fails);
     };
     // A recursive call of a definition with `decreasing` (its stand-in, a
     // variable) is wrong as its prefix form is: dot notation can't say more.
@@ -3916,9 +4022,9 @@ fn call_or_block(
     let snapshot = crate::undo::Snapshot::take(cx);
     match crate::check::apply_args(cx, head, &full) {
         Err(e) if !crate::undo::fatal(&e) && !recursive => {
-            mark_failed(cx, call_key(id), Some(e.clone()));
+            mark_failed(cx, key, Some(e.clone()));
             let said = snapshot.restore_saying(cx);
-            let done = as_dot_notation(cx, recv, field, args, Some(e));
+            let done = as_dot_notation(cx, recv, field, args, Some(e), None);
             if done.is_err() {
                 said.again(cx);
             }
@@ -3944,8 +4050,9 @@ fn as_dot_notation(
     field: &AstName,
     args: &[Arg],
     first: Option<Diagnostic>,
+    fails: Option<Box<FailedReceiver>>,
 ) -> Result<Dotted> {
-    let done = dot_or_block(cx, recv, field, args);
+    let done = dot_or_block_knowing(cx, recv, field, args, fails);
     let Some(first) = first else {
         return done;
     };
@@ -3987,6 +4094,97 @@ fn known_failure(cx: &Ctx, key: CallKey) -> Option<Option<Diagnostic>> {
     cx.e.caches.dot_failed.borrow().get(&(key, m, t)).cloned()
 }
 
+/// A receiver that failed while the head of its dot call was looked for
+/// ([`prefix_form`]), which is undone. The call is then elaborated by dot
+/// notation, which infers the same receiver again, with nothing expected of
+/// it either ([`infer_receiver`]), from the state put back. So it fails with
+/// the same error, which is given again instead (SW-8780). Otherwise each
+/// receiver inside an argument of the last doubled the work.
+///
+/// Kept for that one call, in one place (`Caches::failed_receiver`), and not
+/// handed on: a call checked against a type is looked at by
+/// `check::propagate`, whose answer is only that the head isn't known, and
+/// gets to dot notation several rules later, any of which may change what
+/// the receiver is elaborated with. So it is compared:
+///
+/// - *The call*, by its node.
+/// - *The solutions*: [`MetaStore::solved_state`], which is the same only if
+///   they are, whatever was solved and undone in between.
+/// - *All else that an attempt keeps* (unknowns, row constraints, automatic
+///   arguments, queued checks, drafts): lists that only grow until something
+///   is undone, so of the same lengths ([`AttemptMark`]). Any undoing empties
+///   the place this is kept in (`Elaborator::restore_attempt`).
+/// - *The context*, by its number ([`Ctx::identity`]).
+/// - *The rules in force*, with which check it is, what a retry around it
+///   forbids and how deep in a computation it is ([`Modes`]). `None` of them
+///   where the declaration keeps more than they say; then nothing is kept.
+///
+/// The first time also leaves what it learnt of the calls in the receiver
+/// (`Caches::dot_heads`, `Caches::dot_failed`). That says by which of two
+/// ways each is elaborated, one of which had failed in that state, and so
+/// doesn't make right what was wrong.
+///
+/// Not kept is an error that waits for more to be known or is for want of
+/// room ([`Self::lasts`]), nor that of a receiver that left more than an error
+/// and warnings (`Snapshot::left_only_warnings`), which is read once it has
+/// failed for good: a helper drafted is there in the next attempt at the
+/// body, and the errors of other arms are reported.
+///
+/// [`MetaStore::solved_state`]: crate::state::MetaStore::solved_state
+/// [`AttemptMark`]: crate::state::AttemptMark
+/// [`Modes`]: crate::known_arms::Modes
+pub(crate) struct FailedReceiver {
+    call: CallKey,
+    solved: (u64, u64),
+    attempt: crate::state::AttemptMark,
+    context: u64,
+    rules: crate::known_arms::Modes,
+    error: Diagnostic,
+    said: crate::undo::Said,
+}
+
+impl FailedReceiver {
+    /// Whether an error is about the code as it is.
+    fn lasts(e: &Diagnostic) -> bool {
+        matches!(e.kind, Kind::Other | Kind::Ability)
+    }
+
+    /// Keeps `error`, of the receiver of `call`, once that is undone.
+    fn note(cx: &Ctx, call: CallKey, error: Diagnostic, said: crate::undo::Said) {
+        if Self::lasts(&error)
+            && let Some(rules) = crate::known_arms::modes(cx)
+        {
+            *cx.e.caches.failed_receiver.borrow_mut() = Some(Box::new(FailedReceiver {
+                call,
+                solved: cx.metas().solved_state(),
+                attempt: cx.e.attempt.mark(),
+                context: cx.identity(),
+                rules,
+                error,
+                said,
+            }));
+        }
+    }
+
+    /// Takes the one of `call`, if its receiver would be elaborated here as it
+    /// was then.
+    fn known(cx: &Ctx, call: CallKey) -> Option<Box<FailedReceiver>> {
+        let failed = cx.e.caches.failed_receiver.take()?;
+        (failed.call == call
+            && failed.solved == cx.metas().solved_state()
+            && failed.attempt == cx.e.attempt.mark()
+            && failed.context == cx.identity()
+            && crate::known_arms::modes(cx).is_some_and(|rules| rules == failed.rules))
+        .then_some(failed)
+    }
+
+    /// The error, with what was said beside it.
+    fn again(self, cx: &Ctx) -> Diagnostic {
+        self.said.again(cx);
+        self.error
+    }
+}
+
 // ---- completion -----------------------------------------------------------
 
 /// The name an editor writes after a `.` to complete there, so that the
@@ -4014,16 +4212,19 @@ fn members_after(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeName>
             let found: Vec<crate::nav::ScopeName> = (cx.e.namespace_members(&written).into_iter())
                 .filter(|(_, key, _)| !cx.e.tables.helper_keys.contains_key(key))
                 .filter(|(_, key, _)| !crate::equations::is_generated_name(&cx.g(), key))
-                .map(|(name, key, global)| match global {
-                    Some(global) => cx.e.scope_name(name, &key, global, false),
-                    None => crate::nav::ScopeName {
+                .filter_map(|(name, key, global)| match global {
+                    Some(Global::Pending(at, crate::library::PendingKind::Def)) => {
+                        pending_member(cx, name, &key, at, None)
+                    }
+                    Some(global) => Some(cx.e.scope_name(name, &key, global, false)),
+                    None => Some(crate::nav::ScopeName {
                         name,
                         key: scope::display(&key).to_string(),
                         kind: "namespace",
                         ty: None,
                         own: false,
                         import: None,
-                    },
+                    }),
                 })
                 .collect();
             if !found.is_empty() {
@@ -4035,6 +4236,32 @@ fn members_after(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeName>
     let found = receiver_members(cx, recv);
     before.restore(cx);
     found
+}
+
+/// The member `name` of a library file that isn't loaded, for completion:
+/// only what the file's source says for certain, as loading may find a name
+/// the compiler makes not to exist, or, with `receiver` (the key of the
+/// receiver's type), the function not to take it first.
+fn pending_member(
+    cx: &Ctx,
+    name: String,
+    key: &str,
+    at: crate::library::PendingAt,
+    receiver: Option<&str>,
+) -> Option<crate::nav::ScopeName> {
+    let library = cx.e.session.library.as_ref()?;
+    let signature = library.index.pending_signature(at)?;
+    if receiver.is_some_and(|owner| !signature.takes_first(owner)) {
+        return None;
+    }
+    Some(crate::nav::ScopeName {
+        name,
+        kind: signature.kind,
+        ty: None,
+        own: false,
+        key: scope::display(key).to_string(),
+        import: None,
+    })
 }
 
 /// The members `recv.` reaches, by its type.
@@ -4076,12 +4303,16 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
             let Some((global, _)) = cx.e.scope.get(&key) else {
                 continue;
             };
+            if let Global::Pending(at, crate::library::PendingKind::Def) = global {
+                let owner = prefix.trim_end_matches('.');
+                out.extend(pending_member(cx, name, &key, at, Some(owner)));
+                continue;
+            }
             let fits = match global {
                 Global::Def(id) => {
                     !crate::equations::is_generated_name(&g, &key)
                         && receiver_place(cx, &params(&g, id), h)?.is_some()
                 }
-                Global::Pending(_, crate::library::PendingKind::Def) => true,
                 _ => false,
             };
             if fits {

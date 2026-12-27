@@ -1147,7 +1147,7 @@ fn the_names_table_matches_the_scope() {
     dirs.sort();
     for dir in dirs {
         let name = dir.file_name().unwrap().to_string_lossy().to_string();
-        let mut session = Session::new();
+        let mut session = Session::with_test_library();
         let files = stitchwort_driver::project::DiskFiles { root: dir };
         let loaded = session
             .load_project(&files, &name, &Target::Everything)
@@ -1204,7 +1204,7 @@ fn assert_reaches_only_planned_in(
     use stitchwort_core::Term;
     use stitchwort_driver::project::{analyse, closure};
     let analysis = analyse(&mut Session::new(), "proj", files.clone());
-    let mut session = Session::new();
+    let mut session = Session::with_test_library();
     if let Some(root) = disk {
         session.include_from(std::rc::Rc::new(stitchwort_driver::project::DiskFiles {
             root,

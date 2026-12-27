@@ -1296,6 +1296,16 @@ impl Session {
         self.elab.load_all_libraries().is_ok()
     }
 
+    /// Has the probes of a project's file ([`Session::context_at_project`],
+    /// [`Session::members_at_project`]) load the library files that the file
+    /// uses, as those of a file on its own do, for a host whose check cache
+    /// hasn't got the whole library yet. The context is the same; members
+    /// that files not loaded add have no type, and are left out where only
+    /// loading would tell whether they are members.
+    pub fn probe_on_demand(&mut self) {
+        self.probes_on_demand = true;
+    }
+
     /// Loads what the namespace of the project's file `path` uses, and that
     /// namespace with the probe `probe` sets (given the file's id and
     /// text): its text, if it got that far.
@@ -1313,7 +1323,11 @@ impl Session {
         if let Some(include) = files.include_files() {
             self.include_from(include);
         }
-        self.load_libraries_for_probes().then_some(())?;
+        if self.probes_on_demand {
+            self.ensure_navigation();
+        } else {
+            self.load_libraries_for_probes().then_some(())?;
+        }
         let sources = crate::project::project_sources(files, project, &mut self.sources).ok()?;
         if !sources.iter().any(|(p, _)| p == path) {
             return None;
@@ -1357,18 +1371,22 @@ impl Session {
     }
 
     /// [`Session::expansion_at_text`] for a file of a project, read as
-    /// [`Session::context_at_project`] reads one, but without the check
-    /// cache, which doesn't check the units it answers for.
+    /// [`Session::context_at_project`] reads one: only its own namespace is
+    /// checked whatever the check cache holds.
     pub fn expansion_at_project(
         &mut self,
         project: &str,
         files: &dyn Files,
         path: &str,
+        cache: Option<&std::path::Path>,
         at: usize,
     ) -> Option<Result<(std::ops::Range<usize>, String), String>> {
         self.elab.record_expansions();
-        let (text, _, file) = self.probe_project(project, files, path, None, |_, _, _| ())?;
+        let loaded = self.probe_project(project, files, path, cache, |e, file, _| {
+            e.check_afresh(file)
+        });
         let found = self.elab.take_expansions();
+        let (text, _, file) = loaded?;
         stitchwort_elab::expand_call(&text, file, &found, at)
     }
 }

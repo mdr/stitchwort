@@ -12,6 +12,7 @@ use stitchwort_cli::project::{
 };
 use stitchwort_cli::render::{ColorChoice, render};
 use stitchwort_cli::run::Main;
+use stitchwort_driver::driver::LibraryReader;
 use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
 use stitchwort_syntax::{
@@ -529,6 +530,17 @@ enum DevCommand {
     /// tests (`dev/warm-server-tests`). Prints what it filled and how long
     /// it took
     WarmServerTests { tmp: PathBuf },
+    /// Fill every cache of the standard library that tests share, in cargo's
+    /// folder for tests TMP (`target/tmp`) and beside it, unless they are
+    /// full, so that no test of a run spends its own time on that (`task
+    /// test:warm`). Prints what it filled and how long it took
+    WarmTests {
+        tmp: PathBuf,
+        /// How many to fill at a time, each on one thread and in up to
+        /// 1.5 GB
+        #[arg(long, default_value_t = 2)]
+        jobs: usize,
+    },
     /// Check the examples of a library file's docs, or of a guide chapter, and
     /// run their tests, printing what failed: what the tests
     /// `doc_examples::` and `guide::` do for all of them, for the ones named
@@ -3070,6 +3082,7 @@ fn run(mut cli: Cli) -> ExitCode {
         ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
+        Command::Dev(DevCommand::WarmTests { tmp, jobs }) => warm_tests(&tmp, jobs),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
         }
@@ -3314,8 +3327,10 @@ struct Reporting {
 static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(None);
 
 /// For a check that is being stopped: prints what it has found and not
-/// reported, each once. That is the warnings, lints and open goals of the
-/// namespaces it finished (SW-8059) and every error; then how one way of
+/// reported, each once. That is the project's syntax errors, then the
+/// warnings, lints and open goals of the namespaces it finished (SW-8059) and
+/// every error, leaving out what follows from a syntax error as the report of
+/// a check that ends does (SW-8831); then how one way of
 /// checking the declaration it is in the middle of failed, if one did
 /// (SW-8137), as a warning, since another may succeed (SW-8789); then which
 /// namespaces it finished.
@@ -3350,11 +3365,24 @@ fn report_found_so_far() {
     };
     let found = progress::found_so_far();
     let mut count = 0;
+    for (_, sources, errors) in &found.syntax {
+        count += show(sources, errors);
+    }
     for (_, sources, rest) in &found.finished {
         show(sources, rest);
     }
     for (sources, errors) in &found.errors {
         count += show(sources, errors);
+    }
+    let broken: Vec<&String> = found.syntax.iter().map(|(name, ..)| name).collect();
+    let hidden: Vec<(&str, usize)> = (found.hidden.iter())
+        .filter(|(_, count)| **count > 0)
+        .map(|(name, count)| (name.as_str(), *count))
+        .collect();
+    if let Some((_, sources, _)) = found.syntax.first()
+        && let Some(summary) = stitchwort_driver::project::hidden_summary(&broken, &hidden)
+    {
+        show(sources, &[summary]);
     }
     if count > 0 {
         let s = if count == 1 { "" } else { "s" };
@@ -4076,6 +4104,47 @@ fn load_file_into(
     }
 }
 
+/// Checks the library files that the file at `path`, just checked in
+/// `session`, imports from without using what they declare: nothing else
+/// would tell of their errors, and the file would pass for one that builds on
+/// a sound library. With all of the library in the check cache there is
+/// nothing to check. `Err` once the errors are reported, with whether they are
+/// that a check was stopped early.
+fn check_unused_imports(
+    session: &Session,
+    path: &str,
+    navigation: bool,
+    cache: &CacheArgs,
+) -> Result<(), bool> {
+    let shown = Path::new(path).display().to_string();
+    let file = (session.sources.iter())
+        .filter(|(_, source)| source.name == shown)
+        .last();
+    let unchecked = file.map_or_else(Vec::new, |(file, _)| session.unchecked_imports(file));
+    let mut result = Ok(());
+    for library_file in unchecked {
+        // Not in the file's own session, which its index is written from.
+        let mut session = new_session(navigation);
+        use_cache(&mut session, cache, Path::new("."));
+        let name = [library_file];
+        let Err(errors) = session.elab.check_library_targets(&name) else {
+            continue;
+        };
+        report(&session.sources, &errors);
+        eprintln!(
+            "error: {path} imports from std/{}, which has errors (nothing in {path} uses what \
+             it imports from there)",
+            name[0]
+        );
+        let ran_out = stopped_early(&errors);
+        if let Some(diagnostic) = ran_out {
+            report_stopped_early_diagnostic(diagnostic);
+        }
+        result = Err(ran_out.is_some() || result == Err(true));
+    }
+    result
+}
+
 /// Writes the navigation index of `session` to `index` (`-` is standard
 /// output).
 fn write_index(
@@ -4363,7 +4432,15 @@ fn check(
             }
             let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
-            if loaded && goals == 0 {
+            let imports = if loaded && !lint_mode() && !(expand || expand_walk || expand_facts) {
+                check_unused_imports(&session, path, index.is_some(), cache)
+            } else {
+                Ok(())
+            };
+            if let Err(ran_out) = imports {
+                ok = false;
+                stopped |= ran_out;
+            } else if loaded && goals == 0 {
                 match count {
                     Some((checked, total)) if checked < total => eprintln!(
                         "checked {checked} of {total} theorems of {path}: the other {} were NOT \
@@ -5115,35 +5192,90 @@ fn std_cache_command(out: &Path) -> ExitCode {
 /// `dev warm-server-tests`: the two caches side by side, since they share
 /// nothing and each is one thread's work.
 fn warm_server_tests(tmp: &Path) -> ExitCode {
-    use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
-    let caches = [
-        ("lsp-check-cache", LibraryReader::Editor),
-        ("goal-cache", LibraryReader::Goal),
-    ];
-    let filled = std::thread::scope(|threads| {
-        caches
-            .map(|(name, reader)| {
-                threads.spawn(move || {
+    fill_test_caches(tmp, 2, &SERVER_TEST_CACHES)
+}
+
+/// `dev warm-tests`: the longest first, so that none is left to run alone.
+fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
+    let mut caches = SERVER_TEST_CACHES.to_vec();
+    caches.extend([
+        TestCache::Shared("search-cache", LibraryReader::Search),
+        TestCache::Driver(16, false),
+        TestCache::Driver(16, true),
+        TestCache::Driver(2, false),
+    ]);
+    fill_test_caches(tmp, jobs, &caches)
+}
+
+/// A cache of the library that tests share, one for each way that they read
+/// it: an entry is keyed by the session's stack and by whether navigation and
+/// expression types are recorded (docs/testing.md, "The test std cache").
+#[derive(Clone, Copy)]
+enum TestCache {
+    /// A folder of cargo's folder for tests, as the reader needs it, at the
+    /// command line's stack.
+    Shared(&'static str, LibraryReader),
+    /// The test std cache for sessions of so many MiB of stack, with what
+    /// navigation needs or without: 16 for the examples' tests, 2 for a
+    /// driver test on its own thread.
+    Driver(usize, bool),
+}
+
+const SERVER_TEST_CACHES: [TestCache; 2] = [
+    TestCache::Shared("lsp-check-cache", LibraryReader::Editor),
+    TestCache::Shared("goal-cache", LibraryReader::Goal),
+];
+
+impl TestCache {
+    fn name(self) -> String {
+        match self {
+            TestCache::Shared(folder, _) => folder.to_string(),
+            TestCache::Driver(mib, false) => format!("test-std-cache for {mib} MiB"),
+            TestCache::Driver(mib, true) => {
+                format!("test-std-cache for {mib} MiB, with navigation")
+            }
+        }
+    }
+
+    /// Whether this call filled it.
+    fn fill(self, tmp: &Path) -> Result<bool, String> {
+        use stitchwort_driver::driver::{fill_library_cache, fill_test_std_cache};
+        match self {
+            TestCache::Shared(folder, reader) => {
+                fill_library_cache(&tmp.join(folder), STACK, reader)
+            }
+            TestCache::Driver(mib, navigation) => fill_test_std_cache(mib << 20, navigation),
+        }
+    }
+}
+
+/// Fills `caches`, `jobs` at a time and in this order, saying how long each
+/// took.
+fn fill_test_caches(tmp: &Path, jobs: usize, caches: &[TestCache]) -> ExitCode {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let (next, broken) = (AtomicUsize::new(0), AtomicBool::new(false));
+    std::thread::scope(|threads| {
+        for _ in 0..jobs.max(1) {
+            threads.spawn(|| {
+                while let Some(cache) = caches.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let started = std::time::Instant::now();
-                    match fill_library_cache(&tmp.join(name), STACK, reader) {
-                        Ok(true) => {
-                            println!("{name}: filled in {} s", started.elapsed().as_secs());
-                            true
-                        }
-                        Ok(false) => true,
+                    let name = cache.name();
+                    match cache.fill(tmp) {
+                        Ok(true) => println!("{name}: filled in {} s", started.elapsed().as_secs()),
+                        Ok(false) => {}
                         Err(e) => {
                             eprintln!("{name}: {e}");
-                            false
+                            broken.store(true, Ordering::Relaxed);
                         }
                     }
-                })
-            })
-            .map(|thread| thread.join().unwrap_or(false))
+                }
+            });
+        }
     });
-    if filled.iter().all(|ok| *ok) {
-        ExitCode::SUCCESS
-    } else {
+    if broken.into_inner() {
         ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }
 
@@ -5219,7 +5351,7 @@ fn use_cache_for_library(
         stitchwort_driver::library_fill::Help {
             workers: jobs_asked(None),
             stack: STACK,
-            make_session: || new_session(false),
+            make_session: std::sync::Arc::new(|| new_session(false)),
             make_store: std::sync::Arc::new(move || -> std::rc::Rc<dyn Store> {
                 let store = CheckCache::at(&dir);
                 if library_only {

@@ -186,6 +186,9 @@ pub struct Session {
     /// Warnings from files loaded without errors. (A file with errors
     /// returns its warnings with them.)
     pub warnings: Vec<Diagnostic>,
+    /// The probes of a project's file load the library files that it uses,
+    /// not all of them ([`Session::probe_on_demand`]).
+    pub probes_on_demand: bool,
 }
 
 impl stitchwort_core::budget::HasBudget for Session {
@@ -797,7 +800,7 @@ enum StdCache {
 /// is a few hundred KB.
 const TEST_STD_CACHE_GRACE: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
-/// The test std cache's folder for sessions with `stack` bytes of stack:
+/// The test std cache's folder for sessions with the stack limit `stack`:
 /// `test-std-cache/{stack}` in the cargo target folder the running test
 /// binary is in (`target/release/deps/x` gives `target/`), or in the
 /// temporary folder if that is not found. The stack is part of the cache's
@@ -921,6 +924,9 @@ pub enum LibraryReader {
     Editor,
     /// As `stitchwort goal` does.
     Goal,
+    /// As `stitchwort search` and `doc` do, with the equations and the index
+    /// of types that a search reads.
+    Search,
 }
 
 /// Fills the check cache folder `cache` with the whole library for the tests
@@ -943,23 +949,97 @@ pub fn fill_library_cache(
     if !turn.is_filling() {
         return Ok(false);
     }
+    if let LibraryReader::Search = reader {
+        // The same keys as the driver's tests read by.
+        fill_test_std_cache(stack, false)?;
+        share_test_std_cache(stack, cache)?;
+    }
+    let broken = || "the standard library doesn't check".to_string();
     with_stack(stack, || {
         let mut session = match reader {
             LibraryReader::Editor => Session::editor_for_stack(stack),
-            LibraryReader::Goal => Session::for_stack(stack),
+            LibraryReader::Goal | LibraryReader::Search => Session::for_stack(stack),
         };
-        session.use_library_check_cache(cache);
-        if !session.load_libraries_for_probes() {
-            return Err("the standard library doesn't check".to_string());
-        }
-        if let LibraryReader::Editor = reader {
-            (session.elab.generate_deferred_equations())
-                .map_err(|d| format!("the library's equations: {d:?}"))?;
+        match reader {
+            LibraryReader::Editor => {
+                session.use_library_check_cache(cache);
+                if !session.load_libraries_for_probes() {
+                    return Err(broken());
+                }
+                (session.elab.generate_deferred_equations())
+                    .map_err(|d| format!("the library's equations: {d:?}"))?;
+            }
+            LibraryReader::Goal => {
+                session.use_library_check_cache(cache);
+                if !session.load_libraries_for_probes() {
+                    return Err(broken());
+                }
+            }
+            LibraryReader::Search => {
+                session.use_check_cache(cache);
+                session.elab.load_all_libraries().map_err(|_| broken())?;
+                let scope = crate::search::Scope::Project(Vec::new());
+                (session.search("Nat.add _ _ = _", &Default::default(), &scope))
+                    .map_err(|d| format!("a search of the library: {d:?}"))?;
+            }
         }
         Ok(())
     })?;
     turn.finish();
     Ok(true)
+}
+
+/// Fills the test std cache for sessions with `stack` bytes of stack with the
+/// whole library, unless it is full: with what code navigation needs
+/// ([`Session::navigable_for_stack`]) or without. Whether this call filled
+/// it. The two kinds of entry are of different units, so they are side by
+/// side in the one folder.
+///
+/// Without `navigation` this is the fill that the first
+/// [`Session::eager_for_stack`] would do.
+#[doc(hidden)]
+pub fn fill_test_std_cache(stack: usize, navigation: bool) -> std::result::Result<bool, String> {
+    let turn = TestCacheTurn::take(&test_std_cache_part(stack, navigation));
+    if !turn.is_filling() {
+        return Ok(false);
+    }
+    with_stack(stack, || {
+        let mut session = if navigation {
+            Session::navigable_for_stack(stack)
+        } else {
+            Session::for_stack(stack)
+        };
+        session.use_test_std_cache_in_every_tier();
+        (session.elab.load_all_libraries())
+            .map_err(|_| "the standard library doesn't check".to_string())
+    })?;
+    turn.finish();
+    Ok(true)
+}
+
+/// What [`TestCacheTurn`] names the lock and the marker of a part of the test
+/// std cache after.
+fn test_std_cache_part(stack: usize, navigation: bool) -> std::path::PathBuf {
+    let dir = test_std_cache_dir(Limits::for_stack(stack).stack);
+    if navigation {
+        dir.join("navigation")
+    } else {
+        dir
+    }
+}
+
+/// Puts the test std cache's library entries, for sessions with `stack` bytes
+/// of stack, in the cache folder `cache` too
+/// ([`crate::check_cache::share_library_entries`]): those that there are, so
+/// fill it first ([`fill_test_std_cache`]).
+#[doc(hidden)]
+pub fn share_test_std_cache(
+    stack: usize,
+    cache: &std::path::Path,
+) -> std::result::Result<(), String> {
+    let from = test_std_cache_dir(Limits::for_stack(stack).stack);
+    crate::check_cache::share_library_entries(&from, cache)
+        .map_err(|e| format!("{}: {e}", cache.display()))
 }
 
 impl Session {
@@ -1103,15 +1183,15 @@ impl Session {
     }
 
     /// [`Session::new`] for a test of what a program does: the library files
-    /// it uses load through the test std cache
-    /// ([`Session::use_test_std_cache`]). [`Session::eager`] loads the whole
+    /// it uses load through the test std cache ([`Session::use_test_library`]).
+    /// [`Session::eager`] loads the whole
     /// library, so while its cache is empty one test checks it all, for
     /// minutes, and the others wait: it is for a test that reads the whole
     /// library, or counts the steps of a load.
     #[doc(hidden)]
     pub fn with_test_library() -> Self {
         let mut session = Self::new();
-        session.use_test_std_cache();
+        session.use_test_library();
         session
     }
 
@@ -1219,6 +1299,7 @@ impl Session {
             sources: SourceMap::new(),
             elab: new_elaborator(|_| {}),
             warnings: Vec::new(),
+            probes_on_demand: false,
         };
         session.elab.options.limits = Limits::for_stack(stack);
         session
@@ -1501,6 +1582,7 @@ impl Session {
             sources: SourceMap::new(),
             elab,
             warnings: Vec::new(),
+            probes_on_demand: false,
         };
         session.elab.options.limits = limits;
         if navigation {
@@ -1713,6 +1795,24 @@ impl Session {
         }
     }
 
+    /// [`Session::use_test_std_cache`] for the library's files only: what
+    /// the test itself loads is checked every time, a project's namespaces
+    /// too, which would be replayed in the second run of a build. For a test
+    /// that counts the steps of its own program or reads what checking it
+    /// leaves. The options that are part of an entry's key are set after the
+    /// library has loaded: an entry of another key would take the place of
+    /// the one that the other tests read.
+    #[doc(hidden)]
+    pub fn use_test_library(&mut self) {
+        if tier() != Tier::All {
+            let dir = test_std_cache_dir(self.elab.options.limits.stack);
+            self.elab
+                .set_check_cache(std::rc::Rc::new(crate::check_cache::LibraryOnly(
+                    crate::check_cache::CheckCache::with_grace(&dir, TEST_STD_CACHE_GRACE),
+                )));
+        }
+    }
+
     /// [`Session::use_test_std_cache`] in the all tier too. Only for the
     /// lowering sweep over the examples (`stitchwort-rt`'s
     /// `lower::every_example_lowers_part_*`), which checks what a program
@@ -1826,6 +1926,16 @@ impl Session {
             });
             Err(merge_recovered(parse_errors, diagnostics))
         }
+    }
+
+    /// The library files that `file`, loaded without errors, imports from by
+    /// name and that this check hasn't looked at, since the file uses nothing
+    /// they declare, nor an earlier one that found no errors
+    /// ([`stitchwort_elab::Elaborator::unchecked_imports`]).
+    pub fn unchecked_imports(&self, file: FileId) -> Vec<String> {
+        let text = &self.sources.get(file).text;
+        let (module, _) = parse_module_recovering(file, text, self.elab.options.limits.stack);
+        self.elab.unchecked_imports(&module)
     }
 
     /// Loads several files of one namespace as one module: for tests, until

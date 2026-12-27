@@ -16,13 +16,9 @@ use stitchwort_syntax::SourceMap;
 /// debug build, whose frames are several times larger than release's.
 const STACK: usize = 16 * 1024 * 1024;
 
-#[test]
-fn the_prelude_binds_every_builtin_to_a_final_declaration() {
-    with_stack(STACK, prelude_binds_every_builtin);
-}
-
-fn prelude_binds_every_builtin() {
-    let session = Session::eager_from_source_for_stack(STACK);
+/// Run by `std_library::the_library_warnings_names_and_builtins_are_as_stated`,
+/// which checks the library from source for it.
+pub(crate) fn the_prelude_binds_every_builtin_to_a_final_declaration(session: &Session) {
     let g = &session.elab.ev();
     let r = &g.env.registry();
     assert_eq!(r.missing(), Vec::<Builtin>::new());
@@ -124,6 +120,7 @@ fn a_prelude_without_a_builtin_is_refused_before_user_code() {
         sources: SourceMap::new(),
         elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
+        probes_on_demand: false,
     };
     session.elab.set_loading_prelude(true);
     session
@@ -383,6 +380,7 @@ fn refused_after_editing_the_core(edits: &[(&str, &str)]) -> Vec<stitchwort_synt
         sources: SourceMap::new(),
         elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
+        probes_on_demand: false,
     };
     session.elab.set_loading_prelude(true);
     session
@@ -431,21 +429,17 @@ fn a_reordered_binder_of_a_shaped_builtin_is_refused() {
 }
 
 /// Every shape is checked where its built-in is bound, so a shape added
-/// without a binding site would still be enforced.
-#[test]
-fn every_shape_is_checked_at_binding() {
-    with_stack(STACK, || {
-        stitchwort_core::registry::take_shape_checks();
-        let _session = Session::eager_from_source_for_stack(STACK);
-        let checked = stitchwort_core::registry::take_shape_checks();
-        let unchecked: Vec<&str> = Builtin::ALL
-            .iter()
-            .filter(|b| b.shape().is_some() && !checked.contains(b))
-            .map(|b| b.name())
-            .collect();
-        assert!(
-            unchecked.is_empty(),
-            "shapes nothing checked: {unchecked:?}"
-        );
-    });
+/// without a binding site would still be enforced. `checked` is what was
+/// checked while the library loaded from source
+/// (`std_library::the_library_warnings_names_and_builtins_are_as_stated`).
+pub(crate) fn every_shape_is_checked_at_binding(checked: &[Builtin]) {
+    let unchecked: Vec<&str> = Builtin::ALL
+        .iter()
+        .filter(|b| b.shape().is_some() && !checked.contains(b))
+        .map(|b| b.name())
+        .collect();
+    assert!(
+        unchecked.is_empty(),
+        "shapes nothing checked: {unchecked:?}"
+    );
 }

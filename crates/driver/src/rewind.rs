@@ -83,6 +83,8 @@ impl Session {
             sources,
             elab,
             warnings,
+            // How the host set the session up, which no check changes.
+            probes_on_demand: _,
         } = self;
         FreshMark {
             sources: sources.len(),
@@ -100,6 +102,8 @@ impl Session {
             sources,
             elab,
             warnings,
+            // How the host set the session up, which no check changes.
+            probes_on_demand: _,
         } = self;
         assert!(
             mark.sources <= sources.len(),

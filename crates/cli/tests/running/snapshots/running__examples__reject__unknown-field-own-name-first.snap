@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `join`
+    ╭─[ reject/unknown-field-own-name-first.sw:10:45 ]
+    │
+ 10 │ def shown (names: List Text): Text := names.join "; "
+    │                                             ──┬─  
+    │                                               ╰─── looked in `List`
+    │ 
+    │ Note 1: did you mean `joinWith`?
+    │ 
+    │ Note 2: `Text.join` takes a `List` first: write `Text.join names …`
+────╯

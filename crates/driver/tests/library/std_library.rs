@@ -158,60 +158,110 @@ fn library_files_do_not_form_a_cycle() {
     }
 }
 
+/// What the library is when it is checked from its source: the parts below
+/// need that check, for its warnings (an entry of the check cache has none of
+/// a library file's) or for what loading binds, and read the session it
+/// leaves without changing it. So they share the one check, which takes
+/// minutes. Every part is tried, whatever the others found, and the ones that
+/// failed are named; each one's own message is above that.
 #[test]
-fn the_index_holds_exactly_the_names_an_eager_load_makes() {
+fn the_library_warnings_names_and_builtins_are_as_stated() {
+    type Part = (&'static str, fn(&Session));
+    const PARTS: [Part; 6] = [
+        (
+            "the_library_warnings_stay_within_their_pins",
+            crate::warning_pins::the_library_warnings_stay_within_their_pins,
+        ),
+        (
+            "the_library_has_no_unreachable_arms",
+            the_library_has_no_unreachable_arms,
+        ),
+        (
+            "the_library_writes_its_statements_with_forall",
+            the_library_writes_its_statements_with_forall,
+        ),
+        (
+            "the_index_holds_exactly_the_names_an_eager_load_makes",
+            the_index_holds_exactly_the_names_an_eager_load_makes,
+        ),
+        (
+            "every_builtin_is_bound_once_every_file_has_loaded",
+            every_builtin_is_bound_once_every_file_has_loaded,
+        ),
+        (
+            "the_prelude_binds_every_builtin_to_a_final_declaration",
+            crate::builtins::the_prelude_binds_every_builtin_to_a_final_declaration,
+        ),
+    ];
     with_stack(STACK, || {
+        // Counted while the library loads.
+        stitchwort_core::registry::take_shape_checks();
         let session = Session::eager_from_source_for_stack(STACK);
-        let index = standard_index();
-        assert!(
-            session.elab.pending_keys().is_empty(),
-            "names still pending after every file loaded: {:?}",
-            session.elab.pending_keys()
-        );
-        // Every name the index promises exists, and every name the library
-        // declares (not the compiler's `%` names, nor a definition's local
-        // helpers `f.go`) is promised. A candidate shared-field accessor is
-        // declared only if its field is shared (docs/proposals/variant-fields.md
-        // §12.1): `Exists.value` isn't (data out of a proof). Nor are a
-        // function's times and unfolding lemmas (`f.time`, `f.failTime`,
-        // `f.unfold`) promised: the compiler makes them on demand (a time is
-        // derived at its first use; `f.unfold` comes with an opaque or
-        // `decreasing` definition), so which exist depends on what loaded.
-        // A written `f.time` or `f.unfold` still resolves as `f` followed by a
-        // field, and loads `f`'s file.
-        let keys: BTreeSet<String> = session.elab.scope_keys().into_iter().collect();
-        let promised: BTreeSet<String> = index.names().map(|(k, _)| k.to_string()).collect();
-        let candidates: BTreeSet<&str> = index.candidates().collect();
-        assert!(candidates.contains("Std.Exists.value"), "{candidates:?}");
-        let missing: Vec<&String> = promised
-            .difference(&keys)
-            .filter(|k| !candidates.contains(k.as_str()))
-            .collect();
-        assert!(missing.is_empty(), "promised but not declared: {missing:?}");
-        let local = session.elab.local_definition_keys();
-        assert!(
-            local.contains(&"Std.Http.Test.overBytes.go".to_string()),
-            "{local:?}"
-        );
-        let under_a_local = |k: &str| {
-            local.iter().any(|helper| {
-                k.strip_prefix(helper.as_str())
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-            })
+        let shapes = stitchwort_core::registry::take_shape_checks();
+        let tried = |name, part: &dyn Fn()| {
+            let part = std::panic::AssertUnwindSafe(part);
+            std::panic::catch_unwind(part).is_err().then_some(name)
         };
-        let unpromised: Vec<&String> = keys
-            .difference(&promised)
-            .filter(|k| {
-                !k.rsplit('.').next().is_some_and(|last| {
-                    last.starts_with('%') || ["time", "failTime", "unfold"].contains(&last)
-                }) && !under_a_local(k)
-            })
+        let failed: Vec<&str> = (PARTS.iter())
+            .filter_map(|&(name, part)| tried(name, &|| part(&session)))
+            .chain(tried("every_shape_is_checked_at_binding", &|| {
+                crate::builtins::every_shape_is_checked_at_binding(&shapes)
+            }))
             .collect();
-        assert!(
-            unpromised.is_empty(),
-            "declared but not in the index: {unpromised:?}"
-        );
+        assert!(failed.is_empty(), "failed, as said above: {failed:#?}");
     });
+}
+
+fn the_index_holds_exactly_the_names_an_eager_load_makes(session: &Session) {
+    let index = standard_index();
+    assert!(
+        session.elab.pending_keys().is_empty(),
+        "names still pending after every file loaded: {:?}",
+        session.elab.pending_keys()
+    );
+    // Every name the index promises exists, and every name the library
+    // declares (not the compiler's `%` names, nor a definition's local
+    // helpers `f.go`) is promised. A candidate shared-field accessor is
+    // declared only if its field is shared (docs/proposals/variant-fields.md
+    // §12.1): `Exists.value` isn't (data out of a proof). Nor are a
+    // function's times and unfolding lemmas (`f.time`, `f.failTime`,
+    // `f.unfold`) promised: the compiler makes them on demand (a time is
+    // derived at its first use; `f.unfold` comes with an opaque or
+    // `decreasing` definition), so which exist depends on what loaded.
+    // A written `f.time` or `f.unfold` still resolves as `f` followed by a
+    // field, and loads `f`'s file.
+    let keys: BTreeSet<String> = session.elab.scope_keys().into_iter().collect();
+    let promised: BTreeSet<String> = index.names().map(|(k, _)| k.to_string()).collect();
+    let candidates: BTreeSet<&str> = index.candidates().collect();
+    assert!(candidates.contains("Std.Exists.value"), "{candidates:?}");
+    let missing: Vec<&String> = promised
+        .difference(&keys)
+        .filter(|k| !candidates.contains(k.as_str()))
+        .collect();
+    assert!(missing.is_empty(), "promised but not declared: {missing:?}");
+    let local = session.elab.local_definition_keys();
+    assert!(
+        local.contains(&"Std.Http.Test.overBytes.go".to_string()),
+        "{local:?}"
+    );
+    let under_a_local = |k: &str| {
+        local.iter().any(|helper| {
+            k.strip_prefix(helper.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        })
+    };
+    let unpromised: Vec<&String> = keys
+        .difference(&promised)
+        .filter(|k| {
+            !k.rsplit('.').next().is_some_and(|last| {
+                last.starts_with('%') || ["time", "failTime", "unfold"].contains(&last)
+            }) && !under_a_local(k)
+        })
+        .collect();
+    assert!(
+        unpromised.is_empty(),
+        "declared but not in the index: {unpromised:?}"
+    );
 }
 
 /// The message of the broken-library error that indexing `files` gives, if
@@ -1504,7 +1554,7 @@ const DECISION_PROCEDURES: &[(&str, &str, &str)] = &[
 #[test]
 fn no_library_file_declares_a_decision_procedure() {
     with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
+        let session = Session::eager_for_stack(STACK);
         // Except `Float`'s equality (docs/proposals/float.md, "As built"): it
         // decides only equations between `Float`s, which no program can write
         // without loading std/Float/Float.sw, so `auto` still can't depend on
@@ -1667,15 +1717,11 @@ fn reading_pages_loads_no_theorem_about_them() {
 
 // ------------------------------------------------------------------ natives
 
-#[test]
-fn every_builtin_is_bound_once_every_file_has_loaded() {
-    with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
-        session
-            .elab
-            .check_registry_complete()
-            .expect("the registry is complete");
-    });
+fn every_builtin_is_bound_once_every_file_has_loaded(session: &Session) {
+    session
+        .elab
+        .check_registry_complete()
+        .expect("the registry is complete");
 }
 
 #[test]
@@ -2100,57 +2146,49 @@ fn a_nested_library_load_keeps_the_outer_units_omega_for_auto() {
 /// An arm the checker proves can't happen says so (`W-UNREACHABLE`, and the
 /// arm can be deleted), and the library is kept free of them: programs
 /// never see its warnings, so nothing else would notice (SW-3020).
-#[test]
-fn the_library_has_no_unreachable_arms() {
-    with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
-        let mut found: Vec<String> = Vec::new();
-        let warnings = session
-            .elab
-            .library_warnings()
-            .iter()
-            .chain(&session.warnings);
-        for d in warnings.filter(|d| d.code == "W-UNREACHABLE") {
-            let span = d.primary_span().expect("a warning about an arm");
-            let file = &session.sources.get(span.file);
-            let line = file.text[..span.start as usize].matches('\n').count() + 1;
-            found.push(format!("{}:{line}: {}", file.name, d.message));
-        }
-        assert!(
-            found.is_empty(),
-            "the library has {} arm(s) it proves can't happen:\n{}",
-            found.len(),
-            found.join("\n")
-        );
-    });
+fn the_library_has_no_unreachable_arms(session: &Session) {
+    let mut found: Vec<String> = Vec::new();
+    let warnings = session
+        .elab
+        .library_warnings()
+        .iter()
+        .chain(&session.warnings);
+    for d in warnings.filter(|d| d.code == "W-UNREACHABLE") {
+        let span = d.primary_span().expect("a warning about an arm");
+        let file = &session.sources.get(span.file);
+        let line = file.text[..span.start as usize].matches('\n').count() + 1;
+        found.push(format!("{}:{line}: {}", file.name, d.message));
+    }
+    assert!(
+        found.is_empty(),
+        "the library has {} arm(s) it proves can't happen:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 /// A statement is written `∀ (x: T) => P`, never `(x: T) -> P`
 /// (`L-FORALL-ARROW`, D3462), and the library is kept free of the warning:
 /// programs never see its warnings, so nothing else would notice.
-#[test]
-fn the_library_writes_its_statements_with_forall() {
-    with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
-        let mut found: Vec<String> = Vec::new();
-        let warnings = session
-            .elab
-            .library_warnings()
-            .iter()
-            .chain(&session.warnings);
-        for d in warnings.filter(|d| d.code == "L-FORALL-ARROW") {
-            let span = d.primary_span().expect("a warning about a binder");
-            let file = &session.sources.get(span.file);
-            let line = file.text[..span.start as usize].matches('\n').count() + 1;
-            found.push(format!("{}:{line}", file.name));
-        }
-        assert!(
-            found.is_empty(),
-            "the library has {} statement(s) written with `->` for `∀`:\n{}",
-            found.len(),
-            found.join("\n")
-        );
-    });
+fn the_library_writes_its_statements_with_forall(session: &Session) {
+    let mut found: Vec<String> = Vec::new();
+    let warnings = session
+        .elab
+        .library_warnings()
+        .iter()
+        .chain(&session.warnings);
+    for d in warnings.filter(|d| d.code == "L-FORALL-ARROW") {
+        let span = d.primary_span().expect("a warning about a binder");
+        let file = &session.sources.get(span.file);
+        let line = file.text[..span.start as usize].matches('\n').count() + 1;
+        found.push(format!("{}:{line}", file.name));
+    }
+    assert!(
+        found.is_empty(),
+        "the library has {} statement(s) written with `->` for `∀`:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 /// A `rules` declaration in a library file is a name like any other

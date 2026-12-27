@@ -336,6 +336,13 @@ impl Session {
             let sources = self.namespace_sources(project, analysis);
             self.elab.set_namespace_sources(sources);
         }
+        // Known before anything is checked, and what to fix first.
+        stitchwort_elab::progress::note_syntax_errors(
+            (order.iter())
+                .map(|name| analysis.namespace(name).expect("a namespace"))
+                .filter(|ns| !ns.parse_errors.is_empty())
+                .map(|ns| (&ns.name, ns.parse_errors.as_slice())),
+        );
         Ok(Prepared { order, counted })
     }
 
@@ -477,9 +484,14 @@ impl Session {
             let ns = analysis.namespace(name).expect("a namespace");
             // After one left out, the errors are found again with everything
             // loaded.
-            let in_report = match left_out || shadowed.contains(name) {
-                true => InReport::No,
-                false => InReport::Yes,
+            let in_report = if shadowed.contains(name) {
+                // Counted from nothing where the namespaces are checked again.
+                stitchwort_elab::progress::note_hidden(name, 0);
+                InReport::Hidden(name.as_str().into())
+            } else if left_out {
+                InReport::No
+            } else {
+                InReport::Yes
             };
             let (mut found, _) = stitchwort_elab::progress::reported(in_report, || {
                 self.check_project_namespace(analysis, ns)
@@ -499,6 +511,8 @@ impl Session {
                     hidden.push((name, before - found.len()));
                 }
                 self.elab.hide_failed_decls(name);
+                stitchwort_elab::progress::note_hidden(name, before - found.len());
+                stitchwort_elab::progress::note_errors(&found, |_| false);
                 diagnostics.extend(found);
                 continue;
             }
@@ -2157,7 +2171,7 @@ pub fn closure(analysis: &Analysis, roots: &[String]) -> Vec<String> {
 /// The line that says what a check left out after syntax errors: the
 /// diagnostics of `hidden` namespaces (with a count each), which use
 /// `broken` ones (SW-3475). `None` if nothing was left out.
-fn hidden_summary(broken: &[&String], hidden: &[(&str, usize)]) -> Option<Diagnostic> {
+pub fn hidden_summary(broken: &[&String], hidden: &[(&str, usize)]) -> Option<Diagnostic> {
     if hidden.is_empty() {
         return None;
     }

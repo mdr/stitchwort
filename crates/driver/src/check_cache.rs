@@ -452,6 +452,53 @@ fn entries_kept(unit: &str) -> usize {
 /// `cache_unit`).
 pub(crate) const LIBRARY_UNIT_PREFIX: &str = "std.";
 
+/// Whether the check cache's file `name` is this build's entry for a library
+/// file, its equations or its types in the index of a search, or for the core.
+#[doc(hidden)]
+pub fn is_library_entry(name: &str) -> bool {
+    (name.strip_prefix(FINGERPRINT))
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|unit| {
+            ["std.", "eqs.", "tix.", "core-"]
+                .iter()
+                .any(|kind| unit.starts_with(kind))
+        })
+}
+
+/// Puts this build's library entries of the cache folder `from` in the cache
+/// folder `to` as well, as links, for tests that read the library from
+/// several folders. An entry is only good under the header it was written
+/// with, so a `to` with another header is emptied first. No two processes may
+/// do this to one `to` at a time; one that reads `to` meanwhile finds entries
+/// missing, and checks those files.
+#[doc(hidden)]
+pub fn share_library_entries(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (from, to) = (from.join("check"), to.join("check"));
+    let header = std::fs::read(from.join("header"))?;
+    if std::fs::read(to.join("header")).is_ok_and(|other| other != header) {
+        std::fs::remove_dir_all(&to)?;
+    }
+    std::fs::create_dir_all(&to)?;
+    let names: Vec<String> = (std::fs::read_dir(&from)?.flatten())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_library_entry(name))
+        .collect();
+    for name in std::iter::once("header").chain(names.iter().map(String::as_str)) {
+        let (entry, link) = (from.join(name), to.join(name));
+        match std::fs::hard_link(&entry, &link) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            // Replaced meanwhile: the reader's check writes it again.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            // Another volume.
+            Err(_) => {
+                std::fs::copy(&entry, &link)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 static LIBRARY_MISSES: std::sync::Mutex<Option<LibraryMisses>> = std::sync::Mutex::new(None);
 
 /// Library files a check cache had no entry for, and when to say so.
@@ -833,6 +880,16 @@ static TEMP_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// Writes `bytes` to `path` in `dir` by way of a temporary file there.
 fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_and_place(dir, bytes, |temp| std::fs::rename(temp, path))
+}
+
+/// Writes `bytes` to a temporary file in `dir`, which `place` then puts
+/// where it belongs.
+fn write_and_place(
+    dir: &Path,
+    bytes: &[u8],
+    place: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -843,7 +900,7 @@ fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()
         std::process::id(),
         std::thread::current().id()
     ));
-    let result = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    let result = std::fs::write(&temp, bytes).and_then(|()| place(&temp));
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
@@ -912,11 +969,23 @@ fn salt(dir: &Path) -> [u8; 16] {
     }
     let fresh = random_salt();
     let text = format!("{HEADER}{}\n", hex(&fresh));
+    // Another store may make the header at the same time (the editor's
+    // checker and its start-up fill do, in a new folder). The first one to
+    // make it wins, whoever reads it when: one replaced after it was read
+    // would leave a store whose entries no other can read. A link fails where
+    // there is a header, as a rename doesn't.
+    let _ = write_and_place(dir, text.as_bytes(), |temp| {
+        let linked = std::fs::hard_link(temp, &header);
+        let _ = std::fs::remove_file(temp);
+        linked
+    });
+    if let Some(salt) = read() {
+        return salt;
+    }
+    // A header that can't be read, or no links on this file system.
     if write_atomically(dir, &header, text.as_bytes()).is_err() {
         return fresh;
     }
-    // Another run may have written its header at the same time: the one on
-    // disk wins.
     read().unwrap_or(fresh)
 }
 
@@ -1889,6 +1958,28 @@ impl Store for LibraryOnly {
 mod tests {
     use super::*;
 
+    /// Stores opened at the same time in a new folder agree on its salt, so
+    /// that each reads the others' entries (SW-8879).
+    #[test]
+    fn stores_opened_at_once_in_a_new_folder_share_its_salt() {
+        let dir = std::env::temp_dir().join(format!("stitchwort-salt-{}", std::process::id()));
+        for _ in 0..200 {
+            let _ = std::fs::remove_dir_all(&dir);
+            let together = std::sync::Barrier::new(4);
+            let salts: Vec<_> = std::thread::scope(|s| {
+                let open = || {
+                    together.wait();
+                    CheckCache::at(&dir).salt()
+                };
+                let threads: Vec<_> = (0..4).map(|_| s.spawn(open)).collect();
+                threads.into_iter().map(|t| t.join().unwrap()).collect()
+            });
+            let kept = CheckCache::at(&dir).salt();
+            assert!(salts.iter().all(|s| *s == kept), "{salts:?}, then {kept:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_library_bundle_reads_back_and_only_in_its_own_build() {
         let recorder = BundleRecorder::default();
@@ -1997,6 +2088,40 @@ mod tests {
         json["format"] = 2.into();
         assert!(LibraryBundle::from_index(&json.to_string()).is_none());
         assert!(LibraryBundle::from_index("{}").is_none());
+    }
+
+    /// The tests' folders of the library: every kind of entry that a search
+    /// reads of it, and nothing of a program's. A folder with entries sealed
+    /// under another salt is started again, or none of the shared ones would
+    /// be read.
+    #[test]
+    fn shared_library_entries_are_read_and_nothing_else_is_shared() {
+        let dir =
+            std::env::temp_dir().join(format!("stitchwort-share-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let store = CheckCache::at(&from);
+        let library = ["std.List.Sort", "eqs.std.List.Sort", "tix.std.List.Sort"];
+        for unit in library.iter().chain(&["ns.Shop", "pr.Shop.fine"]) {
+            store.write(unit, &[1; 32], b"entry");
+        }
+        CheckCache::at(&to).write("std.Map.Map", &[1; 32], b"sealed otherwise");
+        for _ in 0..2 {
+            share_library_entries(&from, &to).unwrap();
+            let shared = CheckCache::at(&to);
+            assert_eq!(shared.salt(), store.salt());
+            for unit in library {
+                assert_eq!(
+                    shared.read(unit, &[1; 32]).as_deref(),
+                    Some(&b"entry"[..]),
+                    "{unit}"
+                );
+            }
+            for unit in ["ns.Shop", "pr.Shop.fine", "std.Map.Map"] {
+                assert_eq!(shared.read(unit, &[1; 32]), None, "{unit}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

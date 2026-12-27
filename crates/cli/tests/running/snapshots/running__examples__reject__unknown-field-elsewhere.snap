@@ -9,5 +9,7 @@ expression: output
    │                                                                            ──┬─  
    │                                                                              ╰─── looked in `List`
    │ 
-   │ Note: `Text.join` takes a `List` first: write `|> Text.join …`
+   │ Note 1: did you mean `joinWith`?
+   │ 
+   │ Note 2: `Text.join` takes a `List` first: write `|> Text.join …`
 ───╯

@@ -1622,3 +1622,68 @@ fn rewriting_inside_a_long_sum_visits_it_linearly() {
     // About 44 visits a term; copied, the 400 terms more were over 240,000.
     assert!(added < 400 * 100, "{added} visits more for 400 terms more");
 }
+
+/// Two trees of `levels` levels, `raised`'s from `args`, each leaf different
+/// from the others, in a proof by `cases` where `auto` says no at first and
+/// proves each case.
+fn iff_of_trees(levels: usize, args: &str) -> String {
+    format!(
+        "
+import Std (Bool, Nat, auto)
+
+type Tree = | Leaf (path: Nat) (last: Bool) | Node (left right: Tree)
+
+def grown: (levels: Nat) → (path: Nat) → (last other: Bool) → Tree
+  | Zero, path, last, _ => Leaf path last
+  | Succ n, path, last, other => Node (grown n (path + path) other other) (grown n (Succ (path + path)) last other)
+
+def raised: (levels: Nat) → (path: Nat) → (last other: Bool) → Tree
+  | Zero, path, last, _ => Leaf path last
+  | Succ n, path, last, other => Node (raised n (path + path) other other) (raised n (Succ (path + path)) last other)
+
+def never (way: Bool): Bool := if way then False else False
+
+theorem split ∀ (holds: Tree → Prop) (a b way: Bool)
+    (none: never way = True):
+    holds (grown {levels} 0 a a) ↔ holds (raised {levels} 0 {args}) := cases then auto
+"
+    )
+}
+
+/// `auto` proves `p ↔ p` by comparing the two sides, which isn't counted as
+/// the declaration's work: its proof may be another one, found after `auto`
+/// has said no. So trees that differ only at their last leaf need no more
+/// steps than trees that differ at the first (SW-8878).
+#[test]
+fn comparing_the_sides_of_an_iff_costs_the_proof_nothing() {
+    let checks = |args: &str, work: u64| {
+        let mut session = Session::new();
+        session.elab.options.limits = Limits {
+            work,
+            ..Limits::default()
+        };
+        session.load("trees.sw", &iff_of_trees(10, args)).is_ok()
+    };
+    let (mut low, mut high) = (0, 1_600_000);
+    assert!(checks("a b", high));
+    while high - low > 12_500 {
+        let middle = (low + high) / 2;
+        if checks("a b", middle) {
+            high = middle;
+        } else {
+            low = middle;
+        }
+    }
+    let allowed = high + high / 25;
+    assert!(checks("b a", allowed), "takes over {allowed} steps");
+}
+
+/// Sides that take more steps to compare than the comparison has are not the
+/// same, as far as `auto` can tell: that is no error, and the proof goes on.
+#[test]
+fn sides_of_an_iff_too_large_to_compare_are_only_not_proved() {
+    let mut session = Session::new();
+    session
+        .load("trees.sw", &iff_of_trees(14, "b a"))
+        .expect("checks");
+}

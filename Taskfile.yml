@@ -768,6 +768,21 @@ tasks:
     cmds:
       - python3 dev/with-postgres_test.py
 
+  test:warm:
+    desc: Fill the caches of the standard library that the tests share, before a run of many (task test:warm; JOBS=3)
+    summary: |
+      After a change to the compiler or the library, whichever test first needs
+      the library checks it, for minutes, and those beside it wait or check it
+      too. This fills the six caches first (docs/testing.md, "The test std
+      cache"), JOBS of them at a time, each on one thread and in up to 1.5 GB;
+      a full one is found so in under a second. It needs the test binaries'
+      compiler, target/release/stitchwort, and builds nothing. For one test by
+      name, don't: it checks only the library files that it uses.
+    vars:
+      JOBS: '{{.JOBS | default "2"}}'
+    cmds:
+      - target/release/stitchwort dev warm-tests --jobs {{.JOBS}} target/tmp
+
   test:dev-tools:
     desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about 15 s, no build)
     summary: |

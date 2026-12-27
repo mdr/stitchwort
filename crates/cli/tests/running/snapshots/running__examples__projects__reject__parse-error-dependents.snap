@@ -22,6 +22,18 @@ expression: output
    │                 ┬  
    │                 ╰── the error is here
 ───╯
-[W-AFTER-SYNTAX-ERROR] Warning: 2 diagnostics in 1 namespace not shown: they use `Lib`, which has a syntax error, so declarations it lost are missing
-  note: namespaces: `User` (2)
-  note: fix the syntax error and check again to see them
+[E-USES-FAILED] Error: `pick` has an error, so 2 declarations here can't be checked until it's fixed
+   ╭─[ parse-error-dependents/src/user.sw:5:5 ]
+   │
+ 5 │ def total: Nat := one + pick 1
+   │     ──┬──  
+   │       ╰──── `pick` has an error
+   │
+   ├─[ parse-error-dependents/src/lib.sw:5:17 ]
+   │
+ 5 │ def pick (n: Nat: Nat := match n with
+   │                 ┬  
+   │                 ╰── the error is here
+   │ 
+   │ Note: waiting for it: `total`, `totalIsThree`
+───╯
