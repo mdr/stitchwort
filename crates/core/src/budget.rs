@@ -1453,6 +1453,32 @@ impl Budget {
         self.arm();
     }
 
+    /// Lets the running operation go on after it ran out in a try that its
+    /// caller makes again in another way: it has all its steps again, and the
+    /// totals keep those it took. Not after a deadline or a cancellation,
+    /// which are the host's and hold for the second try too; returns whether
+    /// it may go on. The caller's answer must be the second try's, since how
+    /// deep the first got before the stack ran out differs between builds.
+    pub fn start_over(&self) -> bool {
+        if matches!(
+            self.exhausted.get(),
+            Some(ResourceError::Deadline | ResourceError::Cancelled)
+        ) {
+            return false;
+        }
+        if step_phases() {
+            flush_phase(self);
+        }
+        self.finished_work
+            .set(self.finished_work.get() + self.work.replace(0));
+        self.exhausted.set(None);
+        self.out_of_stack.set(false);
+        self.ran_out_in.set(None);
+        self.too_large.set(None);
+        self.arm();
+        true
+    }
+
     /// Every evaluation step taken so far, in all operations and outside
     /// them: a measure of work that, unlike time, is the same on every run
     /// (for benchmarks). Exact between operations; while one is running, it
@@ -2035,6 +2061,25 @@ mod tests {
     use stitchwort_syntax::Kind;
 
     use super::*;
+
+    /// An operation that ran out has its steps again, and the total keeps
+    /// what it took; one stopped by the host stays stopped (SW-8757).
+    #[test]
+    fn an_operation_that_ran_out_can_start_over() {
+        let budget = Budget::default();
+        budget.limit.set(100);
+        budget.arm();
+        let take = |steps: u64| (0..steps).try_for_each(|_| budget.step());
+        assert_eq!(take(200), Err(ResourceError::Work));
+        let taken = budget.total_work();
+        assert!(budget.start_over());
+        assert_eq!(budget.exhausted(), None);
+        assert_eq!(take(90), Ok(()));
+        assert_eq!(budget.total_work(), taken + 90);
+        budget.exhausted.set(Some(ResourceError::Deadline));
+        assert!(!budget.start_over());
+        assert_eq!(budget.exhausted(), Some(ResourceError::Deadline));
+    }
 
     /// Going over what [`Budget::tighten`] allows ends the attempt only, and
     /// the operation carries on; without it an attempt has the operation's

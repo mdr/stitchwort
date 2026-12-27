@@ -4548,7 +4548,8 @@ impl Elaborator {
     /// attempt's result is the answer. What the arguments say is one
     /// solution of several where the definition ignores one of them, and a
     /// later comparison can ask for another, so the rule never makes a body
-    /// fail that checks without it. One retry for the whole body, as
+    /// fail that checks without it. (A body that checks both ways can get
+    /// another solution by it than without.) One retry for the whole body, as
     /// [`Self::settle_retried`]'s, and the rule is on nowhere else.
     fn slow_calls_retried<T>(
         &mut self,
@@ -4565,7 +4566,7 @@ impl Elaborator {
         let first = attempt(self);
         let used = self.attempt.slow_calls.replace(outer) == SlowCalls::Used;
         let first_error = match first {
-            Err(e) if used && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
+            Err(e) if used && self.slow_calls_may_be_at_fault(&e) => e,
             first => return first,
         };
         let outer_part = self.failed_part_retrying(&first_error, branch_errors);
@@ -4588,6 +4589,22 @@ impl Elaborator {
         self.failed_part_retried(outer_part);
         self.attempt.slow_calls.set(outer);
         again
+    }
+
+    /// Whether a body that failed with `e`, after two slow calls were made
+    /// equal by their arguments, may check without that. So it may where it
+    /// ran out of steps or stack: the guess can be a number that a later
+    /// comparison counts down from, where the right one is small. Then the
+    /// budget is ready for the second try. And where a term was ill-typed,
+    /// as a wrong guess can make one. Not where `e` is an error no other way
+    /// avoids, or all that is wrong is a goal left open.
+    fn slow_calls_may_be_at_fault(&self, e: &Diagnostic) -> bool {
+        match e.kind {
+            Kind::OpenGoal | Kind::WrongProof | Kind::ItemsJoin => false,
+            _ if e.is_certain() => false,
+            Kind::Resource(_) => self.kernel.machine.budget.start_over(),
+            _ => true,
+        }
     }
 
     /// Runs `attempt`, the elaboration of a body; if it fails after
