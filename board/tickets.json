@@ -1,5 +1,5 @@
 {
-  "next": 8788,
+  "next": 8791,
   "tickets": [
     {
       "id": 47,
@@ -91558,7 +91558,7 @@
     {
       "id": 8761,
       "title": "match_apart doubles with each level: a type mismatch under nested local functions fires it 7, 63 and 511 times at 3, 6 and 9 levels",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91574,7 +91574,7 @@
     {
       "id": 8762,
       "title": "E-INSTANCE-NONE for DecEq of a computation ({Ask} Nat) is reported where the real mistake is elsewhere and mending that makes it go away",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91582,7 +91582,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.",
+      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.\n\nWith Overmind (Opus) from 07:03 on 27 Dec, with SW-8761, est. 60 min.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91930,7 +91930,7 @@
     {
       "id": 8784,
       "title": "Trial 15: a bike hire shop, with a weather API whose JSON is in columns and a text-message provider; rule: no bike is hired twice at once",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91938,7 +91938,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The fifteenth trial, on batch 88's library and guide with batch 87's compiler.\n\nLane started 06:20 on 27 Dec, Opus, est. 60 min, stop at 80.",
+      "body": "The fifteenth trial, on batch 88's library and guide with batch 87's compiler.\n\nLane started 06:20 on 27 Dec, Opus, est. 60 min, stop at 80.\n\nDone (2aa6d954a7, 0607455d72), docs/reviews/SW-8784-trial-15-bike-hire.md, in batch 89. A shop on a private network behind a proxy: yes; stops: no https, one caller at a time. Program and 13 tests in 10 min, two rules about every request, the worker and any mixture in 28, 16 of them on one handler that reads the clock. Run over sockets with PostgreSQL; a worker killed with kill -9 sent nobody a second message. Program and probes: scratchpad keep-8784. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91987,6 +91987,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by Overmind, 27 Dec. It calls bound names and has a Fail.toResult (() => …) in its statement: a second try is a guess, not looked into. SW-8766 mended another slip from the same batch, so measure on batch 87 or later first. Performance work is closed: for when Matt reopens it. Smaller: Aoc 2024 Day15 moveWideCount 1.7x, Std.Parse.readsFinalLineBreaks 1.6x, 2020 Day16 runsNotes 1.3x.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8788,
+      "title": "Trial 15's laws: a proof about Sql.outcomeAt carried into Sql.outcomeCalling (a handler that reads the clock and ends with its transaction, in a service that calls); loops over a named function (forEach note beside forEach (job => note job)); Sql.Steps.bind's prog named first as its siblings'; a codec for a decimal in somebody's JSON, in the guide or the library",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8784, 27 Dec, obstacles 1a, 2, 3 and 4. Probes: scratchpad keep-8784/probes (tail.sw, loop.sw, float.sw). The first cost a newcomer most of 16 min and shaped the program (against 'proofs don't reshape programs').\n\nLane started 07:09 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8789,
+      "title": "A right proof that runs 110 s with no verdict, and checks when its transaction's part is a theorem of its own; a third way (Sql.keepsWithCalls in a branch) ran past 170 s. When stopped, check shows an error of a way it was only trying",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8790,
+      "title": "Trial 15's small findings: search with a sentence is a parse error (treat it as words); lint --fix refuses the lint name that lint prints; names in full (Shop.Reminders.ask) aren't found beside a type named like the project, though an error advises them; _ as a definition's parameter; the note on moves says to name the row where the lambda is what helps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
