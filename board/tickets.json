@@ -1,5 +1,5 @@
 {
-  "next": 8799,
+  "next": 8802,
   "tickets": [
     {
       "id": 47,
@@ -92048,7 +92048,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.",
+      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.\n\nMended (f55d77812c what a stopped check says, 62effd0d1f the search), read by the orchestrator: the old compiler was on its way to refusing a right proof. After a date test the goal is computed out and keeps a field of a written-out record, { id = 1, starts, ends }.starts, which match's search didn't see as starts; now such fields are taken in both before it gives up. one-part: no verdict past 500 M steps, now accepted in 300 M (42 s); the small version (examples/accept/match-saved-add-after-date-test.sw) refused in 109 M, now accepted in 12.1 M (1 s). A stopped check now says 'one way of checking X failed' as a warning. Suite running on 62effd0d1f. The third way (Sql.keepsWithCalls in a branch, past 170 s) not tried again. Model result: Opus, worked, 63 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92193,6 +92193,54 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8771, 27 Dec. Step 2 is estimated at 25 to 50 M steps for trial 15's listedReads (134 M with step 1) and moves proof terms. STITCHWORT_RETRY_METRICS counts cases_followed: look at how often it fires before building.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8799,
+      "title": "Reading back a stuck call's field could take the field once the call has become a written-out record (crates/core/src/value.rs, visit): the root of SW-8789; other comparisons of terms may miss for the same reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8789, 27 Dec. In crates/core: a design and a review first. Terms and hashes would move.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8800,
+      "title": "The step limit isn't a cap on a declaration's steps, though its note says so: with a limit of 300 M one ran to 550 M under a note 'it stops at 300,000,000', and another passed 16 billion against the default 10",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8789, 27 Dec. Find which steps aren't counted (attempts with budgets of their own?), then mend the limit or the note. A real cap must not refuse what passes today: measure first.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8801,
+      "title": "What is left of the cost of two tests around a transaction: hiredAtKeeps 181 M steps, one-part 300 M; one phone test and a transaction alone 74 M",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8789, 27 Dec (trial 15). The date test may be behind it, since it forces the goal to be computed out; not measured. Programs: scratchpad keep-8784, keep-trials-89.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
