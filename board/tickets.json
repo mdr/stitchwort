@@ -1,5 +1,5 @@
 {
-  "next": 8904,
+  "next": 8905,
   "tickets": [
     {
       "id": 47,
@@ -92704,7 +92704,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.",
+      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.\n\n39208e6a3f, with batch 94 and SW-8848 merged in, read by the orchestrator. No decision compares whole errors (found by taking PartialEq away); an error beside another is kept once (unit test over 20 levels); a body with a syntax error tells its wrong arm too. Not told now: 19 of 1,223 (171 before the lane), one false extra as before. Also mended: beside a certain error, which ends the check before anything is run, an arm that only needs a run was told as wrong; SW-8848 made that more common. Model result: Opus, worked, 65 + 49 min (est. 60 + 35).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92841,7 +92841,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.\n\nGiven to Overmind's lane at 13:19 on 27 Dec, est. 60 min, stop at 90; lane/SW-8831 from batch 92 (323f564d68).\n\nFinished on Overmind, fbdd3e613c on lane/SW-8831, about 65 min (est. 60); its suites run there after SW-8780's. The orchestrator kept its second commit: import M (..) brings what did parse, so each file that uses a lost name gets one E-USES-FAILED.\n\n285a78bd4c has batch-94 merged in; suites on Overmind after SW-8780's.\n\n285a78bd4c merged into batch 94. Overmind: all passes as part of SW-8848's suite; the driver's projects tests 253 of 574 by 21:05 without a failure, the rest still running.",
+      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.\n\nGiven to Overmind's lane at 13:19 on 27 Dec, est. 60 min, stop at 90; lane/SW-8831 from batch 92 (323f564d68).\n\nFinished on Overmind, fbdd3e613c on lane/SW-8831, about 65 min (est. 60); its suites run there after SW-8780's. The orchestrator kept its second commit: import M (..) brings what did parse, so each file that uses a lost name gets one E-USES-FAILED.\n\n285a78bd4c has batch-94 merged in; suites on Overmind after SW-8780's.\n\n285a78bd4c merged into batch 94. Overmind: all passes as part of SW-8848's suite; the driver's projects tests 253 of 574 by 21:05 without a failure, the rest still running.\n\nscan_tests::no_code_or_message_text_decisions fails with it: progress.rs reads E-FAILED-DEPENDENCY and E-USES-FAILED to choose which errors are shown, as driver/src/project.rs does, which is on the list of choices that stand. Orchestrator adds the line after batch 94's check.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -94094,6 +94094,22 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8873, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8904,
+      "title": "An arm like twice 1 + 1, right once run, is told as wrong beside a certain error: that arithmetic error lacks the not-run-yet mark",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8823, 27 Dec. Older than that lane, more common since SW-8848 (certain errors end the check before a run).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
