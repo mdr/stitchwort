@@ -1063,8 +1063,12 @@ pub(crate) fn allow_unused(name: &str, span: Span) -> Diagnostic {
     .with_note("remove the attribute")
 }
 
-/// The lint name nearest `name`, for a message about a misspelt one.
+/// The lint name nearest `name`, for a message about a misspelt one, or that
+/// of the lint whose code it is.
 pub fn nearest(name: &str) -> Option<&'static str> {
+    if let Some(lint) = by_code(name) {
+        return Some(lint.name);
+    }
     LINTS
         .iter()
         .map(|l| (crate::scope::edit_distance(l.name, name), l.name))
