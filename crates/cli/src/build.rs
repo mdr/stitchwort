@@ -221,6 +221,7 @@ pub fn build_executable(
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
     }
+    super::warn_natives_off(&session);
     let lowered = session.lower_fast(&main);
     phases.mark("lowering");
     let program = match lowered {

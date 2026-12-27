@@ -13,9 +13,11 @@
 -- `SAFE_NAT_HASH` and `SAFE_INT_HASH` in `crates/rt/src/natives.rs` with the
 -- codec.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A `Nat` of at most 2^53 - 1, which a JavaScript `number` holds exactly.
 type SafeNat = { value: Nat, fits: value ≤ 9007199254740991 }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| An `Int` from -(2^53 - 1) to 2^53 - 1, which a JavaScript `number` holds exactly.
 type SafeInt = { value: Int, fits: Int.natAbs value ≤ 9007199254740991 }
 

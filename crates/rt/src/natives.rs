@@ -1303,6 +1303,64 @@ pub fn bind_array(g: &Ev) -> Result<ArrayBinding, ResourceError> {
     })
 }
 
+/// A library declaration that has a native, or a native representation, and
+/// isn't the one it was written for: the native is off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unbound {
+    pub name: &'static str,
+    /// Its content hash now, in hex.
+    pub hash: String,
+}
+
+/// Every loaded library declaration whose native or representation is off
+/// because its content hash isn't the pinned one. Empty for the library this
+/// was built with (`pinned_hashes` checks it), so a run says nothing.
+pub fn unbound(g: &Ev) -> Result<Vec<Unbound>, ResourceError> {
+    fn add<N>(out: &mut Vec<Unbound>, bindings: Vec<NativeBinding<N>>) {
+        out.extend(bindings.into_iter().filter(|b| !b.bound).filter_map(|b| {
+            Some(Unbound {
+                name: b.name,
+                hash: b.hash?,
+            })
+        }));
+    }
+    let mut out = Vec::new();
+    {
+        let _op = g
+            .machine
+            .budget
+            .operation(Limits::stack_only(Limits::default().stack));
+        for (builtin, pinned) in [
+            (Builtin::Nat, NAT_DATA_HASH),
+            (Builtin::Int, INT_DATA_HASH),
+            (Builtin::Text, TEXT_DATA_HASH),
+            (Builtin::SafeNat, SAFE_NAT_HASH),
+            (Builtin::SafeInt, SAFE_INT_HASH),
+            (Builtin::Bytes, BYTES_DATA_HASH),
+            (Builtin::Array, ARRAY_DATA_HASH),
+        ] {
+            let Some(data) = g.env.registry().loaded_data(builtin) else {
+                continue;
+            };
+            if let Some(hash) = data_hash(g, data)?.map(|h| h.hex())
+                && hash != pinned
+            {
+                out.push(Unbound {
+                    name: builtin.name(),
+                    hash,
+                });
+            }
+        }
+    }
+    add(&mut out, bind_natives(g, TEXT_NATIVES)?);
+    add(&mut out, bind_natives(g, INT_NATIVES)?);
+    add(&mut out, bind_natives(g, FLOAT_NATIVES)?);
+    add(&mut out, bind_natives(g, FIN_NATIVES)?);
+    add(&mut out, bind_natives(g, ARRAY_NATIVES)?);
+    add(&mut out, bind_natives(g, BYTES_NATIVES)?);
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

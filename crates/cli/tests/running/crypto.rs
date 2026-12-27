@@ -22,7 +22,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use crate::library::{FRESH, Fresh as _, RunCache};
+use crate::library::{FRESH, Fresh as _, RunCache, assert_natives_on};
 
 fn program(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -53,6 +53,7 @@ fn printed(flag: &str, name: &str, input: &str) -> String {
         .write_all(input.as_bytes())
         .expect("write the input");
     let output = child.wait_with_output().expect("run stitchwort");
+    assert_natives_on(&output);
     assert!(
         output.status.success(),
         "run {flag} {name}: {}",
@@ -251,6 +252,7 @@ fn crypto_natives_agree_with_their_definitions_in_built_programs() {
                 b"",
             );
             assert!(built.status.success(), "{how}: {}", text(&built.stderr));
+            assert_natives_on(&built);
             let ran = run_executable(&dir.join(&out), input.as_bytes());
             assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
             assert_eq!(text(&ran.stdout), expected, "{name} built with {how}");

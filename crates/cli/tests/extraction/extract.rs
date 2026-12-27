@@ -2784,6 +2784,16 @@ console.log("ok");
     );
 }
 
+/// Fails if a library definition loaded here has lost its native: the module
+/// "with natives" would then be the definitions too.
+fn assert_natives_on(session: &Session) {
+    let off = stitchwort_rt::natives::unbound(&session.elab.ev()).expect("hashes");
+    assert!(
+        off.is_empty(),
+        "nothing to compare, natives are off: {off:?}"
+    );
+}
+
 /// Property-style differential tests of the text natives: every export of
 /// `examples/extract/text.sw`, generated with native text operations and with
 /// every operation compiled from its list definition, must give the same
@@ -2796,6 +2806,7 @@ console.log("ok");
 fn text_natives_agree_with_the_list_definitions() {
     let examples = examples();
     let session = example(&examples, "text.sw");
+    assert_natives_on(session);
     let g = &session.elab.backend();
     let module = |options| {
         stitchwort_js::generate_with(g, Limits::default(), options)
@@ -4230,6 +4241,7 @@ fn callbacks_apply_no_function_where_it_is_made() {
 fn int_natives_agree_with_the_definitions() {
     let examples = examples();
     let session = example(&examples, "integers.sw");
+    assert_natives_on(session);
     let g = &session.elab.backend();
     let module = |options| {
         stitchwort_js::generate_with(g, Limits::default(), options)

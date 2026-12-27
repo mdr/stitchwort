@@ -14,9 +14,11 @@
 -- This file depends on the core alone (and `Option.map`), so a program that
 -- splits or trims text doesn't also load the lemmas in `Text.sw`.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The number of characters (scalar values): `"héllo".length` is 5.
 def Text.length (text: Text): Nat := text.toList.length
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether the text has no characters.
 def Text.isEmpty: (text: Text) → Bool
   | MkText [] => True
@@ -35,6 +37,7 @@ theorem Text.isEmptyReads ∀ (text: Text): Text.isEmpty text ↔ text.toList = 
   | MkText [char, ..chars] =>
     { forward = h => (Bool.falseNotTrue h).impossible, backward = h => (List.consNotNil char chars h).impossible }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The first character and the rest, unless the text is empty.
 def Text.uncons: (text: Text) → Option (Pair Char Text)
   | MkText [] => None
@@ -52,6 +55,7 @@ def Text.foldChars (f: Char → b → b) (initial: b): (chars: List Char) → b
   | [] => initial
   | [char, ..chars] => f char (Text.foldChars f initial chars)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Right fold over the characters: `Text.fold "abc" initial f` is `f 'a' (f 'b' (f 'c' initial))`.
 def Text.fold (text: Text) (initial: b) (f: Char → b → b): b := Text.foldChars f initial text.toList
 
@@ -110,6 +114,7 @@ def Text.dropSpaces: (chars: List Char) → List Char
   | [] => []
   | [char, ..chars] => if Char.isWhitespace char then Text.dropSpaces chars else [char, ..chars]
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text without whitespace (as `Char.isWhitespace` defines it) at either end:
 --| its last character isn't whitespace ([`Text.trimLast`]).
 def Text.trim (text: Text): Text :=
@@ -164,6 +169,7 @@ def Text.readDigits (acc: Nat): (chars: List Char) → Option Nat
   | [] => Some acc
   | [char, ..chars] => Option.flatMap (Char.digitValue char) (digit => Text.readDigits (acc * 10 + digit) chars)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The number a text of ASCII digits spells: `"42".toNat` is `Some 42`. It
 --| must be one or more digits and nothing else: no sign, whitespace or
 --| separators. Leading zeros are allowed, so
@@ -189,6 +195,7 @@ theorem Text.readDigitsValue ∀ (acc: Nat) (chars: List Char):
         | None => byComputing
         | Some d => Text.readDigitsValue (acc * 10 + d) rest
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The integer a text spells: an optional `-`, then one or more ASCII digits,
 --| and nothing else. Leading zeros are fine and `"-0"` is `0`; `"-"`, `""` and
 --| `"+5"` are `None`.
@@ -234,11 +241,13 @@ def Text.charListsOf: (texts: List Text) → List (List Char)
 def Text.splitTexts: (state: Pair (List Char) (List (List Char))) → List Text
   | MkPair field fields => [MkText field, ..Text.textsOf fields]
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The fields between separators, keeping empty ones, as a plain list (never empty:
 --| [`Text.splitListNotNil`]). It is the native behind [`Text.split`], which gives the same
 --| fields as a `NonEmptyList`.
 def Text.splitList (text: Text) (separator: Char): List Text := Text.splitChars separator text.toList |> Text.splitTexts
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The texts with `separator` between them: `Text.join (Text.split text separator).toList separator = text` ([`Text.joinSplit`]).
 --| The separator is a character, `Text.join words ' '`; [`Text.joinWith`] takes a text.
 def Text.join: (texts: List Text) → (separator: Char) → Text
@@ -259,6 +268,7 @@ def Text.joinWith: (texts: List Text) → (separator: Text) → Text
   | [text, ..texts], separator =>
     MkText (Text.joinTextChars (Text.toList separator) (Text.toList text) (Text.charListsOf texts))
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The texts one after another: `Text.concat ["ab", "", "c"]` is `"abc"`. When
 --| a program runs it makes one text of the total length, so joining many
 --| pieces once is linear where `++` in a loop copies what came before each
@@ -344,6 +354,7 @@ def Text.containsChars (needle: List Char): (chars: List Char) → Bool
   | [] => Text.startsWithChars needle []
   | [char, ..chars] => if Text.startsWithChars needle [char, ..chars] then True else Text.containsChars needle chars
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `needle` occurs in the text. The empty text occurs in every text.
 def Text.contains (text needle: Text): Bool := Text.containsChars needle.toList text.toList
 

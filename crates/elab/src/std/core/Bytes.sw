@@ -8,10 +8,12 @@
 --| A number from 0 to 255: `Byte.wrap 65`. At run time it is the number.
 type Byte = { value: Nat, small: value < 256 }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A run of bytes. To proofs it is the list of them, and every operation is
 --| defined on that list; at run time it is a piece of a shared buffer.
 type Bytes = { toList: List Byte }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The bytes of `bytes`, then those of `other`: one new buffer. `bytes ++
 --| other` is this call. To join many pieces use `Bytes.concat`, which copies
 --| each once.

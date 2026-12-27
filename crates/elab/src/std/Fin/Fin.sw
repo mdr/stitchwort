@@ -6,6 +6,7 @@
 --| A number below n, as a position in a `Vec a n`: `FZero` is 0 and `FSucc i` is one more than `i`.
 type Fin: Nat → Type = | FZero: Fin (Succ n) | FSucc (i: Fin n): Fin (Succ n)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The number itself: `FSucc FZero` is 1.
 def Fin.toNat: (i: Fin n) → Nat
   | FZero => 0
@@ -15,6 +16,7 @@ theorem Fin.toNatLt ∀ (i: Fin n): Fin.toNat i < n := match i with
   | FZero => byComputing
   | FSucc i => Fin.toNatLt i
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `i` as a position below n, from a proof that it is one.
 def Fin.ofNatLt: (n: Nat) → (i: Nat) → (lt: i < n) → Fin n
   | Zero, _, h => Void.absurd (Bool.falseNotTrue h)

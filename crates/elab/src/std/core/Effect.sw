@@ -232,11 +232,13 @@ def Effect.CompIn: (row: Effects) → (a: Type) → Type
   | Empty, a => a
   | Ops op res, a => Comp op res a
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `Done`, in any row.
 def Effect.doneIn [a: Type]: (row: Effects) → (x: a) → CompIn row a
   | Empty, value => value
   | Ops _ _, value => Done value
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `bind`, in any row. In the empty row it is application.
 def Effect.bindIn [a b: Type]: (row: Effects) → (comp: CompIn row a) → (next: a → CompIn row b) → CompIn row b
   | Empty, computation, next => next computation
@@ -474,11 +476,13 @@ def Effect.CompD: (d: Divergence) → (row: Effects) → (a: Type) → Type
   | Total, row, a => CompIn row a
   | MayDiverge, row, a => Delay (rowOp row) (rowRes row) a
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `doneIn`, where `e` may be partial.
 def Effect.doneD [a: Type]: (d: Divergence) → (row: Effects) → (x: a) → CompD d row a
   | Total, row, value => doneIn row value
   | MayDiverge, _, value => now value
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `bindIn`, where `e` may be partial.
 def Effect.bindDv [a b: Type]:
     (d: Divergence) → (row: Effects) → (comp: CompD d row a) → (next: a → CompD d row b) → CompD d row b

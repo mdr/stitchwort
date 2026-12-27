@@ -12,6 +12,7 @@ theorem Text.toListInjective ∀ (a b: Text) (same: Text.toList a = Text.toList 
   _ = Text.fromList (Text.toList b) := Eq.cong Text.fromList same
   _ = b := Text.fromToList b
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The character at index `index`, counting from 0, or `None` past the end: as
 --| [`List.get`] on [`Text.toList`] ([`Text.getToList`]).
 def Text.get (text: Text) (index: Nat): Option Char := text.toList.get index
@@ -438,9 +439,11 @@ theorem Text.linesUnterminated ∀ (front: List Char) (last: Char)
 -- needle or separator, so `line.stripPrefix "L"`, `line |> Text.stripPrefix
 -- "L"` and `Text.stripPrefix line "L"` all mean the same.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The first `count` characters of the text (all of it if it is shorter); with `Text.drop`, the whole text ([`Text.takeAppendDrop`]).
 def Text.take (text: Text) (count: Nat): Text := text.toList.take count |> Text.fromList
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text without its first `count` characters (empty if it is shorter).
 def Text.drop (text: Text) (count: Nat): Text := text.toList.drop count |> Text.fromList
 
@@ -946,6 +949,7 @@ test "startsWith and endsWith at the ends" :=
     ∧ ¬(Text.endsWith "abc" "ab")
 test "contains" := Text.contains "abcd" "bc" ∧ ¬(Text.contains "abcd" "ca") ∧ Text.contains "" ""
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text `count` times over: `"ab".repeat 3` is `"ababab"`, and `text.repeat 0` is the empty text.
 def Text.repeat (text: Text) (count: Nat): Text := List.replicate count text.toList |> .concat |> Text.fromList
 

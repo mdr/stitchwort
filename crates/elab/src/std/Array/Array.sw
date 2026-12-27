@@ -26,6 +26,7 @@
 --| unchanged, as `List.set` does.
 -- docs/proposals/arrays.md.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A sequence with constant-time access by position when run: `[3, 1, 2].toArray`.
 --| To proofs it is its list of elements, and every operation is defined on that list.
 type Array (a: Type) = { toList: List a }
@@ -44,6 +45,7 @@ instance Array.instToList: ToList (Array a) a := { toList = Array.toList }
 --| The array with no elements.
 def Array.empty: Array a := { toList = [] }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| `count` copies of `x`: how a table indexed by number starts, `Array.replicate (count := 10) 0`.
 def Array.replicate (count: Nat) (x: a): Array a := { toList = List.replicate count x }
 
@@ -69,6 +71,7 @@ def Array.toListTime (array: Array a): Nat := List.length array.toList + 1
 
 -- Reading
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The number of elements. O(1) when run.
 def Array.size (array: Array a): Nat := List.length array.toList
 
@@ -81,6 +84,7 @@ def Array.sizeTime (array: Array a): Nat := 1
 --| Whether there are no elements.
 def Array.isEmpty (array: Array a): Bool := array.size == 0
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The element at `index`, counting from 0, or `None` past the end. O(1) when run.
 def Array.get (array: Array a) (index: Nat): Option a := List.get array.toList index
 
@@ -90,6 +94,7 @@ def Array.get (array: Array a) (index: Nat): Option a := List.get array.toList i
 @[nativeTime "Array.get"]
 def Array.getTime (array: Array a) (index: Nat): Nat := 1
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The element at `index`, or `fallback` past the end. O(1) when run.
 def Array.getOr (array: Array a) (index: Nat) (fallback: a): a := List.getOr array.toList index fallback
 
@@ -99,6 +104,7 @@ def Array.getOr (array: Array a) (index: Nat) (fallback: a): a := List.getOr arr
 @[nativeTime "Array.getOr"]
 def Array.getOrTime (array: Array a) (index: Nat) (fallback: a): Nat := 1
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The element at an index in range, with the proof found by `auto` or passed
 --| by name: `array.getLt 2` when `array` is known to have more than 2
 --| elements. O(1) when run.
@@ -116,6 +122,7 @@ def Array.toVec (array: Array a): Vec a array.size := Vec.fromList array.toList
 
 -- Changing
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The array with the element at `index` replaced by `value`; past the end,
 --| unchanged. O(1) when run, in place when nothing else holds the array.
 def Array.set (array: Array a) (index: Nat) (value: a): Array a := { toList = List.set array.toList index value }
@@ -128,6 +135,7 @@ def Array.set (array: Array a) (index: Nat) (value: a): Array a := { toList = Li
 @[nativeTime "Array.set"]
 def Array.setTime (array: Array a) (index: Nat) (value: a): Nat := array.size + 1
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The array with `value` added at the end. Amortised O(1) when run, in
 --| place when nothing else holds the array.
 def Array.push (array: Array a) (value: a): Array a := { toList = List.append array.toList [value] }
@@ -140,6 +148,7 @@ def Array.push (array: Array a) (value: a): Array a := { toList = List.append ar
 @[nativeTime "Array.push"]
 def Array.pushTime (array: Array a) (value: a): Nat := array.size + 1
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The array without its last element, and that element; `None` if it is
 --| empty. O(1) when run, in place when nothing else holds the array.
 def Array.pop (array: Array a): Option (Array a, a) := match List.reverse array.toList with

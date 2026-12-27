@@ -4089,6 +4089,15 @@ fn write_index(
     }
 }
 
+/// Says once, on standard error, which edited library definitions have lost
+/// their natives ([`Session::natives_off_warning`]).
+pub(crate) fn warn_natives_off(session: &Session) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    if let Some(warning) = session.natives_off_warning() {
+        SAID.call_once(|| eprintln!("{warning}"));
+    }
+}
+
 /// `check --std`: the library files and folders `targets` name, with what
 /// they need, checked in full: the named files with their tests, which are
 /// checked and not run.
@@ -4135,6 +4144,7 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
                     core.len()
                 );
             }
+            warn_natives_off(&session);
             discard(session);
             ExitCode::SUCCESS
         }
@@ -5289,6 +5299,9 @@ fn test(
         |session: &Session, cache: &Cache, file: Option<&str>, native_code: Option<PathBuf>| {
             #[cfg(not(feature = "native"))]
             let _ = &native_code;
+            if !output.json {
+                warn_natives_off(session);
+            }
             let in_file = |span: stitchwort_syntax::Span| {
                 file.is_none_or(|name| session.sources.get(span.file).name.as_str() == name)
             };
@@ -5549,6 +5562,9 @@ fn test_std(targets: &[String], runner: StdTestRunner, output: &TestOutput) -> E
             return ExitCode::FAILURE;
         }
     };
+    if !output.json {
+        warn_natives_off(&session);
+    }
     let named: BTreeSet<String> = files.iter().map(|f| format!("std/{f}")).collect();
     let keep = |test: &stitchwort_elab::TestDecl| {
         output.only.is_none_or(|n| n == test.name)
@@ -6013,6 +6029,7 @@ fn run_target(
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
     }
+    warn_natives_off(&session);
     if let Some(top) = native_profile {
         let program = match session.lower_fast(&main) {
             Ok(program) => program,
