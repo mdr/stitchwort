@@ -93106,7 +93106,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.\n\nSent to Overmind's lane 14:26 on 27 Dec, est. 60 min, stop at 90; lane/SW-8848 from fbdd3e613c, with SW-8849's question if time is left.",
+      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.\n\nSent to Overmind's lane 14:26 on 27 Dec, est. 60 min, stop at 90; lane/SW-8848 from fbdd3e613c, with SW-8849's question if time is left.\n\n14:28, Overmind's lane: the simple rule (the first failure from a failed declaration ends the search) is dropped. theorem anotherWay: Ph Char (bad 0) := ph natSrc (bad 0), with bad failed, fails the first way and is right by settle_body, so it would get a false error. The first error isn't marked either: the failed name stands as an assumption and gives an ordinary type mismatch. Now a design only, not built: where a pattern takes apart a value whose type has a failed definition at its head and nothing another way could solve differently. The example is to be pinned as it behaves today.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
