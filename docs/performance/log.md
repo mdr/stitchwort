@@ -181,6 +181,26 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### `cases` reads a large fact once, not at every split (SW-8818)
+
+Steps of the checker, measured (`STITCHWORT_TRACE_CASES`, `check --timings=all`).
+
+- **Problem:** a fact in scope that no split could touch was written out twice at each split: to
+  count the nodes of the case, and to look for the value being split. In
+  `laws-across-abilities/one-law-moved.sw.txt` with `cases` for its `match`, the fact `kept` has
+  522,000 nodes. Each split took about 4.9 M steps, 4.4 M of them on that, so 20 M steps ran out
+  after four or five splits and the proof was refused.
+- **Change:** a split leaves unread the facts that can't mention what it splits, as a written
+  `match` has since SW-4635. The nodes of a fact of 10,000 or more are counted once a try. They
+  still count, so the same cases are too large to split as before.
+- **Measured:** a split there takes 0.7 M steps, and the proof is accepted, for 61.2 M in all (3
+  tries; it was refused after 79.1 M). std: no hash moved. The guide's services and 15 `cases`
+  examples: 0 to 4.5% fewer steps, `everyRequest` of the bakery 6.16 M to 4.95 M.
+- **Not mended:** the search for a split reads what `kept` waits for, 11.6 M steps in the first
+  case. And `pottery.sw`'s `shownReads := rule => cases` stays at 63 M, which isn't about facts:
+  three tries of 20 M each take a program apart that has no end, `rest y = Call o rest`, before
+  the one that looks inside the call closes the goal in 1.7 M.
+
 ### A solution with a literal in it is written with its calls as calls (SW-8757)
 
 Steps of the checker, measured; the account is in
