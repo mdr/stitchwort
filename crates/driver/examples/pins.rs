@@ -105,6 +105,7 @@ fn rows() -> (Vec<Row>, Vec<NativeRow>) {
                 sources: SourceMap::new(),
                 elab: Box::new(Elaborator::new()),
                 warnings: Vec::new(),
+                probes_on_demand: false,
             };
             session.elab.options.stale_pins_fall_back = true;
             session.elab.set_loading_prelude(true);

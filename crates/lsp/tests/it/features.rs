@@ -3826,11 +3826,24 @@ fn without_vec(name: &str) -> std::path::PathBuf {
 /// A server that shows progress, with the check cache in `cache` and `text`
 /// open in a project, and nothing checked yet.
 fn opened(cache: std::path::PathBuf, text: &str) -> (Inline, Vec<Value>) {
+    opened_among(cache, text, &[("src/Demo.sw", text)])
+}
+
+/// [`opened`], in a project of the files `files`.
+fn opened_among(
+    cache: std::path::PathBuf,
+    text: &str,
+    files: &[(&str, &str)],
+) -> (Inline, Vec<Value>) {
     let memory = Arc::new(Memory::with_cache(cache));
     memory.add(MemoryProject {
         root: "/memory/proj".into(),
         sources: vec!["src".into()],
-        files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
+        files: Arc::new(
+            (files.iter())
+                .map(|(path, text)| (path.to_string(), text.to_string()))
+                .collect(),
+        ),
     });
     let mut server = Inline::new(Options::new(STACK), memory).unwrap();
     let mut sent = Vec::new();
@@ -4023,5 +4036,186 @@ fn a_library_file_stopped_part_way_is_checked_again() {
         let _ = std::fs::remove_dir_all(&part);
         assert!(!again.growing());
         assert_eq!(again.check_cache_stats().misses, 0);
+    });
+}
+
+/// A request about a place in the open file.
+fn asked(id: u32, method: &str, line: u32, character: u32) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {
+        "textDocument": {"uri": URI}, "position": {"line": line, "character": character}}})
+}
+
+/// The result of request `id`, if it was answered.
+fn result(sent: &[Value], id: u32) -> Option<Value> {
+    (sent.iter())
+        .find(|m| m["id"] == id && m["method"].is_null())
+        .map(|m| m["result"].clone())
+}
+
+/// The names, kinds and namespaces a completion offers.
+fn offered(completion: &Value) -> std::collections::BTreeMap<String, String> {
+    (completion["items"].as_array().unwrap().iter())
+        .map(|i| {
+            let rest = format!("{} {}", i["kind"], i["labelDetails"]);
+            (i["label"].as_str().unwrap().to_string(), rest)
+        })
+        .collect()
+}
+
+/// While the library is still being checked for a project, the members after
+/// a `.` and the context at a position are answered with what the file uses
+/// of it (SW-8879). A member offered then is one that is offered with the
+/// whole library, and the client is told to ask again for the others; the
+/// context is the same.
+#[test]
+fn members_and_the_context_are_answered_while_the_library_is_checked() {
+    big_stack(|| {
+        for (n, (receiver, some)) in [
+            ("xs: List Nat", "map"),
+            ("xs: Text", "trim"),
+            ("xs: Nat", "toText"),
+            ("xs: Option Nat", "map"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let text = format!(
+                "namespace Demo\n\ntheorem same (n: Nat) (h: n = 3): n = 3 := ?\n\n\
+                 def f ({receiver}): Nat := xs.\n"
+            );
+            let end = text.lines().last().unwrap().chars().count() as u32;
+            let part = without_vec(&format!("members{n}"));
+            let (mut server, _) = opened(part.clone(), &text);
+            let _ = work(&mut server, |m| {
+                m["method"] == "textDocument/publishDiagnostics"
+            });
+            let ask = |server: &mut Inline, id: u32, method: &str, line: u32, character: u32| {
+                let mut sent = receive(server, &asked(id, method, line, character));
+                sent.extend(values(server.tick().0));
+                result(&sent, id).expect("answered at once")
+            };
+            let early = ask(&mut server, 5, "textDocument/completion", 4, end);
+            let context = ask(&mut server, 6, "stitchwort/contextAt", 2, 43);
+            assert_eq!(early["isIncomplete"], true);
+            // Neither has checked what the file doesn't use.
+            let vec = (std::fs::read_dir(part.join("check")).unwrap()).any(|e| {
+                e.unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains("-std.Vec.")
+            });
+            assert!(!vec, "{receiver}: the rest of the library was checked");
+            assert_eq!(context["type"], "n = 3", "{context}");
+
+            let (_, more) = work(&mut server, |_| false);
+            assert!(!more);
+            let whole = ask(&mut server, 7, "textDocument/completion", 4, end);
+            assert_eq!(ask(&mut server, 8, "stitchwort/contextAt", 2, 43), context);
+            let _ = std::fs::remove_dir_all(&part);
+
+            let (early, whole) = (offered(&early), offered(&whole));
+            let wrong: Vec<_> = (early.iter())
+                .filter(|(name, rest)| whole.get(*name) != Some(rest))
+                .collect();
+            assert!(wrong.is_empty(), "{receiver}: {wrong:?}");
+            assert!(early.contains_key(some), "{receiver}: {early:?}");
+            let later: Vec<_> = (whole.keys())
+                .filter(|name| !early.contains_key(*name))
+                .collect();
+            // Nearly all of them are known from the library's source.
+            assert!(
+                later.len() * 10 <= whole.len(),
+                "{receiver}: {} of {}: {later:?}",
+                later.len(),
+                whole.len()
+            );
+        }
+    });
+}
+
+/// A search among the library's declarations waits while the library is
+/// checked, without holding up what is asked after it, and then finds what
+/// it would have found with the library there from the start (SW-8868,
+/// SW-8879).
+#[test]
+fn a_search_waits_for_the_library_and_holds_nothing_up() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ntheorem same (n: Nat) (h: n = 3): n = 3 := ?\n";
+        let search = json!({"jsonrpc": "2.0", "id": 5, "method": "stitchwort/search", "params": {
+            "textDocument": {"uri": URI}, "query": "Vec a n → List a", "limit": 5}});
+        let found = |server: &mut Inline| {
+            let mut sent = receive(server, &search);
+            sent.extend(work(server, |m| m["id"] == 5).0);
+            result(&sent, 5).expect("answered")
+        };
+        let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let _ = common::cached_memory(STACK);
+        let (mut server, _) = opened(full, text);
+        let _ = work(&mut server, |_| false);
+        let whole = found(&mut server);
+        assert!(whole["results"].to_string().contains("Vec."), "{whole}");
+
+        let part = without_vec("search");
+        let (mut server, _) = opened(part.clone(), text);
+        let _ = work(&mut server, |m| {
+            m["method"] == "textDocument/publishDiagnostics"
+        });
+        let mut sent = receive(&mut server, &search);
+        sent.extend(receive(
+            &mut server,
+            &asked(6, "stitchwort/contextAt", 2, 43),
+        ));
+        sent.extend(values(server.tick().0));
+        assert_eq!(result(&sent, 6).expect("not held up")["type"], "n = 3");
+        assert_eq!(result(&sent, 5), None);
+        let (sent, _) = work(&mut server, |m| m["id"] == 5);
+        let _ = std::fs::remove_dir_all(&part);
+        let end = (sent.iter())
+            .position(|m| m["method"] == "$/progress" && m["params"]["value"]["kind"] == "end");
+        assert!(end.is_some(), "answered before the library was there");
+        let later = result(&sent, 5).expect("answered");
+        assert_eq!(later["results"], whole["results"]);
+    });
+}
+
+/// The errors of the open file of a project of several namespaces come
+/// before the library is checked, with those it uses from the other
+/// namespaces resolved, and the other files' after (SW-8868, SW-8879).
+#[test]
+fn a_project_of_several_namespaces_gets_the_open_files_errors_early() {
+    big_stack(|| {
+        let demo = "namespace Demo\n\nimport Demo.Base (three)\n\n\
+                    def wrong: Text := three\n";
+        let base = "namespace Demo.Base\n\ndef three: Nat := 3\n\ndef bad: Nat := \"x\"\n";
+        let far = "namespace Demo.Far\n\ndef bad: Nat := \"y\"\n";
+        let part = without_vec("several");
+        let files = [
+            ("src/Demo.sw", demo),
+            ("src/Base.sw", base),
+            ("src/Far.sw", far),
+        ];
+        let (mut server, _) = opened_among(part.clone(), demo, &files);
+        let of = |sent: &[Value], file: &str| -> Option<String> {
+            (sent.iter().rev())
+                .find(|m| {
+                    m["method"] == "textDocument/publishDiagnostics"
+                        && (m["params"]["uri"].as_str()).is_some_and(|u| u.ends_with(file))
+                })
+                .map(|m| m["params"]["diagnostics"].to_string())
+        };
+        let (sent, more) = work(&mut server, |m| {
+            m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI
+        });
+        assert!(more, "the library is still being checked");
+        assert!(!progress(&sent).0.iter().any(|k| k == "end"));
+        let early = of(&sent, "/Demo.sw").expect("published");
+        assert!(early.contains("E-TYPE-MISMATCH"), "{early}");
+        assert!(!early.contains("E-UNKNOWN"), "{early}");
+
+        let (sent, _) = work(&mut server, |_| false);
+        let _ = std::fs::remove_dir_all(&part);
+        assert!(of(&sent, "/Demo.sw").is_none_or(|d| d == early));
+        let far = of(&sent, "/Far.sw").expect("published");
+        assert!(far.contains("E-TYPE-MISMATCH"), "{far}");
     });
 }

@@ -186,6 +186,9 @@ pub struct Session {
     /// Warnings from files loaded without errors. (A file with errors
     /// returns its warnings with them.)
     pub warnings: Vec<Diagnostic>,
+    /// The probes of a project's file load the library files that it uses,
+    /// not all of them ([`Session::probe_on_demand`]).
+    pub probes_on_demand: bool,
 }
 
 impl stitchwort_core::budget::HasBudget for Session {
@@ -1296,6 +1299,7 @@ impl Session {
             sources: SourceMap::new(),
             elab: new_elaborator(|_| {}),
             warnings: Vec::new(),
+            probes_on_demand: false,
         };
         session.elab.options.limits = Limits::for_stack(stack);
         session
@@ -1578,6 +1582,7 @@ impl Session {
             sources: SourceMap::new(),
             elab,
             warnings: Vec::new(),
+            probes_on_demand: false,
         };
         session.elab.options.limits = limits;
         if navigation {

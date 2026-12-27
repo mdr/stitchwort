@@ -120,6 +120,7 @@ fn a_prelude_without_a_builtin_is_refused_before_user_code() {
         sources: SourceMap::new(),
         elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
+        probes_on_demand: false,
     };
     session.elab.set_loading_prelude(true);
     session
@@ -379,6 +380,7 @@ fn refused_after_editing_the_core(edits: &[(&str, &str)]) -> Vec<stitchwort_synt
         sources: SourceMap::new(),
         elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
+        probes_on_demand: false,
     };
     session.elab.set_loading_prelude(true);
     session
