@@ -502,6 +502,104 @@ theorem TESTAsks: asked (() => TEST gone) = 2 := byComputing",
     );
 }
 
+/// The errors in `text` after [`HEADER`]: each one's code, message, labels'
+/// texts and notes, but not the places.
+fn told(text: &str) -> Vec<String> {
+    match Session::new().load("test.sw", &format!("{HEADER}{text}\n")) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => (diagnostics.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| {
+                let labels: Vec<&str> = d.labels.iter().map(|l| l.message.as_str()).collect();
+                format!("{} {} {labels:?} {:?}", d.code, d.message, d.notes)
+            })
+            .collect(),
+    }
+}
+
+/// Mistakes in what is done with the list that `CALL` gives in the row `ROW`,
+/// or beside it.
+const MISTAKES: &[&str] = &[
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take \"a\"",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak 1",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take 1 2",
+    "def test (g: () → {ROW} List Nat): {ROW} Nat := CALL.take 1",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.reverse.tak 1",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat := [1] ++ CALL.take \"a\"",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat :=
+  let y := CALL.tak 1
+  y",
+    "def test (g: () → {ROW} List Nat): {ROW} List Nat :=
+  let y := CALL.take 1
+  let z: Nat := \"a\"
+  y",
+    "def test (g: () → {ROW} List Nat) (b: Bool): {ROW} List Nat := match b with
+  | True => (g ()).take \"a\"
+  | False => CALL.tak 1",
+];
+
+/// An ability, alone and with a variable.
+const ROWS: &[&str] = &["Ask", "Ask | e"];
+
+/// A mistake after a call that can't be judged is told as after one that can,
+/// about what the call gives. The declaration's first check takes the call to
+/// perform nothing, and looks for the field on the computation (SW-8734).
+#[test]
+fn a_mistake_after_a_computed_call_is_told_as_after_a_plain_one() {
+    for row in ROWS {
+        for mistake in MISTAKES {
+            let with = |call: &str| told(&mistake.replace("ROW", row).replace("CALL", call));
+            let plain = with("(g ())");
+            assert!(!plain.is_empty(), "{{{row}}} {mistake}");
+            let computed = with("((pick (Some g) g) ())");
+            assert_eq!(computed, plain, "{{{row}}} {mistake}");
+        }
+    }
+}
+
+/// A computation left as written, in a place that takes any type, has no
+/// field: the error is about its result, and says so where that has one.
+#[test]
+fn a_field_of_an_unrun_computation_is_looked_for_on_its_result() {
+    for row in ROWS {
+        let with = |field: &str| {
+            let told = told(&format!(
+                "def test (g: () → {{{row}}} List Nat): {{{row}}} List Nat :=
+  let v := (1, (pick (Some g) g) ())
+  v.snd.{field} 1"
+            ));
+            assert_eq!(told.len(), 1, "{{{row}}} {told:#?}");
+            told[0].clone()
+        };
+        let misspelt = with("tak");
+        assert!(
+            misspelt.contains("`List` has no field or function `tak`"),
+            "{{{row}}} {misspelt}"
+        );
+        let unrun = with("take");
+        assert!(
+            unrun.contains("`v.snd` is a computation that hasn't been run"),
+            "{{{row}}} {unrun}"
+        );
+    }
+}
+
+/// A type written `Effect.Comp …` has that type's fields, and no others.
+#[test]
+fn a_type_written_as_a_computations_keeps_its_own_fields() {
+    let told = told(
+        "def test (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) (f: Nat → Nat): Nat :=
+  let one := (if True then f else f) 1
+  c.max one",
+    );
+    assert_eq!(told.len(), 1, "{told:#?}");
+    assert!(
+        told[0].contains("`Effect.Comp` has no field or function `max`"),
+        "{told:#?}"
+    );
+}
+
 /// A declaration whose second check is a tactic's, not a call's.
 #[test]
 fn a_call_stays_unrun_where_a_tactic_needs_the_second_check() {

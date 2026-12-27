@@ -112,8 +112,8 @@ pub(crate) struct Checks {
     /// How many further tries, or looks at whether there is more to try, ran
     /// out of steps.
     ran_out: Cell<u64>,
-    /// Whether the first check took a call the effects pre-pass can't judge
-    /// to perform nothing.
+    /// Whether this check met a call the effects pre-pass can't judge: the
+    /// first takes it to perform nothing.
     unjudged: Cell<bool>,
     /// Set while asking whether an expression performs only by calls in bare
     /// rows, with those that can't be judged counted as performing
@@ -158,11 +158,16 @@ impl Checks {
     /// perform (`effects::unjudged`): not in the first check, which notes
     /// that it met one.
     pub(crate) fn unjudged(&self) -> bool {
-        if self.check.get() == Check::First {
+        let check = self.check.get();
+        if check != Check::Outside {
             self.unjudged.set(true);
-            return false;
         }
-        true
+        check != Check::First
+    }
+
+    /// Whether this check, the first or the second, has met one.
+    pub(crate) fn met_unjudged(&self) -> bool {
+        self.check.get() != Check::Outside && self.unjudged.get()
     }
 
     /// Whether the first check left something for the second.
@@ -304,7 +309,10 @@ impl Elaborator {
     /// a further try succeeded and each tactic they are at has its proof now:
     /// then what is wrong is elsewhere, be it that the steps ran out, and the
     /// second check found it. Or unless the second says the same better
-    /// ([`Checks::says_more`]).
+    /// ([`Checks::says_more`]). Or unless the first is that a computation has
+    /// no such field, because a call that can't be judged was taken to perform
+    /// nothing, and the second ran it
+    /// ([`stitchwort_syntax::Detail::unrun_receiver`]).
     ///
     /// The second check has the steps that were left at the start of the
     /// first, so what checks in one checks in two. It leaves no part of a
@@ -381,8 +389,18 @@ impl Elaborator {
             further.found.get() && !further.blamed(std::iter::once(&e).chain(&first_branches));
         let clearer = (second.as_ref().err()).is_some_and(|again| further.clearer(&e, again));
         further.begin(Check::Outside);
+        let ran = second.as_ref().is_err_and(|again| {
+            let others = self.attempt.branch_errors.borrow();
+            let others = others.get(before.branch_errors..).unwrap_or_default();
+            let unrun = |first, others: &[Diagnostic]| {
+                (std::iter::once(first).chain(others))
+                    .filter(|e| e.has_unrun_receiver())
+                    .count()
+            };
+            !undo::fatal(again) && unrun(again, others) < unrun(&e, &first_branches)
+        });
         // An undecided one is made again in full, both checks.
-        if second.is_ok() || ended || elsewhere || clearer || self.failed_part_undecided() {
+        if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
             return second;
         }
         self.unit.warnings.truncate(before.warnings);
