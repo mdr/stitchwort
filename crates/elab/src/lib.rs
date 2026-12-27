@@ -183,6 +183,7 @@ mod ring;
 mod row_joins;
 mod rows;
 mod run_lets;
+mod said_where;
 mod saturate;
 #[cfg(test)]
 mod scan_tests;
@@ -5744,7 +5745,12 @@ impl Elaborator {
             }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
-                self.cases_followed(first, &before, start, |e| {
+                self.cases_followed(first, &before, start.clone(), |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
+            let checked = checked.map_err(|first| {
+                self.said_where(first, &before, start, |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });

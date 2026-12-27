@@ -590,6 +590,7 @@ pub(crate) fn check_match_named(
 /// has any, then against `goal` as it is. An error says where the goal has
 /// something close to what the `match` is on ([`near::explained`]).
 pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    near::looked_at(cx, expr, goal)?;
     let mark = cx.mark();
     check_match_apart(cx, expr, goal).map_err(|e| near::explained(cx, expr, goal, mark, e))
 }

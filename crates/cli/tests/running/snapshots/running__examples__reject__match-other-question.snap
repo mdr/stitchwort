@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-other-question.sw:36:15 ]
+    │
+ 35 │   match locked: isLocked shelf with
+    │                 ───────┬──────  
+    │                        ╰──────── in `goesOn`, but the goal's next decision is on `isFull shelf`, which this `match` leaves open
+ 36 │     | True => before
+    │               ───┬──  
+    │                  ╰──── expected `rule (onShelf (_ => add box) shelf).fst`, but this has type `rule shelf`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-other-question.sw:37:16 ]
+    │
+ 37 │     | False => goesOn locked
+    │                ──────┬──────  
+    │                      ╰──────── expected `rule (onShelf (_ => add box) shelf).fst`, but this has type `rule { shelf | boxes = [box, ..shelf.boxes] }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-other-question.sw:47:20 ]
+    │
+ 47 │         | False => before
+    │                    ───┬──  
+    │                       ╰──── expected `rule { shelf | boxes = [box, ..shelf.boxes] }`, but this has type `rule shelf`
+────╯
