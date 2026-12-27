@@ -1083,7 +1083,7 @@ as before.
 ## 16. The second pass over nested lambdas (27 December 2026)
 
 SW-8740, on `lane/SW-8740`: the doubling that §12 left. Nothing is built: the change that
-ends it can refuse something accepted today, though nothing we have. That is a decision.
+ends it refuses something accepted today: one example, written for it. That is a decision.
 
 **The programs.** *n laws* is `examples/accept/lambda-laws-nested.sw` with *n* tests, and a law
 pair (`totalling`, `testing`) for each, its last arm answered by `kept` instead of `keeps after
@@ -1110,11 +1110,15 @@ off succeeds where it stands because one inside it was held. That can tell the a
 something its expected type doesn't. It was kept in SW-8584 so that nothing accepted before
 would be refused.
 
-**It has never been needed** [measured, `STITCHWORT_RETRY_METRICS`]. It didn't run once in the
-library (all 356 files) or in 295 programs of `examples/accept`, the guide and `docs/reviews`
-(those with a proof and a lambda over several lines), and the eighth trial's `Billing.Proofs`
-checks without it. So all it costs, wrong proofs pay. Not measured: `aoc/`, `games/rogue/`,
-`tools/fmt/`, and the other examples.
+**It is needed by one program we have** [measured, `STITCHWORT_RETRY_METRICS`]:
+`examples/accept/lambda-held-for-a-later-lambda.sw`, which SW-8584 wrote for it (found by
+Overmind on 27 December; the lane's count had missed it). There `lambdas_held` fires once and
+rescues. With the inner call's implicit named, `step [c := True]`, the example checks and the
+retry doesn't fire. An annotation on the outer lambda, `law [b := True]` or `(s: (Nat, Nat)) =>`,
+doesn't do that: the first isn't enough, and with the second the retry still fires. The retry
+didn't run once in the library (all 356 files) or in 295 other programs of `examples/accept`, the
+guide and `docs/reviews` (those with a proof and a lambda over several lines), and the eighth
+trial's `Billing.Proofs` checks without it.
 
 **Idea 1: leave out a check that has learned nothing.** Inside a lambda's trial the goal is all
 unknowns, so comparing an inner law's type with it only gives its unknowns other names, and the
@@ -1150,9 +1154,9 @@ third law (`` `way` here, but `way.asked.asked` is expected ``), a guess of the 
 nobody wrote.
 
 **Recommended: idea 2.** What it could refuse is a program where an outer lambda has to succeed
-*before* the goal is known, by holding an inner one, for its application to be typed at all. An
-annotation on the outer lambda, or the `_` written out, gives what the trial would have. Before it
-is merged, `STITCHWORT_RETRY_METRICS` over `aoc/`, `games/rogue/` and `tools/fmt/` should show no
+*before* the goal is known, by holding an inner one, for its application to be typed at all. In the
+one such program we have, naming the inner call's implicit says what the trial would have. Before
+it is merged, `STITCHWORT_RETRY_METRICS` over `aoc/`, `games/rogue/` and `tools/fmt/` should show no
 `lambdas_held` rescue. The alternative is to keep the second pass but end it after, say, four
 times the steps of the first. That bounds the cost of a wrong proof and refuses less, but whether
 a proof is accepted would then depend on a count of steps.
