@@ -1,5 +1,5 @@
 {
-  "next": 8813,
+  "next": 8814,
   "tickets": [
     {
       "id": 47,
@@ -91163,7 +91163,7 @@
     {
       "id": 8740,
       "title": "lambdas_held doubles the steps with each nested law, so a wrong paidKeeps never gets a verdict; unfold_path and checked_further each repeat a little under half of the bakery's",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -91171,10 +91171,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.\n\nDesign only (db7e0336f4, error-retry-cost.md section 16, in batch 89): the doubling is the second pass of waiting_for_the_outermost (lambdas_held), which never ran in 356 library files and 295 programs. Without it: 2 laws wrong 1,469 to 226 M steps, 3 laws 4,292 to 502 M, paidKeeps wrong from no verdict to 444 M (52 s), and a better error; right proofs the same. It could in principle refuse a program accepted today, so it is Matt's: D4250, once Overmind has counted its rescues in AoC, tools/fmt and the roguelike. Model result: Opus, worked, 75 min (est. 80).\n\nCorrection (Overmind, 27 Dec): lambdas_held does rescue one accepted example, examples/accept/lambda-held-for-a-later-lambda.sw, written for it by SW-8584. Without the second pass it would be refused; step [c := True] in it checks with no retry; annotating the outer lambda doesn't help. error-retry-cost.md section 16 corrected on batch 89.\n\nOvermind's count (27 Dec, f8c693d235's compiler): lambdas_held fires 0 times in AoC (369) and the roguelike (3), 41 in tools/fmt (150) with ONE rescue, Syntax.GoodItemProofs.readsAtFraction (tools/fmt/src/Syntax/GoodItemProofs.sw:763), a real proof of nested laws. So dropping the second pass (idea 2) would refuse a real proof as written: the orchestrator no longer recommends it, and D4250 is not asked. Next: measure what the second pass costs in the two known rescues (this and lambda-held-for-a-later-lambda) against the first pass, and design a bound that both stay well inside, or a second pass that doesn't double. Any bound that could refuse what passes today is still Matt's. The 40 failures in fmt are in seven declarations that something else accepts: what they cost is worth measuring too.\n\nSecond lane started 09:13 on 27 Dec, Opus, est. 75 min, stop at 110: a second pass that doesn't double, lane/SW-8740-cheaper from batch 90.",
+      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.\n\nDesign only (db7e0336f4, error-retry-cost.md section 16, in batch 89): the doubling is the second pass of waiting_for_the_outermost (lambdas_held), which never ran in 356 library files and 295 programs. Without it: 2 laws wrong 1,469 to 226 M steps, 3 laws 4,292 to 502 M, paidKeeps wrong from no verdict to 444 M (52 s), and a better error; right proofs the same. It could in principle refuse a program accepted today, so it is Matt's: D4250, once Overmind has counted its rescues in AoC, tools/fmt and the roguelike. Model result: Opus, worked, 75 min (est. 80).\n\nCorrection (Overmind, 27 Dec): lambdas_held does rescue one accepted example, examples/accept/lambda-held-for-a-later-lambda.sw, written for it by SW-8584. Without the second pass it would be refused; step [c := True] in it checks with no retry; annotating the outer lambda doesn't help. error-retry-cost.md section 16 corrected on batch 89.\n\nOvermind's count (27 Dec, f8c693d235's compiler): lambdas_held fires 0 times in AoC (369) and the roguelike (3), 41 in tools/fmt (150) with ONE rescue, Syntax.GoodItemProofs.readsAtFraction (tools/fmt/src/Syntax/GoodItemProofs.sw:763), a real proof of nested laws. So dropping the second pass (idea 2) would refuse a real proof as written: the orchestrator no longer recommends it, and D4250 is not asked. Next: measure what the second pass costs in the two known rescues (this and lambda-held-for-a-later-lambda) against the first pass, and design a bound that both stay well inside, or a second pass that doesn't double. Any bound that could refuse what passes today is still Matt's. The 40 failures in fmt are in seven declarations that something else accepts: what they cost is worth measuring too.\n\nSecond lane started 09:13 on 27 Dec, Opus, est. 75 min, stop at 110: a second pass that doesn't double, lane/SW-8740-cheaper from batch 90.\n\nSecond lane (b42126ae4a, no compiler change; docs in batch 91): every second pass that is really cheaper refuses a proof accepted today (docs/reviews/repros/SW-8740-misled.sw.txt, made up for it). The rule found: elaborate again only where the first pass's comparison failed or left something unknown. Mistakes in an arm fall from 1,469 to 227 M steps (2 laws) and 4,292 to 503 (3 laws); paidKeeps, where a law doesn't fit its goal, isn't helped. Refusing is Matt's; not asked yet, since it misses the real cases: SW-8809 comes first. Model result: Opus, worked (a design), 70 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "b42126ae4a"
+      ]
     },
     {
       "id": 8741,
@@ -92405,7 +92407,7 @@
     {
       "id": 8809,
       "title": "A stale match in a proof is retried for minutes after the right error is found: 85 s for a 50-line file, over 590 s in the project; and through a helper the error doesn't name the stale test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92413,7 +92415,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.",
+      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92462,6 +92464,22 @@
       ],
       "epic": "microservice",
       "body": "Trial 16 (SW-8802), obstacles 6 and 7.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8813,
+      "title": "The unifier doesn't say why a comparison failed (for good, or waiting on an unknown); solutions made by unify_solving_arguments and other fallbacks don't seem to be noted in Attempt::lossy, whose doc says such are",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8740, 27 Dec; the second is inferred from one probe.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
