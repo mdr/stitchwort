@@ -54,6 +54,8 @@ test "each number of a range" := Each.collect (() => each (1 ..= 3) * 10) == [10
 theorem inRange ∀ (x n: Nat) (h: x < n): x ∈ 0 ..< n := arithmetic
 
 theorem upTo ∀ (x n: Nat) (h: x ∈ 0 ..< n): x < n := arithmetic
+
+theorem pastEnd ∀ (x n: Nat) (h: x ∉ 0 ..< n): n ≤ x := arithmetic
 -- end ranges
 
 -- begin stepped-ranges

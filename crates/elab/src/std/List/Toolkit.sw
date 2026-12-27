@@ -920,6 +920,23 @@ theorem List.memRangeOf ∀ (x a b: Nat) (h: a ≤ x < b): x ∈ List.range a b 
 theorem List.memRangeFromOf ∀ (x c s: Nat) (h: s ≤ x < s + c): x ∈ List.rangeFrom c s := match h with
   | Both lo hi => List.memRangeFromIntro x c s lo hi
 
+--| `x ∉ a ..< b` gives `x < a ∨ b ≤ x`; `arithmetic` reads such a hypothesis with it.
+theorem List.notMemRange ∀ (x a b: Nat) (h: x ∉ List.range a b): x < a ∨ b ≤ x := match low: Nat.leq a x with
+  | False => Inl low.read
+  | True =>
+    match high: Nat.leq (Succ x) b with
+      | True => Void.impossible (h (List.memRangeOf x a b (Both low high)))
+      | False => Inr high.read
+
+--| A number that isn't in the run `List.rangeFrom c s` is below `s`, or `s + c` or more.
+theorem List.notMemRangeFrom ∀ (x c s: Nat) (h: x ∉ List.rangeFrom c s): x < s ∨ s + c ≤ x :=
+  match low: Nat.leq s x with
+    | False => Inl low.read
+    | True =>
+      match high: Nat.leq (Succ x) (s + c) with
+        | True => Void.impossible (h (List.memRangeFromOf x c s (Both low high)))
+        | False => Inr high.read
+
 --| Whether `x` is in `from ..< until`, by two comparisons. `x in from ..< until` as a `Bool`
 --| is this call, so the test costs the same however long the range is
 --| ([`List.inRangeIff`] ties it to the membership, [`List.containsRange`] to `contains`).

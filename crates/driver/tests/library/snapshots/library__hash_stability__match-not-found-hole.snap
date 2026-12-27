@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.hole 611745eba912fb2e3aec4e47e1b4e281a5a6b9899b817b70a21dc7302c0a4c71
+Main.hole.%match1 719d3e64e767bca2dcf51a21fa8507ad62a1cebd2a3f6582d738a094ca50a5ca
