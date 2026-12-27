@@ -5920,6 +5920,12 @@ fn name_words(name: &str) -> Vec<String> {
     words
 }
 
+/// Whether `name` is `written` and one or more words after it: `joinWith` is
+/// `join` said in full.
+pub(crate) fn continues_name(name: &str, written: &str) -> bool {
+    (name.strip_prefix(written)).is_some_and(|rest| rest.starts_with(|c: char| c.is_uppercase()))
+}
+
 /// `written` with `Text` where another language's name has `String`: `JText`
 /// for `JString`. `None` where it has none.
 fn with_text_for_string(written: &str) -> Option<String> {

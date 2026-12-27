@@ -126,14 +126,7 @@ type Sound (time: Instant) (office: Office): Prop = {
 --| What the database counts is what the rule adds up.
 theorem toComeIs ∀ (office: Office) (person: Nat) (now: Instant):
     (toCome person now).value office = office.bookings.sumBy (counts person now) :=
-  let counted :=
-    (Bookings.table.all |> .whereIs .person person).countWhere
-      ((Sql.moreThan now).on .starts)
-      (booking => now < booking.starts)
-      office
-      (booking => rewrite Sql.moreThanHoldsInstant .starts now booking then cases then arithmetic)
-  rewrite List.sumByFilter at counted then
-    Eq.trans counted (List.sumByCong office.bookings _ (counts person now) (booking => cases))
+  Sql.Query.countWhereAll _ (counts person now) office (booking => cases)
 
 --| Later, no more is still to come.
 theorem fewerLater ∀ (person: Nat) (now time: Instant) (bookings: List Booking)

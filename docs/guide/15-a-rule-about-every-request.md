@@ -800,7 +800,7 @@ theorem takenIs ∀ (coach: Nat) (depot: Depot):
   Bookings.table.all.sumWhereIs .coach coach .seats depot
 ```
 
-Write the function so that it gives 0 for the rows of another coach, rather than filtering them out first. `sumWhereIs` then says that the database's sum and the list's are one number. For a count there is `countWhereIs`, where a row counts 1 or 0, and for another condition than `.whereIs` there are `sumWhere` and `countWhere`.
+Write the function so that it gives 0 for the rows of another coach, rather than filtering them out first. `sumWhereIs` then says that the database's sum and the list's are one number. For a count there is `countWhereIs`, where a row counts 1 or 0, and for another condition than `.whereIs` there are `sumWhere` and `countWhere`. `countWhereAll` counts for a query with any number of conditions: `Sql.Query.countWhereAll _ (counts person now) office (booking => cases)` in [examples/meeting-rooms.sw](examples/meeting-rooms.sw) is about two.
 
 What a write does to such a sum is a law too, and `arithmetic` does the rest:
 
@@ -828,7 +828,7 @@ theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
   }
 ```
 
-`addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
+`addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setThatSum` and, for a `setExisting`, `setExistingThatSum` are for rows chosen by another field than the key. `othersSum` says that the whole sum is that of the other rows and the part of this one. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
 
 ## Two doctors on call
 
