@@ -2351,8 +2351,10 @@ fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSee
         }
         let mut sorted = abilities.clone();
         sorted.sort_by(|&a, &b| (e.tables.abilities[a].order).cmp(&e.tables.abilities[b].order));
-        let grew = moved_open && birth.moved_open.is_some_and(|n| n < abilities.len());
-        if (sorted == abilities && !grew) || birth.beside.iter().any(|a| abilities.contains(a)) {
+        // Its unknown came to more abilities, or to none.
+        let settled = moved_open
+            && (birth.moved_open).is_some_and(|n| n < abilities.len() || row.tail.is_none());
+        if (sorted == abilities && !settled) || birth.beside.iter().any(|a| abilities.contains(a)) {
             continue;
         }
         seeds.push(RowSeed {
@@ -2360,8 +2362,8 @@ fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSee
             own: birth.own,
             nth,
             abilities: sorted,
-            closed: grew && row.tail.is_none(),
-            moved_open: grew,
+            closed: settled && row.tail.is_none(),
+            moved_open: settled,
         });
     }
     seeds
