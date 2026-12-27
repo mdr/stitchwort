@@ -309,7 +309,8 @@ name that resolves into `M`.
   namespaces that use it, which see it without the declarations it lost (a
   flood of unknown names), except their `E-USES-FAILED`, which leads back to
   it: one `W-AFTER-SYNTAX-ERROR` says how many were
-  left out and in which namespaces (SW-3475).
+  left out and in which namespaces (SW-3475). A check that is stopped
+  prints what it has found in the same way (SW-8831).
 
 ## `auto` across files
 
