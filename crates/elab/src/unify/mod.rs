@@ -18,7 +18,7 @@ use stitchwort_core::value::{
 use stitchwort_core::{BigUint, DefId, Ev, Icit, Term, Value};
 use stitchwort_core::{nat_add, native};
 
-use crate::state::{Attempt, Scoped, ScopedCell, Stats};
+use crate::state::{Attempt, Scoped, ScopedCell, SlowCalls, Stats};
 
 mod arguments;
 mod calls;

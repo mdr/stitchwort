@@ -181,6 +181,20 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### Two programs with a literal in them are compared by their calls (SW-8757)
+
+Steps of the checker, measured; the account is in
+[folded-calls.md](../proposals/folded-calls.md), "Programs with a literal in them".
+
+- **A lemma about `sync 1000`:** 154.7 M to 4.2 M (12.6 s to 0.3 s), and no longer growing with
+  the number. Solutions written with calls as calls past 20,000 steps give 121.3 M alone; slow
+  calls compared by their arguments, 12.8 M alone.
+- **The cost:** a body where the arguments' solution is the wrong one is elaborated twice, 12.5 M
+  to 17.9 M in the one example of it. Two different programs of 1,000 rounds: 566,688 before and
+  after.
+- **Tried on the way:** keeping the arguments' solution by comparing them again without the guard
+  of the first comparison unfolded the calls inside: 128.9 M.
+
 ### A failed proof under matches, and a service's routes written out (SW-8766)
 
 Steps of the checker, measured; the account is in

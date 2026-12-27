@@ -247,7 +247,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span, ast};
 
 use check::{Ctx, check, check_type, infer};
 use module::Phase;
-use state::SettleOff;
+use state::{SettleOff, SlowCalls};
 
 /// The core's text this process uses: the files of `std/core/`, joined
 /// (see [`std_dir`] for where it is read from).
@@ -4380,7 +4380,11 @@ impl Elaborator {
                     e.rows_joined(|e| {
                         e.propositions_retried(|e| {
                             e.variables_retried(|e| {
-                                e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                                e.settle_retried(|e| {
+                                    e.slow_calls_retried(|e| {
+                                        e.local_retries(key, owner, &mut attempt)
+                                    })
+                                })
                             })
                         })
                     })
@@ -4534,6 +4538,55 @@ impl Elaborator {
         self.failed_part_retried(outer_part);
         self.decl.variable_propagation.set(outer_on);
         self.decl.variable_plans.set(outer_plans);
+        again
+    }
+
+    /// Runs `attempt`, the elaboration of a body, with two calls that take
+    /// many steps to unfold made equal by their arguments, where those say
+    /// what an unknown is (`unify::slow_calls_by_arguments`, SW-8757); if it
+    /// fails after that was done, runs it once more without, and that
+    /// attempt's result is the answer. What the arguments say is one
+    /// solution of several where the definition ignores one of them, and a
+    /// later comparison can ask for another, so the rule never makes a body
+    /// fail that checks without it. One retry for the whole body, as
+    /// [`Self::settle_retried`]'s, and the rule is on nowhere else.
+    fn slow_calls_retried<T>(
+        &mut self,
+        mut attempt: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let outer = self.attempt.slow_calls.replace(SlowCalls::ByArguments);
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let first = attempt(self);
+        let used = self.attempt.slow_calls.replace(outer) == SlowCalls::Used;
+        let first_error = match first {
+            Err(e) if used && !undo::fatal(&e) && e.kind != Kind::OpenGoal => e,
+            first => return first,
+        };
+        let outer_part = self.failed_part_retrying(&first_error, branch_errors);
+        // Pending since `attempt`'s first `clear_metas`, so all its own.
+        self.drop_goals_since(0);
+        self.drop_local_types_since(0);
+        self.drop_steps_since(0);
+        self.drop_probe_pending();
+        self.unit.warnings.truncate(warnings);
+        (self.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+        (self.attempt.branch_errors.borrow_mut()).truncate(branch_errors);
+        self.decl.failed_mentioned.set(flags.0);
+        *self.decl.stuck_on_goal.borrow_mut() = flags.1;
+        self.attempt.slow_calls.set(SlowCalls::Unfolded);
+        let telling = progress::retrying(self, &first_error);
+        let fired = retries::fire(retries::Site::SlowCalls, None, &first_error);
+        let again = attempt(self);
+        drop(telling);
+        fired.outcome(&again);
+        self.failed_part_retried(outer_part);
+        self.attempt.slow_calls.set(outer);
         again
     }
 

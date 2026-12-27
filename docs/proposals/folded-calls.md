@@ -817,6 +817,42 @@ is unchanged, and the `examples` total is 2,057 M steps on `main` and
 2,054 M with the new example added. The extra instructions on `aoc/` are
 the glued calls' cells and forcing in the kernel's own checking.
 
+### As built (programs with a literal in them, SW-8757)
+
+*Where the folded form was lost.* `Fine (() => sync 1000)`, where `sync`
+reads the clock once a round, took 154.7 M steps to prove by a lemma about
+`next (first ())`, and `sync most` 16 thousand. All of it was in the
+elaborator's unifier; the kernel took 0.3 ms. A call on a literal glues as
+any other does. It was lost in two places after that:
+
+- **In what a solution was written as** (`unify/solve.rs`, `rename`). A call
+  that steps at once is written as its unfolding (stage 3, "Calls that match
+  at once"). `pages 1000` does, and so does what it steps to: `?next` was
+  solved with the program written out for all its rounds. A solution that
+  takes over 20,000 steps to write that way is now written with its calls as
+  calls, as one that computes huge numbers already was (SW-7631).
+- **In comparing the calls** (`unify/calls.rs`, `same_calls`), the larger
+  part. `Clock.fixed at p` against `Clock.fixed at (… ?next …)` unify by
+  their arguments, but only by solving `?next`, which stage 2 takes back. The
+  unfoldings are then compared, and here they are the handler run over both
+  programs. With a parameter both runs stop at the first `match` on it. Now,
+  if either call takes over 100,000 steps to unfold to a head, the
+  arguments' solution is kept (`slow_calls_by_arguments`).
+
+*The second departs from what was decided after stage 2* (§10), that
+matching calls by their arguments solves nothing, for slow calls only. The
+reason for that decision stands: where `f` ignores its first argument, `f ?x
+big` against `f 5 big` must leave `?x` open. So the rule is on only in a
+body's first try, and a body that fails after using it is elaborated again
+without it (`slow_calls_retried`): what checked before still does. The
+exception is a body whose first try runs out of steps, which isn't retried.
+`examples/accept/unknown-not-solved-from-slow-call-arguments.sw` is such an
+`f`; it pays for both tries (12.5 M steps to 17.9 M).
+
+*After*: 4.2 M steps, the same for 1,000 rounds and 10,000. Nearly all of
+that is two reads of the lambda's parameter type, each stopped at 2 M steps
+(`interfaces::has_unsolved`).
+
 ## 8. Risks
 
 - **A missed place in stage 1** shows up as a spurious "can't decide",

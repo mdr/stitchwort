@@ -1000,20 +1000,22 @@ fn a_long_check_says_what_it_is_computing_while_it_runs() {
     );
 }
 
-/// SW-8747: a proof about a program with a large number in it runs out of
-/// steps where the same proof about any number takes few, and the error
-/// names the recursion and the number it began at.
-#[test]
-fn a_proof_that_unrolls_a_literal_says_which() {
-    let source = |theorem: &str| {
+/// `theorem`, about programs that read the clock a number of times, checked
+/// with at most 10 million steps an operation.
+fn check_about_pages(theorem: &str) -> Result<(), Vec<stitchwort_syntax::Diagnostic>> {
+    let reads = |name: &str| {
         format!(
-            "import Std (Clock, Instant, List, Nat)\n\n\
-             def pages (left: Nat): {{Clock}} List Instant := match left with\n  \
+            "def {name} (left: Nat): {{Clock}} List Instant := match left with\n  \
              | 0 => []\n  \
              | Succ left =>\n    \
              let now := Clock.now ()\n    \
-             let rest := pages left\n    \
-             [now, ..rest]\n\n\
+             let rest := {name} left\n    \
+             [now, ..rest]\n\n"
+        )
+    };
+    let source = format!(
+        "import Std (Clock, Instant, List, Nat)\n\n\
+             {pages}{others}\
              def Fine (prog: () → {{Clock}} a): Prop :=\n  \
              ∀ (at: Instant) => Clock.fixed at prog = Clock.fixed at prog\n\n\
              theorem Fine.bind ∀ [a: Type] [b: Type]\n    \
@@ -1023,32 +1025,49 @@ fn a_proof_that_unrolls_a_literal_says_which() {
              def sync (most: Nat): {{Clock}} Nat :=\n  \
              let all := pages most\n  \
              all.length\n\n\
-             {theorem}\n"
-        )
-    };
+             {theorem}\n",
+        pages = reads("pages"),
+        others = reads("others"),
+    );
     stitchwort_syntax::record_sources();
-    let check = |theorem: &str| {
-        let mut session = Session::new();
-        session.elab.options.limits.work = 5_000_000;
-        session.load("a.sw", &source(theorem))
-    };
-    let proof = |most: &str| {
-        format!("Fine.bind [first := () => pages {most}] (_ => byComputing) (_ _ => byComputing)")
-    };
-    check(&format!(
-        "theorem fine ∀ (most: Nat): Fine (() => sync most) := {}",
-        proof("most")
-    ))
-    .expect("any number is quick");
-    let errors = check(&format!(
-        "theorem fine: Fine (() => sync 1000) := {}",
-        proof("1000")
-    ))
-    .expect_err("a thousand is not");
+    let mut session = Session::new();
+    session.elab.options.limits.work = 10_000_000;
+    session.load("a.sw", &source).map(|_| ())
+}
+
+/// SW-8757: a program with a number in it is compared with itself by the
+/// calls it is made of, not run through its rounds, so what a proof about
+/// `sync 1000` takes doesn't grow with the number (4 million steps; run
+/// through the thousand rounds, it took 70 million).
+#[test]
+fn a_program_with_a_literal_is_compared_folded() {
+    for (binder, most) in [
+        (" ∀ (most: Nat): ", "most"),
+        (": ", "1000"),
+        (": ", "100000"),
+    ] {
+        check_about_pages(&format!(
+            "theorem fine{binder}Fine (() => sync {most}) :=\n  \
+             Fine.bind [first := () => pages {most}] (_ => byComputing) (_ _ => byComputing)"
+        ))
+        .unwrap_or_else(|errors| panic!("{most}: {errors:?}"));
+    }
+}
+
+/// SW-8747: a proof that has to take two programs through all the rounds a
+/// number in them asks for runs out, and the error names the recursion and
+/// the number it began at.
+#[test]
+fn a_proof_that_unrolls_a_literal_says_which() {
+    let errors = check_about_pages(
+        "theorem same ∀ (at: Instant): \
+         Clock.fixed at (() => pages 100000) = Clock.fixed at (() => others 100000) := byComputing",
+    )
+    .expect_err("all the rounds of two programs");
     assert!(
         errors[0].is_resource()
-            && (errors[0].notes.iter()).any(|note| note.starts_with(
-                "`pages` is unfolded a step at a time, counting down from 1000, written at a.sw:"
+            && (errors[0].notes.iter()).any(|note| note.contains(
+                "is unfolded a step at a time, counting down from 100000, written at a.sw:"
             )),
         "{errors:?}"
     );
