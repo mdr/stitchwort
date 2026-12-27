@@ -1,5 +1,5 @@
 {
-  "next": 8731,
+  "next": 8733,
   "tickets": [
     {
       "id": 47,
@@ -90670,7 +90670,7 @@
     {
       "id": 8717,
       "title": "A union with json.other (these words or another) can't be a column or a query parameter, and neither error says what to do",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90678,9 +90678,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 2. Other \"pending\" reads back as Pending, so Sql.Stored.through's proof can't be given; needs a design.",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 2. Other \"pending\" reads back as Pending, so Sql.Stored.through's proof can't be given; needs a design.\n\nDone (eb9196ef54, 45ec0df8a5), read by the orchestrator, in batch 84. Spelling.Open: def Status.spelling := Json.openSpelling Other cases gives the column (.stored, .plain) and the hole (Hole.openSpelled). A column refuses Other \"pending\" (its text has U+0000 before it, so the read-back law holds with no condition); addresses and JSON still write pending. Errors show the lines to write. The lane asked whether @[json, sql] should give the column too: no for now, the orchestrator's call, as closed sets of words need their line too. Model result: Opus, worked, 47 min (est. 45), about 20 of them in the build queue.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90889,6 +90889,38 @@
       "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.",
       "created": "2026-12-26",
       "updated": "2026-12-26",
+      "commits": []
+    },
+    {
+      "id": 8731,
+      "title": "Sql.Clash.CantHold names the table and column but not why: a number over bigint, a U+0000, a known word in the constructor for others",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8717's lane.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8732,
+      "title": "A one-letter type variable that isn't bound is answered with 'import Std.Sql.Example (a)'; and a known value left out of Spelling.Open.of gives a bare E-CASES",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8717's lane: the import is never what is meant for a one-letter type variable; the second should say to add the value to the list.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
       "commits": []
     }
   ]
