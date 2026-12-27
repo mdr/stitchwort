@@ -693,6 +693,12 @@ impl Term {
         })
     }
 
+    /// This term, which doesn't mention variable 0, outside that variable's
+    /// binder.
+    pub(crate) fn unshift(&self, g: &Ev) -> Result<Term> {
+        self.map_vars(g, 0, &|ix, cutoff| if ix > cutoff { ix - 1 } else { ix })
+    }
+
     /// The body of a lambda applied to the variable `to` (an index outside
     /// the lambda): `self`, the body under the binder, with its variable 0
     /// replaced by `to` and the rest lowered by one.

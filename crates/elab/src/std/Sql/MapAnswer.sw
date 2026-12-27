@@ -41,7 +41,8 @@ theorem Sql.Stepping.outcomeMaps ∀ (f: a → b) (service: () → {Throw r, Fai
 --| gives: a theorem about the handler is its route's proof,
 --| `Route.handles (booking => Sql.keepsMapAnswer (bookedKeeps shop way booking before))`.
 --|
---| Where the handler reads the clock there is [`Sql.keepsMapAnswerAt`], and for
+--| Where the handler reads the clock there is [`Sql.keepsMapAnswerAt`], where it
+--| calls another service [`Sql.keepsMapAnswerCalling`], and for
 --| one that is followed step by step [`Sql.Steps.mapAnswer`],
 --| [`Sql.StepsWithClock.mapAnswer`] and [`Sql.StepsCalling.mapAnswer`]. For one
 --| that asks for random bytes there is no such law: state its theorem of what

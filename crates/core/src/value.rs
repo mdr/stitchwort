@@ -302,6 +302,10 @@ pub struct Unfolding {
 #[derive(Debug)]
 struct Kept {
     epoch: u64,
+    /// For an unfolding a solution may let compute further
+    /// ([`may_compute_later`]), the [`Metas::solved`](crate::ev::Metas::solved)
+    /// it was computed at.
+    stuck_at: Option<u64>,
     modes: Modes,
     value: Value,
 }
@@ -341,11 +345,27 @@ impl Modes {
     }
 }
 
+/// Whether solving an unknown may let `value`, forced, compute further: a
+/// definition or a quotient form that is stuck, or a cast, at its head or
+/// under its `Succ`s. (An unknown at the head [`force`] sees by itself.)
+fn may_compute_later(value: &Value) -> bool {
+    let value = match value {
+        Value::NatAdd(_, base) => &**base,
+        value => value,
+    };
+    match value {
+        Value::Neutral(Head::Def(_) | Head::Quot(..), _) => true,
+        Value::Neutral(_, spine) => spine.iter().any(|e| matches!(e, Elim::J { .. })),
+        _ => false,
+    }
+}
+
 impl Kept {
     /// Whether a reader now may use this unfolding: from epoch 0 (made with
     /// no metavariables, by the kernel) or the current one (one from
     /// another epoch may have used a metavariable solution that's since
-    /// been taken back), and made in the reader's modes, except that one
+    /// been taken back), if stuck then with nothing solved since (it may
+    /// compute now: SW-8755), and made in the reader's modes, except that one
     /// made glued serves a reader with gluing off: such a reader forces the
     /// calls in it as it meets them, and sees what it would have computed.
     /// Not the reverse: the folded read-back writes a call as the call, and
@@ -361,6 +381,7 @@ impl Kept {
     fn fits(&self, g: &Ev) -> bool {
         let m = &self.modes;
         (self.epoch == 0 || self.epoch == g.metas.epoch())
+            && self.stuck_at.is_none_or(|at| at == g.metas.solved())
             && (m.glue || !g.machine.glue.get())
             && m.erasing == g.machine.erasure.active()
             && m.program == g.machine.erasure.program_running()
@@ -383,6 +404,7 @@ impl Unfolding {
     fn set(&self, g: &Ev, value: Value) {
         *self.kept.borrow_mut() = Some(Kept {
             epoch: g.metas.epoch(),
+            stuck_at: may_compute_later(&value).then(|| g.metas.solved()),
             modes: Modes::now(g),
             value,
         });
@@ -11179,6 +11201,9 @@ mod tests {
             fn epoch(&self) -> u64 {
                 1
             }
+            fn solved(&self) -> u64 {
+                0
+            }
         }
         let g = crate::globals::Kernel::default();
         let metas = One(std::cell::RefCell::new(None));
@@ -11212,6 +11237,9 @@ mod tests {
             }
             fn epoch(&self) -> u64 {
                 1
+            }
+            fn solved(&self) -> u64 {
+                0
             }
         }
         let g = crate::globals::Kernel::default();

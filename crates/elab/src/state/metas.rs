@@ -38,6 +38,12 @@ pub struct Meta {
     /// to refuse pairing values whose types plainly differ (SW-919), so it
     /// may be missing.
     pub ty: Option<(Value, usize)>,
+    /// How many variables the context [`Meta::ty`] is a value in has, where
+    /// whoever recorded the type said (`Ctx::fresh_meta_of`): the level to
+    /// read it back at. It can be more than the arguments counted in `ty`,
+    /// since inside a `match` the unknown isn't applied to a variable that the
+    /// branch has replaced by a constructor.
+    pub ty_depth: Option<usize>,
     /// The levels of the variables in scope where it was made, which are
     /// the first arguments of its spine there, where whoever made it said
     /// (`Ctx::fresh_meta_of`). [`Meta::ty`] is a value in that context, so
@@ -64,10 +70,11 @@ pub struct Meta {
     /// `meta_epoch` and the solution trail's length then
     /// (`unify::meta_mark`).
     pub mark: std::cell::Cell<Option<(u64, usize, stitchwort_core::ProofMark)>>,
-    /// A solution to take if nothing else solves it, rather than report it
-    /// unsolved: the argument of a call that its unfolding never read
-    /// (`unify::fill_arguments`). Mentions no metavariable.
-    pub fallback: Option<Value>,
+    /// Solutions to choose from if nothing else solves it, rather than
+    /// report it unsolved, oldest first: arguments of calls that their
+    /// unfoldings never read (`unify::fill_arguments`; `unify::fallback`
+    /// chooses).
+    pub fallbacks: Vec<Fallback>,
     /// The value this unknown is part of the type of, when one was checked
     /// against it: a note for `E-INSTANCE-UNKNOWN-TYPE` says to annotate
     /// that value (`(Set.empty: Set _)`).
@@ -102,7 +109,8 @@ pub struct MetaSubject {
 pub enum FieldUndo {
     Type(usize, usize, Option<(Value, usize)>),
     Instance(usize, usize, Option<InstanceType>),
-    Fallback(usize, usize, Option<Value>),
+    /// The value being how many [`Meta::fallbacks`] there were.
+    Fallback(usize, usize, usize),
 }
 
 impl FieldUndo {
@@ -140,7 +148,7 @@ pub struct MetaStore {
     /// The `meta_epoch` in which the last solution was made
     /// ([`MetaStore::epoch_adds_nothing`]).
     solved_in: Cell<u64>,
-    /// How many fallbacks have been given ([`MetaStore::set_meta_fallback`]):
+    /// How many fallbacks have been given ([`MetaStore::add_meta_fallback`]):
     /// they aren't on the trail.
     pub(crate) fallbacks_given: Cell<u64>,
     /// Metavariables standing for a lifted `match` whose helper isn't made
@@ -156,7 +164,7 @@ pub struct MetaStore {
     /// they may name a metavariable that no longer exists. Cleared with
     /// `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
-    /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallback`] held before a write to a
+    /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallbacks`] held before a write to a
     /// metavariable that wasn't the newest, with how many metavariables
     /// there were then: such a value can only mention those, so
     /// [`MetaStore::restore`] to fewer puts back what was there. (A write
@@ -235,6 +243,35 @@ impl stitchwort_core::Metas for MetaStore {
     fn epoch(&self) -> u64 {
         self.meta_epoch.get()
     }
+
+    fn solved(&self) -> u64 {
+        self.stamps_given.get()
+    }
+}
+
+/// One of [`Meta::fallbacks`].
+#[derive(Clone, Debug)]
+pub struct Fallback {
+    /// Mentions no metavariable.
+    pub(crate) solution: Value,
+    /// Its type: [`Meta::ty`], in the same context, with the solutions there
+    /// were when it was found. They are taken back after, so the unknown may
+    /// turn out to be of another type. `None` if the type or its context's
+    /// depth isn't recorded, or it mentions a metavariable even then, or is too
+    /// large to tell.
+    pub(crate) ty: Option<Value>,
+}
+
+impl Fallback {
+    fn same(&self, other: &Fallback) -> bool {
+        use stitchwort_core::value::same_value;
+        same_value(&self.solution, &other.solution)
+            && match (&self.ty, &other.ty) {
+                (Some(a), Some(b)) => same_value(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
 }
 
 /// How many metavariables there were and how long the trail was: where a
@@ -263,6 +300,7 @@ impl MetaStore {
             span,
             ignorable: None,
             ty: None,
+            ty_depth: None,
             origin: None,
             scope: None,
             param: None,
@@ -270,7 +308,7 @@ impl MetaStore {
             context: None,
             instance: None,
             mark: std::cell::Cell::new(None),
-            fallback: None,
+            fallbacks: Vec::new(),
             subject: None,
         });
         metas.len() - 1
@@ -301,12 +339,18 @@ impl MetaStore {
         }
     }
 
-    /// Records `solution` as `m`'s [`Meta::fallback`].
-    pub fn set_meta_fallback(&self, m: usize, solution: Value) {
+    /// Adds `fallback` to `m`'s [`Meta::fallbacks`], unless it is the last of
+    /// them already.
+    pub(crate) fn add_meta_fallback(&self, m: usize, fallback: Fallback) {
         self.fallbacks_given.set(self.fallbacks_given.get() + 1);
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
-        let old = metas[m].fallback.replace(solution);
+        let fallbacks = &mut metas[m].fallbacks;
+        if fallbacks.last().is_some_and(|last| last.same(&fallback)) {
+            return;
+        }
+        let old = fallbacks.len();
+        fallbacks.push(fallback);
         if m + 1 < made {
             self.field_log
                 .borrow_mut()
@@ -384,12 +428,19 @@ impl MetaStore {
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
         let old = metas[m].ty.replace((ty, arity));
+        metas[m].ty_depth = None;
         if m + 1 < made {
             self.field_log
                 .borrow_mut()
                 .push(FieldUndo::Type(m, made, old));
         }
         metas[m].mark.set(None);
+    }
+
+    /// Records how many variables the context of `m`'s type has (see
+    /// [`Meta::ty_depth`]). [`MetaStore::set_meta_type`] forgets it.
+    pub(crate) fn set_meta_type_depth(&self, m: usize, depth: usize) {
+        self.metas.borrow_mut()[m].ty_depth = Some(depth);
     }
 
     /// Records the variables in scope where `m` was made (see
@@ -449,8 +500,8 @@ impl MetaStore {
 
     /// Whether nothing has been solved since the [`MetaStore::meta_epoch`]
     /// began: then every call's kept unfolding that may be used now was
-    /// computed with exactly the solutions there are now. Otherwise one may
-    /// be stuck on an unknown solved since.
+    /// computed with exactly the solutions there are now. Otherwise a value
+    /// taken out of one may be stuck on an unknown solved since.
     pub(crate) fn epoch_adds_nothing(&self) -> bool {
         self.solved_in.get() != self.meta_epoch.get()
     }
@@ -633,6 +684,7 @@ impl MetaStore {
                 FieldUndo::Type(m, _, old) => {
                     if let Some(meta) = metas.get_mut(m) {
                         meta.ty = old;
+                        meta.ty_depth = None;
                         meta.mark.set(None);
                     }
                 }
@@ -643,7 +695,7 @@ impl MetaStore {
                 }
                 FieldUndo::Fallback(m, _, old) => {
                     if let Some(meta) = metas.get_mut(m) {
-                        meta.fallback = old;
+                        meta.fallbacks.truncate(old);
                     }
                 }
             }

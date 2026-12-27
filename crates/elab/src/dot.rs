@@ -1644,7 +1644,9 @@ fn find_in_view(
             }
             Step::Head(h, at) => {
                 if tried.contains(&h) {
-                    return Err(blocked(cx, recv, field, &tried));
+                    return Err(unrun_or(cx, recv, field, &tried, &receiver_ty, || {
+                        blocked(cx, recv, field, &tried)
+                    }));
                 }
                 tried.push(h);
                 let ns = namespace(cx, h);
@@ -1772,7 +1774,11 @@ fn find_in_view(
                 match h {
                     TyHead::Def(id) => match unfold(&g, id, at)? {
                         Some(next) => ty = next,
-                        None => return Err(blocked(cx, recv, field, &tried)),
+                        None => {
+                            return Err(unrun_or(cx, recv, field, &tried, &receiver_ty, || {
+                                blocked(cx, recv, field, &tried)
+                            }));
+                        }
                     },
                     _ => {
                         let fallback = match aliases {
@@ -2388,9 +2394,98 @@ fn unknown_member(
     tried: &[TyHead],
     receiver_ty: Ty,
 ) -> Diagnostic {
+    unrun_or(cx, recv, field, tried, &receiver_ty, || {
+        unknown_member_worded(cx, recv, field, tried, receiver_ty.clone())
+    })
+}
+
+/// The error for `recv.field`, which `tried` has nothing for: `otherwise`,
+/// unless the receiver, of type `receiver_ty`, is a computation that nothing
+/// has run. Then it is about the result, and marked
+/// ([`Diagnostic::with_unrun_receiver`]): whoever meets it may have the error
+/// of a run to report instead.
+fn unrun_or(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    tried: &[TyHead],
+    receiver_ty: &Ty,
+    otherwise: impl FnOnce() -> Diagnostic,
+) -> Diagnostic {
     // A blocked lookup carries it until the receiver's type is settled, and
     // then drops it: its scans count only if it is reported.
-    crate::reads::for_diagnostic(|| unknown_member_worded(cx, recv, field, tried, receiver_ty))
+    crate::reads::for_diagnostic(|| match unrun_result(cx, tried, receiver_ty) {
+        Ok(Some((ty, result))) => unrun_worded(cx, recv, field, &ty, result)
+            .unwrap_or_else(otherwise)
+            .with_unrun_receiver(),
+        _ => otherwise(),
+    })
+}
+
+/// The type of a receiver that is a computation left as written, and that of
+/// its result. Only where the declaration has a call that can't be judged
+/// before it is elaborated: every other computation is run where a field is
+/// wanted of it, unless its type is written `Effect.Comp …`, whose fields are
+/// that type's own.
+fn unrun_result(cx: &Ctx, tried: &[TyHead], receiver_ty: &Ty) -> Result<Option<(Value, Value)>> {
+    if !cx.e.decl.further.met_unjudged() {
+        return Ok(None);
+    }
+    // A library file loaded before `Comp` has no computations.
+    let Ok(comp) = crate::effects::data(cx, Builtin::Comp) else {
+        return Ok(None);
+    };
+    if !(tried.iter()).all(|h| *h == TyHead::Data(comp) || is_computation_head(cx, *h)) {
+        return Ok(None);
+    }
+    let ty = match receiver_ty {
+        Ty::Term(term, _) if matches!(strip(term).spine().0, Term::Data(..)) => return Ok(None),
+        Ty::Term(term, env) => eval(&cx.g(), env, term)?,
+        Ty::Value(ty) => ty.clone(),
+    };
+    let parts = crate::effects::comp_parts(cx, &ty)?;
+    Ok(parts.map(|(_, result)| (ty, result)))
+}
+
+/// The error for `recv.field` where `recv`, of type `ty`, is a computation
+/// that nothing has run: the one its result, of type `result`, gets, or, if
+/// that has a `field`, that it has to be run. `None` if that isn't known.
+fn unrun_worded(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    ty: &Value,
+    result: Value,
+) -> Option<Diagnostic> {
+    match find_in_view(cx, recv, field, Ty::Value(result), false, true) {
+        Err(e) => return (!crate::undo::fatal(&e)).then_some(e),
+        Ok(Lookup::Blocked(..)) => return None,
+        Ok(_) => {}
+    }
+    let it = shown(recv);
+    let name = &field.text;
+    let value = if it.starts_with('`') {
+        it.trim_matches('`')
+    } else {
+        "…"
+    };
+    Some(
+        Diagnostic::error(
+            "E-UNKNOWN-FIELD",
+            format!("{it} is a computation that hasn't been run, so it has no `{name}`"),
+        )
+        .with_label(
+            field.span,
+            format!(
+                "only its result has a `{name}`: this has type `{}`",
+                cx.show(ty)
+            ),
+        )
+        .with_note(format!(
+            "run it first, by giving its result a name: `let result := {value}`, then \
+             `result.{name}`"
+        )),
+    )
 }
 
 fn unknown_member_worded(
@@ -2455,6 +2550,12 @@ fn unknown_member_worded(
         d = d
             .with_note(format!("did you mean `{best}`?"))
             .with_replacement(best.as_str());
+    } else if !explained && !abstract_outside {
+        let alike = cx.e.otherwise_named(&ns, &field.text, wanted);
+        if !alike.is_empty() {
+            let alike: Vec<String> = alike.iter().map(|m| format!("`{m}`")).collect();
+            d = d.with_note(format!("did you mean {}?", scope::or_list(&alike)));
+        }
     }
     // A one-constructor type reads its fields with dots, as a record does
     // (`h.left` on `p ∧ q`).

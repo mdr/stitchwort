@@ -22,8 +22,8 @@ use stitchwort_driver::search::Scope;
 use stitchwort_syntax::{SourceMap, parse_namespace_line};
 
 use super::{
-    CacheArgs, discard, file_mode_context, locate_project, new_session, report, unchecked_summary,
-    use_cache,
+    CacheArgs, discard, file_mode_context, limit_proof_time, locate_project, new_session,
+    out_of_time_summary, report, unchecked_summary, use_cache,
 };
 
 /// What `doc` was asked.
@@ -489,6 +489,7 @@ fn load(
     dependents: Option<&[String]>,
     with_project: bool,
 ) -> Result<Scope, ExitCode> {
+    limit_proof_time(session);
     let scope = if let Some(file) = file {
         let context = file_mode_context(file.path, &file.text, "documented");
         let folder = file
@@ -508,6 +509,7 @@ fn load(
             session.load_file(&file.path.display().to_string(), &file.text, context)
         {
             unchecked_summary(&session.sources, &diagnostics, "the file");
+            out_of_time_summary(session, "the file");
         }
         std::mem::take(&mut session.warnings);
         Scope::File
@@ -533,7 +535,10 @@ fn load(
             Ok(_) => {
                 std::mem::take(&mut session.warnings);
             }
-            Err(diagnostics) => unchecked_summary(&session.sources, &diagnostics, "the project"),
+            Err(diagnostics) => {
+                unchecked_summary(&session.sources, &diagnostics, "the project");
+                out_of_time_summary(session, "the project");
+            }
         }
         session.elab.leave_namespace();
         Scope::Project(names)

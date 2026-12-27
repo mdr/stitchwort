@@ -1886,7 +1886,7 @@ fn analyse_units(
             // The file is left out, so its syntax errors are told here. One
             // may be why it has no namespace line (`namespce Shop`).
             diagnostics.extend(errors);
-            diagnostics.push(no_namespace(project, &path, &display));
+            diagnostics.push(no_namespace(elab, project, &path, &display));
             continue;
         };
         if let Err(d) = elab.check_namespace_name(&line) {
@@ -2014,8 +2014,14 @@ fn analyse_units(
 
 /// `E-NO-NAMESPACE`: a file in a project that doesn't start with a
 /// namespace line.
-fn no_namespace(project: &str, path: &str, display: &str) -> Diagnostic {
-    let guess = namespace_for(path).unwrap_or_else(|| "Name".to_string());
+fn no_namespace(
+    elab: &stitchwort_elab::Elaborator,
+    project: &str,
+    path: &str,
+    display: &str,
+) -> Diagnostic {
+    let guess = namespace_for(path, project, &|first| elab.is_reserved_namespace(first))
+        .unwrap_or_else(|| "Name".to_string());
     Diagnostic::error(
         "E-NO-NAMESPACE",
         format!("`{display}` is in the project {project}/ but doesn't say its namespace"),
@@ -2026,14 +2032,33 @@ fn no_namespace(project: &str, path: &str, display: &str) -> Diagnostic {
 }
 
 /// A namespace that the file at `path` could have by its name: `Day05` for
-/// `src/day05.sw`. `None` where the name doesn't start with a letter.
-pub fn namespace_for(path: &str) -> Option<String> {
+/// `src/day05.sw`. Where no program may have that (`reserved`), it goes under
+/// the project's: `Shop.Main` for `src/main.sw` in the project `shop`. `None`
+/// where there is no name to go by.
+pub fn namespace_for(path: &str, project: &str, reserved: &dyn Fn(&str) -> bool) -> Option<String> {
     let file = path.rsplit('/').next().unwrap_or(path);
     let word: String = (file.trim_end_matches(".sw").chars())
         .take_while(char::is_ascii_alphanumeric)
         .collect();
     let first = word.chars().next().filter(char::is_ascii_alphabetic)?;
-    Some(format!("{}{}", first.to_ascii_uppercase(), &word[1..]))
+    let own = format!("{}{}", first.to_ascii_uppercase(), &word[1..]);
+    if !reserved(&own) {
+        return Some(own);
+    }
+    let project = namespace_of_project(project).filter(|name| !reserved(name))?;
+    Some(format!("{project}.{own}"))
+}
+
+/// The namespace for a project folder named `name`: its letters and digits,
+/// each word capitalised (`my-shop` is `MyShop`). `None` where that doesn't
+/// start with a letter.
+pub fn namespace_of_project(name: &str) -> Option<String> {
+    let namespace: String = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(|word| format!("{}{}", word[..1].to_ascii_uppercase(), &word[1..]))
+        .collect();
+    (namespace.starts_with(|c: char| c.is_ascii_uppercase())).then_some(namespace)
 }
 
 /// `E-NAMESPACE-CLASH`: a declaration of namespace `P` that is, or is

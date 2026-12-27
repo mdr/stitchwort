@@ -620,7 +620,7 @@ pub(super) fn calls_step(
 // arguments would unify by solving unknowns, a [`Task::Fill`] goes under
 // the unfoldings' tasks. Once they have all succeeded, each of those
 // unknowns (not a proof) still unsolved gets the arguments' solution as
-// its fallback ([`fill_arguments`]), which it takes only if it is still
+// a fallback ([`fill_arguments`]), which it takes only if it is still
 // unsolved when its term is finished (`Elaborator::zonk_reporting`),
 // instead of being reported as "can't work out". The fallback is sound
 // for this comparison: the unfoldings met with the unknown unsolved, so
@@ -634,7 +634,9 @@ pub(super) fn calls_step(
 // never reads `?ok`). Inside the try of the arguments, two calls of one
 // definition keep what their own arguments solve
 // ([`same_arguments_solving_nothing`]), so an unknown deep in an argument
-// is found too. Two calls of one definition are found where [`same_calls`]
+// is found too. A `Task::Fill` in there gives its fallbacks at once, and
+// they stay if the try then fails, so an unknown keeps every fallback it is
+// given, and [`fallback`] chooses. Two calls of one definition are found where [`same_calls`]
 // tries their arguments; a call of another definition that unfolds a step
 // at a time to a call of the first, as in [`meeting`], and a solved
 // unknown whose solution is a call, in [`fill_after_meeting`].
@@ -747,15 +749,78 @@ pub(super) fn fill_arguments(
             if let Some(solution) = g.meta_solution(m)
                 && !mentions_unknown(g, 0, &solution)?
             {
-                found.push((m, solution));
+                let ty = type_now(g, m)?.map(|(ty, _)| ty);
+                found.push((m, crate::state::Fallback { solution, ty }));
             }
         }
     }
     undo_since(g, trail);
-    for (m, solution) in found {
-        g.store.set_meta_fallback(m, solution);
+    for (m, fallback) in found {
+        g.store.add_meta_fallback(m, fallback);
     }
     Ok(true)
+}
+
+/// Unknown `m`'s recorded type with every solution so far put in, and the
+/// depth of the context it is a value in ([`Meta::ty_depth`]). `None` if
+/// either isn't recorded, or the type may still mention an unknown
+/// ([`mentions_unknown`]). A solution mentions no variable but those the
+/// unknown is applied to, so the type stays in its context.
+///
+/// [`Meta::ty_depth`]: crate::state::Meta::ty_depth
+fn type_now(g: &Unifier<'_>, m: usize) -> Result<Option<(Value, usize)>> {
+    let recorded = {
+        let meta = &g.store.metas.borrow()[m];
+        meta.ty
+            .as_ref()
+            .map(|(ty, _)| ty.clone())
+            .zip(meta.ty_depth)
+    };
+    let Some((ty, depth)) = recorded else {
+        return Ok(None);
+    };
+    match quote_at_most(g, depth, &ty, KNOWN_CAP)? {
+        Some(t) if !t.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) => {
+            let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
+            Ok(Some((eval(g, &env, &t)?, depth)))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// What to take unknown `m` to be when nothing has solved it: the newest of
+/// its fallbacks, unless that is known to be of another type than `m` and an
+/// older one is known to be of `m`'s type; then the newest of those. `None` if
+/// it has none.
+///
+/// A fallback is given when a comparison holds, but its solutions are then
+/// taken back, and the comparison may be part of one that fails. So a later
+/// comparison can give `m`'s type otherwise (`x: ?a` with the fallbacks `True`
+/// and `5`, and then `?a := Bool` or `?a := Nat`), and which of two fallbacks
+/// fits has nothing to do with which came first or where it was found
+/// (SW-8755; `examples/accept/fallback-from-a-failed-try.sw` and
+/// `fallback-of-the-type-found-later.sw`).
+pub(crate) fn fallback(g: &Unifier<'_>, m: usize) -> Result<Option<Value>> {
+    let fallbacks = match &g.store.metas.borrow()[m] {
+        meta if meta.solution.is_none() => meta.fallbacks.clone(),
+        _ => return Ok(None),
+    };
+    let Some(newest) = fallbacks.last() else {
+        return Ok(None);
+    };
+    if fallbacks.len() > 1
+        && newest.ty.is_some()
+        && let Some((wanted, depth)) = type_now(g, m)?
+    {
+        for fallback in fallbacks.iter().rev() {
+            if let Some(ty) = &fallback.ty
+                && conv(g, depth, ty, &wanted)?
+            {
+                return Ok(Some(fallback.solution.clone()));
+            }
+        }
+    }
+    Ok(Some(newest.solution.clone()))
 }
 
 /// `a` and `b` with a solved unknown at either head replaced by its

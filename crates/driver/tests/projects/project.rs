@@ -1468,6 +1468,40 @@ fn a_namespace_below_an_own_namespace_is_named_as_what_hides_the_library_one() {
     );
 }
 
+/// A project and its main type often share a name. In a file that imports the
+/// type, a full name in the project's namespaces is read as something of the
+/// type's, and the error says that both are there (SW-8771).
+#[test]
+fn a_full_name_behind_a_type_of_the_same_name_says_what_to_import() {
+    let errors = errors(&[
+        (
+            "src/Data.sw",
+            "namespace Shop.Data\n\ntype Shop = { size: Nat }\n",
+        ),
+        (
+            "src/Api.sw",
+            "namespace Shop.Api\n\ndef Paths.orders: Nat := 1\n",
+        ),
+        (
+            "src/Use.sw",
+            "namespace Shop.Use\nimport Shop.Data (Shop)\n\n\
+             def size (shop: Shop): Nat := shop.size + Shop.Api.Paths.orders\n",
+        ),
+    ]);
+    assert_eq!(
+        errors.iter().map(|d| d.code).collect::<Vec<_>>(),
+        ["E-UNKNOWN-NAME"]
+    );
+    assert_eq!(
+        errors[0].notes,
+        [
+            "`Shop.Api` is a namespace of this project, but `Shop` is the type `Shop.Data.Shop` \
+          in this file, which comes first: add `import Shop.Api (Paths)` and write \
+          `Paths.orders`"
+        ]
+    );
+}
+
 /// SW-4632: a host that loads several files into one session sees only the
 /// latest load's broken tests: a file whose test doesn't parse, then a clean
 /// file, doesn't report the first file's test again.

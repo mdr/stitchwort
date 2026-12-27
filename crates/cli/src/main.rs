@@ -3855,7 +3855,7 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
         ),
         (None, _) => {
             // Not one the project has: the file would be a part of that.
-            let guess = own_namespace(path).filter(|name| !namespaces.contains(name));
+            let guess = own_namespace(path, &name).filter(|guess| !namespaces.contains(guess));
             let name = guess.as_deref().unwrap_or("Name");
             format!(
                 "to use the project, start the file with `namespace {name}` and use the name, as \
@@ -3874,9 +3874,11 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
     })
 }
 
-/// The namespace to suggest for the file at `path`, which has none.
-fn own_namespace(path: &Path) -> Option<String> {
-    stitchwort_driver::project::namespace_for(path.file_name()?.to_str()?)
+/// The namespace to suggest for the file at `path`, which has none, in the
+/// project `project`.
+fn own_namespace(path: &Path, project: &str) -> Option<String> {
+    let file = path.file_name()?.to_str()?;
+    stitchwort_driver::project::namespace_for(file, project, &|first| first == "Main")
 }
 
 /// [`file_mode_context`] for a file in no project, or in one (`project`)
@@ -3929,7 +3931,7 @@ fn beside_context(
         "built" => "build --js",
         _ => "check",
     };
-    let guess = own_namespace(path);
+    let guess = own_namespace(path, project.unwrap_or_default());
     let name = own.as_deref().or(guess.as_deref()).unwrap_or("Name");
     let named = match verb {
         "run" => format!("{name}.main"),
@@ -7268,13 +7270,20 @@ fn unchecked_summary(
     );
 }
 
-/// How long a `search` spends, altogether, on proofs of the file or project
-/// that the check cache doesn't have (SW-8748): what the search is for is the
-/// library, or a statement, and one proof can run for minutes.
-const SEARCH_PROOF_TIME: std::time::Duration = std::time::Duration::from_secs(3);
+/// How long a `search` or a `doc` spends, altogether, on proofs of the file
+/// or project that the check cache doesn't have (SW-8748, SW-8771): what they
+/// are for is the library, or a statement, and one proof can run for minutes.
+const LOOKUP_PROOF_TIME: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Says which theorems a `search` left out because their proofs weren't
-/// checked within [`SEARCH_PROOF_TIME`].
+/// Gives the proofs of what `session` loads next [`LOOKUP_PROOF_TIME`].
+fn limit_proof_time(session: &mut Session) {
+    session.elab.set_proof_time(LOOKUP_PROOF_TIME);
+    // They explain an error, and `unchecked_summary` shows none whole.
+    session.elab.options.no_counterexamples = true;
+}
+
+/// Says which theorems a `search` or a `doc` left out because their proofs
+/// weren't checked within [`LOOKUP_PROOF_TIME`].
 fn out_of_time_summary(session: &Session, what: &str) {
     const NAMED: usize = 3;
     let left_out = session.elab.proofs_out_of_time();
@@ -7292,8 +7301,8 @@ fn out_of_time_summary(session: &Session, what: &str) {
         n => format!("{n} theorems"),
     };
     eprintln!(
-        "note: {theorems} of {what} left out, whose proofs take too long to check during a search: \
-         {}; once `stitchwort check` has accepted them, they are searched too",
+        "note: {theorems} of {what} left out, whose proofs take too long to check here: {}; once \
+         `stitchwort check` has accepted them, they are looked in too",
         names.join(", ")
     );
 }
@@ -7350,9 +7359,7 @@ fn search(
     }
     let mut session = new_session(false);
     if duplicates.is_none() {
-        session.elab.set_proof_time(SEARCH_PROOF_TIME);
-        // They explain an error, and `unchecked_summary` shows none whole.
-        session.elab.options.no_counterexamples = true;
+        limit_proof_time(&mut session);
     }
     // Held until the library is loaded.
     let fill;

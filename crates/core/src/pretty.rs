@@ -579,24 +579,62 @@ pub fn value_for_message_moves_in(
     names: &[Name],
     value: &Value,
 ) -> String {
-    with_operation(g, || {
-        let Ok(t) = shown(g, names.len(), value) else {
-            return "…".into();
-        };
-        let mut ns = names.to_vec();
-        let printer = Printer::new(g, Some(scope));
-        printer.show_moves.set(true);
-        if !full_terms() && t.subterms().nth(FULL_PRINT_NODES).is_some() {
-            printer.max_depth.set(Some(10));
-        }
-        let text = printer.print(&mut ns, &t, Prec::Arrow);
-        if full_terms() || text.chars().count() <= MESSAGE_LIMIT * 2 {
-            return text;
-        }
-        let mut text: String = text.chars().take(MESSAGE_LIMIT * 2).collect();
-        text.push('…');
-        text
+    with_operation(g, || match shown(g, names.len(), value) {
+        Ok(t) => term_showing(g, Some(scope), names, &t, Unprinted::Moves, false),
+        Err(_) => "…".into(),
     })
+}
+
+/// What a message shows that is left out elsewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unprinted {
+    /// The arguments the compiler fills in, `f [x] y`.
+    Hidden,
+    /// The computations it moved to other rows, `(c as {…})`.
+    Moves,
+}
+
+/// [`term_for_message_in`], showing what `also` says besides.
+pub fn term_for_message_showing_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    term: &Term,
+    also: Unprinted,
+    full_bool_equations: bool,
+) -> String {
+    with_operation(g, || {
+        term_showing(g, Some(scope), names, term, also, full_bool_equations)
+    })
+}
+
+fn term_showing(
+    g: &Ev,
+    scope: Option<&dyn NameScope>,
+    names: &[Name],
+    term: &Term,
+    also: Unprinted,
+    full_bool_equations: bool,
+) -> String {
+    let mut ns = names.to_vec();
+    let printer = Printer::new(g, scope);
+    match also {
+        Unprinted::Hidden => printer.show_hidden.set(true),
+        Unprinted::Moves => printer.show_moves.set(true),
+    }
+    printer.full_bool_equations.set(full_bool_equations);
+    // As in `term_within`: a huge term is printed only to a depth, not in
+    // full and then cut.
+    if !full_terms() && term.subterms().nth(FULL_PRINT_NODES).is_some() {
+        printer.max_depth.set(Some(10));
+    }
+    let text = printer.print(&mut ns, term, Prec::Arrow);
+    if full_terms() || text.chars().count() <= MESSAGE_LIMIT * 2 {
+        return text;
+    }
+    let mut text: String = text.chars().take(MESSAGE_LIMIT * 2).collect();
+    text.push('…');
+    text
 }
 
 /// [`value_for_message_hidden_in`], with `Bool` facts in full form
@@ -631,25 +669,10 @@ fn value_hidden_as(
     value: &Value,
     full_bool_equations: bool,
 ) -> String {
-    let Ok(t) = shown(g, names.len(), value) else {
-        return "…".into();
-    };
-    let mut ns = names.to_vec();
-    let printer = Printer::new(g, scope);
-    printer.show_hidden.set(true);
-    printer.full_bool_equations.set(full_bool_equations);
-    // As in `term_within`: a huge term is printed only to a depth, not in
-    // full and then cut.
-    if !full_terms() && t.subterms().nth(FULL_PRINT_NODES).is_some() {
-        printer.max_depth.set(Some(10));
+    match shown(g, names.len(), value) {
+        Ok(t) => term_showing(g, scope, names, &t, Unprinted::Hidden, full_bool_equations),
+        Err(_) => "…".into(),
     }
-    let text = printer.print(&mut ns, &t, Prec::Arrow);
-    if full_terms() || text.chars().count() <= MESSAGE_LIMIT * 2 {
-        return text;
-    }
-    let mut text: String = text.chars().take(MESSAGE_LIMIT * 2).collect();
-    text.push('…');
-    text
 }
 
 /// Where two terms first differ, printed: the two differing parts (each
@@ -741,10 +764,15 @@ pub struct MovesApart {
     /// the second.
     pub left: Vec<String>,
     pub right: Vec<String>,
+    /// The row it is written for, printed.
+    pub written_for: String,
     /// The abilities it has where it is written, and after its moves: the
     /// types of their operations.
     pub from: Vec<DataId>,
     pub to: Vec<DataId>,
+    /// Whether something around it is moved too, so that a law that carries a
+    /// fact over one move isn't about the whole.
+    pub nested: bool,
 }
 
 /// The first place where `a` and `b` differ, if that is in how the compiler
@@ -762,60 +790,77 @@ pub fn moves_apart_in(
         let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut Path::new(names)) else {
             return None;
         };
-        let printer = Printer::new(g, Some(scope));
-        let last = CallPair {
-            left: found.left,
-            right: found.right,
-            names: found.names,
-            outermost: found.outermost,
-        };
-        let calls = found.calls.into_iter().chain([last]);
-        let pair = { calls }.find(|pair| {
-            printer.computation_moved(&pair.left).is_some()
-                || printer.computation_moved(&pair.right).is_some()
-        })?;
-        let mut names = pair.names;
-        let (left, left_ops) = printer.moves(&pair.left);
-        let (right, right_ops) = printer.moves(&pair.right);
-        // The same computation inside the moves, or they aren't the whole
-        // difference here.
-        if !matches!(
-            first_mismatch(g, left, right, true, &mut Path::new(&names)),
-            Ok(None)
-        ) {
-            return None;
-        }
-        let longer = if left_ops.is_empty() {
-            &right_ops
-        } else {
-            &left_ops
-        };
-        let ((from, _), (_, to)) = (longer.first()?, longer.last()?);
-        let (from, to) = (row_abilities(g, from), row_abilities(g, to));
-        let mut rows = |ops: &[(&Term, &Term)]| -> Option<Vec<String>> {
-            ops.iter()
-                .map(|(_, to)| printer.row(&mut names, to))
-                .collect()
-        };
-        let (left_rows, right_rows) = (rows(&left_ops)?, rows(&right_ops)?);
-        if left_rows == right_rows {
-            return None;
-        }
-        Some(MovesApart {
-            call: term_within(
-                g,
-                Some(scope),
-                &names,
-                left,
-                DIFFERENCE_LIMIT,
-                Prec::Arrow,
-                None,
-            ),
-            left: left_rows,
-            right: right_rows,
-            from,
-            to,
+        let pair = found.pairs().find(|pair| {
+            computation_moved(g, &pair.left).is_some()
+                || computation_moved(g, &pair.right).is_some()
+        });
+        let first = pair.and_then(|pair| moves_of_pair(g, scope, pair));
+        first.or_else(|| {
+            // One moved call inside another that is moved too, `run (() => c
+            // ())`: the innermost that is moved differently.
+            let mut path = Path {
+                through_moves: true,
+                layers: COMPARED,
+                ..Path::new(names)
+            };
+            let found = first_mismatch(g, a, b, true, &mut path).ok()??;
+            let nested = MovesApart {
+                nested: true,
+                ..moves_of_pair(g, scope, found.pairs().last()?)?
+            };
+            Some(nested)
         })
+    })
+}
+
+/// [`MovesApart`] for one place, if the two are the same computation there but
+/// for the moves.
+fn moves_of_pair(g: &Ev, scope: &dyn NameScope, pair: CallPair) -> Option<MovesApart> {
+    let printer = Printer::new(g, Some(scope));
+    let mut names = pair.names;
+    let (left, left_ops) = moves(g, &pair.left);
+    let (right, right_ops) = moves(g, &pair.right);
+    // The same computation inside the moves, or they aren't the whole
+    // difference here.
+    if !matches!(
+        first_mismatch(g, left, right, true, &mut Path::new(&names)),
+        Ok(None)
+    ) {
+        return None;
+    }
+    let longer = if left_ops.is_empty() {
+        &right_ops
+    } else {
+        &left_ops
+    };
+    let ((from, _), (_, to)) = (longer.first()?, longer.last()?);
+    let written_for = printer.row(&mut names, from)?;
+    let (from, to) = (row_abilities(g, from), row_abilities(g, to));
+    let mut rows = |ops: &[(&Term, &Term)]| -> Option<Vec<String>> {
+        ops.iter()
+            .map(|(_, to)| printer.row(&mut names, to))
+            .collect()
+    };
+    let (left_rows, right_rows) = (rows(&left_ops)?, rows(&right_ops)?);
+    if left_rows == right_rows {
+        return None;
+    }
+    Some(MovesApart {
+        call: term_within(
+            g,
+            Some(scope),
+            &names,
+            left,
+            DIFFERENCE_LIMIT,
+            Prec::Arrow,
+            None,
+        ),
+        left: left_rows,
+        right: right_rows,
+        written_for,
+        from,
+        to,
+        nested: false,
     })
 }
 
@@ -855,50 +900,39 @@ pub fn moved_on_one_side_in(
             return None;
         };
         let printer = Printer::new(g, Some(scope));
-        let last = CallPair {
-            left: found.left,
-            right: found.right,
-            names: found.names,
-            outermost: found.outermost,
-        };
         // The innermost first: a computation around it may be the same `if`
         // for another reason.
-        found
-            .calls
-            .into_iter()
-            .chain([last])
-            .rev()
-            .find_map(|pair| {
-                let (left, left_moves) = printer.moves(&pair.left);
-                let (right, right_moves) = printer.moves(&pair.right);
-                let in_first = !left_moves.is_empty();
-                let (call, other, moves) = match (in_first, right_moves.is_empty()) {
-                    (true, true) => (left, right, left_moves),
-                    (false, false) => (right, left, right_moves),
-                    _ => return None,
-                };
-                let ((from, _), (_, to)) = (moves.first()?, moves.last()?);
-                if row_abilities(g, from).len() >= row_abilities(g, to).len()
-                    || !same_form(g, call, other)
-                {
-                    return None;
-                }
-                let mut names = pair.names;
-                Some(MovedOnOneSide {
-                    from: printer.row(&mut names, from)?,
-                    to: printer.row(&mut names, to)?,
-                    call: term_within(
-                        g,
-                        Some(scope),
-                        &names,
-                        call,
-                        DIFFERENCE_LIMIT,
-                        Prec::Arrow,
-                        None,
-                    ),
-                    in_first,
-                })
+        found.pairs().rev().find_map(|pair| {
+            let (left, left_moves) = moves(g, &pair.left);
+            let (right, right_moves) = moves(g, &pair.right);
+            let in_first = !left_moves.is_empty();
+            let (call, other, moves) = match (in_first, right_moves.is_empty()) {
+                (true, true) => (left, right, left_moves),
+                (false, false) => (right, left, right_moves),
+                _ => return None,
+            };
+            let ((from, _), (_, to)) = (moves.first()?, moves.last()?);
+            if row_abilities(g, from).len() >= row_abilities(g, to).len()
+                || !(same_form(g, call, other) || print_alike(g, scope, &pair.names, call, other))
+            {
+                return None;
+            }
+            let mut names = pair.names;
+            Some(MovedOnOneSide {
+                from: printer.row(&mut names, from)?,
+                to: printer.row(&mut names, to)?,
+                call: term_within(
+                    g,
+                    Some(scope),
+                    &names,
+                    call,
+                    DIFFERENCE_LIMIT,
+                    Prec::Arrow,
+                    None,
+                ),
+                in_first,
             })
+        })
     })
 }
 
@@ -926,6 +960,98 @@ fn same_form(g: &Ev, moved: &Term, other: &Term) -> bool {
     false
 }
 
+/// Whether `a` and `b` print the same.
+fn print_alike(g: &Ev, scope: &dyn NameScope, names: &[Name], a: &Term, b: &Term) -> bool {
+    let show = |t| {
+        term_within(
+            g,
+            Some(scope),
+            names,
+            t,
+            DIFFERENCE_LIMIT,
+            Prec::Arrow,
+            None,
+        )
+    };
+    let (a, b) = (show(a), show(b));
+    a == b && !a.contains('…')
+}
+
+/// Where two terms that print the same first differ, each part printed with
+/// what is left out elsewhere: the arguments the compiler fills in, or else
+/// the moves of computations between rows. The smallest part that says it.
+/// `None` where even that prints the same, or past [`COMPARED`] layers.
+pub fn unprinted_difference_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    a: &Term,
+    b: &Term,
+) -> Option<(Difference, Unprinted)> {
+    with_operation(g, || {
+        let mut path = Path {
+            layers: COMPARED,
+            unequal: true,
+            ..Path::new(names)
+        };
+        let found = first_mismatch(g, a, b, false, &mut path).ok()??;
+        let pairs: Vec<CallPair> = found.pairs().collect();
+        pairs.iter().rev().find_map(|pair| {
+            [Unprinted::Hidden, Unprinted::Moves]
+                .into_iter()
+                .find_map(|also| {
+                    let show = |t| term_showing(g, Some(scope), &pair.names, t, also, false);
+                    let (left, right) = (show(&pair.left), show(&pair.right));
+                    // Nor a name of the compiler's own (`%match1`), which
+                    // nobody can write.
+                    let written = |t: &str| {
+                        !t.split('%')
+                            .skip(1)
+                            .any(|rest| rest.starts_with(|c: char| c.is_alphanumeric()))
+                    };
+                    let short = |t: &str| t.chars().count() <= 2 * DIFFERENCE_LIMIT && written(t);
+                    let within = None;
+                    (left != right && short(&left) && short(&right)).then_some((
+                        Difference {
+                            left,
+                            right,
+                            within,
+                        },
+                        also,
+                    ))
+                })
+        })
+    })
+}
+
+/// `term` as a computation moved between rows by `translate`: the
+/// computation, and the operation types of the rows it is moved from and to.
+fn computation_moved<'t>(g: &Ev, term: &'t Term) -> Option<(&'t Term, (&'t Term, &'t Term))> {
+    let (head, args) = full_spine(bare(term));
+    let Term::Def(id) = head else { return None };
+    if !g.env.registry().is_def(Builtin::Translate, *id) {
+        return None;
+    }
+    // `[op1] [res1] [op2] [res2] [a] m comp`
+    match args[..] {
+        [(from, _), _, (to, _), _, _, _, (comp, _)] => Some((comp, (from, to))),
+        _ => None,
+    }
+}
+
+/// The computation inside every move round `term`, and those moves, the
+/// first made first.
+fn moves<'t>(g: &Ev, term: &'t Term) -> (&'t Term, Vec<(&'t Term, &'t Term)>) {
+    let mut term = bare(term);
+    let mut moves = Vec::new();
+    while let Some((inner, rows)) = computation_moved(g, term) {
+        moves.push(rows);
+        term = bare(inner);
+    }
+    moves.reverse();
+    (term, moves)
+}
+
 /// The types of the operations of the abilities in the row whose operation
 /// type is `ops` ([`Printer::row`]).
 fn row_abilities(g: &Ev, ops: &Term) -> Vec<DataId> {
@@ -948,6 +1074,162 @@ fn row_abilities(g: &Ev, ops: &Term) -> Vec<DataId> {
 pub fn differ_only_in_hidden(g: &Ev, a: &Term, b: &Term) -> bool {
     let compare = |explicit_only| first_mismatch(g, a, b, explicit_only, &mut Path::new(&[]));
     matches!(compare(true), Ok(None)) && matches!(compare(false), Ok(Some(_)))
+}
+
+/// `a` and `b` with functions written in one form, for printing the two side
+/// by side: where one has `x => f x` and the other `f`, or a call of the same
+/// function, the first is `f`; with `names`, the binders of `b` take the names
+/// of those opposite them in `a`. `None` if that changes nothing, or past
+/// [`COMPARED`] layers.
+pub fn in_one_form(g: &Ev, a: &Term, b: &Term, names: bool) -> Option<(Term, Term)> {
+    with_operation(g, || {
+        let mut form = OneForm {
+            g,
+            names,
+            layers: COMPARED,
+            changed: false,
+        };
+        let pair = form.go(a, b)?;
+        form.changed.then_some(pair)
+    })
+}
+
+/// The most layers of two terms that a message compares to say how two sides
+/// that print alike differ.
+const COMPARED: usize = 50_000;
+
+/// Whether `a` and `b` are calls of one function with as many arguments.
+fn same_head(a: &Term, b: &Term) -> bool {
+    let ((f, xs), (h, ys)) = (full_spine(a), full_spine(b));
+    xs.len() == ys.len() && same_term(bare(f), bare(h))
+}
+
+/// The walk of [`in_one_form`].
+struct OneForm<'g> {
+    g: &'g Ev<'g>,
+    names: bool,
+    layers: usize,
+    changed: bool,
+}
+
+impl OneForm<'_> {
+    /// `None` where there are too many layers.
+    fn go(&mut self, a: &Term, b: &Term) -> Option<(Term, Term)> {
+        self.layers = self.layers.checked_sub(1)?;
+        if self.g.machine.budget.stack_exhausted() {
+            return None;
+        }
+        let (x, y) = (bare(a), bare(b));
+        Some(match (x, y) {
+            (Term::Lam(n, i, s, p), Term::Lam(m, j, t, q)) if i == j => {
+                let (s, t) = self.pair(s, t)?;
+                let m = self.name(n, m);
+                (Term::Lam(n.clone(), *i, s, *p), Term::Lam(m, *j, t, *q))
+            }
+            (Term::Lam(..), Term::Lam(..)) => (x.clone(), y.clone()),
+            (Term::Lam(..), _) => match self.applied(x) {
+                Some(f) if same_head(&f, y) => {
+                    self.changed = true;
+                    self.go(&f, y)?
+                }
+                _ => (x.clone(), y.clone()),
+            },
+            (_, Term::Lam(..)) => match self.applied(y) {
+                Some(f) if same_head(x, &f) => {
+                    self.changed = true;
+                    self.go(x, &f)?
+                }
+                _ => (x.clone(), y.clone()),
+            },
+            (Term::App(f, s, i), Term::App(h, t, j)) if i == j && same_head(x, y) => {
+                let ((f, h), (s, t)) = (self.pair(f, h)?, self.pair(s, t)?);
+                (Term::App(f, s, *i), Term::App(h, t, *j))
+            }
+            (Term::Pi(n, i, d, c, p), Term::Pi(m, j, e, k, q)) if i == j => {
+                let ((d, e), (c, k)) = (self.pair(d, e)?, self.pair(c, k)?);
+                let m = self.name(n, m);
+                (Term::Pi(n.clone(), *i, d, c, *p), Term::Pi(m, *j, e, k, *q))
+            }
+            (Term::Let(n, d, v, s, o, p), Term::Let(m, e, w, t, r, q)) => {
+                let ((d, e), (v, w)) = (self.pair(d, e)?, self.pair(v, w)?);
+                let (s, t) = self.pair(s, t)?;
+                let m = self.name(n, m);
+                (
+                    Term::Let(n.clone(), d, v, s, *o, *p),
+                    Term::Let(m, e, w, t, *r, *q),
+                )
+            }
+            (Term::Eq(ty, l, r), Term::Eq(ty2, l2, r2)) => {
+                let ((l, l2), (r, r2)) = (self.pair(l, l2)?, self.pair(r, r2)?);
+                (Term::Eq(ty.clone(), l, r), Term::Eq(ty2.clone(), l2, r2))
+            }
+            (Term::Data(d, xs), Term::Data(e, ys)) if d == e && xs.len() == ys.len() => {
+                let (l, r) = self.pairs(xs, ys)?;
+                (Term::Data(*d, l), Term::Data(*e, r))
+            }
+            (Term::Ctor(d, c, xs), Term::Ctor(e, k, ys))
+                if d == e && c == k && xs.len() == ys.len() =>
+            {
+                let (l, r) = self.pairs(xs, ys)?;
+                (Term::Ctor(*d, *c, l), Term::Ctor(*e, *k, r))
+            }
+            (Term::Proj(d, i, s), Term::Proj(e, j, t)) if d == e && i == j => {
+                let (s, t) = self.pair(s, t)?;
+                (Term::Proj(*d, *i, s), Term::Proj(*e, *j, t))
+            }
+            _ => (x.clone(), y.clone()),
+        })
+    }
+
+    fn pair(&mut self, a: &Rc<Term>, b: &Rc<Term>) -> Option<(Rc<Term>, Rc<Term>)> {
+        let (a, b) = self.go(a, b)?;
+        Some((Rc::new(a), Rc::new(b)))
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn pairs(
+        &mut self,
+        xs: &[Rc<Term>],
+        ys: &[Rc<Term>],
+    ) -> Option<(Vec<Rc<Term>>, Vec<Rc<Term>>)> {
+        let pairs = xs.iter().zip(ys).map(|(x, y)| self.pair(x, y));
+        Some(pairs.collect::<Option<Vec<_>>>()?.into_iter().unzip())
+    }
+
+    /// The name for the binder `found`, opposite `first`.
+    fn name(&mut self, first: &Name, found: &Name) -> Name {
+        if !self.names || first == found {
+            return found.clone();
+        }
+        self.changed = true;
+        first.clone()
+    }
+
+    /// The `f` of a lambda `x y => f x y`, or of `() => f ()`.
+    fn applied(&self, lambda: &Term) -> Option<Term> {
+        let mut binders = Vec::new();
+        let mut body = bare(lambda);
+        while let Term::Lam(_, icit, inner, _) = body {
+            binders.push(*icit);
+            body = bare(inner);
+        }
+        let mut function = body.clone();
+        for binder in binders.into_iter().rev() {
+            let Term::App(f, arg, icit) = bare(&function) else {
+                return None;
+            };
+            let own = match bare(arg) {
+                Term::Var(0) => true,
+                Term::Ctor(d, 0, _) => is(self.g, Builtin::UnitType, *d),
+                _ => false,
+            };
+            if !own || binder != *icit || f.mentions(0) {
+                return None;
+            }
+            function = f.unshift(self.g).ok()?;
+        }
+        Some(function)
+    }
 }
 
 /// `a` and `b` with the parts they agree on as `…`, for printing the two
@@ -4905,35 +5187,6 @@ impl<'g> Printer<'g> {
         }
     }
 
-    /// `term` as a computation moved between rows by `translate`: the
-    /// computation, and the operation types of the rows it is moved from and
-    /// to.
-    fn computation_moved<'t>(&self, term: &'t Term) -> Option<(&'t Term, (&'t Term, &'t Term))> {
-        let (head, args) = full_spine(bare(term));
-        let Term::Def(id) = head else { return None };
-        if !self.g.env.registry().is_def(Builtin::Translate, *id) {
-            return None;
-        }
-        // `[op1] [res1] [op2] [res2] [a] m comp`
-        match args[..] {
-            [(from, _), _, (to, _), _, _, _, (comp, _)] => Some((comp, (from, to))),
-            _ => None,
-        }
-    }
-
-    /// The computation inside every move round `term`, and those moves, the
-    /// first made first.
-    fn moves<'t>(&self, term: &'t Term) -> (&'t Term, Vec<(&'t Term, &'t Term)>) {
-        let mut term = bare(term);
-        let mut moves = Vec::new();
-        while let Some((inner, rows)) = self.computation_moved(term) {
-            moves.push(rows);
-            term = bare(inner);
-        }
-        moves.reverse();
-        (term, moves)
-    }
-
     /// A handler unfolded to the fold it compiles to (`foldComp done call
     /// comp`), as `(handle comp with …)`: its clauses are the generated
     /// functions over operations in a row, which can't be shown as the
@@ -5722,6 +5975,14 @@ struct Path {
     depth: usize,
     /// Whether an unknown is taken to be the same as whatever is opposite it.
     unknowns_fit: bool,
+    /// Whether moves of computations are looked through, so that what differs
+    /// inside them comes before how they were moved.
+    through_moves: bool,
+    /// Whether parts that differ only as written, and compute to the same, are
+    /// passed over.
+    unequal: bool,
+    /// How many more layers are compared.
+    layers: usize,
 }
 
 impl Path {
@@ -5731,6 +5992,9 @@ impl Path {
             calls: Vec::new(),
             depth: 0,
             unknowns_fit: false,
+            through_moves: false,
+            unequal: false,
+            layers: usize::MAX,
         }
     }
 }
@@ -5745,7 +6009,38 @@ struct Mismatch {
     outermost: bool,
 }
 
-/// Too deeply nested to compare with the stack left.
+impl Mismatch {
+    /// The calls around the place, outermost first, and then the place.
+    fn pairs(self) -> impl DoubleEndedIterator<Item = CallPair> {
+        let last = CallPair {
+            left: self.left,
+            right: self.right,
+            names: self.names,
+            outermost: self.outermost,
+        };
+        self.calls.into_iter().chain([last])
+    }
+}
+
+/// Whether `a` and `b`, read back in a context of `level` variables, compute to
+/// the same, as far as a small budget of its own tells.
+fn compute_alike(g: &Ev, level: usize, a: &Term, b: &Term) -> bool {
+    let limits = crate::budget::Limits {
+        work: 20_000,
+        size: 20_000,
+        ..crate::budget::Limits::default()
+    };
+    g.machine.budget.aside(limits, || {
+        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let read = |t: &Term| crate::value::eval(g, &env, t);
+        match (read(a), read(b)) {
+            (Ok(a), Ok(b)) => crate::value::conv(g, level, &a, &b).unwrap_or(false),
+            _ => false,
+        }
+    })
+}
+
+/// Too deeply nested to compare with the stack left, or too large.
 struct TooDeep;
 
 type Compared = std::result::Result<Option<Mismatch>, TooDeep>;
@@ -5808,12 +6103,19 @@ fn mismatch_within(g: &Ev, a: &Term, b: &Term, explicit_only: bool, path: &mut P
     if g.machine.budget.stack_exhausted() {
         return Err(TooDeep);
     }
+    path.layers = path.layers.checked_sub(1).ok_or(TooDeep)?;
     let (a, b) = (bare(a), bare(b));
     let unknown = |t: &Term| matches!(bare(full_spine(t).0), Term::Meta(_));
     if path.unknowns_fit && (unknown(a) || unknown(b)) {
         return Ok(None);
     }
-    let here = |path: &Path| {
+    let here = |path: &mut Path| {
+        if path.unequal {
+            path.layers = path.layers.saturating_sub(COMPARED / 100);
+            if compute_alike(g, path.names.len(), a, b) {
+                return Ok(None);
+            }
+        }
         Ok(Some(Mismatch {
             left: a.clone(),
             right: b.clone(),
@@ -5822,6 +6124,17 @@ fn mismatch_within(g: &Ev, a: &Term, b: &Term, explicit_only: bool, path: &mut P
             outermost: path.depth == 1,
         }))
     };
+    if path.through_moves {
+        let ((x, left), (y, right)) = (moves(g, a), moves(g, b));
+        if !left.is_empty() || !right.is_empty() {
+            if let Some(found) = first_mismatch(g, x, y, explicit_only, path)? {
+                return Ok(Some(found));
+            }
+            let alike = left.len() == right.len()
+                && (left.iter().zip(&right)).all(|((_, to), (_, other))| same_term(to, other));
+            return if alike { Ok(None) } else { here(path) };
+        }
+    }
     // Each pair in turn, stopping at the first that differs.
     let pairs = |path: &mut Path, pairs: &mut dyn Iterator<Item = (&Term, &Term)>| -> Compared {
         for (x, y) in pairs {

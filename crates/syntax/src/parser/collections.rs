@@ -252,6 +252,11 @@ impl<'t> Parser<'t> {
                         "abilities belong to a function's arrow, `A → {…} B`: write the \
                          function that performs them and give it that type",
                     )
+                    .with_note(
+                        "a value whose type would need the row, such as a list of a service's \
+                         routes, goes in that function's body with `let` and no type: `let routes \
+                         := […]`",
+                    )
                     .into());
                 }
                 let mut diagnostic = self.unexpected("`|` and the fields to update");

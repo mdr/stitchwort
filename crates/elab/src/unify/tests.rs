@@ -1881,12 +1881,11 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
     });
 }
 
-/// Rule E's record of sums with nothing to read is dropped once unfoldings
-/// are made anew: in `x + count ?b`, `count ?b`, stuck when it was unfolded, is
-/// kept so after `?b` is solved, until another solution is taken back
-/// (SW-8710).
+/// A stuck unfolding is made again once its unknown is solved, with nothing
+/// taken back between (SW-8755): in `x + count ?b`, `count ?b` has been unfolded,
+/// and was stuck, before `?b` is solved.
 #[test]
-fn a_sum_is_read_again_once_its_unfolding_is_made_anew() {
+fn a_sum_is_read_through_an_unfolding_stuck_before_its_unknown_was_solved() {
     with_core_and_two(|e, _| {
         let g = &e.unifier();
         g.machine.glue.set(true);
@@ -1894,16 +1893,11 @@ fn a_sum_is_read_again_once_its_unfolding_is_made_anew() {
         let term = |t: &Term| stitchwort_core::value::eval(g, &[], t).unwrap();
         let add = g.env.registry().def(Builtin::Add).expect("Nat.add");
         let (b, _) = meta(g, &[]);
-        let (other, _) = meta(g, &[]);
         let count = term(&Term::app(def("count"), Term::Meta(b)));
         let sum = nat_add::call(add, Value::var_unmarked(0), count);
         let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
         assert!(reread_sum(g, &sum).unwrap().is_none());
         g.store.solve_meta(b, term(&def("yes")));
-        assert!(reread_sum(g, &sum).unwrap().is_none());
-        let trail = g.store.meta_trail.borrow().len();
-        g.store.solve_meta(other, term(&def("yes")));
-        undo_since(g, trail);
         assert!(reread_sum(g, &sum).unwrap().is_some());
     });
 }

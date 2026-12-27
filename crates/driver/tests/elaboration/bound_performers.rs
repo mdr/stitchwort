@@ -14,7 +14,7 @@ use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Severity;
 
 const HEADER: &str = "\
-import Std (List, Nat, Option)
+import Std (Effect, List, Nat, Option)
 
 ability Ask where
   ask: () → {Ask} Nat
@@ -560,6 +560,129 @@ theorem TESTAsks: asked (() => TEST gone) = 2 := byComputing",
         ],
         "zork",
     );
+}
+
+/// The errors in `text` after [`HEADER`]: each one's code, message, labels'
+/// texts and notes, but not the places.
+fn told(text: &str) -> Vec<String> {
+    match Session::new().load("test.sw", &format!("{HEADER}{text}\n")) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => (diagnostics.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| {
+                let labels: Vec<&str> = d.labels.iter().map(|l| l.message.as_str()).collect();
+                format!("{} {} {labels:?} {:?}", d.code, d.message, d.notes)
+            })
+            .collect(),
+    }
+}
+
+/// Mistakes in what is done with the list that `CALL` gives in the row `ROW`,
+/// or beside it.
+const MISTAKES: &[&str] = &[
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take \"a\"",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take 1 2",
+    "def TEST (g: () → {ROW} List Nat): {ROW} Nat := CALL.take 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.reverse.tak 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := [1] ++ CALL.take \"a\"",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat :=
+  let y := CALL.tak 1
+  y",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat :=
+  let y := CALL.take 1
+  let z: Nat := \"a\"
+  y",
+    "def TEST (g: () → {ROW} List Nat) (b: Bool): {ROW} List Nat := match b with
+  | True => (g ()).take \"a\"
+  | False => CALL.tak 1",
+];
+
+/// An ability, alone and with a variable; a variable alone, and
+/// nontermination, whose computations have other types than `Effect.Comp`.
+const ROWS: &[&str] = &["Ask", "Ask | e", "e", "Partial"];
+
+/// A mistake after a call that can't be judged is told as after one that can,
+/// about what the call gives. The declaration's first check takes the call to
+/// perform nothing, and looks for the field on the computation (SW-8734).
+#[test]
+fn a_mistake_after_a_computed_call_is_told_as_after_a_plain_one() {
+    let with = |call: &str| {
+        let mut programs = String::new();
+        for (i, row) in ROWS.iter().enumerate() {
+            for (j, mistake) in MISTAKES.iter().enumerate() {
+                let mistake = mistake.replace("ROW", row).replace("CALL", call);
+                programs.push_str(&mistake.replace("TEST", &format!("test{i}x{j}")));
+                programs.push_str("\n\n");
+            }
+        }
+        told(&programs)
+    };
+    let plain = with("(g ())");
+    // The last has one in each arm.
+    assert_eq!(plain.len(), ROWS.len() * (MISTAKES.len() + 1), "{plain:#?}");
+    let computed = with("((pick (Some g) g) ())");
+    for (computed, plain) in computed.iter().zip(&plain) {
+        assert_eq!(computed, plain);
+    }
+    assert_eq!(computed.len(), plain.len(), "{computed:#?}");
+}
+
+/// A computation left as written, in a place that takes any type, has no
+/// field: the error is about its result, and says so where that has one.
+#[test]
+fn a_field_of_an_unrun_computation_is_looked_for_on_its_result() {
+    let mut programs = String::new();
+    for (i, row) in ROWS.iter().enumerate() {
+        for field in ["tak", "take"] {
+            programs.push_str(&format!(
+                "def {field}{i} (g: () → {{{row}}} List Nat): {{{row}}} List Nat :=
+  let v := (1, (pick (Some g) g) ())
+  v.snd.{field} 1
+
+"
+            ));
+        }
+    }
+    let told = told(&programs);
+    assert_eq!(told.len(), 2 * ROWS.len(), "{told:#?}");
+    for of_a_row in told.chunks(2) {
+        assert!(
+            of_a_row[0].contains("`List` has no field or function `tak`"),
+            "{told:#?}"
+        );
+        assert!(
+            of_a_row[1].contains("`v.snd` is a computation that hasn't been run"),
+            "{told:#?}"
+        );
+    }
+}
+
+/// An `Effect.Comp` of operations that are no ability's isn't a computation
+/// that code can run: it has that type's fields, and no others.
+#[test]
+fn a_tree_of_other_operations_keeps_its_own_fields() {
+    let told = told(
+        "type Op = | Get
+
+def Op.Result (op: Op): Type := Nat
+
+def atLeast (c: Effect.Comp Op Op.Result Nat) (f: Nat → Nat): Nat :=
+  let one := (if True then f else f) 1
+  c.nope one
+
+def second (c: Effect.Comp Op Op.Result Nat) (f: Nat → Nat): Nat :=
+  let v := (1, c)
+  v.snd.nope ((if True then f else f) 1)",
+    );
+    assert_eq!(told.len(), 2, "{told:#?}");
+    for e in &told {
+        assert!(
+            e.contains("`Effect.Comp` has no field or function `nope`"),
+            "{told:#?}"
+        );
+    }
 }
 
 /// A declaration whose second check is a tactic's, not a call's.

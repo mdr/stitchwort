@@ -107,8 +107,10 @@ def Sql.Stepping.StepsWithClock [e: Effects] (failing: Bool)
 --| own, from any state that keeps it. So a program that keeps the rule
 --| because of what it read before it wrote, in one transaction, isn't
 --| proved this way, though it may keep it; nor is one that breaks the rule
---| inside a transaction and mends it before the end. `e` is nothing: it lets
---| the program's abilities be named here.
+--| inside a transaction and mends it before the end. For such a transaction,
+--| with more to do after it, there is [`Sql.keepsThenSteps`], and
+--| [`Sql.keepsThenCalling`] if what is done after it calls another service.
+--| `e` is nothing: it lets the program's abilities be named here.
 --|
 --| A program whose type has no `Throw` is moved to a type that has one, and
 --| the laws about loops fit no program that was moved. Give its type a `Throw r`,
@@ -866,7 +868,8 @@ theorem Sql.Steps.closing ∀ (failing: Bool) (rule: db → Prop)
                 (why was => Sql.Steps.closing failing rule closed (() => k (Err why)) (later (Err why)) was)
             | _ => Sql.Steps.closing failing rule closed (() => k (Ok ())) (later (Ok ())) first
 
---| A transaction keeps the rule step by step if its body does.
+--| A transaction keeps the rule step by step if its body does; one that decides by
+--| what it counted has [`Sql.keepsThenSteps`] and [`Sql.keepsThenCalling`].
 theorem Sql.Steps.transaction ∀ [failing: Bool] [rule: db → Prop]
     [busy: Text → {Fail} r] [body: () → {Sql db, Fail, Throw r} a]
     (steps: Sql.Stepping.Steps failing rule body):

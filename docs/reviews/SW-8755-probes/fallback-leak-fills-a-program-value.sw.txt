@@ -1,0 +1,23 @@
+namespace Probe
+
+def ignores (a: Type) (x: a) (n: Nat): Bool := match n with
+  | Zero => True
+  | Succ _ => True
+
+def wrap (n: Nat): Bool := match n with
+  | Zero => ignores Nat 5 0
+  | Succ k => ignores Nat 5 (Succ k)
+
+def outer (x: Bool) (z: Nat): Bool := match z with
+  | Zero => True
+  | Succ _ => True
+
+theorem known: outer (wrap 3) 2 = True := byComputing
+
+def chosen (a: Type) (x: a) (h: outer (ignores a x 3) 1 = True): a := x
+
+def v: Nat := chosen _ _ known
+
+theorem what: v = 5 := byComputing
+
+def main(): {IO} () := IO.print "v = ${v}"

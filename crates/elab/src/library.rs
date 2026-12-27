@@ -793,10 +793,8 @@ impl LibraryIndex {
     /// The name at the head of the type of `key`'s first explicit argument,
     /// as written: `List` for `(xs: List a) → …`.
     fn first_explicit_type(&self, key: &str) -> Option<&str> {
-        let file = &self.files[self.owner(key)?];
-        let span = (file.names.iter()).find(|n| n.key == key)?.span;
-        let mut ty = written_type(file, span)?;
-        let mut head = loop {
+        let mut ty = self.type_as_written(key)?;
+        let head = loop {
             match ty {
                 Expr::Arrow(dom, _) => break dom,
                 Expr::Pi {
@@ -808,13 +806,44 @@ impl LibraryIndex {
                 _ => return None,
             }
         };
-        loop {
-            match &**head {
-                Expr::App(f, _) | Expr::Bracketed(f, _) => head = f,
-                Expr::Var(name) => return Some(&name.text),
-                _ => return None,
+        applied(head).map(|(head, _)| head)
+    }
+
+    /// The type of `key` as its declaration writes it.
+    fn type_as_written(&self, key: &str) -> Option<&Expr> {
+        let file = &self.files[self.owner(key)?];
+        let span = (file.names.iter()).find(|n| n.key == key)?.span;
+        written_type(file, span)
+    }
+
+    /// The functions in the namespace of the type `ty` that make one, or an
+    /// `Option` or a `Result` of one, from a `source`: `Std.Date.read` for
+    /// `Std.Date` and `Text`. Their names there, sorted.
+    pub fn made_from(&self, ty: &str, source: &str) -> Vec<&str> {
+        let name = last_part(ty);
+        let makes = |key: &str| {
+            let mut result = self.type_as_written(key)?;
+            while let Expr::Arrow(_, cod) | Expr::Pi { cod, .. } = result {
+                result = cod;
             }
-        }
+            let (head, first) = applied(result)?;
+            Some(match head {
+                "Option" | "Result" if head != name => applied(first?)?.0 == name,
+                _ => head == name,
+            })
+        };
+        let mut found: Vec<&str> = (self.owner.keys())
+            .filter_map(|key| Some((key, key.strip_prefix(ty)?.strip_prefix('.')?)))
+            .filter(|(key, member)| {
+                !member.contains('.')
+                    && self.is_written(key, true)
+                    && self.first_explicit_type(key) == Some(source)
+                    && makes(key) == Some(true)
+            })
+            .map(|(_, member)| member)
+            .collect();
+        found.sort_unstable();
+        found
     }
 
     /// The library functions with this last name component.
@@ -1451,6 +1480,20 @@ fn declares(file: &IndexedFile, scratch: &Elaborator, key: &str) -> bool {
 /// The type `span` is written with, when `span` names a definition or an
 /// ability's operation: the type beside a name in the library source, for
 /// [`LibraryIndex::explicit_arity`].
+/// The name that a written type applies and its first argument: `Option` and
+/// `Date` for `Option Date`.
+fn applied(ty: &Expr) -> Option<(&str, Option<&Expr>)> {
+    let (mut head, mut first) = (ty, None);
+    loop {
+        match head {
+            Expr::App(f, a) => (head, first) = (f, Some(&**a)),
+            Expr::Bracketed(inner, _) => head = inner,
+            Expr::Var(name) => return Some((&name.text, first)),
+            _ => return None,
+        }
+    }
+}
+
 fn written_type(file: &IndexedFile, span: Span) -> Option<&Expr> {
     for decl in &file.module().decls {
         match decl {

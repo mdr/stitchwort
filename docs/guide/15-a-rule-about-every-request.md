@@ -731,6 +731,8 @@ theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits)
 
 `neverOversold` is what the theatre wanted to know: whatever time you ask about, the seats sold or still held then are no more than there are.
 
+Where the handler goes on after the transaction, as one does that holds a place and then asks somebody else's API for the payment, the transaction is proved as here and joined to a proof of the rest: [chapter 16](16-somebody-elses-api.md#never-overfull).
+
 ## Handlers of other shapes
 
 **A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in [the service](#the-service): the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, whatever is read and however the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
@@ -786,7 +788,7 @@ The function is about one turn: each read is given a shop that keeps the rule an
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read.
 
-Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof. Where the gap is a call to another service, [chapter 16](16-somebody-elses-api.md#a-paid-order-stays-paid) has the law for it.
+Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. The gap comes at the handler's *next* use of the database, and not after its last: `(kept, later isKept => …)` stands where the handler goes on to read or write again, and where it only computes and answers, `kept` alone. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof. Where the gap is a call to another service, [chapter 16](16-somebody-elses-api.md#a-paid-order-stays-paid) has the law for it, and where a transaction decides before the call, [another](16-somebody-elses-api.md#never-overfull).
 
 **A handler with many outcomes** can be proved without an arm for each. This one checks two things before it writes, so it ends in four ways ([examples/workshop-leaving.sw](examples/workshop-leaving.sw)):
 
