@@ -2187,6 +2187,18 @@ impl Elaborator {
         self.load_libraries(&all)
     }
 
+    /// How many library files there are besides the core, which every
+    /// session loads as it starts.
+    pub fn library_file_count(&self) -> usize {
+        (self.session.library.as_ref()).map_or(0, |lib| lib.index.files.len().saturating_sub(1))
+    }
+
+    /// Loads library file `f` (from 1 to [`Self::library_file_count`]) and
+    /// the files it needs.
+    pub fn load_library_number(&mut self, f: usize) -> Result<(), Vec<Diagnostic>> {
+        self.load_libraries(&BTreeSet::from([f]))
+    }
+
     /// The library files a `check --std` target names, as indexes into the
     /// index: a path under `std/` (`Nat/Arith.sw`), a folder (`Nat`, every
     /// file below it), or a namespace spelled with dots

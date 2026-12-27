@@ -777,7 +777,7 @@ fn as_written_first(
         "rewrite-as-written-first: tried",
         format_args!("{}..{}", expr.span().start, expr.span().end),
     );
-    before.restore(cx);
+    let said = before.restore_saying(cx);
     let before = Snapshot::take(cx);
     forget(cx, true);
     {
@@ -809,6 +809,7 @@ fn as_written_first(
         Ok(None) | Err(_) => {}
     }
     before.restore(cx);
+    said.again(cx);
     let error = noted(cx, error);
     forget(cx, false);
     Err(error)

@@ -22,6 +22,7 @@ pub mod fingerprint;
 pub mod fixes;
 pub mod float_gate;
 pub mod hint_quote;
+pub mod library_fill;
 pub mod lint;
 pub mod lint_fix;
 pub mod live;

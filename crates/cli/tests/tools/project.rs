@@ -172,6 +172,59 @@ fn run_an_unknown_name() {
     assert!(message.contains("`Day.main`"), "{message}");
 }
 
+/// A file checked by its path beside the file it imports, in no project:
+/// the message says that a path is a file alone and how to make the project,
+/// and what it says to do checks (SW-8698).
+#[test]
+fn a_file_beside_the_one_it_imports_is_file_mode() {
+    const USES: &str = "import B (two)\n\ndef four: Nat := two + two\n";
+    const TWO: &str = "def two: Nat := 2\n";
+    let bare = project("beside", &[("src/A.sw", USES), ("src/B.sw", TWO)]);
+    let message = fails(&bare, &["check", "src/A.sw"], "E-FILE-MODE");
+    assert!(message.contains("in `src/B.sw`"), "{message}");
+    assert!(message.contains("an empty `stitchwort.yaml`"), "{message}");
+    let here = fails(&bare.join("src"), &["check", "A.sw"], "E-FILE-MODE");
+    assert!(here.contains("`sources: [.]` in this folder"), "{here}");
+
+    let (uses, two) = (
+        format!("namespace A\n\n{USES}"),
+        format!("namespace B\n\n{TWO}"),
+    );
+    let made = project(
+        "beside_made",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/A.sw", &uses),
+            ("src/B.sw", &two),
+        ],
+    );
+    succeeds(&made, &["check", "A"]);
+    let flat = project(
+        "beside_flat",
+        &[
+            ("stitchwort.yaml", "sources: [.]\n"),
+            ("A.sw", &uses),
+            ("B.sw", &two),
+        ],
+    );
+    succeeds(&flat, &["check", "A"]);
+
+    // In a project whose files don't say their namespaces.
+    let unnamed = project(
+        "beside_unnamed",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/A.sw", USES),
+            ("src/B.sw", TWO),
+        ],
+    );
+    let message = fails(&unnamed, &["check", "src/A.sw"], "E-FILE-MODE");
+    assert!(
+        message.contains("start each file with its namespace"),
+        "{message}"
+    );
+}
+
 #[test]
 fn an_unrelated_broken_namespace_doesnt_stop_run() {
     let dir = project("unrelated_broken", &files(DAY, BROKEN));

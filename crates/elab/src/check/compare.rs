@@ -356,7 +356,7 @@ pub(super) fn holes_by_arguments(
     snapshot: crate::undo::Snapshot,
     failed: Diagnostic,
 ) -> Result<Term> {
-    snapshot.restore(cx);
+    let said = snapshot.restore_saying(cx);
     let snapshot = crate::undo::Snapshot::take(cx);
     cx.e.decl.holes_by_arguments.set(key);
     let again = fallback_inferred(cx, expr, expected, named);
@@ -366,6 +366,7 @@ pub(super) fn holes_by_arguments(
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
+            said.again(cx);
             Err(failed)
         }
     }

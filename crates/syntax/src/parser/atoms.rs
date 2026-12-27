@@ -54,6 +54,17 @@ impl<'t> Parser<'t> {
                 }
             };
             if self.prev_span().end != dot.start || dot.end != field.1.start {
+                if self.prev_span().end != dot.start
+                    && let Some(diagnostic) = self.untyped_constructor()
+                {
+                    // `f .Rejected`, or `xs .Distinct` for `xs.Distinct`.
+                    return Err(diagnostic
+                        .with_note(format!(
+                            "for a function of the value before it, leave out the space: `….{}`",
+                            field.0
+                        ))
+                        .into());
+                }
                 return Err(
                     error(dot, "field access is written without spaces around the `.`")
                         .with_note(format!("write `….{}`", field.0))
@@ -110,6 +121,9 @@ impl<'t> Parser<'t> {
     /// `.name`, starting a method section: the start of its body.
     #[inline(never)]
     pub(super) fn section_start(&mut self) -> Result<()> {
+        if let Some(diagnostic) = self.untyped_constructor() {
+            return Err(diagnostic.into());
+        }
         let start = self.mark();
         let dot = self.bump().span;
         match self.tokens.get(self.pos) {

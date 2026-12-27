@@ -1866,6 +1866,90 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
     });
 }
 
+/// `test` given `pick ?b 3` against `3`, stuck on `?b`, with `?b` itself and
+/// `True`, while solving from arguments and one outermost comparison's record
+/// is kept.
+fn with_a_stuck_pair(
+    test: impl FnOnce(&Unifier<'_>, (Value, Value), (usize, Value), Value) + Send + 'static,
+) {
+    let text = "def pick: (b: Bool) → (n: Nat) → Nat
+  | True, n => n
+  | False, _ => 0
+
+def yes: Bool := True
+";
+    with_core_and(text, |e| {
+        let g = &e.unifier();
+        let term = |t: &Term| stitchwort_core::value::eval(g, &[], t).unwrap();
+        let three = Term::Nat(Rc::new(BigUint::from(3u32)));
+        let (m, unknown) = meta(g, &[]);
+        let pick = Term::Def(e.lookup_def("pick").expect("pick"));
+        let call = Term::app(Term::app(pick, Term::Meta(m)), three.clone());
+        let yes = Term::Def(e.lookup_def("yes").expect("yes"));
+        let yes = force(g, term(&yes)).unwrap();
+        let _solving = ScopedCell::set(&g.attempt.solving_arguments, true);
+        let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
+        test(g, (term(&call), term(&three)), (m, unknown), yes);
+    });
+}
+
+/// How many pairs are recorded as failing as the last of their run.
+fn recorded(g: &Unifier<'_>) -> usize {
+    let memo = g.attempt.call_memo.borrow();
+    memo.as_ref().map_or(0, CallMemo::last_recorded)
+}
+
+/// A pair known to fail as the last of its run is compared again once the
+/// unknown it is stuck on is solved, and is known again when that is undone
+/// (SW-8596).
+#[test]
+fn a_last_pair_known_to_fail_is_compared_again_once_its_unknown_is_solved() {
+    with_a_stuck_pair(|g, (a, b), (m, _), yes| {
+        let compare = || run_undone(g, Task::Values(0, a.clone(), b.clone())).unwrap();
+        assert!(!compare());
+        let once = recorded(g);
+        assert!(once > 0, "the pair isn't recorded");
+        assert!(!compare());
+        assert_eq!(recorded(g), once, "the pair was compared again");
+        let trail = g.store.meta_trail.borrow().len();
+        g.store.solve_meta(m, yes);
+        assert!(compare());
+        undo_since(g, trail);
+        assert!(!compare());
+        assert_eq!(recorded(g), once, "the pair was compared again");
+    });
+}
+
+/// A pair that fails on its own is still compared where another part of its
+/// run solves the unknown it is stuck on (SW-8596).
+#[test]
+fn a_last_pair_known_to_fail_may_be_equal_beside_another() {
+    with_a_stuck_pair(|g, (a, b), (_, unknown), yes| {
+        assert!(!run_undone(g, Task::Values(0, a.clone(), b.clone())).unwrap());
+        assert!(recorded(g) > 0, "the pair isn't recorded");
+        // Taken from the end: the stuck pair first, then the unknown.
+        let both = vec![Task::Values(0, unknown, yes), Task::Values(0, a, b)];
+        assert!(run_tasks(g, both, true).unwrap());
+    });
+}
+
+/// Nothing is recorded while something was solved since solutions were last
+/// taken back: a call's unfolding kept from before may be stuck where one
+/// made now isn't (SW-8596).
+#[test]
+fn a_last_pair_is_recorded_only_where_kept_unfoldings_are_new() {
+    with_a_stuck_pair(|g, (a, b), _, yes| {
+        let (other, _) = meta(g, &[]);
+        let trail = g.store.meta_trail.borrow().len();
+        g.store.solve_meta(other, yes);
+        assert!(!run_undone(g, Task::Values(0, a.clone(), b.clone())).unwrap());
+        assert_eq!(recorded(g), 0);
+        undo_since(g, trail);
+        assert!(!run_undone(g, Task::Values(0, a, b)).unwrap());
+        assert!(recorded(g) > 0);
+    });
+}
+
 /// `test` given `past 40 3 n`, with `n` variable 0 of one: a call that steps
 /// at once and squares a number at each of 40 levels, under a test on `n`, so
 /// that computing it heads for 3^(2^40) in a few hundred steps and nodes.

@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `)`, but found `+`
+   ╭─[ reject/arm-succ-arithmetic-inside.sw:6:8 ]
+   │
+ 6 │   | (n + 1, _) => n
+   │        ┬  
+   │        ╰── here
+   │ 
+   │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+───╯
+[E-PARSE] Error: expected `)`, but found `+`
+    ╭─[ reject/arm-succ-arithmetic-inside.sw:10:11 ]
+    │
+ 10 │   | (_, n + 1) => n
+    │           ┬  
+    │           ╰── here
+    │ 
+    │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+────╯
+[E-PARSE] Error: expected `,` or `]`, but found `+`
+    ╭─[ reject/arm-succ-arithmetic-inside.sw:14:8 ]
+    │
+ 14 │   | [n + 1] => n
+    │        ┬  
+    │        ╰── here
+    │ 
+    │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+────╯
+[E-PARSE] Error: expected `)`, but found `+`
+    ╭─[ reject/arm-succ-arithmetic-inside.sw:18:13 ]
+    │
+ 18 │   | Some (n + 1) => n
+    │             ┬  
+    │             ╰── here
+    │ 
+    │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+────╯
+[E-PARSE] Error: expected `,` or `}`, but found `+`
+    ╭─[ reject/arm-succ-arithmetic-inside.sw:24:16 ]
+    │
+ 24 │   | { size = n + 1 } => n
+    │                ┬  
+    │                ╰── here
+    │ 
+    │ Note: a pattern can't be arithmetic: match a successor as `Succ n`, not `n + 1`
+────╯

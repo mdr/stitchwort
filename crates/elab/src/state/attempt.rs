@@ -297,6 +297,11 @@ impl Mark {
     pub(crate) fn drafts(&self) -> usize {
         self.drafts
     }
+
+    /// How many warnings had been noted.
+    pub(crate) fn warnings(&self) -> usize {
+        self.lambda_warnings
+    }
 }
 
 impl Attempt {

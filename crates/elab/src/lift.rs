@@ -320,7 +320,8 @@ pub(crate) struct Preadmitted {
     /// Where the local definitions admitted are, whole.
     pub local_spans: Vec<Span>,
     /// Whether the current attempt called a `match` admitted early before
-    /// its goal's ability row was known, to compare them once it is.
+    /// its goal's ability row, or the type of a number in it, was known, to
+    /// compare them once it is.
     pub deferred: std::cell::Cell<bool>,
     /// Whether attempts draft such `match`es afresh instead: set once an
     /// attempt that called one failed and nothing more could be admitted,
@@ -793,13 +794,15 @@ fn admitted_match(
         return Ok(None);
     };
     if !cx.conv_now(&ty, goal)? {
-        // A row unknown in the goal may still be set to make them agree:
-        // the ability row of a lambda passed to an ability-polymorphic
-        // function, defaulted at the end (`xs.find (match | …)`). They are
-        // compared once it is; if the attempt fails, the next one drafts
+        // An unknown in the goal may still be set to make them agree: the
+        // ability row of a lambda passed to an ability-polymorphic
+        // function, defaulted at the end (`xs.find (match | …)`), or the
+        // type of a number in an arm (`match m with | Some _ => [2] | …`,
+        // itself matched on, which is why it was admitted: SW-8706). They
+        // are compared once it is; if the attempt fails, the next one drafts
         // the `match` afresh (`Preadmitted::declining`), as if it hadn't
         // been admitted.
-        if preadmitted.declining || !crate::rows::unsolved_only_rows(cx, goal)? {
+        if preadmitted.declining || !crate::rows::unsolved_until_the_end(cx, goal)? {
             return Ok(None);
         }
         preadmitted.deferred.set(true);

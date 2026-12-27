@@ -1,4 +1,3 @@
--- expect-warning: W-MATCH-NOT-FOUND
 -- SW-6994: splitting `xs` rewrites `h`'s type to mention `x` and `rest`,
 -- bound after `h`. When the inner `match f x`'s arm fails wanting its
 -- hidden equation, the context it is remembered by is written out with

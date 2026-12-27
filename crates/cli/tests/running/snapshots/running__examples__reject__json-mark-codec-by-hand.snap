@@ -1,0 +1,48 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.text` can't be used on `id`: its type is `OrderId`, which has no `Nat` or `Int` to write
+   ╭─[ reject/json-mark-codec-by-hand.sw:9:5 ]
+   │
+ 9 │   @[json.text] id: OrderId,
+   │     ────┬────      ───┬───  
+   │         ╰─────────────────── says how a number is written
+   │                       │     
+   │                       ╰───── no number it applies to
+   │ 
+   │ Note: `OrderId` is a `new` type, which has one form wherever it is held: the one that its instance of `Json.Codec` gives, so change it there
+───╯
+[E-MARK-FIELD] Error: `json.text` can't be used on `tickets`: its type is `List OrderId`, which has no `Nat` or `Int` to write
+    ╭─[ reject/json-mark-codec-by-hand.sw:10:5 ]
+    │
+ 10 │   @[json.text] tickets: List OrderId,
+    │     ────┬────           ──────┬─────  
+    │         ╰───────────────────────────── says how a number is written
+    │                               │       
+    │                               ╰─────── no number it applies to
+    │ 
+    │ Note: `OrderId` is a `new` type, which has one form wherever it is held: the one that its instance of `Json.Codec` gives, so change it there
+────╯
+[E-MARK-FIELD] Error: `json.text` can't be used on `batch`: its type is `BatchId`, which has no `Nat` or `Int` to write
+    ╭─[ reject/json-mark-codec-by-hand.sw:11:5 ]
+    │
+ 11 │   @[json.text] batch: BatchId
+    │     ────┬────         ───┬───  
+    │         ╰────────────────────── says how a number is written
+    │                          │     
+    │                          ╰───── no number it applies to
+    │ 
+    │ Note: `BatchId` is a `new` type, which has one form wherever it is held, so it says itself how its value is written and read: `@[json, json.text] type BatchId = new Nat`
+────╯
+[E-MARK-FIELD] Error: `json.either` can't be used on `row`: its type is `Row`, which has no whole number to read
+    ╭─[ reject/json-mark-codec-by-hand.sw:15:17 ]
+    │
+ 15 │ type Seat = { @[json.either] row: Row }
+    │                 ─────┬─────       ─┬─  
+    │                      ╰───────────────── says how a number is read
+    │                                    │   
+    │                                    ╰─── no number it applies to
+    │ 
+    │ Note: `Row` is a `new` type, which has one form wherever it is held: the one that its instance of `Json.Codec` gives, so change it there
+────╯
