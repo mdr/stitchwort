@@ -93502,7 +93502,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.",
+      "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.\n\nBatch 92's whole check ended 16:40: a fifth failure, bare_body_reads_are_pinned (given_instances.rs, SW-8847, a report that skips proofs: no hole), given to this lane. All else passed; hashes recorded, new names only.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
