@@ -33,6 +33,7 @@
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
+//! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -89,9 +90,10 @@ pub(crate) enum Site {
     CheckedFurther,
     LambdasHeld,
     HolesByArguments,
+    CasesFollowed,
 }
 
-const N: usize = 28;
+const N: usize = 29;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -122,6 +124,7 @@ const NAMES: [&str; N] = [
     "checked_further",
     "lambdas_held",
     "holes_by_arguments",
+    "cases_followed",
 ];
 
 #[derive(Clone, Copy, Default)]

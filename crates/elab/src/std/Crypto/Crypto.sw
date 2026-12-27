@@ -28,6 +28,8 @@
 --| definitions, at about half a minute a block. So a theorem here can't be
 --| made wrong by a bug in the library, and one about a long message is
 --| out of reach.
+--| The digest of a message that a proof doesn't know, as in a rule about
+--| whoever's token a request carries, isn't worked out: it stays a call.
 --|
 --| **What this doesn't give.** That SHA-256 is hard to invert is an
 --| assumption every user of it makes, not a theorem. The definitions take
@@ -170,14 +172,29 @@ def Crypto.Sha256.bigEndian: (width: Nat) → (n: Nat) → List Nat
 def Crypto.Sha256.pad (bytes: List Nat): List Nat :=
   bytes ++ [128] ++ List.replicate ((119 - bytes.length % 64) % 64) 0 ++ Crypto.Sha256.bigEndian 8 (bytes.length * 8)
 
+--| The digest of a message that is `blocks` blocks when padded: the hash
+--| value after all of them, as 32 bytes (§6.2.2).
+-- Which arm it is hangs on `blocks` alone, so that in a proof the digest of a
+-- message nobody knows is one call that waits. Without the match it would be
+-- its eight words, each cut into bytes, with the padded message written out
+-- in every one: millions of parts under an HMAC or `Crypto.hex` (SW-8771).
+-- Padding leaves no message with no blocks.
+def Crypto.Sha256.digest: (blocks: Nat) → (message: List Nat) → Bytes
+  | Zero, _ => Bytes.empty
+  | Succ more, message =>
+    let s := Crypto.Sha256.Chain.initial.blocks (Succ more) (Crypto.Sha256.pad message)
+    Bytes.fromNats ([s.a, s.b, s.c, s.d, s.e, s.f, s.g, s.h].concatMap (Crypto.Sha256.bigEndian 4))
+
 --| SHA-256 as FIPS 180-4 defines it, computed on the list of bytes. This
 --| always runs as written, on every runner: it is what
 --| [`Crypto.sha256`]'s library code is tested against. Slow; a program
 --| calls [`Crypto.sha256`].
+-- Padding adds 9 bytes and then fills the last block, so the blocks are those
+-- that 72 more bytes would fill. They are counted as a list's length because
+-- that waits for an unknown message; a sum with 72 in it doesn't.
 def Crypto.Sha256.asDefined (message: Bytes): Bytes :=
-  let padded := Crypto.Sha256.pad message.toNats
-  let s := Crypto.Sha256.Chain.initial.blocks (padded.length / 64) padded
-  Bytes.fromNats ([s.a, s.b, s.c, s.d, s.e, s.f, s.g, s.h].concatMap (Crypto.Sha256.bigEndian 4))
+  let bytes := message.toNats
+  Crypto.Sha256.digest ((bytes ++ List.replicate 72 0).length / 64) bytes
 
 --| The SHA-256 digest of `message` (FIPS 180-4): 32 bytes. One pass over
 --| the message when run.

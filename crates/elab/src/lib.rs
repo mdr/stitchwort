@@ -50,6 +50,7 @@ pub use module::declaration_being_checked;
 pub mod cache;
 mod calc;
 mod carry;
+mod cases_followed;
 mod chain;
 mod check;
 pub mod closing;
@@ -5636,6 +5637,7 @@ impl Elaborator {
             self.caches.cost_wanted.borrow_mut().clear();
             let mut start = self.kernel.mark();
             self.keep_declared();
+            let before = self.before_body();
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
@@ -5669,7 +5671,7 @@ impl Elaborator {
                 && !undo::fatal(d)
             {
                 let at = d.labels.first().map(|l| l.span);
-                match self.retype_total(signature, *id, start) {
+                match self.retype_total(signature, *id, start.clone()) {
                     Ok(true) => {
                         let first = !retyped.iter().any(|(r, _)| r == id);
                         if first {
@@ -5733,6 +5735,12 @@ impl Elaborator {
                     Err(e) => checked = Err(e),
                 }
             }
+            // The declaration has failed for good.
+            let checked = checked.or_else(|first| {
+                self.cases_followed(first, &before, start, |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
             match checked {
                 Ok((body, joined)) => {
                     bodies.push((*id, body));
