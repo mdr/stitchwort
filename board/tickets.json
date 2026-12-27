@@ -93538,7 +93538,7 @@
     {
       "id": 8872,
       "title": "A proof that matches on a query the handler doesn't ask: name the match, and fail sooner",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93546,7 +93546,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.\n\nStarted 16:33 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8872 from batch 93.\n\nFinished (4f09f8debc), read by the orchestrator, no fault found; its example suite is queued. A failed match on what only a hypothesis has is looked at once more when the proof has failed for good, only as far as that match, and the error's label names what the goal asks there. Works for the four small programs (+2 to 4 % steps where the proof fails); trial 18's real one still gets no verdict in 600 s, so nobody sees the message there: filed apart. Model result: Opus, worked for the small cases, 42 min (est. 60).",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.\n\nStarted 16:33 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8872 from batch 93.\n\nFinished (4f09f8debc), read by the orchestrator, no fault found; its example suite is queued. A failed match on what only a hypothesis has is looked at once more when the proof has failed for good, only as far as that match, and the error's label names what the goal asks there. Works for the four small programs (+2 to 4 % steps where the proof fails); trial 18's real one still gets no verdict in 600 s, so nobody sees the message there: filed apart. Model result: Opus, worked for the small cases, 42 min (est. 60).\n\nExamples 5 of 5 on 4f09f8debc; merged into batch 93. For the batch: codes::every_, wasm check.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
