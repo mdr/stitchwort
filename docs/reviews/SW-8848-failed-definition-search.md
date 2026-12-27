@@ -1,6 +1,7 @@
 # When may an error about a failed definition end the search? (SW-8848, SW-8849)
 
-A design only: nothing in the compiler is changed. The programs are in
+The design, since built as section 22 of
+[error-retry-cost.md](../proposals/error-retry-cost.md) says, which is what holds where they differ. The programs are in
 [SW-8848-probes](SW-8848-probes), run with the compiler of `fbdd3e613c`.
 
 ## What happens

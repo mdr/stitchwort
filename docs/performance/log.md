@@ -192,6 +192,17 @@ Steps of the checker, measured; the account is in
   programs, which this doesn't change.
 - **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
   `mulWholeCross` goes from 435 to 486 thousand.
+### An error that a signature makes certain ends the search (SW-8848, SW-8849)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), section 22.
+
+- **Problem:** a pattern on a value whose type has an error, and a field that a type hasn't, were found
+  at once and then again in every other way of checking the proof.
+- **Change:** both end the search where the type is what a signature or annotation says for all arguments.
+- **Trial 17**, run by the coordinator: `receivedNeeded` 741.0 M to 14.5 M, `noticedKeeps` 476.2 M to
+  18.1 M in each of two rounds. Small right proofs: unchanged.
+
 ### A proof that matches on a test since changed (SW-8809)
 
 Steps of the checker, measured; the account is in
