@@ -513,14 +513,15 @@ pub(super) fn rename(
     value: &Value,
     in_call: bool,
 ) -> Renamed<Term> {
+    let root_def = match value {
+        Value::Neutral(Head::Def(id), _) | Value::Call(id, ..) => Some(id.0),
+        _ => None,
+    };
     let read = |at_once_as_written: bool| {
         let size = Sized {
             nodes: std::cell::Cell::new(0),
             limit: g.machine.budget.size_limit(),
-            root_def: match value {
-                Value::Neutral(Head::Def(id), _) | Value::Call(id, ..) => Some(id.0),
-                _ => None,
-            },
+            root_def,
             at_once_as_written,
         };
         let renamed = rename_in(g, &size, m, renaming, dom, cod, value, in_call);
@@ -553,11 +554,16 @@ pub(super) fn rename(
                 Err(e) if !matches!(e, Fail::Out(ResourceError::Size(_))) => Err(e),
                 Err(e) if budget.exhausted().is_some() => Err(e),
                 calls => {
-                    budget.set_too_large(noted);
                     budget.set_ran_out_in(ran_out_in);
-                    match calls {
-                        Ok(Some(term)) => Ok(term),
-                        _ => read(as_written),
+                    if let Ok(Some(term)) = calls {
+                        // As after a read too large to write, below: a later
+                        // error for a value too large to write, which comes
+                        // of computing this one again, says what it was.
+                        budget.set_too_large(noted.or(root_def));
+                        Ok(term)
+                    } else {
+                        budget.set_too_large(noted);
+                        read(as_written)
                     }
                 }
             }
