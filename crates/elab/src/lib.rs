@@ -167,6 +167,7 @@ mod reads;
 mod records;
 mod redundant;
 mod reify;
+mod rest_count;
 pub mod retries;
 mod rewind;
 mod rewrite;
@@ -5745,6 +5746,11 @@ impl Elaborator {
                     Err(e) => checked = Err(e),
                 }
             }
+            let checked = checked.or_else(|first| {
+                self.without_early_looks(first, &before, start.clone(), |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
                 self.cases_followed(first, &before, start.clone(), |e| {

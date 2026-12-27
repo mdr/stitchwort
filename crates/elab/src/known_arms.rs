@@ -127,10 +127,12 @@ pub(crate) enum Pool {
     Large,
     /// Those that go under a goal's binders before they split.
     Binders,
+    /// Those that look inside calls early.
+    Early,
 }
 
 /// How many [`Pool`]s there are.
-const POOLS: usize = 3;
+const POOLS: usize = 4;
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one
@@ -186,6 +188,14 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
     let took = steps(e).saturating_sub(since).min(MOST_STEPS);
     let saved = &e.decl.known_arms.saved;
     saved.set(saved.get().saturating_add(took));
+}
+
+/// Leaves out all that was taken since [`taken`] was `before`, some of it left
+/// out already perhaps.
+pub(crate) fn leave_out_since(e: &crate::Elaborator, before: u64) {
+    let all = e.kernel.machine.budget.total_work();
+    let noted = &e.decl.known_arms.noted;
+    noted.set(all.saturating_sub(before));
 }
 
 struct FailedArm {

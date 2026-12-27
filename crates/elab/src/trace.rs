@@ -122,6 +122,7 @@ pub fn wanted() -> bool {
         || match_switch().on
         || rewrite_switch().on
         || cases_switch().on
+        || crate::rest_count::counting()
 }
 
 /// Whether the `rewrite` trace is on, for the declaration being checked.

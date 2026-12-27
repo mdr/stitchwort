@@ -159,6 +159,11 @@
 //! split, `tok` under it is split too. The first try's proofs are
 //! unchanged.
 //!
+//! Where the first try would split what is left of an unknown program as data
+//! a second time on the way to one case, the last try that looks inside calls
+//! is made at once, in few steps; if it fails, the tries are made as if it had
+//! not been, the first from the start ([`inside_early`], SW-8870).
+//!
 //! `cases x, y then t` (SW-4474, D3709) takes the choice of splits from
 //! the search and gives it to the proof ([`named_target`], [`named_rest`]):
 //! in each case, after closers 1 to 4, the first named value not yet split
@@ -320,6 +325,23 @@ impl Manner {
     }
 }
 
+/// The part a try has in looking inside a program's calls early
+/// ([`inside_early`], SW-8870).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Early {
+    /// None.
+    No,
+    /// It stops where it would split what is left of an unknown program as
+    /// data a second time on the way to one case ([`Run::rests`]).
+    Stops,
+    /// It is the look inside, with few steps ([`EARLY`]).
+    Looks,
+}
+
+/// The evaluation steps of [`Early::Looks`]: three times what the proof about
+/// a request's reads that it was made for takes.
+const EARLY: u64 = 5_000_000;
+
 /// Which way a try of `cases` goes about it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Way {
@@ -329,6 +351,23 @@ pub(crate) struct Way {
     or_first: bool,
     last: Last,
     manner: Manner,
+    early: Early,
+}
+
+impl Way {
+    /// Whether a try that fails takes its steps from a pool of so many for
+    /// each attempt at a body ([`crate::known_arms::KnownArms::whole_left`]).
+    fn pooled(self) -> bool {
+        self.manner.apart() || self.early == Early::Looks
+    }
+
+    /// The most steps such a try has.
+    fn steps(self) -> u64 {
+        match self.early {
+            Early::Looks => EARLY,
+            Early::No | Early::Stops => STEPS,
+        }
+    }
 }
 
 /// What a try that failed met: which others are worth making.
@@ -352,6 +391,8 @@ pub(crate) struct Wants {
     /// [`Manner::binders`]: a try that ran out had met a case, still open,
     /// whose goal is a `Π`.
     binders: Cell<bool>,
+    /// The try stopped for a look inside ([`Early::Stops`]).
+    early: Cell<bool>,
 }
 
 impl Wants {
@@ -361,6 +402,7 @@ impl Wants {
             (&self.closing, &other.closing),
             (&self.inside, &other.inside),
             (&self.whole, &other.whole),
+            (&self.early, &other.early),
         ] {
             mine.set(mine.get() || others.get());
         }
@@ -439,6 +481,11 @@ pub(crate) struct Run {
     reached: Cell<bool>,
     /// Whether [`note_sealed`] has looked at a case this try left open.
     looked_for_seals: Cell<bool>,
+    /// Whether it stops for a look inside ([`Early`]).
+    early: Early,
+    /// How many splits of what was left of an unknown program, as data, led
+    /// to this case.
+    rests: Cell<usize>,
     /// Whether a program was split as data ([`splits_past_a_seal`]).
     took_program_apart: Cell<bool>,
     /// Whether a case the closers left open, of this try or of a `cases` in
@@ -570,6 +617,11 @@ pub(crate) struct Run {
 }
 
 impl Run {
+    /// Whether it is in the `t` of another.
+    pub(crate) fn is_inner(&self) -> bool {
+        self.outer.is_some()
+    }
+
     /// Counts the steps from here on as `doing`'s; what it was doing. Once
     /// the steps have run out nothing changes, so what was being done then
     /// can still be told.
@@ -857,6 +909,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 large: true,
                 binders: true,
             },
+            early: Early::No,
         };
         let told = (&unused, &unused, &Wants::default());
         let errors = cx.e.attempt.branch_errors.borrow().len();
@@ -923,6 +976,7 @@ fn large_try(cx: &mut Ctx, expr: &Expr, expected: &Value, error: Diagnostic) -> 
                     large: true,
                     binders: false,
                 },
+                early: Early::No,
             };
             let told = (&unused, &unused, &met);
             match attempt(cx, targets, body, *span, expected, way, told) {
@@ -973,6 +1027,7 @@ fn sealed_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> R
     let g = cx.g();
     let budget = &g.machine.budget;
     let began = budget.total_work();
+    let taken = crate::known_arms::taken(cx.e);
     let whole = cx.e.decl.known_arms.whole_left();
     let error = match program_tries(cx, expr, expected, Seals::Briefly, wants) {
         Err(e) if !crate::undo::fatal(&e) => e,
@@ -995,7 +1050,7 @@ fn sealed_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> R
     if brief {
         // Made over again below, if at all.
         budget.set_apart(budget.total_work() - began);
-        crate::known_arms::leave_out(cx.e, began);
+        crate::known_arms::leave_out_since(cx.e, taken);
         let arms = &cx.e.decl.known_arms;
         arms.give_whole(whole - arms.whole_left());
     }
@@ -1172,6 +1227,7 @@ fn program_tries(
             or_first: true,
             last: Last::No,
             manner,
+            early: Early::No,
         };
         let errors = cx.e.attempt.branch_errors.borrow().len();
         let result = attempt(
@@ -1277,8 +1333,25 @@ fn all_tries(
     else {
         unreachable!("only called on `cases`")
     };
-    let wants = Wants::default();
-    let mut error = match usual_tries(cx, expr, expected, manner, &wants) {
+    let g = cx.g();
+    let began = (
+        g.machine.budget.total_work(),
+        crate::known_arms::taken(cx.e),
+    );
+    let stops = match targets.is_empty() && cx.cases.is_none() && manner.seals != Seals::Past {
+        true => first_try(cx),
+        false => Early::No,
+    };
+    let mut wants = Wants::default();
+    let mut result = usual_tries(cx, expr, expected, manner, stops, &wants);
+    if wants.early.get() && matches!(&result, Err(e) if !crate::undo::fatal(e)) {
+        if let Some(term) = inside_early(cx, expr, expected, manner, began)? {
+            return Ok(term);
+        }
+        wants = Wants::default();
+        result = usual_tries(cx, expr, expected, manner, Early::No, &wants);
+    }
+    let mut error = match result {
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
@@ -1317,6 +1390,7 @@ fn all_tries(
                 or_first: targets.is_empty(),
                 last,
                 manner,
+                early: Early::No,
             },
             (&unused, &unused, &met),
         );
@@ -1335,6 +1409,87 @@ fn all_tries(
     Err(error)
 }
 
+/// What the first try does at such a split: stops, unless
+/// `STITCHWORT_CASES_RESTS` says to go on, or the kernel refused what a body
+/// with such looks came to ([`crate::cases_followed`]).
+fn first_try(cx: &Ctx) -> Early {
+    match !crate::rest_count::off() && cx.e.decl.cases_followed.may_look() {
+        true => Early::Stops,
+        false => Early::No,
+    }
+}
+
+/// The try that looks inside calls ([`Last::Inside`]), made early, in few
+/// steps: where the first try would split what is left of an unknown program
+/// a second time. What such a program does next is any operation, answered by
+/// anything, and what is left then is unknown again, so there is no end to
+/// those splits, and the usual tries could each take all their steps on them
+/// before the one that closes the goal was made (SW-8870).
+///
+/// Some proofs need two such splits. So where this try fails, `None`, every
+/// try is made that would have been without it, the first again and in full,
+/// with the steps there were at `began` (all of them, and those
+/// [`crate::known_arms::taken`]).
+///
+/// Only for a proposition, since the proof can be another than the first
+/// try's, and data proved another way is other data. Nor for a goal with an
+/// unknown, as in [`all_tries`].
+#[inline(never)]
+fn inside_early(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    manner: Manner,
+    (began, taken): (u64, u64),
+) -> Result<Option<Term>> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    budget.set_apart(budget.total_work() - began);
+    let pool = crate::known_arms::Pool::Early;
+    cx.e.decl.known_arms.change_pools(pool);
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let marks = Marks::of(cx.e);
+    let noted = cx.e.decl.further.noted_so_far();
+    let (result, steps) = budget.apart(|| {
+        if cx.e.decl.known_arms.whole_left() == 0
+            || !is_proposition(cx, expected)?
+            || holds_unknown(cx, expected)?
+        {
+            return Ok(None);
+        }
+        let unused = Cell::new(false);
+        let way = Way {
+            thrifty: false,
+            or_first: true,
+            last: Last::Inside,
+            manner,
+            early: Early::Looks,
+        };
+        let told = (&unused, &unused, &Wants::default());
+        attempt(cx, targets, body, *span, expected, way, told).map(Some)
+    });
+    cx.e.decl.known_arms.change_pools(pool);
+    if let Ok(Some(term)) = result {
+        budget.take_in(steps)?;
+        cx.e.decl.cases_followed.note_look();
+        return Ok(Some(term));
+    }
+    // Also where it ran out of depth or size: the other tries may not.
+    (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+    marks.put_back(cx.e);
+    cx.e.decl.further.put_back(noted);
+    crate::known_arms::leave_out_since(cx.e, taken);
+    Ok(None)
+}
+
 /// Whether `goal` mentions an unknown that elaboration may still solve: not
 /// a frozen one, which stands for a helper not lifted yet or an open goal.
 pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
@@ -1346,12 +1501,14 @@ pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
     }))
 }
 
-/// [`cases_start`]'s tries but the last ones.
+/// [`cases_start`]'s tries but the last ones. `first` is the first one's part
+/// in a look inside: one that stopped for it is the only one made.
 fn usual_tries(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     manner: Manner,
+    first: Early,
     wants: &Wants,
 ) -> Result<Term> {
     let way = |thrifty, or_first| Way {
@@ -1359,6 +1516,7 @@ fn usual_tries(
         or_first,
         last: Last::No,
         manner,
+        early: Early::No,
     };
     let Expr::Cases {
         targets,
@@ -1398,10 +1556,13 @@ fn usual_tries(
         body,
         *span,
         expected,
-        way(false, true),
+        Way {
+            early: first,
+            ..way(false, true)
+        },
         (&out_of_cases, &split_or, wants),
     );
-    if manner.reads == Reads::Whole {
+    if manner.reads == Reads::Whole || wants.early.get() {
         return first;
     }
     let first = match first {
@@ -1528,6 +1689,7 @@ fn binders_try(
                 binders: true,
                 ..manner
             },
+            early: Early::No,
         };
         let told = (&unused, &unused, &Wants::default());
         let result = attempt(cx, targets, body, *span, expected, way, told);
@@ -1654,7 +1816,7 @@ fn attempt_plain(
         wants,
         whole: whole_left - left,
     };
-    let short = asked.way.manner.apart() && cut_short(whole_left, left);
+    let short = asked.way.pooled() && whole_left < asked.way.steps() && left == 0;
     if steps >= cases_failed::WORTH_KEEPING && !short {
         cases_failed::keep(cx, asked, expected, found.clone(), lines);
     }
@@ -1670,24 +1832,25 @@ fn attempt_once(
     way: Way,
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
-    let manner = way.manner;
     let name = way_name(way);
     let run = new_run(cx, targets, body, span, way);
     let saved = cx.cases.replace(run.clone());
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let g = cx.g();
     // A `cases` in the `t` of one that splits so is within that one's steps.
-    let apart = manner.apart() && run.outer.is_none();
+    let apart = way.pooled() && run.outer.is_none();
     let allowed = match apart {
-        true => STEPS.min(cx.e.decl.known_arms.whole_left()),
-        false => STEPS,
+        true => way.steps().min(cx.e.decl.known_arms.whole_left()),
+        false => way.steps(),
     };
     let mut steps = allowed;
+    let counting = crate::rest_count::begin(cx);
     let result = crate::trace::cases_attempt(&g, &name, || {
         g.machine
             .budget
             .limited(&mut steps, || node(cx, &run, expected))
     });
+    crate::rest_count::end(cx, counting, &name, matches!(result, Ok(Some(_))));
     if apart && !matches!(result, Ok(Some(_))) {
         cx.e.decl.known_arms.take_whole(allowed - steps);
     }
@@ -1725,8 +1888,10 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
         or_first,
         last,
         manner,
+        early,
     } = way;
     let name = match (thrifty, or_first, last) {
+        _ if early == Early::Looks => "inside computations, early",
         _ if manner.large => "what the program tests, whole, in cases of any size",
         _ if manner.reads == Reads::Whole => "what the program tests, whole",
         (true, ..) => "hypotheses first",
@@ -1761,10 +1926,13 @@ fn new_run(
         or_first,
         last,
         manner,
+        early,
     } = way;
     Rc::new(Run {
         outer: cx.cases.clone(),
         manner,
+        early,
+        rests: Cell::new(0),
         laws: RefCell::new(Vec::new()),
         laws_open: RefCell::new(Vec::new()),
         past_seals: Cell::new(0),
@@ -1835,6 +2003,10 @@ fn attempt_failed(
     // after this one (`check_tree`): one error says it for the `cases`.
     let others = cx.e.attempt.branch_errors.borrow().len() - errors;
     cx.e.attempt.branch_errors.borrow_mut().truncate(errors);
+    if run.wants.early.get() {
+        // Nobody reads it: the try is made again, or isn't needed.
+        return Err(error);
+    }
     if run.over.get() {
         // A case too large to split, or cases too costly to search, would
         // be as large and as costly on the second try.
@@ -7513,14 +7685,23 @@ fn split_on(
     goal: &Value,
     fallback: bool,
 ) -> Result<Term> {
+    let rests = run.rests.get();
     let (split, brief, large) = split_match(cx, run, atom, goal, fallback)?;
-    if brief {
-        return split_briefly(cx, run, split, large, goal);
-    }
-    if large {
-        return split_large(cx, run, split, goal);
-    }
-    crate::matching::generalised_split(cx, split, stale, run.span, goal)
+    let result = match (brief, large) {
+        (true, _) => split_briefly(cx, run, split, large, goal),
+        (false, true) => split_large(cx, run, split, goal),
+        (false, false) => crate::matching::generalised_split(cx, split, stale, run.span, goal),
+    };
+    run.rests.set(rests);
+    result
+}
+
+/// Whether `atom` is what is left of an unknown program: `rest answer`, where
+/// a split of a program gave `rest`, or a call of one that the statement is
+/// about.
+fn unknown_rest(cx: &Ctx, atom: &Atom) -> bool {
+    cx.g().env.registry().loaded_data(Builtin::Comp) == Some(atom.d)
+        && matches!(&atom.value, Value::Neutral(Head::Var(..), spine) if !spine.is_empty())
 }
 
 /// [`split_on`]'s split where it [passes a seal](splits_past_a_seal): in few
@@ -7589,12 +7770,23 @@ fn split_match(
     if atom.inside_read {
         run.wants.whole.set(true);
     }
+    let rest = unknown_rest(cx, &atom);
+    if rest && run.rests.get() == 1 {
+        crate::rest_count::again(cx);
+        if run.early == Early::Stops && run.wants.inside.get() {
+            run.over.set(true);
+            run.over_steps.set(true);
+            run.wants.early.set(true);
+            return Err(Diagnostic::cases_budget("stopped for a look inside"));
+        }
+    }
     run.turn_to(cx, Doing::Splitting);
     let brief = splits_past_a_seal(cx, run, &atom, goal);
     let split = case_phase(&cx.g(), "the split's match", || {
         match_on(cx, run, &atom, goal, fallback)
     })?;
     let large = run.manner.large && too_large_to_split(cx, run, goal, LARGE_NODES)?;
+    run.rests.set(run.rests.get() + usize::from(rest));
     Ok((split, brief, large))
 }
 

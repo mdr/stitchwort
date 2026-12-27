@@ -72,3 +72,20 @@ fn an_arm_of_many_cases_that_fails_at_first_checks_within_the_limit() {
 }
 
 const MANY_CASES_LIMIT: u64 = 15_000_000;
+
+/// Two tries of the `cases` split what was left of an unknown program again
+/// and again, until each had made all its cases or taken all its steps, before
+/// the one that closes the goal was made: 27,725,064 steps for the theorem on
+/// 27 Dec 2026, and 931,449 once that one is made at the second such split
+/// (SW-8870).
+#[test]
+fn an_unknown_program_is_not_split_without_end() {
+    let (checked, stderr) = checked_within(
+        "unknown-program",
+        include_str!("slow_failures/unknown-program.sw.txt"),
+        UNKNOWN_PROGRAM_LIMIT,
+    );
+    assert!(checked, "the file checks in the steps it has:\n{stderr}");
+}
+
+const UNKNOWN_PROGRAM_LIMIT: u64 = 20_000_000;
