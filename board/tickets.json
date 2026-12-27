@@ -1,5 +1,5 @@
 {
-  "next": 8751,
+  "next": 8752,
   "tickets": [
     {
       "id": 47,
@@ -91152,7 +91152,7 @@
     {
       "id": 8745,
       "title": "Http.Route.handles for a Route.serving route: chapters 15 and 16 don't meet (a rule about every request can't be proved of a service made from endpoints)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91168,7 +91168,7 @@
     {
       "id": 8746,
       "title": "Sql.StepsCalling.noCalls and Sql.Steps.withClock want Clock and Throw in the row of a function that uses neither; the error doesn't mention the row",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91241,6 +91241,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind's SW-8725, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8751,
+      "title": "net::a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable needs 48 MB read within 2 s: failed once at load 30 (45.6 MB), five of five at load 10",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Batch 84's check, 27 Dec. A smaller answer that is still more than a connection holds would do.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
