@@ -1724,7 +1724,7 @@ pub(super) fn propagate(
             Ok(Some(result))
         }
         Err(first) if plan.by_arguments => {
-            let Propagation { snapshot, .. } = *plan;
+            let Propagation { snapshot, args, .. } = *plan;
             snapshot.restore(cx);
             let fired = crate::retries::fire(
                 crate::retries::Site::AfterArguments,
@@ -1733,7 +1733,12 @@ pub(super) fn propagate(
             );
             let result = after_arguments_failed(cx, expr, expected, named);
             fired.outcome(&result);
-            Ok(Some(result))
+            Ok(Some(match result {
+                Err(e) if !crate::undo::fatal(&e) && first_says_more(&args, &first, &e) => {
+                    Err(first)
+                }
+                result => result,
+            }))
         }
         Err(propagated) => {
             let Propagation {
@@ -1935,9 +1940,8 @@ pub(super) fn propagated(
 /// After [`propagate`] failed for the application `expr`, whose result type
 /// matched `expected` only by the arguments of the two calls: put back as it
 /// was, `expr` elaborated as it would have been had that comparison failed,
-/// inferred and then compared ([`fallback_inferred`]), so its error is the
-/// one it would have given. Inside, applications still use their expected
-/// types first, all but by arguments.
+/// inferred and then compared ([`fallback_inferred`]). Inside, applications
+/// still use their expected types first, all but by arguments.
 #[inline(never)]
 pub(super) fn after_arguments_failed(
     cx: &mut Ctx,
@@ -2010,9 +2014,7 @@ pub(super) fn propagate_failed(
     match old {
         Err(old)
             if !crate::undo::fatal(&old)
-                && (in_same_argument(args, &propagated, &old)
-                    || knew_the_unknown(args, &propagated, &old)
-                    || in_earlier_argument(args, &propagated, &old)
+                && (first_says_more(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
             Err(propagated)
@@ -2286,6 +2288,16 @@ pub(super) fn propagation_plan<'a>(
     })))
 }
 
+/// Whether `first`, the error of a call with the arguments `args` whose
+/// implicits its goal had said, is the one to report, and not `second`, that
+/// of the same call elaborated without the goal: both are inside one argument,
+/// or the second is at one that the first got past.
+fn first_says_more(args: &[Arg], first: &Diagnostic, second: &Diagnostic) -> bool {
+    in_same_argument(args, first, second)
+        || knew_the_unknown(args, first, second)
+        || in_earlier_argument(args, first, second)
+}
+
 /// Whether the errors `first` and `second` both point inside the same
 /// explicit argument among `args`: anywhere in a lambda, and strictly inside
 /// any other argument, so in one of its parts (the `rewrite` in
@@ -2339,7 +2351,7 @@ pub(super) fn inside_argument(args: &[Arg], e: &Diagnostic) -> bool {
 fn argument_of(args: &[Arg], e: &Diagnostic) -> Option<usize> {
     let at = e.labels.first()?.span;
     args.iter().position(|arg| match arg {
-        Arg::Explicit(value) => {
+        Arg::Explicit(value) | Arg::NamedExplicit(_, value) => {
             let whole = value.span();
             whole.file == at.file && whole.start <= at.start && at.end <= whole.end
         }
@@ -2353,6 +2365,19 @@ fn in_earlier_argument(args: &[Arg], first: &Diagnostic, second: &Diagnostic) ->
     match (argument_of(args, first), argument_of(args, second)) {
         (Some(first), Some(second)) => second < first,
         _ => false,
+    }
+}
+
+/// The outcome `second` of a call with the arguments `args`, tried again after
+/// it failed with `first`; `first` if both failed and the second try stopped
+/// at an argument that the first got past. That one fits, with what the first
+/// try knew, and the argument that `first` is about doesn't (SW-8754).
+#[cold]
+#[inline(never)]
+pub(crate) fn error_past<T>(args: &[Arg], first: Diagnostic, second: Result<T>) -> Result<T> {
+    match second {
+        Err(e) if !crate::undo::fatal(&e) && in_earlier_argument(args, &first, &e) => Err(first),
+        second => second,
     }
 }
 
