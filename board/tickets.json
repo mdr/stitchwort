@@ -92765,7 +92765,7 @@
     {
       "id": 8827,
       "title": "check on a loose file says 'checked' although a library file that it imports has errors: only check --std finds them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93493,7 +93493,7 @@
     {
       "id": 8869,
       "title": "Small finds of SW-8835: Expand rewrite repeatedly in a project passes no cache (expansion_at_project); a project's searches may store entries for unsaved text under the checker's names",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93708,10 +93708,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8871, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8871/a.sw; seen under tookTwoHidden.unfold.",
+      "body": "From SW-8871, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8871/a.sw; seen under tookTwoHidden.unfold.\n\naudit names only what a person wrote; a compiler-made name that is the only trace gives the definition it belongs to.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "d612220583"
+      ]
     },
     {
       "id": 8881,
@@ -93775,10 +93777,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec. Also without a label: an expression that no hypothesis has as written (under a ∀) where every arm uses the match's equation or variables.",
+      "body": "From SW-8872, 27 Dec. Also without a label: an expression that no hypothesis has as written (under a ∀) where every arm uses the match's equation or variables.\n\nc166cba4f6 (7888af1232 with SW-8880 and SW-8886), read by the orchestrator, no fault: warnings for matches inside an outer one that decides nothing are left out. The second point (a label under a ∀) is not done: neither small nor certain. Examples suite running.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "c166cba4f6"
+      ]
     },
     {
       "id": 8885,
@@ -93809,10 +93813,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8873, 27 Dec; docs/reviews/SW-8873-moved-loops.md.",
+      "body": "From SW-8873, 27 Dec; docs/reviews/SW-8873-moved-loops.md.\n\nThe law's hidden unknowns are worked out for the comparison only (3 M steps, set apart), so the moved loop's note comes. cases then Sql.Steps.mapThen (room => cases) still shows the inner cases: in docs/reviews/SW-8873-moved-loops.md.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "7888af1232"
+      ]
     },
     {
       "id": 8887,
@@ -93945,7 +93951,7 @@
     {
       "id": 8895,
       "title": "Expand rewrite repeatedly in the editor: the first request in a project seems to load the library without the check cache (expand_action, crates/lsp/src/lib.rs)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93953,7 +93959,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8879, 27 Dec, by reading, not measured. Also: a search that needs the whole library, sent before the checker has opened the project, still checks the library itself.",
+      "body": "From SW-8879, 27 Dec, by reading, not measured. Also: a search that needs the whole library, sent before the checker has opened the project, still checks the library itself.\n\nThe first half is SW-8869's: one lane takes both.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
