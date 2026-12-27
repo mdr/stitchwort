@@ -1,5 +1,5 @@
 {
-  "next": 8894,
+  "next": 8895,
   "tickets": [
     {
       "id": 47,
@@ -93517,7 +93517,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).",
+      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).\n\n0e4b42b6f4, read by the orchestrator: at the second split of a program's unknown rest the first try stops and the try that looks inside calls runs at once, 5 M steps at most, set apart; if it fails, every try runs as before. shownReads 62.7 -> 3.4 M steps. A plain stop would have refused proofs that close later (cases-unknown-program.sw). Sent back with two questions: what else can refuse a body whose proof is now another (termination, limits), and a look whose steps don't fit. Then examples suite, then STITCHWORT_CASES_RESTS=count over fmt, AoC, roguelike, trials on Overmind.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93920,6 +93920,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8881, 27 Dec. A search checks the program's own arguments at the same places, so it can note a match that the program didn't. Never seen: no change in fmt, AoC, roguelike, std, the 1,423 accept examples, trials 14 and 13. Left out of SW-8881's mend: a narrowing in principle, so Matt's (D3688). Sister of SW-8890 (row_joins).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8894,
+      "title": "cases: has_meta reads a fact back whole to ask whether it has an unknown, 11.57 of the 12.1 M steps of movedKeeps' first case",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8870, 27 Dec: 17 read-backs in has_meta (crates/elab/src/cases.rs). written_without_unknowns could answer first, but has_meta also says yes for a value too large to read back, so which splits are made may change: count first. movedKeeps takes 61.2 M steps in all (tries of 20.0, 20.0, 16.9 M).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
