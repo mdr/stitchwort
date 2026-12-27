@@ -21,8 +21,9 @@ use std::cell::RefCell;
 
 use stitchwort_core::DataId;
 use stitchwort_core::DefId;
-use stitchwort_core::collections::{HashMap, HashSet};
+use stitchwort_core::collections::HashMap;
 use stitchwort_core::globals::HashKey;
+use stitchwort_syntax::Diagnostic;
 
 use crate::{auto, congruence, dot, effects};
 
@@ -35,8 +36,9 @@ pub(crate) struct Caches {
     /// such member, with no unknown in the way.
     pub(crate) dot_heads: RefCell<HashMap<dot::CallKey, Option<(dot::TyHead, DefId)>>>,
     /// Dot calls whose prefix form failed, with the metavariable state it
-    /// failed in: not tried again until that changes (`dot::infer_call`).
-    pub(crate) dot_failed: RefCell<HashSet<(dot::CallKey, usize, usize)>>,
+    /// failed in: not tried again until that changes (`dot::infer_call`). Each
+    /// with the form's error, if it was elaborated.
+    pub(crate) dot_failed: RefCell<HashMap<(dot::CallKey, usize, usize), Option<Diagnostic>>>,
     /// Each definition's congruence lemmas for `rewrite`
     /// (`congruence::candidates`), with how many definitions there were
     /// when they were looked up: a later declaration may add one; and the

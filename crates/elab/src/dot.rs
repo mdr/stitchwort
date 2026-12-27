@@ -3028,7 +3028,7 @@ pub(crate) fn prefix_form<'a>(
             }
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => {
-                mark_failed(cx, key);
+                mark_failed(cx, key, None);
                 return Ok(None);
             }
         }
@@ -3758,8 +3758,8 @@ fn call_or_block(
     id: &NodeId,
     args: &[Arg],
 ) -> Result<Dotted> {
-    if has_failed(cx, call_key(id)) {
-        return dot_or_block(cx, recv, field, args);
+    if let Some(first) = known_failure(cx, call_key(id)) {
+        return as_dot_notation(cx, recv, field, args, first);
     }
     let Some((head, full)) = prefix_form(cx, recv, field, id, args)? else {
         return dot_or_block(cx, recv, field, args);
@@ -3770,14 +3770,43 @@ fn call_or_block(
     let snapshot = crate::undo::Snapshot::take(cx);
     match crate::check::apply_args(cx, head, &full) {
         Err(e) if !crate::undo::fatal(&e) && !recursive => {
-            mark_failed(cx, call_key(id));
-            // The call is wrong either way: say so as dot notation does
-            // (it names the receiver's parameter).
-            snapshot.restore(cx);
-            dot_or_block(cx, recv, field, args)
+            mark_failed(cx, call_key(id), Some(e.clone()));
+            let said = snapshot.restore_saying(cx);
+            let done = as_dot_notation(cx, recv, field, args, Some(e));
+            if done.is_err() {
+                said.again(cx);
+            }
+            done
         }
         result => result.map(|(term, ty)| Dotted::Done(term, ty)),
     }
+}
+
+/// [`dot_or_block`] of a call whose prefix form failed with `first`. The call
+/// is wrong either way: a receiver that doesn't fit is said so as dot notation
+/// does (it names the receiver's parameter).
+///
+/// Dot notation compares the receiver with its parameter by unification alone,
+/// where the prefix form checks it as any argument, which can find more
+/// (`check::compare`). So it may stop at a receiver that does fit, and then
+/// the error is `first`, of the argument that doesn't (SW-8754).
+#[cold]
+#[inline(never)]
+fn as_dot_notation(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    first: Option<Diagnostic>,
+) -> Result<Dotted> {
+    let done = dot_or_block(cx, recv, field, args);
+    let Some(first) = first else {
+        return done;
+    };
+    let all: Vec<Arg> = std::iter::once(Arg::Explicit(recv))
+        .chain(args.iter().copied())
+        .collect();
+    crate::check::dot_error(&all, first, done)
 }
 
 /// Which dot call: the identity of its `Expr::Field`, or of the queue's
@@ -3799,14 +3828,17 @@ fn state(cx: &Ctx) -> (usize, usize) {
     )
 }
 
-fn mark_failed(cx: &Ctx, key: CallKey) {
+/// Notes that the call's prefix form failed, with `error` if that is of the
+/// form and not of the receiver it was looked up by.
+fn mark_failed(cx: &Ctx, key: CallKey, error: Option<Diagnostic>) {
     let (m, t) = state(cx);
-    cx.e.caches.dot_failed.borrow_mut().insert((key, m, t));
+    (cx.e.caches.dot_failed.borrow_mut()).insert((key, m, t), error);
 }
 
-fn has_failed(cx: &Ctx, key: CallKey) -> bool {
+/// What [`mark_failed`] noted, if the prefix form failed in this state.
+fn known_failure(cx: &Ctx, key: CallKey) -> Option<Option<Diagnostic>> {
     let (m, t) = state(cx);
-    cx.e.caches.dot_failed.borrow().contains(&(key, m, t))
+    cx.e.caches.dot_failed.borrow().get(&(key, m, t)).cloned()
 }
 
 // ---- completion -----------------------------------------------------------
