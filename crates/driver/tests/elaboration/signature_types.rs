@@ -73,3 +73,12 @@ fn a_pattern_on_a_type_that_failed_ends_the_search() {
     };
     ends_at_once(wrong, &["E-UNKNOWN-FIELD"]);
 }
+
+/// So is a field that the receiver's data type hasn't, where its signature
+/// says the type (SW-8849).
+#[test]
+fn a_missing_field_of_a_written_type_ends_the_search() {
+    let line = "let same: house.onHand = 0 := byComputing";
+    let wrong = |name: &str, depth| nested(depth, &format!("misses{name}"), "(house: House)", line);
+    ends_at_once(wrong, &["E-UNKNOWN-FIELD"]);
+}

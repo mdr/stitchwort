@@ -73,3 +73,12 @@ def Pong (n: Nat): Type := match n with
 def pinged (ball: Ping 2): Nat :=
   let { left, right } := ball
   left + right
+
+type Other = { name: Nat }
+
+type House = { stock: Nat }
+
+def houseSrc(): {Src House} House := Src.next()
+
+--| First with `x` as an `Other`, which has no `stock`.
+theorem field: Ph Other 0 := phOf (x => x.stock + x.stock) houseSrc 0

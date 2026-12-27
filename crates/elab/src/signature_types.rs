@@ -1,5 +1,5 @@
 //! What the program's signatures say of an expression's type, whatever the
-//! check finds it to be (SW-8848).
+//! check finds it to be (SW-8848, SW-8849).
 //!
 //! A declaration is checked in several ways, one after another where one fails
 //! (`crate::retries`), and the type a way works out for an expression can be
@@ -30,7 +30,7 @@
 //! here it keeps the one written, and so says no more than that.
 
 use stitchwort_core::value::{apply_icit, eval, force};
-use stitchwort_core::{DefId, Icit, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::Expr;
 
 use crate::Global;
@@ -55,6 +55,8 @@ enum Root {
     /// A variable written to be of the type that a call of this definition,
     /// with so many explicit arguments, is.
     OfCall(DefId, usize),
+    /// A variable written to be of this data type.
+    OfData(DataId),
 }
 
 impl Signed {
@@ -98,6 +100,19 @@ impl Signed {
         }
         Ok(match plain_name(cx, &name.text)? {
             Some(Global::Def(id)) => Some(Signed::root(Root::OfCall(id, arguments))),
+            Some(Global::Data(d)) => Some(Signed::root(Root::OfData(d))),
+            _ => None,
+        })
+    }
+
+    /// The data type it is of, where that is what is written: not where a
+    /// definition computes to it, whose own functions a value has too.
+    pub(crate) fn data(&self, cx: &Ctx) -> Option<DataId> {
+        if let Root::OfData(d) = self.root {
+            return (self.arguments == 0).then_some(d);
+        }
+        self.aside(cx, |ty| match ty {
+            Value::Data(d, _) => Some(d),
             _ => None,
         })
     }
@@ -135,6 +150,7 @@ impl Signed {
         let (ty, level) = match &self.root {
             Root::Declared(id) => (g.def(*id).ty_value().clone(), 0),
             Root::Parameter(ty, level) => (ty.clone(), *level),
+            Root::OfData(_) => return Ok(None),
             Root::OfCall(id, arguments) => {
                 let mut call = eval(g, &[], &Term::Def(*id))?;
                 let ty = g.def(*id).ty_value().clone();

@@ -639,12 +639,18 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
     })?;
     let (rterm, rty) = insert(cx, rterm, rty)?;
     let done = match dot_on(cx, recv, field, args, rterm.clone(), rty.clone()) {
-        Err(e)
-            if let Some(receiver) = &receiver
-                && !crate::undo::fatal(&e)
-                && lacks_member(cx, recv, field, &rterm, &rty)? =>
-        {
-            return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
+        Err(e) if !crate::undo::fatal(&e) => {
+            let in_every_way = of_signed_data(cx, recv, &rty)?;
+            if (receiver.is_some() || in_every_way) && lacks_member(cx, recv, field, &rterm, &rty)?
+            {
+                if in_every_way {
+                    return Err(e.with_certain());
+                }
+                if let Some(receiver) = &receiver {
+                    return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
+                }
+            }
+            return Err(e);
         }
         done => done?,
     };
@@ -657,6 +663,25 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
             error,
         })),
     })
+}
+
+/// Whether the receiver `recv`, of type `rty`, is of that data type in every
+/// way of checking the declaration, as a signature says so ([`Signed`]). Its
+/// functions are those in scope, the same in every way, so one that it lacks
+/// ([`lacks_member`]) it lacks in all of them, and the error is certain
+/// (SW-8849): trying the others took `noticedKeeps`, a proof of 40 lines, 476
+/// million steps.
+///
+/// Not where the type is only worked out: `x => x.stock` may be wrong in one
+/// way and right in the next, which has `x` of another type.
+///
+/// [`Signed`]: crate::signature_types::Signed
+fn of_signed_data(cx: &Ctx, recv: &Expr, rty: &Value) -> Result<bool> {
+    let Value::Data(found, _) = force(&cx.g(), rty.clone())? else {
+        return Ok(false);
+    };
+    let signed = crate::signature_types::Signed::of(cx, recv)?;
+    Ok(signed.and_then(|signed| signed.data(cx)) == Some(found))
 }
 
 /// Whether `recv.field`, whose receiver is `rterm` of type `rty`, fails
