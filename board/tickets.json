@@ -1,5 +1,5 @@
 {
-  "next": 8744,
+  "next": 8750,
   "tickets": [
     {
       "id": 47,
@@ -91056,7 +91056,7 @@
     {
       "id": 8739,
       "title": "Thirteenth trial: a service in step with a carrier's API, signing in by OAuth, with what the night of 26 Dec added",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91064,7 +91064,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After trial 12 (SW-8713): Client.signedInBy, insertOrChange, Spelling.Open as a column, a reason with CantHold. On batch 84's library and batch 83's compiler.",
+      "body": "After trial 12 (SW-8713): Client.signedInBy, insertOrChange, Spelling.Open as a column, a reason with CantHold. On batch 84's library and batch 83's compiler.\n\nDone (daed2b8a0f), docs/reviews/SW-8739-trial-13-parcels.md, in batch 85. Yes for a small shop on an internal network behind a proxy. noNoteIsLost proved for any mixture of the handlers and the worker's sync; twiceIsOnce for the saves of a page, not for keepPage itself. The program is in the scratchpad, keep-8739/src. Model result: Opus, worked, 48 min (est. 30).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91129,6 +91129,102 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8744,
+      "title": "examples/accept/sql-keeps-list.sw is refused since SW-8731: linesKeep doesn't fit Sql.Table.Keeps.addEach, after 500 M steps",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by batch 84's check. The compiler isn't the cause: the one of 9c359c090e accepts it with the library of 9f02cf41a7, and refuses it with later libraries; batch 83's compiler refuses it too with batch 84's library. Holds batch 84 back.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8745,
+      "title": "Http.Route.handles for a Route.serving route: chapters 15 and 16 don't meet (a rule about every request can't be proved of a service made from endpoints)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Trial 13, obstacle 1, 14 min and not solved. Smallest program in docs/reviews/SW-8739-trial-13-parcels.md. Written out as Route.on endpoint.method endpoint.path (x => endpoint.write (f x)) it checks, but the trial's own POST /sync route still failed, with terms that differ at Std.Effect.noInject: find why (keep-8739/src).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8746,
+      "title": "Sql.StepsCalling.noCalls and Sql.Steps.withClock want Clock and Throw in the row of a function that uses neither; the error doesn't mention the row",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Trial 13, obstacle 2: the program then needs @[allow unused-ability]. A proof shouldn't decide a program's types: accept the narrower row.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8747,
+      "title": "A literal such as 1000 as a loop's bound in a theorem's program is unrolled: over 100 s and no error; name the number",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 13, obstacle 3, met twice. With the number as a parameter it takes seconds. At least say it in the note about steps so far and in the guide.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8748,
+      "title": "search inside a project checks the project first (90 s with a slow failing theorem in it), and doesn't look in the documentation's text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 13, obstacle 4: answer from the library at once. 'next page' finds nothing though Client.linkedPages' doc has the words.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8749,
+      "title": "Small gaps from trial 13: an unknown attribute @[sql.name] causes six errors 'is a proposition'; everyHandler _ takes 30-95 s to refuse a wrong proof, 4-25 s with the routes listed; guide examples for saving page by page and for a test client against a service that itself calls out; .impossible refused for [r] = [] in one place",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-8739-trial-13-parcels.md, obstacles 5 to 7.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
