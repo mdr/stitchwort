@@ -18,6 +18,7 @@
 //!
 //! See `examples/README.md`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::common;
@@ -577,6 +578,43 @@ fn accepted_examples_check() {
     );
 }
 
+/// How many warnings with each code an accepted example that declares none
+/// may give (`name` as in `accept/pairs.sw`, `projects/accept/shop`): what
+/// `warning_pins.tsv` lists for the project `examples` (SW-8753).
+fn pinned_warnings(name: &str) -> BTreeMap<&'static str, usize> {
+    include_str!("../../../driver/tests/library/warning_pins.tsv")
+        .lines()
+        .filter_map(|line| line.strip_prefix("examples\t")?.strip_prefix(name))
+        .filter_map(|rest| rest.strip_prefix('\t')?.split_once('\t'))
+        .map(|(code, count)| (code, count.parse().expect("a count")))
+        .collect()
+}
+
+/// What is wrong if `name`, an example that declares no warning, gives more
+/// than its pins say. Hints aren't warnings.
+fn undeclared_warnings(name: &str, session: &Session) -> Option<String> {
+    let mut left = pinned_warnings(name);
+    let over: Vec<Diagnostic> = (session.warnings.iter())
+        .filter(|d| d.severity == Severity::Warning)
+        .filter(|d| match left.get_mut(d.code) {
+            Some(count) if *count > 0 => {
+                *count -= 1;
+                false
+            }
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    (!over.is_empty()).then(|| {
+        format!(
+            "{name} gives warnings that it doesn't declare. Mend the example, or the warning if \
+             it is wrong; if the warning is the example's point, declare it \
+             (`{EXPECT_WARNING} CODE`):\n{}",
+            rendered(&session.sources, &over)
+        )
+    })
+}
+
 /// The failures (if any) of one accepted example, rendered, and its rendered
 /// warnings if it declares one.
 fn accepted_example(session: &mut Session, example: &Example) -> (Vec<String>, Option<String>) {
@@ -618,6 +656,9 @@ fn accepted_example(session: &mut Session, example: &Example) -> (Vec<String>, O
         }
         rendered(&session.sources, &session.warnings)
     });
+    if warnings.is_none() {
+        failures.extend(undeclared_warnings(&example.name, session));
+    }
     // An open goal (`?`) isn't an error, but what has one isn't checked.
     let goals: Vec<Diagnostic> = session
         .warnings
@@ -890,6 +931,12 @@ fn project_failures_in(name: &str, path: &Path, session: &mut Session) -> Vec<St
             rendered(&session.sources, &session.warnings)
         ));
         return failures;
+    }
+    if path.ends_with(Path::new("examples/projects/accept").join(name)) {
+        failures.extend(undeclared_warnings(
+            &format!("projects/accept/{name}"),
+            session,
+        ));
     }
     for result in session.run_tests(&Cache::disabled()) {
         if result.outcome != Outcome::Passed {
