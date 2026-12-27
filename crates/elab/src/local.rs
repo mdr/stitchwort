@@ -651,6 +651,9 @@ impl Elaborator {
             }
             open
         };
+        // Not what a row given abilities ends in (`rows::RowRest`): the
+        // code after the failure is what says that, or the end of the body.
+        self.attempt.row_rests.borrow_mut().clear();
         if let Err(d) = self.settle_rows(None)
             && crate::undo::fatal(&d)
         {
