@@ -90878,7 +90878,7 @@
     {
       "id": 8725,
       "title": "Still exponential in the nesting after SW-8704: a wrongly typed argument under computed calls; an unknown field in directly applied lambdas; an unknown field in a lambda under nested ifs or lambdas",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90886,7 +90886,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.\n\nShadow run finished by Overmind, 27 Dec (66970cc92a, lane/SW-8725; NOT to merge before its full checks): about 3,500 skipped runs made all the same, none succeeded. std, accept, projects, fmt, AoC and roguelike skip nothing; the evidence is 764 probes (2,376), the rejects (45) and about 7,000 random definitions (1,060). A forced fault of each kind of mark is caught. Weaker: the guards of 'inferred' were never reached, so the result is tested, not the need for them. No reject snapshot moves. Left: match_apart doubles by level (SW-8761).",
+      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.\n\nShadow run finished by Overmind, 27 Dec (66970cc92a, lane/SW-8725; NOT to merge before its full checks): about 3,500 skipped runs made all the same, none succeeded. std, accept, projects, fmt, AoC and roguelike skip nothing; the evidence is 764 probes (2,376), the rejects (45) and about 7,000 random definitions (1,060). A forced fault of each kind of mark is caught. Weaker: the guards of 'inferred' were never reached, so the result is tested, not the need for them. No reject snapshot moves. Left: match_apart doubles by level (SW-8761).\n\nOvermind at 66970cc92a: the examples in full, roguelike, fmt (150) and AoC (369) show nothing against it. Read in full by the orchestrator; in batch 87. Into main only after its long tests (elaboration binary, unit set, clippy, hashes; with SW-8727, about 08:00). It was shown sound by the shadow run before SW-8754 and SW-8749 were beside it: batch 87's check covers them together.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -91040,7 +91040,7 @@
     {
       "id": 8734,
       "title": "((pick (Some lst) lst) ()).foldLeft (acc => x => acc) [] says 'Effect.Comp has no field or function foldLeft', where a receiver that can be judged gets the real type mismatch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91074,7 +91074,7 @@
     {
       "id": 8736,
       "title": "dot_heads keeps 'no such member' from a declaration's first check into the second, where the receiver's type may differ: clear it in forget_check?",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
