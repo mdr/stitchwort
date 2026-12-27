@@ -2455,6 +2455,12 @@ fn unknown_member_worded(
         d = d
             .with_note(format!("did you mean `{best}`?"))
             .with_replacement(best.as_str());
+    } else if !explained && !abstract_outside {
+        let alike = cx.e.otherwise_named(&ns, &field.text, wanted);
+        if !alike.is_empty() {
+            let alike: Vec<String> = alike.iter().map(|m| format!("`{m}`")).collect();
+            d = d.with_note(format!("did you mean {}?", scope::or_list(&alike)));
+        }
     }
     // A one-constructor type reads its fields with dots, as a record does
     // (`h.left` on `p ∧ q`).

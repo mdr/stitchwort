@@ -2887,6 +2887,11 @@ impl Elaborator {
         } else {
             suggestions.extend(near.iter().map(|m| format!("`{m}`")));
         }
+        if suggestions.is_empty() {
+            suggestions = (self.otherwise_named(key, member, None).iter())
+                .map(|m| format!("`{shown}.{m}`"))
+                .collect();
+        }
         if !suggestions.is_empty() {
             d = d.with_note(format!("did you mean {}?", or_list(&suggestions)));
         } else if let Some(note) = reads::for_diagnostic(|| self.members_note(key, &shown, member))
@@ -2908,6 +2913,75 @@ impl Elaborator {
             d = d.with_note(note).with_import(ns, item);
         }
         d
+    }
+
+    /// For an unknown `key.member` that no name there is a misspelling of,
+    /// what it is likely to mean, three at most:
+    /// - the same name with `Text` for another language's `String`;
+    /// - for a conversion, named after what it takes (`ofText`, `fromText`)
+    ///   or a `parse`, the functions that make the type from that
+    ///   (`Date.read`);
+    /// - the names that share the most words with it: `sound` for `eqSound`,
+    ///   `callOrFail` for `orFailWith`. Two words, or all of a name's own:
+    ///   one of several in common says little.
+    ///
+    /// `wanted` is [`Self::filter_by_wanted`]'s.
+    pub(crate) fn otherwise_named(
+        &self,
+        key: &str,
+        member: &str,
+        wanted: Option<bool>,
+    ) -> Vec<String> {
+        const NAMED: usize = 3;
+        let ours = with_text_for_string(member);
+        if let Some(ours) = &ours
+            && self.scope.get(&format!("{key}.{ours}")).is_some()
+        {
+            return vec![ours.clone()];
+        }
+        let member = ours.as_deref().unwrap_or(member);
+        let source = match member {
+            "parse" => Some("Text"),
+            _ => (member.strip_prefix("of"))
+                .or_else(|| member.strip_prefix("from"))
+                .filter(|source| source.starts_with(|c: char| c.is_ascii_uppercase())),
+        };
+        if let Some(source) = source
+            && let Some(index) = self.library_index()
+        {
+            let made = index.made_from(key, source);
+            if (1..=NAMED).contains(&made.len()) {
+                return made.into_iter().map(str::to_string).collect();
+            }
+        }
+        let asked = name_words(member);
+        let prefix = format!("{key}.");
+        let mut alike: Vec<(usize, usize, &str)> = (self.scope.keys())
+            .filter_map(|k| k.strip_prefix(&prefix))
+            .filter(|m| !m.contains('.') && !m.starts_with('%'))
+            .filter_map(|m| {
+                let words = name_words(m);
+                let shared = words.iter().filter(|w| asked.contains(w)).count();
+                let telling = words.iter().any(|w| w.len() > 3 && asked.contains(w));
+                (telling && (shared >= 2 || shared == words.len()))
+                    .then(|| (asked.len() - shared.min(asked.len()), words.len(), m))
+            })
+            .collect();
+        alike.sort_unstable();
+        let alike = self.filter_by_wanted(alike, |(_, _, m)| format!("{prefix}{m}"), wanted);
+        let best = alike.first().map(|(missing, ..)| *missing);
+        let mut alike: Vec<_> = (alike.into_iter())
+            .filter(|(missing, ..)| Some(*missing) == best)
+            .collect();
+        // `orFail`, and not the theorem `orFailSpec` about it as well.
+        let functions = self.without_proofs(alike.clone(), |(_, _, m)| format!("{prefix}{m}"));
+        if wanted.is_none() && !functions.is_empty() {
+            alike = functions;
+        }
+        (alike.into_iter())
+            .take(NAMED)
+            .map(|(_, _, m)| m.to_string())
+            .collect()
     }
 
     /// For an unknown `key.member` that no name there is a misspelling of:
@@ -3785,6 +3859,14 @@ impl Elaborator {
             Diagnostic::bare_unknown_name(name.text.clone()).with_label(name.span, "not in scope");
         if let Some(note) = other_systems_word(&name.text) {
             return d.with_note(note);
+        }
+        if let Some(ours) = with_text_for_string(&name.text)
+            && !name.text.contains('.')
+            && (self.scope.keys()).any(|key| key.starts_with("Std.") && short(key) == ours)
+        {
+            d = d.with_note(format!(
+                "did you mean `{ours}`? A string is a `Text` in Stitchwort"
+            ));
         }
         // A constructor followed by a member of its type (`BirthYear.valid`
         // for `Key.valid`), where something else called `BirthYear` (a
@@ -5236,7 +5318,9 @@ impl Elaborator {
             .filter(|m| near_miss(edit_distance(m, &item.text), &item.text))
             .collect();
         near.sort_unstable();
-        if let Some(m) = near.first() {
+        let ours = with_text_for_string(&item.text)
+            .filter(|ours| self.scope.get(&format!("{prefix}{ours}")).is_some());
+        if let Some(m) = ours.as_deref().or(near.first().copied()) {
             d = d.with_note(format!("did you mean `{m}`?"));
         } else if let Some(m) = reserved_near(&item.text) {
             d = d.with_note(format!(
@@ -5774,6 +5858,22 @@ fn name_words(name: &str) -> Vec<String> {
     words
 }
 
+/// `written` with `Text` where another language's name has `String`: `JText`
+/// for `JString`. `None` where it has none.
+fn with_text_for_string(written: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = written;
+    while let Some(at) = rest.find("String") {
+        let after = &rest[at + "String".len()..];
+        let whole = !after.starts_with(|c: char| c.is_lowercase());
+        out.push_str(&rest[..at]);
+        out.push_str(if whole { "Text" } else { "String" });
+        rest = after;
+    }
+    out.push_str(rest);
+    (out != written).then_some(out)
+}
+
 /// The edit distance between two names, counting a swap of two adjacent
 /// letters as one edit (optimal string alignment): `nmae` is one edit from
 /// `name`, not two. Two independent edits of the same letter aren't allowed,
@@ -5864,6 +5964,10 @@ const OTHER_SYSTEMS: &[(&[&str], &str)] = &[
         "a decidable proposition is proved by evaluating it with `byDecision`",
     ),
     (&["trivial", "True.intro"], "`Unit`'s proof is `Trivial`"),
+    (
+        &["S", "suc", "succ"],
+        "the number after `n` is `Succ n`, in a pattern too",
+    ),
 ];
 
 /// The note for `word` if it's another system's word in [`OTHER_SYSTEMS`].

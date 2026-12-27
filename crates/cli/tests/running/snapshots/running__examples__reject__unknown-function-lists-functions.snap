@@ -27,7 +27,7 @@ expression: output
     │                                                                                     ────────┬────────  
     │                                                                                             ╰────────── `List` has no `appendLength`
     │ 
-    │ Note: did you mean `lengthAppend`, `dropAppendLength` or `takeAppendLength`?
+    │ Note: did you mean `List.lengthAppend`, `List.dropAppendLength` or `List.takeAppendLength`?
 ────╯
 [E-UNKNOWN-NAME] Error: no function `gather` in `List`
     ╭─[ reject/unknown-function-lists-functions.sw:23:37 ]

@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `JString`
+   ╭─[ reject/names-by-other-words.sw:7:5 ]
+   │
+ 7 │   | JString text => Some text
+   │     ───┬───  
+   │        ╰───── not in scope
+   │ 
+   │ Note: did you mean `JText`? A string is a `Text` in Stitchwort
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `String`
+    ╭─[ reject/names-by-other-words.sw:10:18 ]
+    │
+ 10 │ def words (text: String): Nat := 1
+    │                  ───┬──  
+    │                     ╰──── not in scope
+    │ 
+    │ Note: did you mean `Text`? A string is a `Text` in Stitchwort
+────╯
+[E-UNKNOWN-NAME] Error: no function `toString` in `Int`
+    ╭─[ reject/names-by-other-words.sw:12:29 ]
+    │
+ 12 │ def shown (n: Int): Text := Int.toString n
+    │                             ──────┬─────  
+    │                                   ╰─────── `Int` has no `toString`
+    │ 
+    │ Note: did you mean `Int.toText`?
+────╯
+[E-UNKNOWN-NAME] Error: no function `ofText` in `Date`
+    ╭─[ reject/names-by-other-words.sw:14:38 ]
+    │
+ 14 │ def day (text: Text): Option Date := Date.ofText text
+    │                                      ─────┬─────  
+    │                                           ╰─────── `Date` has no `ofText`
+    │ 
+    │ Note: did you mean `Date.read`?
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `S`
+    ╭─[ reject/names-by-other-words.sw:18:5 ]
+    │
+ 18 │   | S m => m
+    │     ┬  
+    │     ╰── not in scope
+    │ 
+    │ Note: `S` isn't a Stitchwort name: the number after `n` is `Succ n`, in a pattern too
+────╯
+[E-UNKNOWN-NAME] Error: no function `eqSound` in `DecEq`
+    ╭─[ reject/names-by-other-words.sw:20:62 ]
+    │
+ 20 │ theorem same ∀ (x y: Nat) (equal: (x == y) = True): x = y := DecEq.eqSound equal
+    │                                                              ──────┬──────  
+    │                                                                    ╰──────── `DecEq` has no `eqSound`
+    │ 
+    │ Note: did you mean `DecEq.sound`?
+────╯
+[E-UNKNOWN-NAME] Error: no function `orFailWith` in `Result`
+    ╭─[ reject/names-by-other-words.sw:22:50 ]
+    │
+ 22 │ def got (result: Result Nat Text): {Fail} Nat := Result.orFailWith result "no number"
+    │                                                  ────────┬────────  
+    │                                                          ╰────────── `Result` has no `orFailWith`
+    │ 
+    │ Note: did you mean `Result.orFail`?
+────╯
