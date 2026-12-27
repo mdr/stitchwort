@@ -57,7 +57,9 @@
 //! says of the bounds (`omega/read.rs`, SW-8408), and takes the sides
 //! of a disjunction apart (`omega/either.rs`, SW-8588), an `[auto]` argument
 //! asks the unnamed `match`es around it for their equations
-//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499), and a `match`
+//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499) and has
+//! `arithmetic` read ranges as their bounds (`auto.rs`,
+//! `from_bounds_further`, SW-8752), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
 //! SW-8587).
 //!

@@ -40,8 +40,10 @@ pub(super) struct Lib {
     pub(super) arms: bool,
     /// Whether what only a second try reads is read: types that hold one
     /// number, and what a range refutes ([`Reader::read_range_further`]).
-    /// `auto`, `cases` and `byFacts` leave it as it starts, not read.
+    /// `cases` leaves it as it starts, not read.
     pub(super) further: std::cell::Cell<Further>,
+    /// Set when what wasn't read, for [`Lib::further`], is about a range.
+    pub(super) range_unread: std::cell::Cell<bool>,
     /// Whether a side of a goal `p ∨ q` is taken apart. `auto`, `cases` and
     /// `byFacts` leave it as it starts, not.
     pub(super) either: std::cell::Cell<Either>,
@@ -484,6 +486,10 @@ impl Ranges {
     }
 }
 
+/// The most numbers of a range that a membership in it may be computed to and
+/// is still read as the disjunction that says it is one of them.
+pub(super) const WRITTEN_OUT: usize = 64;
+
 /// How many names, one for the next, [`Ranges::named_parts`] looks behind.
 const RANGE_NAMES: usize = 4;
 
@@ -575,6 +581,7 @@ impl Lib {
             auto_goal: None,
             arms: true,
             further: std::cell::Cell::new(Further::Unmet),
+            range_unread: std::cell::Cell::new(false),
             either: std::cell::Cell::new(Either::Unmet),
             goal_splits: std::cell::Cell::new(0),
             alone: std::cell::Cell::new(Alone::No),

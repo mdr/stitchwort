@@ -391,6 +391,7 @@ impl Reader<'_> {
         }
         if lib.further.get() != Further::Read {
             lib.further.set(Further::Met);
+            lib.range_unread.set(true);
             return Ok(());
         }
         let which = if refuted {

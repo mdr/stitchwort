@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `n ∈ 0 ..< 1000` here
+   ╭─[ reject/auto-range-past-end.sw:8:44 ]
+   │
+ 8 │ def pastEnd (n: Nat) (h: n < 1001): Nat := small n
+   │                                            ───┬───  
+   │                                               ╰───── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+   │ 
+   │ Note 2: computing it gives `0 = n ∨ 1 = n ∨ 2 = n ∨ 3 = n ∨ 4 = n ∨ 5 = n ∨ 6 = n ∨ 7 = n ∨ 8 = n ∨ 9 = n ∨ 10 = n ∨ 11 = n ∨ … ∨ …`
+───╯
