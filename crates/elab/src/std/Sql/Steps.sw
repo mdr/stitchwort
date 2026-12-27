@@ -372,33 +372,33 @@ theorem Sql.Steps.ifElse ∀ [failing: Bool] [rule: db → Prop] [asked: Bool] [
 --| For the proof of [`Sql.Steps.bind`]: induction on the first part, whose steps
 --| are the whole program's until it ends.
 theorem Sql.Steps.bindFrom ∀ (failing: Bool) (rule: db → Prop)
-    (prog: () → {Sql db, Fail, Throw r} a) (next: a → {Sql db, Fail, Throw r} b)
-    (tree: Effect.AlwaysTree (x => Unit) (prog ()))
-    (first: Sql.Stepping.Steps failing rule prog)
+    (first: () → {Sql db, Fail, Throw r} a) (next: a → {Sql db, Fail, Throw r} b)
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (steps: Sql.Stepping.Steps failing rule first)
     (after: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => next x)):
-    Sql.Stepping.Steps failing rule (() => next (prog ())) :=
-  match reify prog with
+    Sql.Stepping.Steps failing rule (() => next (first ())) :=
+  match reify first with
     | return x => after x
     | Fail.stop _, _ => .impossible
     | Throw.raise _, _ => .impossible
     | Sql.ask _, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now way kept =>
+          Sql.Stepping.asksOf failing steps
+            (steps now way kept =>
               Sql.Steps.bindFrom failing rule
                 (() => k (Known now way))
                 next
                 (later (Known now way))
-                (first now way kept)
+                (steps now way kept)
                 after)
             (why was => Sql.Steps.bindFrom failing rule (() => k (Broken why)) next (later (Broken why)) was after)
     | Sql.write write, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now kept =>
-              let was := first now kept
+          Sql.Stepping.asksOf failing steps
+            (steps now kept =>
+              let was := steps now kept
               match write.apply now with
                 | Ok _ => (
                   was.left,
@@ -410,9 +410,9 @@ theorem Sql.Steps.bindFrom ∀ (failing: Bool) (rule: db → Prop)
     | Sql.add add, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now way kept =>
-              let was := first now way kept
+          Sql.Stepping.asksOf failing steps
+            (steps now way kept =>
+              let was := steps now way kept
               match add.onModel way now with
                 | Ok (key, _) => (
                   was.left,
@@ -425,25 +425,25 @@ theorem Sql.Steps.bindFrom ∀ (failing: Bool) (rule: db → Prop)
       match tree with
         | AlwaysCall later =>
           match mark with
-            | Unmeant _ => first
+            | Unmeant _ => steps
             | Begin _ =>
-              Sql.Stepping.asksOf failing first
-                (first => Sql.Steps.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) first after)
+              Sql.Stepping.asksOf failing steps
+                (steps => Sql.Steps.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) steps after)
                 (why was => Sql.Steps.bindFrom failing rule (() => k (Err why)) next (later (Err why)) was after)
-            | _ => Sql.Steps.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) first after
+            | _ => Sql.Steps.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) steps after
 
 --| A program whose first part keeps the rule step by step, and whose rest
 --| does whatever the first part comes to, does so as a whole. For the rest the
 --| first part's answer is any value: when more has to be known of it, follow
 --| the steps instead.
 theorem Sql.Steps.bind ∀ [failing: Bool] [rule: db → Prop]
-    [prog: () → {Sql db, Fail, Throw r} a] [next: a → {Sql db, Fail, Throw r} b]
-    (first: Sql.Stepping.Steps failing rule prog)
+    [first: () → {Sql db, Fail, Throw r} a] [next: a → {Sql db, Fail, Throw r} b]
+    (steps: Sql.Stepping.Steps failing rule first)
     (after: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => next x)):
-    Sql.Stepping.Steps failing rule (() => next (prog ())) :=
-  Sql.Steps.bindFrom failing rule prog next
-    (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ())))
-    first
+    Sql.Stepping.Steps failing rule (() => next (first ())) :=
+  Sql.Steps.bindFrom failing rule first next
+    (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+    steps
     after
 
 --| A program keeps the rule whatever is made of its answer, such as the
@@ -462,8 +462,8 @@ theorem Sql.Steps.flatMap ∀ [failing: Bool] [rule: db → Prop] [xs: List a] [
     Sql.Stepping.Steps failing rule (() => xs.flatMap f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.Steps.bind [prog := () => f x] [next := y => y ++ rest.flatMap f] (each x) (y =>
-      Sql.Steps.bind [prog := () => rest.flatMap f] [next := all => y ++ all] (Sql.Steps.flatMap [f := f] each) (all =>
+    | [x, ..rest] => Sql.Steps.bind [first := () => f x] [next := y => y ++ rest.flatMap f] (each x) (y =>
+      Sql.Steps.bind [first := () => rest.flatMap f] [next := all => y ++ all] (Sql.Steps.flatMap [f := f] each) (all =>
         byComputing))
 
 --| [`Sql.Steps.flatMap`] and what the program does next with the list, `after`,
@@ -474,7 +474,7 @@ theorem Sql.Steps.flatMapThen ∀ [failing: Bool] [rule: db → Prop] [xs: List 
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.Steps failing rule (() => next all)):
     Sql.Stepping.Steps failing rule (() => next (xs.flatMap f)) :=
-  Sql.Steps.bind [prog := () => xs.flatMap f] (Sql.Steps.flatMap [f := f] each) after
+  Sql.Steps.bind [first := () => xs.flatMap f] (Sql.Steps.flatMap [f := f] each) after
 
 --| A program that is a `map` whose function uses the database: each step
 --| keeps the rule if each step of the function does, for any element. For a
@@ -484,8 +484,8 @@ theorem Sql.Steps.map ∀ [failing: Bool] [rule: db → Prop] [xs: List a] [f: a
     Sql.Stepping.Steps failing rule (() => xs.map f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.Steps.bind [prog := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
-      Sql.Steps.bind [prog := () => rest.map f] [next := all => [y, ..all]] (Sql.Steps.map [f := f] each) (all =>
+    | [x, ..rest] => Sql.Steps.bind [first := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
+      Sql.Steps.bind [first := () => rest.map f] [next := all => [y, ..all]] (Sql.Steps.map [f := f] each) (all =>
         byComputing))
 
 --| [`Sql.Steps.map`] and what the program does next with the list, `after`,
@@ -496,17 +496,22 @@ theorem Sql.Steps.mapThen ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.Steps failing rule (() => next all)):
     Sql.Stepping.Steps failing rule (() => next (xs.map f)) :=
-  Sql.Steps.bind [prog := () => xs.map f] (Sql.Steps.map [f := f] each) after
+  Sql.Steps.bind [first := () => xs.map f] (Sql.Steps.map [f := f] each) after
 
 --| A program that is a `forEach`. A loop that writes keeps the rule when what
 --| it does with any one element does, from any state that keeps it.
+--|
+--| Where the function performs less than the program, `{Sql db, Fail}` say, give
+--| the loop a lambda, `jobs.forEach (job => note job)`: with `jobs.forEach note`
+--| the loop itself has the smaller row, and is moved as a whole. The same goes for
+--| the other loops here.
 theorem Sql.Steps.forEach ∀ [failing: Bool] [rule: db → Prop] [xs: List a] [f: a → {Sql db, Fail, Throw r} ()]
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x)):
     Sql.Stepping.Steps failing rule (() => xs.forEach f) :=
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
-      Sql.Steps.bind [prog := () => f x] [next := _ => rest.forEach f] (each x) (_ => Sql.Steps.forEach [f := f] each)
+      Sql.Steps.bind [first := () => f x] [next := _ => rest.forEach f] (each x) (_ => Sql.Steps.forEach [f := f] each)
 
 --| [`Sql.Steps.forEach`] and what the program does next.
 theorem Sql.Steps.forEachThen ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
@@ -514,7 +519,7 @@ theorem Sql.Steps.forEachThen ∀ [failing: Bool] [rule: db → Prop] [xs: List 
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x))
     (after: Sql.Stepping.Steps failing rule (() => next ())):
     Sql.Stepping.Steps failing rule (() => next (xs.forEach f)) :=
-  Sql.Steps.bind [prog := () => xs.forEach f] (Sql.Steps.forEach [f := f] each) (match | () => after)
+  Sql.Steps.bind [first := () => xs.forEach f] (Sql.Steps.forEach [f := f] each) (match | () => after)
 
 --| A program that is a `filterMap` whose function uses the database: each step
 --| keeps the rule if each step of the function does, for any element.
@@ -523,12 +528,13 @@ theorem Sql.Steps.filterMap ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
     Sql.Stepping.Steps failing rule (() => xs.filterMap f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.Steps.bind [prog := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
-      Sql.Steps.bind
-        [prog := () => rest.filterMap f]
-        [next := all => List.consSome y all]
-        (Sql.Steps.filterMap [f := f] each)
-        (all => byComputing))
+    | [x, ..rest] =>
+      Sql.Steps.bind [first := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
+        Sql.Steps.bind
+          [first := () => rest.filterMap f]
+          [next := all => List.consSome y all]
+          (Sql.Steps.filterMap [f := f] each)
+          (all => byComputing))
 
 --| [`Sql.Steps.filterMap`] and what the program does next with the list,
 --| `after`, whatever is in it.
@@ -537,7 +543,7 @@ theorem Sql.Steps.filterMapThen ∀ [failing: Bool] [rule: db → Prop] [xs: Lis
     (each: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.Steps failing rule (() => next all)):
     Sql.Stepping.Steps failing rule (() => next (xs.filterMap f)) :=
-  Sql.Steps.bind [prog := () => xs.filterMap f] (Sql.Steps.filterMap [f := f] each) after
+  Sql.Steps.bind [first := () => xs.filterMap f] (Sql.Steps.filterMap [f := f] each) after
 
 --| A program that is a `foldLeft` whose function uses the database, as a loop
 --| that carries a total is: each step keeps the rule if each step of the
@@ -550,7 +556,7 @@ theorem Sql.Steps.foldLeft ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
-      Sql.Steps.bind [prog := () => f initial x] [next := total => rest.foldLeft total f] (each initial x) (total =>
+      Sql.Steps.bind [first := () => f initial x] [next := total => rest.foldLeft total f] (each initial x) (total =>
         Sql.Steps.foldLeft [f := f] each)
 
 --| [`Sql.Steps.foldLeft`] and what the program does next with what the loop
@@ -560,52 +566,52 @@ theorem Sql.Steps.foldLeftThen ∀ [failing: Bool] [rule: db → Prop] [xs: List
     (each: ∀ (total: b) (x: a) => Sql.Stepping.Steps failing rule (() => f total x))
     (after: ∀ (total: b) => Sql.Stepping.Steps failing rule (() => next total)):
     Sql.Stepping.Steps failing rule (() => next (xs.foldLeft initial f)) :=
-  Sql.Steps.bind [prog := () => xs.foldLeft initial f] (Sql.Steps.foldLeft [f := f] each) after
+  Sql.Steps.bind [first := () => xs.foldLeft initial f] (Sql.Steps.foldLeft [f := f] each) after
 
 --| For the proof of [`Sql.StepsWithClock.bind`]: induction on the first part, whose steps
 --| are the whole program's until it ends.
 theorem Sql.StepsWithClock.bindFrom ∀ (failing: Bool) (rule: db → Prop)
-    (prog: () → {Sql db, Fail, Clock, Throw r} a) (next: a → {Sql db, Fail, Clock, Throw r} b)
-    (tree: Effect.AlwaysTree (x => Unit) (prog ()))
-    (first: Sql.Stepping.StepsWithClock failing rule prog)
+    (first: () → {Sql db, Fail, Clock, Throw r} a) (next: a → {Sql db, Fail, Clock, Throw r} b)
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (steps: Sql.Stepping.StepsWithClock failing rule first)
     (after: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => next x)):
-    Sql.Stepping.StepsWithClock failing rule (() => next (prog ())) :=
-  match reify prog with
+    Sql.Stepping.StepsWithClock failing rule (() => next (first ())) :=
+  match reify first with
     | return x => after x
     | Fail.stop _, _ => .impossible
     | Throw.raise _, _ => .impossible
     | Clock.now _, k =>
       match tree with
         | AlwaysCall later => time =>
-          Sql.StepsWithClock.bindFrom failing rule (() => k time) next (later time) (first time) after
+          Sql.StepsWithClock.bindFrom failing rule (() => k time) next (later time) (steps time) after
     | Clock.elapsed _, k =>
       match tree with
         | AlwaysCall later => soFar =>
-          Sql.StepsWithClock.bindFrom failing rule (() => k soFar) next (later soFar) (first soFar) after
+          Sql.StepsWithClock.bindFrom failing rule (() => k soFar) next (later soFar) (steps soFar) after
     | Clock.pause _, k =>
       match tree with
         | AlwaysCall later =>
           match
-            | () => Sql.StepsWithClock.bindFrom failing rule (() => k ()) next (later ()) (first ()) after
+            | () => Sql.StepsWithClock.bindFrom failing rule (() => k ()) next (later ()) (steps ()) after
     | Sql.ask _, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now way kept =>
+          Sql.Stepping.asksOf failing steps
+            (steps now way kept =>
               Sql.StepsWithClock.bindFrom failing rule
                 (() => k (Known now way))
                 next
                 (later (Known now way))
-                (first now way kept)
+                (steps now way kept)
                 after)
             (why was =>
               Sql.StepsWithClock.bindFrom failing rule (() => k (Broken why)) next (later (Broken why)) was after)
     | Sql.write write, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now kept =>
-              let was := first now kept
+          Sql.Stepping.asksOf failing steps
+            (steps now kept =>
+              let was := steps now kept
               match write.apply now with
                 | Ok _ => (
                   was.left,
@@ -627,9 +633,9 @@ theorem Sql.StepsWithClock.bindFrom ∀ (failing: Bool) (rule: db → Prop)
     | Sql.add add, k =>
       match tree with
         | AlwaysCall later =>
-          Sql.Stepping.asksOf failing first
-            (first now way kept =>
-              let was := first now way kept
+          Sql.Stepping.asksOf failing steps
+            (steps now way kept =>
+              let was := steps now way kept
               match add.onModel way now with
                 | Ok (key, _) => (
                   was.left,
@@ -652,23 +658,23 @@ theorem Sql.StepsWithClock.bindFrom ∀ (failing: Bool) (rule: db → Prop)
       match tree with
         | AlwaysCall later =>
           match mark with
-            | Unmeant _ => first
+            | Unmeant _ => steps
             | Begin _ =>
-              Sql.Stepping.asksOf failing first
-                (first => Sql.StepsWithClock.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) first after)
+              Sql.Stepping.asksOf failing steps
+                (steps => Sql.StepsWithClock.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) steps after)
                 (why was =>
                   Sql.StepsWithClock.bindFrom failing rule (() => k (Err why)) next (later (Err why)) was after)
-            | _ => Sql.StepsWithClock.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) first after
+            | _ => Sql.StepsWithClock.bindFrom failing rule (() => k (Ok ())) next (later (Ok ())) steps after
 
 --| [`Sql.Steps.bind`] for a program that may read the clock.
 theorem Sql.StepsWithClock.bind ∀ [failing: Bool] [rule: db → Prop]
-    [prog: () → {Sql db, Fail, Clock, Throw r} a] [next: a → {Sql db, Fail, Clock, Throw r} b]
-    (first: Sql.Stepping.StepsWithClock failing rule prog)
+    [first: () → {Sql db, Fail, Clock, Throw r} a] [next: a → {Sql db, Fail, Clock, Throw r} b]
+    (steps: Sql.Stepping.StepsWithClock failing rule first)
     (after: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => next x)):
-    Sql.Stepping.StepsWithClock failing rule (() => next (prog ())) :=
-  Sql.StepsWithClock.bindFrom failing rule prog next
-    (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ())))
-    first
+    Sql.Stepping.StepsWithClock failing rule (() => next (first ())) :=
+  Sql.StepsWithClock.bindFrom failing rule first next
+    (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+    steps
     after
 
 --| [`Sql.Steps.mapAnswer`] for a program that may read the clock.
@@ -695,9 +701,9 @@ theorem Sql.StepsWithClock.flatMap ∀ [failing: Bool] [rule: db → Prop]
     Sql.Stepping.StepsWithClock failing rule (() => xs.flatMap f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.StepsWithClock.bind [prog := () => f x] [next := y => y ++ rest.flatMap f] (each x) (y =>
+    | [x, ..rest] => Sql.StepsWithClock.bind [first := () => f x] [next := y => y ++ rest.flatMap f] (each x) (y =>
       Sql.StepsWithClock.bind
-        [prog := () => rest.flatMap f]
+        [first := () => rest.flatMap f]
         [next := all => y ++ all]
         (Sql.StepsWithClock.flatMap [f := f] each)
         (all => byComputing))
@@ -708,7 +714,7 @@ theorem Sql.StepsWithClock.flatMapThen ∀ [failing: Bool] [rule: db → Prop] [
     (each: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.StepsWithClock failing rule (() => next all)):
     Sql.Stepping.StepsWithClock failing rule (() => next (xs.flatMap f)) :=
-  Sql.StepsWithClock.bind [prog := () => xs.flatMap f] (Sql.StepsWithClock.flatMap [f := f] each) after
+  Sql.StepsWithClock.bind [first := () => xs.flatMap f] (Sql.StepsWithClock.flatMap [f := f] each) after
 
 --| [`Sql.Steps.map`] for a program that may read the clock.
 theorem Sql.StepsWithClock.map ∀ [failing: Bool] [rule: db → Prop]
@@ -717,9 +723,9 @@ theorem Sql.StepsWithClock.map ∀ [failing: Bool] [rule: db → Prop]
     Sql.Stepping.StepsWithClock failing rule (() => xs.map f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.StepsWithClock.bind [prog := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
+    | [x, ..rest] => Sql.StepsWithClock.bind [first := () => f x] [next := y => [y, ..rest.map f]] (each x) (y =>
       Sql.StepsWithClock.bind
-        [prog := () => rest.map f]
+        [first := () => rest.map f]
         [next := all => [y, ..all]]
         (Sql.StepsWithClock.map [f := f] each)
         (all => byComputing))
@@ -730,7 +736,7 @@ theorem Sql.StepsWithClock.mapThen ∀ [failing: Bool] [rule: db → Prop] [xs: 
     (each: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.StepsWithClock failing rule (() => next all)):
     Sql.Stepping.StepsWithClock failing rule (() => next (xs.map f)) :=
-  Sql.StepsWithClock.bind [prog := () => xs.map f] (Sql.StepsWithClock.map [f := f] each) after
+  Sql.StepsWithClock.bind [first := () => xs.map f] (Sql.StepsWithClock.map [f := f] each) after
 
 --| [`Sql.Steps.forEach`] for a program that may read the clock.
 theorem Sql.StepsWithClock.forEach ∀ [failing: Bool] [rule: db → Prop]
@@ -739,7 +745,7 @@ theorem Sql.StepsWithClock.forEach ∀ [failing: Bool] [rule: db → Prop]
     Sql.Stepping.StepsWithClock failing rule (() => xs.forEach f) :=
   match xs with
     | [] => byComputing
-    | [x, ..rest] => Sql.StepsWithClock.bind [prog := () => f x] [next := _ => rest.forEach f] (each x) (_ =>
+    | [x, ..rest] => Sql.StepsWithClock.bind [first := () => f x] [next := _ => rest.forEach f] (each x) (_ =>
       Sql.StepsWithClock.forEach [f := f] each)
 
 --| [`Sql.Steps.forEachThen`] for a program that may read the clock.
@@ -748,7 +754,7 @@ theorem Sql.StepsWithClock.forEachThen ∀ [failing: Bool] [rule: db → Prop] [
     (each: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => f x))
     (after: Sql.Stepping.StepsWithClock failing rule (() => next ())):
     Sql.Stepping.StepsWithClock failing rule (() => next (xs.forEach f)) :=
-  Sql.StepsWithClock.bind [prog := () => xs.forEach f] (Sql.StepsWithClock.forEach [f := f] each) (match | () => after)
+  Sql.StepsWithClock.bind [first := () => xs.forEach f] (Sql.StepsWithClock.forEach [f := f] each) (match | () => after)
 
 --| [`Sql.Steps.filterMap`] for a program that may read the clock.
 theorem Sql.StepsWithClock.filterMap ∀ [failing: Bool] [rule: db → Prop]
@@ -758,9 +764,9 @@ theorem Sql.StepsWithClock.filterMap ∀ [failing: Bool] [rule: db → Prop]
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
-      Sql.StepsWithClock.bind [prog := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
+      Sql.StepsWithClock.bind [first := () => f x] [next := y => List.consSome y (rest.filterMap f)] (each x) (y =>
         Sql.StepsWithClock.bind
-          [prog := () => rest.filterMap f]
+          [first := () => rest.filterMap f]
           [next := all => List.consSome y all]
           (Sql.StepsWithClock.filterMap [f := f] each)
           (all => byComputing))
@@ -771,7 +777,7 @@ theorem Sql.StepsWithClock.filterMapThen ∀ [failing: Bool] [rule: db → Prop]
     (each: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => f x))
     (after: ∀ (all: List b) => Sql.Stepping.StepsWithClock failing rule (() => next all)):
     Sql.Stepping.StepsWithClock failing rule (() => next (xs.filterMap f)) :=
-  Sql.StepsWithClock.bind [prog := () => xs.filterMap f] (Sql.StepsWithClock.filterMap [f := f] each) after
+  Sql.StepsWithClock.bind [first := () => xs.filterMap f] (Sql.StepsWithClock.filterMap [f := f] each) after
 
 --| [`Sql.Steps.foldLeft`] for a program that may read the clock.
 theorem Sql.StepsWithClock.foldLeft ∀ [failing: Bool] [rule: db → Prop] [xs: List a]
@@ -782,7 +788,7 @@ theorem Sql.StepsWithClock.foldLeft ∀ [failing: Bool] [rule: db → Prop] [xs:
     | [] => byComputing
     | [x, ..rest] =>
       Sql.StepsWithClock.bind
-        [prog := () => f initial x]
+        [first := () => f initial x]
         [next := total => rest.foldLeft total f]
         (each initial x)
         (total => Sql.StepsWithClock.foldLeft [f := f] each)
@@ -793,7 +799,7 @@ theorem Sql.StepsWithClock.foldLeftThen ∀ [failing: Bool] [rule: db → Prop] 
     (each: ∀ (total: b) (x: a) => Sql.Stepping.StepsWithClock failing rule (() => f total x))
     (after: ∀ (total: b) => Sql.Stepping.StepsWithClock failing rule (() => next total)):
     Sql.Stepping.StepsWithClock failing rule (() => next (xs.foldLeft initial f)) :=
-  Sql.StepsWithClock.bind [prog := () => xs.foldLeft initial f] (Sql.StepsWithClock.foldLeft [f := f] each) after
+  Sql.StepsWithClock.bind [first := () => xs.foldLeft initial f] (Sql.StepsWithClock.foldLeft [f := f] each) after
 
 --| A transaction from after its beginning.
 def Sql.Stepping.closing (closed: Sql.Closed) (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
