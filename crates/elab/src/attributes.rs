@@ -115,7 +115,8 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
-/// others ([`Elaborator::auto_help`]). Not for one that is false or that there
+/// others ([`Elaborator::auto_help`]), or that `cases`, written as an argument
+/// of the call, doesn't prove it. Not for one that is false or that there
 /// is no instance for, which the error says itself.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 

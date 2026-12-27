@@ -2,6 +2,45 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+      ╭─[ reject/sql-proof-lost-test.sw:31:20 ]
+      │
+   31 │             match (byId job.after).first.means way.asked shop with
+      │                    ─────────────────────┬────────────────────  
+      │                                         ╰────────────────────── looked for `(byId job.after).first.means way.asked shop`
+      │
+      ├─[ std/Sql/Keeps.sw:_:_ ]
+      │
+    _ │ ╭─▶         match write.apply inside.world.now with
+      ┆ ┆   
+    _ │ ├─▶           | Err clash => resume (Ok (Err clash)) inside)
+      │ │                                                              
+      │ ╰────────────────────────────────────────────────────────────── this `match`
+      │
+      ├─[ std/Sql/Sql.sw:_:_ ]
+      │
+    _ │   ╭─▶ def Sql.Condition.holds (condition: Sql.Condition row) (r: row): Bool := match condition.truth r with
+      ┆   ┆   
+    _ │   ├─▶   | _ => False
+      │   │                    
+      │   ╰──────────────────── this `match`
+      │ 
+    _ │ ╭───▶       match table.setRefusal changes with
+      ┆ ┆     
+    _ │ ├───▶                 ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+      │ │                                                                                                                  
+      │ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+      │       
+      │       Note 1: in the goal `(match (match Sql.Table.setRefusal Jobs.table [Sql.to (.done) True] with …) with …).Keeps (shop => Sound shop) (left _ => Sound left)`
+      │       
+      │       Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+      │       
+      │       Note 3: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+      │       
+      │       Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Sql.Condition.holds` and `Sql.Table.setThat` and `Sql.piecesFrom`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.Condition.holds` finds some), rather than by computing into the definition
+      │       
+      │       Note 5: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+──────╯
 [E-TYPE-MISMATCH] Error: type mismatch
       ╭─[ reject/sql-proof-lost-test.sw:32:25 ]
       │

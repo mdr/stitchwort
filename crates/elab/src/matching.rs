@@ -2618,7 +2618,10 @@ fn generalised_usual(
         match usual {
             Err(e) if e.code == "E-MATCH-MOTIVE" && w.is_none() => {
                 before.restore(cx);
-                match with_proofs_taken(cx, exprs, &today, base, span)? {
+                if let Some(bound) = with_proofs_taken(cx, exprs, &today, base, span)? {
+                    return Ok((bound, false));
+                }
+                match with_fields_taken(cx, exprs, &today, base, span)? {
                     Some(bound) => Ok((bound, false)),
                     None => Err(e),
                 }
@@ -3251,6 +3254,9 @@ fn bind_usual(
                         *exprs = named;
                         return Ok((found, false));
                     }
+                    if let Some(found) = with_fields_taken(cx, exprs, today, base, span)? {
+                        return Ok((found, false));
+                    }
                     match ill_typed_place(cx, today, base)? {
                         Some(note) => {
                             if crate::trace::match_on() {
@@ -3339,6 +3345,30 @@ fn decided_with_proof(
     Ok(found)
 }
 
+/// [`with_proofs_taken`], the proofs in the fields of the goal's values taken
+/// out too, for a written `match` that no other way checks (SW-8720). Only
+/// where [`decided_with_proof`] may be, and for its reasons.
+#[inline(never)]
+fn with_fields_taken(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Bound>> {
+    let goal = cx.eval(today.goal_term)?;
+    if reads_unknown(today) || !cx.mark_of_type(&goal).is_proof() {
+        return Ok(None);
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let found = taking_proofs(cx, exprs, today, base, span, true)?;
+    if found.is_some() && crate::cases::left_to_last_try(cx) {
+        before.restore(cx);
+        return Ok(None);
+    }
+    Ok(found)
+}
+
 /// Whether the goal or a copied variable's type, as the usual occurrence
 /// test read them, holds an unknown.
 fn reads_unknown(today: &as_written::Today) -> bool {
@@ -3362,6 +3392,19 @@ fn with_proofs_taken(
     base: usize,
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Bound>> {
+    taking_proofs(cx, exprs, today, base, span, false)
+}
+
+/// [`with_proofs_taken`], or with `fields` the same with the proofs in the
+/// fields of the goal's values too ([`proofs_to_take`]).
+fn taking_proofs(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    base: usize,
+    span: stitchwort_syntax::Span,
+    fields: bool,
+) -> Result<Option<Bound>> {
     // Each `byComputing` known by its term first, as before SW-7011, so
     // that what checked that way keeps its helper; then by its place. Then
     // both again with the decisions' proofs carried as well: a condition that
@@ -3372,7 +3415,7 @@ fn with_proofs_taken(
         if by_place && no_places {
             continue;
         }
-        let taken = proofs_to_take(&cx.g(), today, base, by_place)?;
+        let taken = proofs_to_take(&cx.g(), today, base, by_place, fields)?;
         if taken.is_empty() {
             return Ok(None);
         }
@@ -4974,10 +5017,11 @@ fn trace_taken(cx: &Ctx, p: &Taken, expected: &Term, base: usize) {
     let names = trace_names(cx, base);
     let under: Vec<Name> = p.binders.iter().map(|(x, ..)| x.clone()).collect();
     let how = match p.by_place {
-        Some(f) => match g.env.get_def(f) {
+        Some(Place::Call(f)) => match g.env.get_def(f) {
             Some(def) => format!("by its place, in a call of `{}`", def.name()),
             None => "by its place".to_string(),
         },
+        Some(Place::Field(d, _)) => format!("by its place, in a value of `{}`", g.data(d).name()),
         None => "by its term".to_string(),
     };
     let closed = match under.is_empty() {
@@ -4987,7 +5031,7 @@ fn trace_taken(cx: &Ctx, p: &Taken, expected: &Term, base: usize) {
     crate::trace::match_line(&format!(
         "takes out proof {} (argument {}, known {how}{closed}): variable of type {}",
         crate::trace::match_term(&g, &names, &under, &p.at),
-        p.before.len() + 1,
+        p.position() + 1,
         crate::trace::match_term(&g, &trace_names(cx, cx.level()), &[], expected),
     ));
 }
@@ -5449,7 +5493,10 @@ fn not_found(
     if mixed.is_some() && unsettled {
         return Ok(None);
     }
-    if unsettled || !crate::patlet::proposition(cx, goal)? {
+    // Whether the goal is a proposition is worked out for a stuck call or an
+    // applied variable (`rule.Keeps step`) only once something isn't found.
+    let mut proposition = crate::patlet::proposition(cx, goal)?;
+    if unsettled || !proposition && !crate::patlet::stuck(cx, goal)? {
         return Ok(Some(out));
     }
     // Every goal shown below is the one as written, so a mixed one is never
@@ -5471,6 +5518,12 @@ fn not_found(
             || found(goal_normal)
         {
             continue;
+        }
+        if !proposition {
+            proposition = crate::patlet::stuck_proposition(cx, goal)?;
+            if !proposition {
+                return Ok(Some(out));
+            }
         }
         if mixed.is_some_and(|m| m.hidden_unknown)
             || mixed.is_some()
@@ -6527,7 +6580,9 @@ struct Taken {
     /// and the binders before it. Empty when it mentions none, and is then
     /// read in the `match`'s context.
     binders: Vec<(Name, stitchwort_core::Icit, Term)>,
-    /// The type of the definition it is an argument of (closed).
+    /// The type of the definition it is an argument of (closed), or of the
+    /// constructor it is a field of, as a function of the type's parameters
+    /// and the fields.
     head_ty: Term,
     /// The arguments before it, in the same context as `at`.
     before: Vec<Term>,
@@ -6538,12 +6593,27 @@ struct Taken {
     /// A named `match`'s helper is passed one for its equation, `test =
     /// test`, which generalising `test` makes `test = s`, while a `byComputing`
     /// elsewhere in the goal proves something else (SW-7011).
-    by_place: Option<stitchwort_core::DefId>,
+    by_place: Option<Place>,
+    /// How many of `before` are the parameters of the type whose
+    /// constructor it is a field of, which the term there doesn't hold.
+    params: usize,
+}
+
+/// What a proof taken out ([`Taken`]) is an argument or a field of.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    Call(stitchwort_core::DefId),
+    Field(stitchwort_core::DataId, usize),
 }
 
 impl Taken {
     fn under(&self) -> usize {
         self.binders.len()
+    }
+
+    /// Its position among the arguments of the call, or the fields.
+    fn position(&self) -> usize {
+        self.before.len() - self.params
     }
 
     /// The arguments of `t` (under `under` binders of a term in the
@@ -6555,27 +6625,37 @@ impl Taken {
         t: &'t Term,
         under: usize,
     ) -> Option<Vec<(&'t Term, stitchwort_core::Icit)>> {
-        let head = self.by_place?;
-        if !matches!(t.strip_loc(), Term::App(..)) {
-            return None;
-        }
-        // The head first, before the arguments are collected.
-        let mut f = t.strip_loc();
-        while let Term::App(g, ..) = f {
-            f = g.strip_loc();
-        }
-        if !matches!(f, Term::Def(d) if *d == head) {
-            return None;
-        }
-        let (_, args) = spine(t);
-        let k = self.before.len();
+        let args = match self.by_place? {
+            Place::Call(head) => {
+                if !matches!(t.strip_loc(), Term::App(..)) {
+                    return None;
+                }
+                // The head first, before the arguments are collected.
+                let mut f = t.strip_loc();
+                while let Term::App(g, ..) = f {
+                    f = g.strip_loc();
+                }
+                if !matches!(f, Term::Def(d) if *d == head) {
+                    return None;
+                }
+                spine(t).1
+            }
+            Place::Field(d, c) => match t.strip_loc() {
+                Term::Ctor(e, k, fields) if (*e, *k) == (d, c) => (fields.iter())
+                    .map(|a| (&**a, stitchwort_core::Icit::Explicit))
+                    .collect(),
+                _ => return None,
+            },
+        };
+        let k = self.position();
         let at = |mine: &Term, theirs: &Term| match self.under() {
             0 => same_shifted(mine, theirs, under, 0),
             n => n == under && same(mine, theirs),
         };
         let here = args.len() > k
             && at(&self.at, args[k].0)
-            && (self.before.iter().zip(&args)).all(|(mine, (theirs, _))| at(mine, theirs));
+            && (self.before[self.params..].iter().zip(&args))
+                .all(|(mine, (theirs, _))| at(mine, theirs));
         here.then_some(args)
     }
 
@@ -6710,11 +6790,19 @@ fn each_under_binders<'t>(
 /// With `by_place`, a `byComputing` is known by its place
 /// ([`Taken::by_place`]); without, by its term, so that every
 /// `byComputing` stands for the first one taken.
+///
+/// With `fields`, also each proof in a field of a constructor's value that is
+/// an argument of a definition or a side of an equation, or a field of such a
+/// value, where the parameters or the fields before it change (SW-8720): a
+/// record passed whole to a `match`'s helper, which uses one of its
+/// functions, brings its laws with it, and they are about the function as it
+/// was.
 fn proofs_to_take(
     g: &Ev,
     today: &as_written::Today,
     base: usize,
     by_place: bool,
+    fields: bool,
 ) -> Result<Vec<Taken>> {
     let copied = today.copied;
     let mut found: Vec<Taken> = Vec::new();
@@ -6722,74 +6810,139 @@ fn proofs_to_take(
     let targets = (copied.iter().map(|&l| &today.type_terms[l])).chain(goal);
     for target in targets {
         each_under_binders(target, |t, under, binders| {
-            if !matches!(t.strip_loc(), Term::App(..)) {
-                return Ok(());
+            // The proof last in `args`, if the generalisation changes one
+            // before it.
+            let mut consider =
+                |args: &[&Term], params: usize, place: Place, head_ty: &Term| -> Result<()> {
+                    // In the `match`'s context if nothing bound in the goal is
+                    // mentioned; else closed over the binders it is under.
+                    let outside = (args.iter())
+                        .map(|a| outside_binders(g, a, under))
+                        .collect::<Result<Option<Vec<Term>>>>()?;
+                    let (mut args, closed) = match outside {
+                        Some(outside) => (outside, Vec::new()),
+                        None => match binders.foralls(under) {
+                            Some(foralls) => (args.iter().map(|a| (*a).clone()).collect(), foralls),
+                            None => return Ok(()),
+                        },
+                    };
+                    let n = closed.len();
+                    let proof = args.pop().expect("the proof is last");
+                    let changes = |a: &Term| {
+                        (a.subterms()).any(|(s, inner)| {
+                            (today.occurrences.iter().flatten())
+                                .any(|o| same_shifted(o, s, n + inner, 0))
+                        }) || free_levels(a, base + n).iter().any(|l| copied.contains(l))
+                            || found.iter().any(|p| p.in_term(a, n))
+                    };
+                    if !args.iter().any(changes) {
+                        return Ok(());
+                    }
+                    let by_place =
+                        (by_place && matches!(proof.strip_loc(), Term::Refl)).then_some(place);
+                    let taken = Taken {
+                        at: proof,
+                        binders: (closed.into_iter())
+                            .map(|(x, i, d)| (x.clone(), i, d.clone()))
+                            .collect(),
+                        head_ty: head_ty.clone(),
+                        before: args,
+                        by_place,
+                        params,
+                    };
+                    let seen = found.iter().any(|p| match by_place {
+                        Some(_) => {
+                            (p.by_place == by_place
+                                && p.under() == n
+                                && same(&p.at, &taken.at)
+                                && p.before.len() == taken.before.len()
+                                && (p.before.iter().zip(&taken.before)).all(|(a, b)| same(a, b)))
+                                || (n == 0
+                                    && p.under() == 0
+                                    && p.by_place.is_none()
+                                    && taken.in_term(&p.at, 0))
+                        }
+                        None => {
+                            (p.under() == n && same(&p.at, &taken.at))
+                                || (n == 0 && p.under() == 0 && occurs(&taken.at, &p.at))
+                        }
+                    });
+                    if !seen {
+                        found.push(taken);
+                    }
+                    Ok(())
+                };
+            // Values of constructors, each with the type its place expects.
+            let mut values: Vec<(Term, &Term)> = Vec::new();
+            match t.strip_loc() {
+                Term::App(..) => {
+                    let (head, args) = spine(t);
+                    let Term::Def(f) = head else { return Ok(()) };
+                    let Some(def) = g.env.get_def(*f) else {
+                        return Ok(());
+                    };
+                    let args: Vec<&Term> = args.into_iter().map(|(a, _)| a).collect();
+                    for k in 0..args.len() {
+                        if proof_parameter(def, k) {
+                            consider(&args[..=k], 0, Place::Call(*f), def.ty())?;
+                        }
+                    }
+                    if fields && args.iter().any(|a| matches!(a.strip_loc(), Term::Ctor(..))) {
+                        let mut ty = def.ty().clone();
+                        for a in args {
+                            let Term::Pi(_, _, dom, cod, _) = ty.strip_loc() else {
+                                break;
+                            };
+                            if matches!(a.strip_loc(), Term::Ctor(..)) {
+                                values.push(((**dom).clone(), a));
+                            }
+                            ty = cod.instantiate(g, a)?;
+                        }
+                    }
+                }
+                Term::Eq(Some(ty), a, b) if fields => {
+                    values.extend([a, b].map(|side| ((**ty).clone(), &**side)));
+                }
+                _ => {}
             }
-            let (head, args) = spine(t);
-            let Term::Def(f) = head else { return Ok(()) };
-            let Some(def) = g.env.get_def(*f) else {
-                return Ok(());
-            };
-            for k in 0..args.len() {
-                if !proof_parameter(def, k) {
+            while let Some((ty, value)) = values.pop() {
+                let (Term::Data(d, of), Term::Ctor(e, c, args)) =
+                    (ty.strip_loc(), value.strip_loc())
+                else {
+                    continue;
+                };
+                if d != e {
                     continue;
                 }
-                // In the `match`'s context if nothing bound in the goal is
-                // mentioned; else closed over the binders it is under.
-                let outside = (args[..=k].iter())
-                    .map(|(a, _)| outside_binders(g, a, under))
-                    .collect::<Result<Option<Vec<Term>>>>()?;
-                let (mut args, closed) = match outside {
-                    Some(outside) => (outside, Vec::new()),
-                    None => match binders.foralls(under) {
-                        Some(foralls) => (
-                            args[..=k].iter().map(|(a, _)| (*a).clone()).collect(),
-                            foralls,
-                        ),
-                        None => continue,
+                let data = g.data(*d);
+                let ctor = &data.ctors()[*c];
+                let params = data.params().len();
+                let head_ty = (data.params().iter().chain(&ctor.fields).rev()).fold(
+                    Term::Data(*d, Vec::new()),
+                    |cod, (x, dom)| {
+                        Term::Pi(
+                            x.clone(),
+                            stitchwort_core::Icit::Explicit,
+                            Rc::new(dom.clone()),
+                            Rc::new(cod),
+                            stitchwort_core::ProofMark::Unknown,
+                        )
                     },
-                };
-                let n = closed.len();
-                let proof = args.pop().expect("k + 1 arguments");
-                let changes = |a: &Term| {
-                    (a.subterms()).any(|(s, inner)| {
-                        (today.occurrences.iter().flatten())
-                            .any(|o| same_shifted(o, s, n + inner, 0))
-                    }) || free_levels(a, base + n).iter().any(|l| copied.contains(l))
-                        || found.iter().any(|p| p.in_term(a, n))
-                };
-                if !args.iter().any(changes) {
-                    continue;
-                }
-                let by_place = (by_place && matches!(proof.strip_loc(), Term::Refl)).then_some(*f);
-                let taken = Taken {
-                    at: proof,
-                    binders: (closed.into_iter())
-                        .map(|(x, i, d)| (x.clone(), i, d.clone()))
-                        .collect(),
-                    head_ty: def.ty().clone(),
-                    before: args,
-                    by_place,
-                };
-                let seen = found.iter().any(|p| match by_place {
-                    Some(_) => {
-                        (p.by_place == by_place
-                            && p.under() == n
-                            && same(&p.at, &taken.at)
-                            && p.before.len() == taken.before.len()
-                            && (p.before.iter().zip(&taken.before)).all(|(a, b)| same(a, b)))
-                            || (n == 0
-                                && p.under() == 0
-                                && p.by_place.is_none()
-                                && taken.in_term(&p.at, 0))
+                );
+                let all: Vec<&Term> = (of.iter().take(params).chain(args)).map(|a| &**a).collect();
+                let mut ty = head_ty.clone();
+                for (k, a) in all.iter().enumerate() {
+                    let Term::Pi(_, _, dom, cod, _) = ty.strip_loc() else {
+                        break;
+                    };
+                    if let Some(i) = k.checked_sub(params) {
+                        if proof_field(g, *d, *c, i) {
+                            consider(&all[..=k], params, Place::Field(*d, *c), &head_ty)?;
+                        } else if matches!(a.strip_loc(), Term::Ctor(..)) {
+                            values.push(((**dom).clone(), &args[i]));
+                        }
                     }
-                    None => {
-                        (p.under() == n && same(&p.at, &taken.at))
-                            || (n == 0 && p.under() == 0 && occurs(&taken.at, &p.at))
-                    }
-                });
-                if !seen {
-                    found.push(taken);
+                    ty = cod.instantiate(g, a)?;
                 }
             }
             Ok(())
@@ -7167,21 +7320,25 @@ impl Generalise<'_> {
         args: &[(&Term, stitchwort_core::Icit)],
         under: usize,
     ) -> Result<Term> {
-        let (head, _) = spine(t);
-        let mut out = head.clone();
+        let mut out = Vec::with_capacity(args.len());
         for (j, (a, icit)) in args.iter().enumerate() {
             // Every place of the call that is a proof taken out, not only
             // `p`'s: `f a byComputing byComputing` has two.
             let proof = (self.proofs.iter()).find(|(q, _)| {
-                q.by_place == p.by_place && q.before.len() == j && q.place_in(t, under).is_some()
+                q.by_place == p.by_place && q.position() == j && q.place_in(t, under).is_some()
             });
             let a = match proof {
                 Some((q, lq)) => q.used(self.depth + under - 1 - lq),
                 None => self.apply_under(g, a, under)?,
             };
-            out = Term::App(Rc::new(out), Rc::new(a), *icit);
+            out.push((Rc::new(a), *icit));
         }
-        Ok(out)
+        Ok(match p.by_place {
+            Some(Place::Field(d, c)) => Term::Ctor(d, c, out.into_iter().map(|(a, _)| a).collect()),
+            _ => (out.into_iter()).fold(spine(t).0.clone(), |f, (a, icit)| {
+                Term::App(Rc::new(f), a, icit)
+            }),
+        })
     }
 
     /// An `if` on a decision that is a scrutinee, computed to the helper

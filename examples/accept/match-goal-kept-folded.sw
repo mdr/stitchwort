@@ -1,10 +1,11 @@
+-- expect-warning: W-MATCH-NOT-FOUND
 -- A `match` on an expression looks for it in the goal with the goal's
 -- calls computed. A call that can't mention a variable of the
 -- expression's computed form, and computes to something larger than it,
 -- can't hide the expression, so the search reads it as the call
 -- (SW-4637): `wide t` below has 2^16 leaves written out, and each `match`
 -- read them all before. What the `match` does is unchanged.
-import Std (Eq, Nat)
+import Std (Nat)
 
 type Tree = | Leaf (n: Nat) | Node (left: Tree) (right: Tree)
 

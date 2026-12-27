@@ -2980,8 +2980,22 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
             Err(cx.error("E-DECREASING", "not a decreasing obligation", "here"))
         }
     });
-    let Ok(Some(meta)) = matches else {
-        return error;
+    let new = match matches {
+        Ok(Some(meta)) => folded_new_measure(cx, goal, less)
+            .map(Ok)
+            .unwrap_or_else(|| cx.eval(&meta)),
+        // Where both sides compute to a successor, `Succ a < Succ b` has
+        // computed to `a < b`, which no `_ < Succ b` is: the goal as the
+        // call made it has the two measures whole.
+        _ => match folded_measures(cx, goal, less) {
+            Some((new, whole))
+                if stitchwort_core::value::conv(&cx.g(), cx.level(), &whole, &old)
+                    .unwrap_or(false) =>
+            {
+                Ok(new)
+            }
+            _ => return error,
+        },
     };
     let old_shown = cx.show(&old);
     // A pattern may have taken the measure apart, down to helpers of the
@@ -2991,25 +3005,38 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
         Some(_) => declared,
         None => &old_shown,
     };
-    let shown = match folded_new_measure(cx, goal, less)
-        .map(Ok)
-        .unwrap_or_else(|| cx.eval(&meta))
-    {
-        Ok(new) => format!("{} < {old_written}", cx.show(&new)),
-        Err(_) => cx.show(goal),
+    let new_shown = new.ok().map(|new| cx.show(&new));
+    let new_helper = (new_shown.as_deref()).and_then(crate::auto::hidden_name_note);
+    let shown = match &new_shown {
+        Some(new) => format!("{new} < {old_written}"),
+        None => cx.show(goal),
     };
-    let d = Diagnostic::error(
-        "E-DECREASING",
-        format!("can't show `{shown}` here, which `decreasing {declared}` needs for this call"),
-    )
-    .with_label(cx.span, "this recursive call");
-    let mut d = in_scope(cx, d).with_note(format!(
-        "give a proof with `[decreasing := …]`, or test it with `if {shown} then … else …`"
-    ));
-    if let Some(helper) = helper {
-        d = d
-            .with_note(format!("`{declared}` has computed to `{old_shown}` here"))
-            .with_note(helper);
+    // What the call's measure computed to has such a helper too, and is all
+    // that is left of it: nothing to ask a program for in those words.
+    let (message, advice) = match new_helper {
+        Some(_) => (
+            format!(
+                "can't show that `{declared}`, given after `decreasing`, is smaller for this call"
+            ),
+            "give a proof with `[decreasing := …]`".to_string(),
+        ),
+        None => (
+            format!("can't show `{shown}` here, which `decreasing {declared}` needs for this call"),
+            format!(
+                "give a proof with `[decreasing := …]`, or test it with `if {shown} then … else …`"
+            ),
+        ),
+    };
+    let d = Diagnostic::error("E-DECREASING", message).with_label(cx.span, "this recursive call");
+    let mut d = in_scope(cx, d).with_note(advice);
+    if let (Some(_), Some(new)) = (&new_helper, &new_shown) {
+        d = d.with_note(format!("for this call it has computed to `{new}`"));
+    }
+    if helper.is_some() {
+        d = d.with_note(format!("`{declared}` has computed to `{old_shown}` here"));
+    }
+    if let Some(helper) = helper.or(new_helper) {
+        d = d.with_note(helper);
     }
     crate::if_line::note_below_step(cx, cx.span, d)
 }
@@ -3645,13 +3672,18 @@ fn lex_unfold_parts(plan: &Plan, g: &Ev, go: DefId, irrel: DefId) -> Result<(Ter
 /// reading the goal's own arguments instead of the solved metavariable
 /// keeps `n / 2` from showing as its unfolding, `Nat.divFuel n n 2`.
 fn folded_new_measure(cx: &Ctx, goal: &Value, less: DefId) -> Option<Value> {
+    folded_measures(cx, goal, less).map(|(new, _)| new)
+}
+
+/// Both sides of obligation `new < old` as the call wrote them.
+fn folded_measures(cx: &Ctx, goal: &Value, less: DefId) -> Option<(Value, Value)> {
     let goal = stitchwort_core::value::force_solved(&cx.g(), goal.clone()).ok()?;
     let spine = match &goal {
         Value::Call(id, spine, _) | Value::Neutral(Head::Def(id), spine) if *id == less => spine,
         _ => return None,
     };
-    match spine.first() {
-        Some(Elim::App(new, _)) if spine.len() == 2 => Some(new.clone()),
+    match &spine[..] {
+        [Elim::App(new, _), Elim::App(old, _)] => Some((new.clone(), old.clone())),
         _ => None,
     }
 }

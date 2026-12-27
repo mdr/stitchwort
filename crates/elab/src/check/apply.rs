@@ -2047,6 +2047,19 @@ pub(super) struct ArgFrame {
 impl crate::queue::ErrorFrame for ArgFrame {
     fn map(&self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
         let (head, value, dom) = (&self.head, &self.value, &self.dom);
+        // A proof left to `cases` is found by the compiler or not, as an
+        // automatic argument is, so the definition's help is for it too.
+        if let Expr::Cases {
+            targets,
+            body: None,
+            span,
+        } = value
+            && targets.is_empty()
+            && e.primary_span() == Some(*span)
+            && let Term::Def(id) = head.spine().0.strip_loc()
+        {
+            return cx.help_of(*id, e);
+        }
         match e.code {
             "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {
