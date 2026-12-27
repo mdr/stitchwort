@@ -1,5 +1,5 @@
 {
-  "next": 8905,
+  "next": 8906,
   "tickets": [
     {
       "id": 47,
@@ -94117,6 +94117,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8823, 27 Dec. Older than that lane, more common since SW-8848 (certain errors end the check before a run).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8905,
+      "title": "Research: the Blood language and its ecosystem, and which of its ideas Stitchwort might borrow",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
