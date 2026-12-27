@@ -1,5 +1,5 @@
 {
-  "next": 8783,
+  "next": 8784,
   "tickets": [
     {
       "id": 47,
@@ -91759,7 +91759,7 @@
     {
       "id": 8776,
       "title": "More laws for a handler that decides, calls, then writes: a worker's round that loops over items, each in its own transaction; a worker or a handler without calls that reads the clock first; Sql.StepsCalling.call for a part that names no Clock (removes an @[allow unused-ability] each)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91767,7 +91767,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.\n\nLane started 05:46 on 27 Dec, Opus (SW-8769's agent resumed), est. 60 min, stop at 90.",
+      "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.\n\nLane started 05:46 on 27 Dec, Opus (SW-8769's agent resumed), est. 60 min, stop at 90.\n\nDone (8163897e4b, b223d92aca, 37d621d664), statements read by the orchestrator, in batch 88. callThenSql, callNoClock and the other NoClock laws; keepsThenStepsAt, keepsThenWorkingAt; a worker's list is proved one job at a time with everyMixtureKeeps (examples/accept/sql-worker-jobs.sw). No law for the loop as one program: it needs to say that an item leaves no transaction open. Model result: Opus, worked, 34 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91864,6 +91864,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8783,
+      "title": "The laws about handlers multiply with their rows: SW-8776 added eight names for 'no Clock' alone. Look at docs/proposals/laws-across-abilities.md again for a way that needs one law; and a law for a loop whose items each decide in a transaction (needs 'leaves no transaction open')",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
