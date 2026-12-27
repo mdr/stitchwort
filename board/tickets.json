@@ -1,5 +1,5 @@
 {
-  "next": 8769,
+  "next": 8772,
   "tickets": [
     {
       "id": 47,
@@ -91451,7 +91451,7 @@
     {
       "id": 8759,
       "title": "Trial 14: a newcomer's service with sign-in, a payment provider's API and a rule about every request, from the guide alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91459,7 +91459,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Follows trial 13 (SW-8739) on batch 86's compiler: do the gaps mended since then (rules about every request, narrow rows, search in docs) show? Expected 40 min, stop at 75. Opus.",
+      "body": "Follows trial 13 (SW-8739) on batch 86's compiler: do the gaps mended since then (rules about every request, narrow rows, search in docs) show? Expected 40 min, stop at 75. Opus.\n\nDone (3eb8dd9db5), in batch 87: docs/reviews/SW-8759-trial-14-climbing-gym.md. Yes for one gym as a trial; no https, and a booking's call to Mollie keeps the other callers waiting. Service, worker, client and 13 tests in 9 min, right first time; two theorems about every raw request in 49 min, proved. Its compiler was batch 86's at 8650337d00, so search (SW-8748) and the blamed route (SW-8749) are mended since. Program: scratchpad trial-14/src. Model result: Opus, worked, 67 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91604,6 +91604,54 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8743's lane, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8769,
+      "title": "A handler that decides in a transaction, calls a service, then writes has no law for its proof: join Sql.keeps of the transaction to Sql.StepsCalling of the rest, with a page in the guide; and mend what hides the way there (Succ before against before + 1 in Client.given; small in trial 14 refused)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Trial 14 (SW-8759), obstacles 1 and 2: 18 min and a library source read. goesOnFrom in the report is a start.\n\nLane started 04:31 on 27 Dec, Opus, est. 75 min, stop at 110.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8770,
+      "title": "A mismatch whose two sides print the same must always say what differs: the note about a moved program comes only sometimes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8771,
+      "title": "Small findings of trial 14: SHA-256 of an unknown text is worked out by rewrite and cases (E-RESOURCE, E-CASES-BUDGET); doc waits for the project's proofs; E-NO-NAMESPACE advises namespace Main, which is reserved; near names for JString, S n, Date.ofText, orFailWith, DecEq.eqSound; import Gym.Api (Paths.classes) accepted but not in scope; a row as Routes' argument is E-PARSE with no word of what to write; L-UNUSED-ABILITY on a handler that StepsCalling needs wide",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
