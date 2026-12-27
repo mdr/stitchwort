@@ -1,5 +1,5 @@
 {
-  "next": 8907,
+  "next": 8908,
   "tickets": [
     {
       "id": 47,
@@ -93764,7 +93764,7 @@
     {
       "id": 8883,
       "title": "Trial 18's C1: a proof on the wrong query goes on for over 600 s and 4,000 M steps after its first way of checking failed at the right place in 58 s: say which match is wrong at that moment, and end sooner",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94151,6 +94151,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8907,
+      "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
