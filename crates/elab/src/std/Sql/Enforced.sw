@@ -39,6 +39,7 @@ def Sql.Table.Linked (table: Sql.Table db row) (state: db): Prop :=
 --| ([`Sql.Table.Checked`]), and each reference points at a row
 --| ([`Sql.Table.Linked`]). Written once for each table in a rule on the model,
 --|
+--|     -- … the program's own `Shop`, and its tables
 --|     def Shop.Sound (shop: Shop): Prop := Orders.table.Enforced shop ∧ Lines.table.Enforced shop
 --|
 --| it is all that the database enforces by itself, and every saved write keeps

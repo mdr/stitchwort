@@ -162,6 +162,7 @@ ability Env where
 ```
 
 - **A block that starts with a declaration is checked** (`def`, `type`, `test`, `theorem`, `instance`, `ability`, `interface`, `opaque` or an attribute, after any `import` lines): it must compile as a program would write it, with the `import` lines it needs (`import Std (Fail)`, and `import Std.Fail (need)` for a short name), and its `test`s must pass. State what an example gives as a `test`, not as a bare `expr == value` line after the definitions, which doesn't parse there.
+- **To check one file's**, `stitchwort dev examples Sql/Laws.sw` (or a path to it) does what the test does, with no build, and prints what failed at the library file's own lines (SW-8637).
 - **A block with `…` in it is a sketch**, and isn't read: something is left out. Use it for an elided body (`(options => …)`), or say what the program supplies in a comment line: ``-- … the program's own `Ask` and `quote` ``. Prefer a few more lines that make the example whole.
 - **A block that starts with an expression is a sketch too**: the shape of one call, such as `Parse.loop (() => if more() then Some (item()) else None)`.
 - **One library file's checked blocks are one module**, in order: a later example may use an earlier one's names, and two can't define the same name (one `main` a file). Each block still carries the imports it needs, since `stitchwort doc` shows it alone; a later block's imports are read with the first's, and repeating one is fine.

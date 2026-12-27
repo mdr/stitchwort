@@ -285,6 +285,7 @@ def Sql.Described.withLeftOver (table: Sql.Described) (name: Text) (a: Type) [au
 --| It is also the schema to check SQL texts against ([`Sql.Checked`]), so that
 --| none names a column that is to be dropped:
 --|
+--|     -- … the program's own `Schema.current` and `Tables`
 --|     def Schema.used: Sql.Schema := Schema.current.asUsedBy Tables.all
 --|
 --| With nothing left over it has the same tables and columns.
@@ -301,6 +302,7 @@ def Sql.Schema.unlisted (schema: Sql.Schema) (tables: List Sql.Described): List 
 --| leaves out. So one theorem is enough for a service, and a table that is
 --| added later and forgotten in the list stops the build:
 --|
+--|     -- … the program's own `Schema.current` and `Tables`
 --|     theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
 --|
 --| `Tables.all` is the list that [`Sql.overPostgres`] is given, `[Jobs.table.described,

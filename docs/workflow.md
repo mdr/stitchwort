@@ -566,6 +566,15 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   `--cache-dir /tmp/keys-lane` with the lane's, from one project folder, then
   `task cache:compare -- /tmp/keys-main /tmp/keys-lane` (exit 0: same keys).
 - **Whether the kernel or the elaborator refused.** `STITCHWORT_KERNEL_DEBUG=1 stitchwort check FILE` prints each kernel refusal to stderr as it happens (name, code, message, span), so a diagnostic with no such line before it is the elaborator's. See "Kernel debug switch" in `docs/testing.md` (SW-4982).
+- **The examples in one library file's docs, or of one guide chapter.**
+  `check --std` says nothing of an example that doesn't compile. With a
+  compiler that is already built, `stitchwort dev examples Sql/Laws.sw` (or
+  the file's path) checks that file's and runs their tests, and `stitchwort
+  dev examples docs/guide/12-write-a-service.md` does the same for the files
+  in `docs/guide/examples` that the chapter quotes. Run it in a folder that
+  has a filled `.stitchwort/cache`, or give one with `--cache-dir`: else it
+  checks the library first. That the chapter's quoted blocks are up to date is
+  `task guide:refill CHAPTER=…` (SW-8637).
 - **Comparing a std declaration's kernel term between main and a lane.**
   `STITCHWORT_DUMP_KERNEL` prints nothing for a declaration the check cache
   answers for, which is every library declaration in an ordinary `check`. Use
