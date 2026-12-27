@@ -499,6 +499,34 @@ fn exit_codes_say_found_none_or_refused() {
         (report["error"]["message"].as_str().unwrap()).contains("is a hole on its own"),
         "{report}"
     );
+    // So is a sentence, which isn't an expression (SW-8790): the first doesn't
+    // parse as one, and `add` in the second is an operation.
+    for (sentence, why) in [
+        (
+            "numbers with decimals",
+            "expected the end of the input, but found `with`",
+        ),
+        (
+            "add days to a Date",
+            "the operation `add` takes one argument",
+        ),
+    ] {
+        let (code, report) = json(&dir, &[sentence]);
+        assert_eq!(code, 0, "{report}");
+        let warnings = report["warnings"].to_string();
+        assert!(warnings.contains("was searched for as words"), "{report}");
+        assert!(
+            warnings.contains(&format!("as a pattern it is refused: {why}")),
+            "{report}"
+        );
+    }
+    // Nothing has all of `add days to a date`, so `to` and `a` are left out.
+    let (_, report) = json(&dir, &["add days to a Date"]);
+    assert_eq!(report["results"][0]["name"], "Std.Date.addDays", "{report}");
+    // A slip in an expression keeps its error.
+    let (code, report) = json(&dir, &["List Natt"]);
+    assert_eq!(code, 2, "{report}");
+    assert_eq!(report["error"]["code"], "E-UNKNOWN-NAME");
     // Plain words would be holes too: they are looked for in names, and then
     // in docs (SW-8724).
     let (code, report) = json(&dir, &["header"]);
