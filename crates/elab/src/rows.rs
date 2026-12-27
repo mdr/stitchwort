@@ -122,6 +122,8 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
 #[derive(Clone)]
 pub(crate) struct RowRest {
     row: RowMeta,
+    /// Its number: an undo to before it was made takes this with it.
+    pub(crate) unknown: usize,
     /// Whether it is also what a call's row ends in that nothing says: the
     /// `f` of `anyRow: Nat → {Fail | f} Nat`, run where `Emit Text` may be
     /// performed, can have it or not. Then it isn't defaulted.
@@ -177,7 +179,11 @@ pub(crate) fn end_of(cx: &Ctx, tail: &Value) -> Result<End> {
 
 /// Records `rest` ([`RowRest`]).
 pub(crate) fn note_rest(cx: &Ctx, rest: &Term, unsaid: bool) {
+    let Term::Meta(unknown) = rest.spine().0 else {
+        return;
+    };
     cx.e.attempt.row_rests.borrow_mut().push(RowRest {
+        unknown: *unknown,
         row: RowMeta {
             env: cx.env.clone(),
             types: cx.types.clone(),

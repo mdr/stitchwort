@@ -262,7 +262,6 @@ pub(crate) struct Mark {
     store: MetasMark,
     obligations: usize,
     row_metas: usize,
-    row_rests: usize,
     row_constraints: usize,
     queue: queue::Mark,
     awaiting_helpers: usize,
@@ -316,7 +315,6 @@ impl Attempt {
             store,
             obligations,
             row_metas,
-            row_rests,
             row_constraints,
             queue,
             awaiting_helpers,
@@ -342,6 +340,7 @@ impl Attempt {
             lossy: _,
             // Cut with the metavariables.
             row_births: _,
+            row_rests: _,
             // Not restored (see the fields).
             rigid_divergence: _,
             lambda_rows: _,
@@ -367,7 +366,6 @@ impl Attempt {
             store: store.mark(),
             obligations: obligations.borrow().len(),
             row_metas: row_metas.borrow().len(),
-            row_rests: row_rests.borrow().len(),
             row_constraints: row_constraints.borrow().len(),
             queue: queue.mark(),
             awaiting_helpers: awaiting_helpers.borrow().len(),
@@ -435,6 +433,7 @@ impl Attempt {
         let (metas, trail) = (mark.store.metas, mark.store.trail);
         lossy.borrow_mut().retain(|(_, at)| *at < trail);
         row_births.borrow_mut().retain(|b| b.unknown < metas);
+        row_rests.borrow_mut().retain(|r| r.unknown < metas);
         local_metas.borrow_mut().retain(|m, _| *m < metas);
         operator_dictionaries.borrow_mut().retain(|m, _| *m < metas);
         local_dictionaries.borrow_mut().retain(|_, at| *at < trail);
@@ -444,7 +443,6 @@ impl Attempt {
         parameter_metas.borrow_mut().retain(|m, _| *m < metas);
         obligations.borrow_mut().truncate(mark.obligations);
         row_metas.borrow_mut().truncate(mark.row_metas);
-        row_rests.borrow_mut().truncate(mark.row_rests);
         row_constraints.borrow_mut().truncate(mark.row_constraints);
         queue.restore(mark.queue, store, metas);
         awaiting_helpers
