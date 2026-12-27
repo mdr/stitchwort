@@ -92598,7 +92598,7 @@
     {
       "id": 8820,
       "title": "Build queue: cargo nextest run waits for a build slot even when everything is built (14 min once): let tests that are built skip it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92606,7 +92606,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8807's lane, 27 Dec: 25 min of its 83 were queueing. S/shim/cargo is the orchestrator's script.",
+      "body": "From SW-8807's lane, 27 Dec: 25 min of its 83 were queueing. S/shim/cargo is the orchestrator's script.\n\nDone by the orchestrator in the queue script (scratchpad): BUILT=1 skips the queue, with one compile job. In the common brief.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
