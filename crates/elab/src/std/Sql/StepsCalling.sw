@@ -445,6 +445,11 @@ theorem Sql.StepsCalling.filterMap ∀ [rule: db → Prop]
           (all _ _ => byComputing))
 
 --| [`Sql.StepsCalling.map`] for a `forEach`.
+--|
+--| Give the loop a lambda, `jobs.forEach (job => note job)`. With the bare name of a
+--| function that performs less than the program, `jobs.forEach note`, the loop
+--| itself has `note`'s row and is moved as a whole, and none of the laws for loops
+--| is about a loop that was moved.
 theorem Sql.StepsCalling.forEach ∀ [rule: db → Prop]
     [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail, Throw r} ()]
     (each: ∀ (x: a) => Sql.StepsCalling rule (() => f x)):
@@ -737,7 +742,9 @@ theorem Sql.WorkerSteps.filterMap ∀ [rule: db → Prop] [xs: List a] [f: a →
           (Sql.WorkerSteps.filterMap [f := f] each)
           (all _ _ => byComputing))
 
---| [`Sql.WorkerSteps.map`] for a `forEach`.
+--| [`Sql.WorkerSteps.map`] for a `forEach`. As with [`Sql.StepsCalling.forEach`],
+--| write `jobs.forEach (job => note job)`, not `jobs.forEach note`, where `note`
+--| performs less than the worker.
 theorem Sql.WorkerSteps.forEach ∀ [rule: db → Prop] [xs: List a] [f: a → {Http.Client, Clock, Sql db, Fail} ()]
     (each: ∀ (x: a) => Sql.WorkerSteps rule (() => f x)):
     Sql.WorkerSteps rule (() => xs.forEach f) :=

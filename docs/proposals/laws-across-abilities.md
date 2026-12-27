@@ -311,3 +311,54 @@ since the part that calls is in a row of its own **[measured,
 **Recommendation:** neither yet. The guide's chapter 16 now says, before the
 worker, to return the lines, and `Sql.WorkerSteps`' doc says both ways. If a
 second program wants an ability of its own in a worker, G1.
+
+## 9. The names a prover chooses from (SW-8788)
+
+*Added 27 December 2026, after trial 15, whose newcomer lost most of 16
+minutes looking for the law of a handler that reads the clock and ends with
+its transaction. Checked with the compiler of batch 88.*
+
+The laws about `Sql.keeps` of a handler, by what the theorem is about and
+what one has:
+
+| The theorem is about | More follows the transaction | A route writes the answer | A proof about `Sql.outcome` | A proof about `Sql.outcomeAt` |
+|---|---|---|---|---|
+| `Sql.outcome` | `keepsThenSteps` | `keepsMapAnswer` | | |
+| `Sql.outcomeAt` | `keepsThenStepsAt` | `keepsMapAnswerAt` | `keepsWithClock` | |
+| `Sql.outcomeCalling` | `keepsThenCalling`, `…NoClock` | `keepsMapAnswerCalling`, **`…NoClock`**, new | `keepsWithCalls`, `…NoClock` | **`keepsAtWithCalls`**, new |
+| `Sql.workerOutcome` | `keepsThenWorking`, `…NoClock` | none | none | none |
+
+**Two went.** `keepsThenCallingAt` and `keepsThenWorkingAt` were for a handler
+that asks the time first and gives it to its transaction. That is no case of
+its own: with the clock stopped at `now` the read is computed away, and
+`keepsThenCalling [next := …]`, given the proof of the transaction at `now`,
+is accepted for such a handler as it is. `keepsThenStepsAt` stays, since it is
+about another run, and no longer asks that the clock be read first.
+
+**What still comes twice, and why.** Each `NoClock` law is the law beside it
+for a program whose own row lacks `Clock`. Such a program is moved into the
+row of the run as a whole, `translate m (bind first next)`, and the law is
+about `bind (translate m₁ first) next`. For a `first` that isn't known these
+are equal by induction and not by computing. It is the cause of §2, with a
+sequence in place of a second move. So one law can't be both without one of:
+
+- *in the kernel*, F of §4, with one rule more: a move of a sequence is the
+  sequence of the moves. The rule is provable (`Effect.translateBind`, in the
+  library since this ticket), and has the others' cost;
+- *in the laws*, G1 of §8, a row that ends in `e`. The `Clock` would be part
+  of `e` where a handler has it. That is the cheaper of the two, and would
+  also serve a worker that logs. The inductions are then over the computation
+  and not over `reify`.
+
+Neither is proposed now: the seven `NoClock` names are one rule to learn, which
+chapter 16 states under its table. **What would help more, and costs less,** is
+the note of SW-8749, "`X` is the law that fits here". It is given where the
+*argument* doesn't fit a law. In trial 15, and wherever `NoClock` is missing,
+it is the law's *conclusion* that doesn't fit the goal, and the compiler could
+try the siblings there in the same way.
+
+**A loop over a named function** is the same thing once more.
+`jobs.forEach note`, with a `note` that only uses the database, is a loop in
+`note`'s row that is moved as a whole; `jobs.forEach (job => note job)` is a
+loop in the program's row. The laws are about the second, and their docs and
+chapter 16 now say to write it.

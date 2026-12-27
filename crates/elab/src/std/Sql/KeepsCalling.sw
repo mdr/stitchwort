@@ -4,7 +4,7 @@
 -- own, so that only the proofs that use it load it. See KeepsThen.sw.
 namespace Sql
 import Effect.AlwaysTreeOf (AlwaysCall)
-import Effect.Comp (Call)
+import Effect.Comp (Call, Done)
 
 --| What comes of a handler that calls other services and whose first part came to
 --| `came`.
@@ -156,11 +156,41 @@ theorem Sql.Stepping.callingFrom ∀ [rule: db → Prop] [now: Instant]
 --| `first` performs `{Sql db, Fail, Throw r}`, as a transaction does, and `next`
 --| has the row of [`Sql.StepsCalling`], or less. A handler that names no `Clock`
 --| in its own type, as this one, has [`Sql.keepsThenCallingNoClock`], and one of a
---| row `{Http.Client, Clock, Sql db, Fail, Throw r}` this law. For a handler that asks the time before the
---| transaction there is [`Sql.keepsThenCallingAt`], for a worker
---| [`Sql.keepsThenWorking`], and for a handler that calls nobody
+--| row `{Http.Client, Clock, Sql db, Fail, Throw r}` this law. For a worker there
+--| is [`Sql.keepsThenWorking`], and for a handler that calls nobody
 --| [`Sql.keepsThenSteps`]. If every write keeps the rule from any state, the
 --| transaction's too, all of the handler is a [`Sql.StepsCalling.bind`].
+--|
+--| **A handler that asks the time first** and gives it to the transaction, as one
+--| does that writes down when a place was held, has this law too. `kept` is then
+--| the proof of the transaction at the time `now`:
+--|
+--|     --| Takes no more guests once the course has begun.
+--|     def heldBefore (begins now: Instant): {Sql Course, Fail, Throw Text} Nat :=
+--|       if now ≥ begins then Throw.throw "begun" else held
+--|
+--|     @[allow "split-transaction"] -- the second write takes no place
+--|     def bookedBefore (begins: Instant) (api: Origin): {Client, Clock, Sql Course, Fail, Throw Text} Text :=
+--|       let now := Clock.now ()
+--|       asked api (heldBefore begins now)
+--|
+--|     theorem heldBeforeGives ∀ (begins now: Instant) (course: Course) (way: Sql.Way) (before: course.Fits):
+--|         Sql.keepsGiving Course.Fits (_ => Unit) course way (Sql.outcome (() => heldBefore begins now)) :=
+--|       match now ≥ begins with
+--|         | True => before
+--|         | False => heldGives course way before
+--|
+--|     theorem bookedBeforeKeeps ∀ (begins: Instant) (api: Origin) (course: Course) (way: Sql.Way)
+--|         (now: Instant) (answers: Client.Answers) (before: course.Fits):
+--|         Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => bookedBefore begins api)) :=
+--|       Sql.keepsThenCalling
+--|         [next := id => asked api id]
+--|         (heldBeforeGives begins now course way before)
+--|         (id _ => askedSteps api id)
+--|
+--| One that **ends with its transaction** has no `next`, and calls nobody:
+--| [`Sql.keepsWithCalls`] carries its proof, or [`Sql.keepsAtWithCalls`] if it
+--| asks the time itself.
 --|
 --| Proof idea: what comes of the handler is what comes of its first part, and then
 --| of the rest. The rest goes on in the middle of the transaction's piece, from the
@@ -242,47 +272,6 @@ theorem Sql.keepsThenCallingNoClock ∀ [rule: db → Prop] [gives: b → Prop] 
     rewrite same then split
   whole
 
---| [`Sql.keepsThenCalling`] for a handler that asks the time before its
---| transaction, as one does that writes down when a place was held. Both parts
---| are given the time, and both are named in the call. With the program of
---| [`Sql.keepsThenCalling`]:
---|
---|     --| Takes no more guests once the course has begun.
---|     def heldBefore (begins now: Instant): {Sql Course, Fail, Throw Text} Nat :=
---|       if now ≥ begins then Throw.throw "begun" else held
---|
---|     @[allow "split-transaction"] -- the second write takes no place
---|     def bookedBefore (begins: Instant) (api: Origin): {Client, Clock, Sql Course, Fail, Throw Text} Text :=
---|       let now := Clock.now ()
---|       asked api (heldBefore begins now)
---|
---|     theorem heldBeforeGives ∀ (begins now: Instant) (course: Course) (way: Sql.Way) (before: course.Fits):
---|         Sql.keepsGiving Course.Fits (_ => Unit) course way (Sql.outcome (() => heldBefore begins now)) :=
---|       match now ≥ begins with
---|         | True => before
---|         | False => heldGives course way before
---|
---|     theorem bookedBeforeKeeps ∀ (begins: Instant) (api: Origin) (course: Course) (way: Sql.Way)
---|         (now: Instant) (answers: Client.Answers) (before: course.Fits):
---|         Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => bookedBefore begins api)) :=
---|       Sql.keepsThenCallingAt
---|         [first := heldBefore begins]
---|         [next := _ => asked api]
---|         (heldBeforeGives begins now course way before)
---|         (id _ => askedSteps api id)
-theorem Sql.keepsThenCallingAt ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
-    [answers: Http.Client.Answers] [first: Instant → {Throw r, Fail, Sql db} b]
-    [next: Instant → b → {Http.Client, Clock, Sql db, Fail, Throw r} a]
-    (kept: Sql.keepsGiving rule gives start way (Sql.outcome (() => first now)))
-    (after: ∀ (answer: b) => gives answer → Sql.StepsCalling rule (() => next now answer)):
-    Sql.keeps rule start way
-      (Sql.outcomeCalling now answers (() =>
-        let now := Clock.now ()
-        next now (first now))) :=
-  let known: Sql.keeps rule start way (Sql.outcomeCalling now answers (() => next now (first now))) :=
-    Sql.keepsThenCalling [next := next now] kept after
-  known
-
 --| What comes of a worker whose first part came to `came`.
 def Sql.Stepping.workingOn (now: Instant) (answers: Http.Client.Answers)
     (next: b → {Http.Client, Clock, Sql db, Fail} a) (came: Result (Result b Empty) Text):
@@ -326,8 +315,9 @@ theorem Sql.Stepping.workingSplit ∀ (now: Instant) (answers: Http.Client.Answe
 
 --| [`Sql.keepsThenCalling`] for a worker, which has nobody to refuse: a
 --| transaction that decides, such as one that claims a job, then calls, then
---| writes. The transaction is a function that is `{Sql db, Fail}`, a
---| [`Throw.never`] round a [`Sql.transaction`], and its proof is about
+--| writes. It may ask the time first, as a handler may. The transaction is a
+--| function that is `{Sql db, Fail}`, a [`Throw.never`] round a
+--| [`Sql.transaction`], and its proof is about
 --| `Sql.outcome [r := Empty] (() => claimed ())`.
 --|
 --| It is about one such job from the state it began in. For a round that does this
@@ -401,24 +391,6 @@ theorem Sql.keepsThenWorking ∀ [rule: db → Prop] [gives: b → Prop] [start:
   let whole: Sql.keeps rule start way (() => Sql.workerOutcome now answers (() => next (first ())) ()) :=
     rewrite same then split
   whole
-
---| [`Sql.keepsThenWorking`] for a worker that asks the time before its
---| transaction, as one does that claims what is due. `first` and `next` are both
---| given the time, and both named in the call, as in
---| [`Sql.keepsThenCallingAt`]:
---| `Sql.keepsThenWorkingAt [first := claimed] [next := _ => tell api] …`.
-theorem Sql.keepsThenWorkingAt ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
-    [answers: Http.Client.Answers] [first: Instant → {Fail, Sql db} b]
-    [next: Instant → b → {Http.Client, Clock, Sql db, Fail} a]
-    (kept: Sql.keepsGiving rule gives start way (Sql.outcome [r := Empty] (() => first now)))
-    (after: ∀ (answer: b) => gives answer → Sql.WorkerSteps rule (() => next now answer)):
-    Sql.keeps rule start way
-      (Sql.workerOutcome now answers (() =>
-        let now := Clock.now ()
-        next now (first now))) :=
-  let known: Sql.keeps rule start way (Sql.workerOutcome now answers (() => next now (first now))) :=
-    Sql.keepsThenWorking [first := () => first now] [next := next now] kept after
-  known
 
 --| [`Sql.Stepping.workingSplit`] for a worker that reads no clock.
 theorem Sql.Stepping.unclockedWorkSplit ∀ (now: Instant) (answers: Http.Client.Answers)
@@ -495,7 +467,9 @@ theorem Sql.keepsThenWorkingNoClock ∀ [rule: db → Prop] [gives: b → Prop] 
 
 --| What was proved of a handler that calls nobody and reads no clock serves in a
 --| service where another handler calls: [`Sql.keepsWithClock`] for such a service.
---| For a handler proved step by step there is [`Sql.StepsCalling.noCallsOrClock`].
+--| `kept` is about [`Sql.outcome`]. For a handler that reads the clock, and so has a
+--| proof about [`Sql.outcomeAt`], there is [`Sql.keepsAtWithCalls`], and for one
+--| proved step by step [`Sql.StepsCalling.noCallsOrClock`].
 --| With the program of [`Sql.keepsThenCalling`]:
 --|
 --|     def free: {Sql Course, Fail, Throw Text} Nat := 8 - taken.fetch
@@ -510,6 +484,35 @@ theorem Sql.keepsWithCalls ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [n
     [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcome service)):
     Sql.keeps rule start way (Sql.outcomeCalling now answers (() => service ())) :=
   rewrite Sql.Stepping.answeredTimed answers 0 service then Sql.keepsWithClock kept
+
+--| [`Sql.keepsWithCalls`] for a handler that reads the clock: what was proved of it
+--| with [`Sql.outcomeAt`] holds in a service where another handler calls.
+--|
+--| A handler that asks the time, gives it to a transaction, and **ends with that
+--| transaction** goes through two laws. [`Sql.keepsWithClock`] makes the proof of
+--| the transaction at the time `now` one of the handler, and this law carries it
+--| here. With the program of [`Sql.keepsThenCalling`]:
+--|
+--|     def heldUntil (begins now: Instant): {Sql Course, Fail, Throw Text} Nat := Sql.transaction (() =>
+--|       if now ≥ begins ∨ taken.fetch ≥ 8 then Throw.throw "full, or begun"
+--|       match holding.save with
+--|         | Ok id => id
+--|         | Err _ => Throw.throw "not held")
+--|
+--|     def reserved (begins: Instant): {Clock, Sql Course, Fail, Throw Text} Nat := heldUntil begins (Clock.now ())
+--|
+--|     theorem reservedKeeps ∀ (begins: Instant) (course: Course) (way: Sql.Way) (now: Instant) (answers: Client.Answers)
+--|         (transaction: Sql.keeps Course.Fits course way (Sql.outcome (() => heldUntil begins now))):
+--|         Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => reserved begins)) :=
+--|       Sql.keepsAtWithCalls (Sql.keepsWithClock transaction)
+--|
+--| `transaction` is proved as in [`Sql.keeps`]. [`Sql.keepsWithCalls`] of it isn't
+--| enough: the handler's type names a `Clock`, and the transaction's doesn't.
+theorem Sql.keepsAtWithCalls ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers]
+    [service: () → {Clock, Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcomeAt now service)):
+    Sql.keeps rule start way (Sql.outcomeCalling now answers (() => service ())) :=
+  rewrite Sql.Stepping.answeredNone answers 0 service then kept
 
 --| [`Sql.keepsWithCalls`] in a service that calls and of which no handler reads the
 --| clock: [`Sql.outcomeCallingNoClock`].
@@ -581,7 +584,8 @@ theorem Sql.Stepping.answeredMaps ∀ (answers: Http.Client.Answers) (made: Nat)
 --| with [`Http.Route.serving`] writes a response from what its handler gives,
 --| which changes nothing in the database.
 --| `Route.handles (guest => Sql.keepsMapAnswerCalling (bookedKeeps api guest studio way now answers before))`
---| is the line of such a route.
+--| is the line of such a route. In a service of which no handler reads the clock it
+--| is [`Sql.keepsMapAnswerCallingNoClock`].
 theorem Sql.keepsMapAnswerCalling ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
     [answers: Http.Client.Answers] [service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a]
     [f: a → b] (kept: Sql.keeps rule start way (Sql.outcomeCalling now answers service)):
@@ -594,5 +598,28 @@ theorem Sql.keepsMapAnswerCalling ∀ [rule: db → Prop] [start: db] [way: Sql.
       (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ())))
   let whole: Sql.keeps rule start way
     (Sql.outcomeAt now (() => Sql.Stepping.answered answers 0 (() => f (service ())) ())) :=
+    rewrite same then mapped
+  whole
+
+--| The answer of `service`, a program that calls and reads no clock, with `f`
+--| applied to it, in the row of a program that may read the clock.
+def Sql.Stepping.mappedUnclocked (f: a → b) (service: () → {Http.Client, Sql db, Fail, Throw r} a) ():
+    {Http.Client, Clock, Sql db, Fail, Throw r} b :=
+  f (Sql.Stepping.unclocked service ())
+
+--| [`Sql.keepsMapAnswerCalling`] in a service of which no handler reads the
+--| clock: [`Sql.outcomeCallingNoClock`]. `kept` is the handler's theorem, about
+--| [`Sql.outcomeCalling`].
+theorem Sql.keepsMapAnswerCallingNoClock ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers] [service: () → {Http.Client, Sql db, Fail, Throw r} a]
+    [f: a → b] (kept: Sql.keeps rule start way (Sql.outcomeCallingNoClock now answers service)):
+    Sql.keeps rule start way (Sql.outcomeCallingNoClock now answers (() => f (service ()))) :=
+  let mapped: Sql.keeps rule start way
+    (Sql.outcomeCalling now answers (() => Sql.Stepping.mappedUnclocked f service ())) :=
+    Sql.keepsMapAnswerCalling kept
+  let same: Sql.Stepping.unclocked (() => f (service ())) () = Sql.Stepping.mappedUnclocked f service () :=
+    Effect.translateBind _ (x => Done (f x)) (service ())
+  let whole: Sql.keeps rule start way
+    (Sql.outcomeCalling now answers (() => Sql.Stepping.unclocked (() => f (service ())) ())) :=
     rewrite same then mapped
   whole

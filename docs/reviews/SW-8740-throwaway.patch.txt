@@ -1,0 +1,239 @@
+diff --git a/crates/elab/src/check/apply.rs b/crates/elab/src/check/apply.rs
+index d9cb054039..cb231de72e 100644
+--- a/crates/elab/src/check/apply.rs
++++ b/crates/elab/src/check/apply.rs
+@@ -823,12 +823,19 @@ fn lambda_tried<'a>(
+     let snapshot = Box::new(crate::undo::Snapshot::take(cx));
+     let trial = &cx.e.decl.in_place_trial;
+     trial.set(trial.get() + usize::from(again));
++    let steps = crate::known_arms::steps(cx.e);
++    let inside = cx.e.decl.checked_again.get() && cx.e.decl.holes_retry.get() == HolesRetry::Deferred;
+     // Held if it fails, so a retry inside waits for the check after it.
+-    let (checked, _) = checked_again(cx, true, |cx| {
+-        holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+-            check_arg(cx, &at.term, value, &at.dom)
++    let mut skipped = false;
++    let args_before = ARGS_PUT_OFF.with(|a| a.get());
++    let checked = checked_again(cx, true, |cx| {
++        probed(cx, "trial", value, &at.dom, |cx| {
++            let (r, s) = holes_retry_as(cx, HolesRetry::Deferred, |cx| check_arg(cx, &at.term, value, &at.dom));
++            skipped = s;
++            r
+         })
+     });
++    let took = crate::known_arms::steps(cx.e) - steps;
+     let trial = &cx.e.decl.in_place_trial;
+     trial.set(trial.get() - usize::from(again));
+     match checked {
+@@ -839,10 +846,18 @@ fn lambda_tried<'a>(
+         // level (`waiting_for_the_outermost`).
+         Err(e) if cx.e.decl.holds_put_off.get() && LambdaWaits::put_off(cx) => {
+             cx.e.decl.holes_retry_skipped.set(true);
++            ARGS_PUT_OFF.with(|a| a.set(a.get() + 1));
+             Err(e)
+         }
+         Err(e) => {
+             snapshot.restore(cx);
++            if crate::retries::tracing() { eprintln!("P: @{} failed: again={again} inside={inside} skipped={skipped}", value.span().start); }
++            let argless = ARGS_PUT_OFF.with(|a| a.get()) == args_before;
++            if crate::retries::tracing() { eprintln!("P: @{} argless={argless}", value.span().start); }
++            if !again && inside && argless {
++                let asked = cx.quote_folded(&at.dom)?;
++                held.asked.get_or_insert_default().push((usize::MAX, asked, e.clone(), took, cx.metas().meta_trail.borrow().len()));
++            }
+             let failed = crate::retries::enabled().then(|| e.clone());
+             first_error.get_or_insert_with(|| Box::new(e));
+             lambda_held(cx, at, value, held, failed)
+@@ -871,6 +886,11 @@ fn lambda_held<'a>(
+     if let Some(e) = failed {
+         held.failed_in_place.get_or_insert_default().push((id, e));
+     }
++    if let Some(last) = held.asked.as_mut().and_then(|a| a.last_mut())
++        && last.0 == usize::MAX
++    {
++        last.0 = id;
++    }
+     held.after_expected.push((value, dom, placeholder, id));
+     Ok((term, ty))
+ }
+@@ -1402,6 +1422,7 @@ pub(super) fn explicit_arg_failed<'a>(
+     // with the argument around, the walk stopped on `_weaker value valueTwin`
+     // (`examples/reject/walk-nested-loop.sw`).
+     if cx.e.decl.holds_put_off.get() && e.code != "E-WALK" {
++        ARGS_PUT_OFF.with(|a| a.set(a.get() + 1));
+         cx.e.decl.holes_retry_skipped.set(true);
+         return Err(e);
+     }
+@@ -1542,6 +1563,8 @@ pub(super) struct Held<'a> {
+     /// `held_size_is_bounded`.
+     #[allow(clippy::box_collection)] // one pointer in Held, not a Vec's three words
+     failed_in_place: Option<Box<Vec<(usize, Diagnostic)>>>,
++    /// What each held lambda that failed in place was asked, its error and steps.
++    asked: Option<Box<Vec<(usize, Term, Diagnostic, u64, usize)>>>,
+     deferred: Option<Box<Deferred<'a>>>,
+     expecting: Option<Value>,
+     /// `expecting` before it was forced.
+@@ -1593,6 +1616,7 @@ impl<'a> Held<'a> {
+             searches: Vec::new(),
+             after_expected: Vec::new(),
+             failed_in_place: None,
++            asked: None,
+             deferred: None,
+             expecting,
+             expecting_named,
+@@ -1627,6 +1651,7 @@ pub(super) fn finish_application(
+         searches,
+         after_expected,
+         failed_in_place,
++        asked,
+         deferred,
+         expecting,
+         expecting_named,
+@@ -1699,6 +1724,8 @@ pub(super) fn finish_application(
+         check_searches_last(cx, (&mut term, &mut ty), searches, expecting.as_ref(), from)?;
+     }
+     if let (false, Some(expected)) = (after_expected.is_empty(), &expecting) {
++        let probe_trail = cx.metas().meta_trail.borrow().len();
++        let probe_before = cx.e.kernel.machine.budget.total_work();
+         // The type as `fallback` will compare it: with no implicit
+         // parameters left to insert (they'd be made again there).
+         let implicit_next = matches!(
+@@ -1766,10 +1793,26 @@ pub(super) fn finish_application(
+                 None => cx.mismatch(expected, &ty),
+             });
+         }
++        if crate::retries::tracing() {
++            let own: Vec<String> = cx.metas().meta_trail.borrow().iter().skip(probe_trail).map(|(m, _)| format!("?{m} := {}", cx.g().meta_solution(*m).and_then(|v| cx.quote_folded(&v).ok()).map_or("-".into(), |t| format!("{t:?}").chars().take(160).collect::<String>()))).collect();
++            eprintln!("P= compared @{:?} steps={} own from {metas_from}: {own:#?}", after_expected.first().map(|a| a.0.span().start), cx.e.kernel.machine.budget.total_work() - probe_before);
++        }
+         // With the expected type compared, a lambda that still fails is
+         // blamed against the goal as it now stands, not the in-place one.
+         *first_error = None;
+         for (value, dom, placeholder, id) in after_expected {
++            let mut shadow = false;
++            if let Some((_, was, e, took, trail)) = asked.as_deref().and_then(|a| a.iter().find(|a| a.0 == id)) {
++                let now = cx.quote_folded(&dom)?;
++                let same = told_nothing(cx, was, &now, *trail);
++                if crate::retries::tracing() { eprintln!("P: @{} told nothing: {same}", value.span().start); }
++                if same && std::env::var_os("STITCHWORT_SHADOW").is_some() {
++                    shadow = true;
++                } else if same {
++                    crate::known_arms::count_more(cx.e, *took);
++                    return Err(e.clone());
++                }
++            }
+             let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
+             // Held arguments inside are held again, not put off
+             // (`explicit_arg_failed`).
+@@ -1780,8 +1823,11 @@ pub(super) fn finish_application(
+             let fired = first.map(|(_, first)| {
+                 crate::retries::fire(crate::retries::Site::LambdaLate, Some(value.span()), first)
+             });
+-            let checked = check_arg(cx, &head, value, &dom);
++            let checked = probed(cx, "held", value, &dom, |cx| check_arg(cx, &head, value, &dom));
+             cx.e.decl.holds_put_off.set(put_off);
++            if shadow {
++                eprintln!("SHADOW @{} {}", value.span().start, if checked.is_ok() { "SUCCEEDED" } else { "failed again" });
++            }
+             if let Some(fired) = fired {
+                 fired.outcome(&checked);
+             }
+@@ -2883,3 +2929,67 @@ pub(super) fn partial_callback(
+     }
+     Some(diagnostic)
+ }
++
++// THROWAWAY PROBE
++thread_local! { static PROBE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
++pub(super) fn probed<'e, T>(cx: &mut Ctx<'e>, how: &str, value: &Expr, dom: &Value, f: impl FnOnce(&mut Ctx<'e>) -> Result<T>) -> Result<T> {
++    if !crate::retries::tracing() { return f(cx); }
++    let shown = cx.show(dom);
++    let unknowns = crate::check::unknowns_in(cx, dom).map(|u| u.iter().filter(|(_, s)| s.is_none()).count());
++    let mut ctx_unknowns = 0;
++    for l in 0..cx.level() { ctx_unknowns += crate::check::unknowns_in(cx, &cx.types[l]).map_or(999, |u| u.iter().filter(|(_, s)| s.is_none()).count()); }
++    let mark = cx.e.attempt.mark();
++    let (metas, trail) = (mark.metas(), mark.trail());
++    let depth = PROBE_DEPTH.with(|d| d.replace(d.get() + 1));
++    let norm: String = shown.chars().filter(|c| !c.is_ascii_digit()).collect();
++    let h = norm.bytes().fold(5381u32, |h, b| h.wrapping_mul(33) ^ u32::from(b));
++    eprintln!("{:i$}P> {how} @{} goal#{h:08x} unk={unknowns:?} ctxunk={ctx_unknowns} waits={:?} po={} level={} {}", "", value.span().start, cx.e.decl.lambda_waits.get(), cx.e.decl.holds_put_off.get(), cx.level(), norm.replace('\n', " ").chars().take(230).collect::<String>(), i = depth * 2);
++    if let Ok(t) = cx.quote_folded(dom) { let ms: Vec<usize> = t.subterms().filter_map(|(t,_)| match t { Term::Meta(m) => Some(*m), _ => None }).collect(); eprintln!("{:i$}P. metas={metas} trail={trail} mentions {ms:?}", "", i = depth * 2); }
++    let before = cx.e.kernel.machine.budget.total_work();
++    let r = f(cx);
++    let took = cx.e.kernel.machine.budget.total_work() - before;
++    let outside = cx.metas().meta_trail.borrow().get(trail..).unwrap_or_default().iter().filter(|(m, _)| *m < metas).count();
++    PROBE_DEPTH.with(|d| d.set(depth));
++    eprintln!("{:i$}P< {how} @{} {} steps={took} solved_outside={outside}", "", value.span().start, match &r { Ok(_) => "ok".to_string(), Err(e) => format!("ERR {} @{:?}", e.message.lines().next().unwrap_or("").chars().take(70).collect::<String>(), e.labels.first().map(|l| l.span.start)) }, i = depth * 2);
++    r
++}
++
++fn told_nothing(cx: &Ctx, was: &Term, now: &Term, trail: usize) -> bool {
++    let g = cx.g();
++    let mut pairs: Vec<(usize, usize)> = Vec::new();
++    let mut work = vec![(was, now)];
++    while let Some((a, b)) = work.pop() {
++        let (a, b) = (a.strip_loc(), b.strip_loc());
++        match (a.spine().0, b.spine().0) {
++            (Term::Meta(m), Term::Meta(n)) => {
++                if g.meta_solution(*n).is_some() { return false; }
++                match pairs.iter().find(|(x, y)| x == m || y == n) {
++                    Some(p) if *p != (*m, *n) => return false,
++                    Some(_) => {}
++                    None => pairs.push((*m, *n)),
++                }
++                continue;
++            }
++            (Term::Meta(_), _) | (_, Term::Meta(_)) => return false,
++            _ => {}
++        }
++        if std::mem::discriminant(a) != std::mem::discriminant(b) { return false; }
++        match (a, b) {
++            (Term::Data(x, _), Term::Data(y, _)) if x != y => return false,
++            (Term::Ctor(x, i, _), Term::Ctor(y, j, _)) if x != y || i != j => return false,
++            _ => {}
++        }
++        let (mut xs, mut ys) = (Vec::new(), Vec::new());
++        a.for_each_child(|c, _| xs.push(c));
++        b.for_each_child(|c, _| ys.push(c));
++        if xs.len() != ys.len() || (xs.is_empty() && !stitchwort_core::value::same_term(a, b)) { return false; }
++        work.extend(xs.into_iter().zip(ys));
++    }
++    let solved: Vec<usize> = cx.metas().meta_trail.borrow()[trail..].iter().map(|(m, _)| *m).collect();
++    // Not mentioned by the context.
++    (0..cx.level()).all(|l| [&cx.types[l], &cx.env[l]].into_iter().all(|v| {
++        crate::check::unknowns_in(cx, v).is_some_and(|u| u.iter().all(|(m, _)| !solved.contains(m) && !pairs.iter().any(|(x, y)| x == m || y == m)))
++    }))
++}
++
++thread_local! { static ARGS_PUT_OFF: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+diff --git a/crates/elab/src/check/compare.rs b/crates/elab/src/check/compare.rs
+index ee327a604d..7c8d2de30b 100644
+--- a/crates/elab/src/check/compare.rs
++++ b/crates/elab/src/check/compare.rs
+@@ -488,6 +488,9 @@ fn waiting_for_the_outermost(
+         Err(e) if used && !crate::undo::fatal(&e) => e,
+         first => return first,
+     };
++    if std::env::var_os("STITCHWORT_NO_SECOND").is_some() {
++        return Err(failed);
++    }
+     snapshot.restore(cx);
+     let _noted = crate::progress::retrying(cx.e, &failed);
+     let fired = crate::retries::fire(
+diff --git a/crates/elab/src/known_arms.rs b/crates/elab/src/known_arms.rs
+index 4701c4e0b7..979c4534ad 100644
+--- a/crates/elab/src/known_arms.rs
++++ b/crates/elab/src/known_arms.rs
+@@ -185,6 +185,12 @@ pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
+     saved.set(saved.get().saturating_add(took));
+ }
+ 
++/// Counts `took` steps of a check that isn't made.
++pub(crate) fn count_more(e: &crate::Elaborator, took: u64) {
++    let saved = &e.decl.known_arms.saved;
++    saved.set(saved.get().saturating_add(took.min(MOST_STEPS)));
++}
++
+ struct FailedArm {
+     at: At,
+     /// The arm's right-hand side, printed: its shape and every span, without

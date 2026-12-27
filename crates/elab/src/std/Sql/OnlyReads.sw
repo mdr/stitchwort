@@ -95,7 +95,7 @@ theorem Sql.Steps.transactionThen ∀ [failing: Bool] [rule: db → Prop] [busy:
     (steps: Sql.Stepping.Steps failing rule body)
     (after: ∀ (x: a) => Sql.Stepping.Steps failing rule (() => next x)):
     Sql.Stepping.Steps failing rule (() => next (Sql.transaction (busy := busy) body)) :=
-  Sql.Steps.bind [prog := () => Sql.transaction (busy := busy) body] (Sql.Steps.transaction steps) after
+  Sql.Steps.bind [first := () => Sql.transaction (busy := busy) body] (Sql.Steps.transaction steps) after
 
 --| [`Sql.Steps.transactionThen`] where what comes after may read the clock.
 theorem Sql.StepsWithClock.transactionThen ∀ [failing: Bool] [rule: db → Prop] [busy: Text → {Fail} r]
@@ -104,7 +104,7 @@ theorem Sql.StepsWithClock.transactionThen ∀ [failing: Bool] [rule: db → Pro
     (after: ∀ (x: a) => Sql.Stepping.StepsWithClock failing rule (() => next x)):
     Sql.Stepping.StepsWithClock failing rule (() => next (Sql.transaction (busy := busy) body)) :=
   Sql.StepsWithClock.bind
-    [prog := () => Sql.transaction (busy := busy) body]
+    [first := () => Sql.transaction (busy := busy) body]
     (Sql.StepsWithClock.transaction steps)
     after
 
