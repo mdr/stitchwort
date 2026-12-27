@@ -1,5 +1,5 @@
 {
-  "next": 8742,
+  "next": 8743,
   "tickets": [
     {
       "id": 47,
@@ -85178,7 +85178,7 @@
     {
       "id": 8419,
       "title": "W-MATCH-NOT-FOUND isn't given when the goal is a stuck call such as a rule's .Keeps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85186,7 +85186,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8363.\n\nSW-8423 read the cause: patlet::proposition answers false for a stuck call. A cure would also warn on accepted proofs, so sweep before merging.",
+      "body": "From SW-8363.\n\nSW-8423 read the cause: patlet::proposition answers false for a stuck call. A cure would also warn on accepted proofs, so sweep before merging.\n\nDone (7a28aaecae), in batch 85: the kernel's sort decides for a stuck goal. 1 new warning in 1,386 accept examples, a right one; none in std or tools/fmt.",
       "created": "2026-12-25",
       "updated": "2026-12-27",
       "commits": []
@@ -90742,7 +90742,7 @@
     {
       "id": 8720,
       "title": "match fits: (put row).refused with …, in a proof, is E-MATCH-MOTIVE; a helper theorem on any option gets round it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90750,7 +90750,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.\n\nDone (908be74959), read by the orchestrator, in batch 85: proofs in the fields of a constructor's value are taken out too, only where every other way has failed, for a written match in a proof. Accepted proofs keep their terms. Left: where the matched expression holds an if, an earlier way wins and the arm needs rewrite. Model result: Opus, worked, 53 min with SW-8419, 8732, 8733, 8735, 8737 (est. 70).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -90944,7 +90944,7 @@
     {
       "id": 8732,
       "title": "A one-letter type variable that isn't bound is answered with 'import Std.Sql.Example (a)'; and a known value left out of Spelling.Open.of gives a bare E-CASES",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90952,7 +90952,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8717's lane: the import is never what is meant for a one-letter type variable; the second should say to add the value to the list.",
+      "body": "From SW-8717's lane: the import is never what is meant for a one-letter type variable; the second should say to add the value to the list.\n\nDone (55665eaa26), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -90960,7 +90960,7 @@
     {
       "id": 8733,
       "title": "Small things left by SW-8726's lane: E-AUTO-STUCK shows (helper 1 of Node.size) rest and never says decreasing; E-STD-INTERNAL on Empty in a pattern has a note that doesn't help; E-TERMINATION could offer node.kids.attach, now shorter than a pattern",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90968,7 +90968,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From the lane's report, 27 Dec.",
+      "body": "From the lane's report, 27 Dec.\n\nDone (d1974bd829), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -90992,7 +90992,7 @@
     {
       "id": 8735,
       "title": "(x => []).reverse is told 'it is a proof for every x', about a plain function",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -91000,7 +91000,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind, 27 Dec.",
+      "body": "From Overmind, 27 Dec.\n\nCause found by SW-8720's lane, not mended: apply_first in dot.rs calls cases::is_proposition, which says yes while the function's type holds an unknown (x => []). Suggested, untested: call patlet::proposition there; leave is_proposition alone, its other callers want the cautious answer.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91024,7 +91024,7 @@
     {
       "id": 8737,
       "title": "A project's own namespace used without its import: the quick fix offers import Std.Args (Spec) before the right import Shop (Spec)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91032,7 +91032,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind, 27 Dec: examples/projects/reject/import-namespace-item-alone, between batch 78 and 81. Its guess: Std.Map.Spec is no longer offered there, which leaves one library name, and a single one gets a quick fix. The snapshot is right; the output is wrong.",
+      "body": "From Overmind, 27 Dec: examples/projects/reject/import-namespace-item-alone, between batch 78 and 81. Its guess: Std.Map.Spec is no longer offered there, which leaves one library name, and a single one gets a quick fix. The snapshot is right; the output is wrong.\n\nDone (9c8716c399), in batch 85: type synonyms stay in the list, and no library import is the quick fix where the file imports a project namespace of that name. The recorded snapshot passes unchanged.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91097,6 +91097,22 @@
       ],
       "epic": "microservice",
       "body": "From the lane's report, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8742,
+      "title": "W-MATCH-NOT-FOUND repeats what the arm's error says (sql-proof-lost-* gain up to 39 lines), and isn't given when an arm is written with a hole (h _); a match on an expression with an if inside a record with laws still needs rewrite in its arm",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8720's lane, 27 Dec. The warning could be dropped where the error has the label 'not in the goal, which has'.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
