@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `x ∈ xs ↔ Succ x ∈ xs` here
+   ╭─[ reject/auto-iff-other-side.sw:5:64 ]
+   │
+ 5 │ theorem more ∀ (xs: List Nat) (x: Nat): x ∈ xs ↔ x + 1 ∈ xs := auto
+   │                                                                ──┬─  
+   │                                                                  ╰─── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           xs = [0]
+   │           x = 0
+   │         `x ∈ xs ↔ x + 1 ∈ xs` is false
+   │ 
+   │ Note 2: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯

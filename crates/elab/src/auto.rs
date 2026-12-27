@@ -112,7 +112,7 @@ use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
-use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, Term, Value};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
@@ -1058,6 +1058,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
             Some(settled) => return settled,
             None if e.kind == Kind::NoInstance => {
+                if let Some(proof) = same_propositions(cx, &goal)? {
+                    return Ok(proof);
+                }
                 return Err(record_made_again(cx, &goal, &e)?.unwrap_or(e));
             }
             None => return Err(e),
@@ -1110,6 +1113,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 return Ok(proof);
             }
             if let Some(proof) = same_sides(cx, &goal)? {
+                return Ok(proof);
+            }
+            if let Some(proof) = same_propositions(cx, &goal)? {
                 return Ok(proof);
             }
             if (range || left.range)
@@ -2008,6 +2014,29 @@ fn same_sides(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     };
     let (a, b) = ((**a).clone(), (**b).clone());
     attempt(cx, |cx| Ok(cx.unify(&a, &b)?.then_some(Term::Refl)))
+}
+
+/// `p ↔ p`, whose decision is stuck on whether `p` holds, or has no
+/// procedure at all: each side gives itself. Only for sides that are the same
+/// as they stand; it solves no unknown.
+fn same_propositions(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
+    let Value::Data(iff, sides) = goal else {
+        return Ok(None);
+    };
+    let g = cx.g();
+    let [left, right] = &**sides else {
+        return Ok(None);
+    };
+    if !g.env.registry().is_data(Builtin::Iff, *iff) || !conv(&g, cx.level(), left, right)? {
+        return Ok(None);
+    }
+    let itself = Term::Lam(
+        "x".into(),
+        Icit::Explicit,
+        Rc::new(Term::Var(0)),
+        ProofMark::Proof,
+    );
+    Ok(Some(Term::ctor(*iff, 0, vec![itself.clone(), itself])))
 }
 
 /// For a goal about a text put together from parts with a variable of the
