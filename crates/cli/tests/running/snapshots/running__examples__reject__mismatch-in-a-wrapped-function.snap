@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-in-a-wrapped-function.sw:12:116 ]
+    │
+ 12 │ theorem number ∀ (holds: (Nat → Prop) → Nat → Prop) (rule: Nat → Prop) (h: holds (x => rule x) 1): holds rule 2 := h
+    │                                                                                                                    ┬  
+    │                                                                                                                    ╰── expected `holds rule 2`, but this has type `holds rule 1`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-in-a-wrapped-function.sw:16:3 ]
+    │
+ 16 │   h
+    │   ┬  
+    │   ╰── expected `holds (weighed [Nat] [heavy])`, but this has type `holds (weighed [Nat] [light])`
+    │ 
+    │ Note: the two types differ only in arguments the compiler fills in, shown here in `[brackets]` (an implicit or instance argument; proofs are never compared)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-in-a-wrapped-function.sw:20:3 ]
+    │
+ 20 │   h
+    │   ┬  
+    │   ╰── expected `holds (y => y + 1) [2]`, but this has type `holds (y => y + 1) [1]`
+    │ 
+    │ Note: the two types differ only in arguments the compiler fills in, shown here in `[brackets]` (an implicit or instance argument; proofs are never compared)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/mismatch-in-a-wrapped-function.sw:22:110 ]
+    │
+ 22 │ theorem computed ∀ (f: Nat → Nat) (g: (Nat → Nat) → [k: Nat] → Nat): g (x => f x) [k := 1] = g f [k := 2] := byComputing
+    │                                                                                                              ─────┬─────  
+    │                                                                                                                   ╰─────── `g f [1]` and `g f [2]` aren't equal
+    │ 
+    │ Note 1: the two sides differ only in arguments the compiler fills in, shown here in `[brackets]` (an implicit or instance argument; proofs are never compared)
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

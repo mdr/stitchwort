@@ -1701,6 +1701,19 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// `term`, showing what `also` says besides
+    /// ([`pretty::term_for_message_showing_in`]).
+    pub(super) fn show_term_showing(
+        &self,
+        term: &Term,
+        also: pretty::Unprinted,
+        full_bool: bool,
+    ) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        pretty::term_for_message_showing_in(&g, self.e, &names, term, also, full_bool)
+    }
+
     /// [`Ctx::show_hidden`], with `Bool` facts written in full
     /// ([`Ctx::show_full_bool`]).
     pub fn show_hidden_full_bool(&self, value: &Value) -> String {
@@ -1797,7 +1810,7 @@ impl<'e> Ctx<'e> {
     }
 
     /// What `a` and `b` compute to, for comparing the two.
-    fn read_for_difference(&self, a: &Value, b: &Value) -> Option<(Term, Term)> {
+    pub(super) fn read_for_difference(&self, a: &Value, b: &Value) -> Option<(Term, Term)> {
         let g = self.g();
         let level = self.level();
         // Read back only this deep: `Parse.exactly 2^128 p` unfolds 2^128
