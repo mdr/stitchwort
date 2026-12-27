@@ -5620,6 +5620,12 @@ impl Elaborator {
         self.begin_proof_time(members);
         let mut bodies: Vec<(DefId, Term)> = Vec::new();
         let mut helpers: Vec<(DefId, Term)> = Vec::new();
+        // Whether `cases` may look inside calls early (`cases_followed.rs`).
+        let mut looks = matches!(members, [(_, Decl::Signature { theorem: true, .. }, _)]);
+        // The check of a body that is made again without.
+        let mut started_over = None;
+        // Whether the group is final before its turn below.
+        let mut admitted = false;
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
         // Where the bodies begin again when a member is given another type
@@ -5648,7 +5654,7 @@ impl Elaborator {
             self.caches.cost_wanted.borrow_mut().clear();
             let mut start = self.kernel.mark();
             self.keep_declared();
-            let before = self.before_body();
+            let before = self.before_body(looks);
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
@@ -5669,6 +5675,15 @@ impl Elaborator {
                 if let Some(fired) = fired {
                     fired.outcome(&checked);
                 }
+            }
+            // Before its type is changed for what it failed with.
+            if let Err(first) = &checked
+                && self.starts_over(first, &before, start.clone())
+            {
+                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
+                looks = false;
+                index = 0;
+                continue;
             }
             // A body that moves a computation in its bare row `{e}` into a
             // handler's row needs `e` total: checked again with it
@@ -5746,11 +5761,14 @@ impl Elaborator {
                     Err(e) => checked = Err(e),
                 }
             }
-            let checked = checked.or_else(|first| {
-                self.without_early_looks(first, &before, start.clone(), |e| {
-                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
-                })
-            });
+            if let Err(first) = &checked
+                && self.starts_over(first, &before, start.clone())
+            {
+                started_over = Some(retries::fire(retries::Site::NoEarlyLooks, None, first));
+                looks = false;
+                index = 0;
+                continue;
+            }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
                 self.cases_followed(first, &before, start.clone(), |e| {
@@ -5758,12 +5776,33 @@ impl Elaborator {
                 })
             });
             let checked = checked.map_err(|first| {
-                self.said_where(first, &before, start, |e| {
+                self.said_where(first, &before, start.clone(), |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });
+            if let Some(again) = started_over.take() {
+                again.outcome(&checked);
+            }
             match checked {
                 Ok((body, joined)) => {
+                    if self.decl.cases_followed.looked() {
+                        let group: Vec<_> = std::iter::once((*id, body.clone()))
+                            .chain(joined.iter().cloned())
+                            .collect();
+                        let (kernel, tables) = (&mut self.kernel, &self.tables);
+                        match kernel::define_group_or_leave(kernel, tables, &group) {
+                            Ok(()) => admitted = true,
+                            Err(d) if self.starts_over(&d, &before, start) => {
+                                let site = retries::Site::NoEarlyLooks;
+                                started_over = Some(retries::fire(site, None, &d));
+                                looks = false;
+                                index = 0;
+                                continue;
+                            }
+                            // Refused below, as any other.
+                            Err(_) => {}
+                        }
+                    }
                     bodies.push((*id, body));
                     helpers.extend(joined);
                     if let Some((_, Some(at))) = retyped.iter().find(|(r, _)| r == id) {
@@ -5820,7 +5859,9 @@ impl Elaborator {
         // what a dot call means: the kernel gets the groups the checked
         // bodies really make. One declaration stays one group with its
         // helpers.
-        let defined = if deferred {
+        let defined = if admitted {
+            Ok(())
+        } else if deferred {
             // Each member is final once stated, so a mutual group is
             // settled one member at a time. The deferral rule left out
             // everything `leave_stated` refuses but a statement that

@@ -34,3 +34,18 @@ theorem fitting ∀ (read: Nat → Way) (n: Nat): Fits (read n) := MkFits arithm
 theorem noughtInside ∀ (read: Nat → Way) (use: (way: Way) → Fits way → Nat → Nat) (prog: () → {Ask} Nat):
     use (read 0) (fitting read 0) (twice (() => either (read 0) prog)) = use (read 0) (fitting read 0) 0 :=
   cases
+
+-- Here the look splits `read 0` and comes to a case that `t` closes by the theorem
+-- itself, at no smaller argument, which can't be shown to terminate. The tries after it
+-- never need `t`. The two after it are the same, each by the other.
+theorem itself ∀ (use: Nat → Nat) (read: Nat → Way) (prog: () → {Ask} Nat):
+    use (twice (() => either (read 0) prog)) = use 0 :=
+  cases then itself use (_ => { on = True, size = 0 }) prog
+
+theorem byOther ∀ (use: Nat → Nat) (read: Nat → Way) (prog: () → {Ask} Nat):
+    use (twice (() => either (read 0) prog)) = use 0 :=
+  cases then byOne use (_ => { on = True, size = 0 }) prog
+
+theorem byOne ∀ (use: Nat → Nat) (read: Nat → Way) (prog: () → {Ask} Nat):
+    use (twice (() => either (read 1) prog)) = use 0 :=
+  cases then byOther use (_ => { on = True, size = 0 }) prog

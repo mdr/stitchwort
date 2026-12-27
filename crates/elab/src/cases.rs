@@ -334,8 +334,8 @@ enum Early {
     /// It stops where it would split what is left of an unknown program as
     /// data a second time on the way to one case ([`Run::rests`]).
     Stops,
-    /// It is the look inside, with few steps ([`EARLY`]).
-    Looks,
+    /// It is the look inside, with so many steps, few ([`EARLY`]).
+    Looks(u64),
 }
 
 /// The evaluation steps of [`Early::Looks`]: three times what the proof about
@@ -358,13 +358,13 @@ impl Way {
     /// Whether a try that fails takes its steps from a pool of so many for
     /// each attempt at a body ([`crate::known_arms::KnownArms::whole_left`]).
     fn pooled(self) -> bool {
-        self.manner.apart() || self.early == Early::Looks
+        self.manner.apart() || matches!(self.early, Early::Looks(_))
     }
 
     /// The most steps such a try has.
     fn steps(self) -> u64 {
         match self.early {
-            Early::Looks => EARLY,
+            Early::Looks(steps) => steps,
             Early::No | Early::Stops => STEPS,
         }
     }
@@ -1410,8 +1410,9 @@ fn all_tries(
 }
 
 /// What the first try does at such a split: stops, unless
-/// `STITCHWORT_CASES_RESTS` says to go on, or the kernel refused what a body
-/// with such looks came to ([`crate::cases_followed`]).
+/// `STITCHWORT_CASES_RESTS` says to go on, or the declaration couldn't be
+/// checked again without looks if it failed after one
+/// ([`crate::cases_followed`]).
 fn first_try(cx: &Ctx) -> Early {
     match !crate::rest_count::off() && cx.e.decl.cases_followed.may_look() {
         true => Early::Stops,
@@ -1453,6 +1454,11 @@ fn inside_early(
     let g = cx.g();
     let budget = &g.machine.budget;
     budget.set_apart(budget.total_work() - began);
+    // What the declaration has: the first try may close the goal in fewer.
+    let left = match budget.is_running() {
+        true => budget.work_left(),
+        false => EARLY,
+    };
     let pool = crate::known_arms::Pool::Early;
     cx.e.decl.known_arms.change_pools(pool);
     let errors = cx.e.attempt.branch_errors.borrow().len();
@@ -1471,7 +1477,7 @@ fn inside_early(
             or_first: true,
             last: Last::Inside,
             manner,
-            early: Early::Looks,
+            early: Early::Looks(EARLY.min(left)),
         };
         let told = (&unused, &unused, &Wants::default());
         attempt(cx, targets, body, *span, expected, way, told).map(Some)
@@ -1891,7 +1897,7 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
         early,
     } = way;
     let name = match (thrifty, or_first, last) {
-        _ if early == Early::Looks => "inside computations, early",
+        _ if matches!(early, Early::Looks(_)) => "inside computations, early",
         _ if manner.large => "what the program tests, whole, in cases of any size",
         _ if manner.reads == Reads::Whole => "what the program tests, whole",
         (true, ..) => "hypotheses first",

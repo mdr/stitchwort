@@ -2778,7 +2778,6 @@ impl Elaborator {
             if crate::undo::fatal(&d) {
                 return d;
             }
-            self.decl.cases_followed.note_refused();
             if let Some(reason) = std::iter::once(&d.message)
                 .chain(d.labels.iter().map(|l| &l.message))
                 .find(|m| m.contains("which isn't finished"))

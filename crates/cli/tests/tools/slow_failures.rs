@@ -89,3 +89,19 @@ fn an_unknown_program_is_not_split_without_end() {
 }
 
 const UNKNOWN_PROGRAM_LIMIT: u64 = 20_000_000;
+
+/// Looking inside the calls early takes more steps than the tries it comes
+/// before, on each of the theorem's four parts: 2,659,536 steps on 27 Dec
+/// 2026, where 2,170,500 were enough without. A declaration that has only
+/// those is checked without the looks (SW-8870).
+#[test]
+fn an_early_look_takes_no_steps_that_a_declaration_needs() {
+    let (checked, stderr) = checked_within(
+        "early-look-costs-more",
+        include_str!("slow_failures/early-look-costs-more.sw.txt"),
+        LOOKS_LIMIT,
+    );
+    assert!(checked, "the file checks in the steps it has:\n{stderr}");
+}
+
+const LOOKS_LIMIT: u64 = 2_400_000;
