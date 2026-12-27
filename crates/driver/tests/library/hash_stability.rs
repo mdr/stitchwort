@@ -11,7 +11,7 @@
 //! substrings. A part that matches no example or project is an error, so a
 //! typo can't pass by sweeping nothing.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
@@ -197,6 +197,16 @@ fn added_lines<T, E>(
     Ok(lines(session, d, f))
 }
 
+/// The `examples/` folder [`examples`] and [`projects`] read:
+/// `STITCHWORT_EXAMPLES_DIR`, or this checkout's. The variable lets a binary
+/// built in another checkout record this one's hashes (`dev/run-test`).
+fn examples_root() -> PathBuf {
+    std::env::var_os("STITCHWORT_EXAMPLES_DIR").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"),
+        PathBuf::from,
+    )
+}
+
 /// Whether `EXAMPLES` is filtering the examples.
 fn filtering() -> bool {
     std::env::var("EXAMPLES").is_ok_and(|filter| !filter.is_empty())
@@ -210,7 +220,7 @@ fn filtering() -> bool {
 /// example another binary sweeps still counts, and only a part naming nothing
 /// anywhere is an error.
 fn all_names() -> Vec<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let root = examples_root();
     let mut names = Vec::new();
     sw_files(&root, &mut names);
     let Ok(kinds) = std::fs::read_dir(root.join("projects")) else {
@@ -517,7 +527,7 @@ fn prelude() {
 #[test]
 fn examples() {
     let _unknown = check_examples_filter();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let root = examples_root();
     let mut files: Vec<(&str, std::path::PathBuf)> = Vec::new();
     for dir in ["accept", "extract"] {
         let mut found: Vec<_> = std::fs::read_dir(root.join(dir))
@@ -1121,7 +1131,7 @@ fn matches_admitted_early_keep_source_order() {
 #[test]
 fn projects() {
     let _unknown = check_examples_filter();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/projects/accept");
+    let root = examples_root().join("projects/accept");
     let mut dirs: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
         .map(|e| e.unwrap().path())

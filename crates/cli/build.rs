@@ -63,17 +63,120 @@ fn emit_profile_subdir() {
     );
 }
 
-/// The commit this build is of, as `STITCHWORT_GIT_COMMIT`, for `--version`
-/// and `stitchwort version`: the environment variable of that name when the
-/// build sets it (`dev/build-base` and the flake's `stitchwort-bin` do),
-/// else `unknown`. It reads no git: watching HEAD would rerun this script,
-/// and recompile the CLI crate, on every commit in every checkout.
+/// Which sources this build is of, for `--version` and `stitchwort version`:
+/// `STITCHWORT_GIT_COMMIT`, the variable of that name when the build sets it
+/// (`dev/build-base` and the flake's `stitchwort-bin` do), else the last
+/// commit that touched what the CLI is compiled from, with `-dirty` if the
+/// checkout had changes to it; and for such a build `STITCHWORT_BUILT`, the
+/// time, since the commit alone doesn't tell two of them apart. `unknown`
+/// without git.
+///
+/// The script asks to be run again when one of those sources changes, which
+/// recompiles this crate anyway, and never for a commit: watching HEAD would
+/// recompile it on every commit in every checkout. Naming the last commit of
+/// the sources, not HEAD, keeps the variables, and so kache's key for this
+/// crate, the same in every checkout with the same sources.
 fn emit_git_commit() {
     println!("cargo:rerun-if-env-changed=STITCHWORT_GIT_COMMIT");
-    let commit = std::env::var("STITCHWORT_GIT_COMMIT")
+    let given = std::env::var("STITCHWORT_GIT_COMMIT")
         .ok()
         .map(|c| c.trim().to_string())
-        .filter(|c| !c.is_empty())
-        .unwrap_or_else(|| "unknown".to_string());
+        .filter(|c| !c.is_empty());
+    let (commit, built) = match given {
+        Some(commit) => (commit, String::new()),
+        None => commit_of_sources().unwrap_or(("unknown".to_string(), String::new())),
+    };
     println!("cargo:rustc-env=STITCHWORT_GIT_COMMIT={commit}");
+    println!("cargo:rustc-env=STITCHWORT_BUILT={built}");
+}
+
+/// The commit and the time [`emit_git_commit`] gives a build that isn't told
+/// its commit, having asked cargo to watch the sources.
+fn commit_of_sources() -> Option<(String, String)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut paths = vec!["Cargo.lock".to_string(), "docs/codes".to_string()];
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("Cargo.lock").display()
+    );
+    for name in linked_crates(&root) {
+        let folder = format!("crates/{name}");
+        for file in ["Cargo.toml", "build.rs"] {
+            let file = format!("{folder}/{file}");
+            if root.join(&file).is_file() {
+                println!("cargo:rerun-if-changed={}", root.join(&file).display());
+                paths.push(file);
+            }
+        }
+        watch_files(&root.join(&folder).join("src"));
+        paths.push(format!("{folder}/src"));
+    }
+    // The library is read when the compiler runs, not built into it.
+    paths.push(":(exclude,glob)crates/**/*.sw".to_string());
+    let git = |command: &[&str]| {
+        let run = std::process::Command::new("git")
+            .arg("--no-optional-locks")
+            .args(command)
+            .arg("--")
+            .args(&paths)
+            .current_dir(&root)
+            .output()
+            .ok()?;
+        let text = String::from_utf8(run.stdout).ok()?;
+        run.status.success().then(|| text.trim().to_string())
+    };
+    let commit = git(&["log", "-1", "--abbrev=10", "--format=%h"]).filter(|c| !c.is_empty())?;
+    if git(&["status", "--porcelain"])?.is_empty() {
+        return Some((commit, String::new()));
+    }
+    let time = std::process::Command::new("date")
+        .args(["-u", "+%Y-%m-%d %H:%M UTC"])
+        .output()
+        .ok()
+        .and_then(|run| String::from_utf8(run.stdout).ok())
+        .unwrap_or_default();
+    Some((format!("{commit}-dirty"), time.trim().to_string()))
+}
+
+/// The folders under `crates/` of the crates this one links, itself included:
+/// every `stitchwort-…` named under a `dependencies` heading of a manifest,
+/// but not under `dev-dependencies`.
+fn linked_crates(root: &Path) -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut waiting = vec!["cli".to_string()];
+    while let Some(name) = waiting.pop() {
+        let manifest = root.join("crates").join(&name).join("Cargo.toml");
+        let Ok(text) = std::fs::read_to_string(manifest) else {
+            continue;
+        };
+        if !found.insert(name) {
+            continue;
+        }
+        let mut dependencies = false;
+        for line in text.lines() {
+            if line.starts_with('[') {
+                dependencies = line.ends_with("dependencies]") && !line.contains("dev-dep");
+            } else if let Some(rest) = line.strip_prefix("stitchwort-")
+                && dependencies
+            {
+                let end = rest.find(['.', ' ', '=']).unwrap_or(rest.len());
+                waiting.push(rest[..end].to_string());
+            }
+        }
+    }
+    found
+}
+
+/// Asks cargo to watch each file under `dir` but the library's: one by one,
+/// since a watched folder counts everything in it. A new file is noticed by
+/// the edit of the file that names it.
+fn watch_files(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            watch_files(&path);
+        } else if path.extension().is_none_or(|e| e != "sw") {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+    }
 }

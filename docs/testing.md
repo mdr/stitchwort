@@ -424,6 +424,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_BIG_READBACK` | Prints each read-back over this many nodes, with the declaration, source positions and a backtrace. | count | `check` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_BORROW_DUMP` | Dumps the borrow inference of the globals whose name contains the value. | name | `run`, `build` | |
 | `STITCHWORT_BUILD` | Builds test facts while elaborating; `0` turns it off. | on unless `0` | `check` | |
+| `STITCHWORT_BUILT` | Not set by hand: `build.rs` records the time of a build of changed sources, for `stitchwort version`. | build-time | build | |
 | `STITCHWORT_CACHE_DEBUG` | Prints `check cache: …` lines: what the check cache replayed, loaded, elaborated or wrote, and why. | switch | `check`, `test`, `run`, `lsp` | [Check-cache switches](#check-cache-switches) |
 | `STITCHWORT_CALL_COUNTS` | Prints the call-count report to stderr when the run ends, in builds that count calls. Needs a build with `stitchwort-rt/call-counts`: the runtime library with `cargo build --release -p stitchwort-standalone --features call-counts` (`task profile:native` does this), or the CLI with `--features stitchwort-rt/call-counts`. | switch | `run` | |
 | `STITCHWORT_CARRY_CHILD` | Marks the child processes of the `carry_across_a_library_change` test. | set | tests | |
@@ -463,10 +464,11 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_ENV_METRICS` | `1` counts how long closure environments are when extended; the `--timings` report prints the table. | `1` | `check` | |
 | `STITCHWORT_EVAL_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the evaluator's sources into the binary (cache key for test results). | build-time | `test` | |
 | `STITCHWORT_EVAL_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_EVAL_FINGERPRINT` covers. | build-time | `test` | |
+| `STITCHWORT_EXAMPLES_DIR` | The `examples/` folder `hash_stability`'s `examples` and `projects` read, for a test binary built in another checkout (`dev/run-test --binary`). | folder | tests | |
 | `STITCHWORT_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the sources into the binary; part of every cache key. | build-time | `check` | |
 | `STITCHWORT_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_FINGERPRINT` covers. | build-time | `check` | |
 | `STITCHWORT_FULL_TERMS` | Messages show terms in full, not cut with `…`. | switch | `check` | |
-| `STITCHWORT_GIT_COMMIT` | The commit the binary reports; a build sets it (`dev/build-base`, the flake), else `unknown`. | commit | build | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_GIT_COMMIT` | The commit the binary reports (`stitchwort version`); a build may set it (`dev/build-base`, the flake), else it is the last commit that touched the CLI's sources, with `-dirty` if they had other changes, or `unknown` without git. | commit | build | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_GLUE` | Glued evaluation while elaborating; `0` turns it off, for comparison. | on unless `0` | `check` | |
 | `STITCHWORT_GUARD` | Build-time: the stack guard size in bytes for the web crate (empty is the default). | bytes | web build | [Stack](#stack) |
 | `STITCHWORT_GUIDE_CHAPTER` | Limits the guide quoting test to chapters whose file name contains this text (`task guide:one CHAPTER=…`), and the guide examples test (`the_guide_examples_check_and_pass_their_tests`) to the example files those chapters quote. | text | tests | [Snapshots](#snapshots-and-generated-text) |

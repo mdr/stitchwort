@@ -883,6 +883,16 @@ fn version_reports_the_std_dir_and_fingerprint() {
     assert_eq!(json["std"]["path"], a.display().to_string());
     assert_eq!(json["std"]["found_by"], "--std-dir");
     assert_eq!(json["std"]["fingerprint"], fingerprint(&a_out));
+    // A build in a checkout says what it is of (SW-8417).
+    let commit = json["commit"].as_str().unwrap();
+    if Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../.git")
+        .exists()
+    {
+        assert_ne!(commit, "unknown");
+    }
+    assert_eq!(json["built"].is_string(), commit.ends_with("-dirty"));
+    assert!(a_out.contains(&format!("({commit}")), "{a_out}");
 
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .arg("--version")
