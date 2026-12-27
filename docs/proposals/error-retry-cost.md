@@ -1015,3 +1015,67 @@ argument and the plain one, in each of `settle_body`'s two passes). None can suc
 before the row is known; with the row, the whole body takes 1.4 s. Trying `rows_known`
 before `settle_body` when the failure is under an open row would save half [estimated].
 Until then, `_` for the routes is the quicker way to write it.
+
+## 14. A second check for a name that was a plain value (27 December 2026)
+
+SW-8766. The mistake in `failed_arm_cost/handler.sw` added 14 M steps after SW-8326. It
+added 17 M with batch 71's compiler, and 60 to 62 M with those of batches 78, 80, 85 and 87
+[measured]. SW-8527 (batch 75) brought it: a call the effects pre-pass can't judge is taken
+to perform nothing in a declaration's first check, and if that fails there is a second,
+which tries each `match` as plain code and then runs it.
+
+Here nothing had to be judged. The proof matches `(holdById id).first.means way theatre`
+with `Some hold`, and `means` is a field of `Sql.Reading db out`, declared to give an `out`.
+The pre-pass read that `out`, not the `Option Hold` it stands for, so `hold` might have been
+a computation. Any use of the name then asked for the second check, 45 M of the 62 M steps.
+Any failing proof with an arm under such a call paid the same.
+
+**What is built** (`bound_names.rs`, "A name of an arm that is a plain value"): where an arm
+binds a name whose type isn't known, the type matched is read again with the parameters
+that the receivers' types tell. It is used only to say *no*: a name of a data type known in
+full, with no computation in it, performs nothing alone; nor do the halves of a proof of
+`p ∧ q`. A name found to be a computation, or a function, is judged as before.
+
+| `droppedKeeps`, M steps | before | after |
+|---|---|---|
+| right | 1.772 | 1.773 |
+| with the mistake | 63.6 | 18.8 |
+
+[measured] SW-8725's marks for errors that no run avoids don't help here: they are for data
+arguments, and this error is a proof's.
+
+**What is left.** A method of such a name (`hold.id.max 1`) still can't be judged, since the
+type is kept only for the *no* above.
+
+## 15. Known rows first (27 December 2026)
+
+SW-8766, the end of §13: the routes of a service written out, not found with `_`. The body
+fails while its handlers' row is unknown, whatever the proofs are, and `rows_known` then
+checks it with the row. Before that, `settle_body` checked it once more with the row still
+unknown, and where the row's abilities came out of order, `row_order` checked it twice more
+in each of those two passes: up to six passes that couldn't succeed.
+
+**What is built.** If the body failed with a computation moved between rows partly unknown,
+`settle_retried` and `rows_in_order` leave their further ways for later, and `rows_known`
+tries first (`state::SettleOff`, `lib.rs`). If that checks, it is the answer. If not, the
+ways left are made after all, and it goes on as it did before, so nothing is refused that
+was accepted. A failure with the rows known is kept meanwhile (`FailedEarly`), so that a
+wrong proof doesn't pay for that pass twice.
+
+A body that both ways could save now has the term of the known rows. The terms of the
+programs below kept their sizes.
+
+Steps of `everyRequest`, in M [measured]:
+
+| program | before | after |
+|---|---|---|
+| the trial's four routes, written out | 238.4 | 124.5 |
+| the same, with `_` | 34.5 | 29.3 |
+| the same, written out, route 4 with another handler's proof | 382.1 | 381.7 |
+| `http-endpoint-rule.sw`, its three routes written out | 658.9 | 102.6 |
+| the same, with `_`, as it stands | 21.3 | 15.3 |
+
+**What is left.** Written out still costs four to seven times what `_` does. The one pass
+with the row unknown compares the handlers twice, for `propagate_failed`'s argument and the
+plain one, about 12 s each for the trial's under load. A wrong proof pays for all the ways,
+as before.

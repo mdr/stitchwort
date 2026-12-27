@@ -37,6 +37,25 @@ pub(crate) enum HolesRetry {
     Always,
 }
 
+/// When a body that failed with type arguments settled from the expected type
+/// is checked with none (`Elaborator::settle_retried`), and one that failed
+/// with a row out of order with that put right (`Elaborator::rows_in_order`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SettleOff {
+    /// As soon as it fails.
+    #[default]
+    AtOnce,
+    /// Not until its rows are given from the start, if it failed with some
+    /// that were used before they were known (`Elaborator::rows_known`).
+    MayWait,
+    /// The same, and the first of these waits.
+    Waited,
+    /// The same, and the second does, whether or not the first does.
+    OrderWaited,
+    /// Now: the check with them settled was made before.
+    Alone,
+}
+
 /// An argument written `_` ([`Decl::holes_watched`]).
 pub(crate) struct WatchedHole {
     /// Its address.
@@ -413,6 +432,9 @@ pub(crate) struct Decl {
     /// What a call does that settles as empty a row the code around has yet
     /// to work out (`Elaborator::rows_known`).
     pub(crate) outer_rows: Cell<crate::effects::OuterRows>,
+    /// When a body that failed is checked with no type argument settled, or
+    /// with its rows in order.
+    pub(crate) settle_off: Cell<SettleOff>,
     /// The names of the `let`s in the body whose lambda was taken to perform
     /// nothing while the row it used was one the code around has yet to work
     /// out (`effects::note_let_rows`), in an attempt undone too: for the
@@ -793,6 +815,7 @@ impl Decl {
             row_seeds,
             moved_open,
             outer_rows,
+            settle_off,
             let_rows,
             row_joins,
             further,
@@ -908,6 +931,7 @@ impl Decl {
             ("row_seeds", row_seeds.borrow().is_empty()),
             ("moved_open", moved_open.borrow().is_none()),
             ("outer_rows", outer_rows.get() == Default::default()),
+            ("settle_off", settle_off.get() == Default::default()),
             ("let_rows", let_rows.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),

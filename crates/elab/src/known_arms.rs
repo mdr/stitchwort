@@ -775,6 +775,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         moved_open: _,
         // The same all through an attempt at a body.
         outer_rows: _,
+        settle_off: _,
         // Only a message reads it.
         let_rows: _,
         row_joins: _,
