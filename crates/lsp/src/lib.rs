@@ -6383,17 +6383,13 @@ fn watch_cancel(session: &mut Session, cancel: Arc<AtomicBool>) {
     session.elab.kernel.machine.budget.watch_cancel(true);
 }
 
-/// A session for a proof search. With the library's check cache loaded
-/// ([`Options::library`]) it is made as the server's own sessions are, so
-/// that the cache's keys match and the search doesn't check the library
-/// again (seconds); otherwise it is a plain session. Navigation recording
+/// A session for a search, made as the checker's are, so that its keys are
+/// those of the library's entries that the checker wrote to the project's
+/// cache and of the ones that an installed binary has: with others, the first
+/// search checks the whole library again, for minutes. Navigation recording
 /// only adds to what a session keeps; it doesn't change what it elaborates.
 fn search_session(server: &Options) -> Session {
-    if server.library.get().is_some() {
-        library_session(server)
-    } else {
-        Session::for_stack(server.stack)
-    }
+    library_session(server)
 }
 
 /// A session with the library loaded that a search thread keeps between the
