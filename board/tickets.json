@@ -1,5 +1,5 @@
 {
-  "next": 8837,
+  "next": 8839,
   "tickets": [
     {
       "id": 47,
@@ -92817,7 +92817,7 @@
     {
       "id": 8832,
       "title": "Guide: somebody inherits a proved service; types of their own for ids, so that a route can't exchange a shelf and a product",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92825,10 +92825,12 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-8826 (trial 17), 27 Dec: its section 'What the guide should say', seven points. With product, shelf and pieces all Nat, an exchange in a route and in its proof's line passes check and all 22 tests (keep-8826/probes/swap-both.diff). Try whether id types of one's own work in tables, paths and JSON and would refuse it.\n\nStarted 13:02 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8832 from batch 92, no builds.",
+      "body": "From SW-8826 (trial 17), 27 Dec: its section 'What the guide should say', seven points. With product, shelf and pieces all Nat, an exchange in a route and in its proof's line passes check and all 22 tests (keep-8826/probes/swap-both.diff). Try whether id types of one's own work in tables, paths and JSON and would refuse it.\n\nStarted 13:02 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8832 from batch 92, no builds.\n\nDone (cd2d354b3f), read by the orchestrator, in batch 92: ids with types of their own work today in columns, links, writes, paths, queries and JSON; only a key that the database numbers stays a Nat. On the warehouse the exchange is refused at the route's line, in route and proof alike, for 355 lines where 276 were; from and to of a move, both shelves, still need a test. Chapter 15 ends with 'A service that somebody else proved', chapter 14 has 'Two numbers that could change places'. To run in batch 92's check: guide:: for chapters 01, 12, 14, 15 (guide:: is in it). Model result: Opus, worked, 14 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "cd2d354b3f"
+      ]
     },
     {
       "id": 8833,
@@ -92890,6 +92892,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8812, 27 Dec. As Sql.outcome's @[auto.help] now does.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8837,
+      "title": "A key that the database numbers can't have a type of its own: .withMade takes a FieldOf row Nat only",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8832, 27 Dec: keep-8832/probes/made.sw; a made column written by hand as a record checks, and addKeyed works on it (byhand.sw), so the model can carry it. pointsAt and totalBeside want one type for column and key for the same reason. How it is written is Matt's.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8838,
+      "title": "Columns with a new type: a general law for Sql.isHolds, and a checked Sql.Ranked.through as Sql.Stored has, so that audit needn't name the instance",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8832, 27 Dec: a lemma per column by cases today, and everyMixtureKeeps rests on the unchecked order.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
