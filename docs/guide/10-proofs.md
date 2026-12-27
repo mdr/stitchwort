@@ -815,7 +815,7 @@ Alternatives nest, `| Inl (Inl same | Inr same) =>`, and with an or-pattern in e
 - An `if` on a plain `Bool`, such as `a == b` or `a < b ∨ b < a`, gives its branches the fact too when an `auto` argument or an `arithmetic` in them needs it. `byFacts` and `cases` don't ask for it: name the fact for those.
 - `if h: P then a else b` also names the fact: `h: P` in `a`, and `h: ¬P` in `b`.
 - A `match` on an expression gives each arm its equation, named or not: in the `Some first` arm of `match xs.head with`, and below `let Some first := xs.head else fail "empty"`, an `[auto ok: xs.head = Some first]` is that equation. `arithmetic`, `byComputing` and a record literal that leaves out a proof field use it too: below `let Succ _ := xs.length else fail "empty"`, `arithmetic` proves `1 ≤ xs.length`, and below `let True := n < 5 else 0` it proves `n ≤ 10`. So do `auto` and `byFacts`. `match h: xs.head with` names it, for passing it on yourself.
-- A parameter `[auto ok: P]` asks the caller for a proof of `P`, found automatically from the facts in scope, or by deciding `P` when its values are known. An equation whose two sides are the same term, or compute to the same term, is proved even when its values are not known (`C (blank t) = C (blank t)`).
+- A parameter `[auto ok: P]` asks the caller for a proof of `P`, found automatically from the facts in scope, or by deciding `P` when its values are known. An equation whose two sides are the same term, or compute to the same term, is proved even when its values are not known (`C (blank t) = C (blank t)`), and so is `p ↔ p` for any proposition `p`.
 
 <!-- snippet: proofs.sw#decide -->
 ```stitchwort
