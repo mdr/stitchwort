@@ -87,29 +87,35 @@ def Bytes.concatLists: (pieces: List Bytes) → List Byte
   | [] => []
   | [piece, ..pieces] => List.append piece.toList (Bytes.concatLists pieces)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The pieces one after another: one buffer of the total length, each byte
 --| copied once. How a response is built from its parts.
 def Bytes.concat (pieces: List Bytes): Bytes := { toList = Bytes.concatLists pieces }
 
 -- Reading
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The number of bytes. O(1) when run.
 def Bytes.length (bytes: Bytes): Nat := List.length bytes.toList
 
 --| Whether there are no bytes.
 def Bytes.isEmpty (bytes: Bytes): Bool := bytes.length == 0
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The byte at `index`, counting from 0, or `None` past the end. O(1) when run.
 def Bytes.get (bytes: Bytes) (index: Nat): Option Byte := List.get bytes.toList index
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The first `count` bytes (all of them if there are fewer). O(1) when run:
 --| the piece shares the buffer.
 def Bytes.take (bytes: Bytes) (count: Nat): Bytes := { toList = List.take bytes.toList count }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The bytes after the first `count` (none if there are fewer). O(1) when
 --| run: the piece shares the buffer.
 def Bytes.drop (bytes: Bytes) (count: Nat): Bytes := { toList = List.drop bytes.toList count }
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The bytes from position `from` up to, not including, `to`. It stops at
 --| the end, and is empty when `to ≤ from`. O(1) when run: the piece shares
 --| the buffer.
@@ -118,12 +124,14 @@ def Bytes.slice (bytes: Bytes) (from to: Nat): Bytes := bytes.drop from |> .take
 --| The first `count` bytes and the rest. O(1) when run.
 def Bytes.splitAt (bytes: Bytes) (count: Nat): (Bytes, Bytes) := (bytes.take count, bytes.drop count)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The first byte and the rest, or `None` when there are none. O(1) when
 --| run: what a reader's loop steps with.
 def Bytes.uncons (bytes: Bytes): Option (Byte, Bytes) := match bytes.toList with
   | [] => None
   | [first, ..rest] => Some (first, { toList = rest })
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether `bytes` begins with `prefix`: `line.startsWith "GET ".utf8`.
 def Bytes.startsWith (bytes prefix: Bytes): Bool := List.startsWith bytes.toList prefix.toList
 
@@ -133,6 +141,7 @@ def Bytes.findIn (wanted: List Byte): (at: Nat) → (bytes: List Byte) → Optio
   | at, [] => if wanted.isEmpty then Some at else None
   | at, [first, ..rest] => if List.startsWith [first, ..rest] wanted then Some at else Bytes.findIn wanted (at + 1) rest
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The first position at or after `from` where `wanted` begins:
 --| `request.find 0 "\r\n\r\n".utf8` is where a head ends. `None` when it
 --| isn't there, or when `from` is past the end. A `wanted` of no bytes
@@ -200,6 +209,7 @@ def Bytes.encodeUtf8: (chars: List Char) → List Byte
   | [] => []
   | [char, ..chars] => List.append (Char.utf8Bytes char) (Bytes.encodeUtf8 chars)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text's UTF-8 encoding: `"HTTP/1.1".utf8`. It always exists, and
 --| [`Bytes.toText`] reads it back ([`Bytes.utf8RoundTrip`]).
 def Text.utf8 (text: Text): Bytes := { toList = Bytes.encodeUtf8 text.toList }
@@ -245,6 +255,7 @@ def Bytes.decodeUtf8: (bytes: List Nat) → Option (List Char)
                         if 65536 ≤ code then Bytes.decoded code (Bytes.decodeUtf8 rest4) else None
                       else None
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text these bytes are the UTF-8 of, or `None` unless they are well
 --| formed UTF-8: strict, so a caller chooses what a bad body means.
 def Bytes.toText (bytes: Bytes): Option Text := Option.map (Bytes.decodeUtf8 bytes.toNats) Text.fromList
@@ -321,6 +332,7 @@ def Bytes.decodeLossy: (fuel: Nat) → (bytes: List Nat) → List Char
       | (_, 0) => []
       | (found, Succ more) => [Bytes.lossyChar found, ..Bytes.decodeLossy fuel (bytes.drop (Succ more))]
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The text these bytes are the UTF-8 of, with U+FFFD (the replacement
 --| character) where they aren't UTF-8: for a log line, where
 --| [`Bytes.toText`]'s `None` would lose the rest. A text's UTF-8 reads

@@ -7,10 +7,15 @@
 //! [`stitchwort_core::budget::ProgressSink`] installed in the budget, which
 //! calls back after 250 million evaluation steps and each time the steps
 //! double ([`stitchwort_core::budget::PROGRESS_FIRST`]): about 7 seconds,
-//! then 14, 28, and so on, until the check finishes or runs out at its limit
-//! of 10 billion. Counting steps rather than time, the notes are the same on
-//! every run and need no thread or timer. Without a sink nothing is
-//! installed, and checking is as it was.
+//! then 14, 28, and so on, until the check finishes or runs out. The count is
+//! of all the steps taken for the declaration. Its limit of 10 billion is for
+//! one way of checking it: some of the ways tried after one failed share what
+//! is left of it, others have a limit of their own, and what is tried on the
+//! side isn't counted in either, so that a proof accepted without a try isn't
+//! refused with it. So the total has no limit of
+//! its own, and the note says so (SW-8800). Counting steps rather than time,
+//! the notes are the same on every run and need no thread or timer. Without a
+//! sink nothing is installed, and checking is as it was.
 //!
 //! The note names the definition the evaluator last entered. Its name is
 //! looked up in a copy of the environment's names taken when the
@@ -103,13 +108,22 @@ pub fn current() -> Option<String> {
     current_map().first().map(|c| c.label.clone())
 }
 
-/// The error the check of [`current`] met and is trying to get past, by
+/// [`current`], with the error its check met and is trying to get past, by
 /// elaborating what failed again in another way. It is the declaration's
-/// error unless one of those ways succeeds. Only one the program's author
+/// error only if none of those ways succeeds, so a host that shows it says
+/// so. Only one the program's author
 /// can act on: `None` in the library, whose proofs meet such errors and get
 /// past them.
-pub fn current_error() -> Option<(RecordedSources, Diagnostic)> {
-    current_map().first().and_then(|c| c.retrying.clone())
+pub fn current_error() -> Option<(String, RecordedSources, Diagnostic)> {
+    current_map().first().and_then(|c| {
+        let (sources, error) = c.retrying.clone()?;
+        Some((c.label.clone(), sources, error))
+    })
+}
+
+/// Whether two errors are one, met twice.
+pub fn same_error(a: &Diagnostic, b: &Diagnostic) -> bool {
+    met(a) == met(b)
 }
 
 fn current_map() -> std::sync::MutexGuard<'static, Vec<Current>> {
@@ -311,7 +325,7 @@ struct Showing {
     /// When the declaration's check began.
     began: Option<Instant>,
     /// The error last retried, if it is one to show, and
-    /// [`Budget::total_work`] when it was met. An error met in a `match`
+    /// [`Budget::steps_so_far`] when it was met. An error met in a `match`
     /// inside others is retried at each of them in turn, so it stays when a
     /// retry ends.
     known: Option<(Met, u64)>,
@@ -394,7 +408,7 @@ pub(crate) fn retrying(e: &Elaborator, first: &Diagnostic) -> Retrying {
 }
 
 /// When `error`, whose retry is starting, is to be shown, in
-/// [`Budget::total_work`]; `None` if it isn't one `to_show`, or has been.
+/// [`Budget::steps_so_far`]; `None` if it isn't one `to_show`, or has been.
 fn show_at(budget: &Budget, error: &Diagnostic, to_show: bool) -> Option<u64> {
     SHOWING.with_borrow_mut(|showing| {
         let this = met(error);
@@ -404,7 +418,7 @@ fn show_at(budget: &Budget, error: &Diagnostic, to_show: bool) -> Option<u64> {
         }
         let since = match &showing.known {
             Some((known, since)) if *known == this => *since,
-            _ => budget.total_work(),
+            _ => budget.steps_so_far(),
         };
         let shown = showing.shown.iter().any(|(_, shown)| met(shown) == this);
         showing.known = Some((this, since));
@@ -466,8 +480,8 @@ fn refresh(names: &mut Vec<Name>, defs: &[Def]) {
     names.extend(defs[names.len()..].iter().map(|d| d.name().clone()));
 }
 
-/// The note for `label`, which has taken more than `steps` of the `limit` it
-/// may, last unfolding definition `name`.
+/// The note for `label`, which has taken more than `steps`, each way of
+/// checking it being allowed `limit`, last unfolding definition `name`.
 pub fn message(
     label: &str,
     steps: u64,
@@ -480,16 +494,17 @@ pub fn message(
         .and_then(crate::module::unfolding)
         .map_or(String::new(), |u| format!(", {u}"));
     format!(
-        "still checking `{label}`: over {} evaluation steps so far{retry}{unfolding} (it stops at {})",
+        "still checking `{label}`: over {} evaluation steps so far{retry}{unfolding} \
+         (each way of checking it stops at {}, so the total may be more)",
         with_commas(steps),
         with_commas(limit),
     )
 }
 
 /// Starts reporting on the check of `label` (one declaration, or a group
-/// checked together), whose budget is `limit` steps, first after `after`
-/// steps if given (and then an error held back is shown after no more than
-/// that). `theorem` is where it is written, if it is a theorem: a note on its
+/// checked together), each way of which may take `limit` steps, first after
+/// `after` steps if given (and then an error held back is shown after no more
+/// than that). `theorem` is where it is written, if it is a theorem: a note on its
 /// proof also says what is unfolded a step at a time from a large number
 /// ([`crate::unrolled_literal`]). Returns what [`end`] needs to put back:
 /// `None` if no sink is installed.
@@ -604,7 +619,8 @@ mod tests {
                 None
             ),
             "still checking `Main.t`: over 250,000,000 evaluation steps so far, unfolding \
-             `countdown` (it stops at 10,000,000,000)"
+             `countdown` (each way of checking it stops at 10,000,000,000, so the total may \
+             be more)"
         );
         assert_eq!(
             message(
@@ -615,12 +631,13 @@ mod tests {
                 Some("trying other ways after one failed at a.sw:3:5")
             ),
             "still checking `Main.t`: over 250,000,000 evaluation steps so far, trying \
-             other ways after one failed at a.sw:3:5 (it stops at 10,000,000,000)"
+             other ways after one failed at a.sw:3:5 (each way of checking it stops at \
+             10,000,000,000, so the total may be more)"
         );
         assert_eq!(
             message("Main.t", 500_000_000, 10_000_000_000, None, None),
-            "still checking `Main.t`: over 500,000,000 evaluation steps so far (it stops \
-             at 10,000,000,000)"
+            "still checking `Main.t`: over 500,000,000 evaluation steps so far (each way \
+             of checking it stops at 10,000,000,000, so the total may be more)"
         );
     }
 }

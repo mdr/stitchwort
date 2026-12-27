@@ -9,6 +9,11 @@
 //! mismatch alone doesn't say which law to take. The family is read from the
 //! laws' statements, and a law is named only once it has been checked in place
 //! of the one written.
+//!
+//! And for a proof of the right kind about another program (`Sql.keeps` of
+//! `Sql.outcomeAt`, where one of `Sql.outcomeCalling` is wanted), the law that
+//! carries it over, `Sql.keepsAtWithCalls`: one with one argument, in the
+//! namespace of what is to be proved (SW-8790).
 
 use stitchwort_core::{DefId, Limits};
 
@@ -20,7 +25,8 @@ const STEPS: u64 = 3_000_000;
 /// `e`, the error of `expr` against `expected`, with a note if `expr` is a
 /// law given one argument, `e` is about that argument, and another law of its
 /// family proves `expected` from it, or from the one argument it is itself a
-/// law of (`steps`, for `Sql.Steps.withClock steps`).
+/// law of (`steps`, for `Sql.Steps.withClock steps`). Or, where `e` is about the
+/// whole of `expr`, if such a law proves `expected` from `expr`.
 pub(super) fn with_sibling_law(
     cx: &mut Ctx,
     expr: &Expr,
@@ -28,12 +34,16 @@ pub(super) fn with_sibling_law(
     e: Diagnostic,
 ) -> Diagnostic {
     let (head, args) = spine(expr);
-    let (Expr::Var(law), [Arg::Explicit(argument)]) = (head, args.as_slice()) else {
+    let Expr::Var(law) = head else {
         return e;
+    };
+    let argument = match args.as_slice() {
+        [Arg::Explicit(argument)] if e.primary_span() == Some(argument.span()) => Some(*argument),
+        _ if e.primary_span() == Some(expr.span()) => None,
+        _ => return e,
     };
     if e.kind != Kind::Other
         || e.has_method_note()
-        || e.primary_span() != Some(argument.span())
         || cx.e.only_tested()
         || cx.e.decl.known_arms.failure_undone()
     {
@@ -48,7 +58,10 @@ pub(super) fn with_sibling_law(
     let found = crate::known_arms::uncounted(cx, |cx| {
         only_tested(cx, |cx| {
             let budget = &elaborator.kernel.machine.budget;
-            budget.aside(limits, || fitting(cx, law, argument, expected))
+            budget.aside(limits, || match argument {
+                Some(argument) => fitting(cx, law, argument, expected),
+                None => carrying(cx, expr, expected),
+            })
         })
     });
     snapshot.restore(cx);
@@ -57,6 +70,53 @@ pub(super) fn with_sibling_law(
         Ok(Some(note)) => e.with_method_note(note),
         _ => e,
     }
+}
+
+/// The note of [`with_sibling_law`] for a law that proves `expected` from the
+/// proof `given`, in the namespace of the proposition `expected` is.
+#[inline(never)]
+fn carrying(cx: &mut Ctx, given: &Expr, expected: &Value) -> Result<Option<String>> {
+    let Some(proves) = called(expected) else {
+        return Ok(None);
+    };
+    let key = cx.e.def_key(proves);
+    let Some((family, _)) = key.rsplit_once('.') else {
+        return Ok(None);
+    };
+    let Some(says) = proof_of(cx, given)? else {
+        return Ok(None);
+    };
+    for key in siblings(cx, family, None, (says, proves)) {
+        let law = cx.e.shortest_written(&key);
+        if fits(cx, &law, given, expected)? {
+            return Ok(Some(format!(
+                "this proves it of another program, and `{law}` carries it over: write \
+                 `{law} {}`",
+                shown(given)
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// What the proof `given` proves a call of.
+fn proof_of(cx: &mut Ctx, given: &Expr) -> Result<Option<DefId>> {
+    let says = undone(cx, |cx| {
+        let (term, ty) = infer(cx, given)?;
+        let (_, ty) = insert(cx, term, ty)?;
+        Ok(called(&ty))
+    })?;
+    Ok(says.flatten())
+}
+
+/// Whether `law given` proves `expected`.
+fn fits(cx: &mut Ctx, law: &str, given: &Expr, expected: &Value) -> Result<bool> {
+    let name = AstName {
+        text: law.to_string(),
+        span: given.span(),
+    };
+    let call = Expr::App(Box::new(Expr::Var(name)), Box::new(given.clone()));
+    Ok(undone(cx, |cx| check(cx, &call, expected))?.is_some())
 }
 
 /// The note of [`with_sibling_law`], where there is such a law.
@@ -91,22 +151,12 @@ fn fitting(
         _ => None,
     };
     for given in [Some(argument), within].into_iter().flatten() {
-        let Some(says) = undone(cx, |cx| {
-            let (term, ty) = infer(cx, given)?;
-            let (_, ty) = insert(cx, term, ty)?;
-            Ok(called(&ty))
-        })?
-        .flatten() else {
+        let Some(says) = proof_of(cx, given)? else {
             continue;
         };
-        for key in siblings(cx, family, id, (says, proves)) {
+        for key in siblings(cx, family, Some(id), (says, proves)) {
             let sibling = cx.e.shortest_written(&key);
-            let name = AstName {
-                text: sibling.clone(),
-                span: law.span,
-            };
-            let call = Expr::App(Box::new(Expr::Var(name)), Box::new(given.clone()));
-            if undone(cx, |cx| check(cx, &call, expected))?.is_none() {
+            if !fits(cx, &sibling, given, expected)? {
                 continue;
             }
             let instead = match (std::ptr::eq(given, argument), outer) {
@@ -122,10 +172,10 @@ fn fitting(
     Ok(None)
 }
 
-/// The other laws directly in the namespace `family` with one explicit
+/// The laws other than `law` directly in the namespace `family` with one explicit
 /// argument, whose type is a call of the first of `shape`, that prove a call
 /// of the second, by name.
-fn siblings(cx: &Ctx, family: &str, law: DefId, shape: (DefId, DefId)) -> Vec<String> {
+fn siblings(cx: &Ctx, family: &str, law: Option<DefId>, shape: (DefId, DefId)) -> Vec<String> {
     crate::reads::for_diagnostic(|| {
         let prefix = format!("{family}.");
         let mut found: Vec<String> = (cx.e.scope.keys())
@@ -138,7 +188,7 @@ fn siblings(cx: &Ctx, family: &str, law: DefId, shape: (DefId, DefId)) -> Vec<St
                     return None;
                 };
                 let paused = cx.e.kernel.env.pause_reads();
-                let fits = id != law
+                let fits = Some(id) != law
                     && cx.g().def(id).theorem()
                     && one_argument(cx.g().def(id).ty()) == Some(shape)
                     && crate::auto::visible(cx.e, id);

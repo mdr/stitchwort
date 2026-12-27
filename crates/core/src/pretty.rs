@@ -876,6 +876,22 @@ pub struct MovedOnOneSide {
     pub to: String,
     /// Whether it is the first term that moves it.
     pub in_first: bool,
+    /// A function given by its name, whose own abilities are the reason why
+    /// the computation is written for `from`.
+    pub function: Option<FunctionByName>,
+}
+
+/// A function with abilities given to a call by its name, `jobs.forEach note`:
+/// the call then has the function's abilities, where a lambda in its place
+/// would have those of the program around it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FunctionByName {
+    /// `note`, and `job => note job`.
+    pub written: String,
+    pub lambda: String,
+    /// Whether it is given in the computation itself, and not in the body of
+    /// the definition that the computation is a call of.
+    pub in_call: bool,
 }
 
 /// The first place where `a` and `b` differ, if it is in a computation that
@@ -919,6 +935,7 @@ pub fn moved_on_one_side_in(
             }
             let mut names = pair.names;
             Some(MovedOnOneSide {
+                function: function_by_name(g, scope, &names, call, from),
                 from: printer.row(&mut names, from)?,
                 to: printer.row(&mut names, to)?,
                 call: term_within(
@@ -933,6 +950,83 @@ pub fn moved_on_one_side_in(
                 in_first,
             })
         })
+    })
+}
+
+/// The function that makes `call` one for the row `from`, if it is given by
+/// its name: in `call` itself, or else in the body of what it calls.
+fn function_by_name(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    call: &Term,
+    from: &Term,
+) -> Option<FunctionByName> {
+    let row = row_abilities(g, from);
+    let given = |names: &[Name], call: &Term, in_call: bool| {
+        let (_, args) = full_spine(bare(call));
+        (args.iter().filter(|(_, icit)| *icit == Icit::Explicit)).find_map(|(arg, _)| {
+            let (head, already) = full_spine(bare(arg));
+            let Term::Def(id) = bare(head) else {
+                return None;
+            };
+            let mut ty = bare(g.def(*id).ty());
+            let mut left = Vec::new();
+            let mut at = 0;
+            while let Term::Pi(name, icit, _, cod, _) = ty {
+                if at >= already.len() && *icit == Icit::Explicit {
+                    left.push(name.to_string());
+                }
+                at += 1;
+                ty = bare(cod);
+            }
+            let Term::Data(d, fields) = ty else {
+                return None;
+            };
+            if left.is_empty()
+                || !is(g, Builtin::Comp, *d)
+                || row_abilities(g, fields.first()?) != row
+            {
+                return None;
+            }
+            let written = term_within(
+                g,
+                Some(scope),
+                names,
+                arg,
+                DIFFERENCE_LIMIT,
+                Prec::App,
+                None,
+            );
+            // A parameter's name may be one that the function given is
+            // written with (`note job`).
+            let taken = |name: &str| {
+                name.starts_with(['_', '%'])
+                    || (written.split(|c: char| !(c.is_alphanumeric() || c == '_')))
+                        .any(|word| word == name)
+            };
+            if left.iter().any(|name| taken(name)) {
+                left = (1..=left.len()).map(|i| format!("x{i}")).collect();
+            }
+            let left = left.join(" ");
+            Some(FunctionByName {
+                lambda: format!("{left} => {written} {left}"),
+                written,
+                in_call,
+            })
+        })
+    };
+    given(names, call, true).or_else(|| {
+        let Term::Def(id) = bare(full_spine(bare(call)).0) else {
+            return None;
+        };
+        let mut body = bare(g.def(*id).body()?);
+        let mut names = Vec::new();
+        while let Term::Lam(name, _, inner, _) = body {
+            names.push(name.clone());
+            body = bare(inner);
+        }
+        given(&names, body, false)
     })
 }
 

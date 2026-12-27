@@ -14,16 +14,19 @@
 -- A file of its own, so that programs using `take` and `drop` don't check
 -- these lemmas.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The characters from position `from` up to, not including, `to`:
 --| `"hello".slice 1 3` is `"el"`. It stops at the end of the text, and is
 --| empty when `to ≤ from`. Slices cut at increasing positions join back into
 --| the text ([`Text.sliceAppend`]).
 def Text.slice (text: Text) (from to: Nat): Text := text.drop from |> .take (to - from)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The character at `index`, or `fallback` past the end. As [`List.getOr`]
 --| on [`Text.toList`].
 def Text.getOr (text: Text) (index: Nat) (fallback: Char): Char := text.toList.getOr index fallback
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The character at an index in range, with the proof found by `auto` or
 --| passed by name: `text.getLt i` when `i < text.length` is known, so no
 --| fallback is needed. As [`List.getLt`] on [`Text.toList`].

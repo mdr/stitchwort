@@ -2182,6 +2182,7 @@ fn none(
             format!("this needs `{}`", cx.show(goal)),
         )
         .with_kind(Kind::NoInstance);
+    d = crate::effects::marked_unrun(cx, &arg, d);
     // For equality: why `==` wasn't derived, or why it can't be.
     if Some(interface) == dec_eq(e) {
         match force(&g, arg.clone()).unwrap_or(arg.clone()) {

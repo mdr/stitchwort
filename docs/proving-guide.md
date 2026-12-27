@@ -1733,14 +1733,16 @@ Each was run on the example named; the output is quoted, shortened.
   (`RUST_BACKTRACE` isn't needed; docs/testing.md).
 
   A check can take minutes before it runs out (its limit is 10 billion
-  evaluation steps). While it runs, `stitchwort check` says which
+  evaluation steps, and some of the ways of checking a declaration that are
+  tried after one failed have a limit of their own). While it runs, `stitchwort check` says which
   declaration it is on and what it is unfolding, after 250 million steps
   (about 7 s) and each time the steps double. If it is trying a declaration
-  again after an error, it prints that error whole a few seconds
-  after meeting it:
+  again after an error, it says where that error is a few seconds after
+  meeting it, and prints the error itself once every way has failed. A note on
+  the steps:
 
   ```
-  note: still checking `Main.t`: over 250,000,000 evaluation steps so far, unfolding `countdown` (it stops at 10,000,000,000)
+  note: still checking `Main.t`: over 250,000,000 evaluation steps so far, unfolding `countdown` (each way of checking it stops at 10,000,000,000, so the total may be more)
   ``` Two of the roguelike's
   three failures in one proof were this (games/rogue/PROOFS.md:216–226).
   A `rewrite` or `match` whose goal (or a hypothesis) is too large once its

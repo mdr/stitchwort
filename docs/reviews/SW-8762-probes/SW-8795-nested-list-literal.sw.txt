@@ -1,0 +1,25 @@
+-- SW-8795: a list of a call that is worked out, inside a list, with nothing wrong in it, recurses without
+-- end.
+--
+-- Now, with the compiler of b75b066998, it prints:
+--   [E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+--   at 25:1: while checking this
+--   1 error: in `nests`
+--   check stopped early: ran out of resources: it recursed more deeply than allowed, while checking `nests`
+--
+-- Should: be accepted, as with `helper ()` in its place, or at the least be a type mismatch at the
+-- call, as `[xs, [(if c then helper else other) ()]].length` is (`xs: List Nat`).
+--
+-- Run: copy it to probe.sw, then
+--   stitchwort check --std-dir crates/elab/src/std probe.sw
+
+import Std (List, Nat)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def helper (): {Ask} Nat := ask() + 1
+
+def other (): {Ask} Nat := ask() + 2
+
+def nests (c: Bool): {Ask} Nat := [[1], [(if c then helper else other) ()]].length

@@ -22,6 +22,15 @@ impl<'t> Parser<'t> {
                 ))
                 .into());
         }
+        if self.peek() == Some(&Tok::Underscore) {
+            return Err(self
+                .unexpected("a parameter's name")
+                .with_note(
+                    "a definition's parameter always has a name, which its callers may write \
+                     (`f (count := 1)`): give one that isn't used any name, such as `_count`",
+                )
+                .into());
+        }
         // `((x, y): Point)` or `({ x, y }: Point)`: a pattern, which a
         // definition's parameter can't be (SW-950).
         if matches!(self.peek(), Some(Tok::LParen | Tok::LBrace)) {

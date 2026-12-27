@@ -6,6 +6,7 @@
 
 -- Division
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Counts how many times `divisor` fits into `n`, using `fuel` to stay structurally
 --| recursive (`n` is always enough fuel when `divisor` isn't zero). It's 0 when
 --| `divisor` is 0.

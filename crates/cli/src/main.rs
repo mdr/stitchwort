@@ -3305,14 +3305,15 @@ static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(No
 
 /// For a check that is being stopped: prints what it has found and not
 /// reported, each once. That is the warnings, lints and open goals of the
-/// namespaces it finished (SW-8059), every error, and the error the
-/// declaration it is in the middle of has met, if any (SW-8137); then which
+/// namespaces it finished (SW-8059) and every error; then how one way of
+/// checking the declaration it is in the middle of failed, if one did
+/// (SW-8137), as a warning, since another may succeed (SW-8789); then which
 /// namespaces it finished.
 fn report_found_so_far() {
     use stitchwort_elab::progress;
     let reporting = REPORTING.lock().unwrap_or_else(|e| e.into_inner());
     let mut shown = Vec::new();
-    // The errors shown, of those that weren't before.
+    // How many were shown: those that weren't before.
     let mut show = |sources: &stitchwort_syntax::RecordedSources, found: &[Diagnostic]| {
         if found.is_empty() {
             return 0;
@@ -3335,14 +3336,12 @@ fn report_found_so_far() {
             new
         });
         report(&sources, &found);
-        (found.iter())
-            .filter(|d| d.severity == Severity::Error)
-            .count()
+        found.len()
     };
     let found = progress::found_so_far();
     let mut count = 0;
     for (_, sources, rest) in &found.finished {
-        count += show(sources, rest);
+        show(sources, rest);
     }
     for (sources, errors) in &found.errors {
         count += show(sources, errors);
@@ -3351,10 +3350,18 @@ fn report_found_so_far() {
         let s = if count == 1 { "" } else { "s" };
         eprintln!("{count} error{s} found before the check was stopped");
     }
-    if let (Some(at), Some((sources, error))) = (progress::current(), progress::current_error())
-        && show(&sources, &[error]) > 0
+    if let Some((at, sources, error)) = progress::current_error()
+        && !(found.errors.iter())
+            .any(|(_, errors)| (errors.iter()).any(|e| progress::same_error(e, &error)))
     {
-        eprintln!("this error is in {at}, which was being tried another way after it");
+        let mut one_way = error;
+        one_way.severity = Severity::Warning;
+        one_way.message = format!("one way of checking {at} failed: {}", one_way.message);
+        one_way.notes.push(format!(
+            "the check was stopped while it was trying other ways: this is an error in {at} only \
+             if they fail too"
+        ));
+        show(&sources, &[one_way]);
     }
     const NAMED: usize = 3;
     let names: Vec<String> = (found.finished.iter().take(NAMED))
@@ -4082,6 +4089,15 @@ fn write_index(
     }
 }
 
+/// Says once, on standard error, which edited library definitions have lost
+/// their natives ([`Session::natives_off_warning`]).
+pub(crate) fn warn_natives_off(session: &Session) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    if let Some(warning) = session.natives_off_warning() {
+        SAID.call_once(|| eprintln!("{warning}"));
+    }
+}
+
 /// `check --std`: the library files and folders `targets` name, with what
 /// they need, checked in full: the named files with their tests, which are
 /// checked and not run.
@@ -4128,6 +4144,7 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
                     core.len()
                 );
             }
+            warn_natives_off(&session);
             discard(session);
             ExitCode::SUCCESS
         }
@@ -5282,6 +5299,9 @@ fn test(
         |session: &Session, cache: &Cache, file: Option<&str>, native_code: Option<PathBuf>| {
             #[cfg(not(feature = "native"))]
             let _ = &native_code;
+            if !output.json {
+                warn_natives_off(session);
+            }
             let in_file = |span: stitchwort_syntax::Span| {
                 file.is_none_or(|name| session.sources.get(span.file).name.as_str() == name)
             };
@@ -5542,6 +5562,9 @@ fn test_std(targets: &[String], runner: StdTestRunner, output: &TestOutput) -> E
             return ExitCode::FAILURE;
         }
     };
+    if !output.json {
+        warn_natives_off(&session);
+    }
     let named: BTreeSet<String> = files.iter().map(|f| format!("std/{f}")).collect();
     let keep = |test: &stitchwort_elab::TestDecl| {
         output.only.is_none_or(|n| n == test.name)
@@ -6006,6 +6029,7 @@ fn run_target(
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
     }
+    warn_natives_off(&session);
     if let Some(top) = native_profile {
         let program = match session.lower_fast(&main) {
             Ok(program) => program,

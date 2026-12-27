@@ -629,6 +629,84 @@ fn a_mistake_after_a_computed_call_is_told_as_after_a_plain_one() {
     assert_eq!(computed.len(), plain.len(), "{computed:#?}");
 }
 
+/// What is done with the number that `CALL` gives, where a computation won't
+/// do: each is right once the call is run.
+const USES: &[&str] = &[
+    "xs.filter (v => CALL == v)",
+    "xs.filter (v => CALL != v)",
+    "xs.filter (v => CALL < v)",
+    "(if CALL == 1 then xs else [])",
+    "(match CALL with | 0 => xs | _ => [])",
+];
+
+/// The one mistake of a program that has a use of a call too: each a list of
+/// numbers but for that.
+const BESIDE: &[&str] = &[
+    "xs.tak 1",
+    "(xs.take \"a\")",
+    "(\"a\": List Nat)",
+    "[1, \"a\"]",
+    "(xs.take 1 2)",
+    "(xs.map (z => z.nope))",
+    "(if xs.length then xs else xs)",
+    "nosuch",
+];
+
+/// Where the two stand: `USE` before `BAD`, and after.
+const PLACES: &[&str] = &[
+    "two (USE) (BAD)",
+    "two (BAD) (USE)",
+    "
+  let a: List Nat := USE
+  let b: List Nat := BAD
+  two a b",
+];
+
+/// A comparison of a computation that the first check took as a value isn't
+/// reported where running it leaves another mistake (SW-8762).
+#[test]
+fn a_mistake_beside_a_comparison_of_a_computed_call_is_the_one_told() {
+    let with = |call: &str, beside: &[&str]| {
+        let mut programs = "def two (x y: List Nat): Nat := x.length + y.length\n\n".to_string();
+        for (i, used) in USES.iter().enumerate() {
+            for (j, place) in PLACES.iter().enumerate() {
+                for (k, bad) in beside.iter().enumerate() {
+                    let body = place.replace("USE", used).replace("BAD", bad);
+                    programs.push_str(&format!(
+                        "def test{i}x{j}x{k} (g: () → {{Ask}} Nat) (xs: List Nat): {{Ask}} Nat := {}\n\n",
+                        body.replace("CALL", call)
+                    ));
+                }
+            }
+        }
+        told(&programs)
+    };
+    let (plain, computed) = ("(g ())", "((pick (Some g) g) ())");
+    assert_eq!(with(computed, &["xs"]), Vec::<String>::new());
+    let expected = with(plain, BESIDE);
+    assert_eq!(expected.len(), USES.len() * PLACES.len() * BESIDE.len());
+    let told = with(computed, BESIDE);
+    for (told, expected) in told.iter().zip(&expected) {
+        assert_eq!(told, expected);
+    }
+    assert_eq!(told.len(), expected.len(), "{told:#?}");
+}
+
+/// A comparison that nothing runs is told as it was.
+#[test]
+fn a_comparison_of_an_unrun_computation_alone_is_told() {
+    let told = told(
+        "def test0 (g: () → {Ask} Nat): {Ask} Bool :=
+  let v := (1, (pick (Some g) g) ())
+  v == v",
+    );
+    assert_eq!(told.len(), 1, "{told:#?}");
+    assert!(
+        told[0].contains("no `DecEq` instance for `{Ask} Nat`"),
+        "{told:#?}"
+    );
+}
+
 /// A computation left as written, in a place that takes any type, has no
 /// field: the error is about its result, and says so where that has one.
 #[test]

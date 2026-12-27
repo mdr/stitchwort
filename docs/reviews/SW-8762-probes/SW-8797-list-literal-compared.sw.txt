@@ -1,0 +1,23 @@
+-- SW-8797: a call that is worked out, in a list that is compared with a `List Nat`, is left unrun.
+--
+-- Now, with the compiler of b75b066998, it prints:
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   at 23:89: this comparison is on `List ({Ask} Nat)` because of this; expected `List ({Ask} Nat)`, but this has type `List Nat`
+--   1 error: in `equal`
+--
+-- Should: as with `helper ()` in its place, which is accepted. docs/syntax.md leaves a computed
+-- call unrun in a list only where nothing beside it says the item's type.
+--
+-- Run: copy it to probe.sw, then
+--   stitchwort check --std-dir crates/elab/src/std probe.sw
+
+import Std (List, Nat)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def helper (): {Ask} Nat := ask() + 1
+
+def other (): {Ask} Nat := ask() + 2
+
+def equal (c: Bool) (xs: List Nat): {Ask} Bool := [(if c then helper else other) ()] == xs

@@ -45,6 +45,7 @@ instance Bytes.instToList: ToList Bytes Byte := { toList = Bytes.toList }
 theorem Bytes.toListInjective ∀ (a b: Bytes) (h: a.toList = b.toList): a = b := match a, b with
   | { toList = xs }, { toList = ys } => Eq.cong (zs => ({ toList = zs }: Bytes)) h
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Decides whether two runs of bytes are equal, byte by byte.
 def Bytes.decEq (a b: Bytes): Decidable (a = b) :=
   if h: a.toList = b.toList then Decidable.yes (Bytes.toListInjective a b h)

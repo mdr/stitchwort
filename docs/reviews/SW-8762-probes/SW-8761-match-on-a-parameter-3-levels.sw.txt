@@ -1,0 +1,41 @@
+-- SW-8761: what SW-8761 leaves. Local functions `x => match x with …` in each other, in a function that
+-- performs, have a mistake found twice at each level: `match_apart` fires 2^n - 1 times, 7 at 3.
+--
+-- Now, with the compiler of b75b066998, it prints:
+--   [E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+--   at 38:25: this is `Text`
+--   1 error: in `nested`
+-- and with STITCHWORT_RETRY_METRICS=1 also:
+--   retries Main.nested: match_apart fires=7 rescues=0 fails=7; row_order fires=1 rescues=0 fails=1
+--
+-- Should: the same error, with a count that doesn't double by the level. `() => …` and
+-- `(a, b) => …` nested so fire none since SW-8761.
+--
+-- Run: copy it to probe.sw, then
+--   STITCHWORT_RETRY_METRICS=1 stitchwort check --std-dir crates/elab/src/std probe.sw
+
+import Std (Emit, Nat, Option, State)
+
+def nested: {State Nat, Emit Text} Nat :=
+  let f0 := o0 =>
+    match o0 with
+      | None => 0
+      | Some x0 =>
+        State.put 1
+        Emit.emit "line"
+        let f1 := o1 =>
+          match o1 with
+            | None => 0
+            | Some x1 =>
+              State.put 1
+              Emit.emit "line"
+              let f2 := o2 =>
+                match o2 with
+                  | None => 0
+                  | Some x2 =>
+                    State.put 1
+                    Emit.emit "line"
+                    1 + "text"
+              f2 (Some 1)
+        f1 (Some 1)
+  f0 (Some 1)

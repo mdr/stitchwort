@@ -16,7 +16,8 @@
 //!
 //! When it fails after a library change, check each native or rule it names
 //! against the changed declaration (that it still computes what the
-//! declaration does), then update the pinned hash to the one printed.
+//! declaration does), then update the pinned hash to the one printed:
+//! docs/natives.md has the steps.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -217,6 +218,33 @@ fn every_binding_by_hash_applies_to_the_library() {
          `bindings` in crates/driver/tests/library/pinned_hashes.rs:\n{}",
         unchecked.join("\n")
     );
+}
+
+/// Whoever edits a declaration with a native reads so just above it.
+#[test]
+fn every_pinned_declaration_says_that_it_has_a_native() {
+    const NOTE: &str = "-- Has a native, pinned by hash: read docs/natives.md before changing \
+                        this or what it uses.";
+    let names: BTreeSet<String> = with_session(STACK, Session::eager_for_stack, |session| {
+        (bindings(&session.elab.ev()).into_iter())
+            .map(|(name, ..)| name.split(' ').next().expect("a name").to_string())
+            .collect()
+    });
+    let std = stitchwort_elab::std_text();
+    let noted: BTreeSet<&str> = (std.library.iter().map(|(_, text)| *text))
+        .chain([std.prelude])
+        .flat_map(|text| text.split(NOTE).skip(1))
+        .filter_map(|after| {
+            let line = after
+                .lines()
+                .find(|l| l.starts_with("def ") || l.starts_with("type "))?;
+            line.split([' ', ':']).nth(1)
+        })
+        .collect();
+    let missing: Vec<&String> = (names.iter())
+        .filter(|name| !noted.contains(name.as_str()))
+        .collect();
+    assert!(missing.is_empty(), "no `{NOTE}` above {missing:?}");
 }
 
 /// The scan finds a pin written on its own line, as long constants are.

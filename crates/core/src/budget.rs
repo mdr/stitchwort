@@ -552,11 +552,11 @@ pub type ProgressSink = Rc<dyn Fn(Due, Option<usize>)>;
 /// An installed [`ProgressSink`] and when it is next due.
 pub struct Progress {
     sink: ProgressSink,
-    /// [`Budget::total_work`] when it was installed.
+    /// [`Budget::steps_so_far`] when it was installed.
     start: u64,
     /// Steps since `start` at which the sink is next called.
     next: u64,
-    /// [`Budget::total_work`] at which it is called once besides
+    /// [`Budget::steps_so_far`] at which it is called once besides
     /// ([`Budget::progress_at`]).
     asked: Option<u64>,
 }
@@ -1288,7 +1288,7 @@ impl Budget {
     /// ([`Budget::nesting`]). Where a test needs "the time is up" to mean
     /// the same on a loaded machine and an idle one.
     pub fn clock(&self) -> u64 {
-        self.finished_work.get() + self.suspended.get() + self.work.get() + self.visits.get()
+        self.steps_so_far() + self.visits.get()
     }
 
     /// Sets (or clears) a cap on [`Budget::clock`]: once it has passed, the
@@ -1321,7 +1321,7 @@ impl Budget {
     pub fn set_progress(&self, sink: Option<ProgressSink>, first: u64) -> Option<Progress> {
         let progress = sink.map(|sink| Progress {
             sink,
-            start: self.total_work(),
+            start: self.steps_so_far(),
             next: first.max(1),
             asked: None,
         });
@@ -1339,7 +1339,7 @@ impl Budget {
     }
 
     /// Has the installed sink called once ([`Due::Asked`]) when
-    /// [`Budget::total_work`] reaches `at`, in place of the point asked for
+    /// [`Budget::steps_so_far`] reaches `at`, in place of the point asked for
     /// before, if any; at the next poll if it has already. When the sink is
     /// next due by its steps stays as it is.
     pub fn progress_at(&self, at: Option<u64>) {
@@ -1350,7 +1350,7 @@ impl Budget {
 
     /// Calls the progress sink if it is due.
     fn progress_due(&self) {
-        let work = self.total_work();
+        let work = self.steps_so_far();
         let asked = {
             let mut progress = self.progress.borrow_mut();
             progress.as_mut().and_then(|p| {
@@ -1459,6 +1459,12 @@ impl Budget {
     /// leaves out the steps of any operation it interrupted.
     pub fn total_work(&self) -> u64 {
         self.finished_work.get() + self.work.get()
+    }
+
+    /// [`Budget::total_work`] with the steps of the operations the running one
+    /// interrupted: inside an attempt too, all that has been taken.
+    pub fn steps_so_far(&self) -> u64 {
+        self.total_work() + self.suspended.get()
     }
 
     /// Every level of every recursive pass so far (each call to
@@ -2569,6 +2575,36 @@ mod tests {
         assert!(b.restore_progress(taken).is_none());
         assert!(b.set_progress(None, 0).is_some());
         assert_eq!(told.borrow().len(), 4);
+    }
+
+    /// SW-8800: a declaration's second way has limits of its own, and what
+    /// the first took still counts for when the sink is told.
+    #[test]
+    fn a_progress_sink_counts_the_steps_before_an_attempt() {
+        let b = Budget::default();
+        let told: Rc<RefCell<Vec<Due>>> = Rc::default();
+        let sink = {
+            let told = told.clone();
+            Rc::new(move |due, _| told.borrow_mut().push(due))
+        };
+        let limits = Limits {
+            work: 10 * POLL,
+            ..Limits::default()
+        };
+        let _op = b.operation(limits);
+        assert!(b.set_progress(Some(sink), 4 * POLL).is_none());
+        assert_eq!(steps(&b, 6 * POLL as u32), Ok(()));
+        b.progress_at(Some(b.steps_so_far() + POLL));
+        {
+            let _second = b.attempt(limits);
+            assert_eq!(steps(&b, 6 * POLL as u32), Ok(()));
+            assert_eq!(b.steps_so_far(), 12 * POLL);
+        }
+        assert_eq!(b.steps_so_far(), 12 * POLL);
+        assert_eq!(
+            *told.borrow(),
+            [Due::Steps(4 * POLL), Due::Asked, Due::Steps(8 * POLL)]
+        );
     }
 
     /// SW-8747: the number a count began at is kept while it goes down, and

@@ -600,6 +600,7 @@ fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
         Apart::Checked(term) => return Ok(term),
         Apart::Unchanged => return check_match_retried(cx, expr, goal),
         Apart::Failed(first) => first,
+        Apart::FailedElsewhere(first) => return Err(*first),
     };
     let _noted = crate::progress::retrying(cx.e, &first);
     let fired = crate::retries::fire(crate::retries::Site::MatchApart, Some(expr.span()), &first);
@@ -621,6 +622,9 @@ enum Apart {
     Checked(Term),
     /// It failed, and was undone.
     Failed(Box<Diagnostic>),
+    /// The same, before anything looked at an unknown of the goal: it fails so
+    /// against the goal as it is too.
+    FailedElsewhere(Box<Diagnostic>),
 }
 
 /// A `match` against `goal`. Made again without the partial unfold if it
@@ -695,6 +699,13 @@ fn unknowns_of_matched(
 /// unknown, if that fails, or if it leaves one of them unknown: the caller
 /// then checks the `match` against `goal` as it is, which a type that does
 /// depend on a matched variable needs.
+///
+/// Not if it failed before anything looked at one of them, as for a mistake
+/// in a local function that an outer one is made of. Such unknowns are all
+/// that the two ways differ in, so the other fails there too; and each level
+/// of functions defined in each other checked the mistake twice (SW-8761).
+/// A look is any force, read-back or comparison that meets one, except those
+/// that only ask what form a type has (`Ctx::form`) and [`unit_parameter`]'s.
 fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> {
     let (scrutinees, _, _, _) = parts(expr);
     let matched: Vec<usize> = scrutinees.iter().filter_map(|s| variable(cx, s)).collect();
@@ -720,6 +731,7 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
+    let reported = cx.e.attempt.branch_errors.borrow().len();
     let mut apart = Vec::new();
     let mut narrowed = true;
     for unknown in &found {
@@ -736,8 +748,30 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
         }
         apart.push(fresh);
     }
+    let mut looked_at = true;
     let first = if narrowed {
-        match check_match_retried(cx, expr, goal) {
+        // What the goal holds now: narrowing may have solved the fresh unknown
+        // by yet another one.
+        let mut held = Vec::new();
+        for unknown in &found {
+            if let Value::Neutral(Head::Meta(m), _) = unknown {
+                held.push(*m);
+            }
+        }
+        let mut all = true;
+        for fresh in &apart {
+            if let Value::Neutral(Head::Meta(m), _) =
+                stitchwort_core::value::force(&cx.g(), fresh.clone())?
+            {
+                held.push(m);
+            } else {
+                all = false;
+            }
+        }
+        let watched = cx.metas().watch(held.into_iter());
+        let result = check_match_retried(cx, expr, goal);
+        looked_at = cx.metas().unwatch(watched) || !all;
+        match result {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             result => Some(result),
         }
@@ -757,10 +791,17 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
             return Ok(Apart::Checked(term.clone()));
         }
     }
-    snapshot.restore(cx);
+    // The errors of the other arms, reported beside the first's.
+    let others = cx.e.attempt.branch_errors.borrow_mut().split_off(reported);
+    let said = snapshot.restore_saying(cx);
     cx.written_goal = written;
     Ok(match first {
-        Some(Err(e)) => Apart::Failed(Box::new(e)),
+        Some(Err(e)) if looked_at => Apart::Failed(Box::new(e)),
+        Some(Err(e)) => {
+            said.again(cx);
+            cx.e.attempt.branch_errors.borrow_mut().extend(others);
+            Apart::FailedElsewhere(Box::new(e))
+        }
         _ => Apart::Unchanged,
     })
 }
@@ -1052,7 +1093,20 @@ fn unit_parameter<'e>(cx: &mut Ctx, expr: &'e Expr, goal: &Value) -> Result<Opti
         return Ok(None);
     };
     let index = cx.level() - 1 - level;
-    if cx.quote_unfolded(goal)?.mentions(index) {
+    // Not noted as a look at an unknown of the goal, though the answer is
+    // another where one is applied to the parameter
+    // ([`apart_from_matched`]). `body` is checked either way: here against
+    // `goal`, there as the one alternative, against `goal` with `()` for the
+    // parameter. It can't name the parameter, and no later variable's type
+    // mentions it, so all that differs is `()` among what the unknown is
+    // applied to, and `body` failing without a look at that fails there too.
+    // Only a failure rests on this: a `body` that checks gives the thunk
+    // here, `%arg0 => body`, whatever was looked at.
+    let mentioned = {
+        let _unnoted = cx.metas().unnoted();
+        cx.quote_unfolded(goal)?.mentions(index)
+    };
+    if mentioned {
         return Ok(None);
     }
     let unit = Value::Data(
@@ -2896,26 +2950,31 @@ fn generalised_read(
     // goal and types that are computed, which can't show it so. A hypothesis
     // read as written can, as what a turn of a loop of adds is given does:
     // refined without the goal, it says nothing of what the arms are to prove.
-    if written.is_none() && skip.is_none() && cut && !any_occurs(&occurrences, &goal_term) {
-        written = as_written::past_calls(cx, &exprs, goal, base)?
-            .filter(|w| copied.is_empty() || w.in_goal(base));
+    if written.is_none() && skip.is_none() && !any_occurs(&occurrences, &goal_term) {
+        if cut {
+            written = as_written::past_calls(cx, &exprs, goal, base)?
+                .filter(|w| copied.is_empty() || w.in_goal(base));
+        }
         // Or the goal is computed already, as an earlier `match` left it.
         if written.is_none()
             && copied.is_empty()
-            && let Some(normal) = normal_for_longer(cx, &exprs, &type_terms, &goal_term)?
+            && let Some((normal, taken)) =
+                normal_in_computed(cx, &exprs, &normals, cut, &type_terms, &goal_term)?
         {
             let found = [Some(&normal)];
             let refined = to_copy(cx, &found, &type_terms, skip, &untouched, base);
             let of_type = free_levels(&exprs[0].ty_term, base);
-            if (!refined.is_empty() || any_occurs(&found, &goal_term))
-                && !of_type.iter().any(|l| refined.contains(l))
-            {
+            let in_goal = taken || any_occurs(&found, &goal_term);
+            if (!refined.is_empty() || in_goal) && !of_type.iter().any(|l| refined.contains(l)) {
                 crate::unfold_path::note_late(cx);
                 copied = refined;
                 normals = vec![Some(normal)];
                 goal_folded = None;
                 if mixed.is_some() {
                     unfolded_goal!();
+                }
+                if taken {
+                    goal_term = fields_taken(cx, &goal_term)?;
                 }
             }
         }
@@ -3070,6 +3129,79 @@ fn normal_for_longer(
             Ok(None)
         }
     }
+}
+
+/// The normal form of the one scrutinee, not found so far, as a goal that is
+/// computed already may hold it: computed for longer where it was `cut`
+/// ([`normal_for_longer`]), and where it is in the goal only once the fields
+/// of records written out are taken in both ([`fields_taken`]), so taken, with
+/// `true`. Reading a goal back can
+/// leave `{ id = 1, starts, ends }.starts` where the scrutinee, computed on
+/// its own, has `starts`: one term by computing, and two to the occurrence
+/// test (SW-8789). `None` where there is nothing new to look for, or with the
+/// late search off.
+fn normal_in_computed(
+    cx: &Ctx,
+    exprs: &[Scrut],
+    normals: &[Option<Term>],
+    cut: bool,
+    type_terms: &[Term],
+    goal: &Term,
+) -> Result<Option<(Term, bool)>> {
+    if !crate::unfold_path::late_enabled() {
+        return Ok(None);
+    }
+    let normal = match (cut, normals) {
+        (true, _) => normal_for_longer(cx, exprs, type_terms, goal)?,
+        (false, [Some(normal)]) => Some(normal.clone()),
+        (false, _) => None,
+    };
+    let Some(normal) = normal else {
+        return Ok(None);
+    };
+    // One that mentions nothing (`True`) says nothing of where it came from.
+    let about_something = !free_levels(&normal, cx.level()).is_empty();
+    if about_something
+        && !occurs(&normal, goal)
+        && (has_field_to_take(goal) || has_field_to_take(&normal))
+    {
+        let taken = fields_taken(cx, &normal)?;
+        if occurs(&taken, &fields_taken(cx, goal)?) {
+            return Ok(Some((taken, true)));
+        }
+    }
+    Ok(cut.then_some((normal, false)))
+}
+
+/// The field that `t` takes of a record written out, if it does.
+fn field_to_take(t: &Term) -> Option<&Term> {
+    let Term::Proj(d, i, record) = t.strip_loc() else {
+        return None;
+    };
+    match record.strip_loc() {
+        Term::Ctor(e, 0, fields) if e == d => fields.get(*i).map(|field| &**field),
+        _ => None,
+    }
+}
+
+fn has_field_to_take(t: &Term) -> bool {
+    t.subterms().any(|(t, _)| field_to_take(t).is_some())
+}
+
+/// `t`, in `cx`'s context, with each field of a record written out replaced
+/// by what the record has there.
+fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
+    let g = cx.g();
+    let depth = cx.level();
+    let mut t = t.clone();
+    // Each turn makes the term smaller. A field taken may be a record that
+    // another is taken of, so again until there is none.
+    while has_field_to_take(&t) {
+        t = lift::replace_with(&g, &t, depth, &|l| Ok(Term::Var(depth - 1 - l)), &|t, _| {
+            field_to_take(t).cloned()
+        })?;
+    }
+    Ok(t)
 }
 
 /// How [`generalised_bind`] bound the scrutinees.

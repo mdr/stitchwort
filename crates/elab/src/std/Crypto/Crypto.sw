@@ -196,6 +196,7 @@ def Crypto.Sha256.asDefined (message: Bytes): Bytes :=
   let bytes := message.toNats
   Crypto.Sha256.digest ((bytes ++ List.replicate 72 0).length / 64) bytes
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The SHA-256 digest of `message` (FIPS 180-4): 32 bytes. One pass over
 --| the message when run.
 def Crypto.sha256 (message: Bytes): Bytes := Crypto.Sha256.asDefined message
@@ -216,6 +217,7 @@ def Crypto.Hmac.over (hash: Bytes → Bytes) (key message: Bytes): Bytes :=
   let block := short ++ Bytes.fromNats (List.replicate (64 - short.length) 0)
   hash (Crypto.Hmac.xorEach 92 block ++ hash (Crypto.Hmac.xorEach 54 block ++ message))
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| HMAC-SHA-256 of `message` under `key` (RFC 2104 over FIPS 180-4): 32
 --| bytes, which only somebody holding `key` can make or check. A key of
 --| any length is taken. Check one with [`Crypto.sameBytes`].
@@ -223,6 +225,7 @@ def Crypto.hmacSha256 (key message: Bytes): Bytes := Crypto.Hmac.over Crypto.sha
 
 -- PBKDF2, RFC 8018 (https://www.rfc-editor.org/rfc/rfc8018) §5.2.
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The exclusive or of two runs of bytes, byte by byte, as long as the
 --| shorter. Library code when run, with no branch on a byte, so that keys
 --| can be combined by it.
@@ -244,6 +247,7 @@ def Crypto.Pbkdf2.firstBlock (prf: Bytes → Bytes → Bytes) (password salt: By
   let first := prf password (salt ++ Bytes.fromNats [0, 0, 0, 1])
   Crypto.Pbkdf2.rounds (prf password) (iterations - 1) first first
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| A key made from a password: PBKDF2 with HMAC-SHA-256 (RFC 8018 §5.2),
 --| its first block, so 32 bytes; RFC 5802's `Hi`. Slow by design: it costs
 --| `iterations` HMACs (each two hashes), so that guessing passwords does
@@ -264,6 +268,7 @@ def Crypto.hex (bytes: Bytes): Text :=
 --| `Crypto.sha256Hex "abc"` begins `ba7816bf`.
 def Crypto.sha256Hex (text: Text): Text := Crypto.hex (Crypto.sha256 text.utf8)
 
+-- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| Whether the two are the same bytes: `a == b` ([`Crypto.sameBytesIff`]).
 --| When a program runs, the time it takes depends on the lengths only, not
 --| on where the two differ (as far as the library, Rust's `subtle`,

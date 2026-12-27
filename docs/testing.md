@@ -551,7 +551,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_UNTIMED_COUNTEREXAMPLES` | `1` searches for counterexamples without a time limit (the workspace's tests set it in `.cargo/config.toml`). | `1` | `test` | |
 | `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. Needs a build with `stitchwort-rt/value-census`: the CLI with `cargo build --release -p stitchwort-cli --features stitchwort-rt/value-census`, or native executables against a runtime library built with `cargo build --release -p stitchwort-standalone --features value-census`. | path | `run` | |
 | `STITCHWORT_WALK_TRACE` | `1` prints what the `walk` tactic tried and dropped at each node. | switch | `check` | |
-| `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. It is also the step limit of a run, and of a program built while it is set; a built program doesn't read it when it runs. | count | `check`, `run`, `build` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. The limit is for each way of checking it: a declaration tried in several ways can take more in total. It is also the step limit of a run, and of a program built while it is set; a built program doesn't read it when it runs. | count | `check`, `run`, `build` | [Measuring a probe](#measuring-a-probe) |
 
 ### Debugging environment variables
 

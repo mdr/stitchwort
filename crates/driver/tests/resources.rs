@@ -1294,6 +1294,58 @@ fn a_note_during_a_retry_names_the_error_being_retried() {
     );
 }
 
+/// The step limit is for each way of checking a declaration (SW-8800): one
+/// that failed is tried again with as many steps, so that a second way never
+/// costs it the first one's error. The two may take more than the limit
+/// between them, as the note says, and the note counts both. Like the other
+/// tests of notes, it needs a process of its own.
+#[test]
+fn a_note_counts_every_way_and_says_that_the_limit_is_for_each() {
+    static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let library = "import Std (List, Nat)\n\n\
+                   theorem right ∀ (n m: Nat) (h: ¬(n < m ∧ m < 5)) (k: n < m): 5 ≤ m :=\n  \
+                   arithmetic\n";
+    let source = format!(
+        "{REPLICATE}\n\
+         theorem wrong ∀ (n m: Nat) (h: ¬(n < m ∧ m < 5)): n = m + 1 :=\n  \
+         let p: List.length (replicate 20000 1) = 20000 := byComputing\n  \
+         arithmetic\n"
+    );
+    let check = |limit: Option<u64>, progress_after: Option<u64>| {
+        let mut session = Session::new();
+        // So that the library it uses isn't in the count.
+        session.load("library.sw", library).expect("checks");
+        session.elab.options.progress_after = progress_after;
+        if let Some(limit) = limit {
+            session.elab.options.limits.work = limit;
+        }
+        let before = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("ways.sw", &source).expect_err("it's wrong");
+        let steps = session.elab.kernel.machine.budget.total_work() - before;
+        (steps, errors)
+    };
+    let (steps, errors) = check(None, None);
+    let limit = steps / 4 * 3;
+    // Past what either way takes, so the second is running.
+    let due = steps / 8 * 5;
+    stitchwort_elab::progress::report_to(|note| NOTES.lock().unwrap().push(note.into()));
+    let (again, limited) = check(Some(limit), Some(due));
+    assert!(again > limit, "{again} steps, with a limit of {limit}");
+    assert_eq!(limited, errors);
+    let notes = NOTES.lock().unwrap();
+    let with_commas = stitchwort_core::budget::with_commas;
+    let (due, limit) = (with_commas(due), with_commas(limit));
+    assert!(
+        notes.iter().any(|note| {
+            note.contains(&format!("over {due} evaluation steps so far"))
+                && note.contains(&format!(
+                    "(each way of checking it stops at {limit}, so the total may be more)"
+                ))
+        }),
+        "{notes:?}"
+    );
+}
+
 /// An error a declaration met, while it is tried in other ways, is given to
 /// the host whole, once, before the check ends; and if one of those ways
 /// succeeds, so is that (SW-8376). `tried` says which. The check takes the
@@ -1450,7 +1502,7 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
                 .get(error.labels[0].span.file)
                 .name
                 .clone();
-            let retried = progress::current_error().map(|(_, e)| e.code.to_string());
+            let retried = progress::current_error().map(|(_, _, e)| e.code.to_string());
             SEEN.lock()
                 .unwrap()
                 .push((format!("{at} {}", error.code), retried));

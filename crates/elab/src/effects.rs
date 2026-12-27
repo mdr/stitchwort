@@ -755,7 +755,7 @@ pub fn comp_parts_at(cx: &Ctx, level: usize, ty: &Value) -> Result<Option<(Row, 
     let delay = cx.g().env.builtins().primitive_id(Primitive::Delay);
     let comp_in = cx.g().env.registry().def(Builtin::CompIn);
     let comp_d = cx.g().env.registry().def(Builtin::CompD);
-    let mut ty = force(&cx.g(), ty.clone())?;
+    let mut ty = cx.form(ty)?;
     if stuck_on_solved(cx, &ty, [comp_in, comp_d]) {
         ty = afresh(cx, level, &ty)?;
     }
@@ -3603,7 +3603,7 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
         return Ok(false);
     };
     let comp_in = cx.g().env.registry().def(Builtin::CompIn);
-    Ok(match force(&cx.g(), ty.clone())? {
+    Ok(match cx.form(ty)? {
         Value::Data(d, _) => d == comp,
         // `CompIn e a` for a row variable or an unknown row, or `CompD d e a`.
         Value::Neutral(Head::Def(d), spine) => {
@@ -3612,6 +3612,19 @@ pub fn is_comp_type(cx: &Ctx, ty: &Value) -> Result<bool> {
         }
         _ => false,
     })
+}
+
+/// `e`, the error that something of type `ty` isn't what its place needs,
+/// marked if that is a computation left as written
+/// ([`Diagnostic::with_unrun`]). Only where the declaration has a call that
+/// can't be judged before it is elaborated: every other computation is run
+/// where its result is wanted.
+pub(crate) fn marked_unrun(cx: &Ctx, ty: &Value, e: Diagnostic) -> Diagnostic {
+    if cx.e.decl.further.met_unjudged() && is_comp_type(cx, ty).unwrap_or(false) {
+        e.with_unrun()
+    } else {
+        e
+    }
 }
 
 /// A parameter of a call's head, for [`param_types`].
@@ -5295,7 +5308,7 @@ fn comp_check_in_unhinted(
     // A proposition's connectives keep their written form when an operand
     // runs: each operand's computations run first, then the connective is
     // applied to their results. The `Bool` reading of `∧` and `∨` is below.
-    if matches!(force(&cx.g(), t.clone())?, Value::Sort(_))
+    if matches!(cx.form(t)?, Value::Sort(_))
         && may_perform(cx, expr)?
         && let Some(term) = prop_logic_in(cx, expr, row, t)?
     {

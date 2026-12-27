@@ -1502,6 +1502,87 @@ fn a_full_name_behind_a_type_of_the_same_name_says_what_to_import() {
     );
 }
 
+/// SW-8790: in a file with a type named like the project, `Shop.…` is read as
+/// that type's, so no message says to write a name of the project in full; and
+/// what each says instead checks.
+#[test]
+fn a_name_in_full_is_advised_only_where_it_is_read_as_one() {
+    let store = (
+        "src/Store.sw",
+        "namespace Shop.Store\n\ntype Shop = { size: Nat }\n",
+    );
+    let first = (
+        "src/First.sw",
+        "namespace Shop.First\n\ndef ask: Nat := 1\n",
+    );
+    let other = (
+        "src/Other.sw",
+        "namespace Shop.Other\n\ndef ask: Nat := 2\n",
+    );
+    let using = |imports: &str, body: &str| {
+        format!("namespace Shop.Use\nimport Shop.Store (Shop)\n{imports}\n{body}\n")
+    };
+    let refused = |imports: &str, body: &str| {
+        let text = using(imports, body);
+        let errors = errors(&[store, first, other, ("src/Use.sw", &text)]);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let labels = errors[0].labels.iter().map(|l| l.message.clone());
+        labels.chain(errors[0].notes.clone()).collect::<Vec<_>>()
+    };
+    let checks = |imports: &str, body: &str| {
+        let text = using(imports, body);
+        let (session, result) = load_target(
+            &[store, first, other, ("src/Use.sw", &text)],
+            &Target::Everything,
+        );
+        result.expect("checks");
+        (session.warnings.iter())
+            .flat_map(|d| d.notes.clone())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        refused("", "def a: Nat := First.ask"),
+        [
+            "not in scope",
+            "`First` is the namespace `Shop.First`: add `import Shop (First)`"
+        ]
+    );
+    checks("import Shop (First)", "def a: Nat := First.ask");
+
+    let renamed = "import Shop.First (ask as firstAsk)";
+    assert_eq!(
+        refused(
+            "import Shop.First (ask)\nimport Shop.Other (ask)",
+            "def a: Nat := ask"
+        ),
+        [
+            "two imports bring this name".to_string(),
+            format!("import one of them under another name, `{renamed}`, and write `firstAsk`")
+        ]
+    );
+    checks(
+        &format!("{renamed}\nimport Shop.Other (ask)"),
+        "def a: Nat := firstAsk + ask",
+    );
+
+    // A declaration of the file's own has the name.
+    let own = "def ask: Nat := 3\n\n";
+    let note = refused("", &format!("{own}def a: Nat := Shop.First.ask")).remove(1);
+    assert!(
+        note.ends_with(&format!("add `{renamed}` and write `firstAsk`")),
+        "{note}"
+    );
+    checks(renamed, &format!("{own}def a: Nat := firstAsk"));
+    assert_eq!(
+        checks("import Shop.First (..)", &format!("{own}def a: Nat := ask")),
+        [format!(
+            "add `{renamed}` and write `firstAsk` to mean the imported one, or rename this \
+             declaration"
+        )]
+    );
+}
+
 /// SW-4632: a host that loads several files into one session sees only the
 /// latest load's broken tests: a file whose test doesn't parse, then a clean
 /// file, doesn't report the first file's test again.

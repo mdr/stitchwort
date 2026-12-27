@@ -1152,6 +1152,19 @@ fn fix_takes_a_comma_list_and_names_an_unknown_one() {
     assert!(error.contains("`no-such-lint` isn't a lint"), "{error}");
 }
 
+/// SW-8790: `lint` prints `[L-UNUSED-IMPORT]`, so that is a name a reader has.
+#[test]
+fn fix_takes_the_code_that_lint_prints() {
+    let lints = lint_fix::named_list("L-UNUSED-IMPORT,unused-import").expect("a code");
+    let names: Vec<_> = lints.iter().map(|lint| lint.name).collect();
+    assert_eq!(names, ["unused-import"]);
+    // Elsewhere a lint has its name only, and the code leads to it.
+    assert_eq!(
+        stitchwort_elab::lint::nearest("L-UNUSED-IMPORT"),
+        Some("unused-import")
+    );
+}
+
 const KEYS: &str = "\
 namespace Keys
 
