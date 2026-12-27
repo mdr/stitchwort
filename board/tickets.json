@@ -1,5 +1,5 @@
 {
-  "next": 8733,
+  "next": 8734,
   "tickets": [
     {
       "id": 47,
@@ -90526,7 +90526,7 @@
     {
       "id": 8708,
       "title": "Small findings of SW-8697's lane: node.content.attach refused with E-DECREASING without saying to name the list in a pattern; messages that suggest names nobody can write ([%div.e := …]); the project note's Name could be the file's; json.as with a generic codec",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90534,9 +90534,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8695's and SW-8698's lane.",
+      "body": "From SW-8695's and SW-8698's lane.\n\nDone (d267771a75), in batch 84. The [%div.e := …] message wasn't reproduced in a program; it is mended where the text is made, with a unit test. json.as with a codec that takes arguments is still refused, and says to name the codec.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90622,7 +90622,7 @@
     {
       "id": 8714,
       "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90630,9 +90630,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8688: stopped_early in crates/cli/src/main.rs, pinned by check_early.rs.",
+      "body": "From SW-8688: stopped_early in crates/cli/src/main.rs, pinned by check_early.rs.\n\nDone (a786529348), in batch 84: exits 1 with no early-stop line; steps, time and depth still exit 3.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90814,7 +90814,7 @@
     {
       "id": 8726,
       "title": "node.kids.attach without a pattern is refused under decreasing Node.size node; and E-DECREASING shows Succ (1 + (helper 2 of Node.size) kids) as what the user's decreasing says",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90822,9 +90822,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8712's lane. Unfolding the size of a record variable may be enough for the first. Also: fields.attach on a list of pairs would need a size lemma generated for a list whose elements hold T in a pair.",
+      "body": "From SW-8712's lane. Unfolding the size of a record variable may be enough for the first. Also: fields.attach on a list of pairs would need a size lemma generated for a list whose elements hold T in a pair.\n\nDone (2171e6a577), read by the orchestrator, in batch 84: where all else fails, auto gives arithmetic Node.size node = Node.size { value = node.value, kids = node.kids }, proved by the type's induction principle, within a limit of its own. E-DECREASING shows the measure as declared. Model result: Opus, worked, 40 min with SW-8708, 8728 and 8714 (est. 50).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90846,7 +90846,7 @@
     {
       "id": 8728,
       "title": "import Std.Effect (Effects) makes a bare Empty mean Effect.Effects.Empty, refused as internal to the library, with no word of Std.Empty",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90854,9 +90854,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8723's lane.",
+      "body": "From SW-8723's lane.\n\nDone (a06f6c4a9d), in batch 84: names internal to the library are passed over in a lookup where anything else visible has the name.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90919,6 +90919,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8717's lane: the import is never what is meant for a one-letter type variable; the second should say to add the value to the list.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8733,
+      "title": "Small things left by SW-8726's lane: E-AUTO-STUCK shows (helper 1 of Node.size) rest and never says decreasing; E-STD-INTERNAL on Empty in a pattern has a note that doesn't help; E-TERMINATION could offer node.kids.attach, now shorter than a pattern",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From the lane's report, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
