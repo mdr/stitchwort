@@ -123,6 +123,20 @@ impl Snapshot {
             .collect()
     }
 
+    /// Whether what failed since the snapshot was taken left nothing that is
+    /// read after a failure but its error and warnings: no helper drafted, no
+    /// error of another arm, no open goal or step of a probe, no expression
+    /// built that a note tells of, and nothing for the editor.
+    pub(crate) fn left_only_warnings(&self, cx: &Ctx) -> bool {
+        !self.drafted_since(cx)
+            && self.attempt.branch_errors() == cx.e.attempt.branch_errors.borrow().len()
+            && self.goals == cx.e.pending_goals()
+            && self.steps == cx.e.pending_steps()
+            && self.made == cx.e.decl.builds.borrow().made.len()
+            && self.local_types == cx.e.pending_local_types()
+            && self.refs == cx.e.pending_refs()
+    }
+
     /// Undoes everything done since the snapshot was taken.
     pub(crate) fn restore(self, cx: &mut Ctx) {
         crate::effects::keep_moved_open(cx.e, self.attempt.metas());
@@ -196,6 +210,7 @@ impl crate::Elaborator {
             entry.undone |= entry.metas > before;
         }
         self.attempt.restore(mark);
+        self.caches.failed_receiver.take();
     }
 }
 

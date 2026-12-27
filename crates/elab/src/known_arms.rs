@@ -687,7 +687,7 @@ fn around(cx: &Ctx) -> Option<Around> {
 /// The rules in force: the switches that a guard sets around one way of
 /// elaborating something, and those of the context.
 #[derive(PartialEq, Eq)]
-struct Modes {
+pub(crate) struct Modes {
     counts: [usize; 14],
     switches: [bool; 19],
     holes_retry: HolesRetry,
@@ -704,7 +704,7 @@ struct Modes {
 /// here. Every field of [`Decl`] is named, so that a new one is looked at:
 /// is it a rule that an arm's check goes by (compared here), or something it
 /// leaves for the code around it to read ([`left_a_note`])?
-fn modes(cx: &Ctx) -> Option<Modes> {
+pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
     let Decl {
         // The rules.
         no_propagation,

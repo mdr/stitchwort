@@ -582,6 +582,18 @@ fn dotted(e: &Expr) -> Option<(String, stitchwort_syntax::Span)> {
 
 /// [`infer_dot`], with a stop at an unknown left to the caller.
 fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Result<Dotted> {
+    dot_or_block_knowing(cx, recv, field, args, None)
+}
+
+/// [`dot_or_block`], where the receiver is known to fail with an error if
+/// that is given.
+fn dot_or_block_knowing(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    fails: Option<Box<FailedReceiver>>,
+) -> Result<Dotted> {
     no_time(cx, recv, field)?;
     if field.text == crate::time::COST_SUFFIX
         && let Some((written, span)) = dotted(recv)
@@ -633,7 +645,11 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
     }
     let before = crate::undo::Snapshot::take(cx);
     let receiver = crate::unavoidable::receiver(cx, recv)?;
-    let (rterm, rty) = infer_receiver(cx, recv, field).map_err(|e| match &receiver {
+    let inferred = match fails {
+        Some(failed) => Err(failed.again(cx)),
+        None => infer_receiver(cx, recv, field),
+    };
+    let (rterm, rty) = inferred.map_err(|e| match &receiver {
         Some(receiver) => receiver.failed(cx, recv, e),
         None => e,
     })?;
@@ -3083,6 +3099,7 @@ pub(crate) fn prefix_form<'a>(
         found
     } else {
         let snapshot = crate::undo::Snapshot::take(cx);
+        let mut fails = None;
         // `Ok(None)`: the receiver elaborated and its view met no unknown,
         // but has no such member (`h.read` on a test fact, a field of what
         // a fact reads as). That is kept like a found head, so a chain
@@ -3106,7 +3123,10 @@ pub(crate) fn prefix_form<'a>(
                         crate::check::builtin_def(cx, Builtin::EqFlipped)?,
                     )));
                 }
-                Err(e) => return Err(e),
+                Err(e) => {
+                    fails = snapshot.left_only_warnings(cx).then(|| e.clone());
+                    return Err(e);
+                }
             };
             let (rterm, rty) = insert(cx, rterm, rty)?;
             // A comprehension source of another data type is read through
@@ -3127,7 +3147,7 @@ pub(crate) fn prefix_form<'a>(
                 Err(_) => Ok(None),
             }
         })();
-        snapshot.restore(cx);
+        let said = snapshot.restore_saying(cx);
         match found {
             Ok(found) => {
                 cx.e.caches.dot_heads.borrow_mut().insert(key, found);
@@ -3139,6 +3159,9 @@ pub(crate) fn prefix_form<'a>(
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => {
                 mark_failed(cx, key, None);
+                if let Some(e) = fails {
+                    FailedReceiver::note(cx, key, e, said);
+                }
                 return Ok(None);
             }
         }
@@ -3868,11 +3891,14 @@ fn call_or_block(
     id: &NodeId,
     args: &[Arg],
 ) -> Result<Dotted> {
-    if let Some(first) = known_failure(cx, call_key(id)) {
-        return as_dot_notation(cx, recv, field, args, first);
+    let key = call_key(id);
+    if let Some(first) = known_failure(cx, key) {
+        let fails = FailedReceiver::known(cx, key);
+        return as_dot_notation(cx, recv, field, args, first, fails);
     }
     let Some((head, full)) = prefix_form(cx, recv, field, id, args)? else {
-        return dot_or_block(cx, recv, field, args);
+        let fails = FailedReceiver::known(cx, key);
+        return dot_or_block_knowing(cx, recv, field, args, fails);
     };
     // A recursive call of a definition with `decreasing` (its stand-in, a
     // variable) is wrong as its prefix form is: dot notation can't say more.
@@ -3880,9 +3906,9 @@ fn call_or_block(
     let snapshot = crate::undo::Snapshot::take(cx);
     match crate::check::apply_args(cx, head, &full) {
         Err(e) if !crate::undo::fatal(&e) && !recursive => {
-            mark_failed(cx, call_key(id), Some(e.clone()));
+            mark_failed(cx, key, Some(e.clone()));
             let said = snapshot.restore_saying(cx);
-            let done = as_dot_notation(cx, recv, field, args, Some(e));
+            let done = as_dot_notation(cx, recv, field, args, Some(e), None);
             if done.is_err() {
                 said.again(cx);
             }
@@ -3908,8 +3934,9 @@ fn as_dot_notation(
     field: &AstName,
     args: &[Arg],
     first: Option<Diagnostic>,
+    fails: Option<Box<FailedReceiver>>,
 ) -> Result<Dotted> {
-    let done = dot_or_block(cx, recv, field, args);
+    let done = dot_or_block_knowing(cx, recv, field, args, fails);
     let Some(first) = first else {
         return done;
     };
@@ -3949,6 +3976,97 @@ fn mark_failed(cx: &Ctx, key: CallKey, error: Option<Diagnostic>) {
 fn known_failure(cx: &Ctx, key: CallKey) -> Option<Option<Diagnostic>> {
     let (m, t) = state(cx);
     cx.e.caches.dot_failed.borrow().get(&(key, m, t)).cloned()
+}
+
+/// A receiver that failed while the head of its dot call was looked for
+/// ([`prefix_form`]), which is undone. The call is then elaborated by dot
+/// notation, which infers the same receiver again, with nothing expected of
+/// it either ([`infer_receiver`]), from the state put back. So it fails with
+/// the same error, which is given again instead (SW-8780). Otherwise each
+/// receiver inside an argument of the last doubled the work.
+///
+/// Kept for that one call, in one place (`Caches::failed_receiver`), and not
+/// handed on: a call checked against a type is looked at by
+/// `check::propagate`, whose answer is only that the head isn't known, and
+/// gets to dot notation several rules later, any of which may change what
+/// the receiver is elaborated with. So it is compared:
+///
+/// - *The call*, by its node.
+/// - *The solutions*: [`MetaStore::solved_state`], which is the same only if
+///   they are, whatever was solved and undone in between.
+/// - *All else that an attempt keeps* (unknowns, row constraints, automatic
+///   arguments, queued checks, drafts): lists that only grow until something
+///   is undone, so of the same lengths ([`AttemptMark`]). Any undoing empties
+///   the place this is kept in (`Elaborator::restore_attempt`).
+/// - *The context*, by its number ([`Ctx::identity`]).
+/// - *The rules in force*, with which check it is, what a retry around it
+///   forbids and how deep in a computation it is ([`Modes`]). `None` of them
+///   where the declaration keeps more than they say; then nothing is kept.
+///
+/// The first time also leaves what it learnt of the calls in the receiver
+/// (`Caches::dot_heads`, `Caches::dot_failed`). That says by which of two
+/// ways each is elaborated, one of which had failed in that state, and so
+/// doesn't make right what was wrong.
+///
+/// Not kept is an error that waits for more to be known or is for want of
+/// room ([`Self::lasts`]), nor that of a receiver that left more than an error
+/// and warnings (`Snapshot::left_only_warnings`), which is read once it has
+/// failed for good: a helper drafted is there in the next attempt at the
+/// body, and the errors of other arms are reported.
+///
+/// [`MetaStore::solved_state`]: crate::state::MetaStore::solved_state
+/// [`AttemptMark`]: crate::state::AttemptMark
+/// [`Modes`]: crate::known_arms::Modes
+pub(crate) struct FailedReceiver {
+    call: CallKey,
+    solved: (u64, u64),
+    attempt: crate::state::AttemptMark,
+    context: u64,
+    rules: crate::known_arms::Modes,
+    error: Diagnostic,
+    said: crate::undo::Said,
+}
+
+impl FailedReceiver {
+    /// Whether an error is about the code as it is.
+    fn lasts(e: &Diagnostic) -> bool {
+        matches!(e.kind, Kind::Other | Kind::Ability)
+    }
+
+    /// Keeps `error`, of the receiver of `call`, once that is undone.
+    fn note(cx: &Ctx, call: CallKey, error: Diagnostic, said: crate::undo::Said) {
+        if Self::lasts(&error)
+            && let Some(rules) = crate::known_arms::modes(cx)
+        {
+            *cx.e.caches.failed_receiver.borrow_mut() = Some(Box::new(FailedReceiver {
+                call,
+                solved: cx.metas().solved_state(),
+                attempt: cx.e.attempt.mark(),
+                context: cx.identity(),
+                rules,
+                error,
+                said,
+            }));
+        }
+    }
+
+    /// Takes the one of `call`, if its receiver would be elaborated here as it
+    /// was then.
+    fn known(cx: &Ctx, call: CallKey) -> Option<Box<FailedReceiver>> {
+        let failed = cx.e.caches.failed_receiver.take()?;
+        (failed.call == call
+            && failed.solved == cx.metas().solved_state()
+            && failed.attempt == cx.e.attempt.mark()
+            && failed.context == cx.identity()
+            && crate::known_arms::modes(cx).is_some_and(|rules| rules == failed.rules))
+        .then_some(failed)
+    }
+
+    /// The error, with what was said beside it.
+    fn again(self, cx: &Ctx) -> Diagnostic {
+        self.said.again(cx);
+        self.error
+    }
 }
 
 // ---- completion -----------------------------------------------------------

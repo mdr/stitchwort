@@ -1327,3 +1327,46 @@ each level reads its arms' goal, where what the unknown is applied to does show.
 
 **What is left.** In a function that performs nothing, the same nesting makes `pure_first`
 run 3ⁿ⁻¹ times: 9 at 3 levels, 243 at 6. That is another retry, in the second check.
+
+## 20. The receiver of a dot call, inferred twice (27 December 2026)
+
+(Section 19 is SW-8796's.) SW-8780. A wrong argument inside *n* calls that are worked out and
+perform, with a dot call on each result, took twice the steps for each level more:
+
+```text
+((pick (Some lf) lf) (((pick (Some lst) lst) ()).take "a")).reverse
+```
+
+**Why.** Not a retry that is counted: `pure_first` fires once each time the innermost argument
+is reached, and that is what doubled. `x.reverse` is elaborated as `List.reverse x`, and to find
+that it is `List`'s, `x` is inferred and that is undone (`dot::prefix_form`). Where `x` failed,
+its error was dropped and the call elaborated by dot notation, which infers `x` first. That is
+the same inference from the same state, so it fails the same. With an `x` that has another such
+call in an argument, each level did all below it twice.
+
+**What is built.** The error is kept for that second time (`dot::FailedReceiver`, which has the
+argument), in one place, and is given again only if the call, the solutions, all else the
+attempt keeps, the context and the rules in force are what they were and nothing was undone in
+between. It isn't kept if it waits for more to be known, is for want of room, or if the receiver
+left more than warnings beside it: a drafted helper, another arm's error, an open goal, or notes
+for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
+
+| levels | steps, before | after | `pure_first` fired, before | after |
+|---|---|---|---|---|
+| 4 | 151,217 | 75,237 | 45 | 21 |
+| 8 | 2,605,241 | 298,327 | 765 | 73 |
+| 16 | no verdict in a minute | 1,491,863 | | 273 |
+
+[measured]
+
+**What is left.**
+
+- The steps grow as the square of the depth: each level is tried as plain code, all the way
+  down, before it is run.
+- In the editor a receiver notes what its names refer to, so its error isn't kept there, and
+  the steps should still double (from reading the code, not measured).
+- Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
+  failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
+  steps to 131,346 at 6 levels [measured].
+- With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
+  fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].
