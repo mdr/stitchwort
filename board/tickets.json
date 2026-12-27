@@ -1,5 +1,5 @@
 {
-  "next": 8895,
+  "next": 8897,
   "tickets": [
     {
       "id": 47,
@@ -93682,7 +93682,7 @@
     {
       "id": 8879,
       "title": "In the editor, members after a dot and the goals panel's context wait for the whole library on an empty cache: load what they need, as for a file on its own; and share the rest of the library's check among threads (LibraryFill)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93690,10 +93690,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8868, 27 Dec. Also without a test there: that searches wait while the library grows, and a project of several namespaces.",
+      "body": "From SW-8868, 27 Dec. Also without a test there: that searches wait while the library grows, and a project of several namespaces.\n\nDone, read by the orchestrator, merged into batch 94. On an empty cache the context comes 0.27 s after asking (442 s before), members 0.34 s; the library is shared by up to 3 threads (227 -> 177 s, 24 % at equal load, peak 3.3 GB). Found and mended: two stores opened at once in a new cache folder could write two salts, so entries were lost and the library checked twice. Not run: goal_at, goal_index, rename, faults, hashes: in the batch. Model result: Opus, worked, 57 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f962f62380"
+      ]
     },
     {
       "id": 8880,
@@ -93936,6 +93938,38 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-8870, 27 Dec: 17 read-backs in has_meta (crates/elab/src/cases.rs). written_without_unknowns could answer first, but has_meta also says yes for a value too large to read back, so which splits are made may change: count first. movedKeeps takes 61.2 M steps in all (tries of 20.0, 20.0, 16.9 M).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8895,
+      "title": "Expand rewrite repeatedly in the editor: the first request in a project seems to load the library without the check cache (expand_action, crates/lsp/src/lib.rs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8879, 27 Dec, by reading, not measured. Also: a search that needs the whole library, sent before the checker has opened the project, still checks the library itself.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8896,
+      "title": "Three threads check the library only 24 % faster than one: each replays all of it and waits for files the others hold; schedule by dependency",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8879, 27 Dec: 266 s and 201 s side by side at load 17 to 27. The cause is a guess. Performance work waits until Matt asks.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
