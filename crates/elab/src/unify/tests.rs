@@ -1794,12 +1794,27 @@ fn a_nested_comparison_answers_for_itself() {
     assert_eq!(waiting.finish().map(|w| w.len()), Some(0));
 }
 
-/// The core loaded, and `two`, a `decreasing` definition whose call
-/// stays folded: `test` runs on a thread with room for it.
+/// `two`, a `decreasing` definition whose call stays folded, and `count`,
+/// which computes to such a call.
+const TWO: &str = "import Std (Nat)
+
+def two (x: Nat): Nat
+    decreasing x
+:=
+  match x with
+    | Zero => 2
+    | Succ m => two m [decreasing := Nat.leRefl (Succ m)]
+
+def count: (b: Bool) → Nat
+  | True => two 0
+  | False => 0
+
+def yes: Bool := True
+";
+
+/// The core loaded, and [`TWO`]: `test` runs on a thread with room for it.
 fn with_core_and_two(test: impl FnOnce(&Elaborator, DefId) + Send + 'static) {
-    let text = "import Std (Nat)\n\ndef two (x: Nat): Nat\n    decreasing x\n:=\n  match x with\n    \
-        | Zero => 2\n    | Succ m => two m [decreasing := Nat.leRefl (Succ m)]\n";
-    with_core_and(text, |e| test(e, e.lookup_def("two").expect("two")));
+    with_core_and(TWO, |e| test(e, e.lookup_def("two").expect("two")));
 }
 
 /// The core and the program `text` loaded: `test` runs on a thread with room
@@ -1863,6 +1878,33 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
         assert!(stitchwort_core::value::conv(g, 2, &base.expect("x + y"), &expected).unwrap());
         undo_since(g, trail);
         assert!(reread_sum(g, &sum).unwrap().is_none());
+    });
+}
+
+/// Rule E's record of sums with nothing to read is dropped once unfoldings
+/// are made anew: in `x + count ?b`, `count ?b`, stuck when it was unfolded, is
+/// kept so after `?b` is solved, until another solution is taken back
+/// (SW-8710).
+#[test]
+fn a_sum_is_read_again_once_its_unfolding_is_made_anew() {
+    with_core_and_two(|e, _| {
+        let g = &e.unifier();
+        g.machine.glue.set(true);
+        let def = |name: &str| Term::Def(e.lookup_def(name).expect("defined"));
+        let term = |t: &Term| stitchwort_core::value::eval(g, &[], t).unwrap();
+        let add = g.env.registry().def(Builtin::Add).expect("Nat.add");
+        let (b, _) = meta(g, &[]);
+        let (other, _) = meta(g, &[]);
+        let count = term(&Term::app(def("count"), Term::Meta(b)));
+        let sum = nat_add::call(add, Value::var_unmarked(0), count);
+        let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
+        assert!(reread_sum(g, &sum).unwrap().is_none());
+        g.store.solve_meta(b, term(&def("yes")));
+        assert!(reread_sum(g, &sum).unwrap().is_none());
+        let trail = g.store.meta_trail.borrow().len();
+        g.store.solve_meta(other, term(&def("yes")));
+        undo_since(g, trail);
+        assert!(reread_sum(g, &sum).unwrap().is_some());
     });
 }
 

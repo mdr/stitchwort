@@ -489,6 +489,21 @@ pub(super) enum Task {
 // for the pair alone (which [`run`] could still put aside as blocked). The
 // record ends with the outermost comparison.
 //
+// Unfoldings kept from before (SW-8710). The solutions aren't quite all that
+// was solved: a call keeps its unfolding, and one kept since before the latest
+// solution may be stuck where one made now computes. `stale` and `afresh` mend
+// that only a few calls deep. Once anything is taken back every unfolding is
+// made anew (`MetaStore::meta_epoch`), so the same solutions can then give
+// another answer, and a pair found different before has to be compared again:
+// `examples/accept/calls-compared-again-after-undo.sw` was refused. So whether
+// anything has been solved since solutions were last taken back
+// (`MetaStore::epoch_adds_nothing`) is part of what a pair is filed under.
+// For any one state of the solutions something has only until the first undo
+// after the last of them was made, so a pair is compared at most twice where
+// it was once, and the chain above still takes steps in proportion to its
+// length. (`TreeMemo`, in the kernel's `value.rs`, is filed under the
+// `meta_epoch` itself.)
+//
 // Pairs found equal (SW-8584). A pair that unified with nothing solved or put
 // aside does so again, and leaves nothing behind, so it is recorded too, and
 // skipped when it is met again. The calls of a handler run under its
@@ -543,11 +558,8 @@ pub(super) enum Task {
 // ([`run_undone`]): the run fails, as it would have.
 //
 // The same state is the same solutions, constraints put aside and rules
-// (`LastKey`), and one thing more. A call keeps its unfolding, and one
-// kept since before the latest solution may be stuck where one made now
-// computes (`MetaStore::meta_epoch`). So a pair is recorded, and a record
-// used, only while nothing has been solved since solutions were last taken
-// back (`MetaStore::epoch_adds_nothing`): then every unfolding kept is what
-// computing it now would give. That is so after every undo, which is where
-// the pairs met again are. What an undo doesn't take back, a constraint put
-// aside or a fallback given, keeps a pair out of the record.
+// (`LastKey`), and the same unfoldings kept ("Unfoldings kept from before"
+// above). A pair is recorded, and a record used, only while nothing has been
+// solved since solutions were last taken back: that is so after every undo,
+// which is where the pairs met again are. What an undo doesn't take back, a
+// constraint put aside or a fallback given, keeps a pair out of the record.
