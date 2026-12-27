@@ -56,6 +56,9 @@ fn nested(levels: usize, first: &str, second: &str, last: &str) -> String {
 
 const PUT: &str = "State.put 1";
 const EMIT: &str = "Emit.emit \"line\"";
+/// The last line of a body that fails. Not a misspelt name, which ends the
+/// tries.
+const SLIP: &str = "1 + \"text\"";
 
 /// `State` before `Emit` at every level: each function's row comes out as
 /// `{State Nat, Emit Text}`, where a written row has `Emit` first. The body
@@ -87,8 +90,8 @@ fn rows_in_order_are_checked_once() {
 #[test]
 fn a_body_that_fails_is_tried_once_more_and_reported_as_it_failed() {
     for levels in [3, 6, 9] {
-        let (errors, lines) = load_collecting(&nested(levels, PUT, EMIT, "missing"));
-        assert_eq!(error_codes(&errors), ["E-UNKNOWN-NAME"], "{errors:#?}");
+        let (errors, lines) = load_collecting(&nested(levels, PUT, EMIT, SLIP));
+        assert_eq!(error_codes(&errors), ["E-TYPE-MISMATCH"], "{errors:#?}");
         assert_eq!(count(&lines, "fired"), 1, "{levels} levels: {lines:#?}");
         assert_eq!(
             count(&lines, "failed again"),
@@ -101,8 +104,8 @@ fn a_body_that_fails_is_tried_once_more_and_reported_as_it_failed() {
 /// A body that fails with its rows in order is checked once.
 #[test]
 fn a_body_that_fails_with_rows_in_order_is_checked_once() {
-    let (errors, lines) = load_collecting(&nested(9, EMIT, PUT, "missing"));
-    assert_eq!(error_codes(&errors), ["E-UNKNOWN-NAME"], "{errors:#?}");
+    let (errors, lines) = load_collecting(&nested(9, EMIT, PUT, SLIP));
+    assert_eq!(error_codes(&errors), ["E-TYPE-MISMATCH"], "{errors:#?}");
     assert_eq!(count(&lines, "fired"), 0, "{lines:#?}");
 }
 

@@ -65,13 +65,14 @@ fn a_chain_the_held_order_accepts_has_no_held_retry() {
 /// the ordinary order, run after it, fails too: each held retry that
 /// fires is followed by a failure, none by a rescue. If a program ever
 /// shows a rescue here, holding rejected what the ordinary order accepts.
+/// The slip isn't a misspelt name, which ends the tries.
 #[test]
 fn a_slip_inside_a_held_lambda_is_not_rescued_by_the_ordinary_order() {
     let (errors, lines) = load_collecting(&format!(
         "{PARSER}theorem readsP: Parse.Reads p Spec := Parse.readsThen Parse.readsNat (r0 x0 h0 =>\n  \
-           Parse.readsThen Parse.readsNat (r1 x1 h1 => Parse.readsDone [x0, xBad] byComputing))\n"
+           Parse.readsThen Parse.readsNat (r1 x1 h1 => Parse.readsDone [x0, \"b\"] byComputing))\n"
     ));
-    assert_eq!(error_codes(&errors), ["E-UNKNOWN-NAME"], "{errors:#?}");
+    assert_eq!(error_codes(&errors), ["E-TYPE-MISMATCH"], "{errors:#?}");
     let fired = count(&lines, "held_lambda", "fired");
     assert!(fired > 0, "{lines:#?}");
     assert_eq!(count(&lines, "held_lambda", "rescued"), 0, "{lines:#?}");

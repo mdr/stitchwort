@@ -6965,7 +6965,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
-                Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => {
+                Err(e) if crate::unavoidable::unavoidable(began, &e) => {
                     said.again(cx);
                     Err(e)
                 }
@@ -6997,7 +6997,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Running it is no way out.
-        Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
+        Err(e) if crate::unavoidable::unavoidable(began, &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -8053,8 +8053,7 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
     let types = places.asking.take().unwrap_or_default();
     if types.is_empty()
         || matches!(&found, Err(e) if crate::undo::fatal(e)
-            || (cx.level() == level
-                && crate::unavoidable::unavoidable(cx, began, e)))
+            || crate::unavoidable::unavoidable(began, e))
     {
         return found;
     }
