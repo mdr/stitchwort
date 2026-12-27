@@ -1,5 +1,5 @@
 {
-  "next": 8808,
+  "next": 8809,
   "tickets": [
     {
       "id": 47,
@@ -91575,7 +91575,7 @@
     {
       "id": 8761,
       "title": "match_apart doubles with each level: a type mismatch under nested local functions fires it 7, 63 and 511 times at 3, 6 and 9 levels",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91583,15 +91583,19 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).\n\nFinal code b75b066998, probes 461d5202bc. Looks at a watched unknown are now noted outside comparisons too. Shadow run so far: tools/fmt and the roguelike never meet the skip; std, AoC, the examples and projects are running, and the examples, core and projects on b75b066998. Left: x => match x with ..., nested, still doubles (7 at 3 levels, 63 at 6); unit_parameter's exemption rests on an argument, not a test.",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).\n\nFinal code b75b066998, probes 461d5202bc. Looks at a watched unknown are now noted outside comparisons too. Shadow run so far: tools/fmt and the roguelike never meet the skip; std, AoC, the examples and projects are running, and the examples, core and projects on b75b066998. Left: x => match x with ..., nested, still doubles (7 at 3 levels, 63 at 6); unit_parameter's exemption rests on an argument, not a test.\n\nIn batch 90 (3ec52ec441); read by the orchestrator. The second way is left out only where nothing the two ways differ in was looked at; the exempt looks (Ctx::form, unit_parameter) have their reasons in the code. The shadow run found no wrong skip, but no real program or example meets the skip or the second way, so the evidence is the argument, 708 made programs and 6,000 random definitions. Left: x => match x with ..., nested, still doubles. Model result: Opus (Overmind), worked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "29dc2d6dbe",
+        "b75b066998",
+        "461d5202bc"
+      ]
     },
     {
       "id": 8762,
       "title": "E-INSTANCE-NONE for DecEq of a computation ({Ask} Nat) is reported where the real mistake is elsewhere and mending that makes it go away",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91599,10 +91603,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.\n\nWith Overmind (Opus) from 07:03 on 27 Dec, with SW-8761, est. 60 min.\n\nBuilt on Overmind (9acfbf8125, lane/SW-8762 from a7601f39fc): the real mistake is reported in place of E-INSTANCE-NONE for a comparison, +, < or pattern on a computation that hasn't run. Where performing isn't allowed the error is now E-ABILITY (the orchestrator's call: as helper () == n already says). Waits for SW-8761's shadow run and the examples; both merge together.",
+      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.\n\nWith Overmind (Opus) from 07:03 on 27 Dec, with SW-8761, est. 60 min.\n\nBuilt on Overmind (9acfbf8125, lane/SW-8762 from a7601f39fc): the real mistake is reported in place of E-INSTANCE-NONE for a comparison, +, < or pattern on a computation that hasn't run. Where performing isn't allowed the error is now E-ABILITY (the orchestrator's call: as helper () == n already says). Waits for SW-8761's shadow run and the examples; both merge together.\n\nIn batch 90 (3ec52ec441). Overmind on b75b066998: examples 20/20 on the broad tier, core 652/652, the three projects pass with the same steps. Model result: Opus (Overmind), worked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9acfbf8125"
+      ]
     },
     {
       "id": 8763,
@@ -92165,7 +92171,7 @@
     {
       "id": 8796,
       "title": "In a pure function pure_first fires 3^(n-1) times for a mistake under n nested local functions (243 at 6 levels); right programs with nested local functions grow too, 14.5 M more steps at 9 levels than at 3",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92173,7 +92179,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92353,6 +92359,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8808,
+      "title": "No accepted example needs match_apart's second way: add three or four of the 72 right programs that Overmind's lane made for SW-8761",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8761, 27 Dec: without them a wrong skip would pass every suite we have.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
