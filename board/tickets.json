@@ -93287,7 +93287,7 @@
     {
       "id": 8859,
       "title": "Move postgres-conformance/agree.sh and sql-over-postgres/race.sh to dev/with-postgres: fixed ports, so two runs clash",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93295,7 +93295,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8844, 27 Dec. The scripts under SW-8142, 8231, 8261, 8279, 8306, 8307, 8317, 8330, 8342 and 8441 could follow.",
+      "body": "From SW-8844, 27 Dec. The scripts under SW-8142, 8231, 8261, 8279, 8306, 8307, 8317, 8330, 8342 and 8441 could follow.\n\nStarted 15:11 on 27 Dec with SW-8860 and SW-8861, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8859 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93303,7 +93303,7 @@
     {
       "id": 8860,
       "title": "Say in Sql.Worded.ranked's doc or the guide that macOS's en_US.UTF-8 sorts as C, so a wrong text order shows only on another database",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93319,7 +93319,7 @@
     {
       "id": 8861,
       "title": "dev/test-affected_test.py fails on main: build-config selects no test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
