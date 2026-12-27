@@ -567,7 +567,7 @@ At a write, the fact about it does the work. `(settles order Unsure None).step` 
 
 `answeredSteps`, in the file, takes the answer the same way. Where the API answered with a payment, it names the two things that `hear` decides by, the order's number and the payment's status, and `cases about, status then …` gives the same line to each case that writes.
 
-`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof.
+`round` reads the orders that wait, and goes over them. `Sql.WorkerSteps.filterMap` is the law for such a loop: if what is done with any one order keeps the rule, the loop does. There is one for `map` and for `forEach` too, and `Sql.WorkerSteps.bind` joins two parts that each have a proof. Give a loop a lambda, `orders.forEach (order => note order)`. Where `note` only uses the database, `orders.forEach note` runs the same, but the whole loop then has `note`'s abilities and not the worker's, and the law doesn't fit it.
 
 `roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 
@@ -891,12 +891,26 @@ theorem neverOverfull ∀ (api: Origin) (request: Request) (course: Course) (way
 
 | The handler | The law |
 |---|---|
-| decides, calls, writes | `Sql.keepsThenCalling`, or `Sql.keepsThenCallingNoClock` if its type names no `Clock` |
-| asks the time first, `let now := Clock.now ()`, and gives it to the transaction | `Sql.keepsThenCallingAt`, with `[first := now => …]` and `[next := now => …]` |
-| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, about `Sql.outcome`, or `Sql.keepsThenStepsAt`, about `Sql.outcomeAt`, if it asks the time first |
-| is a worker | `Sql.keepsThenWorking`, about `Sql.workerOutcome`, or `Sql.keepsThenWorkingNoClock`, or `Sql.keepsThenWorkingAt` if it asks the time first |
-| gives a value that its route writes, with `Route.serving` | its own law, and `Sql.keepsMapAnswerCalling` round it in the route's line |
+| decides in a transaction, calls, writes | `Sql.keepsThenCalling`, or `Sql.keepsThenCallingNoClock` if its type names no `Clock` |
+| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, or `Sql.keepsThenStepsAt` if it reads the clock |
+| is a worker | `Sql.keepsThenWorking`, or `Sql.keepsThenWorkingNoClock` |
+| asks the time first, `let now := Clock.now ()`, and gives it to the transaction | the same law, given the proof of the transaction at the time `now` |
+| ends with its transaction, in a service where another handler calls | nothing to join: `Sql.keepsWithCalls kept`, or `Sql.keepsAtWithCalls (Sql.keepsWithClock kept)` if it asks the time first |
+| gives a value that its route writes, with `Route.serving` | its own law, and in the route's line `Sql.keepsMapAnswerCalling` round it, or `Sql.keepsMapAnswerCallingNoClock` if no handler of the service reads the clock |
 | has writes that each keep the rule from any state, the transaction's too | `Sql.StepsCalling` for all of it, with `Sql.StepsCalling.bind` |
+
+`kept` is what was proved of the transaction, `Sql.keeps … (Sql.outcome (() => held guest now))`.
+
+**From the statement to the law.** Find what your theorem is about in the first column. The other columns are what you have:
+
+| The theorem is about | More follows the transaction | A route writes the answer | A proof about `Sql.outcome` | A proof about `Sql.outcomeAt now` |
+|---|---|---|---|---|
+| `Sql.outcome` | `Sql.keepsThenSteps` | `Sql.keepsMapAnswer` | as it is | |
+| `Sql.outcomeAt now` | `Sql.keepsThenStepsAt` | `Sql.keepsMapAnswerAt` | `Sql.keepsWithClock` | as it is |
+| `Sql.outcomeCalling now answers` | `Sql.keepsThenCalling` | `Sql.keepsMapAnswerCalling` | `Sql.keepsWithCalls` | `Sql.keepsAtWithCalls` |
+| `Sql.workerOutcome now answers` | `Sql.keepsThenWorking` | | | |
+
+The four laws of the last two rows that aren't about `Sql.outcomeAt` have a second one, with a name that ends in `NoClock`. It is for a program that calls and whose own type names no `Clock`, or for a service of such handlers, gone through with `Sql.outcomeCallingNoClock`.
 
 **A worker that goes over a list** has one such job for each item, and each begins with a transaction that decides. Prove the job, and let the round call it for one item after another, outside what is proved ([sql-worker-jobs.sw](../../examples/accept/sql-worker-jobs.sw)):
 
@@ -914,11 +928,7 @@ def round (api: Origin): {Client, Clock, Sql Course, Fail, IO} () := Waiting.tab
 theorem offerKeeps ∀ (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way) (now: Instant)
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.workerOutcome now answers (() => offer api guest)) :=
-  Sql.keepsThenWorkingAt
-    [first := claimed guest]
-    [next := _ => tell api]
-    (claimedGives course way guest now before)
-    (place _ => tellSteps api place)
+  Sql.keepsThenWorking [next := tell api] (claimedGives course way guest now before) (place _ => tellSteps api place)
 
 theorem neverOverfull ∀ (api: Origin) (course: Course) (turns: List (Sql.Turn Job)) (before: course.Fits):
     let work := (job: Job) => Sql.workerOutcome job.now job.answers (() => offer api job.guest)
@@ -936,12 +946,60 @@ What the theorem doesn't say: that a held place is ever paid for. A guest who ne
 
 - **Times as a number of seconds**: `@[json.as Json.seconds]` on the field, as `created` has here ([syntax.md](../syntax.md), "Marks: `@[json]`").
 - **Words that they may add to**: `@[json.other] Other (word: Text)`, as in `Outcome` ([chapter 6](06-namespaces-and-library.md)). Without it, the day they add a word, every answer with it fails to read. One line more makes the type a column of yours ([chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words)), so you needn't store a bare `Text`.
+- **A number with decimals**, such as a price, a temperature or a coordinate: a type of yours round `Json.Number`, [below](#a-number-with-decimals).
 - **`snake_case` names**: `@[json, json.names "snake_case"]` before the type ([chapter 6](06-namespaces-and-library.md)).
 - **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)). A program that may stand still meanwhile puts `Client.waiting` round its calls ([chapter 12](12-write-a-service.md#waiting-for-a-rate-limit)).
 - **A form for a body**, as many payment APIs want: `.form` on the path, in place of `.body T` ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **A list with one item that doesn't read**: `List (Json.Tried T)` keeps the others ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **A copy of their list in a table of yours**: [below](#copying-their-list-a-page-at-a-time). `table.insertOrChange row` for each item, new or not ([chapter 14](14-a-service-with-a-database.md#writes-and-why-one-is-refused)). Don't save it with `written`, which fails. The values are theirs, and one the database can't hold, such as a number past `bigint`, would end every sync at that item. Ask `write.refused` first, or `match` on the answer, then log the item and go on.
 - **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+
+### A number with decimals
+
+A `Float` can't be a field of a marked type (`E-MARK-FIELD`), as `24.1` has no exact `Float`. `Json.Number` keeps the digits as they came. Put it in a type of your own, with a codec of three lines ([examples/forecast.sw](examples/forecast.sw)):
+
+<!-- snippet: forecast.sw#decimal -->
+```stitchwort
+--| Degrees Celsius with the digits that the service sent, such as 24.1.
+type Degrees = { sent: Json.Number }
+
+instance Degrees.json: Json.Codec Degrees :=
+  Json.Codec.via (degrees => Json.JNumber degrees.sent) (match
+    | Json.JNumber sent => Ok { sent }
+    | _ => Err "expected a number of degrees")
+
+@[json]
+type Forecast = { day: Date, high: Option Degrees }
+
+--| For a person to read.
+def Degrees.shown (degrees: Degrees): Text := "${degrees.sent.plain}°C"
+
+--| For arithmetic, exact. `None` for a number such as `1e400`, which nobody's weather is.
+def Degrees.exact (degrees: Degrees): Option Rat := Rat.ofText degrees.sent.plain
+
+--| Freezing or colder.
+def Degrees.freezes (degrees: Degrees): Bool := degrees.exact.any (exact => exact ≤ 0)
+```
+
+`plain` writes the number without an exponent, and `Rat` calculates with it exactly. The `Option` in `exact` is for a number that somebody sends with a huge exponent: `plain` leaves it as `1e400`, which `Rat.ofText` doesn't read, so that nobody makes your program write out 400 zeros.
+
+<!-- snippet: forecast.sw#decimal-tests -->
+```stitchwort
+def read (text: Text): Option Forecast := (Json.decodeText text).toOption
+
+test "a temperature is read, shown and written back with the digits it came with" :=
+  let sent := "{\"day\":\"2027-01-04\",\"high\":-0.5}"
+  let forecast := read sent
+  forecast.flatMap .high |> .map .shown == Some "-0.5°C"
+    ∧ forecast.flatMap .high |> .map .freezes == Some True
+    ∧ forecast.map Json.encodeText == Some sent
+
+test "one without decimals, and none at all" :=
+  read "{\"day\":\"2027-01-04\",\"high\":7}" |> .flatMap .high |> .map .shown == Some "7°C"
+    ∧ read "{\"day\":\"2027-01-04\",\"high\":null}" |> .map (.high.isNone) == Some True
+```
+
+For an amount of money, turn it into whole pence at once, as [chapter 12](12-write-a-service.md#calling-an-http-api) does with one that is sent as text.
 
 ## Copying their list, a page at a time
 
