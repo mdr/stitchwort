@@ -14,7 +14,7 @@ use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Severity;
 
 const HEADER: &str = "\
-import Std (List, Nat, Option)
+import Std (Effect, List, Nat, Option)
 
 ability Ask where
   ask: () → {Ask} Nat
@@ -580,21 +580,21 @@ fn told(text: &str) -> Vec<String> {
 /// Mistakes in what is done with the list that `CALL` gives in the row `ROW`,
 /// or beside it.
 const MISTAKES: &[&str] = &[
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take \"a\"",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak 1",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take 1 2",
-    "def test (g: () → {ROW} List Nat): {ROW} Nat := CALL.take 1",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := CALL.reverse.tak 1",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat := [1] ++ CALL.take \"a\"",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat :=
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take \"a\"",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.tak",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.take 1 2",
+    "def TEST (g: () → {ROW} List Nat): {ROW} Nat := CALL.take 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := CALL.reverse.tak 1",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat := [1] ++ CALL.take \"a\"",
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat :=
   let y := CALL.tak 1
   y",
-    "def test (g: () → {ROW} List Nat): {ROW} List Nat :=
+    "def TEST (g: () → {ROW} List Nat): {ROW} List Nat :=
   let y := CALL.take 1
   let z: Nat := \"a\"
   y",
-    "def test (g: () → {ROW} List Nat) (b: Bool): {ROW} List Nat := match b with
+    "def TEST (g: () → {ROW} List Nat) (b: Bool): {ROW} List Nat := match b with
   | True => (g ()).take \"a\"
   | False => CALL.tak 1",
 ];
@@ -608,57 +608,81 @@ const ROWS: &[&str] = &["Ask", "Ask | e", "e", "Partial"];
 /// perform nothing, and looks for the field on the computation (SW-8734).
 #[test]
 fn a_mistake_after_a_computed_call_is_told_as_after_a_plain_one() {
-    for row in ROWS {
-        for mistake in MISTAKES {
-            let with = |call: &str| told(&mistake.replace("ROW", row).replace("CALL", call));
-            let plain = with("(g ())");
-            assert!(!plain.is_empty(), "{{{row}}} {mistake}");
-            let computed = with("((pick (Some g) g) ())");
-            assert_eq!(computed, plain, "{{{row}}} {mistake}");
+    let with = |call: &str| {
+        let mut programs = String::new();
+        for (i, row) in ROWS.iter().enumerate() {
+            for (j, mistake) in MISTAKES.iter().enumerate() {
+                let mistake = mistake.replace("ROW", row).replace("CALL", call);
+                programs.push_str(&mistake.replace("TEST", &format!("test{i}x{j}")));
+                programs.push_str("\n\n");
+            }
         }
+        told(&programs)
+    };
+    let plain = with("(g ())");
+    // The last has one in each arm.
+    assert_eq!(plain.len(), ROWS.len() * (MISTAKES.len() + 1), "{plain:#?}");
+    let computed = with("((pick (Some g) g) ())");
+    for (computed, plain) in computed.iter().zip(&plain) {
+        assert_eq!(computed, plain);
     }
+    assert_eq!(computed.len(), plain.len(), "{computed:#?}");
 }
 
 /// A computation left as written, in a place that takes any type, has no
 /// field: the error is about its result, and says so where that has one.
 #[test]
 fn a_field_of_an_unrun_computation_is_looked_for_on_its_result() {
-    for row in ROWS {
-        let with = |field: &str| {
-            let told = told(&format!(
-                "def test (g: () → {{{row}}} List Nat): {{{row}}} List Nat :=
+    let mut programs = String::new();
+    for (i, row) in ROWS.iter().enumerate() {
+        for field in ["tak", "take"] {
+            programs.push_str(&format!(
+                "def {field}{i} (g: () → {{{row}}} List Nat): {{{row}}} List Nat :=
   let v := (1, (pick (Some g) g) ())
-  v.snd.{field} 1"
+  v.snd.{field} 1
+
+"
             ));
-            assert_eq!(told.len(), 1, "{{{row}}} {told:#?}");
-            told[0].clone()
-        };
-        let misspelt = with("tak");
+        }
+    }
+    let told = told(&programs);
+    assert_eq!(told.len(), 2 * ROWS.len(), "{told:#?}");
+    for of_a_row in told.chunks(2) {
         assert!(
-            misspelt.contains("`List` has no field or function `tak`"),
-            "{{{row}}} {misspelt}"
+            of_a_row[0].contains("`List` has no field or function `tak`"),
+            "{told:#?}"
         );
-        let unrun = with("take");
         assert!(
-            unrun.contains("`v.snd` is a computation that hasn't been run"),
-            "{{{row}}} {unrun}"
+            of_a_row[1].contains("`v.snd` is a computation that hasn't been run"),
+            "{told:#?}"
         );
     }
 }
 
-/// A type written `Effect.Comp …` has that type's fields, and no others.
+/// An `Effect.Comp` of operations that are no ability's isn't a computation
+/// that code can run: it has that type's fields, and no others.
 #[test]
-fn a_type_written_as_a_computations_keeps_its_own_fields() {
+fn a_tree_of_other_operations_keeps_its_own_fields() {
     let told = told(
-        "def test (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) (f: Nat → Nat): Nat :=
+        "type Op = | Get
+
+def Op.Result (op: Op): Type := Nat
+
+def atLeast (c: Effect.Comp Op Op.Result Nat) (f: Nat → Nat): Nat :=
   let one := (if True then f else f) 1
-  c.max one",
+  c.nope one
+
+def second (c: Effect.Comp Op Op.Result Nat) (f: Nat → Nat): Nat :=
+  let v := (1, c)
+  v.snd.nope ((if True then f else f) 1)",
     );
-    assert_eq!(told.len(), 1, "{told:#?}");
-    assert!(
-        told[0].contains("`Effect.Comp` has no field or function `max`"),
-        "{told:#?}"
-    );
+    assert_eq!(told.len(), 2, "{told:#?}");
+    for e in &told {
+        assert!(
+            e.contains("`Effect.Comp` has no field or function `nope`"),
+            "{told:#?}"
+        );
+    }
 }
 
 /// A declaration whose second check is a tactic's, not a call's.
