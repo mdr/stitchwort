@@ -572,7 +572,7 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
 --| order. An instance made this way is no word of yours that `stitchwort
 --| audit` has to name. If the other type's order is such a word, it is named.
 --| Leave `ranked` to be found. [`Sql.Worded.ranked`] given by hand is not the
---| order that the database sorts a text column in, and `audit` doesn't name it.
+--| order that the database sorts a text column in, and `audit` names it.
 def Sql.Ranked.through [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b] (to: a → b)
     (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))):
     Sql.Ranked a :=
@@ -600,6 +600,12 @@ instance Sql.Worded.option [auto worded: Sql.Worded a]: Sql.Worded (Option a) :=
 
 --| The order of text by code point, which is the only order of text the
 --| library gives: see [`Sql.ByCodePoint`]. A null comes last.
+--|
+--| A database puts a text column in this order only where the statement
+--| names it, as what [`Sql.byCodePoint`] sends does. Given by hand to
+--| `.orderBy` or a comparison, which name none, it is your word that the
+--| column's own collation is `C`, and `stitchwort audit` lists it.
+@[audit.byWord]
 def Sql.Worded.ranked [auto worded: Sql.Worded a]: Sql.Ranked a := {
   rank = x =>
     match worded.words x with
