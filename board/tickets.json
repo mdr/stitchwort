@@ -1,5 +1,5 @@
 {
-  "next": 8877,
+  "next": 8879,
   "tickets": [
     {
       "id": 47,
@@ -93510,7 +93510,7 @@
     {
       "id": 8872,
       "title": "A proof that matches on a query the handler doesn't ask: name the match, and fail sooner",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93518,7 +93518,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.\n\nStarted 16:33 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8872 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93542,7 +93542,7 @@
     {
       "id": 8874,
       "title": "Guide chapter 15: a rule with a clock for any moment no request's clock is past; a start question about pairs of rows; old rows kept as exceptions to a new rule; what a cancel leaves",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93550,10 +93550,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 3 and 5, and step 3's break D: a cancel that also deletes every later booking passes every proof about rules, so a theorem on what a handler leaves alone is worth showing. The clock's rule needs a type of request that carries its own proof (Timely in Proofs.sw).\n\nStarted 16:13 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8874 from batch 93.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 3 and 5, and step 3's break D: a cancel that also deletes every later booking passes every proof about rules, so a theorem on what a handler leaves alone is worth showing. The clock's rule needs a type of request that carries its own proof (Timely in Proofs.sw).\n\nStarted 16:13 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8874 from batch 93.\n\nFinished and merged into batch 93 (919a3d8105), read by the orchestrator, statements included. One example, meeting-rooms.sw, carries all four; the chapter grew by 189 lines. The trial's break D is refused by cancelLeavesTheRest alone. For the batch: guide:: with STITCHWORT_GUIDE_CHAPTER=15-a, after SW-8871's mend of on-call-apart.sw; audit once more. Model result: Opus, worked, 20 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "919a3d8105"
+      ]
     },
     {
       "id": 8875,
@@ -93583,6 +93585,38 @@
       ],
       "epic": "std-library",
       "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8877,
+      "title": "arithmetic can't read an Instant comparison that Ord.lessOrLe gives (match Ord.lessOrLe a b with | Inl first => arithmetic [first]); on Nat it can, and so it can from match first: a < b",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8874, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8874/order.sw. Message: a < b isn't an arithmetic fact it reads.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8878,
+      "title": "Small finds of SW-8874: auto doesn't prove p ↔ p; countWhere after .whereIs has no ready law for its count as a sum (toComeIs, 8 lines); Sql.transaction asks for Throw where nothing is thrown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From the guide's meeting-rooms.sw, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
