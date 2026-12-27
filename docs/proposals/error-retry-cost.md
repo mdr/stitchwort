@@ -1579,6 +1579,10 @@ they. They are put in the report once the declaration has failed for good.
   leaves its calls as written, and must not be reported.
 - *Each once.* Two tries around an arm may both have noted its error. The list is flat and has each
   error once, so it is as long as the arms that are wrong, not doubled at each level.
+- *Not one that waits for a run, beside a certain error.* A name that means nothing, or a field that a
+  signature rules out (section 22), ends the search before anything is run. An arm that fails
+  because a computation in it wasn't run may then be right, and isn't told. (Beside an unknown name
+  it was, before.)
 - *Not in other words.* One at a place that is reported already isn't added.
 - *One for each `match` on the wrong thing.* Where a `match` in a proof is on something its goal
   hasn't got, every arm fails for that. The search for a near miss notes such a `match`

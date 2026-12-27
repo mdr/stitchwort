@@ -5778,6 +5778,12 @@ impl Elaborator {
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
                     beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    if d.is_certain() {
+                        // It ended the check before anything was run, so an
+                        // arm that fails for want of that may be right.
+                        others.retain(|e| !e.is_unrun());
+                        beside.retain(|e| !e.is_unrun());
+                    }
                     let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);
                     out.push((item, d));

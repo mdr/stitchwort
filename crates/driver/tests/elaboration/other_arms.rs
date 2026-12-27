@@ -92,6 +92,19 @@ fn of_nested_matches() {
     );
 }
 
+/// The same beside an unknown name, which is certain, so that nothing is run.
+#[test]
+fn not_an_arm_that_was_not_run_beside_a_certain_error() {
+    each_wrong_arm_once(
+        "def asked (c: Bool) (n: Nat): {Ask} Nat :=
+  match n with
+    | 0 => nothing -- wrong
+    | 1 => ((if c then twice else twice) 2).max n
+    | 2 => n + \"a\" -- wrong
+    | _ => n",
+    );
+}
+
 /// The arms that aren't marked fail in the first check, which leaves the calls
 /// in them as written, and pass once they are run.
 #[test]
