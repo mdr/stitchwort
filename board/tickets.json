@@ -91579,7 +91579,7 @@
     {
       "id": 8761,
       "title": "match_apart doubles with each level: a type mismatch under nested local functions fires it 7, 63 and 511 times at 3, 6 and 9 levels",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91593,13 +91593,15 @@
       "commits": [
         "29dc2d6dbe",
         "b75b066998",
-        "461d5202bc"
+        "461d5202bc",
+        "43347330cd",
+        "ade3dba443"
       ]
     },
     {
       "id": 8762,
       "title": "E-INSTANCE-NONE for DecEq of a computation ({Ask} Nat) is reported where the real mistake is elsewhere and mending that makes it go away",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92001,7 +92003,7 @@
     {
       "id": 8785,
       "title": "Editing the definition of a native switches the native off without a word (PBKDF2 15 s instead of 0.2 s), and the agreement tests still pass: say so when the library is built or checked, and in Crypto.sw",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92013,7 +92015,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "49e00f5aee"
+        "49e00f5aee",
+        "b2b57d25fa"
       ]
     },
     {
@@ -92074,7 +92077,7 @@
     {
       "id": 8789,
       "title": "A right proof that runs 110 s with no verdict, and checks when its transaction's part is a theorem of its own; a third way (Sql.keepsWithCalls in a branch) ran past 170 s. When stopped, check shows an error of a way it was only trying",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92087,13 +92090,14 @@
       "updated": "2026-12-27",
       "commits": [
         "f55d77812c",
-        "62effd0d1f"
+        "62effd0d1f",
+        "426caa67df"
       ]
     },
     {
       "id": 8790,
       "title": "Trial 15's small findings: search with a sentence is a parse error (treat it as words); lint --fix refuses the lint name that lint prints; names in full (Shop.Reminders.ask) aren't found beside a type named like the project, though an error advises them; _ as a definition's parameter; the note on moves says to name the row where the lambda is what helps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92111,7 +92115,9 @@
         "e85c57df5c",
         "c107c7b3d0",
         "ef8dccd1a6",
-        "7de2774a3a"
+        "7de2774a3a",
+        "c4a69de044",
+        "1c1797c91e"
       ]
     },
     {
@@ -92265,7 +92271,7 @@
     {
       "id": 8800,
       "title": "The step limit isn't a cap on a declaration's steps, though its note says so: with a limit of 300 M one ran to 550 M under a note 'it stops at 300,000,000', and another passed 16 billion against the default 10",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92278,7 +92284,8 @@
       "updated": "2026-12-27",
       "commits": [
         "9fbea2c689",
-        "83c764bb8c"
+        "83c764bb8c",
+        "788c9dab10"
       ]
     },
     {
@@ -92300,7 +92307,7 @@
     {
       "id": 8802,
       "title": "Trial 16: a warehouse's stock service that changes after it is proved: what a change of rules costs in the program, the migration and the proofs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92312,7 +92319,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "43247f0636"
+        "43247f0636",
+        "ae07fece35"
       ]
     },
     {
