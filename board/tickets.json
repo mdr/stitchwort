@@ -1,5 +1,5 @@
 {
-  "next": 8834,
+  "next": 8835,
   "tickets": [
     {
       "id": 47,
@@ -87569,7 +87569,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).\n\nCompared by Overmind, 27 Dec (batch 72 f384370703 against main c1f282d11a): tools/fmt +0.2 % steps, roguelike +0.6 %, AoC -0.6 %. One declaration over 2x and 1 s: Aoc.Year2026.Day09.Proofs.Part2.searchRestAnswers, 29.2 to 70.7 M steps, brought by SW-8531 (batch 75), not by SW-8550. Day04's combinedCorrelationCounts went from 30.1 M to about 1,200.",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).\n\nCompared by Overmind, 27 Dec (batch 72 f384370703 against main c1f282d11a): tools/fmt +0.2 % steps, roguelike +0.6 %, AoC -0.6 %. One declaration over 2x and 1 s: Aoc.Year2026.Day09.Proofs.Part2.searchRestAnswers, 29.2 to 70.7 M steps, brought by SW-8531 (batch 75), not by SW-8550. Day04's combinedCorrelationCounts went from 30.1 M to about 1,200.\n\nCorrected by Overmind on 27 Dec: its comparison read the cheap one of two lines for a declaration. f384370703 to c1f282d11a: tools/fmt +8.7 % (1,190 to 1,293 M steps), not +0.2 %; nine proofs over 1.3x (followsFieldsAt 45 to 75 M, followsDataDeclOn 36 to 70); AoC +2.1 %, not -0.6 %; the fall in Day04.Periodicity never happened. See the new ticket.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": [
@@ -91924,7 +91924,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92085,7 +92085,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.\n\nMended (f55d77812c what a stopped check says, 62effd0d1f the search), read by the orchestrator: the old compiler was on its way to refusing a right proof. After a date test the goal is computed out and keeps a field of a written-out record, { id = 1, starts, ends }.starts, which match's search didn't see as starts; now such fields are taken in both before it gives up. one-part: no verdict past 500 M steps, now accepted in 300 M (42 s); the small version (examples/accept/match-saved-add-after-date-test.sw) refused in 109 M, now accepted in 12.1 M (1 s). A stopped check now says 'one way of checking X failed' as a warning. Suite running on 62effd0d1f. The third way (Sql.keepsWithCalls in a branch, past 170 s) not tried again. Model result: Opus, worked, 63 min (est. 60).\n\nThe example suite passes on 62effd0d1f (09:08); in batch 90.\n\nOvermind on batch 90: Std.Parse.readsLineEnd 347 to 586 thousand steps and readsFinalLineBreaks 757 to 1,019 thousand; not from SW-8762 or SW-8761; probably this ticket's saved adds in goals with a written-out record's field (not tested). 0.55 M steps in all: left.",
+      "body": "From SW-8784, 27 Dec, obstacle 1b: scratchpad keep-8784/probes/one-part/Probe.sw, put into keep-8784/src/Shop. tests-first.sw has the same shape, smaller, and checks in under a second. Look at SW-8740 and SW-8766 first.\n\nLane started 07:57 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8789 from batch 89.\n\nMended (f55d77812c what a stopped check says, 62effd0d1f the search), read by the orchestrator: the old compiler was on its way to refusing a right proof. After a date test the goal is computed out and keeps a field of a written-out record, { id = 1, starts, ends }.starts, which match's search didn't see as starts; now such fields are taken in both before it gives up. one-part: no verdict past 500 M steps, now accepted in 300 M (42 s); the small version (examples/accept/match-saved-add-after-date-test.sw) refused in 109 M, now accepted in 12.1 M (1 s). A stopped check now says 'one way of checking X failed' as a warning. Suite running on 62effd0d1f. The third way (Sql.keepsWithCalls in a branch, past 170 s) not tried again. Model result: Opus, worked, 63 min (est. 60).\n\nThe example suite passes on 62effd0d1f (09:08); in batch 90.\n\nOvermind on batch 90: Std.Parse.readsLineEnd 347 to 586 thousand steps and readsFinalLineBreaks 757 to 1,019 thousand; not from SW-8762 or SW-8761; probably this ticket's saved adds in goals with a written-out record's field (not tested). 0.55 M steps in all: left.\n\nOvermind's corrected comparison, 27 Dec: batch 89 to 90 costs tools/fmt +4 % (1,350 to 1,404 M steps), 12 declarations over the measure, followsFieldsAt 75.8 to 118.3 M, wordRound 1.0 to 2.7. Not SW-8762 or SW-8761. Suspected: 62effd0d1f's late search where nothing was cut; one build without it will tell.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92215,7 +92215,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.\n\nFinal commit cc84db40b1 (lane/SW-8796); waits for Overmind's runs (examples, core, projects, shadow), about 13:00. A mistake in a lambda that a let names, the first in its block, is marked as one that a run can't avoid. Fires of pure_first at 5 levels: let f := () => 81 to 0; (a, b) => 81 to 40; two plain lets 1,875 to 512; another () => first 1,875 to 1,375. Model result: Opus (Overmind), worked, 97 min with SW-8808 (est. 75).",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.\n\nFinal commit cc84db40b1 (lane/SW-8796); waits for Overmind's runs (examples, core, projects, shadow), about 13:00. A mistake in a lambda that a let names, the first in its block, is marked as one that a run can't avoid. Fires of pure_first at 5 levels: let f := () => 81 to 0; (a, b) => 81 to 40; two plain lets 1,875 to 512; another () => first 1,875 to 1,375. Model result: Opus (Overmind), worked, 97 min with SW-8808 (est. 75).\n\nOn cc84db40b1: examples 20 of 20, core 653 of 653, the three projects pass; steps within 0.05 % of batch 90. Shadow, corrected: 53 skips made again, 8 of them of the new kind, no wrong one. hash --std and the elaboration tests are left.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92834,6 +92834,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8834,
+      "title": "tools/fmt's proofs grew dearer unseen: followsFieldsAt 45 to 118 M steps since f384370703, 1,190 to 1,404 M in all",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Overmind, 27 Dec, by its corrected comparison (the earlier one read the cheap line of two). Two steps: SW-8550's change (+8.7 %) and batch 90 (+4 %, perhaps SW-8789's 62effd0d1f). Waits with the other performance work unless a slip is found.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
