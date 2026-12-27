@@ -1,6 +1,6 @@
 # Trial 15: a shop that hires out bikes (SW-8784)
 
-27 December 2026, 06:21 to 07:10, Opus 5.6 as a programmer new to Stitchwort. The program was in a scratch folder (`trial-15/src`) and isn't in the repository. Every program quoted here was checked, or is quoted with the error it gives.
+27 December 2026, 06:21 to 07:09, Opus 5.6 as a programmer new to Stitchwort. The program was in a scratch folder (`trial-15/src`) and isn't in the repository. Every program quoted here was checked, or is quoted with the error it gives.
 
 ## Verdict
 
@@ -38,7 +38,7 @@ I read these pages through a tool that summarises them, so the wording should be
 | The worker's theorems and the mixture (`Worker`) | 4 | 175 |
 | Broken versions, small programs, this report | 12 | |
 
-The program is 629 lines without the schema and the tests, and the proofs are 573. The minutes are from the clock and rounded.
+The program is 638 lines without the schema and the tests, and the proofs are 573. The minutes are from the clock and rounded.
 
 A check of the whole project from nothing takes 52 s of processor time (100 s on the busy machine), nearly all of it proofs. After a change to the service it is 5 to 40 s.
 
@@ -137,7 +137,7 @@ theorem bookedKeeps ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (now: 
 
 *Expected:* those two to be the same, or a law that carries a proof about `Sql.outcomeAt` into `Sql.outcomeCalling`, as `Sql.keepsWithCalls` does for a handler without a clock. I found none by search, nor afterwards in `Sql/KeepsCalling.sw`. *Round it:* the route reads the clock, `Route.serving Api.hire (new => hiredAt new (Clock.now ()))`, and the theorem is about the route's own `Api.hire.write (…)`, which is the "something after". So the proof shaped the program.
 
-**(b) A proof that is right doesn't check, and doesn't say so.** `hiredAt` makes two tests and then runs the transaction. The proof that follows it from top to bottom ran for 110 s with no verdict. The same arms, with the transaction's part as a theorem of its own, check: 8 s for that part, and about 20 s more for the two tests.
+**(b) A proof that is right doesn't check, and doesn't say so.** `hiredAt` makes two tests and then runs the transaction. The proof that follows it from top to bottom ran for 110 s with no verdict. The same arms, with the transaction's part as a theorem of its own, check, though slowly: 13 s for that part and 45 s for the two tests around it, by `check --timings` on a busy machine (about half of that in processor time).
 
 ```stitchwort
 theorem hiredAtKeeps ∀ [rule: Shop → Prop] (shop: Shop) (way: Sql.Way) (now: Instant) (new: NewHire)
