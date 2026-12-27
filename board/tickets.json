@@ -93625,7 +93625,7 @@
     {
       "id": 8877,
       "title": "arithmetic can't read an Instant comparison that Ord.lessOrLe gives (match Ord.lessOrLe a b with | Inl first => arithmetic [first]); on Nat it can, and so it can from match first: a < b",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93633,7 +93633,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8874, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8874/order.sw. Message: a < b isn't an arithmetic fact it reads.\n\nFinished (5fb1da7280, on lane/SW-8873), read by the orchestrator; example suite queued. A law about any Ord states a < b through a folded instance, which arithmetic opened at Nat and Int only; now at any type whose comparisons it reads, in the second try alone. No hash moved. Model result: Opus, worked, 35 min for both (est. 50).",
+      "body": "From SW-8874, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8874/order.sw. Message: a < b isn't an arithmetic fact it reads.\n\nFinished (5fb1da7280, on lane/SW-8873), read by the orchestrator; example suite queued. A law about any Ord states a < b through a folded instance, which arithmetic opened at Nat and Int only; now at any type whose comparisons it reads, in the second try alone. No hash moved. Model result: Opus, worked, 35 min for both (est. 50).\n\nExamples 5 of 5 on e6d7371855; merged into batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
