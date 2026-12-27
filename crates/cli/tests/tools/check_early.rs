@@ -267,7 +267,8 @@ const TRYING: &str = "s so far: one way of checking it failed at ";
 
 /// While a declaration that met an error is tried in other ways for long, a
 /// line says that it is still being checked, and nothing is printed as an
-/// error (SW-8582); a check that is stopped then prints it, once (SW-8376).
+/// error (SW-8582); a check that is stopped then prints it, once (SW-8376),
+/// as how one way failed and not as an error of the program (SW-8789).
 #[cfg(unix)]
 #[test]
 fn an_error_held_back_is_printed_when_the_check_is_stopped() {
@@ -307,8 +308,17 @@ fn an_error_held_back_is_printed_when_the_check_is_stopped() {
     let status = child.wait().expect("wait for stitchwort");
     assert_eq!(status.code(), Some(3), "{seen}");
     assert_eq!(seen.matches("─[ held.sw:16:").count(), 1, "{seen}");
+    for line in [
+        "Warning: one way of checking Main.bad failed: ",
+        "the check was stopped while it was trying other ways: this is an error in Main.bad only \
+         if they fail too",
+        "check stopped early: stopped by SIGTERM, while checking Main.bad",
+    ] {
+        assert!(seen.contains(line), "no `{line}` in:\n{seen}");
+    }
+    assert!(!seen.contains("Error"), "{seen}");
     assert!(
-        seen.contains("this error is in Main.bad, which was being tried another way after it"),
+        !seen.contains("found before the check was stopped"),
         "{seen}"
     );
 }

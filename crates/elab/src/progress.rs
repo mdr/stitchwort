@@ -103,13 +103,22 @@ pub fn current() -> Option<String> {
     current_map().first().map(|c| c.label.clone())
 }
 
-/// The error the check of [`current`] met and is trying to get past, by
+/// [`current`], with the error its check met and is trying to get past, by
 /// elaborating what failed again in another way. It is the declaration's
-/// error unless one of those ways succeeds. Only one the program's author
+/// error only if none of those ways succeeds, so a host that shows it says
+/// so. Only one the program's author
 /// can act on: `None` in the library, whose proofs meet such errors and get
 /// past them.
-pub fn current_error() -> Option<(RecordedSources, Diagnostic)> {
-    current_map().first().and_then(|c| c.retrying.clone())
+pub fn current_error() -> Option<(String, RecordedSources, Diagnostic)> {
+    current_map().first().and_then(|c| {
+        let (sources, error) = c.retrying.clone()?;
+        Some((c.label.clone(), sources, error))
+    })
+}
+
+/// Whether two errors are one, met twice.
+pub fn same_error(a: &Diagnostic, b: &Diagnostic) -> bool {
+    met(a) == met(b)
 }
 
 fn current_map() -> std::sync::MutexGuard<'static, Vec<Current>> {

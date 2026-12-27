@@ -1427,7 +1427,7 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
                 .get(error.labels[0].span.file)
                 .name
                 .clone();
-            let retried = progress::current_error().map(|(_, e)| e.code.to_string());
+            let retried = progress::current_error().map(|(_, _, e)| e.code.to_string());
             SEEN.lock()
                 .unwrap()
                 .push((format!("{at} {}", error.code), retried));

@@ -3305,14 +3305,15 @@ static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(No
 
 /// For a check that is being stopped: prints what it has found and not
 /// reported, each once. That is the warnings, lints and open goals of the
-/// namespaces it finished (SW-8059), every error, and the error the
-/// declaration it is in the middle of has met, if any (SW-8137); then which
+/// namespaces it finished (SW-8059) and every error; then how one way of
+/// checking the declaration it is in the middle of failed, if one did
+/// (SW-8137), as a warning, since another may succeed (SW-8789); then which
 /// namespaces it finished.
 fn report_found_so_far() {
     use stitchwort_elab::progress;
     let reporting = REPORTING.lock().unwrap_or_else(|e| e.into_inner());
     let mut shown = Vec::new();
-    // The errors shown, of those that weren't before.
+    // How many were shown: those that weren't before.
     let mut show = |sources: &stitchwort_syntax::RecordedSources, found: &[Diagnostic]| {
         if found.is_empty() {
             return 0;
@@ -3335,14 +3336,12 @@ fn report_found_so_far() {
             new
         });
         report(&sources, &found);
-        (found.iter())
-            .filter(|d| d.severity == Severity::Error)
-            .count()
+        found.len()
     };
     let found = progress::found_so_far();
     let mut count = 0;
     for (_, sources, rest) in &found.finished {
-        count += show(sources, rest);
+        show(sources, rest);
     }
     for (sources, errors) in &found.errors {
         count += show(sources, errors);
@@ -3351,10 +3350,18 @@ fn report_found_so_far() {
         let s = if count == 1 { "" } else { "s" };
         eprintln!("{count} error{s} found before the check was stopped");
     }
-    if let (Some(at), Some((sources, error))) = (progress::current(), progress::current_error())
-        && show(&sources, &[error]) > 0
+    if let Some((at, sources, error)) = progress::current_error()
+        && !(found.errors.iter())
+            .any(|(_, errors)| (errors.iter()).any(|e| progress::same_error(e, &error)))
     {
-        eprintln!("this error is in {at}, which was being tried another way after it");
+        let mut one_way = error;
+        one_way.severity = Severity::Warning;
+        one_way.message = format!("one way of checking {at} failed: {}", one_way.message);
+        one_way.notes.push(format!(
+            "the check was stopped while it was trying other ways: this is an error in {at} only \
+             if they fail too"
+        ));
+        show(&sources, &[one_way]);
     }
     const NAMED: usize = 3;
     let names: Vec<String> = (found.finished.iter().take(NAMED))
