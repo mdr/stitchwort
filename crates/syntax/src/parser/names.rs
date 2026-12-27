@@ -141,6 +141,10 @@ impl<'t> Parser<'t> {
                     "`..` imports everything from a namespace, so it goes on its own: `import {path} (..)`"
                 ),
             )
+            .with_note(format!(
+                "everything but the namespaces inside `{path}`: for one of those, `Inner` say, \
+                 write a second line, `import {path} (Inner)`"
+            ))
         };
         if self.peek() == Some(&Tok::DotDot) {
             let dots = self.here();
