@@ -168,9 +168,8 @@ test "a lowest amount is set for a product that is there" :=
   answers.map .fst == [204, 404] ∧ after.products.map .least == [20, 0]
 
 --| Monday's house: 20 bolts on the shelves and a lowest amount of 50.
-def monday: House := {
-  house
-  | products = [{ id = 1, name = "bolt", least = 50 }],
+def monday: House := { house |
+  products = [{ id = 1, name = "bolt", least = 50 }],
   stock = [{ id = 1, shelf = 1, product = 1, pieces = 20 }]
 }
 
@@ -183,3 +182,9 @@ def mondayAfter (all: List Happening): List (Nat, Standing, Bool) :=
 
 test "with a lowest amount that is met, the supplier is not told any more" :=
   mondayAfter [Noticed, lowered 10, Tells taken 1] == [(80, Waiting, True)]
+
+test "one that the supplier was told of goes on until the goods come, so no second is ordered" :=
+  mondayAfter [Noticed, Tells taken 1, lowered 10, sends 15, Noticed] == [(80, Told, False)]
+
+test "with a lowest amount that isn't met, the shortage goes on" :=
+  mondayAfter [Noticed, lowered 21, Tells taken 1] == [(80, Told, False)]

@@ -103,6 +103,45 @@ type Owing (goods pieces: Nat) (house: House): Prop = {
   covered: Covered house
 }
 
+--| The products and the shortages are as they were.
+type Quiet (house after: House): Prop = {
+  products: after.products = house.products,
+  shortages: after.shortages = house.shortages
+}
+
+--| And there is no more of any product than there was.
+type NoMore (house after: House): Prop = {
+  quiet: Quiet house after,
+  amount: ∀ (product: Nat) => after.onHand product ≤ house.onHand product
+}
+
+theorem quietThen ∀ (house between after: House)
+    (one: Quiet house between)
+    (two: Quiet between after):
+    Quiet house after :=
+  { products = (rewrite two.products then one.products), shortages = (rewrite two.shortages then one.shortages) }
+
+theorem noMoreThen ∀ (house between after: House)
+    (one: NoMore house between)
+    (two: NoMore between after):
+    NoMore house after :=
+  {
+    quiet = quietThen house between after one.quiet two.quiet,
+    amount = product => arithmetic [one.amount product, two.amount product]
+  }
+
+--| With the same stock there is as much of everything.
+theorem noMoreSame ∀ (house after: House)
+    (quiet: Quiet house after)
+    (stock: after.stock = house.stock):
+    NoMore house after :=
+  {
+    quiet,
+    amount = product =>
+      let same: after.onHand product = house.onHand product := rewrite stock
+      arithmetic
+  }
+
 --| What `main` asks before it serves: with no shelf overfull, and the keys that
 --| PostgreSQL keeps, the limits hold of the rows that are there.
 theorem roomyAtStart ∀ (house: House) (shelves: Shelves.table.Keyed house)
@@ -157,6 +196,26 @@ theorem recountSum ∀ (house after: House) (row: Stock) (pieces product: Nat) (
     after.onHand product + (if row.product == product then row.pieces else 0)
       = house.onHand product + (if row.product == product then pieces else 0) :=
   Stocks.table.setSum .id (stockCounts product) rows there byComputing byComputing done
+
+theorem recountQuiet ∀ (house after: House) (row pieces: Nat)
+    (done: (recount row pieces).apply house = Ok after):
+    Quiet house after :=
+  rewrite (recount row pieces).savedIs house after done then { products = byComputing, shortages = byComputing }
+
+--| Fewer pieces in a row are no more of any product.
+theorem recountNoMore ∀ (house after: House) (row: Stock) (pieces: Nat) (rows: Stocks.table.Keyed house)
+    (there: row ∈ house.stock)
+    (less: pieces ≤ row.pieces)
+    (done: (recount row.id pieces).apply house = Ok after):
+    NoMore house after :=
+  {
+    quiet = recountQuiet house after row.id pieces done,
+    amount = product =>
+      let sum := recountSum house after row pieces product rows there done
+      match same: row.product == product with
+        | True => arithmetic
+        | False => arithmetic
+  }
 
 theorem keyedSame ∀ (house after: House) (rows: Reservations.table.Keyed house)
     (same: after.reservations = house.reservations):
@@ -290,6 +349,12 @@ theorem newStockLeaves ∀ (house after: House)
     after.receipts = house.receipts ∧ after.dispatches = house.dispatches ∧ after.reservations = house.reservations :=
   rewrite (newStock shelf product pieces).savedIs house id after done then (byComputing, byComputing, byComputing)
 
+theorem newStockQuiet ∀ (house after: House)
+    (shelf product pieces id: Nat) (done: (newStock shelf product pieces).Allows house (Ok (id, after))):
+    Quiet house after :=
+  rewrite (newStock shelf product pieces).savedIs house id after done then
+    { products = byComputing, shortages = byComputing }
+
 theorem newStockPuts ∀ (house after: House) (on goods pieces id: Nat)
     (before: Owing goods pieces house)
     (free: RoomFor on pieces house) (done: (newStock on goods pieces).Allows house (Ok (id, after))):
@@ -410,6 +475,12 @@ theorem dispatchSettles ∀ (house after: House) (order: Text) (goods pieces id:
     }
   }
 
+theorem dispatchNoMore ∀ (house after: House) (order: Text)
+    (goods pieces id: Nat) (done: (recordDispatch order goods pieces).Allows house (Ok (id, after))):
+    NoMore house after :=
+  let is := (recordDispatch order goods pieces).savedIs house id after done
+  noMoreSame house after { products = (rewrite is), shortages = (rewrite is) } (rewrite is)
+
 --| What `spare` reads as reserved is the sum that the rule speaks of.
 theorem reservedIs ∀ (house: House) (shelf product: Nat):
     (reservedOn shelf product).value house = (house.reservedAt shelf product).toInt :=
@@ -430,6 +501,12 @@ theorem releaseLeaves ∀ (house after: House) (now: Instant)
       ∧ after.shelves = house.shelves
       ∧ after.products = house.products :=
   rewrite (release now).savedIs house after done then (byComputing, byComputing, byComputing, byComputing, byComputing)
+
+theorem releaseNoMore ∀ (house after: House) (now: Instant)
+    (done: (release now).apply house = Ok after):
+    NoMore house after :=
+  let is := (release now).savedIs house after done
+  noMoreSame house after { products = (rewrite is), shortages = (rewrite is) } (rewrite is)
 
 theorem reservationsSound ∀ (house after: House)
     (before: Sound house)
@@ -475,6 +552,12 @@ theorem resizeLeaves ∀ (house after: House) (row pieces: Nat)
       ∧ after.stock = house.stock
       ∧ after.shelves = house.shelves :=
   rewrite (resize row pieces).savedIs house after done then (byComputing, byComputing, byComputing, byComputing)
+
+theorem resizeNoMore ∀ (house after: House) (row pieces: Nat)
+    (done: (resize row pieces).apply house = Ok after):
+    NoMore house after :=
+  let is := (resize row pieces).savedIs house after done
+  noMoreSame house after { products = (rewrite is), shortages = (rewrite is) } (rewrite is)
 
 theorem resizeSound ∀ (house after: House) (mine: Reservation) (pieces: Nat)
     (before: Sound house)
@@ -547,6 +630,12 @@ theorem reserveSound ∀ (house after: House) (order: Text) (row: Stock) (pieces
       rows = Sql.Table.addKeyed done
     }
 
+theorem reserveNoMore ∀ (house after: House) (order: Text) (shelf product pieces id: Nat)
+    (made: Instant) (done: (reserve order shelf product pieces made).Allows house (Ok (id, after))):
+    NoMore house after :=
+  let is := (reserve order shelf product pieces made).savedIs house id after done
+  noMoreSame house after { products = (rewrite is), shortages = (rewrite is) } (rewrite is)
+
 --| The reservation that `reservationOf` finds is there.
 theorem reservationFound ∀ (house: House) (way: Sql.Way) (order: Text) (shelf product: Nat) (mine: Reservation)
     (found: (reservationOf order shelf product).first.means way house = Some mine):
@@ -566,6 +655,7 @@ theorem putInside ∀ [rule: House → Prop] (closed: Sql.Closed) (start now: Ho
       → after.receipts = now.receipts
       → after.dispatches = now.dispatches
       → after.reservations = now.reservations
+      → Quiet now after
       → rule after):
     Sql.Within rule (left _ => rule left) closed start now way (() => put shelf product pieces) :=
   match place: (shelfById shelf).first.means way now with
@@ -587,6 +677,7 @@ theorem putInside ∀ [rule: House → Prop] (closed: Sql.Closed) (start now: Ho
                     receipts
                     dispatches
                     reservations
+                    (newStockQuiet now after shelf product pieces id done)
             | Some row =>
               match done: (recount row.id (row.pieces + pieces)).apply now with
                 | Err _ => before
@@ -598,6 +689,7 @@ theorem putInside ∀ [rule: House → Prop] (closed: Sql.Closed) (start now: Ho
                     receipts
                     dispatches
                     reservations
+                    (recountQuiet now after row.id _ done)
 
 theorem receivedKeeps ∀ (house: House) (way: Sql.Way) (product shelf pieces: Nat)
     (before: Sound house):
@@ -609,7 +701,7 @@ theorem receivedKeeps ∀ (house: House) (way: Sql.Way) (product shelf pieces: N
       | Ok (id, after) =>
         let owing := receiptOwes house after product pieces id before (Sql.Add.onModelSaved _ way house after id ran)
         let inside := (now: House) (way: Sql.Way) (owing: Owing product pieces now) =>
-          putInside closed house now way shelf product pieces before owing (_ sound _ _ _ => sound)
+          putInside closed house now way shelf product pieces before owing (_ sound _ _ _ _ => sound)
         match (productById product).first.means way.next after with
           | None => inside after way.next.asked owing
           | Some kind =>
@@ -663,6 +755,7 @@ theorem takeThen ∀ [rule: House → Prop] (closed: Sql.Closed) (start now: Hou
       → taken.receipts = now.receipts
       → taken.dispatches = now.dispatches
       → taken.reservations = now.reservations
+      → NoMore now taken
       → Sql.Within rule (left _ => rule left) closed start taken way.asked.asked rest):
     Sql.Within rule (left _ => rule left) closed start now way (() =>
       take shelf product pieces
@@ -683,6 +776,7 @@ theorem takeThen ∀ [rule: House → Prop] (closed: Sql.Closed) (start now: Hou
                 receipts
                 dispatches
                 reservations
+                (recountNoMore now taken row _ sound.rows.keyed there arithmetic done)
 
 --| A move keeps the books, and records nothing as come in or gone out.
 theorem movedSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (product from to pieces: Nat) (rule: House → Prop)
@@ -692,6 +786,7 @@ theorem movedSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (product fr
       → after.receipts = house.receipts
       → after.dispatches = house.dispatches
       → Stay now None house after
+      → Quiet house after
       → rule after):
     Sql.keeps rule house way (Sql.outcome (() => movedAt now product from to pieces)) :=
   let (closed, same) := Sql.Closed.aroundIs
@@ -704,20 +799,24 @@ theorem movedSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (product fr
           (() => put to product pieces)
           kept
           (releaseSound house left now before gone)
-          (taken owing came out left1 =>
+          (taken owing came out left1 less =>
             putInside closed house taken way.asked.asked to product pieces kept owing
-              (after sound cameToo outToo left2 =>
+              (after sound cameToo outToo left2 quiet =>
                 settled after sound
                   (rewrite cameToo, came then receipts)
                   (rewrite outToo, out then dispatches)
                   (held there runs other =>
-                    rewrite left2, left1 then releaseStays house left now None gone held there runs other)))
+                    rewrite left2, left1 then releaseStays house left now None gone held there runs other)
+                  (quietThen house taken after
+                    (quietThen house left taken (releaseNoMore house left now gone).quiet less.quiet)
+                    quiet)))
 
 --| Sending for an order keeps the books, and every other order's reservations.
 theorem sentSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text)
     (product shelf pieces: Nat) (rule: House → Prop)
     (before: Sound house)
-    (kept: rule house) (settled: ∀ (after: House) => Sound after → Stay now (Some order) house after → rule after):
+    (kept: rule house)
+    (settled: ∀ (after: House) => Sound after → Stay now (Some order) house after → NoMore house after → rule after):
     Sql.keeps rule house way (Sql.outcome (() => sentAt now order product shelf pieces)) :=
   let (closed, same) := Sql.Closed.aroundIs
   let record: () → {Sql House, Fail, Throw ApiError} Response := () =>
@@ -726,27 +825,33 @@ theorem sentSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text
       | Err _ => notSaved ()
   let recorded: ∀ (used: House) => Sound used
     → Stay now (Some order) house used
+    → NoMore house used
     → Sql.Within rule (left _ => rule left) closed house used way.asked (() =>
       take shelf product pieces
       record ()) :=
-    used sound stay =>
-      takeThen closed house used way.asked shelf product pieces record kept sound (taken owing _ _ same =>
+    used sound stay less =>
+      takeThen closed house used way.asked shelf product pieces record kept sound (taken owing _ _ same taking =>
         match ran: (recordDispatch order product pieces).onModel way.asked.asked.asked taken with
           | Err _ => kept
           | Ok (id, after) =>
             let done := Sql.Add.onModelSaved _ _ taken after id ran
             let left: after.reservations = taken.reservations :=
               rewrite (recordDispatch order product pieces).savedIs taken id after done
-            settled after (dispatchSettles taken after order product pieces id owing done) (held there runs other =>
-              rewrite left, same then stay held there runs other))
+            settled after
+              (dispatchSettles taken after order product pieces id owing done)
+              (held there runs other => rewrite left, same then stay held there runs other)
+              (noMoreThen house taken after
+                (noMoreThen house used taken less taking)
+                (dispatchNoMore taken after order product pieces id done)))
   rewrite same then
     match gone: (release now).apply house with
       | Err _ => kept
       | Ok left =>
         let sound := releaseSound house left now before gone
         let stay := releaseStays house left now (Some order) gone
+        let gave := releaseNoMore house left now gone
         match own: (reservationOf order shelf product).first.means way left with
-          | None => recorded left sound stay
+          | None => recorded left sound stay gave
           | Some mine =>
             match done: (resize mine.id (mine.pieces - pieces)).apply left with
               | Err _ => kept
@@ -759,12 +864,14 @@ theorem sentSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text
                       (stay held listed runs other)
                       runs
                       (rewrite isIts then other))
+                  (noMoreThen house left used gave (resizeNoMore left used mine.id _ done))
 
 --| Reserving takes nobody's reservation away.
 theorem reservedSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text)
     (product shelf pieces: Nat) (rule: House → Prop)
     (before: Sound house)
-    (kept: rule house) (settled: ∀ (after: House) => Sound after → Stay now None house after → rule after):
+    (kept: rule house)
+    (settled: ∀ (after: House) => Sound after → Stay now None house after → NoMore house after → rule after):
     Sql.keeps rule house way (Sql.outcome (() => reservedFrom now order product shelf pieces)) :=
   let (closed, same) := Sql.Closed.aroundIs
   rewrite same then
@@ -792,16 +899,19 @@ theorem reservedSteady ∀ (house: House) (way: Sql.Way) (now: Instant) (order: 
                       (held listed runs other =>
                         rewrite (reserve order shelf product pieces now).savedIs left id after done then
                           Inr (releaseStays house left now None gone held listed runs other))
+                      (noMoreThen house left after
+                        (releaseNoMore house left now gone)
+                        (reserveNoMore left after order shelf product pieces id now done))
 
 theorem sentKeeps ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text) (product shelf pieces: Nat)
     (before: Sound house):
     Sql.keeps (house => Sound house) house way (Sql.outcome (() => sentAt now order product shelf pieces)) :=
-  sentSteady house way now order product shelf pieces (house => Sound house) before before (_ sound _ => sound)
+  sentSteady house way now order product shelf pieces (house => Sound house) before before (_ sound _ _ => sound)
 
 theorem reservedKeeps ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text) (product shelf pieces: Nat)
     (before: Sound house):
     Sql.keeps (house => Sound house) house way (Sql.outcome (() => reservedFrom now order product shelf pieces)) :=
-  reservedSteady house way now order product shelf pieces (house => Sound house) before before (_ sound _ => sound)
+  reservedSteady house way now order product shelf pieces (house => Sound house) before before (_ sound _ _ => sound)
 
 --| (d) A reservation less than a day old is untouched by a move, by goods sent
 --| for another order and by another reservation. That what it is for is still on
@@ -810,7 +920,7 @@ theorem movedLeaves ∀ (house: House) (way: Sql.Way) (now: Instant) (product fr
     (before: Sound house) (runs: held.runs now)
     (there: held ∈ house.reservations):
     Sql.keeps (house => held ∈ house.reservations) house way (Sql.outcome (() => movedAt now product from to pieces)) :=
-  movedSteady house way now product from to pieces _ before there (_ _ _ _ stay =>
+  movedSteady house way now product from to pieces _ before there (_ _ _ _ stay _ =>
     stay held there runs (Option.someNotNone _))
 
 theorem sentLeaves ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text)
@@ -823,7 +933,7 @@ theorem sentLeaves ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text
       house
       way
       (Sql.outcome (() => sentAt now order product shelf pieces)) :=
-  sentSteady house way now order product shelf pieces _ before there (_ _ stay =>
+  sentSteady house way now order product shelf pieces _ before there (_ _ stay _ =>
     stay held there runs (same => other (Option.someInjective same)))
 
 theorem reservedLeaves ∀ (house: House) (way: Sql.Way) (now: Instant) (order: Text)
@@ -835,25 +945,38 @@ theorem reservedLeaves ∀ (house: House) (way: Sql.Way) (now: Instant) (order: 
       house
       way
       (Sql.outcome (() => reservedFrom now order product shelf pieces)) :=
-  reservedSteady house way now order product shelf pieces _ before there (_ _ stay =>
+  reservedSteady house way now order product shelf pieces _ before there (_ _ stay _ =>
     stay held there runs (Option.someNotNone _))
 
 theorem movedKeeps ∀ (house: House) (way: Sql.Way) (now: Instant) (product from to pieces: Nat)
     (before: Sound house):
     Sql.keeps (house => Sound house) house way (Sql.outcome (() => movedAt now product from to pieces)) :=
-  movedSteady house way now product from to pieces (house => Sound house) before before (_ sound _ _ _ => sound)
+  movedSteady house way now product from to pieces (house => Sound house) before before (_ sound _ _ _ _ => sound)
 
 --| (b) Moving goods never changes how much of any product there is in all.
 theorem movedKeepsAmount ∀ (house: House) (way: Sql.Way) (now: Instant) (product from to pieces any amount: Nat)
     (before: Sound house)
     (there: house.onHand any = amount):
     Sql.keeps (house => house.onHand any = amount) house way (Sql.outcome (() => movedAt now product from to pieces)) :=
-  movedSteady house way now product from to pieces _ before there (after sound came out _ =>
+  movedSteady house way now product from to pieces _ before there (after sound came out _ _ =>
     let was := before.balance any
     let now := sound.balance any
     let sameCame: after.cameIn any = house.cameIn any := rewrite came
     let sameOut: after.wentOut any = house.wentOut any := rewrite out
     arithmetic)
+
+theorem productSound ∀ (house after: House) (name: Text) (least id: Nat)
+    (before: Sound house) (done: (newProduct name least).Allows house (Ok (id, after))):
+    Sound after :=
+  let rows := productsKeep.add before.rows done
+  rewrite (newProduct name least).savedIs house id after done at rows then
+    rewrite (newProduct name least).savedIs house id after done then
+      {
+        balance = before.balance,
+        rows,
+        roomy = { room = before.roomy.room, shelves = before.roomy.shelves },
+        covered = { there = before.covered.there, rows = before.covered.rows }
+      }
 
 theorem productKeeps ∀ (house: House) (way: Sql.Way) (name: Text) (least: Nat)
     (before: Sound house):
@@ -861,17 +984,7 @@ theorem productKeeps ∀ (house: House) (way: Sql.Way) (name: Text) (least: Nat)
   match ran: (newProduct name least).onModel way house with
     | Err (Sql.Clash.Taken _) => before
     | Err _ => before
-    | Ok (id, after) =>
-      let done := Sql.Add.onModelSaved _ way house after id ran
-      let rows := productsKeep.add before.rows done
-      rewrite (newProduct name least).savedIs house id after done at rows then
-        rewrite (newProduct name least).savedIs house id after done then
-          {
-            balance = before.balance,
-            rows,
-            roomy = { room = before.roomy.room, shelves = before.roomy.shelves },
-            covered = { there = before.covered.there, rows = before.covered.rows }
-          }
+    | Ok (id, after) => productSound house after name least id before (Sql.Add.onModelSaved _ way house after id ran)
 
 theorem setLeastSound ∀ (product least: Nat): (setLeast product least).Keeps (house => Sound house) :=
   house after before done =>
@@ -897,8 +1010,8 @@ theorem withdrawSound ∀ (product: Nat): (withdraw product).Keeps (house => Sou
       }
 
 --| For any rule that both writes keep.
-theorem leastKeeps ∀ [rule: House → Prop] (product least: Nat) (sets: (setLeast product least).Keeps rule)
-    (withdraws: (withdraw product).Keeps rule):
+theorem leastKeeps ∀ [rule: House → Prop] (product least: Nat)
+    (sets: (setLeast product least).Keeps rule) (withdraws: (withdraw product).Keeps rule):
     Sql.Steps rule (() => leastSet product least) :=
   Sql.Steps.transaction (now way _ =>
     match (productById product).first.means way now with
