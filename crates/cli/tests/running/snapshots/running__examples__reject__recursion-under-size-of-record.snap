@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show that `{ value = 0, kids = nodes }.size`, given after `decreasing`, is smaller for this call
+    ╭─[ reject/recursion-under-size-of-record.sw:13:38 ]
+    │
+ 13 │     | [node, ..rest] => node.value + total others rest
+    │                                      ────────┬────────  
+    │                                              ╰────────── this recursive call
+    │ 
+    │ Note 1: give a proof with `[decreasing := …]`
+    │ 
+    │ Note 2: for this call it has computed to `Succ ((helper 1 of Node.size) others)`
+    │ 
+    │ Note 3: `{ value = 0, kids = nodes }.size` has computed to `Succ (Succ (node.size + (helper 1 of Node.size) rest))` here
+    │ 
+    │ Note 4: `(helper 1 of Node.size)` is a helper the compiler generates for `Node` (part of `Node.size`, `Node.induct` or their lemmas); it can't be written in source
+────╯

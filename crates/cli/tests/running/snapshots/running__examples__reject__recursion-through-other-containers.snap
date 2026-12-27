@@ -9,7 +9,7 @@ expression: output
     │                                                                  ───┬──  
     │                                                                     ╰──── `Node.total` takes 1 argument; it's given none here
     │ 
-    │ Note: `Node.total` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the array in a pattern and take the elements of its list with `attach`, which gives each with the proof that it is in the list: `match node with | { kids, .. } => … kids.toList.attach.map (part => Node.total part.value)`
+    │ Note: `Node.total` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then take the elements of the array's list with `attach`, which gives each with the proof that it is in the list: `node.kids.toList.attach.map (part => Node.total part.value)`
 ────╯
 [E-TERMINATION] Error: can't show that `Node.weighted` terminates
     ╭─[ reject/recursion-through-other-containers.sw:14:55 ]
@@ -18,7 +18,7 @@ expression: output
     │                                                       ───────────────┬──────────────  
     │                                                                      ╰──────────────── this recursive call might not terminate: no argument is known to be smaller
     │ 
-    │ Note 1: `Node.weighted` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then name the array in a pattern and take the elements of its list with `attach`, which gives each with the proof that it is in the list: `match node with | { kids, .. } => … kids.toList.attach.map (part => Node.weighted part.value …)`
+    │ Note 1: `Node.weighted` calls itself on the elements of an array inside a `Node`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Node.size node` after the result type; then take the elements of the array's list with `attach`, which gives each with the proof that it is in the list: `node.kids.toList.attach.map (part => Node.weighted part.value …)`
     │ 
     │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 

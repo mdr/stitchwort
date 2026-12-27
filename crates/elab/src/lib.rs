@@ -8393,9 +8393,54 @@ impl Elaborator {
                 _ => None,
             });
             matched
-                .and_then(|d| self.ambiguous_in_pattern(ctor, span, d))
+                .and_then(|d| {
+                    self.ambiguous_in_pattern(ctor, span, d)
+                        .or_else(|| self.internal_in_pattern(ctor, span, d))
+                })
                 .unwrap_or(error)
         })
+    }
+
+    /// The error for a pattern `ctor` on a value of type `matched`, where the
+    /// name finds only a constructor internal to the library, of another
+    /// type: `Empty`, meant as the end of a list. It says what the patterns
+    /// of `matched` are, since what is internal can't have been meant.
+    fn internal_in_pattern(&self, ctor: &str, span: Span, matched: DataId) -> Option<Diagnostic> {
+        let scope::Resolved::Found { global, key, .. } = self.resolve_any(ctor) else {
+            return None;
+        };
+        if self.unit.loading_prelude
+            || !self.is_internal(global)
+            || matches!(global, Global::Ctor(d, _) if d == matched)
+        {
+            return None;
+        }
+        let error = Diagnostic::error(
+            "E-STD-INTERNAL",
+            format!(
+                "`{}` is internal to the standard library",
+                scope::display(key)
+            ),
+        )
+        .with_label(span, "only the standard library can name this");
+        let ctors = self.kernel.data(matched).ctors();
+        let of = scope::display(self.kernel.data(matched).path()).to_string();
+        Some(
+            if self.kernel.env.registry().data(Builtin::List) == Some(matched) {
+                error.with_note(
+                    "the value matched is a `List`: its patterns are `[]`, for the empty list, and \
+                 `[x, ..rest]`",
+                )
+            } else if (1..=PATTERNS_NAMED).contains(&ctors.len()) {
+                let names: Vec<String> = ctors.iter().map(|c| format!("`{}`", c.name)).collect();
+                error.with_note(format!(
+                    "the value matched is of type `{of}`, whose patterns begin with {}",
+                    scope::or_list(&names)
+                ))
+            } else {
+                error
+            },
+        )
     }
 
     fn ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {
@@ -8431,6 +8476,9 @@ impl Elaborator {
         }
     }
 }
+
+/// How many constructors [`Elaborator::internal_in_pattern`] names at most.
+const PATTERNS_NAMED: usize = 4;
 
 /// `e`, an error in the type of a field of the type `data`: a letter that
 /// nothing binds there is a type variable, which a definition's header binds

@@ -321,6 +321,25 @@ impl Elaborator {
             Container::List => "take its elements with `attach`".to_string(),
             _ => format!("take the elements of {attached} with `attach`"),
         };
+        // A record's field is a part of it as it is read, `node.kids`.
+        if self.tables.records.contains_key(&t) && found.container != Container::OptionalList {
+            let field = &data.ctors()[found.ctor].fields[found.field].0;
+            let (list, elements) = match found.container {
+                Container::Array => (
+                    format!("{value}.{field}.toList"),
+                    "the elements of the array's list",
+                ),
+                _ => (format!("{value}.{field}"), "the list's elements"),
+            };
+            return Some(format!(
+                "`{name}` calls itself on the elements of {holder} inside a `{shown}`, and nothing \
+                 there says that they are smaller. To write it, {naming}give the size as the \
+                 measure, `decreasing {shown}.size {value}` after the result type; then \
+                 take {elements} with `attach`, which gives each with the proof that it is in the \
+                 list: `{}`",
+                each(&list)
+            ));
+        }
         Some(format!(
             "`{name}` calls itself on the elements of {holder} inside a `{shown}`, and nothing \
              there says that they are smaller. To write it, {naming}give the size as the \
