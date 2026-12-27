@@ -3806,10 +3806,26 @@ fn a_type_search_of_a_file_on_its_own_replays_the_library_and_keeps_nothing_of_t
     });
 }
 
-/// Opens a project's file with a type error, with the check cache in `cache`:
-/// the kinds of the progress messages before the error came, and their text.
-fn progress_before_the_first_error(cache: std::path::PathBuf) -> (Vec<String>, String) {
-    let text = "namespace Demo\n\ndef wrong: Nat := \"three\"\n";
+/// A file with an error of each of a few kinds: a wrong type, a name that
+/// only an import is missing for, one that nothing has, and one that the
+/// part of the library left out of [`without_vec`] declares.
+const WRONG: &str = "namespace Demo\n\nimport Std (List)\n\n\
+                     def wrong: Nat := \"three\"\n\n\
+                     def missing: Nat := Set.size 1\n\n\
+                     def unknown: Nat := nothingHasThis\n\n\
+                     def far (v: Vec Nat 2): Nat := v.nothingHasThis\n";
+
+/// A cache without the entries of one small folder of the library, which
+/// [`WRONG`] doesn't load.
+fn without_vec(name: &str) -> std::path::PathBuf {
+    some_entries(name, |name| {
+        !name.contains("-std.Vec.") && !name.starts_with(".tmp")
+    })
+}
+
+/// A server that shows progress, with the check cache in `cache` and `text`
+/// open in a project, and nothing checked yet.
+fn opened(cache: std::path::PathBuf, text: &str) -> (Inline, Vec<Value>) {
     let memory = Arc::new(Memory::with_cache(cache));
     memory.add(MemoryProject {
         root: "/memory/proj".into(),
@@ -3825,22 +3841,47 @@ fn progress_before_the_first_error(cache: std::path::PathBuf) -> (Vec<String>, S
         json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument":
                {"uri": URI, "languageId": "stitchwort", "version": 1, "text": text}}}),
     ] {
-        sent.extend(server.receive(&message.to_string()));
+        sent.extend(receive(&mut server, &message));
     }
+    (server, sent)
+}
+
+fn values(sent: Vec<String>) -> Vec<Value> {
+    (sent.iter())
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect()
+}
+
+fn receive(server: &mut Inline, message: &Value) -> Vec<Value> {
+    values(server.receive(&message.to_string()))
+}
+
+/// Lets the server work until `until` holds of a message, or to the end:
+/// what it sent, and whether there is more to do.
+fn work(server: &mut Inline, until: impl Fn(&Value) -> bool) -> (Vec<Value>, bool) {
+    let mut sent = Vec::new();
     loop {
         let (out, more) = server.tick();
+        let out = values(out);
+        let found = out.iter().any(&until);
         sent.extend(out);
-        if !more {
-            break;
+        if found || !more {
+            return (sent, more);
         }
     }
-    let sent: Vec<Value> = (sent.iter())
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect();
-    let error = (sent.iter())
-        .position(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI)
-        .expect("the error is published");
-    let values: Vec<&Value> = (sent[..error].iter())
+}
+
+/// The diagnostics published for the open file, each time they were.
+fn published(sent: &[Value]) -> Vec<Value> {
+    (sent.iter())
+        .filter(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI)
+        .map(|m| m["params"]["diagnostics"].clone())
+        .collect()
+}
+
+/// The kinds of the progress messages, and their text.
+fn progress(sent: &[Value]) -> (Vec<String>, String) {
+    let values: Vec<&Value> = (sent.iter())
         .filter(|m| m["method"] == "$/progress")
         .map(|m| &m["params"]["value"])
         .collect();
@@ -3850,26 +3891,137 @@ fn progress_before_the_first_error(cache: std::path::PathBuf) -> (Vec<String>, S
     (kinds, json!(values).to_string())
 }
 
-/// A project's first errors wait for the library, so while it is checked the
-/// user is told, and how far it is (SW-8850). With every entry in the cache
-/// there is nothing to wait for, and nothing is shown.
+/// A project's first errors wait for the library files that it uses, not for
+/// the others (SW-8868), and the user is told while either are checked, and
+/// how far that is (SW-8850). With every entry in the cache there is nothing
+/// to wait for, and nothing is shown.
 #[test]
-fn checking_the_library_before_a_projects_first_errors_shows_progress() {
+fn a_projects_first_errors_come_before_the_library_is_checked() {
     big_stack(|| {
         let _ = common::cached_memory(STACK);
         let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
-        assert_eq!(progress_before_the_first_error(full).0, [""; 0]);
+        let (mut server, _) = opened(full.clone(), WRONG);
+        let (sent, _) = work(&mut server, |_| false);
+        assert_eq!(progress(&sent).0, [""; 0]);
+        let whole = published(&sent);
+        assert_eq!(whole.len(), 1, "{whole:?}");
+        assert!(whole[0].as_array().unwrap().len() >= 4, "{whole:?}");
 
-        // But for one small folder of the library.
-        let part = some_entries("part", |name| {
-            !name.contains("-std.Vec.") && !name.starts_with(".tmp")
+        let part = without_vec("order");
+        let (mut server, _) = opened(part.clone(), WRONG);
+        let (sent, more) = work(&mut server, |m| {
+            m["method"] == "textDocument/publishDiagnostics"
         });
-        let (kinds, text) = progress_before_the_first_error(part.clone());
-        let _ = std::fs::remove_dir_all(&part);
+        assert!(more, "the library is still being checked");
+        let (kinds, text) = progress(&sent);
         assert_eq!(kinds.first().map(String::as_str), Some("begin"), "{text}");
+        assert!(!kinds.iter().any(|k| k == "end"), "{text}");
+        assert!(text.contains("Checking the standard library"), "{text}");
+        assert!(text.contains("then its errors are shown"), "{text}");
+        assert_eq!(published(&sent), whole);
+
+        // The rest of the library, and then the same answers again: nothing
+        // that was shown is taken back.
+        let (sent, _) = work(&mut server, |_| false);
+        let (kinds, text) = progress(&sent);
         assert_eq!(kinds.last().map(String::as_str), Some("end"), "{text}");
         assert_eq!(kinds.iter().filter(|k| *k == "end").count(), 1, "{text}");
-        assert!(text.contains("Checking the standard library"), "{text}");
-        assert!(text.contains(" files. Errors in your files"), "{text}");
+        assert!(text.contains("are shown already"), "{text}");
+        assert!(published(&sent).iter().all(|d| *d == whole[0]), "{sent:?}");
+        let root = std::path::Path::new("/memory/proj");
+        let (stats, _) = server.project_cache_stats(root).unwrap();
+        assert!(stats.misses > 0, "{stats:?}");
+
+        // Everything checked is in the cache for the next time.
+        let (mut server, _) = opened(part.clone(), WRONG);
+        let (sent, _) = work(&mut server, |_| false);
+        let _ = std::fs::remove_dir_all(&part);
+        assert_eq!(progress(&sent).0, [""; 0]);
+        assert_eq!(published(&sent), whole);
+    });
+}
+
+/// While the rest of the library is checked, an edit is answered before it,
+/// and a request that reads the whole library doesn't wait for it (SW-8868).
+#[test]
+fn an_edit_while_the_library_is_checked_is_answered_first() {
+    big_stack(|| {
+        let part = without_vec("edit");
+        let (mut server, _) = opened(part.clone(), WRONG);
+        let shown = |m: &Value| m["method"] == "textDocument/publishDiagnostics";
+        let _ = work(&mut server, shown);
+        // Into the rest, so that the steps are gone.
+        let _ = server.tick();
+        let text = "namespace Demo\n\ndef right: Nat := 3\n";
+        let mut sent = receive(
+            &mut server,
+            &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+                "textDocument": {"uri": URI, "version": 2}, "contentChanges": [{"text": text}]}}),
+        );
+        let (more_sent, more) = work(&mut server, shown);
+        sent.extend(more_sent);
+        assert!(more, "the library is still being checked");
+        assert_eq!(published(&sent), [json!([])]);
+        assert!(!progress(&sent).0.iter().any(|k| k == "end"));
+
+        let rename = json!({"jsonrpc": "2.0", "id": 7, "method": "textDocument/rename", "params": {
+            "textDocument": {"uri": URI}, "position": {"line": 2, "character": 5},
+            "newName": "other"}});
+        let mut sent = receive(&mut server, &rename);
+        sent.extend(values(server.tick().0));
+        let answer = (sent.iter()).find(|m| m["id"] == 7).expect("an answer");
+        assert!(
+            (answer["error"]["message"].as_str()).is_some_and(|m| m.contains("still being")),
+            "{answer}"
+        );
+
+        let (sent, _) = work(&mut server, |_| false);
+        let _ = std::fs::remove_dir_all(&part);
+        assert!(published(&sent).iter().all(|d| *d == json!([])));
+        // With all of it there, the rename is made.
+        let mut sent = receive(&mut server, &rename);
+        sent.extend(work(&mut server, |m| m["id"] == 7).0);
+        let answer = (sent.iter()).find(|m| m["id"] == 7).expect("an answer");
+        assert!(answer["result"].is_object(), "{answer}");
+    });
+}
+
+/// A library file whose check was stopped part-way by an edit leaves nothing
+/// behind: it is checked again, and the cache has whole entries only
+/// (SW-8868).
+#[test]
+fn a_library_file_stopped_part_way_is_checked_again() {
+    use stitchwort_driver::check_cache::CheckCache;
+    use stitchwort_driver::live::LiveProject;
+    big_stack(|| {
+        let part = without_vec("stopped");
+        let entries = || std::fs::read_dir(part.join("check")).unwrap().count();
+        let before = entries();
+        let live = || {
+            let mut session = stitchwort_driver::driver::Session::editor_for_stack(STACK);
+            (session.elab).set_check_cache(std::rc::Rc::new(CheckCache::at(&part)));
+            let files = [("src/Demo.sw".to_string(), "namespace Demo\n".to_string())].into();
+            LiveProject::new_growing(session, "proj", None, files, &Default::default())
+        };
+        let mut stopped = live();
+        stopped.caller_clears_cancel();
+        assert!(stopped.growing());
+        let flag = stopped.session.cancel_flag();
+        // Each file is stopped once, the first time it is come to.
+        while stopped.growing() {
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert!(stopped.grow_library().is_err());
+            assert!(stopped.growing());
+            flag.store(false, std::sync::atomic::Ordering::Relaxed);
+            stopped.grow_library().expect("not stopped");
+        }
+        assert!(entries() > before);
+        assert!(stopped.session.elab.all_libraries_loaded());
+        assert!(stopped.fatal().is_empty(), "{:?}", stopped.fatal());
+        // Every entry reads.
+        let again = live();
+        let _ = std::fs::remove_dir_all(&part);
+        assert!(!again.growing());
+        assert_eq!(again.check_cache_stats().misses, 0);
     });
 }
