@@ -91455,7 +91455,7 @@
     {
       "id": 8757,
       "title": "Two equal programs with a literal in them (pages 1000) are compared by unrolling them, 154.7 M steps against 16 k with a parameter: compare the folded calls first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91463,7 +91463,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).",
+      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).\n\nLane started 06:37 on 27 Dec, Opus, est. 60 min, stop at 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
