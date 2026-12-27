@@ -1363,8 +1363,12 @@ for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
 
 - The steps grow as the square of the depth: each level is tried as plain code, all the way
   down, before it is run.
-- In the editor a receiver notes what its names refer to, so its error isn't kept there, and
-  the steps should still double (from reading the code, not measured).
+- With code navigation on (the language server, `check --index`) a receiver that failed may
+  have noted what its names refer to and the types of its parts, and then its error isn't kept.
+  The steps still double there, from a lower start: 705,551 at 8 levels (2,605,241 before),
+  2,198,987 at 10 and 7,699,895 at 12, where a plain `check` takes 746,693 [measured with
+  `check --index`]. The references could be kept with the error and noted again. The types may
+  mention unknowns that are undone, so they would have to be printed first.
 - Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
   failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
   steps to 131,346 at 6 levels [measured].
