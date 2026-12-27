@@ -8,9 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use stitchwort_driver::driver::{Session, with_stack};
-
-const STACK: usize = 16 * 1024 * 1024;
+use stitchwort_driver::driver::Session;
 
 /// The pinned ceilings: (project, file, code) to count.
 fn pins() -> BTreeMap<(String, String, String), usize> {
@@ -30,40 +28,38 @@ fn pins() -> BTreeMap<(String, String, String), usize> {
         .collect()
 }
 
-#[test]
-fn the_library_warnings_stay_within_their_pins() {
-    with_stack(STACK, || {
-        let session = Session::eager_from_source_for_stack(STACK);
-        let all = session.library_warning_report(&|name| name.starts_with("std/"));
-        let mut counts: BTreeMap<(String, String, String), usize> = BTreeMap::new();
-        for d in &all {
-            let file = d.primary_span().map_or("?".to_string(), |s| {
-                session.sources.get(s.file).name.clone()
-            });
-            let file = match file.strip_prefix("std/") {
-                Some(path) => path.to_string(),
-                None => "core".to_string(),
-            };
-            *counts
-                .entry(("std".into(), file, d.code.to_string()))
-                .or_default() += 1;
-        }
-        let pins = pins();
-        let over: Vec<String> = counts
-            .iter()
-            .filter(|(key, n)| **n > pins.get(*key).copied().unwrap_or(0))
-            .map(|((p, f, c), n)| {
-                format!(
-                    "{p} {f} {c}: {n} (pinned {})",
-                    pins.get(&(p.clone(), f.clone(), c.clone())).unwrap_or(&0)
-                )
-            })
-            .collect();
-        assert!(
-            over.is_empty(),
-            "warnings above their pins in warning_pins.tsv (fix the code, \
-             or the warning if it is wrong; never raise a pin):\n{}",
-            over.join("\n")
-        );
-    });
+/// Run by `std_library::the_library_warnings_names_and_builtins_are_as_stated`,
+/// which checks the library from source for it.
+pub(crate) fn the_library_warnings_stay_within_their_pins(session: &Session) {
+    let all = session.library_warning_report(&|name| name.starts_with("std/"));
+    let mut counts: BTreeMap<(String, String, String), usize> = BTreeMap::new();
+    for d in &all {
+        let file = d.primary_span().map_or("?".to_string(), |s| {
+            session.sources.get(s.file).name.clone()
+        });
+        let file = match file.strip_prefix("std/") {
+            Some(path) => path.to_string(),
+            None => "core".to_string(),
+        };
+        *counts
+            .entry(("std".into(), file, d.code.to_string()))
+            .or_default() += 1;
+    }
+    let pins = pins();
+    let over: Vec<String> = counts
+        .iter()
+        .filter(|(key, n)| **n > pins.get(*key).copied().unwrap_or(0))
+        .map(|((p, f, c), n)| {
+            format!(
+                "{p} {f} {c}: {n} (pinned {})",
+                pins.get(&(p.clone(), f.clone(), c.clone())).unwrap_or(&0)
+            )
+        })
+        .collect();
+    assert!(
+        over.is_empty(),
+        "warnings above their pins in warning_pins.tsv (fix the code, \
+         or the warning if it is wrong; never raise a pin):\n{}",
+        over.join("\n")
+    );
 }

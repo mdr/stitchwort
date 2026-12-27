@@ -452,6 +452,53 @@ fn entries_kept(unit: &str) -> usize {
 /// `cache_unit`).
 pub(crate) const LIBRARY_UNIT_PREFIX: &str = "std.";
 
+/// Whether the check cache's file `name` is this build's entry for a library
+/// file, its equations or its types in the index of a search, or for the core.
+#[doc(hidden)]
+pub fn is_library_entry(name: &str) -> bool {
+    (name.strip_prefix(FINGERPRINT))
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|unit| {
+            ["std.", "eqs.", "tix.", "core-"]
+                .iter()
+                .any(|kind| unit.starts_with(kind))
+        })
+}
+
+/// Puts this build's library entries of the cache folder `from` in the cache
+/// folder `to` as well, as links, for tests that read the library from
+/// several folders. An entry is only good under the header it was written
+/// with, so a `to` with another header is emptied first. No two processes may
+/// do this to one `to` at a time; one that reads `to` meanwhile finds entries
+/// missing, and checks those files.
+#[doc(hidden)]
+pub fn share_library_entries(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (from, to) = (from.join("check"), to.join("check"));
+    let header = std::fs::read(from.join("header"))?;
+    if std::fs::read(to.join("header")).is_ok_and(|other| other != header) {
+        std::fs::remove_dir_all(&to)?;
+    }
+    std::fs::create_dir_all(&to)?;
+    let names: Vec<String> = (std::fs::read_dir(&from)?.flatten())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_library_entry(name))
+        .collect();
+    for name in std::iter::once("header").chain(names.iter().map(String::as_str)) {
+        let (entry, link) = (from.join(name), to.join(name));
+        match std::fs::hard_link(&entry, &link) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            // Replaced meanwhile: the reader's check writes it again.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            // Another volume.
+            Err(_) => {
+                std::fs::copy(&entry, &link)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 static LIBRARY_MISSES: std::sync::Mutex<Option<LibraryMisses>> = std::sync::Mutex::new(None);
 
 /// Library files a check cache had no entry for, and when to say so.
@@ -1997,6 +2044,40 @@ mod tests {
         json["format"] = 2.into();
         assert!(LibraryBundle::from_index(&json.to_string()).is_none());
         assert!(LibraryBundle::from_index("{}").is_none());
+    }
+
+    /// The tests' folders of the library: every kind of entry that a search
+    /// reads of it, and nothing of a program's. A folder with entries sealed
+    /// under another salt is started again, or none of the shared ones would
+    /// be read.
+    #[test]
+    fn shared_library_entries_are_read_and_nothing_else_is_shared() {
+        let dir =
+            std::env::temp_dir().join(format!("stitchwort-share-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let store = CheckCache::at(&from);
+        let library = ["std.List.Sort", "eqs.std.List.Sort", "tix.std.List.Sort"];
+        for unit in library.iter().chain(&["ns.Shop", "pr.Shop.fine"]) {
+            store.write(unit, &[1; 32], b"entry");
+        }
+        CheckCache::at(&to).write("std.Map.Map", &[1; 32], b"sealed otherwise");
+        for _ in 0..2 {
+            share_library_entries(&from, &to).unwrap();
+            let shared = CheckCache::at(&to);
+            assert_eq!(shared.salt(), store.salt());
+            for unit in library {
+                assert_eq!(
+                    shared.read(unit, &[1; 32]).as_deref(),
+                    Some(&b"entry"[..]),
+                    "{unit}"
+                );
+            }
+            for unit in ["ns.Shop", "pr.Shop.fine", "std.Map.Map"] {
+                assert_eq!(shared.read(unit, &[1; 32]), None, "{unit}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

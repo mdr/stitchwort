@@ -787,11 +787,7 @@ fn a_pattern_naming_a_projects_own_length_finds_it() {
 fn a_search_from_a_file_stops_when_cancelled_part_way() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    with_session(STACK, Session::for_stack, |session| {
-        session
-            .elab
-            .load_all_libraries()
-            .expect("the library loads");
+    with_session(STACK, Session::eager_for_stack, |session| {
         let flag = Arc::new(AtomicBool::new(false));
         session.share_cancel_flag(flag.clone());
         let setter = {
