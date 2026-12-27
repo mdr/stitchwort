@@ -147,9 +147,14 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| [`Sql.onModel`] gives is tested on programs, not proved of all.
 --| For more, a proof gives a pair at each gap: that the rule holds there,
 --| and a function from any later state that keeps it, `now kept => …`.
+--| The gap comes with the program's next operation, not after its last: after the
+--| last there is nothing left to do, and the proof is that the rule holds.
 --| A program that loops over the database doesn't compute that far; one whose
 --| every operation keeps the rule by itself, as every read does, is proved
 --| with [`Sql.Steps.keeps`].
+--| Where a handler decides in a transaction and does more after it, such as
+--| calling another service, [`Sql.keepsThenCalling`] joins a proof of the
+--| transaction to one of the rest.
 --|
 --| Stated for every `way`, it is about every number the database may make
 --| for each of the program's adds, and every order in which it may give

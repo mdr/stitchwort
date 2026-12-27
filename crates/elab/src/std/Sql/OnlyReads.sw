@@ -86,6 +86,8 @@ theorem Sql.OnlyReadsWithClock.keeps ∀ [rule: db → Prop] [start: db] [way: S
 
 --| A transaction, and what the handler does with its answer, each keeping the
 --| rule: [`Sql.Steps.transaction`] where the transaction is not the last thing.
+--| One that keeps the rule only because of what it counted goes with
+--| [`Sql.keepsThenSteps`], or [`Sql.keepsThenCalling`] if a call comes after it.
 --| What comes after is proved for any answer, so the proof doesn't grow with the
 --| ways the transaction can end.
 theorem Sql.Steps.transactionThen ∀ [failing: Bool] [rule: db → Prop] [busy: Text → {Fail} r]
