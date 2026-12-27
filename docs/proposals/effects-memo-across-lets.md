@@ -49,6 +49,10 @@ Within a declaration (the memo's lifetime) a walk of `e` in `Γ` reads:
 5. **Metavariable solutions**, covered by the stamp (`Entry.metas/trail`,
    `holds`), and the abilities, `recursion` and `bare_rows_pure`, in the key.
 
+6. **The names bound inside `e`** whose types are read off
+   (`bound_names.rs`, since SW-8531), which may have been read through a name
+   bound before `e`: a read of one is a read of those too (SW-8701).
+
 Nothing else in the context is read: not other variables' types, not the
 context's length (`performs_after` uses `cx.level()` only to name fresh
 variables).

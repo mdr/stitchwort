@@ -22,6 +22,7 @@ mod dev_tree;
 mod doc;
 mod doc_equations;
 mod doc_examples;
+mod effects_memo;
 mod env_switches;
 mod fmt;
 mod guide;

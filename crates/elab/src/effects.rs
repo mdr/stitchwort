@@ -50,7 +50,7 @@ use stitchwort_syntax::ast::{
 use stitchwort_syntax::{Diagnostic, Kind, RefusedAbility, Span};
 
 use crate::Global;
-use crate::bound_names::{self, Known, Stands};
+use crate::bound_names::{self, Known, ReadType, Stands};
 use crate::check::{
     Arg, Ctx, Result, builtin_data, builtin_def, check, check_if, check_type, infer, infer_head,
     insert,
@@ -4006,6 +4006,31 @@ pub fn performs_only_in_bare_rows(cx: &Ctx, expr: &Expr, expected: Option<&Value
     Ok(!performs?)
 }
 
+/// [`performs_only_in_bare_rows`], and `expr` has no call that can't be judged
+/// ([`unjudged`]) either.
+pub(crate) fn performs_in_bare_rows_alone(cx: &Ctx, expr: &Expr) -> Result<bool> {
+    let counted = &cx.e.decl.further.unjudged_counted;
+    let before = counted.replace(true);
+    let alone = performs_only_in_bare_rows(cx, expr, None);
+    counted.set(before);
+    alone
+}
+
+/// Whether `ty` is a computation type, or a data type with one among its
+/// arguments, at any depth.
+pub(crate) fn holds_computation(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let mut left = vec![ty.clone()];
+    while let Some(ty) = left.pop() {
+        if is_comp_type(cx, &ty)? {
+            return Ok(true);
+        }
+        if let Value::Data(_, args) = force(&cx.g(), ty)? {
+            left.extend(args.iter().cloned());
+        }
+    }
+    Ok(false)
+}
+
 /// The pre-pass's answer for a call it can't judge: a function that isn't a
 /// name (`(if c then f else g) ()`), a name bound inside the expression
 /// asked about, whose type isn't in the context yet, or a method of a
@@ -4024,7 +4049,9 @@ pub fn performs_only_in_bare_rows(cx: &Ctx, expr: &Expr, expected: Option<&Value
 /// written, unrun, in one that takes any type ([`Places`]).
 fn unjudged(cx: &Ctx) -> bool {
     let decl = &cx.e.decl;
-    !decl.bare_rows_pure.get() && !decl.unjudged_pure.get() && decl.further.unjudged()
+    (!decl.bare_rows_pure.get() || decl.further.unjudged_counted.get())
+        && !decl.unjudged_pure.get()
+        && decl.further.unjudged()
 }
 
 /// Whether `expr`, which [`may_perform`], does so only by calls that can't
@@ -4193,7 +4220,7 @@ fn walk_from(
             // The definitions are elaborated on their own; what's run is the
             // rest of the block (asked again once the names are in scope).
             Expr::LocalDefs { defs, body, .. } => {
-                bound_names::push_definitions(defs);
+                bound_names::push_definitions(cx, defs)?;
                 body
             }
             Expr::If {
@@ -4207,7 +4234,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof, None);
+                    bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4228,7 +4255,7 @@ fn walk_from(
                     return Ok(true);
                 }
                 if let Some(proof) = binder {
-                    bound_names::push(&proof.text, Known::Proof, None);
+                    bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
                 }
                 if may_perform(cx, then)? {
                     return Ok(true);
@@ -4283,14 +4310,15 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     Expr::Lam(names, body, _) => {
                         names.len() == 1 && {
                             let _names = bound_names::Mark::new();
-                            let ty = bound_names::type_of(cx, value)?;
-                            bound_names::push(&names[0].text, Known::Unknown, ty);
+                            let ty = bound_names::read_type(cx, value)?;
+                            bound_names::push(cx, &names[0].text, Known::Unknown, ty)?;
                             may_perform(cx, body)?
                         }
                     }
                     Expr::TypedLam(name, Mode::Explicit, ty, body, _) => {
                         let _names = bound_names::Mark::new();
-                        bound_names::push(&name.text, Known::Written((**ty).clone()), None);
+                        let written = Known::Written((**ty).clone());
+                        bound_names::push(cx, &name.text, written, ReadType::default())?;
                         may_perform(cx, body)?
                     }
                     f => call_performs(cx, f, 1, live)?,
@@ -4315,10 +4343,10 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
             }
             let mut types = Vec::with_capacity(scrutinees.len());
             for s in scrutinees {
-                types.push(bound_names::type_of(cx, &s.expr)?);
+                types.push(bound_names::read_type(cx, &s.expr)?);
             }
             let _names = bound_names::Mark::new();
-            bound_names::push_equations(scrutinees);
+            bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let Some(body) = &alt.body else {
                     continue;
@@ -4415,11 +4443,14 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     if let Expr::Var(name) = head
         && let Stands::Bound(bound) = bound_names::stands_for(&name.text)
     {
+        let (at, unknown) = (bound.at, matches!(bound.known, Known::Unknown));
         let performs = bound_performs(cx, bound, explicit)?;
         // As a name alone that performs nothing, it reads as one bound to
         // data does once it is in the context.
         if explicit > 0 || performs {
             bound_names::note_read(cx, &name.text);
+        } else if unknown {
+            bound_names::note_alone(cx, at);
         }
         return Ok(performs);
     }
@@ -4538,14 +4569,14 @@ fn lambda_performs(
     let mut bindings = Vec::with_capacity(params.len());
     for (i, (_, written)) in params.iter().enumerate() {
         bindings.push(match (written, args.get(i)) {
-            (Some(ty), _) => (Known::Written((*ty).clone()), None),
-            (None, Some(arg)) if in_order => (Known::Unknown, bound_names::type_of(cx, arg)?),
-            (None, _) => (Known::Unknown, None),
+            (Some(ty), _) => (Known::Written((*ty).clone()), ReadType::default()),
+            (None, Some(arg)) if in_order => (Known::Unknown, bound_names::read_type(cx, arg)?),
+            (None, _) => (Known::Unknown, ReadType::default()),
         });
     }
     let _names = bound_names::Mark::new();
     for ((name, _), (known, ty)) in params.iter().zip(bindings) {
-        bound_names::push(&name.text, known, ty);
+        bound_names::push(cx, &name.text, known, ty)?;
     }
     // Arguments left over go to what the body returns.
     Ok(Some(
@@ -4563,7 +4594,7 @@ pub(crate) fn lambda_body_performs(cx: &Ctx, lambda: &Expr) -> Result<bool> {
     let _names = bound_names::Mark::new();
     for (name, written) in params {
         let known = written.map_or(Known::Unknown, |ty| Known::Written(ty.clone()));
-        bound_names::push(&name.text, known, None);
+        bound_names::push(cx, &name.text, known, ReadType::default())?;
     }
     Ok(may_perform(cx, body)? && !unsure(cx, body)?)
 }
@@ -4920,7 +4951,7 @@ fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Resul
         Known::Value(_) | Known::Result if explicit == 0 => return Ok(false),
         // Applied to these arguments.
         Known::Value(value) => {
-            return bound_names::verdict(bound.at, explicit, || {
+            return bound_names::verdict(cx, bound.at, explicit, || {
                 Ok(match lambda_performs(cx, &value, &[], explicit, false)? {
                     Some(performs) => performs,
                     None if matches!(value, Expr::App(..)) => {
@@ -6284,7 +6315,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             ends(body)
         }
         Expr::LocalDefs { defs, body, .. } => {
-            bound_names::push_definitions(defs);
+            bound_names::push_definitions(cx, defs)?;
             ends(body)
         }
         Expr::If {
@@ -6294,14 +6325,14 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             ..
         } => {
             if let Some(proof) = binder {
-                bound_names::push(&proof.text, Known::Proof, None);
+                bound_names::push(cx, &proof.text, Known::Proof, ReadType::default())?;
             }
             Ok(ends(then)? || ends(otherwise)?)
         }
         Expr::Match {
             scrutinees, alts, ..
         } => {
-            bound_names::push_equations(scrutinees);
+            bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let _names = bound_names::Mark::new();
                 bound_names::push_patterns(cx, &alt.patterns, &[])?;
@@ -6904,11 +6935,16 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
                 return Ok(Plain::Fails);
             }
             let snapshot = crate::undo::Snapshot::take(cx);
+            let began = crate::unavoidable::Began::now(cx);
             let found = check(cx, expr, t);
-            snapshot.restore(cx);
+            let said = snapshot.restore_saying(cx);
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => {
+                    said.again(cx);
+                    Err(e)
+                }
                 Err(_) => Ok(Plain::Fails),
             };
         }
@@ -6916,6 +6952,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         None => None,
     };
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let plain = |cx: &mut Ctx| match &expected {
         Some(t) => Ok((crate::check::check_value(cx, expr, t, t)?, t.clone())),
         None => {
@@ -6935,6 +6972,8 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
         }
         Ok(crate::check::PureFirst::Run(_)) => Ok(Plain::Fails),
         Err(e) if crate::undo::fatal(&e) => Err(e),
+        // Running it is no way out.
+        Err(e) if crate::unavoidable::unavoidable(cx, began, &e) => Err(e),
         Err(_) => Ok(Plain::Fails),
     }
 }
@@ -7984,10 +8023,15 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         return whole(cx, &mut places);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let queued = crate::queue::queued(cx);
     let found = whole(cx, &mut places);
     let types = places.asking.take().unwrap_or_default();
-    if types.is_empty() || matches!(&found, Err(e) if crate::undo::fatal(e)) {
+    if types.is_empty()
+        || matches!(&found, Err(e) if crate::undo::fatal(e)
+            || (cx.level() == level
+                && crate::unavoidable::unavoidable(cx, began, e)))
+    {
         return found;
     }
     let mut needs_value = Vec::with_capacity(types.len());

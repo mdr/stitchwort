@@ -114,6 +114,12 @@ pub(crate) struct Checks {
     /// Whether the first check took a call the effects pre-pass can't judge
     /// to perform nothing.
     unjudged: Cell<bool>,
+    /// Set while asking whether an expression performs only by calls in bare
+    /// rows, with those that can't be judged counted as performing
+    /// (`effects::performs_in_bare_rows_alone`).
+    pub(crate) unjudged_counted: Cell<bool>,
+    /// How many receivers the second check has looked at (`unavoidable.rs`).
+    pub(crate) receivers: Cell<usize>,
 }
 
 /// Where the [`Checks`] were when the check of a `match`'s arm began.

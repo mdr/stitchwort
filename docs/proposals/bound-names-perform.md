@@ -266,7 +266,11 @@ changes is what an answer depends on:
   not record its answers (`live` false).
 - Across the contexts of a block's `let`s, an answer that read a bound name's
   type mustn't be reused. It is noted as a read that matters, as an alias is
-  now (`performs_memo::read`).
+  now (`performs_memo::read`). The type may itself have been read through
+  another bound name whose type wasn't known in full then and is once that
+  name is in the context, so each name keeps those it was read through (its
+  *roots*), and a read of it is a read of them (SW-8701; the module doc of
+  `bound_names.rs`).
 - A type read through an unknown is covered by the stamp that is already kept:
   the answer is dropped when an older unknown is solved.
 
