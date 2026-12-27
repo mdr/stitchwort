@@ -5624,8 +5624,8 @@ impl Elaborator {
         let mut looks = matches!(members, [(_, Decl::Signature { theorem: true, .. }, _)]);
         // The check of a body that is made again without.
         let mut started_over = None;
-        // Whether the group is final before its turn below.
-        let mut admitted = false;
+        // What the kernel said of the group, if that was before its turn below.
+        let mut settled = None;
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
         // Where the bodies begin again when a member is given another type
@@ -5791,7 +5791,7 @@ impl Elaborator {
                             .collect();
                         let (kernel, tables) = (&mut self.kernel, &self.tables);
                         match kernel::define_group_or_leave(kernel, tables, &group) {
-                            Ok(()) => admitted = true,
+                            Ok(()) => settled = Some(Ok(())),
                             Err(d) if self.starts_over(&d, &before, start) => {
                                 let site = retries::Site::NoEarlyLooks;
                                 started_over = Some(retries::fire(site, None, &d));
@@ -5799,8 +5799,7 @@ impl Elaborator {
                                 index = 0;
                                 continue;
                             }
-                            // Refused below, as any other.
-                            Err(_) => {}
+                            Err(d) => settled = Some(Err(d)),
                         }
                     }
                     bodies.push((*id, body));
@@ -5850,6 +5849,7 @@ impl Elaborator {
                     .map(|w| (item, w)),
             );
         }
+        self.decl.cases_followed.no_more_looks();
         if !deferred && bodies.len() < members.len() {
             return out;
         }
@@ -5859,8 +5859,8 @@ impl Elaborator {
         // what a dot call means: the kernel gets the groups the checked
         // bodies really make. One declaration stays one group with its
         // helpers.
-        let defined = if admitted {
-            Ok(())
+        let defined = if let Some(settled) = settled {
+            settled
         } else if deferred {
             // Each member is final once stated, so a mutual group is
             // settled one member at a time. The deferral rule left out

@@ -3422,15 +3422,31 @@ fn install_group(
     let ids: Rc<[DefId]> = members.iter().map(|(id, _)| *id).collect();
     // What a refusal that leaves the group puts back. Taken before anything
     // changes, so a member listed twice gets the same record twice.
-    let before: Vec<_> = if leave {
-        ids.iter()
-            .map(|id| {
-                let def = g.env.def(*id);
-                (*id, def.arity, def.group.clone(), def.transparent.clone())
-            })
-            .collect()
-    } else {
-        Vec::new()
+    let before: Vec<_> = match leave {
+        true => ids.iter().map(|id| g.env.def(*id).clone()).collect(),
+        false => Vec::new(),
+    };
+    let put_back = |g: &mut Kernel| {
+        for (id, before) in ids.iter().zip(&before) {
+            let def = &mut g.env.defs_mut()[id.0];
+            // The recording of what was read goes on.
+            let read = def.read.get();
+            *def = before.clone();
+            def.read.set(read);
+            // Nothing was derived from the refused body either.
+            #[cfg(feature = "reference")]
+            if before.state == State::Pending {
+                let (key, caches) = (crate::globals::HashKey::Def(*id), &g.caches);
+                assert!(
+                    !caches.hashes.borrow().contains_key(&key)
+                        && !caches.proofless.borrow().contains_key(&key)
+                        && !(caches.reliance.borrow())
+                            .contains_key(&crate::assumption::Decl::Def(*id)),
+                    "internal error: something is kept of `{}`, which is pending",
+                    before.name
+                );
+            }
+        }
     };
     // From here on, a refusal leaves every member that was pending failed,
     // unless it is to leave every member as it was: a trusted group's (a
@@ -3438,12 +3454,7 @@ fn install_group(
     // a kernel where the replay changed nothing.
     let fail = |g: &mut Kernel, e: Diagnostic| {
         if leave {
-            for (id, arity, group, transparent) in &before {
-                let def = &mut g.env.defs_mut()[id.0];
-                def.arity = *arity;
-                def.group.clone_from(group);
-                def.transparent = transparent.clone();
-            }
+            put_back(g);
         } else {
             for id in ids.iter() {
                 let def = &mut g.env.defs_mut()[id.0];
@@ -3516,6 +3527,10 @@ fn install_group(
             {
                 // Refused whole, as if admission had failed: no member
                 // stays installed with marks the validator couldn't check.
+                if leave {
+                    put_back(g);
+                    return Err(e);
+                }
                 for id in ids.iter() {
                     let def = &mut g.env.defs_mut()[id.0];
                     def.state = State::Failed;
@@ -5256,7 +5271,8 @@ pub fn fail_admitted(g: &mut Kernel, id: DefId) {
 }
 
 /// Marks every pending declaration failed. For an elaborator that gives up
-/// on a declaration before submitting its body or constructors: failing is
+/// on a declaration before submitting its body or constructors, or after a
+/// refusal that left it pending ([`define_group_or_leave`]): failing is
 /// always safe, and it stops later declarations tripping over a pending one.
 pub fn abandon_pending(g: &mut Kernel) {
     in_kernel_modes(g, |g| {

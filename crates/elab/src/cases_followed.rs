@@ -47,6 +47,9 @@
 //! that fails then takes as long as it did without looks, and what the first
 //! check took on top.
 //!
+//! The last check of a body that ran out, above, makes no looks either: it isn't
+//! made a second time.
+//!
 //! Looks are made only where that can be done: in the body of a theorem that is
 //! in no group with others. The kernel refuses a group part by part, and what
 //! was admitted by then can't be taken back. And after the kernel's check more
@@ -94,6 +97,11 @@ impl Followed {
         self.ran_out.borrow_mut().clear();
         self.looked.set(false);
         self.looks.set(looks);
+    }
+
+    /// The bodies are done.
+    pub(crate) fn no_more_looks(&self) {
+        self.looks.set(false);
     }
 
     /// Whether `cases` may look inside calls early.
@@ -172,9 +180,12 @@ impl Elaborator {
         let mut limits = budget.limits();
         limits.work = limits.work.min((took / 4).max(LEAST));
         self.decl.cases_followed.again.set(true);
+        // Nothing would start this check over if it failed after a look.
+        let looks = self.decl.cases_followed.looks.replace(false);
         let site = retries::Site::CasesFollowed;
         let second = self.check_again(first, at_start, start, limits, site, attempt);
         self.decl.cases_followed.again.set(false);
+        self.decl.cases_followed.looks.set(looks);
         second
     }
 
