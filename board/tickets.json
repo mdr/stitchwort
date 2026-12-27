@@ -1,5 +1,5 @@
 {
-  "next": 8863,
+  "next": 8864,
   "tickets": [
     {
       "id": 47,
@@ -93287,7 +93287,7 @@
     {
       "id": 8859,
       "title": "Move postgres-conformance/agree.sh and sql-over-postgres/race.sh to dev/with-postgres: fixed ports, so two runs clash",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93295,15 +93295,17 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8844, 27 Dec. The scripts under SW-8142, 8231, 8261, 8279, 8306, 8307, 8317, 8330, 8342 and 8441 could follow.\n\nStarted 15:11 on 27 Dec with SW-8860 and SW-8861, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8859 from batch 93.",
+      "body": "From SW-8844, 27 Dec. The scripts under SW-8142, 8231, 8261, 8279, 8306, 8307, 8317, 8330, 8342 and 8441 could follow.\n\nStarted 15:11 on 27 Dec with SW-8860 and SW-8861, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8859 from batch 93.\n\nDone (6601e59297), read by the orchestrator, in batch 93: both checks run twice at once, output as before. Model result: Opus, worked, 19 min with SW-8860 and SW-8861 (est. 35).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "6601e59297"
+      ]
     },
     {
       "id": 8860,
       "title": "Say in Sql.Worded.ranked's doc or the guide that macOS's en_US.UTF-8 sorts as C, so a wrong text order shows only on another database",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93311,10 +93313,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-8844, 27 Dec.",
+      "body": "From SW-8844, 27 Dec.\n\nDone (72191f22e5), in batch 93: a sentence in Sql.Worded.ranked's doc, seen on PostgreSQL 18.6.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "72191f22e5"
+      ]
     },
     {
       "id": 8861,
@@ -93327,10 +93331,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8844, 27 Dec: 1 of 46, seen on main as well. The batch check doesn't run this file: add it.",
+      "body": "From SW-8844, 27 Dec: 1 of 46, seen on main as well. The batch check doesn't run this file: add it.\n\n9f2561e192, in batch 93: the table is right, main's target/test-inventory.json is from 11 Nov and has the old profile names; the failure says so now, and task test:dev-tools runs these tests (11 s). Left: task test:inventory in the main checkout, at a quiet time after batch 92's merge; then toolpy in the batch check becomes task test:dev-tools.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9f2561e192"
+      ]
     },
     {
       "id": 8862,
@@ -93344,6 +93350,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8847, 27 Dec. @[audit.given] on Ord might cover it, but Ord is a core interface; not tried. Also: Sql.Stored's own kind and unheld, on the instance that is found, are still the author's word and unlisted, as the docs say; SW-8382's review proposes two laws.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8863,
+      "title": "task test:affected reads an inventory of any age: compare its profiles or date first, and place stitchwort-driver::fuzz_copies",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8861, 27 Dec: main's was six weeks old and lacked every test added since; --run rebuilds it only when a rule selects nothing. fuzz_copies (SW-8590) may need a rule or a NOT_REACHED entry after the rebuild; not checked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
