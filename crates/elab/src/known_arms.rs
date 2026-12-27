@@ -140,6 +140,12 @@ const POOLS: usize = 4;
 /// count them. The tries of each [`Pool`] have as many again.
 pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
 
+/// [`WHOLE_STEPS`], or the part of them that a run of `cases` in fewer or more
+/// has ([`crate::cases_says::scaled`]).
+pub(crate) fn whole_steps() -> u64 {
+    crate::cases_says::scaled(WHOLE_STEPS)
+}
+
 /// The evaluation steps taken so far, without those of [`uncounted`].
 pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
     let all = e.kernel.machine.budget.total_work();
@@ -270,7 +276,7 @@ impl KnownArms {
 
     /// What is left of [`WHOLE_STEPS`].
     pub(crate) fn whole_left(&self) -> u64 {
-        WHOLE_STEPS.saturating_sub(self.whole.get())
+        whole_steps().saturating_sub(self.whole.get())
     }
 
     /// Takes `steps` from [`KnownArms::whole_left`]: those of such a try that

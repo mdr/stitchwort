@@ -145,6 +145,7 @@ pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
 mod case_path;
 mod cases;
 mod cases_failed;
+mod cases_says;
 mod facts;
 mod failed_part;
 pub mod false_part;

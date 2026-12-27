@@ -105,3 +105,25 @@ fn an_early_look_takes_no_steps_that_a_declaration_needs() {
 }
 
 const LOOKS_LIMIT: u64 = 2_400_000;
+
+/// Nothing proves `rule ys`, and the rest of the goal takes a few steps, or more
+/// than a try has: either way the error names that part, and not only the steps
+/// (SW-8888).
+#[test]
+fn a_part_that_nothing_can_prove_is_named_whether_or_not_the_steps_run_out() {
+    for doublings in ["2", "22"] {
+        let source = include_str!("slow_failures/open-part-and-steps.sw.txt");
+        let (checked, stderr) = checked_within(
+            &format!("open-part-and-steps-{doublings}"),
+            &source.replace("DOUBLINGS", doublings),
+            OPEN_PART_LIMIT,
+        );
+        assert!(!checked, "{stderr}");
+        assert!(
+            stderr.contains("nothing proves `rule ys`"),
+            "with {doublings} doublings:\n{stderr}"
+        );
+    }
+}
+
+const OPEN_PART_LIMIT: u64 = 100_000_000;
