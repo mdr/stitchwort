@@ -1,5 +1,5 @@
 {
-  "next": 8785,
+  "next": 8787,
   "tickets": [
     {
       "id": 47,
@@ -91679,7 +91679,7 @@
     {
       "id": 8771,
       "title": "Small findings of trial 14: SHA-256 of an unknown text is worked out by rewrite and cases (E-RESOURCE, E-CASES-BUDGET); doc waits for the project's proofs; E-NO-NAMESPACE advises namespace Main, which is reserved; near names for JString, S n, Date.ofText, orFailWith, DecEq.eqSound; import Gym.Api (Paths.classes) accepted but not in scope; a row as Routes' argument is E-PARSE with no word of what to write; L-UNUSED-ABILITY on a handler that StepsCalling needs wide",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91687,7 +91687,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.",
+      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91896,6 +91896,38 @@
       ],
       "epic": "microservice",
       "body": "The fifteenth trial, on batch 88's library and guide with batch 87's compiler.\n\nLane started 06:20 on 27 Dec, Opus, est. 60 min, stop at 80.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8785,
+      "title": "Editing the definition of a native switches the native off without a word (PBKDF2 15 s instead of 0.2 s), and the agreement tests still pass: say so when the library is built or checked, and in Crypto.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-8771, 27 Dec: natives are bound by the hash of their definition (crates/rt/src/natives.rs); only pinned_hashes:: notices. Briefs for std changes should name that test.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8786,
+      "title": "Small: Crypto.pbkdf2HmacSha256 of an unknown password with a literal round count probably unrolls every round in a proof; stitchwort new list looks as if it writes the reserved namespace List.Main; E-RESOURCE while deriving prints 'has no its decision procedure'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8771, 27 Dec. The first two weren't tested.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
