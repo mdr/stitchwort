@@ -1,5 +1,5 @@
 {
-  "next": 8739,
+  "next": 8741,
   "tickets": [
     {
       "id": 47,
@@ -88879,7 +88879,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88887,9 +88887,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.\n\nAfter SW-8596 (batch 82) paidKeeps still gets no verdict in 2,000 M steps, and settledByKeeps takes 305 M: each needs its own diagnosis, from docs/proposals/error-retry-cost.md 11. In the bakery no comparison is over 0.3 M steps: pure_first fires 62 times and always fails, lambda_late 37 times; look at what those retries elaborate again.",
+      "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.\n\nAfter SW-8596 (batch 82) paidKeeps still gets no verdict in 2,000 M steps, and settledByKeeps takes 305 M: each needs its own diagnosis, from docs/proposals/error-retry-cost.md 11. In the bakery no comparison is over 0.3 M steps: pure_first fires 62 times and always fails, lambda_late 37 times; look at what those retries elaborate again.\n\nOne of three cases mended (9ee8e0cb69), read by the orchestrator, in batch 84: settledByKeeps 343.5 to 138.6 M steps; paidKeeps still gets no verdict (over 4,000 M in 420 s) and the bakery's 313.4 M is unchanged. Counts: error-retry-cost.md section 12. What is left is SW-8740. Model result: Opus, worked in part, 135 min (est. 90), about 45 of them in the build queue.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90542,7 +90542,7 @@
     {
       "id": 8709,
       "title": "nested_laws_are_checked_in_steps_for_each may guard nothing: rewrite_budget doesn't limit the steps it is meant to",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90550,9 +90550,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8596's lane: SW-8584's test had the same setting and could never fail; it now counts steps. Say on the option what it limits, and give tests a helper that counts one program's steps without the library's.",
+      "body": "From SW-8596's lane: SW-8584's test had the same setting and could never fail; it now counts steps. Say on the option what it limits, and give tests a helper that counts one program's steps without the library's.\n\nDone (d3de244367), in batch 84: the nested-laws test counts its steps; the budget it set before limits only rewrite.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -91015,6 +91015,38 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-8731's lane, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8739,
+      "title": "Thirteenth trial: a service in step with a carrier's API, signing in by OAuth, with what the night of 26 Dec added",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After trial 12 (SW-8713): Client.signedInBy, insertOrChange, Spelling.Open as a column, a reason with CantHold. On batch 84's library and batch 83's compiler.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8740,
+      "title": "lambdas_held doubles the steps with each nested law, so a wrong paidKeeps never gets a verdict; unfold_path and checked_further each repeat a little under half of the bakery's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
