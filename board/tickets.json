@@ -1,5 +1,5 @@
 {
-  "next": 8764,
+  "next": 8766,
   "tickets": [
     {
       "id": 47,
@@ -91296,7 +91296,7 @@
     {
       "id": 8754,
       "title": "When a call's argument doesn't fit after a retry, the message can name another argument that does fit (linesKeep, for allowed); and the unifier drops a solution found from the arguments when the unfoldings fail, unless the unknown is a whole argument",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91304,7 +91304,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8744, 27 Dec. Small program: examples/accept/unknown-waited-for-several-calls-down.sw with batch 84's first compiler (ver-batch84). The second would cover chains deeper than 16 calls; a wider change.",
+      "body": "From SW-8744, 27 Dec. Small program: examples/accept/unknown-waited-for-several-calls-down.sw with batch 84's first compiler (ver-batch84). The second would cover chains deeper than 16 calls; a wider change.\n\nDone (2823eb72c1, 0e6185b436), read by the orchestrator, in batch 86: when a call's second try stops at an argument the first try got past, the first try's error is given. 17 shapes blamed an argument that fits; none does now. No existing snapshot moves (1,795 rejects). On falling back to the arguments' solution when two calls' unfoldings fail: sound, but not in the unifier (callers use its failures); if ever, record_by_arguments in check/compare.rs widened, asked last. Wait for a refused program that needs it. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91449,6 +91449,38 @@
       ],
       "epic": "test-infra",
       "body": "Overmind has the checker from SW-8725 (about 7,000 definitions so far); compute mode.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8764,
+      "title": "Dot notation compares its receiver by unification alone, where the prefix form uses check::compare: use the latter for both; count the dot call's second try in retries.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8754, 27 Dec: the root of its first cause; it might accept more. STITCHWORT_RETRY_METRICS=trace doesn't show the second try (10 min lost).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8765,
+      "title": "A receiver that doesn't fit the goal: the error shows Few (xs.filter (x => _c.holds x)) with an unsolved _c, and not the list that clashes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8754, shape 17, 27 Dec. By name, Few.kept few ..., the message shows ys.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
