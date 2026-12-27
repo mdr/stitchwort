@@ -1,5 +1,5 @@
 {
-  "next": 8750,
+  "next": 8751,
   "tickets": [
     {
       "id": 47,
@@ -90407,7 +90407,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind on main c52c463ee0, 26 Dec; new since batch 73. effects.rs:4062, reached from performing_special. Program: scratchpad keep-8701/a.sw (a let start := …; let fed := start.feed …; fed.closed.map (.body)), with STITCHWORT_SHADOW_MEMO=1. A type on let fed removes it. Suspected, not shown: SW-8531 made a call of a bound name whose type can't be told 'may perform', while the memo (performs_memo.rs: unsolved_binding_type, pending_binding_holds) still reuses answers on the older rule. No program known to go wrong; the risk is a computation taken as plain by a remembered answer. SW-8531's pass on Http doesn't clear it: its std had no such test. The rest of Http and Sql are unchecked on main.\n\nGiven to Overmind at 21:26 on 26 Dec, as a build lane after its wide check (est. 75 min); confirmed on the Mac on batch 79 (effects.rs:4123 there).\n\nMended by Overmind (74fecfca8b), read by the orchestrator: each name keeps the names its type was read through. The shadow check over all of std ends without a difference. 10 more walk steps in 2.77 million. Waits for Overmind's full checks.",
+      "body": "Found by Overmind on main c52c463ee0, 26 Dec; new since batch 73. effects.rs:4062, reached from performing_special. Program: scratchpad keep-8701/a.sw (a let start := …; let fed := start.feed …; fed.closed.map (.body)), with STITCHWORT_SHADOW_MEMO=1. A type on let fed removes it. Suspected, not shown: SW-8531 made a call of a bound name whose type can't be told 'may perform', while the memo (performs_memo.rs: unsolved_binding_type, pending_binding_holds) still reuses answers on the older rule. No program known to go wrong; the risk is a computation taken as plain by a remembered answer. SW-8531's pass on Http doesn't clear it: its std had no such test. The rest of Http and Sql are unchecked on main.\n\nGiven to Overmind at 21:26 on 26 Dec, as a build lane after its wide check (est. 75 min); confirmed on the Mac on batch 79 (effects.rs:4123 there).\n\nMended by Overmind (74fecfca8b), read by the orchestrator: each name keeps the names its type was read through. The shadow check over all of std ends without a difference. 10 more walk steps in 2.77 million. Waits for Overmind's full checks.\n\nOvermind, 27 Dec, at 9c8913c753: AoC (369), tools/fmt (150) and the roguelike check; elaboration binary 414 of 415 ended, two fail and fail on batch 81 too (held_lambdas::a_slip_inside_a_held_lambda…, row_order::a_body_that_fails_is_tried_once_more…). Unit set, clippy and hashes to come.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -90840,7 +90840,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.",
+      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -91225,6 +91225,22 @@
       ],
       "epic": "microservice",
       "body": "docs/reviews/SW-8739-trial-13-parcels.md, obstacles 5 to 7.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8750,
+      "title": "Errors that still double with each level: in a lambda under lambdas (xs.flatMap (q => …), propagate_failed in check/compare.rs); a numeral, a list or Some 1 as the wrong argument under computed calls; a lambda with an error passed to a call with something expected, under ifs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind's SW-8725, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
