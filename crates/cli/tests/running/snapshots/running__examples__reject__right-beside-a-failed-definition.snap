@@ -16,3 +16,17 @@ expression: output
    │                                ──┬─  
    │                                  ╰─── looked in `Nat`
 ───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-beside-a-failed-definition.sw:35:50 ]
+    │
+ 35 │ def Shut.open (shut: Shut): Bad 0 := shut.inside.nope
+    │                                                  ──┬─  
+    │                                                    ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-beside-a-failed-definition.sw:58:12 ]
+    │
+ 58 │   | 0 => n.nope
+    │            ──┬─  
+    │              ╰─── looked in `Nat`
+────╯

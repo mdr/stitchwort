@@ -307,6 +307,11 @@ pub struct Ctx<'e> {
     /// The levels of the local helpers in scope that are partial with no
     /// type written, each with what in its body is (messages only).
     pub(crate) partial_helpers: Vec<(usize, Span)>,
+    /// The levels of the variables whose types a signature or an annotation
+    /// says, each with what says it, innermost last. Kept neither for a queued
+    /// check nor for a helper's own context: a variable not listed is one it
+    /// isn't known of.
+    signed: Vec<(usize, crate::signature_types::Signed)>,
     /// For some of [`Ctx::guard_facts`], the fact's type as written (a term
     /// in the context before its level), which the goal prints as it does a
     /// hypothesis's.
@@ -549,6 +554,7 @@ impl Saved {
             rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
+            signed: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),

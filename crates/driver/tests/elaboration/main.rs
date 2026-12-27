@@ -46,6 +46,7 @@ mod readings;
 mod records;
 mod row_order;
 mod signature_defaults;
+mod signature_types;
 mod syntax_recovery;
 mod text_interpolation;
 mod update_lemmas;

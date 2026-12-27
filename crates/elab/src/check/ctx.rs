@@ -72,6 +72,7 @@ impl<'e> Ctx<'e> {
             rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
+            signed: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -136,6 +137,7 @@ impl<'e> Ctx<'e> {
             rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
+            signed: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -290,6 +292,7 @@ impl<'e> Ctx<'e> {
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
         self.partial_helpers.retain(|(l, _)| *l < mark.level);
+        self.signed.retain(|(l, _)| *l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
         let scan = self.dictionary_scan.get_mut();
         if mark.level < scan.len {
@@ -648,6 +651,8 @@ impl<'e> Ctx<'e> {
     pub fn bind_hidden(&mut self, name: Name, ty: Value) {
         self.forget_text_fixed_from(self.level());
         let mark = self.mark_of_type(&ty);
+        let level = self.level();
+        self.signed.retain(|(l, _)| *l < level);
         if self.reach.len() == self.env.len() {
             self.reach.push(VarReach::Unknown);
         }
@@ -703,6 +708,8 @@ impl<'e> Ctx<'e> {
         if self.reach.len() == self.env.len() {
             self.reach.push(VarReach::Unknown);
         }
+        let level = self.level();
+        self.signed.retain(|(l, _)| *l < level);
         self.env.0.push(v);
         self.types.0.push(ty);
         self.names.0.push(shown);
@@ -953,6 +960,27 @@ impl<'e> Ctx<'e> {
                 self.last_bind = Some((self.identity, before));
             }
         }
+    }
+
+    /// Records what says the type of the latest variable.
+    pub(crate) fn sign(&mut self, signed: Option<crate::signature_types::Signed>) {
+        let level = self.level() - 1;
+        self.signed.retain(|(l, _)| *l < level);
+        self.signed.extend(signed.map(|signed| (level, signed)));
+    }
+
+    /// [`Ctx::sign`], where it is a parameter of the declaration, of type
+    /// `ty`, and those before it are the only other variables.
+    pub(crate) fn sign_parameter(&mut self, ty: &Value) {
+        let signed = crate::signature_types::Signed::parameter(ty, self.level() - 1);
+        self.sign(Some(signed));
+    }
+
+    /// What says the type of the variable at `level`, if a signature does.
+    pub(crate) fn signed(&self, level: usize) -> Option<&crate::signature_types::Signed> {
+        self.signed
+            .iter()
+            .find_map(|(l, signed)| (*l == level).then_some(signed))
     }
 
     /// Makes `name` refer to an existing variable.
