@@ -1610,7 +1610,7 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
     }
     let g = cx.g();
     let named = expected;
-    let expected = force(&g, expected.clone())?;
+    let expected = cx.form(expected)?;
     // A type's name on its own where a type constructor is expected:
     // `Monad Option`.
     if let Value::Pi(_, Icit::Explicit, dom, ..) = &expected

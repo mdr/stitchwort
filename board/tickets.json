@@ -1,5 +1,5 @@
 {
-  "next": 8795,
+  "next": 8798,
   "tickets": [
     {
       "id": 47,
@@ -91503,7 +91503,7 @@
     {
       "id": 8757,
       "title": "Two equal programs with a literal in them (pages 1000) are compared by unrolling them, 154.7 M steps against 16 k with a parameter: compare the folded calls first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91511,10 +91511,15 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).\n\nLane started 06:37 on 27 Dec, Opus, est. 60 min, stop at 85.\n\nTwo rules built (lane/SW-8757, 46f35a5aae): (1) a solution over 20,000 steps to write is written with its calls folded; (2) two calls over 100,000 steps to unfold are matched by their arguments, solving unknowns, in a body's first try only. sync 1000: 154.7 M steps to 4.2 M (12.2 s to 0.33 s), the same for 10,000; rule 1 alone 121.3 M, rule 2 alone 12.8 M. Rule 2 departs from Matt's decision of 24 Oct (folded-calls.md section 10), so it waits for D4251. Being split: rule 1 for batch 89, rule 2 on lane/SW-8757-slow-calls, with probes of whether it fills in a value nobody wrote. Model result: Opus, worked, 68 min (est. 60).",
+      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).\n\nLane started 06:37 on 27 Dec, Opus, est. 60 min, stop at 85.\n\nTwo rules built (lane/SW-8757, 46f35a5aae): (1) a solution over 20,000 steps to write is written with its calls folded; (2) two calls over 100,000 steps to unfold are matched by their arguments, solving unknowns, in a body's first try only. sync 1000: 154.7 M steps to 4.2 M (12.2 s to 0.33 s), the same for 10,000; rule 1 alone 121.3 M, rule 2 alone 12.8 M. Rule 2 departs from Matt's decision of 24 Oct (folded-calls.md section 10), so it waits for D4251. Being split: rule 1 for batch 89, rule 2 on lane/SW-8757-slow-calls, with probes of whether it fills in a value nobody wrote. Model result: Opus, worked, 68 min (est. 60).\n\nSplit. Rule 1 (566b48d7f7, 34f19e7e6b, 32792f753d, 3d721d4897) read by the orchestrator, in batch 89: a solution over 20,000 steps to write is written folded; () => pages 5000 goes from 390.9 M steps (49.5 s) to 21 k, the ticket's reproduction from 154.7 M to 121.3 M. Rule 2 (lane/SW-8757-slow-calls, ae24cebf0c, 755b4596e8) stays out: it can change what a def computes without a word (300 for 7, only because a helper is slow). Asked as D4251: in proofs only [rec: yes], not built. Model result: Opus, worked, 109 min in all (est. 90).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "566b48d7f7",
+        "34f19e7e6b",
+        "32792f753d",
+        "3d721d4897"
+      ]
     },
     {
       "id": 8758,
@@ -91578,7 +91583,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, 27 Dec.",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91594,7 +91599,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.\n\nWith Overmind (Opus) from 07:03 on 27 Dec, with SW-8761, est. 60 min.",
+      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.\n\nWith Overmind (Opus) from 07:03 on 27 Dec, with SW-8761, est. 60 min.\n\nBuilt on Overmind (9acfbf8125, lane/SW-8762 from a7601f39fc): the real mistake is reported in place of E-INSTANCE-NONE for a comparison, +, < or pattern on a computation that hasn't run. Where performing isn't allowed the error is now E-ABILITY (the orchestrator's call: as helper () == n already says). Waits for SW-8761's shadow run and the examples; both merge together.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91750,7 +91755,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).\n\nThe new SHA-256 definition (3daea20a32, 8e8419ed2a, adf6d7796d) is taken out of batch 88 again (d7533cc579): trial 15's Shop.Every.listedReads (cases then Sql.Steps.transaction cases, over a handler that looks a token up by its hash) passes on batch 87 and ends in E-CASES-BUDGET with it, found by SW-8788's lane, which narrowed it to Crypto.sw. The orchestrator had accepted it on the equality proof and trial 14's programs only. The rest of the ticket stays in batch 88. A lane on lane/SW-8771-again looks for a definition that serves both, from 07:48, est. 45 min.\n\nIn main with batch 88 (08:12, 27 Dec): doc's 3 s, the messages, names by other words. Not in main: the SHA-256 definition, with lane/SW-8771-again.",
+      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).\n\nThe new SHA-256 definition (3daea20a32, 8e8419ed2a, adf6d7796d) is taken out of batch 88 again (d7533cc579): trial 15's Shop.Every.listedReads (cases then Sql.Steps.transaction cases, over a handler that looks a token up by its hash) passes on batch 87 and ends in E-CASES-BUDGET with it, found by SW-8788's lane, which narrowed it to Crypto.sw. The orchestrator had accepted it on the equality proof and trial 14's programs only. The rest of the ticket stays in batch 88. A lane on lane/SW-8771-again looks for a definition that serves both, from 07:48, est. 45 min.\n\nIn main with batch 88 (08:12, 27 Dec): doc's 3 s, the messages, names by other words. Not in main: the SHA-256 definition, with lane/SW-8771-again.\n\nThe cause, found by the second lane (5aa54739c6, docs/proposals/cases-follows-the-program.md): not the hash's definition. listedReads passes on main only because the written-out hash makes every case over 1,000,000 nodes, which triggers cases's large_try; with the hash replaced by the plain text it ends in the same E-CASES-BUDGET on batch 87 too. Step 1 (large_try also when the other tries run out) is being built, est. 60 min from 08:15, then the definition goes back in. Step 2 (the early try) stays on paper. Model result: Opus, worked, 27 min (est. 45), a design.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91798,7 +91803,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.\n\nSW-8755's review shows it in a program, not only a proof: def v: Nat := chosen _ _ known checks without a warning and prints v = 5, the 5 from an unrelated definition's body (probe fallback-leak-fills-a-program-value.sw.txt). Nothing false is proved. Matt's call: may a fallback fill an unknown that something other than the ignoring call reads?\n\nAsked as D4252 (decisions page, 27 Dec): rec yes, refuse such a blank where its value is used, after counting the programs it touches.",
+      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.\n\nSW-8755's review shows it in a program, not only a proof: def v: Nat := chosen _ _ known checks without a warning and prints v = 5, the 5 from an unrelated definition's body (probe fallback-leak-fills-a-program-value.sw.txt). Nothing false is proved. Matt's call: may a fallback fill an unknown that something other than the ignoring call reads?\n\nAsked as D4252 (decisions page, 27 Dec): rec yes, refuse such a blank where its value is used, after counting the programs it touches.\n\nFrom SW-8757 (27 Dec): the older 'Filling arguments' fallback (Task::Fill in unify/calls.rs) does it too on batch 87: pick [k] (same: f k heavy = f k heavy) := k, given f 5 heavy where f ignores its first argument, prints 5; with two such arguments, 5 and 9, it prints 9. Count these with the others if D4252 is yes.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92051,7 +92056,7 @@
     {
       "id": 8790,
       "title": "Trial 15's small findings: search with a sentence is a parse error (treat it as words); lint --fix refuses the lint name that lint prints; names in full (Shop.Reminders.ask) aren't found beside a type named like the project, though an error advises them; _ as a definition's parameter; the note on moves says to name the row where the lambda is what helps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92059,7 +92064,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.",
+      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.\n\nLane started 08:28 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8790 from batch 89 (11bd604b88).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92124,6 +92129,54 @@
       ],
       "epic": "microservice",
       "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8795,
+      "title": "A list in a list with a call that can't be judged, [natf n, [H]].length, recurses without end in the elaborator and gives E-RESOURCE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8796,
+      "title": "In a pure function pure_first fires 3^(n-1) times for a mistake under n nested local functions (243 at 6 levels); right programs with nested local functions grow too, 14.5 M more steps at 9 levels than at 3",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8797,
+      "title": "[H] == xs and [H, n].sort, where H is a computation, leave it unrun and report a type mismatch instead of saying it must be run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by Overmind in SW-8762, 27 Dec: the mark 'unrun' doesn't reach inside a list.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []

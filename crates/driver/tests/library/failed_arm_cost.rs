@@ -129,3 +129,158 @@ fn routes_written_out_are_not_compared_again_with_their_rows_unknown() {
         "the routes written out add {added} steps to {found}, over {WRITTEN_LIMIT}"
     );
 }
+
+/// The most steps more that a mistake under nine levels of functions may take
+/// than one under three: 97,000 after SW-8761, 5.9 M before.
+const NESTED_LIMIT: u64 = 500_000;
+
+/// `levels` local functions, each defined in the one before, with the sum
+/// `sum` in the innermost.
+fn nested(levels: usize, sum: &str) -> String {
+    let mut text = "import Std (Emit, State)\n\n\
+                    def nested: {State Nat, Emit Text} Nat :=\n"
+        .to_string();
+    for level in 0..levels {
+        let at = "  ".repeat(level + 1);
+        text.push_str(&format!(
+            "{at}let level{level} := () =>\n{at}  State.put 1\n{at}  Emit.emit \"line\"\n"
+        ));
+    }
+    text.push_str(&format!("{}{sum}\n", "  ".repeat(levels + 1)));
+    for level in (0..levels).rev() {
+        text.push_str(&format!("{}level{level} ()\n", "  ".repeat(level + 1)));
+    }
+    text
+}
+
+/// Each level checked the mistake twice, against its result's type kept from
+/// depending on the `()` and then as it was, though neither had said anything
+/// of that type (SW-8761).
+#[test]
+fn a_mistake_in_nested_local_functions_is_not_found_twice_at_each_level() {
+    let taken = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = Session::for_stack(STACK);
+        assert_eq!(
+            load(&mut session, "import Std (Emit, State)\n").1,
+            Vec::<String>::new()
+        );
+        let mark = session.mark();
+        [3, 6, 9].map(|levels| {
+            let (right, none) = load(&mut session, &nested(levels, "1 + 1"));
+            assert_eq!(none, Vec::<String>::new());
+            session.rewind(&mark);
+            let (wrong, errors) = load(&mut session, &nested(levels, "1 + \"text\""));
+            assert_eq!(
+                errors,
+                ["E-TYPE-MISMATCH: `+` works on `Nat`, `Int`, `Float` and `Rat`"]
+            );
+            session.rewind(&mark);
+            println!("{levels} levels: {right} steps, {wrong} with the mistake");
+            wrong
+        })
+    })
+    .remove(0);
+    // Each has the library files it uses in it too, so only a difference is
+    // the program's own.
+    let more = taken[2].saturating_sub(taken[0]);
+    assert!(
+        more < NESTED_LIMIT,
+        "at 3, 6 and 9 levels it is refused in {taken:?} steps: {more} more, over {NESTED_LIMIT}"
+    );
+}
+
+/// A `match` checked once for its first wrong arm (SW-8761) still has the
+/// others' mistakes reported, and is checked again where its goal's unknown
+/// was looked at under another name: `v3`'s type comes to be an unknown that
+/// solved the one made for it.
+#[test]
+fn a_match_not_checked_again_reports_every_wrong_arm() {
+    let two = r#"import Std (Emit, List, Nat, Option, State)
+
+def two (o: Option Nat) (xs: List Nat): {Emit Text} Nat :=
+  let f := () =>
+    Emit.emit "line"
+    match o with
+      | None => 1 + "text"
+      | Some n => xs.nope
+  f ()
+"#;
+    let renamed = r#"import Std (Emit, List, Nat, Option, State)
+
+def renamed (c: Bool) (n: Nat) (xs: List Nat) (o: Option Nat): {State Nat, Emit Text} Bool :=
+  let v1 := v3 =>
+    match v3 with
+      | None =>
+        State.put 1
+        let v30 := (v32: Nat) => 1
+        match c with
+          | True =>
+            let v38 := () => "a"
+            xs.isEmpty
+          | False => "a"
+      | Some v10 =>
+        let v40 := () =>
+          match xs with
+            | [] => o
+            | [v43, ..v44] => Some n
+        xs.isEmpty
+  c
+"#;
+    let found = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = Session::for_stack(STACK);
+        let mark = session.mark();
+        [two, renamed].map(|text| {
+            let errors = load(&mut session, text).1;
+            session.rewind(&mark);
+            errors
+        })
+    })
+    .remove(0);
+    assert_eq!(
+        found,
+        [
+            vec![
+                "E-TYPE-MISMATCH: `+` works on `Nat`, `Int`, `Float` and `Rat`",
+                "E-UNKNOWN-FIELD: `List` has no field or function `nope`"
+            ],
+            vec![
+                "E-TYPE-MISMATCH: type mismatch",
+                "E-TYPE-MISMATCH: type mismatch"
+            ],
+        ]
+    );
+}
+
+/// Right programs that check only the second way (SW-8761), whose first way
+/// fails after both kinds of question that aren't noted as looks: whether the
+/// goal mentions the `()` of a thunk, and what form a type has.
+#[test]
+fn a_type_that_depends_on_what_is_matched_is_still_tried_both_ways() {
+    let right = r#"import Std (Bool, Emit, Nat, Option)
+
+def alone [a: () → Type] (o: (u: ()) → Option (a u)): Nat := 1
+
+def take [a: Type] (o: Option a): Nat := 1
+
+def underUnit [f: () → Nat → Type] (g: (u: ()) → (m: Nat) → f u m) (n: Nat): Nat :=
+  alone (() => match n with
+    | 0 => Some (g () 0)
+    | Succ k => Some (g () (Succ k)))
+
+def afterForms [f: Nat → Type] (g: (m: Nat) → f m) (b: Bool) (n: Nat): Nat :=
+  take (match n with
+    | 0 => Some (if b then g 0 else g 0)
+    | Succ k =>
+      let later := (o: Option Nat) =>
+        Emit.emit "line"
+        match o with
+          | None => 1
+          | Some w => w + n
+      Some (let same := g (Succ k); same))
+"#;
+    let errors = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        load(&mut Session::for_stack(STACK), right).1
+    })
+    .remove(0);
+    assert_eq!(errors, Vec::<String>::new());
+}

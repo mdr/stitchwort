@@ -2402,7 +2402,7 @@ fn unknown_member(
 /// The error for `recv.field`, which `tried` has nothing for: `otherwise`,
 /// unless the receiver, of type `receiver_ty`, is a computation that nothing
 /// has run. Then it is about the result, and marked
-/// ([`Diagnostic::with_unrun_receiver`]): whoever meets it may have the error
+/// ([`Diagnostic::with_unrun`]): whoever meets it may have the error
 /// of a run to report instead.
 fn unrun_or(
     cx: &Ctx,
@@ -2417,7 +2417,7 @@ fn unrun_or(
     crate::reads::for_diagnostic(|| match unrun_result(cx, tried, receiver_ty) {
         Ok(Some((ty, result))) => unrun_worded(cx, recv, field, &ty, result)
             .unwrap_or_else(otherwise)
-            .with_unrun_receiver(),
+            .with_unrun(),
         _ => otherwise(),
     })
 }
