@@ -476,10 +476,10 @@ pub(super) fn run_after_plain(
         crate::retries::fire(crate::retries::Site::PureFirst, Some(expr.span()), first)
     });
     let result = effects::run_pure(cx, expr, expected);
-    if let Some(fired) = fired {
-        fired.outcome(&result);
+    match fired {
+        Some(fired) => fired.finish(result),
+        None => result,
     }
-    result
 }
 
 /// What [`pure_first`] found.
@@ -499,7 +499,7 @@ impl PureFirst {
     pub(super) fn error(plain_error: Option<Diagnostic>, run_error: Diagnostic) -> Diagnostic {
         match plain_error {
             Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
-                plain
+                crate::retries::error_with_ran_out(plain, run_error)
             }
             _ => run_error,
         }

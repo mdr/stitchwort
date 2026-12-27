@@ -138,7 +138,7 @@ pub(super) fn nested_or(
             }
         }
     };
-    fired.outcome(&result);
+    let result = fired.finish(result);
     {
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
         if result.is_ok() || missing {

@@ -65,3 +65,48 @@ fn a_low_work_limit_reproduces_e_resource() {
         "E-RESOURCE names the computing declaration:\n{stderr}"
     );
 }
+
+/// A wrong theorem whose call is checked in two ways, each of which counts to
+/// 100,000 (1.6 million steps or more), and another wrong theorem.
+const TWO_WAYS: &str = "import Std (Eq, Nat)\n\n\
+    def count: Nat → Nat\n  | Zero => Zero\n  | Succ n => Succ (count n)\n\n\
+    def both [p q: Prop] (first: p) (second: q): p ∧ q := (first, second)\n\n\
+    theorem three: 3 = 3 := byComputing\n\n\
+    theorem wrong (n: Nat): (count 100000 = 100000) ∧ (n = 2) :=\n  match n with\n    \
+    | Zero => both (byComputing: count 100000 = 100000) three\n    \
+    | Succ m => both (byComputing: count 100000 = 100000) three\n\n\
+    theorem afterwards: 1 = 2 := byComputing\n";
+
+/// Where one way of checking a theorem found what is wrong with it and the
+/// next ran out of steps, what is wrong is reported, and that the check isn't
+/// finished (SW-8807).
+#[test]
+fn an_error_found_before_another_way_ran_out_is_reported() {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("two-ways.sw");
+    std::fs::write(&path, TWO_WAYS).expect("write source");
+
+    // Enough for the first way, and not for the second.
+    let out = check(&path, Some("3000000"));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    for said in [
+        "[E-TYPE-MISMATCH] Error",
+        "one way of checking `wrong` found. Another way ran out of resources: it took more \
+         evaluation steps than allowed, so the check isn't finished",
+        "it ran out while unfolding `count`",
+        // What comes after it is checked, as ever.
+        "2 errors: in `wrong` and `afterwards`",
+        "check stopped early: ran out of resources: it took more evaluation steps than \
+         allowed, while checking `wrong`",
+    ] {
+        assert!(stderr.contains(said), "no `{said}` in:\n{stderr}");
+    }
+    assert!(!stderr.contains("[E-RESOURCE]"), "{stderr}");
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+
+    // Not enough for the first: no error of the program is known.
+    let out = check(&path, Some("1000000"));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("[E-RESOURCE] Error"), "{stderr}");
+    assert!(!stderr.contains("E-TYPE-MISMATCH"), "{stderr}");
+    assert!(!stderr.contains("Another way"), "{stderr}");
+}

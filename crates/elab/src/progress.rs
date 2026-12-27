@@ -196,8 +196,8 @@ pub fn note_errors<'d>(
             InReport::No => (None, false),
         };
         if let Some(after) = after {
-            let lasting = (errors.iter())
-                .filter(|d| lasts(d) && (resources || !matches!(d.kind, Kind::Resource(_))));
+            let lasting =
+                (errors.iter()).filter(|d| lasts(d) && (resources || d.ran_out().is_none()));
             (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone(), after.clone())));
         }
         found.errors.push((sources, errors));

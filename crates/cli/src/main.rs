@@ -3230,10 +3230,13 @@ const STOPPED_EARLY: u8 = 3;
 /// failures of a check that finished: an internal budget that gave up
 /// (`cases`, `rewrite repeatedly`, an instance search), and a value too large
 /// to write out, which uses no limit up, so what comes after it is checked.
+/// It is the one that stopped one way of checking a declaration where an
+/// error that another way found is reported ([`Diagnostic::ran_out`]).
 fn stopped_early(diagnostics: &[Diagnostic]) -> Option<&Diagnostic> {
-    diagnostics.iter().find(|d| {
-        d.severity == Severity::Error && d.is_resource() && d.kind != Kind::Resource(Limit::Size)
-    })
+    (diagnostics.iter())
+        .filter(|d| d.severity == Severity::Error)
+        .filter_map(Diagnostic::ran_out)
+        .find(|d| d.kind != Kind::Resource(Limit::Size))
 }
 
 /// Says in one line that `check` stopped before finishing, and why; `at` is

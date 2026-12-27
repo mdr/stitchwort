@@ -1424,7 +1424,7 @@ fn usual_tries(
                 // One of [`cases_start`]'s errors after a last try that ran
                 // out isn't the split's own.
                 Err(_) if e.code == "E-CASES" && e.kind != Kind::CasesBudget => Err(e),
-                without => without,
+                without => crate::retries::ran_out_after(&e, without),
             }
         }
         first => first,
@@ -1455,7 +1455,9 @@ fn usual_tries(
         (&out_of_cases, &split_or, wants),
     ) {
         Ok(term) => Ok(term),
-        Err(second) if crate::undo::fatal(&second) => Err(second),
+        Err(second) if crate::undo::fatal(&second) => {
+            crate::retries::ran_out_after(&e, Err(second))
+        }
         Err(_) if ran_out => Err(e.with_note(format!(
             "a second try, splitting the hypotheses before the goal and trying `arithmetic` \
              before each split, didn't close them all either, in {THRIFTY_CASES} cases"

@@ -579,8 +579,7 @@ pub(crate) fn check_match_named(
             let result = check_match(cx, expr, expected);
             // Not found either time: said of the goal as written.
             said.in_place(cx);
-            fired.outcome(&result);
-            result
+            fired.finish(result)
         }
         done => done,
     }
@@ -605,8 +604,7 @@ fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     let _noted = crate::progress::retrying(cx.e, &first);
     let fired = crate::retries::fire(crate::retries::Site::MatchApart, Some(expr.span()), &first);
     let second = check_match_retried(cx, expr, goal);
-    fired.outcome(&second);
-    match second {
+    match fired.finish(second) {
         // The first error is the one to read: it was found with the arms'
         // types comparable, where the second's usually says an unknown
         // applied to a pattern isn't what an arm gives.
