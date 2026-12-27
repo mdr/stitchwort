@@ -89251,7 +89251,7 @@
     {
       "id": 8640,
       "title": "stitchwort hash of single namespaces without checking the whole project",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -89261,7 +89261,7 @@
       "epic": "test-infra",
       "body": "From SW-8584's lane, which compared term sizes instead.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -91120,7 +91120,7 @@
     {
       "id": 8743,
       "title": "stitchwort dev hashes FILE: print the lines the hash snapshot of an example has, so that any ready compiler can record them without a test binary",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91128,7 +91128,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.",
+      "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.\n\nLane started 03:45 on 27 Dec with SW-8640 and SW-8751, Opus, est. 50 min, stop at 75.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91248,7 +91248,7 @@
     {
       "id": 8751,
       "title": "net::a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable needs 48 MB read within 2 s: failed once at load 30 (45.6 MB), five of five at load 10",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
