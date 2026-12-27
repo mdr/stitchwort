@@ -146,11 +146,8 @@ theorem bookedNowKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (course: Cour
     (not: guest ≠ other)
     (before: Kept other course):
     Sql.keeps (course => Kept other course) course way (Sql.outcomeCalling now answers (() => bookedNow api guest)) :=
-  Sql.keepsThenCallingAt
-    [first := held guest]
-    [next := _ => asked api]
-    (heldGives other course way guest now before)
-    (place theirs => askedSteps other api place (rewrite theirs then not))
+  Sql.keepsThenCalling [next := asked api] (heldGives other course way guest now before) (place theirs =>
+    askedSteps other api place (rewrite theirs then not))
 
 --| What a route makes of the answer changes nothing.
 theorem writtenKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way)
@@ -253,8 +250,7 @@ theorem bookedHereNowKeeps ∀ (other guest: Nat) (now: Instant) (course: Course
     (before: Kept other course):
     Sql.keeps (course => Kept other course) course way (Sql.outcomeAt now (() => bookedHereNow guest)) :=
   Sql.keepsThenStepsAt
-    [first := held guest]
-    [next := _ place => linked place "at the desk"]
+    [next := place => linked place "at the desk"]
     (heldGives other course way guest now before)
     (place theirs => Sql.Steps.withClock (linkedSteps other place "at the desk" (rewrite theirs then not)))
 
@@ -269,8 +265,5 @@ theorem offeredNowKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (course: Cou
     (not: guest ≠ other)
     (before: Kept other course):
     Sql.keeps (course => Kept other course) course way (Sql.workerOutcome now answers (() => offeredNow api guest)) :=
-  Sql.keepsThenWorkingAt
-    [first := claimed guest]
-    [next := _ => tell api guest]
-    (claimedGives other course way guest now before)
-    (place _ => tellSteps other api guest place not)
+  Sql.keepsThenWorking [next := tell api guest] (claimedGives other course way guest now before) (place _ =>
+    tellSteps other api guest place not)
