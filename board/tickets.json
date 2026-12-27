@@ -91976,7 +91976,7 @@
     {
       "id": 8785,
       "title": "Editing the definition of a native switches the native off without a word (PBKDF2 15 s instead of 0.2 s), and the agreement tests still pass: say so when the library is built or checked, and in Crypto.sw",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91984,7 +91984,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-8771, 27 Dec: natives are bound by the hash of their definition (crates/rt/src/natives.rs); only pinned_hashes:: notices. Briefs for std changes should name that test.",
+      "body": "From SW-8771, 27 Dec: natives are bound by the hash of their definition (crates/rt/src/natives.rs); only pinned_hashes:: notices. Briefs for std changes should name that test.\n\nLane started 08:49 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8785 from batch 89.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
