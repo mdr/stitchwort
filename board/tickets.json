@@ -1,5 +1,5 @@
 {
-  "next": 8784,
+  "next": 8785,
   "tickets": [
     {
       "id": 47,
@@ -91880,6 +91880,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8784,
+      "title": "Trial 15: a bike hire shop, with a weather API whose JSON is in columns and a text-message provider; rule: no bike is hired twice at once",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "The fifteenth trial, on batch 88's library and guide with batch 87's compiler.\n\nLane started 06:20 on 27 Dec, Opus, est. 60 min, stop at 80.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
