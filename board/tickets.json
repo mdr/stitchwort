@@ -1,5 +1,5 @@
 {
-  "next": 8817,
+  "next": 8819,
   "tickets": [
     {
       "id": 47,
@@ -91970,10 +91970,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.\n\nPaper lane started 10:32 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8783 from batch 91.",
+      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.\n\nPaper lane started 10:32 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8783 from batch 91.\n\nPaper done (e419469816), docs/proposals/one-law-of-each-kind.md, in batch 91: one wide run with around, laws about any move, .part; 101 names become 28; three programs check without a kernel change. Asked as D4255. A Fable review is running. Stage 1 (the compiler proves that two moves are one) is useful by itself. Model result: Opus, worked, 51 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "e419469816"
+      ]
     },
     {
       "id": 8784,
@@ -92537,6 +92539,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8795, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8817,
+      "title": "The compiler proves 'two moves are one' for known rows by itself (a match over the abilities, byComputing in each), and Alone and Effect.HandsOn the same way: stage 1 of one law of each kind",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/one-law-of-each-kind.md, section 7. Library-only automatic arguments; no new syntax, nothing trusted. Alone it removes the cases after every Effect.passes. Wait for the review of the paper.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8818,
+      "title": "cases spends its budget reading facts in scope that can't bear on the goal: one-law-moved.sw.txt with cases for the match runs out; pottery.sw's shownReads := rule => cases takes 63 M steps, 1.9 M by match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8783, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
