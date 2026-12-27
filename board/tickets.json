@@ -80560,7 +80560,7 @@
     {
       "id": 8153,
       "title": "Recording one example's hashes takes minutes: task snap:hashes NAME= took 599 s for one new example (load 15), 131 s here",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -80571,7 +80571,9 @@
       "body": "hash_stability::examples with EXAMPLES set. Find what it does besides the named example (all projects: see SW-8072; the library uncached?).\n\nDone (3d21cee5c8), in batch 85: 178 s to 2.7 s when the library test binary is up to date; TEST_BINARY= uses another checkout's. Of the 178 s, 174 were building.",
       "created": "2026-12-24",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3d21cee5c8"
+      ]
     },
     {
       "id": 8154,
@@ -84992,7 +84994,7 @@
     {
       "id": 8408,
       "title": "arithmetic can't prove a membership in an Int range with literal bounds, even from the bounds",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85003,7 +85005,10 @@
       "body": "From SW-8355.\n\nDone (9f0dcc7ad6, 6708717ac7), read by the orchestrator, in batch 85. The fault was the range's size, not Int: a goal x ∈ 0 ..< 100 arrived as one equation a number. Now by the bounds, about 0.08 s at any size; facts x ∉ range read by four new laws, only in the second try. Model result: Opus, worked, 46 min with SW-8735 and 8742 (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "6708717ac7",
+        "9f0dcc7ad6"
+      ]
     },
     {
       "id": 8409,
@@ -85146,7 +85151,7 @@
     {
       "id": 8417,
       "title": "stitchwort version says 'unknown' in a lane's build: name the commit, or the time of the build, so that a stale compiler is seen at once",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85157,7 +85162,9 @@
       "body": "From SW-8367: 10 min lost to a worktree's release binary older than its branch.\n\nDone (3b46cf0f33), in batch 85: the last commit that touched the CLI's sources, with -dirty and the time of the build where the tree had changes. A commit alone rebuilds nothing (0.30 s).",
       "created": "2026-12-25",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3b46cf0f33"
+      ]
     },
     {
       "id": 8418,
@@ -85178,7 +85185,7 @@
     {
       "id": 8419,
       "title": "W-MATCH-NOT-FOUND isn't given when the goal is a stuck call such as a rule's .Keeps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85189,7 +85196,9 @@
       "body": "From SW-8363.\n\nSW-8423 read the cause: patlet::proposition answers false for a stuck call. A cure would also warn on accepted proofs, so sweep before merging.\n\nDone (7a28aaecae), in batch 85: the kernel's sort decides for a stuck goal. 1 new warning in 1,386 accept examples, a right one; none in std or tools/fmt.",
       "created": "2026-12-25",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "7a28aaecae"
+      ]
     },
     {
       "id": 8420,
@@ -85210,7 +85219,7 @@
     {
       "id": 8421,
       "title": "Run named examples with a compiler that is already built, without building the test binary",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85221,7 +85230,10 @@
       "body": "From SW-8363's lane: it would save lanes minutes on each round.\n\nDone (be967740ac), in batch 85: task example:run NAME=a,b, 8 examples in 3.7 s with no build. Compared with the real tests on 73 examples, 15 of them broken on purpose: after one fix, the only difference is a false -- metrics: line, which it can't check and says so. Model result: Opus, worked, 20 min with SW-8153 and 8417 (est. 50).",
       "created": "2026-12-25",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "64f82a1528",
+        "be967740ac"
+      ]
     },
     {
       "id": 8422,
@@ -88879,7 +88891,7 @@
     {
       "id": 8621,
       "title": "A wrong rule about a long handler is refused in seconds: remember a failed comparison across retries",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -88890,7 +88902,11 @@
       "body": "From SW-8584 (its report's design): what is left of the time is a few failing comparisons, each repeated up to six times at about 38M steps. 1. Keep what a stuck call evaluated to for one outermost comparison. 2. Remember a failed comparison across retries, fresh unknowns counted the same; the likelier gain. 3. Count holes_by_arguments in the retry report. Case: examples/reject/handler-rule-false.sw, 215M steps.\n\nFrom Overmind, to try on batch 74 when SW-8584's mend is in: a type error inside nested callbacks, xs.map ((x: Nat) => …), took three times as long for each level on batch 73: 10 s at depth 8, over 60 s at 10.\n\nSee SW-8596's note: a design question, back to the backlog.\n\nAfter SW-8596 (batch 82) paidKeeps still gets no verdict in 2,000 M steps, and settledByKeeps takes 305 M: each needs its own diagnosis, from docs/proposals/error-retry-cost.md 11. In the bakery no comparison is over 0.3 M steps: pure_first fires 62 times and always fails, lambda_late 37 times; look at what those retries elaborate again.\n\nOne of three cases mended (9ee8e0cb69), read by the orchestrator, in batch 84: settledByKeeps 343.5 to 138.6 M steps; paidKeeps still gets no verdict (over 4,000 M in 420 s) and the bakery's 313.4 M is unchanged. Counts: error-retry-cost.md section 12. What is left is SW-8740. Model result: Opus, worked in part, 135 min (est. 90), about 45 of them in the build queue.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "01d918d0ff",
+        "9ee8e0cb69",
+        "57e8539be3"
+      ]
     },
     {
       "id": 8622,
@@ -89193,7 +89209,7 @@
     {
       "id": 8637,
       "title": "A command that runs the examples in one library file's docs",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89204,7 +89220,10 @@
       "body": "check --std says nothing of a doc example that doesn't compile (SW-8628's lane, 2 min lost).\n\nDone (29bbcc30de), in batch 84: stitchwort dev examples FILE… runs a library file's or a chapter's examples with the built compiler. Blocks indented deeper or in a fence count as examples now.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9d20959a6c",
+        "29bbcc30de"
+      ]
     },
     {
       "id": 8638,
@@ -90399,7 +90418,7 @@
     {
       "id": 8701,
       "title": "The effects memo says 'performs nothing' where the walk without it says 'may perform': the shadow check over std fails in Http",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90410,7 +90429,10 @@
       "body": "Found by Overmind on main c52c463ee0, 26 Dec; new since batch 73. effects.rs:4062, reached from performing_special. Program: scratchpad keep-8701/a.sw (a let start := …; let fed := start.feed …; fed.closed.map (.body)), with STITCHWORT_SHADOW_MEMO=1. A type on let fed removes it. Suspected, not shown: SW-8531 made a call of a bound name whose type can't be told 'may perform', while the memo (performs_memo.rs: unsolved_binding_type, pending_binding_holds) still reuses answers on the older rule. No program known to go wrong; the risk is a computation taken as plain by a remembered answer. SW-8531's pass on Http doesn't clear it: its std had no such test. The rest of Http and Sql are unchecked on main.\n\nGiven to Overmind at 21:26 on 26 Dec, as a build lane after its wide check (est. 75 min); confirmed on the Mac on batch 79 (effects.rs:4123 there).\n\nMended by Overmind (74fecfca8b), read by the orchestrator: each name keeps the names its type was read through. The shadow check over all of std ends without a difference. 10 more walk steps in 2.77 million. Waits for Overmind's full checks.\n\nOvermind, 27 Dec, at 9c8913c753: AoC (369), tools/fmt (150) and the roguelike check; elaboration binary 414 of 415 ended, two fail and fail on batch 81 too (held_lambdas::a_slip_inside_a_held_lambda…, row_order::a_body_that_fails_is_tried_once_more…). Unit set, clippy and hashes to come.\n\nOvermind's checks at 9c8913c753 finished, nothing against it: AoC (369), tools/fmt (150), roguelike, unit set, effects-memo, guide and doc-example tests, clippy, hashes at the broad tier. The four failures are on batch 81 too, each with its own ticket or mend. Not run to the end: erasure_doesnt_change_what_examples_print_or_test (1 h limit). batch-84 as merged is checked here.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "5739897c83",
+        "74fecfca8b"
+      ]
     },
     {
       "id": 8702,
@@ -90453,7 +90475,7 @@
     {
       "id": 8704,
       "title": "A misspelt name early in a chain of dot calls makes the check exponential: 6 s at 8 calls, over 40 s at 12",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90464,7 +90486,11 @@
       "body": "xs.nope.reverse.reverse…: 0.14 s for 4 and 6 calls on batches 68 to 74, 0.5 s and 1.6 s from batch 75 on, which brought in SW-8531 (suspected). Test: dot_prefix::long_dot_chains_are_cheap, timing out at 600 s. With Overmind, in SW-8701's lane; it also looks over SW-8531's commits for others of the kind.\n\nMended by Overmind on lane/SW-8701 (575622972f), read by the orchestrator, not merged yet: 8 calls 16,894 steps to 758. It asks may_perform, whose memo SW-8701 mends, so the two go in together. Open: may an error be marked unavoidable where a helper admitted early would mend it?\n\nGuards added (0938fa7447), read by the orchestrator: no receiver with a match, a local definition or a draft is marked, and a queued check's error counts as avoidable everywhere. With batch 82 merged: 9c8913c753; waits for Overmind's full checks, then goes in with SW-8701.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "5739897c83",
+        "0938fa7447",
+        "575622972f"
+      ]
     },
     {
       "id": 8705,
@@ -90526,7 +90552,7 @@
     {
       "id": 8708,
       "title": "Small findings of SW-8697's lane: node.content.attach refused with E-DECREASING without saying to name the list in a pattern; messages that suggest names nobody can write ([%div.e := …]); the project note's Name could be the file's; json.as with a generic codec",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90537,12 +90563,15 @@
       "body": "From SW-8695's and SW-8698's lane.\n\nDone (d267771a75), in batch 84. The [%div.e := …] message wasn't reproduced in a program; it is mended where the text is made, with a unit test. json.as with a codec that takes arguments is still refused, and says to name the codec.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f302c134bd",
+        "d267771a75"
+      ]
     },
     {
       "id": 8709,
       "title": "nested_laws_are_checked_in_steps_for_each may guard nothing: rewrite_budget doesn't limit the steps it is meant to",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90553,7 +90582,10 @@
       "body": "From SW-8596's lane: SW-8584's test had the same setting and could never fail; it now counts steps. Say on the option what it limits, and give tests a helper that counts one program's steps without the library's.\n\nDone (d3de244367), in batch 84: the nested-laws test counts its steps; the budget it set before limits only rewrite.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "01d918d0ff",
+        "d3de244367"
+      ]
     },
     {
       "id": 8710,
@@ -90633,7 +90665,7 @@
     {
       "id": 8714,
       "title": "stitchwort check says 'check stopped early' and exits 3 after a value too large to write out, though it checked the rest of the file",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90644,7 +90676,10 @@
       "body": "From SW-8688: stopped_early in crates/cli/src/main.rs, pinned by check_early.rs.\n\nDone (a786529348), in batch 84: exits 1 with no early-stop line; steps, time and depth still exit 3.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f302c134bd",
+        "a786529348"
+      ]
     },
     {
       "id": 8715,
@@ -90686,7 +90721,7 @@
     {
       "id": 8717,
       "title": "A union with json.other (these words or another) can't be a column or a query parameter, and neither error says what to do",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90697,7 +90732,12 @@
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 2. Other \"pending\" reads back as Pending, so Sql.Stored.through's proof can't be given; needs a design.\n\nDone (eb9196ef54, 45ec0df8a5), read by the orchestrator, in batch 84. Spelling.Open: def Status.spelling := Json.openSpelling Other cases gives the column (.stored, .plain) and the hole (Hole.openSpelled). A column refuses Other \"pending\" (its text has U+0000 before it, so the read-back law holds with no condition); addresses and JSON still write pending. Errors show the lines to write. The lane asked whether @[json, sql] should give the column too: no for now, the orchestrator's call, as closed sets of words need their line too. Model result: Opus, worked, 47 min (est. 45), about 20 of them in the build queue.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "fe6b703954",
+        "3b31db5984",
+        "45ec0df8a5",
+        "eb9196ef54"
+      ]
     },
     {
       "id": 8718,
@@ -90742,7 +90782,7 @@
     {
       "id": 8720,
       "title": "match fits: (put row).refused with …, in a proof, is E-MATCH-MOTIVE; a helper theorem on any option gets round it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90753,7 +90793,9 @@
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.\n\nDone (908be74959), read by the orchestrator, in batch 85: proofs in the fields of a constructor's value are taken out too, only where every other way has failed, for a written match in a proof. Accepted proofs keep their terms. Left: where the matched expression holds an if, an earlier way wins and the arm needs rewrite. Model result: Opus, worked, 53 min with SW-8419, 8732, 8733, 8735, 8737 (est. 70).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "908be74959"
+      ]
     },
     {
       "id": 8721,
@@ -90816,7 +90858,7 @@
     {
       "id": 8724,
       "title": "Small findings of trial 12: a codec by hand in chapters 12 to 16; a length for a SafeNat field; search upsert with several words, and --in Std.Sql finding nothing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90827,7 +90869,11 @@
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.\n\nDone (9da85620f6), in batch 84: a codec by hand in chapter 12, SafeNat.capped for a count, upsert found by search, --in Std.Sql's false warning gone. Two unknown lowercase words are now searched as words, not as the pattern _ _. Json.unread at Json.Tried is explained, not changed.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "fe6b703954",
+        "9d20959a6c",
+        "9da85620f6"
+      ]
     },
     {
       "id": 8725,
@@ -90848,7 +90894,7 @@
     {
       "id": 8726,
       "title": "node.kids.attach without a pattern is refused under decreasing Node.size node; and E-DECREASING shows Succ (1 + (helper 2 of Node.size) kids) as what the user's decreasing says",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90859,7 +90905,10 @@
       "body": "From SW-8712's lane. Unfolding the size of a record variable may be enough for the first. Also: fields.attach on a list of pairs would need a size lemma generated for a list whose elements hold T in a pair.\n\nDone (2171e6a577), read by the orchestrator, in batch 84: where all else fails, auto gives arithmetic Node.size node = Node.size { value = node.value, kids = node.kids }, proved by the type's induction principle, within a limit of its own. E-DECREASING shows the measure as declared. Model result: Opus, worked, 40 min with SW-8708, 8728 and 8714 (est. 50).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f302c134bd",
+        "2171e6a577"
+      ]
     },
     {
       "id": 8727,
@@ -90880,7 +90929,7 @@
     {
       "id": 8728,
       "title": "import Std.Effect (Effects) makes a bare Empty mean Effect.Effects.Empty, refused as internal to the library, with no word of Std.Empty",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90891,7 +90940,10 @@
       "body": "From SW-8723's lane.\n\nDone (a06f6c4a9d), in batch 84: names internal to the library are passed over in a lookup where anything else visible has the name.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f302c134bd",
+        "a06f6c4a9d"
+      ]
     },
     {
       "id": 8729,
@@ -90912,7 +90964,7 @@
     {
       "id": 8730,
       "title": "A loop of writes where some items are refused has no ready law that twice is once; and .step in a loop, in a program whose row lacks Throw, says 'this is a function, but the expected type is Always …'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90923,12 +90975,15 @@
       "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.\n\nDone (c7c1e58145), statements read by the orchestrator, in batch 84. Sql.Table.insertOrChangeAll and insertOrChangeAllTwice: a loop that passes over refused rows, for a table with no other unique column, no references and no referrers; Sql.Write.refusedOrNot. The message about a moved program comes first and says to name the row. The trial's proof 37 to 25 lines, though of a loop that passes over refused rows, where the old one stopped. Model result: Opus, worked, 87 min with SW-8724 and 8637 (est. 60), about 25 in the build queue.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9d20959a6c",
+        "c7c1e58145"
+      ]
     },
     {
       "id": 8731,
       "title": "Sql.Clash.CantHold names the table and column but not why: a number over bigint, a U+0000, a known word in the constructor for others",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90939,12 +90994,17 @@
       "body": "From SW-8717's lane.\n\nDone (911d8cd184), read by the orchestrator, in batch 84. CantHold table column (why: Sql.Unheld): OutsideBigint, HasU0000, OutsideYears, WordOfAnother word, OwnRule rule. A column type gives unheld in place of fits. A log has the reason in words, never the value. No theorem's statement changed. Model result: Opus, worked, 39 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "84e4ff212b",
+        "fe6b703954",
+        "a6a9c43349",
+        "911d8cd184"
+      ]
     },
     {
       "id": 8732,
       "title": "A one-letter type variable that isn't bound is answered with 'import Std.Sql.Example (a)'; and a known value left out of Spelling.Open.of gives a bare E-CASES",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90955,12 +91015,14 @@
       "body": "From SW-8717's lane: the import is never what is meant for a one-letter type variable; the second should say to add the value to the list.\n\nDone (55665eaa26), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "55665eaa26"
+      ]
     },
     {
       "id": 8733,
       "title": "Small things left by SW-8726's lane: E-AUTO-STUCK shows (helper 1 of Node.size) rest and never says decreasing; E-STD-INTERNAL on Empty in a pattern has a note that doesn't help; E-TERMINATION could offer node.kids.attach, now shorter than a pattern",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90971,7 +91033,9 @@
       "body": "From the lane's report, 27 Dec.\n\nDone (d1974bd829), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "d1974bd829"
+      ]
     },
     {
       "id": 8734,
@@ -90992,7 +91056,7 @@
     {
       "id": 8735,
       "title": "(x => []).reverse is told 'it is a proof for every x', about a plain function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91003,7 +91067,9 @@
       "body": "From Overmind, 27 Dec.\n\nCause found by SW-8720's lane, not mended: apply_first in dot.rs calls cases::is_proposition, which says yes while the function's type holds an unknown (x => []). Suggested, untested: call patlet::proposition there; leave is_proposition alone, its other callers want the cautious answer.\n\nDone (d15c53483c), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "d15c53483c"
+      ]
     },
     {
       "id": 8736,
@@ -91024,7 +91090,7 @@
     {
       "id": 8737,
       "title": "A project's own namespace used without its import: the quick fix offers import Std.Args (Spec) before the right import Shop (Spec)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91035,7 +91101,9 @@
       "body": "From Overmind, 27 Dec: examples/projects/reject/import-namespace-item-alone, between batch 78 and 81. Its guess: Std.Map.Spec is no longer offered there, which leaves one library name, and a single one gets a quick fix. The snapshot is right; the output is wrong.\n\nDone (9c8716c399), in batch 85: type synonyms stay in the list, and no library import is the quick fix where the file imports a project namespace of that name. The recorded snapshot passes unchanged.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9c8716c399"
+      ]
     },
     {
       "id": 8738,
@@ -91056,7 +91124,7 @@
     {
       "id": 8739,
       "title": "Thirteenth trial: a service in step with a carrier's API, signing in by OAuth, with what the night of 26 Dec added",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91067,7 +91135,9 @@
       "body": "After trial 12 (SW-8713): Client.signedInBy, insertOrChange, Spelling.Open as a column, a reason with CantHold. On batch 84's library and batch 83's compiler.\n\nDone (daed2b8a0f), docs/reviews/SW-8739-trial-13-parcels.md, in batch 85. Yes for a small shop on an internal network behind a proxy. noNoteIsLost proved for any mixture of the handlers and the worker's sync; twiceIsOnce for the saves of a page, not for keepPage itself. The program is in the scratchpad, keep-8739/src. Model result: Opus, worked, 48 min (est. 30).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "daed2b8a0f"
+      ]
     },
     {
       "id": 8740,
@@ -91104,7 +91174,7 @@
     {
       "id": 8742,
       "title": "W-MATCH-NOT-FOUND repeats what the arm's error says (sql-proof-lost-* gain up to 39 lines), and isn't given when an arm is written with a hole (h _); a match on an expression with an if inside a record with laws still needs rewrite in its arm",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91115,7 +91185,9 @@
       "body": "From SW-8720's lane, 27 Dec. The warning could be dropped where the error has the label 'not in the goal, which has'.\n\nDone (af7c22a4d6), in batch 85: the warning is dropped where the arm's error at the same expression says what the goal has instead, by kind and place; a hole counts by its solution. Left: a match on an expression with an if inside a record with laws (SW-8752).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "af7c22a4d6"
+      ]
     },
     {
       "id": 8743,
@@ -91136,7 +91208,7 @@
     {
       "id": 8744,
       "title": "examples/accept/sql-keeps-list.sw is refused since SW-8731: linesKeep doesn't fit Sql.Table.Keeps.addEach, after 500 M steps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91147,7 +91219,10 @@
       "body": "Found by batch 84's check. The compiler isn't the cause: the one of 9c359c090e accepts it with the library of 9f02cf41a7, and refuses it with later libraries; batch 83's compiler refuses it too with batch 84's library. Holds batch 84 back.\n\nMended in the elaborator (84e4ff212b), read by the orchestrator, in batches 84 and 85: the look for an unknown that a call waits for stopped three calls down; now the argument each call's own match is stuck on is followed, 16 calls down. It can only delay an answer 'different'. placedKeeps 17.8 M steps (17.9 M before SW-8731); 1,480 declarations in 55 files with proofs about tables: +0.8 % in all. Hashes of all std the same. Model result: Opus, worked, 42 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "64f82a1528",
+        "84e4ff212b"
+      ]
     },
     {
       "id": 8745,
