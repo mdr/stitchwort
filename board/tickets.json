@@ -1,5 +1,5 @@
 {
-  "next": 8794,
+  "next": 8795,
   "tickets": [
     {
       "id": 47,
@@ -91994,7 +91994,7 @@
     {
       "id": 8788,
       "title": "Trial 15's laws: a proof about Sql.outcomeAt carried into Sql.outcomeCalling (a handler that reads the clock and ends with its transaction, in a service that calls); loops over a named function (forEach note beside forEach (job => note job)); Sql.Steps.bind's prog named first as its siblings'; a codec for a decimal in somebody's JSON, in the guide or the library",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92002,7 +92002,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8784, 27 Dec, obstacles 1a, 2, 3 and 4. Probes: scratchpad keep-8784/probes (tail.sw, loop.sw, float.sw). The first cost a newcomer most of 16 min and shaped the program (against 'proofs don't reshape programs').\n\nLane started 07:09 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "body": "From SW-8784, 27 Dec, obstacles 1a, 2, 3 and 4. Probes: scratchpad keep-8784/probes (tail.sw, loop.sw, float.sw). The first cost a newcomer most of 16 min and shaped the program (against 'proofs don't reshape programs').\n\nLane started 07:09 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (4b6dc72d63, 70267fe2ce, b971a1cd03), statements read by the orchestrator, in batch 89: Sql.keepsAtWithCalls, Sql.keepsMapAnswerCallingNoClock and Effect.translateBind new, Sql.keepsThenStepsAt wider, keepsThenCallingAt and keepsThenWorkingAt gone (the plain laws fit); a table of the laws and a decimal codec in chapter 16 (forecast.sw). Trial 15's hire reads its own clock again and its proof checks. For batch 89's check: the prelude's hashes, the library lint, the driver's tests. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92083,6 +92083,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8757, 27 Dec: 18 min of queue and build in a 68 min lane, plus 5 min on the other two.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8794,
+      "title": "Findings of SW-8788: the note 'X is the law that fits here' appears only when an argument doesn't fit, not when the conclusion doesn't; jobs.forEach note could be elaborated in the program's own row, so that the loop laws fit; hiredAtKeeps (trial 15) takes 180 M steps for two tests around a transaction; no law carries a Sql.outcome proof into Sql.workerOutcome for a worker that calls nobody",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
