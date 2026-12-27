@@ -1,5 +1,5 @@
 {
-  "next": 8831,
+  "next": 8834,
   "tickets": [
     {
       "id": 47,
@@ -92438,7 +92438,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).\n\nThe example suite passes on 674d6ea14b (12:26); in batch 92; Overmind's shadow run by about 15:15.",
+      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).\n\nThe example suite passes on 674d6ea14b (12:26); in batch 92; Overmind's shadow run by about 15:15.\n\nTrial 17 (batch 91's compiler, without this mend): exchanged arguments in the theorem over all routes took 96 s to be refused, the line being known after 9 s (keep-8826/probes/swap.log). Try it on batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92711,7 +92711,7 @@
     {
       "id": 8826,
       "title": "Trial 17: somebody inherits a proved service they didn't write: finds a reported bug, mends it, adds a feature, and says what the theorems promise",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92719,10 +92719,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "The warehouse of trial 16 (keep-8802), its author's report not shown. Est. 60 min.\n\nStarted 12:26 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8826 from batch 92, compiler ver-batch91.",
+      "body": "The warehouse of trial 16 (keep-8802), its author's report not shown. Est. 60 min.\n\nStarted 12:26 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8826 from batch 92, compiler ver-batch91.\n\nDone (a07dd349fc), docs/reviews/SW-8826-trial-17-an-inherited-service.md, in batch 92: glad to inherit it. The floor's fault reproduced and mended with a new proved rule in 14 min, a cancellation with its rule in 4.5, a promise-breaking request refused by the proofs. Three faults went past every theorem: an order for a product no longer short, a used-up reservation that blocks its order for the day, and shelf and product exchanged in a route once the proof's line is exchanged too. Service and probes: keep-8826. Model result: Opus, worked, 35 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "a07dd349fc"
+      ]
     },
     {
       "id": 8827,
@@ -92784,6 +92786,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8794, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8831,
+      "title": "A check stopped early shows the errors that follow from a syntax error in an imported file, and not the syntax error itself; it also advises importing another library's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8832,
+      "title": "Guide: somebody inherits a proved service; types of their own for ids, so that a route can't exchange a shelf and a product",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8826 (trial 17), 27 Dec: its section 'What the guide should say', seven points. With product, shelf and pieces all Nat, an exchange in a route and in its proof's line passes check and all 22 tests (keep-8826/probes/swap-both.diff). Try whether id types of one's own work in tables, paths and JSON and would refuse it.\n\nStarted 13:02 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8832 from batch 92, no builds.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8833,
+      "title": "A new rule that rests on an old one: no law joins them, so 150 lines of the inherited proofs were changed to hand the old rule on",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
