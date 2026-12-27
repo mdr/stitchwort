@@ -1,5 +1,5 @@
 {
-  "next": 8778,
+  "next": 8781,
   "tickets": [
     {
       "id": 47,
@@ -91044,7 +91044,7 @@
     {
       "id": 8734,
       "title": "((pick (Some lst) lst) ()).foldLeft (acc => x => acc) [] says 'Effect.Comp has no field or function foldLeft', where a receiver that can be judged gets the real type mismatch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91052,7 +91052,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's look over SW-8531, 27 Dec. In batch 71 too.",
+      "body": "From Overmind's look over SW-8531, 27 Dec. In batch 71 too.\n\nDone by Overmind (ae9b609ca6, b5678d94a0, a52bbf5259 on origin lane/SW-8734), diff read by the orchestrator: an error about a field of a computation that wasn't run gives way to the run's; {Partial} and {e} rows too. hash --std the same. Waits for Overmind's examples and projects, then batch 88. Model result: Opus, worked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91078,7 +91078,7 @@
     {
       "id": 8736,
       "title": "dot_heads keeps 'no such member' from a declaration's first check into the second, where the receiver's type may differ: clear it in forget_check?",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91086,7 +91086,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind, 27 Dec. No known harm: 105 variants of 35 accepted programs were all accepted. The cost of clearing it isn't measured.",
+      "body": "From Overmind, 27 Dec. No known harm: 105 variants of 35 accepted programs were all accepted. The cost of clearing it isn't measured.\n\nClosed as not worth its cost (Overmind's measurement, 27 Dec): a theorem that fails after a chain of 16 takes 274,457 steps; 384,969 with only the no-such-member entries cleared, 498,867 with all. No program was found where a kept entry is wrong: a run copies the syntax, so its copies never meet the old entries.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91784,6 +91784,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8778,
+      "title": "c.max 1 on a computation (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) is E-INTERNAL: Nat.max is in a library file that isn't loaded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8734's lane on Overmind, 27 Dec; imports Std (Effect, List, Nat, Option). Old, not from that change.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8779,
+      "title": "into CALL (v => v.take 1), its parameter of any type, is accepted for a call that can be judged; for one that can't it is refused, with a misleading E-ABILITY about the lambda",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. Same family as SW-8340 (the second check). Also: caches.dot_failed survives into the second check; not looked into.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8780,
+      "title": "A wrong argument nested in computed calls still doubles the steps a level: 151,217 at 4 levels, 2,605,241 at 8",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
