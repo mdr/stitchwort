@@ -16,7 +16,8 @@ const STACK: usize = 64 * 1024 * 1024;
 
 const PROGRAM: &str = include_str!("failed_arm_cost/handler.sw");
 
-/// The most steps the mistake may add: 14 M after SW-8326, 48 M before.
+/// The most steps the mistake may add: 17 M after SW-8766, 62 M before it, and
+/// 48 M before SW-8326.
 const LIMIT: u64 = 25_000_000;
 
 /// The mistake, and what was meant.

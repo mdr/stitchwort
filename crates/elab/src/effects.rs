@@ -4376,7 +4376,7 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                     continue;
                 };
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(cx, &alt.patterns, &types)?;
+                bound_names::push_patterns(cx, &alt.patterns, scrutinees, &types)?;
                 if may_perform(cx, body)? {
                     return Ok(true);
                 }
@@ -4945,7 +4945,58 @@ const STAND_INS: usize = 256;
 /// The type of what a function of type `ty` returns given `explicit`
 /// arguments, or `ty` itself, with what it performs run; `None` if it doesn't
 /// say. The parameters gone past are stand-ins ([`crate::bound_names`]).
-pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Option<Value>> {
+pub(crate) fn given(cx: &Ctx, ty: Value, explicit: usize) -> Result<Option<Value>> {
+    given_filled(cx, ty, explicit, &[])
+}
+
+/// [`given`] for a dot call, whose receiver, the first explicit argument, is
+/// of type `receiver`: a parameter that stands by itself as an argument of
+/// the data type the function takes there is what that type has in its place.
+pub(crate) fn given_to(
+    cx: &Ctx,
+    ty: Value,
+    explicit: usize,
+    receiver: Option<Value>,
+) -> Result<Option<Value>> {
+    let g = cx.g();
+    let level = cx.level();
+    let mut filled = Vec::new();
+    let mut at = ty.clone();
+    let dom = loop {
+        match force(&g, at)? {
+            Value::Pi(_, icit, _, cod, binder) if icit.is_implicit() => {
+                at = cod.open(&g, level + filled.len(), binder)?;
+                filled.push(None);
+            }
+            Value::Pi(_, _, dom, ..) => break Some(dom),
+            _ => break None,
+        }
+    };
+    if let (Some(dom), Some(receiver)) = (dom, receiver)
+        && let (Value::Data(takes, params), Value::Data(of, args)) =
+            (force(&g, (*dom).clone())?, force(&g, receiver)?)
+        && takes == of
+        && params.len() == args.len()
+    {
+        for (param, arg) in params.iter().zip(args.iter()) {
+            if let Value::Neutral(Head::Var(var, ..), spine) = force(&g, param.clone())?
+                && spine.is_empty()
+                && let Some(place) = var.checked_sub(level).and_then(|i| filled.get_mut(i))
+            {
+                *place = Some(arg.clone());
+            }
+        }
+    }
+    given_filled(cx, ty, explicit, &filled)
+}
+
+/// [`given`], where the parameters gone past first are what `filled` has.
+fn given_filled(
+    cx: &Ctx,
+    mut ty: Value,
+    mut explicit: usize,
+    filled: &[Option<Value>],
+) -> Result<Option<Value>> {
     let g = cx.g();
     let mut level = cx.level();
     loop {
@@ -4958,7 +5009,10 @@ pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Opti
                 if !icit.is_implicit() {
                     explicit -= 1;
                 }
-                ty = cod.open(&g, level, binder)?;
+                ty = match filled.get(level - cx.level()) {
+                    Some(Some(value)) => cod.apply(&g, value.clone())?,
+                    _ => cod.open(&g, level, binder)?,
+                };
                 level += 1;
             }
             end => return Ok((explicit == 0).then_some(end)),
@@ -4971,6 +5025,7 @@ pub(crate) fn given(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Opti
 fn bound_performs(cx: &Ctx, bound: bound_names::Bound, explicit: usize) -> Result<bool> {
     let ty = match bound.known {
         Known::Proof => return Ok(false),
+        Known::Unknown if explicit == 0 && bound.plain => return Ok(false),
         Known::Written(ty) => return Ok(written_after(cx, &ty, explicit)?.performs(cx)),
         Known::Value(_) | Known::Result if explicit == 0 => return Ok(false),
         // Applied to these arguments.
@@ -6359,7 +6414,7 @@ fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
             bound_names::push_equations(cx, scrutinees)?;
             for alt in alts {
                 let _names = bound_names::Mark::new();
-                bound_names::push_patterns(cx, &alt.patterns, &[])?;
+                bound_names::push_patterns(cx, &alt.patterns, &[], &[])?;
                 if let Some(body) = &alt.body
                     && ends(body)?
                 {
