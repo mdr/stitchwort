@@ -898,7 +898,37 @@ theorem neverOverfull ∀ (api: Origin) (request: Request) (course: Course) (way
 | gives a value that its route writes, with `Route.serving` | its own law, and `Sql.keepsMapAnswerCalling` round it in the route's line |
 | has writes that each keep the rule from any state, the transaction's too | `Sql.StepsCalling` for all of it, with `Sql.StepsCalling.bind` |
 
-`Sql.keepsThenWorking` is about one job, from the state in which it is claimed. A round that claims several in a loop has no such law yet.
+**A worker that goes over a list** has one such job for each item, and each begins with a transaction that decides. Prove the job, and let the round call it for one item after another, outside what is proved ([sql-worker-jobs.sw](../../examples/accept/sql-worker-jobs.sw)):
+
+<!-- snippet: ../../../examples/accept/sql-worker-jobs.sw@offer,round,offerKeeps,neverOverfull -->
+```stitchwort
+def offer (api: Origin) (guest: Nat): {Client, Clock, Sql Course, Fail} () :=
+  let now := Clock.now ()
+  tell api (claimed guest now)
+
+def round (api: Origin): {Client, Clock, Sql Course, Fail, IO} () := Waiting.table.all.fetch.forEach (waiting =>
+  match Fail.toResult (() => offer api waiting.guest) with
+    | Ok _ => ()
+    | Err why => IO.printError "guest ${waiting.guest}: ${why}")
+
+theorem offerKeeps ∀ (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way) (now: Instant)
+    (answers: Client.Answers) (before: course.Fits):
+    Sql.keeps Course.Fits course way (Sql.workerOutcome now answers (() => offer api guest)) :=
+  Sql.keepsThenWorkingAt
+    [first := claimed guest]
+    [next := _ => tell api]
+    (claimedGives course way guest now before)
+    (place _ => tellSteps api place)
+
+theorem neverOverfull ∀ (api: Origin) (course: Course) (turns: List (Sql.Turn Job)) (before: course.Fits):
+    let work := (job: Job) => Sql.workerOutcome job.now job.answers (() => offer api job.guest)
+    (Sql.mixed work course turns).now.Fits :=
+  Sql.everyMixtureKeeps Course.Fits _ course turns
+    (job way now kept => offerKeeps api job.guest now way job.now job.answers kept)
+    before
+```
+
+`turns` is any list of jobs and of the pieces they are done in. So the theorem holds for a round of any length, and for two workers that go over the list at once. The program is better for it too: a job that fails is logged, and the next guest is still asked. The laws for a loop, such as `Sql.WorkerSteps.forEach`, don't fit here. They ask that each write keep the rule from any state, and the write that takes a place doesn't.
 
 What the theorem doesn't say: that a held place is ever paid for. A guest who never pays keeps it, until something gives it up, as [chapter 14](14-a-service-with-a-database.md#something-that-runs-out)'s theatre does with a time.
 

@@ -330,10 +330,11 @@ theorem Sql.Stepping.workingSplit ∀ (now: Instant) (answers: Http.Client.Answe
 --| [`Throw.never`] round a [`Sql.transaction`], and its proof is about
 --| `Sql.outcome [r := Empty] (() => claimed ())`.
 --|
---| It is about one such job from the state it began in. A round that does this
---| for each of a list isn't proved with it: a loop's laws, such as
---| [`Sql.WorkerSteps.filterMap`], ask that each write keep the rule from any
---| state.
+--| It is about one such job from the state it began in. For a round that does this
+--| for each of a list, let the round call the job for one item after another, and
+--| prove the job: [`Sql.everyMixtureKeeps`] is then about any number of them, in
+--| any order. A loop's laws, such as [`Sql.WorkerSteps.filterMap`], don't fit, as
+--| they ask that each write keep the rule from any state.
 --|
 --|     --| Holds a place for the next guest who waits, if one is free.
 --|     def offered: {Sql Course, Fail} Option Nat := Throw.never (() =>
