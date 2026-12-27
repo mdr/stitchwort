@@ -1,0 +1,41 @@
+-- Review of SW-8783. Appended to the author's scratch course file (final.sw; a variant of it is kept as docs/proposals/laws-across-abilities/one-law-course.sw.txt),
+-- with `Effect` added to its `import Std` and the three imports below); checked with the scratch library
+-- (one-law-library.sw.txt as Std/Sql/One.sw) and the compiler of batch 89. `stepsToWide` is in equalities.sw.txt.
+import Std.Effect.AlwaysTreeOf (AlwaysCall)
+import Std.Sql.Answer (Known)
+import Std.Sql.Mark (Begin, Unmeant)
+--| The bridge the library would have: steps in the narrowest row are the wide steps.
+theorem stepsWide ∀ [rule: db → Prop] [prog: () → {Sql db, Fail, Throw r} a] (steps: Sql.Steps rule prog):
+    Follows rule (() => prog ()) :=
+  stepsToWide rule prog (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ()))) steps
+
+--| Chapter 15's one line, as it is today.
+theorem shownReads ∀ (id: Nat): Sql.OnlyReads (() => shown id) := rule => cases
+
+theorem shownStepsByReads ∀ (rule: Course → Prop) (id: Nat): Follows rule (() => shown id) :=
+  stepsWide (shownReads id rule)
+
+
+-- A transaction proved step by step, then a call: the law the paper left unproved for the wide row.
+def swapBody (id: Nat) (address: Text): {Sql Course, Fail, Throw ApiError} () :=
+  match (paidAt id address).save with
+    | Ok _ => ()
+    | Err _ => Http.refuse Status.conflict "not_saved" "the address wasn't saved"
+
+def swapped (id: Nat) (address: Text): {Sql Course, Fail, Throw ApiError} () :=
+  Sql.transaction (busy := Http.busy) (() => swapBody id address)
+
+theorem swapBodySteps ∀ (id: Nat) (address: Text): Sql.Steps Course.Fits (() => swapBody id address) :=
+  now kept => (paidAtFits id address).step kept (saved := byComputing) (refused := _ => .impossible)
+
+theorem swappedSteps ∀ (id: Nat) (address: Text): Sql.Steps Course.Fits (() => swapped id address) :=
+  Sql.Steps.transaction (swapBodySteps id address)
+
+@[allow "split-transaction"]
+def swapThenAsk (api: Origin) (id: Nat) (address: Text): {Client, Sql Course, Fail, Throw ApiError} Response :=
+  let _ := swapped id address
+  asked api id
+
+theorem swapThenAskSteps ∀ (api: Origin) (id: Nat) (address: Text):
+    Follows Course.Fits (() => swapThenAsk api id address) :=
+  followsBind (followsPart (stepsWide (swappedSteps id address)) (o => cases o then byComputing)) (_ => askedSteps api id)
