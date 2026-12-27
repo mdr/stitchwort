@@ -1,0 +1,30 @@
+-- SW-8796: in a function that performs nothing, each level of local functions makes `pure_first` run three
+-- times as often: 3^(n-1) for n levels, 243 at 6.
+--
+-- Now, with the compiler of b75b066998, it prints:
+--   [E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+--   at 24:33: this is `Text`
+--   1 error: in `nested`
+-- and with STITCHWORT_RETRY_METRICS=1 also:
+--   retries Main.nested: pure_first fires=243 rescues=0 fails=243; checked_further fires=1 rescues=0 fails=1
+--
+-- Should: the same error, with a count that doesn't multiply by the level.
+--
+-- Run: copy it to probe.sw, then
+--   STITCHWORT_RETRY_METRICS=1 stitchwort check --std-dir crates/elab/src/std probe.sw
+
+import Std (Nat)
+
+def nested: Nat :=
+  let f0 := () =>
+    let f1 := () =>
+      let f2 := () =>
+        let f3 := () =>
+          let f4 := () =>
+            let f5 := () => 1 + "text"
+            f5 ()
+          f4 ()
+        f3 ()
+      f2 ()
+    f1 ()
+  f0 ()

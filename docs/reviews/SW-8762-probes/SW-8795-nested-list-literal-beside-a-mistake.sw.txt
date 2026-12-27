@@ -1,0 +1,25 @@
+-- SW-8795: the same beside a mistake (`xs` is a `List Nat`, `texts` takes a `List Text`), which is never told.
+--
+-- Now, with the compiler of b75b066998, it prints:
+--   [E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+--   at 25:1: while checking this
+--   1 error: in `nests`
+--   check stopped early: ran out of resources: it recursed more deeply than allowed, while checking `nests`
+--
+-- Should: tell the mistake, a type mismatch at `texts xs`.
+--
+-- Run: copy it to probe.sw, then
+--   stitchwort check --std-dir crates/elab/src/std probe.sw
+
+import Std (List, Nat, Text)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def helper (): {Ask} Nat := ask() + 1
+
+def other (): {Ask} Nat := ask() + 2
+
+def texts (ts: List Text): List Nat := []
+
+def nests (c: Bool) (xs: List Nat): {Ask} Nat := [texts xs, [(if c then helper else other) ()]].length
