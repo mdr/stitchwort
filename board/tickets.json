@@ -92237,11 +92237,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8789, 27 Dec. Find which steps aren't counted (attempts with budgets of their own?), then mend the limit or the note. A real cap must not refuse what passes today: measure first.\n\nLane started 09:28 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8800 from batch 90.\n\nBuilt (9fbea2c689), read by the orchestrator: the limit is for each way of checking a declaration, so the note now says that the total may be more, and it counts the steps of all the ways. Measured: 556 M under a limit of 300 M, for a slow let and a wrong arithmetic. No limit or error reads the new count. Suite and a review are running. A cap on the total is Matt's (D4254). Model result: Opus, worked, 34 min (est. 50).",
+      "body": "From SW-8789, 27 Dec. Find which steps aren't counted (attempts with budgets of their own?), then mend the limit or the note. A real cap must not refuse what passes today: measure first.\n\nLane started 09:28 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8800 from batch 90.\n\nBuilt (9fbea2c689), read by the orchestrator: the limit is for each way of checking a declaration, so the note now says that the total may be more, and it counts the steps of all the ways. Measured: 556 M under a limit of 300 M, for a slow let and a wrong arithmetic. No limit or error reads the new count. Suite and a review are running. A cap on the total is Matt's (D4254). Model result: Opus, worked, 34 min (est. 50).\n\nReviewed (Opus): merge, nothing accepted or refused can change; its one finding, that some later ways share the limit, is mended in the guides. The example suite passes on 9fbea2c689. In batch 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "9fbea2c689"
+        "9fbea2c689",
+        "83c764bb8c"
       ]
     },
     {
@@ -92327,7 +92328,7 @@
     {
       "id": 8806,
       "title": "A declaration that runs out of steps in a worker is checked again in full by the main thread, so the wait doubles (87 s, then 82 s)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92343,7 +92344,7 @@
     {
       "id": 8807,
       "title": "When a retry runs out of steps, the user gets E-RESOURCE and the real error already found is lost",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92351,7 +92352,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.",
+      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
