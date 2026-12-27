@@ -3390,13 +3390,40 @@ pub fn effect_type(
     };
     let ty = comp_type(cx, &row, result_value)?;
     if !matches!(sort, stitchwort_core::Sort::Type(0)) {
-        return Err(cx.error(
-            "E-UNIVERSE",
-            "an effectful function's result must be a type of data",
-            "this is in a larger universe, or a proposition",
-        ));
+        return Err(result_not_data(cx, &result, sort)?);
     }
     Ok((cx.quote_folded(&ty)?, stitchwort_core::Sort::Type(0)))
+}
+
+/// `E-UNIVERSE` for a row in front of `result`, of the sort `sort`, which
+/// isn't data. One with a single value, that holds nothing, was meant as
+/// the type of data that says as little: `()`.
+fn result_not_data(cx: &Ctx, result: &Term, sort: Sort) -> Result<Diagnostic> {
+    let error = cx.error(
+        "E-UNIVERSE",
+        "an effectful function's result must be a type of data",
+        match sort {
+            Sort::Prop => "this is a proposition",
+            Sort::Type(_) => "this is in a larger universe",
+        },
+    );
+    let g = cx.g();
+    let one_value = match force(&g, cx.eval(result)?)? {
+        Value::Data(d, _) => {
+            let data = g.data(d);
+            data.indices().is_empty() && matches!(data.ctors(), [only] if only.fields.is_empty())
+        }
+        _ => false,
+    };
+    Ok(if one_value {
+        error.with_note(format!(
+            "for a function that answers nothing of interest, write `()`: `{}` has one \
+             value too, but isn't a type of data",
+            cx.show_term(result)
+        ))
+    } else {
+        error
+    })
 }
 
 /// Whether `row` is written with a `_` for abilities not known: `{_}`, `{A
@@ -3504,11 +3531,7 @@ fn open_row_type(
         });
     }
     if !matches!(sort, stitchwort_core::Sort::Type(0)) {
-        return Err(cx.error(
-            "E-UNIVERSE",
-            "an effectful function's result must be a type of data",
-            "this is in a larger universe, or a proposition",
-        ));
+        return Err(result_not_data(cx, result, sort)?);
     }
     let comp_d = Term::Def(def(cx, Builtin::CompD)?);
     let ty = Term::app(

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNIVERSE] Error: an effectful function's result must be a type of data
+   ╭─[ reject/effect-result-unit.sw:6:12 ]
+   │
+ 6 │ def greet: {IO} Unit := IO.println "hello"
+   │            ────┬────  
+   │                ╰────── this is a proposition
+   │ 
+   │ Note: for a function that answers nothing of interest, write `()`: `Unit` has one value too, but isn't a type of data
+───╯

@@ -2530,10 +2530,11 @@ fn unknown_member_worded(
     near.sort();
     let near =
         cx.e.filter_by_wanted(near, |(_, member)| format!("{prefix}{member}"), wanted);
+    let mut elsewhere = elsewhere_taking(cx, field, tried, &receiver_ty);
     // A function that exists elsewhere is the better explanation (its own
     // note below), so a meaning-based guess would only be noise.
-    let explained = elsewhere_taking(cx, field, tried, &receiver_ty).is_some()
-        || in_scope_taking(cx, field, tried).is_some();
+    let taken_elsewhere = elsewhere.is_some();
+    let explained = taken_elsewhere || in_scope_taking(cx, field, tried).is_some();
     let meant = if explained {
         Vec::new()
     } else {
@@ -2550,8 +2551,20 @@ fn unknown_member_worded(
         d = d
             .with_note(format!("did you mean `{best}`?"))
             .with_replacement(best.as_str());
-    } else if !explained && !abstract_outside {
-        let alike = cx.e.otherwise_named(&ns, &field.text, wanted);
+    } else if !abstract_outside {
+        let mut alike = if explained {
+            Vec::new()
+        } else {
+            cx.e.otherwise_named(&ns, &field.text, wanted)
+        };
+        if alike.is_empty() {
+            alike = continuing(cx, &prefix, field);
+            // The type's own function goes before another's that wouldn't
+            // take this value.
+            if !alike.is_empty() {
+                elsewhere = elsewhere.filter(|e| e.fits);
+            }
+        }
         if !alike.is_empty() {
             let alike: Vec<String> = alike.iter().map(|m| format!("`{m}`")).collect();
             d = d.with_note(format!("did you mean {}?", scope::or_list(&alike)));
@@ -2626,11 +2639,10 @@ fn unknown_member_worded(
     {
         d = d.with_note(note);
     }
-    let elsewhere = elsewhere_taking(cx, field, tried, &receiver_ty);
     // Failing one the module sees, those of namespaces it doesn't import,
     // which a check of it alone hasn't loaded: their types are unknown, so
     // the note says what to look for. Writing the full path imports it.
-    if elsewhere.is_none() && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
+    if !taken_elsewhere && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
         let owner = scope::display(&ns);
         let owner = owner.rsplit('.').next().unwrap_or(owner);
         // Not an extension of a data type other than those looked in: it
@@ -2660,6 +2672,7 @@ fn unknown_member_worded(
         param_heads,
         more,
         import,
+        fits: _,
     }) = elsewhere
     {
         let rest = if more { " …" } else { "" };
@@ -2766,6 +2779,51 @@ struct Elsewhere {
     /// name, and the call would be found if it did: the namespace to import
     /// it from, and the alias.
     import: Option<(String, String)>,
+    /// Whether the parameter's whole type, not only its head, takes the
+    /// receiver.
+    fits: bool,
+}
+
+/// The functions of the namespace `prefix` (with its dot) whose names go on
+/// from `field` by whole words, `joinWith` for `join`, if they are three at
+/// most: more say little. Not the theorems about it.
+fn continuing(cx: &Ctx, prefix: &str, field: &AstName) -> Vec<String> {
+    const NAMED: usize = 3;
+    let index = cx.e.library_index();
+    let found: Vec<String> = cx
+        .e
+        .scope
+        .keys()
+        .filter(|key| {
+            key.strip_prefix(prefix).is_some_and(|member| {
+                !member.contains('.') && scope::continues_name(member, &field.text)
+            }) && !cx.e.tables.helper_keys.contains_key(key)
+                && match (&index, cx.e.scope.get(key)) {
+                    // A library function is offered whether its file is
+                    // loaded or not.
+                    (Some(index), _) if index.owner(key).is_some() => index.is_written(key, true),
+                    (_, Some((Global::Def(f), _))) => seen(cx, f),
+                    _ => false,
+                }
+        })
+        .map(|key| key[prefix.len()..].to_string())
+        .collect();
+    let mut found =
+        cx.e.without_proofs(found, |member| format!("{prefix}{member}"));
+    found.sort();
+    if found.len() > NAMED {
+        return Vec::new();
+    }
+    found
+}
+
+/// Whether the module sees `f` ([`crate::auto::visible`]), so that a note
+/// doesn't depend on what else the run checked.
+fn seen(cx: &Ctx, f: DefId) -> bool {
+    let paused = cx.e.kernel.env.pause_reads();
+    let seen = crate::auto::visible(cx.e, f);
+    cx.e.kernel.env.resume_reads(paused);
+    seen
 }
 
 /// A definition `U.field` in another namespace whose first explicit
@@ -2773,7 +2831,8 @@ struct Elsewhere {
 /// take the receiver: `Text.joinWith` for `.joinWith` on a `List`. Where
 /// that parameter is an alias, it must also unify with the receiver's type
 /// (as in [`alias_fallback`]), else the suggestion wouldn't check. The
-/// first such name in order, as written in messages.
+/// first such name in order, as written in messages, one that takes the
+/// receiver as it is before one that takes another `List`.
 fn elsewhere_taking(
     cx: &Ctx,
     field: &AstName,
@@ -2804,12 +2863,7 @@ fn elsewhere_taking(
                 let Some((Global::Def(f), _)) = cx.e.scope.get(key) else {
                     return None;
                 };
-                // Only what the module sees (`auto::visible`), so the note
-                // doesn't depend on what else the run checked.
-                let paused = cx.e.kernel.env.pause_reads();
-                let seen = crate::auto::visible(cx.e, f);
-                cx.e.kernel.env.resume_reads(paused);
-                if !seen {
+                if !seen(cx, f) {
                     return None;
                 }
                 let all = params(&g, f);
@@ -2820,11 +2874,12 @@ fn elsewhere_taking(
                     return None;
                 }
                 let mut import = None;
+                let takes = takes_receiver(cx, f, depth, &receiver).ok()?;
+                let fits = !(settled && takes == Takes::No);
                 if let Some(&TyHead::Def(alias)) = hs.first()
                     && is_alias(&g, alias)
                 {
-                    let takes = takes_receiver(cx, f, depth, &receiver).ok()?;
-                    if settled && takes == Takes::No {
+                    if !fits {
                         return None;
                     }
                     if takes == Takes::AsItIs
@@ -2842,12 +2897,12 @@ fn elsewhere_taking(
                         param_heads: hs,
                         more,
                         import,
+                        fits,
                     },
                 ))
             })
             .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.dedup_by(|a, b| a.0 == b.0);
+    found.sort_by(|a, b| (!a.1.fits, &a.0).cmp(&(!b.1.fits, &b.0)));
     found.into_iter().next().map(|(_, e)| e)
 }
 
