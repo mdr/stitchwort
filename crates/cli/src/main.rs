@@ -1507,10 +1507,13 @@ enum Command {
     },
     /// Developer tool: print the content hashes of declarations (their
     /// names, or all of them): the hash, the hash of the statement alone,
-    /// the kind and the full name
+    /// the kind and the full name. Given names, it checks only the namespaces
+    /// (with `--std`, the library files) they are in and what those use
     #[command(hide = true)]
     Hash {
-        /// Full names; a name includes what is declared under it
+        /// Full names, of declarations or namespaces; a name includes what is
+        /// declared under it. With `--std`, library files too (`Nat/Arith.sw`,
+        /// `Std.Nat.Arith`)
         names: Vec<String>,
         /// Hash the standard library instead of the project
         #[arg(long)]
@@ -2183,6 +2186,10 @@ fn resolve_std_path_targets(cli: &mut Cli) -> Result<(), String> {
         | Command::Lint {
             targets, std: true, ..
         } => targets,
+        // Paths among them; a declaration's name is no path, and is left.
+        Command::Hash {
+            names, std: true, ..
+        } => names,
         // Its other targets, a chapter, aren't in the library.
         Command::Dev(DevCommand::Examples { targets, .. })
             if targets.iter().all(|t| !t.ends_with(".md")) =>

@@ -564,6 +564,12 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   ver-batchN/stitchwort --std-dir ver-batchN/std dev hashes --compare examples/accept/a.sw
   target/release/stitchwort dev hashes --compare examples/accept/a.sw
   ```
+- **The hashes of one namespace, or of one library file.** `stitchwort hash
+  Shop.Spec` (or a declaration's name) checks that namespace and what it
+  imports, not the rest of the project; `stitchwort hash --std Nat/Arith.sw`
+  (or `Std.Nat.Arith`, or `Std.Nat.addComm`) loads that library file and what
+  it uses. To see what a change moved, run it with both compilers, each with
+  its own library, and compare (SW-8640).
 - **A test whose binary is built** runs without cargo's queue: `task
   test:ready BIN=library TEST=NAME`. It refuses a binary older than its
   sources. What a compiler was built from: `stitchwort version`.

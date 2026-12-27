@@ -339,3 +339,95 @@ fn copy_dir(from: &Path, to: &Path) {
         }
     }
 }
+
+/// Names are answered from their own namespaces and what those use: what
+/// else the project holds may even be wrong. What is printed is the same as
+/// from the whole project (SW-8640).
+#[test]
+fn hash_of_a_name_checks_only_its_namespace_and_what_that_uses() {
+    let dir = scratch("one-namespace");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/laws.sw"), BEFORE).unwrap();
+    let user = "\
+namespace Laws.Users
+
+import Laws (limit)
+import Std (Nat)
+
+type Size = | Small | Big (n: Nat)
+
+def twice: Nat := limit + limit
+";
+    std::fs::write(dir.join("src/users.sw"), user).unwrap();
+    let other = dir.join("src/other.sw");
+    std::fs::write(
+        &other,
+        "namespace Other\n\nimport Std (Nat)\n\ndef n: Nat := 1\n",
+    )
+    .unwrap();
+    let printed = |names: &[&str]| {
+        let output = stitchwort(&dir, &[&["hash", FRESH], names].concat());
+        assert!(output.status.success(), "{names:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let whole = printed(&[]);
+    let of = |name: &str| -> String {
+        (whole.lines())
+            .filter(|l| l.contains(&format!(" {name}")))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    };
+    assert_eq!(whole.lines().filter(|l| l.contains(" Other.")).count(), 1);
+
+    std::fs::write(&other, "namespace Other\n\ndef n: Nat := missing\n").unwrap();
+    assert!(!stitchwort(&dir, &["hash", FRESH]).status.success());
+    for name in ["Laws.Users", "Laws.Users.twice", "Laws.limit", "Laws"] {
+        assert_eq!(printed(&[name]), of(name), "{name}");
+        assert!(!of(name).is_empty(), "{name}");
+    }
+    let missing = stitchwort(&dir, &["hash", "Laws.limits", "Std.Nat", FRESH]);
+    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+    assert_eq!(String::from_utf8_lossy(&missing.stdout), "");
+    assert_eq!(
+        String::from_utf8_lossy(&missing.stderr),
+        "error: no declaration or namespace `Laws.limits`\n\
+         error: no declaration or namespace `Std.Nat`\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `hash --std` takes a declaration, or a file as `check --std` does, and
+/// loads what it needs of the library: a fault in another file is no
+/// matter (SW-8640).
+#[test]
+fn hash_std_of_a_name_loads_only_the_files_it_needs() {
+    let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    let copy = scratch("std-names");
+    copy_dir(&std, &copy);
+    let broken = copy.join("Http/Serve.sw");
+    let text = std::fs::read_to_string(&broken).unwrap();
+    let text = format!("{text}\ndef Http.Serve.wrong: Nat := \"text\"\n");
+    std::fs::write(&broken, text).unwrap();
+    let copy_arg = copy.display().to_string();
+    let cwd = scratch("std-names-cwd");
+    let hash = |names: &[&str]| {
+        let args = [&["--std-dir", &copy_arg, "hash", "--std"], names].concat();
+        stitchwort(&cwd, &args)
+    };
+    let printed = |name: &str| {
+        let output = hash(&[name]);
+        assert!(output.status.success(), "{name}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let one = printed("Std.Bool.toNatOdd");
+    let file = printed("Bool/ToNat.sw");
+    let path = copy.join("Bool/ToNat.sw").display().to_string();
+    assert_eq!(printed(&path), file);
+    assert_eq!(printed("Std.Bool.ToNat"), file);
+    assert!(one.lines().all(|l| file.contains(l)), "{one}\n{file}");
+    let missing = hash(&["Std.Bool.noSuchThing"]);
+    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+    let _ = std::fs::remove_dir_all(&copy);
+    let _ = std::fs::remove_dir_all(&cwd);
+}
