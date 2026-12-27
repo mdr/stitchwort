@@ -1,0 +1,19 @@
+def one (b: Bool): Bool := match b with
+  | True => True
+  | False => False
+
+def lastly (b: Bool): Bool := match b with
+  | True => True
+  | False => False
+
+def slow: Nat -> Bool
+  | Zero => True
+  | Succ k => one (slow k)
+
+def heavy (k: Nat) (b: Bool): Bool := match slow k with
+  | True => one b
+  | False => one (one b)
+
+def rep (h x1 x2 x3 x4 x5 x6 x7 x8 b: Bool): List Bool := [x1, h, x2, h, x3, h, x4, h, x5, h, x6, h, x7, h, x8, h, b]
+
+theorem use ∀ (lem: ∀ (b x1 x2 x3 x4 x5 x6 x7 x8: Bool) => rep (heavy 300 b) x1 x2 x3 x4 x5 x6 x7 x8 b = [x1, b, x2, b, x3, b, x4, b, x5, b, x6, b, x7, b, x8, b, b]): rep (lastly True) True True True True True True True True True = [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True] := lem _ _ _ _ _ _ _ _ _

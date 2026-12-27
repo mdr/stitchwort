@@ -850,6 +850,9 @@ impl stitchwort_core::Metas for Epoch {
     fn epoch(&self) -> u64 {
         self.0.get()
     }
+    fn solved(&self) -> u64 {
+        0
+    }
 }
 
 /// A native is registered for one definition only, and a definition has one

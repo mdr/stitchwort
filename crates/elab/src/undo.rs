@@ -577,20 +577,28 @@ mod tests {
     fn a_fallback_written_to_an_older_unknown_is_undone() {
         let e = crate::Elaborator::test_elaborator();
         let mut cx = Ctx::new(&e, span());
+        let fallback = |n| crate::state::Fallback {
+            solution: ty(n),
+            ty: None,
+        };
         let (old, _) = meta(&cx, &[]);
         let (kept, _) = meta(&cx, &[]);
-        cx.metas().set_meta_fallback(kept, ty(0));
+        cx.metas().add_meta_fallback(kept, fallback(0));
         let before = Snapshot::take(&cx);
         let _ = meta(&cx, &[]);
-        cx.metas().set_meta_fallback(old, ty(1));
-        cx.metas().set_meta_fallback(kept, ty(2));
+        cx.metas().add_meta_fallback(old, fallback(1));
+        cx.metas().add_meta_fallback(kept, fallback(2));
         // Something made after, so the writes above aren't to the newest.
         let _ = meta(&cx, &[]);
         before.restore(&mut cx);
-        assert!(cx.metas().metas.borrow()[old].fallback.is_none());
+        let metas = cx.metas().metas.borrow();
+        assert!(metas[old].fallbacks.is_empty());
         assert!(matches!(
-            cx.metas().metas.borrow()[kept].fallback,
-            Some(Value::Sort(_))
+            &metas[kept].fallbacks[..],
+            [crate::state::Fallback {
+                solution: Value::Sort(_),
+                ..
+            }]
         ));
     }
 

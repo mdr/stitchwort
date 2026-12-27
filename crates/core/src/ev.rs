@@ -29,6 +29,10 @@ pub trait Metas {
     /// used a solution that's gone. 0 means "made with no metavariables",
     /// valid in any store, so a store's own epochs start at 1.
     fn epoch(&self) -> u64;
+
+    /// Counts the solutions made, and never goes back. A kept unfolding that
+    /// is stuck records it: once it has grown, the call may compute.
+    fn solved(&self) -> u64;
 }
 
 /// No metavariables: what the kernel's admission evaluates with.
@@ -40,6 +44,10 @@ impl Metas for NoMetas {
     }
 
     fn epoch(&self) -> u64 {
+        0
+    }
+
+    fn solved(&self) -> u64 {
         0
     }
 }

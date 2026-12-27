@@ -258,6 +258,9 @@ impl stitchwort_core::Metas for One {
     fn epoch(&self) -> u64 {
         1
     }
+    fn solved(&self) -> u64 {
+        0
+    }
 }
 
 /// `?0` unsolved, and `?1` with the solution the test gives it.
@@ -273,6 +276,9 @@ impl stitchwort_core::Metas for ZeroAndOne {
     }
     fn epoch(&self) -> u64 {
         1
+    }
+    fn solved(&self) -> u64 {
+        0
     }
 }
 
