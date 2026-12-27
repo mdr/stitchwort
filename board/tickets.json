@@ -92600,7 +92600,7 @@
     {
       "id": 8818,
       "title": "cases spends its budget reading facts in scope that can't bear on the goal: one-law-moved.sw.txt with cases for the match runs out; pottery.sw's shownReads := rule => cases takes 63 M steps, 1.9 M by match",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92608,7 +92608,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8783, 27 Dec.\n\nStarted 14:59 on 27 Dec, Opus, est. 55 min, stop at 80; lane/SW-8818 from batch 92.\n\nFinished (142241d747), read by the orchestrator; its example suite is running. A split leaves unread the facts that can't mention what it splits, as a written match does; a large fact's nodes are counted once a try. one-law-moved's movedKeeps passes with cases (thin: 16.9 of 20 M in its last try); no hash moved. pottery's shownReads has another cause, filed apart. Model result: Opus, worked for one of the two cases, 66 min (est. 55).",
+      "body": "From SW-8783, 27 Dec.\n\nStarted 14:59 on 27 Dec, Opus, est. 55 min, stop at 80; lane/SW-8818 from batch 92.\n\nFinished (142241d747), read by the orchestrator; its example suite is running. A split leaves unread the facts that can't mention what it splits, as a written match does; a large fact's nodes are counted once a try. one-law-moved's movedKeeps passes with cases (thin: 16.9 of 20 M in its last try); no hash moved. pottery's shownReads has another cause, filed apart. Model result: Opus, worked for one of the two cases, 66 min (est. 55).\n\nExamples 5 of 5 on 142241d747; merged into batch 93. The batch runs dot_prefix, the cases tests, hash_stability examples and projects.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
