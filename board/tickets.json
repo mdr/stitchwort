@@ -1,5 +1,5 @@
 {
-  "next": 8845,
+  "next": 8847,
   "tickets": [
     {
       "id": 47,
@@ -92844,7 +92844,7 @@
     {
       "id": 8833,
       "title": "A new rule that rests on an old one: no law joins them, so 150 lines of the inherited proofs were changed to hand the old rule on",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92852,10 +92852,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.\n\nStarted 13:26 on 27 Dec with SW-8838, Opus, est. 50 min, stop at 75; lane/SW-8833 from batch 92, library only.",
+      "body": "From SW-8826 (trial 17), 27 Dec. Sql.keeps for A is there; wanted for A and B, where a handler keeps B given A. Neither search nor doc Sql.keeps has one. See whether the one-law design (D4255) changes it.\n\nStarted 13:26 on 27 Dec with SW-8838, Opus, est. 50 min, stop at 75; lane/SW-8833 from batch 92, library only.\n\nTried and not added (ada5bbe523, docs/reviews/SW-8833-two-rules-kept-together.sw.txt): keepsGiven is true and proved, and saves 20 of trial 17's 540 lines. What was handed on there is what a handler leaves alone, not the old rule. A law for one-transaction handlers might save about 100 (estimated), with proof that the handler is one piece. It would survive D4255. Model result: Opus, worked, 25 min with SW-8838 (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "ada5bbe523"
+      ]
     },
     {
       "id": 8834,
@@ -92924,7 +92926,7 @@
     {
       "id": 8838,
       "title": "Columns with a new type: a general law for Sql.isHolds, and a checked Sql.Ranked.through as Sql.Stored has, so that audit needn't name the instance",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92932,10 +92934,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8832, 27 Dec: a lemma per column by cases today, and everyMixtureKeeps rests on the unchecked order.",
+      "body": "From SW-8832, 27 Dec: a lemma per column by cases today, and everyMixtureKeeps rests on the unchecked order.\n\nDone (c8813c6cea), read by the orchestrator, in batch 92: Sql.Ranked.through, Sql.isHolds, Sql.notIsHolds (names provisional); chapter 14 and two-ids.sw use them. For the batch: doc::, guide:: chapter 14, instances_about_the_database_and_direct_asks_are_listed, pinned_hashes::, the prelude hash snapshot recorded again.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "c8813c6cea"
+      ]
     },
     {
       "id": 8839,
@@ -93031,6 +93035,38 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8845,
+      "title": "audit doesn't name a wrong order for text: .orderBy [ranked := Sql.Worded.ranked [a := Text]] .name passes, though PostgreSQL sorts that column by its own collation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8846,
+      "title": "Paging by a column with a type of its own needs a hand-written Sql.Ranked.Apart: it should follow from Sql.Stored's back law",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8838, 27 Dec, not tried.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
