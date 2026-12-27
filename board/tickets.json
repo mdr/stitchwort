@@ -1,5 +1,5 @@
 {
-  "next": 8886,
+  "next": 8887,
   "tickets": [
     {
       "id": 47,
@@ -93556,7 +93556,7 @@
     {
       "id": 8873,
       "title": "A handler that only reads and whose answer can fail (rows.map .view with {Fail}) isn't proved by rule => cases; the form that is, room => room.view, gets the hint L-METHOD-SECTION, which breaks the proof",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -93564,10 +93564,13 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.\n\nCause: rows.map .view is List.map at {Fail}, moved as a whole into the program's row; with room => room.view each call is moved. The two are equal by induction only. Making the section elaborate as the lambda (A) refuses theorems accepted today (bySection, byName): not done, would be Matt's. The orchestrator's call: moving a loop's goal by proved equations, tried only after a law or cases has failed (B), with a mark for the library alone; its page comes from this lane (docs/reviews/SW-8873-moved-loops.md). Now only the hint L-METHOD-SECTION is left out where the two aren't the same.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.\n\nCause: rows.map .view is List.map at {Fail}, moved as a whole into the program's row; with room => room.view each call is moved. The two are equal by induction only. Making the section elaborate as the lambda (A) refuses theorems accepted today (bySection, byName): not done, would be Matt's. The orchestrator's call: moving a loop's goal by proved equations, tried only after a law or cases has failed (B), with a mark for the library alone; its page comes from this lane (docs/reviews/SW-8873-moved-loops.md). Now only the hint L-METHOD-SECTION is left out where the two aren't the same.\n\nThe hints L-METHOD-SECTION and L-COMPOSE are quiet where the row round the lambda has more in it than the functions perform (e591eafb8a, e6d7371855); example suite queued. The gap itself stays open: docs/reviews/SW-8873-moved-loops.md has the design, its five equations proved, est. 2.5 h, first a pilot by hand. rule => cases alone proves neither form; with the lambda, rule => cases then Sql.Steps.mapThen (room => cases) (views => cases) does.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "e591eafb8a",
+        "e6d7371855"
+      ]
     },
     {
       "id": 8874,
@@ -93630,10 +93633,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8874, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8874/order.sw. Message: a < b isn't an arithmetic fact it reads.",
+      "body": "From SW-8874, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8874/order.sw. Message: a < b isn't an arithmetic fact it reads.\n\nFinished (5fb1da7280, on lane/SW-8873), read by the orchestrator; example suite queued. A law about any Ord states a < b through a folded instance, which arithmetic opened at Nat and Int only; now at any type whose comparisons it reads, in the second try alone. No hash moved. Model result: Opus, worked, 35 min for both (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "5fb1da7280"
+      ]
     },
     {
       "id": 8878,
@@ -93694,7 +93699,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found on Overmind for SW-8866, 27 Dec: waiting_for_the_outermost (check/compare.rs:477) tries again if a lambda was put off (LambdaWaits::Used); a law tried by sibling_law's search can set that, and neither Snapshot nor LeftForRetries takes it back. FollowsDeclData.sw:82:15, five times, all failing. First count over all corpora whether such a try ever succeeds; if one does, stop: refusing it is Matt's.\n\nOn Overmind, lane/SW-8881 from 4cfd958903, est. 45 min, stop at 70.\n\nAlso to explain: reject/sql-only-reads-writes.sw reports another error once the law search is cheaper (SW-8866).",
+      "body": "Found on Overmind for SW-8866, 27 Dec: waiting_for_the_outermost (check/compare.rs:477) tries again if a lambda was put off (LambdaWaits::Used); a law tried by sibling_law's search can set that, and neither Snapshot nor LeftForRetries takes it back. FollowsDeclData.sw:82:15, five times, all failing. First count over all corpora whether such a try ever succeeds; if one does, stop: refusing it is Matt's.\n\nOn Overmind, lane/SW-8881 from 4cfd958903, est. 45 min, stop at 70.\n\nAlso to explain: reject/sql-only-reads-writes.sw reports another error once the law search is cheaper (SW-8866).\n\nAlso to look at: note_moved_lambda (lint.rs, SW-8873) infers functions for a hint with a plain Snapshot, without LeftForRetries, in declarations that pass; it should leave nothing either.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93759,6 +93764,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8872, 27 Dec: UPDATE=1 wrote one into a new snapshot; handler-rule-false differs by one.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8886,
+      "title": "rule => Sql.Steps.map (room => cases) over a moved loop shows the inner cases stuck on _f room, not the note about the moved loop",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8873, 27 Dec; docs/reviews/SW-8873-moved-loops.md.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
