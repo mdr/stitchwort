@@ -347,6 +347,17 @@ pub(crate) fn unify_by_unknown_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> 
     Ok(found)
 }
 
+/// [`crate::unify::unify_by_unknown_thunks`], undoing what it solved if it fails.
+#[track_caller]
+pub(crate) fn unify_by_unknown_thunks(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
+    let at = std::panic::Location::caller();
+    Ok(transaction(cx, |cx| {
+        let found = crate::unify::unify_by_unknown_thunks(&cx.u_typed(), cx.level(), a, b, at)?;
+        Ok((found == ByUnknown::Same).then_some(()))
+    })?
+    .is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;

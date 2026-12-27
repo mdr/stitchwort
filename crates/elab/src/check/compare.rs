@@ -1177,6 +1177,11 @@ pub(super) fn compare_as_is(
     if record_by_arguments(cx, found, expected)? {
         return Ok(term);
     }
+    if let Some(named) = named
+        && proof_by_thunks(cx, found, named)?
+    {
+        return Ok(term);
+    }
     compare_failed(cx, term, found, expected)
 }
 
@@ -1206,24 +1211,55 @@ fn record_by_arguments(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<
         return Ok(false);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    // On steps of its own: the comparison has failed already, so what a
-    // caller makes of that must not become running out.
-    let g = cx.g();
-    let same = within_read_steps(&g, || {
+    let same = compared_aside(cx, |cx| {
         crate::undo::unify_solving_arguments(cx, found, expected)
-    });
-    let same = match same {
-        Err(e) if crate::undo::recoverable(cx, &e) => {
-            crate::undo::recovered(cx);
-            false
-        }
-        same => same?.unwrap_or(false),
-    };
+    })?;
     if same && records.iter().any(|&m| cx.g().meta_solution(m).is_some()) {
         return Ok(true);
     }
     snapshot.restore(cx);
     Ok(false)
+}
+
+/// `compare` on steps of its own: the comparison it is tried after has failed
+/// already, so what a caller makes of that must not become running out.
+pub(super) fn compared_aside(
+    cx: &mut Ctx,
+    compare: impl FnOnce(&mut Ctx) -> Result<bool>,
+) -> Result<bool> {
+    let g = cx.g();
+    match within_read_steps(&g, || compare(cx)) {
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::undo::recovered(cx);
+            Ok(false)
+        }
+        same => Ok(same?.unwrap_or(false)),
+    }
+}
+
+/// Whether `found` and `named`, whose comparison failed, are one proposition
+/// about a program, an unknown one in one of them:
+/// `Sql.Steps Any (() => counted id)` against `Sql.Steps ?rule ?service`, each
+/// program moved into the row `Sql.Steps` takes
+/// ([`crate::unify::unify_by_unknown_thunks`]). Where a program is followed to
+/// its first step the two don't compute to anything alike, and the arguments
+/// say what the program is (SW-8812).
+///
+/// Of propositions only, so that no program is worked out so, and asked last
+/// and not in an argument checked again with more known, as
+/// [`record_by_arguments`] is.
+#[inline(never)]
+fn proof_by_thunks(cx: &mut Ctx, found: &Value, named: &Value) -> Result<bool> {
+    if !crate::goals::is_prop_call(&cx.g(), found) || !crate::goals::is_prop_call(&cx.g(), named) {
+        return Ok(false);
+    }
+    if cx.e.decl.holes_retry.get() == HolesRetry::Deferred {
+        cx.e.decl.holes_retry_skipped.set(true);
+        return Ok(false);
+    }
+    compared_aside(cx, |cx| {
+        crate::undo::unify_by_unknown_thunks(cx, found, named)
+    })
 }
 
 /// The unsolved unknowns in `ty` that stand for a record of data and aren't
