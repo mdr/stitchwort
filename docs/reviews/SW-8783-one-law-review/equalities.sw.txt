@@ -1,0 +1,232 @@
+-- Review of SW-8783: is the wide run today's run, and are the wide steps today's steps?
+import Std (Clock, Duration, Effect, Entropy, Fail, Http, Instant, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Effect.AlwaysTreeOf (AlwaysCall)
+import Std.Sql.Answer (Known)
+import Std.Sql.Mark (Begin, Unmeant)
+import Std.Sql.One (Around, Follows, Keeps)
+
+-- 1. The run. `Sql.outcome` of a handler that only uses the database, and the wide run of the same handler.
+theorem wideRunFrom ∀ (around: Around) (made asked paused: Nat) (service: () → {Throw r, Fail, Sql db} a)
+    (tree: Effect.AlwaysTree (x => Unit) (service ())) (inside: Sql.Pieces.World db):
+    Sql.piecesFrom (Sql.One.outcomeFrom around made asked paused (() => service ())) inside
+      = Sql.piecesFrom (Sql.outcome service) inside :=
+  match reify service with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Throw.raise _, _ => byComputing
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          let answer := Known inside.world.now inside.world.way
+          wideRunFrom around made asked paused (() => k answer) (later answer) _)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          match write.apply inside.world.now with
+            | Ok _ => wideRunFrom around made asked paused (() => k (Ok (Ok ()))) (later (Ok (Ok ()))) _
+            | Err clash => wideRunFrom around made asked paused (() => k (Ok (Err clash))) (later (Ok (Err clash))) _)
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          match add.onModel inside.world.way inside.world.now with
+            | Ok (key, _) => wideRunFrom around made asked paused (() => k (Ok (Ok key))) (later (Ok (Ok key))) _
+            | Err clash => wideRunFrom around made asked paused (() => k (Ok (Err clash))) (later (Ok (Err clash))) _)
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => byComputing
+            | Begin _ =>
+              inside.nextSame _ _ (inside => wideRunFrom around made asked paused (() => k (Ok ())) (later (Ok ())) _)
+            | _ => wideRunFrom around made asked paused (() => k (Ok ())) (later (Ok ())) _
+
+theorem wideRun ∀ (way: Sql.Way) (around: Around) (service: () → {Throw r, Fail, Sql db} a) (start: db):
+    Sql.pieces way (Sql.One.outcome around (() => service ())) start = Sql.pieces way (Sql.outcome service) start :=
+  wideRunFrom around 0 0 0 service (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ()))) {
+    world = { now = start, kept = [], way },
+    used = False
+  }
+
+--| Today's theorem gives the wide one.
+theorem toWide ∀ [rule: db → Prop] [start: db] [way: Sql.Way] (around: Around)
+    [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcome service)):
+    Sql.keeps rule start way (Sql.One.outcome around (() => service ())) :=
+  rewrite wideRun way around service start then kept
+
+--| The wide theorem gives today's.
+theorem fromWide ∀ [rule: db → Prop] [start: db] [way: Sql.Way] (around: Around)
+    [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.One.outcome around (() => service ()))):
+    Sql.keeps rule start way (Sql.outcome service) :=
+  rewrite <- wideRun way around service start then kept
+
+-- 2. The run of a handler that calls and reads the clock: `Sql.outcomeCalling`, where the handlers are in another order.
+theorem wideCallingFrom ∀ (now: Instant) (answers: Http.Client.Answers) (source: Entropy.Source) (made asked paused: Nat)
+    (service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (service ())) (inside: Sql.Pieces.World db):
+    Sql.piecesFrom (Sql.One.outcomeFrom { now, answers, source } made asked paused (() => service ())) inside
+      = Sql.piecesFrom (Sql.Stepping.outcomeFrom now paused (Sql.Stepping.answered answers made service)) inside :=
+  match reify service with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Throw.raise _, _ => byComputing
+    | Http.Client.send call, k =>
+      match tree with
+        | AlwaysCall later =>
+          wideCallingFrom now answers source (made + 1) asked paused (() => k (answers made call)) (later _) inside
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => wideCallingFrom now answers source made asked paused (() => k now) (later _) inside
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later =>
+          wideCallingFrom now answers source made asked paused (() => k (Duration.ofMicros paused)) (later _) inside
+    | Clock.pause length, k =>
+      match tree with
+        | AlwaysCall later =>
+          wideCallingFrom now answers source made asked (paused + length.toMicros) (() => k ()) (later _) inside
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          let answer := Known inside.world.now inside.world.way
+          wideCallingFrom now answers source made asked paused (() => k answer) (later answer) _)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          match write.apply inside.world.now with
+            | Ok _ => wideCallingFrom now answers source made asked paused (() => k (Ok (Ok ()))) (later (Ok (Ok ()))) _
+            | Err clash => wideCallingFrom now answers source made asked paused (() => k (Ok (Err clash))) (later (Ok (Err clash))) _)
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => inside.nextSame _ _ (inside =>
+          match add.onModel inside.world.way inside.world.now with
+            | Ok (key, _) => wideCallingFrom now answers source made asked paused (() => k (Ok (Ok key))) (later (Ok (Ok key))) _
+            | Err clash => wideCallingFrom now answers source made asked paused (() => k (Ok (Err clash))) (later (Ok (Err clash))) _)
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => byComputing
+            | Begin _ =>
+              inside.nextSame _ _ (inside => wideCallingFrom now answers source made asked paused (() => k (Ok ())) (later (Ok ())) _)
+            | _ => wideCallingFrom now answers source made asked paused (() => k (Ok ())) (later (Ok ())) _
+
+theorem wideCalling ∀ (way: Sql.Way) (now: Instant) (answers: Http.Client.Answers) (source: Entropy.Source)
+    (service: () → {Http.Client, Clock, Sql db, Fail, Throw r} a) (start: db):
+    Sql.pieces way (Sql.One.outcome { now, answers, source } (() => service ())) start
+      = Sql.pieces way (Sql.outcomeCalling now answers service) start :=
+  wideCallingFrom now answers source 0 0 0 service (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ()))) {
+    world = { now = start, kept = [], way },
+    used = False
+  }
+
+-- 3. The steps. Today's `Sql.Steps` of a program that only uses the database, and the wide ones, both ways.
+theorem stepsToWide ∀ (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (prog ())) (steps: Sql.Steps rule prog):
+    Follows rule (() => prog ()) :=
+  match reify prog with
+    | return _ => byComputing
+    | Fail.stop _, _ => .impossible
+    | Throw.raise _, _ => .impossible
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept => stepsToWide rule (() => k (Known now way)) (later _) (steps now way kept)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (was.left, stepsToWide rule (() => k (Ok (Ok ()))) (later _) was.right)
+            | Err clash => stepsToWide rule (() => k (Ok (Err clash))) (later _) was
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (was.left, stepsToWide rule (() => k (Ok (Ok key))) (later _) was.right)
+            | Err clash => stepsToWide rule (() => k (Ok (Err clash))) (later _) was
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => stepsToWide rule (() => k (Ok ())) (later _) steps
+            | _ => stepsToWide rule (() => k (Ok ())) (later _) steps
+
+theorem stepsFromWide ∀ (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (prog ())) (steps: Follows rule (() => prog ())):
+    Sql.Steps rule prog :=
+  match reify prog with
+    | return _ => byComputing
+    | Fail.stop _, _ => .impossible
+    | Throw.raise _, _ => .impossible
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept => stepsFromWide rule (() => k (Known now way)) (later _) (steps now way kept)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (was.left, stepsFromWide rule (() => k (Ok (Ok ()))) (later _) was.right)
+            | Err clash => stepsFromWide rule (() => k (Ok (Err clash))) (later _) was
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (was.left, stepsFromWide rule (() => k (Ok (Ok key))) (later _) was.right)
+            | Err clash => stepsFromWide rule (() => k (Ok (Err clash))) (later _) was
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => stepsFromWide rule (() => k (Ok ())) (later _) steps
+            | _ => stepsFromWide rule (() => k (Ok ())) (later _) steps
+
+-- 4. The wide steps of a handler that calls give today's `Sql.StepsCalling`: a call followed with any reply
+-- covers a call answered by any `answers`.
+theorem callingFromWide ∀ (rule: db → Prop) (prog: () → {Http.Client, Clock, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (prog ())) (steps: Follows rule (() => prog ())):
+    Sql.StepsCalling rule prog :=
+  answers made =>
+    match reify prog with
+      | return _ => byComputing
+      | Fail.stop _, _ => .impossible
+      | Throw.raise _, _ => .impossible
+      | Http.Client.send call, k =>
+        match tree with
+          | AlwaysCall later => callingFromWide rule (() => k (answers made call)) (later _) (steps (answers made call)) answers (made + 1)
+      | Clock.now _, k =>
+        match tree with
+          | AlwaysCall later => y => callingFromWide rule (() => k y) (later _) (steps y) answers made
+      | Clock.elapsed _, k =>
+        match tree with
+          | AlwaysCall later => y => callingFromWide rule (() => k y) (later _) (steps y) answers made
+      | Clock.pause _, k =>
+        match tree with
+          | AlwaysCall later => y => callingFromWide rule (() => k y) (later _) (steps y) answers made
+      | Sql.ask _, k =>
+        match tree with
+          | AlwaysCall later => now way kept => callingFromWide rule (() => k (Known now way)) (later _) (steps now way kept) answers made
+      | Sql.write write, k =>
+        match tree with
+          | AlwaysCall later => now kept =>
+            let was := steps now kept
+            match write.apply now with
+              | Ok _ => (was.left, callingFromWide rule (() => k (Ok (Ok ()))) (later _) was.right answers made)
+              | Err clash => callingFromWide rule (() => k (Ok (Err clash))) (later _) was answers made
+      | Sql.add add, k =>
+        match tree with
+          | AlwaysCall later => now way kept =>
+            let was := steps now way kept
+            match add.onModel way now with
+              | Ok (key, _) => (was.left, callingFromWide rule (() => k (Ok (Ok key))) (later _) was.right answers made)
+              | Err clash => callingFromWide rule (() => k (Ok (Err clash))) (later _) was answers made
+      | Sql.mark mark, k =>
+        match tree with
+          | AlwaysCall later =>
+            match mark with
+              | Unmeant _ => steps
+              | Begin _ => callingFromWide rule (() => k (Ok ())) (later _) steps answers made
+              | _ => callingFromWide rule (() => k (Ok ())) (later _) steps answers made
