@@ -840,6 +840,7 @@ fn noted(
     let later = idle.then(|| later(alts));
     cx.reset(mark);
     let before = Snapshot::take(cx);
+    let left = crate::undo::LeftForRetries::note(cx);
     let found = crate::known_arms::uncounted(cx, |cx| {
         crate::Elaborator::unnoted_in(cx, |cx| {
             crate::check::only_tested(cx, |cx| {
@@ -856,6 +857,7 @@ fn noted(
         })
     });
     before.restore(cx);
+    left.put_back(cx);
     let mut e = e;
     // An error that lists the `match`'s missing cases points at the warning.
     let warned_of = e.missing_data().is_some() && alternative(alts, &e).is_none();

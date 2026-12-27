@@ -173,6 +173,54 @@ impl Snapshot {
     }
 }
 
+/// What a failure leaves for the code around it, outside a [`Snapshot`]: which
+/// other ways to check the body are worth a try, and what its error says of
+/// this one. A search made only to word an error takes it all back, or its
+/// note would change how the rest is checked, or what else the error says.
+/// Not which failed definitions and open goals were printed
+/// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`): the search may have
+/// printed what the error goes on to say.
+pub(crate) struct LeftForRetries {
+    settled: usize,
+    let_rows: usize,
+    holes_retry_skipped: bool,
+    variable_plans: usize,
+    proposition_waited: bool,
+    equation_wanted: Vec<Span>,
+    outer_rows: crate::effects::OuterRows,
+    moved_open: Option<Vec<crate::effects::RowSeed>>,
+}
+
+impl LeftForRetries {
+    pub(crate) fn note(cx: &Ctx) -> LeftForRetries {
+        let decl = &cx.e.decl;
+        LeftForRetries {
+            settled: decl.settled.borrow().len(),
+            let_rows: decl.let_rows.borrow().len(),
+            holes_retry_skipped: decl.holes_retry_skipped.get(),
+            variable_plans: decl.variable_plans.get(),
+            proposition_waited: decl.proposition_waited.get(),
+            equation_wanted: decl.equation_wanted.borrow().clone(),
+            outer_rows: decl.outer_rows.get(),
+            moved_open: decl.moved_open.borrow().clone(),
+        }
+    }
+
+    /// Takes back what was left since. After [`Snapshot::restore`], which
+    /// keeps the rows it undoes for a retry (`effects::keep_moved_open`).
+    pub(crate) fn put_back(self, cx: &Ctx) {
+        let decl = &cx.e.decl;
+        decl.settled.borrow_mut().truncate(self.settled);
+        decl.let_rows.borrow_mut().truncate(self.let_rows);
+        decl.holes_retry_skipped.set(self.holes_retry_skipped);
+        decl.variable_plans.set(self.variable_plans);
+        decl.proposition_waited.set(self.proposition_waited);
+        decl.equation_wanted.replace(self.equation_wanted);
+        decl.outer_rows.set(self.outer_rows);
+        decl.moved_open.replace(self.moved_open);
+    }
+}
+
 /// What an attempt undone said.
 #[must_use]
 pub(crate) struct Said {

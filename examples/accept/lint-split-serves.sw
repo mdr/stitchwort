@@ -54,7 +54,15 @@ def writesWhenStopped (): {Sql Inn, IO, Fail, Partial} () :=
   let _ := saved 1
   ()
 
--- Reported.
+--| What was read before the server started is read again where it is used.
+def readsAgain (): {Sql Inn, IO, Fail, Partial} () :=
+  let _ := Bookings.table.all.fetch.length
+  Http.serveWith (request =>
+    let _ := Sql.transaction (() => saved Bookings.table.all.fetch.length)
+    respond request)
+
+-- Reported. In the first four a request writes what was read before the server
+-- started, and the note says to read it again in the handler (SW-8829).
 
 --| The number was read before the server started, and each request writes it.
 def usesInHandler (): {Sql Inn, IO, Fail, Partial} () :=
