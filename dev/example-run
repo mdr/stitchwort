@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Check named examples with a compiler that is already built, as the example
+tests do, building nothing (`task example:run`).
+
+  dev/example-run [--update] [--compiler PATH] [--std-dir DIR] [--jobs N] NAMES
+
+NAMES is what the tests' EXAMPLES takes: parts of example file names (with
+their `.sw`) or of project folder names, separated by commas. For each example
+under examples/ whose name contains one, this does what its sweep in
+crates/cli/tests/running/examples.rs does: checks it, looks for the error or
+warning its header declares, runs its tests on the reference evaluator, and
+compares what the compiler prints with the snapshot. --update records a
+snapshot that differs or is missing, as insta writes it. The rules are written
+twice, here and there: a change to one belongs in the other.
+
+The compiler is this checkout's target/release/stitchwort, which is refused
+when a source of it is newer, unless --compiler names one (a copy, or another
+checkout's: whether that one is new enough is for you to know). The library is
+this checkout's unless --std-dir names another.
+
+What the test does and this can't:
+- the outcomes a `-- metrics:` line declares aren't looked for;
+- the kernel's own check of variable levels, on in the soundness sweep, is off;
+- the compiler has the command line's 64 MiB of stack, not the test's 16, so
+  an example about a limit on depth may print something else;
+- a file outside a project that says `include` finds its neighbours here, and
+  no file at all in the test, so it is refused;
+- a goal's line over 400 characters is printed whole only together with whole
+  terms in the errors beside it.
+The first is said of each example it is true of. A difference from the test
+shows as a snapshot that doesn't match, never as one that does.
+
+Exit code: 0 if every example is as it should be, 1 if some aren't, 2 if a
+name matches nothing or the compiler can't be used.
+"""
+
+import argparse
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import built  # noqa: E402
+
+ROOT = built.ROOT
+EXAMPLES = ROOT / "examples"
+SNAPSHOTS = ROOT / "crates/cli/tests/running/snapshots"
+FILE_KINDS = ("accept", "extract", "reject", "soundness", "goals")
+PROJECT_KINDS = ("accept", "reject", "goals")
+TIMEOUT = 600
+
+# The lines `lint` prints after its diagnostics.
+SUMMARY = re.compile(
+    r"\d+ errors?: in "
+    r"|\d+ declarations? (relies|rely) on "
+    r"|\d+ goals? open"
+    r"|check stopped early: "
+    r"|checked "
+    r"|lints: "
+)
+# One of those lines with a list under it, indented.
+SUMMARY_LIST = re.compile(r"\d+ declarations? can't be checked until ")
+
+
+class Wrong(Exception):
+    """Why an example isn't as it should be."""
+
+
+class Example:
+    def __init__(self, kind, path):
+        self.kind = kind
+        self.path = path
+        self.is_project = path.is_dir()
+        self.name = f"{'projects/' if self.is_project else ''}{kind}/{path.name}"
+        self.header = path / "stitchwort.yaml" if self.is_project else path
+        self.text = self.header.read_text()
+        self.snapshot = SNAPSHOTS / (
+            "running__examples__" + self.name.removesuffix(".sw").replace("/", "__") + ".snap"
+        )
+
+    def declared(self, what):
+        """What the file's first comment lines say after `what`."""
+        mark = "#" if self.is_project else "--"
+        for line in self.text.splitlines():
+            if not line.startswith(mark):
+                return None
+            if line.startswith(f"{mark} {what}:"):
+                return line.split(":", 1)[1].strip()
+        return None
+
+    def may_have_tests(self):
+        files = self.path.rglob("*.sw") if self.is_project else [self.path]
+        return any(re.search(r"\btest\b", file.read_text()) for file in files)
+
+
+def matching(names):
+    """The examples whose names contain a part, and the parts none contains."""
+    everything = [
+        Example(kind, path)
+        for kind in FILE_KINDS
+        for path in sorted((EXAMPLES / kind).glob("*.sw"))
+    ] + [
+        Example(kind, path)
+        for kind in PROJECT_KINDS
+        for path in sorted((EXAMPLES / "projects" / kind).iterdir())
+        if path.is_dir() and not path.name.startswith(".")
+    ]
+    parts = [part.strip() for part in names.split(",") if part.strip()]
+    chosen = [e for e in everything if any(part in e.path.name for part in parts)]
+    return chosen, [p for p in parts if not any(p in e.path.name for e in chosen)]
+
+
+class Compiler:
+    def __init__(self, path, std_dir):
+        self.path = path
+        self.cache = ROOT / ".stitchwort/cache"
+        # What .cargo/config.toml sets for the tests, and nothing else that
+        # changes what is printed.
+        kept = {k: v for k, v in os.environ.items() if not k.startswith("STITCHWORT_")}
+        self.env = kept | {
+            "STITCHWORT_UNTIMED_COUNTEREXAMPLES": "1",
+            "STITCHWORT_JOBS": "1",
+            "STITCHWORT_LIBRARY_NOTE": "0",
+            "STITCHWORT_STD_DIR": str(std_dir),
+        }
+
+    def run(self, example, command, *flags):
+        # Paths are printed as they are given: from `examples/`, as the tests
+        # name them. A project's files are named from its own folder.
+        relative = str(example.path.relative_to(EXAMPLES))
+        target = ["--project", relative] if example.is_project else [relative]
+        try:
+            return subprocess.run(
+                [str(self.path), command, *flags, "--color", "never",
+                 "--cache-dir", str(self.cache), *target],
+                cwd=EXAMPLES, env=self.env, capture_output=True, text=True,
+                encoding="utf-8", timeout=TIMEOUT, stdin=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired:
+            raise Wrong(f"`{command}` took over {TIMEOUT} s") from None
+
+    def check(self, example):
+        """Whether it loaded, and the diagnostics as the tests render them."""
+        if not example.is_project and re.search(r'\binclude "', example.text):
+            raise Wrong("only the test can check a file with an `include` that is in no project")
+        ran = self.run(example, "lint")
+        if "--full-goals shows them]" in ran.stderr:
+            ran = self.run(example, "lint", "--full-goals")
+        output, summary = split_summary(ran.stderr)
+        if example.is_project and output.startswith("[E-PROJECT-CONFIG]") and not summary:
+            # The command line reads the settings before it loads the project,
+            # and names their file from the project's own folder.
+            first, rest = output.split("\n", 1)
+            named = f"{example.path.name}/stitchwort.yaml"
+            first = first.replace("`stitchwort.yaml`", f"`{named}`", 1)
+            return False, first + "\n" + rest.replace("─[ stitchwort.yaml:", f"─[ {named}:")
+        if ran.returncode not in (0, 1, 3) or not summary:
+            raise Wrong(f"the compiler failed (exit {ran.returncode}):\n{ran.stderr}")
+        # The command line reports an open goal as a warning (D3817).
+        output = re.sub(r"^\[GOAL\] Warning:", "[GOAL] Goal:", output, flags=re.M)
+        return any(line.startswith("checked ") for line in summary), output
+
+    def tests(self, example):
+        """Its tests' results, each run afresh on the reference evaluator."""
+        if not example.may_have_tests():
+            return []
+        ran = self.run(example, "test", "--reference", "--verify-cache", "--json")
+        try:
+            return json.loads(ran.stdout)["tests"]
+        except (ValueError, KeyError):
+            raise Wrong(f"`test` gave no results:\n{ran.stdout}{ran.stderr}") from None
+
+
+def split_summary(text):
+    """The diagnostics, and the lines `lint` ends with."""
+    lines = text.splitlines(keepends=True)
+
+    def only_summary(rest):
+        in_list = False
+        for line in rest:
+            if SUMMARY_LIST.match(line):
+                in_list = True
+            elif SUMMARY.match(line):
+                in_list = False
+            elif not (in_list and line.startswith("  ")):
+                return False
+        return True
+
+    start = next((i for i in range(len(lines)) if only_summary(lines[i:])), len(lines))
+    return "".join(lines[:start]), lines[start:]
+
+
+def mask_std_lines(output):
+    """`mask_std_lines` of examples.rs: the line numbers in an excerpt from a
+    library file."""
+    masked, in_std = [], False
+    for line in output.split("\n"):
+        header = re.match(r"(\s*[╭├].*?─\[ std/[A-Z].*?)\.sw:", line)
+        gutter = re.match(r"(\s*)(\d+)( [│┆])", line)
+        if header:
+            in_std = True
+            line = header[1] + ".sw:_:_ ]"
+        elif "╭─[" in line or "├─[" in line or "╯" in line:
+            in_std = False
+        elif in_std and gutter:
+            line = gutter[1] + "_".rjust(len(gutter[2])) + line[gutter.end(2):]
+        masked.append(line)
+    return "\n".join(masked)
+
+
+def refuse_made_names(output):
+    """No name the compiler made (`%mark`) in the output."""
+    if re.search(r"[ (.]%[A-Za-z]", output):
+        raise Wrong(f"the output shows a compiler-made name:\n{output}")
+
+
+def refuse_unprintable(output, names):
+    """No unknown (`?0`) in a message, and with `names` no name the compiler
+    made, as examples.rs looks for them."""
+    said = "\n".join(l for l in output.split("\n") if not re.match(r"\s*\d+ │", l))
+    if found := re.search(r"\?[0-9]", said):
+        raise Wrong(f"the output shows an unknown, `{found[0]}`:\n{output}")
+    if names:
+        refuse_made_names(output)
+
+
+def has_code(output, code, severity="[A-Za-z]+"):
+    return re.search(rf"^\[{re.escape(code)}\] {severity}:", output, re.M) is not None
+
+
+def failed_tests(tests, but=None):
+    return [t for t in tests if t["outcome"] != "passed" and t["name"] != but]
+
+
+def accepted(compiler, example):
+    loaded, output = compiler.check(example)
+    if not loaded:
+        raise Wrong(f"it should check but doesn't:\n{output}")
+    wrong, warnings = [], None
+    code = example.declared("expect-warning")
+    if code and not example.is_project:
+        warnings = output
+        if not has_code(output, code):
+            wrong.append(f"it doesn't warn {code}")
+    if has_code(output, "GOAL"):
+        wrong.append(f"it has open goals:\n{output}")
+    else:
+        for test in failed_tests(compiler.tests(example)):
+            wrong.append(f"test \"{test['name']}\" failed: {test['message']}")
+    return warnings, "warnings", wrong
+
+
+def rejected(compiler, example):
+    if example.kind == "soundness" and example.text.startswith("-- known-gap"):
+        loaded, output = compiler.check(example)
+        if not loaded:
+            raise Wrong(f"it is marked `-- known-gap` but is now rejected:\n{output}")
+        return None, "output", []
+    code = example.declared("expect-error")
+    if not code:
+        raise Wrong("it must declare the error it expects (`-- expect-error: E-CODE`)")
+    loaded, output = compiler.check(example)
+    if loaded:
+        raise Wrong("it should be rejected but checks")
+    if not has_code(output, code):
+        raise Wrong(f"it was rejected, but not with {code}:\n{output}")
+    if not example.is_project:
+        refuse_unprintable(output, names=example.kind == "reject")
+    return mask_std_lines(output), "output", []
+
+
+def with_goals(compiler, example):
+    loaded, output = compiler.check(example)
+    code = None if example.is_project else example.declared("expect-error")
+    failing = None if example.is_project else example.declared("expect-test-failure")
+    if not has_code(output, "GOAL"):
+        raise Wrong(f"it should report an open goal:\n{output}")
+    if code and not has_code(output, code, "Error"):
+        raise Wrong(f"it should report {code}:\n{output}")
+    if not code and re.search(r"^\[[A-Z0-9-]+\] Error:", output, re.M):
+        raise Wrong(f"it should report only goals:\n{output}")
+    if loaded:
+        tests = compiler.tests(example)
+        if failing:
+            test = next((t for t in tests if t["name"] == failing), None)
+            if test is None:
+                raise Wrong(f'no test named "{failing}" to fail')
+            false = "evaluated to False", " is False"
+            if test["outcome"] != "failed" or test["message"].endswith(false):
+                raise Wrong(f'test "{failing}" should fail at an open goal')
+        for test in failed_tests(tests, but=failing):
+            raise Wrong(f"test \"{test['name']}\" failed: {test['message']}")
+    refuse_made_names(output)
+    return output, "output", []
+
+
+def compare(example, output, expression, update):
+    """What differs between `output` and the snapshot, recording it with
+    `update`; insta compares and writes a text without its last blank lines."""
+    output = output.rstrip()
+    path = example.snapshot
+    old = None
+    if path.is_file():
+        old = path.read_text().split("\n---\n", 1)[1].rstrip()
+    if old == output:
+        return None
+    relative = path.relative_to(ROOT)
+    if update:
+        path.write_text(
+            "---\nsource: crates/cli/tests/running/examples.rs\n"
+            f"expression: {expression}\n---\n{output}\n"
+        )
+        return f"recorded {relative}"
+    if old is None:
+        return f"no snapshot {relative} (UPDATE=1 records it):\n{output}"
+    diff = difflib.unified_diff(
+        old.split("\n"), output.split("\n"), "snapshot", "compiler", lineterm=""
+    )
+    return "the output differs from the snapshot:\n" + "\n".join(diff)
+
+
+def run(compiler, example, update):
+    """The example's line in the report, and whether it is as it should be."""
+    how = {"accept": accepted, "extract": accepted, "goals": with_goals}
+    try:
+        output, expression, wrong = how.get(example.kind, rejected)(compiler, example)
+    except Wrong as why:
+        return False, f"{example.name}: {why}"
+    recorded = None
+    if output is not None:
+        difference = compare(example, output, expression, update)
+        if difference and update:
+            recorded = difference
+        elif difference:
+            wrong.append(difference)
+    if wrong:
+        return False, f"{example.name}: " + "\n".join(wrong)
+    notes = [recorded] if recorded else []
+    if not example.is_project and example.declared("metrics"):
+        notes.append("its `-- metrics:` lines were not checked: only the test can")
+    return True, f"{example.name}: ok" + "".join(f"; {note}" for note in notes)
+
+
+def main():
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--update", action="store_true")
+    parser.add_argument("--compiler", type=Path)
+    parser.add_argument("--std-dir", type=Path, default=ROOT / "crates/elab/src/std")
+    parser.add_argument("--jobs", type=int, default=int(os.environ.get("STITCHWORT_JOBS", 2)))
+    parser.add_argument("names")
+    args = parser.parse_args()
+
+    triple = os.environ.get("CARGO_BUILD_TARGET", "")
+    path = (args.compiler or ROOT / "target" / triple / "release/stitchwort").resolve()
+    if not path.is_file():
+        print(f"example-run: no compiler at {path}: `task build`, or COMPILER=PATH", file=sys.stderr)
+        return 2
+    if args.compiler is None:
+        newer = built.newer_sources(path, "stitchwort-cli", dev=False)
+        if newer:
+            print(f"example-run: {path} is older than its sources ({built.named(newer)}): "
+                  "`task build`, or name another with COMPILER=PATH", file=sys.stderr)
+            return 2
+    examples, unknown = matching(args.names)
+    compiler = Compiler(path, args.std_dir.resolve())
+    good = 0
+    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        for ok, line in pool.map(lambda e: run(compiler, e, args.update), examples):
+            print(line, flush=True)
+            good += ok
+    print(f"{good} of {len(examples)} examples are as they should be, by {path}")
+    for part in unknown:
+        print(f"example-run: no example's name contains `{part}`", file=sys.stderr)
+    if unknown or not examples:
+        return 2
+    return 0 if good == len(examples) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
