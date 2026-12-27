@@ -69,7 +69,7 @@ mod sweep_cmd;
 mod trial_cmd;
 
 #[derive(Parser)]
-#[command(name = "stitchwort", version = concat!(env!("CARGO_PKG_VERSION"), " (", env!("STITCHWORT_GIT_COMMIT"), ")"), about = "The Stitchwort language")]
+#[command(name = "stitchwort", version = VERSION.as_str(), about = "The Stitchwort language")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -151,6 +151,23 @@ fn color_on_stderr() -> bool {
     }
     on
 }
+
+/// When this build was made, if its sources had changes in no commit
+/// (`build.rs`).
+fn built() -> Option<&'static str> {
+    Some(env!("STITCHWORT_BUILT")).filter(|time| !time.is_empty())
+}
+
+/// The version, and the sources the build is of.
+static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let time = built().map(|time| format!(", built {time}"));
+    format!(
+        "{} ({}{})",
+        env!("CARGO_PKG_VERSION"),
+        env!("STITCHWORT_GIT_COMMIT"),
+        time.unwrap_or_default()
+    )
+});
 
 /// Whether goals are shown in full (`--full-goals`).
 static FULL_GOALS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -3010,6 +3027,7 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
                 "version": 1,
                 "stitchwort": env!("CARGO_PKG_VERSION"),
                 "commit": env!("STITCHWORT_GIT_COMMIT"),
+                "built": built(),
                 "std": {
                     "path": dir.display().to_string(),
                     "found_by": how,
@@ -3018,11 +3036,7 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
             })
         );
     } else {
-        println!(
-            "stitchwort {} ({})",
-            env!("CARGO_PKG_VERSION"),
-            env!("STITCHWORT_GIT_COMMIT")
-        );
+        println!("stitchwort {}", *VERSION);
         println!("std: {} ({how})", dir.display());
         println!("std fingerprint: {fingerprint}");
     }
