@@ -26,6 +26,7 @@
 //! | `lambda_row` | a lambda whose type isn't written, its row made to hold what the body turned out to need (`check::infer::with_own_row`, SW-7886, SW-7883) |
 //! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
 //! | `match_nested` | a proof's `match` on several expressions, one of them not found, as `match`es nested in each other (`matching/one_by_one.rs`, SW-8587) |
+//! | `match_laws_first` | a proof's `match` whose arms failed, with the laws of the goal's records taken out before propositions are kept (`matching/laws_first.rs`, SW-8752) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all, or with a named function that said what a call's row is taken as a lambda (`rows_joined`, SW-8109, SW-7737, SW-8721) |
 //! | `rows_known` | the whole body, after it failed, with the rows it used before they were known given their abilities from the start, or taken from the place they are used in (`rows_known`, SW-8537) |
@@ -81,6 +82,7 @@ pub(crate) enum Site {
     LambdaRow,
     MatchApart,
     MatchNested,
+    MatchLawsFirst,
     RowOrder,
     RowsJoined,
     RowsKnown,
@@ -89,7 +91,7 @@ pub(crate) enum Site {
     HolesByArguments,
 }
 
-const N: usize = 27;
+const N: usize = 28;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -113,6 +115,7 @@ const NAMES: [&str; N] = [
     "lambda_row",
     "match_apart",
     "match_nested",
+    "match_laws_first",
     "row_order",
     "rows_joined",
     "rows_known",

@@ -428,6 +428,11 @@ pub(crate) struct Decl {
     /// found, and that expression's place among what it matches
     /// (`matching/one_by_one.rs`).
     pub(crate) unfound: Cell<Option<(Span, usize)>>,
+    /// The `match`es made with propositions kept where a record's laws could
+    /// be taken out instead (`matching/laws_first.rs`).
+    pub(crate) laws_kept: RefCell<Vec<Span>>,
+    /// Whether one of those is being made again with the laws taken out first.
+    pub(crate) laws_first: Cell<bool>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -792,6 +797,8 @@ impl Decl {
             row_joins,
             further,
             unfound,
+            laws_kept,
+            laws_first,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -905,6 +912,8 @@ impl Decl {
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),
             ("unfound", unfound.get().is_none()),
+            ("laws_kept", laws_kept.borrow().is_empty()),
+            ("laws_first", !laws_first.get()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),

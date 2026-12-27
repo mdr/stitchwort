@@ -194,6 +194,54 @@ fn reads(cx: &Ctx, lib: &Lib, p: &Value) -> Result<Reads> {
     })
 }
 
+/// Whether `p` is made of comparisons of numbers only.
+pub(super) fn all_read(cx: &Ctx, lib: &Lib, p: &Value) -> Result<bool> {
+    Ok(reads(cx, lib, p)? == Reads::All)
+}
+
+/// A decision of `p`, whose parts are comparisons. `None` where a part is a
+/// membership in a range or about a type of one number.
+///
+/// Depth: as [`reads`].
+pub(super) fn decision(cx: &Ctx, lib: &Lib, p: &Value) -> Result<Option<Term>> {
+    let p = force(&cx.g(), p.clone())?;
+    if let Value::Eq(ty, l, r) = &p {
+        for (of, decides) in [lib.nat, lib.int, lib.bool].into_iter().zip(lib.dec_eq) {
+            if is_data(cx, ty, of)? {
+                let sides = vec![cx.quote_folded(l)?, cx.quote_folded(r)?];
+                return Ok(Some(apps(Term::Def(decides), sides)));
+            }
+        }
+        return Ok(None);
+    }
+    if let Value::Data(d, params) = &p
+        && let [a, b] = &params[..]
+        && (*d == lib.and || *d == lib.or)
+    {
+        let (Some(left), Some(right)) = (decision(cx, lib, a)?, decision(cx, lib, b)?) else {
+            return Ok(None);
+        };
+        let which = match *d == lib.and {
+            true => lib.decidable_and,
+            false => lib.decidable_or,
+        };
+        let (left, right) = (
+            (left.clone(), cx.eval(&left)?),
+            (right.clone(), cx.eval(&right)?),
+        );
+        let args = [both(cx, a)?, both(cx, b)?, left, right];
+        return Ok(Some(lemma(cx, which, &args)?.0));
+    }
+    if let Some(q) = negated(cx, lib, &p)?
+        && let Some(decided) = decision(cx, lib, &q)?
+    {
+        let decided = (decided.clone(), cx.eval(&decided)?);
+        let args = [both(cx, &q)?, decided];
+        return Ok(Some(lemma(cx, lib.decidable_not, &args)?.0));
+    }
+    Ok(None)
+}
+
 /// How the side `q` of `p ∨ q` is proved alone.
 pub(super) fn alone(cx: &Ctx, lib: &Lib, p: &Value) -> Result<Alone> {
     Ok(match reads(cx, lib, p)? {
