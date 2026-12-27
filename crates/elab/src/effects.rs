@@ -2885,6 +2885,65 @@ fn refresh(cx: &Ctx, row: &Row) -> Result<Row> {
     })
 }
 
+/// The row of `ty`, a computation type, if it still ends in an unknown: what
+/// it comes to is read later, with [`has_more_than`].
+pub(crate) fn row_to_come(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
+    match comp_parts(cx, ty)? {
+        Some((row, _)) if !row.partial => match &row.tail {
+            Some(tail) if is_unknown(cx, tail)? => Ok(Some(row_value(cx, &row)?)),
+            _ => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// The abilities a call of a function of type `ty` performs, given its first
+/// explicit argument. An unknown after them is left out: it comes to what the
+/// function is used with. `None` if a row variable is among them.
+pub(crate) fn abilities_of_call(cx: &Ctx, ty: &Value) -> Result<Option<Vec<usize>>> {
+    let g = cx.g();
+    let mut ty = force(&g, ty.clone())?;
+    while let Value::Pi(_, icit, dom, cod, _) = &ty {
+        let explicit = *icit == Icit::Explicit;
+        let arg = match explicit {
+            true => cx.fresh_var(dom),
+            false => cx.eval(&cx.fresh_meta_of(dom))?,
+        };
+        ty = force(&g, cod.apply(&g, arg)?)?;
+        if explicit {
+            break;
+        }
+    }
+    let Some((row, _)) = comp_parts(cx, &ty)? else {
+        return Ok(Some(Vec::new()));
+    };
+    if let Some(tail) = &row.tail
+        && !is_unknown(cx, tail)?
+    {
+        return Ok(None);
+    }
+    Ok(Some(row.labels.iter().map(|l| l.ability).collect()))
+}
+
+/// Whether `row` ([`row_to_come`]), now that it is known, has more in it than
+/// `abilities`: another ability, or a row variable.
+pub(crate) fn has_more_than(
+    e: &crate::Elaborator,
+    at: Span,
+    row: &Value,
+    abilities: &[usize],
+) -> bool {
+    let cx = Ctx::new(e, at);
+    let Ok(Some(row)) = decode_row_value(&cx, row) else {
+        return false;
+    };
+    let variable = match &row.tail {
+        Some(tail) => is_unknown(&cx, tail).is_ok_and(|unknown| !unknown),
+        None => false,
+    };
+    variable || row.labels.iter().any(|l| !abilities.contains(&l.ability))
+}
+
 fn is_unknown(cx: &Ctx, value: &Value) -> Result<bool> {
     Ok(matches!(
         force(&cx.g(), value.clone())?,

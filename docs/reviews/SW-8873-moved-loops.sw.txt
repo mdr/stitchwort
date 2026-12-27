@@ -1,0 +1,52 @@
+import Effect (Comp, Effects, bind, translate, SigMap)
+
+theorem movedMap ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (m: SigMap op1 res1 op2 res2) (f: a → Comp op1 res1 b) (xs: List a):
+    translate m (List.map [e := Effects.Ops op1 res1] xs f)
+      = List.map [e := Effects.Ops op2 res2] xs (x => translate m (f x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.trans (Effect.translateBind m _ (f x)) (Effect.bindCong _ _ _ (y =>
+        Eq.trans (Effect.translateBind m _ (List.map [e := Effects.Ops op1 res1] rest f))
+          (Eq.cong (moved => bind moved (ys => Effect.Comp.Done [y, ..ys])) (movedMap m f rest))))
+
+theorem movedForEach ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a: Type]
+    (m: SigMap op1 res1 op2 res2) (f: a → Comp op1 res1 ()) (xs: List a):
+    translate m (List.forEach [e := Effects.Ops op1 res1] xs f)
+      = List.forEach [e := Effects.Ops op2 res2] xs (x => translate m (f x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.trans (Effect.translateBind m _ (f x)) (Effect.bindCong _ _ _ (_ => movedForEach m f rest))
+
+theorem movedFilterMap ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (m: SigMap op1 res1 op2 res2) (f: a → Comp op1 res1 (Option b)) (xs: List a):
+    translate m (List.filterMap [e := Effects.Ops op1 res1] xs f)
+      = List.filterMap [e := Effects.Ops op2 res2] xs (x => translate m (f x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.trans (Effect.translateBind m _ (f x)) (Effect.bindCong _ _ _ (y =>
+        Eq.trans (Effect.translateBind m _ (List.filterMap [e := Effects.Ops op1 res1] rest f))
+          (Eq.cong (moved => bind moved (ys => Effect.Comp.Done (List.consSome y ys))) (movedFilterMap m f rest))))
+
+theorem movedFlatMap ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (m: SigMap op1 res1 op2 res2) (f: a → Comp op1 res1 (List b)) (xs: List a):
+    translate m (List.flatMap [e := Effects.Ops op1 res1] xs f)
+      = List.flatMap [e := Effects.Ops op2 res2] xs (x => translate m (f x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.trans (Effect.translateBind m _ (f x)) (Effect.bindCong _ _ _ (y =>
+        Eq.trans (Effect.translateBind m _ (List.flatMap [e := Effects.Ops op1 res1] rest f))
+          (Eq.cong (moved => bind moved (ys => Effect.Comp.Done (List.append y ys))) (movedFlatMap m f rest))))
+
+theorem movedFoldLeft ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (m: SigMap op1 res1 op2 res2) (f: b → a → Comp op1 res1 b) (xs: List a) (initial: b):
+    translate m (List.foldLeft [e := Effects.Ops op1 res1] xs initial f)
+      = List.foldLeft [e := Effects.Ops op2 res2] xs initial (y x => translate m (f y x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.trans (Effect.translateBind m _ (f initial x)) (Effect.bindCong _ _ _ (y => movedFoldLeft m f rest y))
