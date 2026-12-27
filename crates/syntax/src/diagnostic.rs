@@ -65,6 +65,11 @@ pub enum Kind {
     /// literal, which is checked again with one, takes this, so it is never
     /// shown (SW-8109, SW-7737).
     ItemsJoin,
+    /// A `match` in a proof didn't find an expression it is on, which the
+    /// first label is at, and nothing more is known of why. A failed arm's
+    /// error that says what the goal has instead says it all, and takes this
+    /// one's place (SW-8742).
+    MatchNotFound,
     /// `auto` could neither prove nor refute what it was asked.
     StuckGoal,
     /// `auto` found what it was asked false.

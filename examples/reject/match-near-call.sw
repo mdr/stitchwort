@@ -1,7 +1,7 @@
 -- expect-error: E-REFL
--- expect-warning: W-MATCH-NOT-FOUND
 -- A `match` on a call the goal hasn't got, where it has the same call with
--- one other argument: the error of the arm shows the call the goal has.
+-- one other argument: the error of the arm shows the call the goal
+-- has, and no warning beside it says again that it isn't there (SW-8742).
 import Std (Nat, Option, List)
 
 --| The first of `rows` that is `n`, looked for from one end or the other.

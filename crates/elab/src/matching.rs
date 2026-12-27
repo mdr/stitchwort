@@ -4845,7 +4845,16 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
         }
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
-        let used = body.as_ref().ok().map(|body| free_levels(body, depth));
+        // A `_` in one is an unknown applied to all it may use, the equation
+        // too, so where it is solved what counts is its solution. One still
+        // open may yet be solved with the equation.
+        let used = body
+            .as_ref()
+            .ok()
+            .map(|body| match cx.e.zonk_keeping(body, depth, &|_| true) {
+                Ok(solved) => free_levels(&solved, depth),
+                Err(_) => free_levels(body, depth),
+            });
         let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
         // The expressions warned about, here or on an earlier try.
         let mut unfound = Vec::new();
@@ -5548,6 +5557,8 @@ fn not_found(
         let eta = lambda_applies_head(goal_shown_term, &s.term)
             && has_lambda(goal_normal)
             && !normal.as_ref().is_some_and(has_lambda);
+        // Whether a note says why, in this `match`'s own case.
+        let mut advised = false;
         let mut warning = Diagnostic::warning(
             "W-MATCH-NOT-FOUND",
             "this `match` didn't find its expression in the goal, so every arm has the goal \
@@ -5561,6 +5572,7 @@ fn not_found(
         if let Some(normal) = normal
             && goal_folded.is_some_and(|folded| occurs(&s.term, folded))
         {
+            advised = true;
             let normal_shown = pretty::term_for_message_in(&g, cx.e, &names, normal);
             let goal_normal_shown = pretty::term_for_message_in(&g, cx.e, &names, goal_normal);
             warning = warning.with_note(format!(
@@ -5574,6 +5586,7 @@ fn not_found(
              before the `match`)",
         );
         if eta {
+            advised = true;
             warning = warning.with_note(
                 "the goal has a function written as a lambda: a function given without its \
                  argument (`f x`) is not the same term as `y => f x y`, so write the lambda",
@@ -5583,6 +5596,7 @@ fn not_found(
             warning = warning.with_note(note);
         }
         if let Some(note) = in_field_note(cx, s, normal.as_ref(), &shown, goal) {
+            advised = true;
             warning = warning.with_note(note);
         }
         // Every expression is looked for before any is decided, so one that
@@ -5595,6 +5609,7 @@ fn not_found(
                 })
         });
         if let Some((_, (other, _))) = other {
+            advised = true;
             let other = pretty::term_for_message_in(&g, cx.e, &names, &other.term);
             let this = pretty::term_for_message_in(&g, cx.e, &names, &s.term);
             warning = warning.with_note(format!(
@@ -5605,6 +5620,9 @@ fn not_found(
                  its arm. Or leave the splitting to `cases`, which takes the decisions in \
                  the program's order"
             ));
+        }
+        if !advised {
+            warning = warning.with_kind(stitchwort_syntax::Kind::MatchNotFound);
         }
         out.push((i, warning));
     }
