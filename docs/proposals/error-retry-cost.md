@@ -1451,3 +1451,50 @@ At 6 levels the first went from 243 to 0.
   worked out.
 - *A helper to come.* `() => …` drafts one, which computes only in the next attempt. An error
   after it might be mended by that, so it isn't carried past that `let`.
+
+## 21. The receiver of a dot call, inferred twice (27 December 2026)
+
+SW-8780. A wrong argument inside *n* calls that are worked out and
+perform, with a dot call on each result, took twice the steps for each level more:
+
+```text
+((pick (Some lf) lf) (((pick (Some lst) lst) ()).take "a")).reverse
+```
+
+**Why.** Not a retry that is counted: `pure_first` fires once each time the innermost argument
+is reached, and that is what doubled. `x.reverse` is elaborated as `List.reverse x`, and to find
+that it is `List`'s, `x` is inferred and that is undone (`dot::prefix_form`). Where `x` failed,
+its error was dropped and the call elaborated by dot notation, which infers `x` first. That is
+the same inference from the same state, so it fails the same. With an `x` that has another such
+call in an argument, each level did all below it twice.
+
+**What is built.** The error is kept for that second time (`dot::FailedReceiver`, which has the
+argument), in one place, and is given again only if the call, the solutions, all else the
+attempt keeps, the context and the rules in force are what they were and nothing was undone in
+between. It isn't kept if it waits for more to be known, is for want of room, or if the receiver
+left more than warnings beside it: a drafted helper, another arm's error, an open goal, or notes
+for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
+
+| levels | steps, before | after | `pure_first` fired, before | after |
+|---|---|---|---|---|
+| 4 | 151,217 | 75,237 | 45 | 21 |
+| 8 | 2,605,241 | 298,327 | 765 | 73 |
+| 16 | no verdict in a minute | 1,491,863 | | 273 |
+
+[measured]
+
+**What is left.**
+
+- The steps grow as the square of the depth: each level is tried as plain code, all the way
+  down, before it is run.
+- With code navigation on (the language server, `check --index`) a receiver that failed may
+  have noted what its names refer to and the types of its parts, and then its error isn't kept.
+  The steps still double there, from a lower start: 705,551 at 8 levels (2,605,241 before),
+  2,198,987 at 10 and 7,699,895 at 12, where a plain `check` takes 746,693 [measured with
+  `check --index`]. The references could be kept with the error and noted again. The types may
+  mention unknowns that are undone, so they would have to be printed first.
+- Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
+  failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
+  steps to 131,346 at 6 levels [measured].
+- With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
+  fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].

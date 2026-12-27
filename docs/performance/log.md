@@ -212,6 +212,18 @@ Steps of the checker, measured; the account is in
   programs, which this doesn't change.
 - **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
   `mulWholeCross` goes from 435 to 486 thousand.
+
+### A mistake deep in the receivers of dot calls is found once a level (SW-8780)
+
+- **Problem:** a wrong argument under *n* computed calls, each with a dot call on its result
+  (`((pick (Some lf) lf) (…)).reverse`), took about twice the steps for each level more.
+- **Change:** the receiver of a dot call is inferred to find the call's function and, where that
+  failed, was inferred again as the call's. Its error is now kept for that second time
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 20).
+- **Measured, steps:** at 4 levels 151,217 to 75,237, at 8 levels 2,605,241 to 298,327, at 16
+  1,491,863, where there was no verdict in a minute. A misspelt name instead: the same.
+- **What is left** grows as the square of the depth, since each level is still tried plainly
+  before it is run.
 ### A proof that matches on a test since changed (SW-8809)
 
 Steps of the checker, measured; the account is in
