@@ -1,5 +1,5 @@
 {
-  "next": 8757,
+  "next": 8759,
   "tickets": [
     {
       "id": 47,
@@ -91184,7 +91184,7 @@
     {
       "id": 8747,
       "title": "A literal such as 1000 as a loop's bound in a theorem's program is unrolled: over 100 s and no error; name the number",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91192,7 +91192,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 13, obstacle 3, met twice. With the number as a parameter it takes seconds. At least say it in the note about steps so far and in the guide.",
+      "body": "Trial 13, obstacle 3, met twice. With the number as a parameter it takes seconds. At least say it in the note about steps so far and in the guide.\n\nA message (cae2db81b8, 080b80175c), in batch 86: it names the recursion, the literal and where it is written, and says to make it a parameter or an opaque def. The core record is write only: steps identical, no measurable time. The unrolling itself is SW-8757.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91200,7 +91200,7 @@
     {
       "id": 8748,
       "title": "search inside a project checks the project first (90 s with a slow failing theorem in it), and doesn't look in the documentation's text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91208,7 +91208,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 13, obstacle 4: answer from the library at once. 'next page' finds nothing though Client.linkedPages' doc has the words.",
+      "body": "Trial 13, obstacle 4: answer from the library at once. 'next page' finds nothing though Client.linkedPages' doc has the words.\n\nDone (d79a34a49d), read by the orchestrator, in batch 86: a search gives the project's uncached proofs 3 s in all and names what it left out; with a slow failing theorem 5.6 s where there was no answer in 200 s. Quoted and plain words are found in docs too, below names, with the sentence. Model result: Opus, worked, 71 min with SW-8747 and 8753 (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91280,7 +91280,7 @@
     {
       "id": 8753,
       "title": "The accept examples test ignores a warning that an example doesn't declare, so a new false warning passes unseen",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91288,7 +91288,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8408's lane, 27 Dec. task example:run (dev/example-run) follows the same rule.",
+      "body": "From SW-8408's lane, 27 Dec. task example:run (dev/example-run) follows the same rule.\n\nDone (670f7a0158), in batch 86: 89 examples had undeclared warnings; they are pinned in warning_pins.tsv, a new one fails, in the test and in task example:run.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91337,6 +91337,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8757,
+      "title": "Two equal programs with a literal in them (pages 1000) are compared by unrolling them, 154.7 M steps against 16 k with a parameter: compare the folded calls first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8758,
+      "title": "Small: the 89 examples with undeclared warnings (warning_pins.tsv) could be cleaned, most L-MATCHES and W-UNREACHABLE; 16 std declarations take slightly different steps in a cargo build and a test build (features?); sql-only-reads-writes takes 34 s to be refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8748's lane, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
