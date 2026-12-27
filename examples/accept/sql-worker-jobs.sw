@@ -2,7 +2,7 @@
 -- their own: the place is taken because of what was counted there. Each guest is
 -- a job by itself, `offer`, and the round only calls it for one after another,
 -- so that a guest whose job fails doesn't stop the next. One theorem about the
--- job (`Sql.keepsThenWorkingAt`) is then enough, for `Sql.everyMixtureKeeps` is
+-- job (`Sql.keepsThenWorking`) is then enough, for `Sql.everyMixtureKeeps` is
 -- about any number of jobs, one after another or at the same time as other
 -- workers' and requests. (docs/guide, chapter 16; SW-8776)
 import Std (Clock, Empty, Fail, IO, Instant, List, Nat, Option, Result, Sql, Text, Throw)
@@ -91,11 +91,7 @@ theorem tellSteps ∀ (api: Origin) (place: Option Nat): Sql.WorkerSteps Course.
 theorem offerKeeps ∀ (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way) (now: Instant)
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.workerOutcome now answers (() => offer api guest)) :=
-  Sql.keepsThenWorkingAt
-    [first := claimed guest]
-    [next := _ => tell api]
-    (claimedGives course way guest now before)
-    (place _ => tellSteps api place)
+  Sql.keepsThenWorking [next := tell api] (claimedGives course way guest now before) (place _ => tellSteps api place)
 
 --| A job, at its own time, with what its call was answered.
 type Job = { guest: Nat, now: Instant, answers: Client.Answers }
