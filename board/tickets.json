@@ -1,5 +1,5 @@
 {
-  "next": 8766,
+  "next": 8768,
   "tickets": [
     {
       "id": 47,
@@ -91291,7 +91291,7 @@
     {
       "id": 8749,
       "title": "Small gaps from trial 13: an unknown attribute @[sql.name] causes six errors 'is a proposition'; everyHandler _ takes 30-95 s to refuse a wrong proof, 4-25 s with the routes listed; guide examples for saving page by page and for a test client against a service that itself calls out; .impossible refused for [r] = [] in one place",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91299,7 +91299,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-8739-trial-13-parcels.md, obstacles 5 to 7.",
+      "body": "docs/reviews/SW-8739-trial-13-parcels.md, obstacles 5 to 7.\n\nDone, six commits (9244ec2ba5 to 1cec24c107), read by the orchestrator, in batch 87. A wrong proof of one of the trial's six routes: 223 to 100 M steps at worst with _ for the routes (right proofs 46 to 34 M), and the error names that route. Routes written out are still about seven times dearer, and their right proofs 6 % dearer than before. noCalls names the law that fits, checked before it is named; an unknown attribute gives one error; .impossible on an equation says to use cases; laws for .answers and .answersBytes; chapter 16 copies a list page by page. Model result: Opus, worked, 68 min (est. 80).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91556,6 +91556,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8754, shape 17, 27 Dec. By name, Few.kept few ..., the message shows ys.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8766,
+      "title": "A guard has slipped: a mistake under nested matches adds 61.8 M steps against a limit of 25 M (14 M after SW-8326); failed_arm_cost::an_error_under_nested_matches_is_found_in_a_few_checks fails on batch 86's base",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8749's lane, 27 Dec, and not its doing. The batch checks didn't run failed_arm_cost: they do from batch 87 on. See first whether lane/SW-8725 mends it. Beside it: routes written out cost seven times what _ does; trying rows_known before settle_body when the failure is under an open row might halve that (estimate).\n\nLane started 04:21 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8767,
+      "title": "Client.linkedPages can't hand out a page at a time, or be told which hosts it may follow",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8749. Following links to another host is a matter of safety, so Matt's to decide if a program needs it; chapter 16 shows how to take only the cursor.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
