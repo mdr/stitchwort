@@ -80560,7 +80560,7 @@
     {
       "id": 8153,
       "title": "Recording one example's hashes takes minutes: task snap:hashes NAME= took 599 s for one new example (load 15), 131 s here",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80570,7 +80570,7 @@
       "epic": "test-infra",
       "body": "hash_stability::examples with EXAMPLES set. Find what it does besides the named example (all projects: see SW-8072; the library uncached?).",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -85146,7 +85146,7 @@
     {
       "id": 8417,
       "title": "stitchwort version says 'unknown' in a lane's build: name the commit, or the time of the build, so that a stale compiler is seen at once",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85156,7 +85156,7 @@
       "epic": "test-infra",
       "body": "From SW-8367: 10 min lost to a worktree's release binary older than its branch.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -85210,7 +85210,7 @@
     {
       "id": 8421,
       "title": "Run named examples with a compiler that is already built, without building the test binary",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85220,7 +85220,7 @@
       "epic": "test-infra",
       "body": "From SW-8363's lane: it would save lanes minutes on each round.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
