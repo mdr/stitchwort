@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected a parameter's name, but found `_`
+    ╭─[ reject/underscore-parameter.sw:10:14 ]
+    │
+ 10 │ def unnamed (_: Nat) (n: Nat): Nat := n
+    │              ┬  
+    │              ╰── here
+    │ 
+    │ Note: a definition's parameter always has a name, which its callers may write (`f (count := 1)`): give one that isn't used any name, such as `_count`
+────╯
