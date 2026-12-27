@@ -92174,7 +92174,7 @@
     {
       "id": 8794,
       "title": "Findings of SW-8788: the note 'X is the law that fits here' appears only when an argument doesn't fit, not when the conclusion doesn't; jobs.forEach note could be elaborated in the program's own row, so that the loop laws fit; hiredAtKeeps (trial 15) takes 180 M steps for two tests around a transaction; no law carries a Sql.outcome proof into Sql.workerOutcome for a worker that calls nobody",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92187,7 +92187,8 @@
       "updated": "2026-12-27",
       "commits": [
         "8c32b48a56",
-        "d5d1364bdd"
+        "d5d1364bdd",
+        "c8a61ebfaf"
       ]
     },
     {
@@ -92212,7 +92213,7 @@
     {
       "id": 8796,
       "title": "In a pure function pure_first fires 3^(n-1) times for a mistake under n nested local functions (243 at 6 levels); right programs with nested local functions grow too, 14.5 M more steps at 9 levels than at 3",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92440,7 +92441,7 @@
     {
       "id": 8809,
       "title": "A stale match in a proof is retried for minutes after the right error is found: 85 s for a 50-line file, over 590 s in the project; and through a helper the error doesn't name the stale test",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92452,7 +92453,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "674d6ea14b"
+        "674d6ea14b",
+        "85a62b2155",
+        "1e2232a47a"
       ]
     },
     {
@@ -92478,7 +92481,7 @@
     {
       "id": 8811,
       "title": "Sql.Closed.aroundIs runs out of budget (E-REWRITE-BUDGET) when the handler reads the clock itself and has a transaction of three helpers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92490,13 +92493,14 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "7436418bca"
+        "7436418bca",
+        "79382949ba"
       ]
     },
     {
       "id": 8812,
       "title": "Small finds of trial 16: steps.keeps before can't work out the service (probes/keeps.sw); an imported function named ask is taken for an operation in a theorem; E-ABILITY for Clock in a theorem about Sql.outcome should name Sql.outcomeAt; import N (.., X) isn't read; a law that the number an add makes is new",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92512,7 +92516,10 @@
         "71f3ebda4e",
         "160389830e",
         "d827c4f0c1",
-        "7cd3df66b5"
+        "7cd3df66b5",
+        "a66a65264f",
+        "879efbd79c",
+        "79382949ba"
       ]
     },
     {
@@ -92534,7 +92541,7 @@
     {
       "id": 8814,
       "title": "L-SPLIT-TRANSACTION fires on a main that asks a question before it serves, which the guide now recommends: stay quiet when the read only decides whether to stop?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92546,7 +92553,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "231589eb3c"
+        "231589eb3c",
+        "a8e705fd9f",
+        "c8a61ebfaf"
       ]
     },
     {
@@ -92650,7 +92659,7 @@
     {
       "id": 8821,
       "title": "Probe: laws about steps for a row that ends in e, by one induction over the computation: would replace the three wide inductions and the ability nobody performs, and let a worker log",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92662,7 +92671,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "ef8c1cf446"
+        "ef8c1cf446",
+        "f07b80c226"
       ]
     },
     {
@@ -92700,7 +92710,7 @@
     {
       "id": 8824,
       "title": "A changed test that reads the database, (reservedOn ..).fetch + .. > .., isn't named as the stale match: the search finds no such comparison in the folded goal",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92734,7 +92744,7 @@
     {
       "id": 8826,
       "title": "Trial 17: somebody inherits a proved service they didn't write: finds a reported bug, mends it, adds a feature, and says what the theorems promise",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92746,7 +92756,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "a07dd349fc"
+        "a07dd349fc",
+        "c726e01534"
       ]
     },
     {
@@ -92784,7 +92795,7 @@
     {
       "id": 8829,
       "title": "L-SPLIT-TRANSACTION on a value read before serving and used in a handler advises one transaction round both, which is impossible there: say to read it again in the handler",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92834,7 +92845,7 @@
     {
       "id": 8832,
       "title": "Guide: somebody inherits a proved service; types of their own for ids, so that a route can't exchange a shelf and a product",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92846,13 +92857,14 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "cd2d354b3f"
+        "cd2d354b3f",
+        "9fc92a2c52"
       ]
     },
     {
       "id": 8833,
       "title": "A new rule that rests on an old one: no law joins them, so 150 lines of the inherited proofs were changed to hand the old rule on",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92864,7 +92876,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "ada5bbe523"
+        "ada5bbe523",
+        "a8e705fd9f",
+        "caefa5e848"
       ]
     },
     {
@@ -92905,7 +92919,7 @@
     {
       "id": 8836,
       "title": "Sql.Steps rule (() => read ()) is accepted for a handler that reads the clock and leaves a goal nobody can use: point to Sql.StepsWithClock",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92939,7 +92953,7 @@
     {
       "id": 8838,
       "title": "Columns with a new type: a general law for Sql.isHolds, and a checked Sql.Ranked.through as Sql.Stored has, so that audit needn't name the instance",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92957,7 +92971,7 @@
     {
       "id": 8839,
       "title": "Example: doctors on call (write skew), proved: at least one is on call however requests interleave, and the split version shown to break it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92969,7 +92983,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "514628a326"
+        "514628a326",
+        "b78c9a137f",
+        "e23318fbe9"
       ]
     },
     {
@@ -93007,7 +93023,7 @@
     {
       "id": 8842,
       "title": "The notes that name a law: 'carries it over' depends on what was checked before it (all its tries share 3 M steps), and the new one tries only the first 8 by name, so with Sql imported Nat.leRefl no longer leads to Nat.zeroLe",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93026,7 +93042,7 @@
     {
       "id": 8843,
       "title": "Laws for 'at least one' rules: a sum of Nats above 0 has an element whose part is above 0; a row there before a set is there after it, changed or not",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93044,7 +93060,7 @@
     {
       "id": 8844,
       "title": "A throwaway PostgreSQL for lanes: a script that starts one on a free port and always stops it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93062,7 +93078,7 @@
     {
       "id": 8845,
       "title": "audit doesn't name a wrong order for text: .orderBy [ranked := Sql.Worded.ranked [a := Text]] .name passes, though PostgreSQL sorts that column by its own collation",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93074,13 +93090,14 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "e3db78affe"
+        "e3db78affe",
+        "a8e705fd9f"
       ]
     },
     {
       "id": 8846,
       "title": "Paging by a column with a type of its own needs a hand-written Sql.Ranked.Apart: it should follow from Sql.Stored's back law",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93092,13 +93109,14 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "43e580a50a"
+        "43e580a50a",
+        "7110b71c95"
       ]
     },
     {
       "id": 8847,
       "title": "audit doesn't name a Sql.Stored given by hand: .whereIs [stored := otherWay] .count 1 sends -1, while the model finds the row with 1",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93110,7 +93128,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "3e01af9319"
+        "3e01af9319",
+        "795058b02e"
       ]
     },
     {
@@ -93497,7 +93516,7 @@
     {
       "id": 8871,
       "title": "Batch 92's four failing tests: nested dot calls with an error dearer (dot_prefix), on-call-apart.sw only warns, shelfIsNew's doc example, apartThrough in the list of decision procedures",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
