@@ -1,5 +1,5 @@
 {
-  "next": 8872,
+  "next": 8877,
   "tickets": [
     {
       "id": 47,
@@ -93380,7 +93380,7 @@
     {
       "id": 8864,
       "title": "Trial 18: room bookings that never overlap, written from the guide, proved for any interleaving and tried on PostgreSQL with requests at once",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93388,10 +93388,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "27 Dec. A rule between rows (no two bookings of a room overlap), which a check before an add breaks under concurrency as in the doctors example (SW-8839). Uses dev/with-postgres (SW-8844).\n\nStarted 15:30 on 27 Dec, Opus, est. 60 min, stop at 90, no compiler build; lane/SW-8864 from batch 93, compiler of batch 92.",
+      "body": "27 Dec. A rule between rows (no two bookings of a room overlap), which a check before an add breaks under concurrency as in the doctors example (SW-8839). Uses dev/with-postgres (SW-8844).\n\nStarted 15:30 on 27 Dec, Opus, est. 60 min, stop at 90, no compiler build; lane/SW-8864 from batch 93, compiler of batch 92.\n\nFinished and merged into batch 93 (1a51e69d62). Verdict: yes, with three reservations. First run after 12 min, all rules proved after 21; race on PostgreSQL 0 overlaps in 50 rounds, 50 without the transaction. Findings filed as SW-8872 to SW-8876. Model result: Opus, worked, 43 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "1a51e69d62"
+      ]
     },
     {
       "id": 8865,
@@ -93501,6 +93503,86 @@
       ],
       "epic": "test-infra",
       "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8872,
+      "title": "A proof that matches on a query the handler doesn't ask: name the match, and fail sooner",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 1. The handler asks inTheWay, the proof matches on othersInTheWay: no verdict in 280 s, and the error held back is a type mismatch at the last line. The mistaken match gets no W-MATCH-NOT-FOUND, with ? in the arms or with proofs (wrong-query.sw 45 lines, 7 s; wrong-query-four.sw 25 s; wrong-query-quiet.sw, wrong-query-warned.sw). Wished: this match is on a query that the handler doesn't ask here; it asks …. The time is partly SW-8621 and SW-8740.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8873,
+      "title": "A handler that only reads and whose answer can fail (rows.map .view with {Fail}) isn't proved by rule => cases; the form that is, room => room.view, gets the hint L-METHOD-SECTION, which breaks the proof",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8874,
+      "title": "Guide chapter 15: a rule with a clock for any moment no request's clock is past; a start question about pairs of rows; old rows kept as exceptions to a new rule; what a cancel leaves",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 3 and 5, and step 3's break D: a cancel that also deletes every later booking passes every proof about rules, so a theorem on what a handler leaves alone is worth showing. The clock's rule needs a type of request that carries its own proof (Timely in Proofs.sw).\n\nStarted 16:13 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8874 from batch 93.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8875,
+      "title": "A query parameter that must be given: .query always gives an Option, so each handler refuses by hand",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 4. New in the library and seen by its users: the name and the answer's code are to be proposed first.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8876,
+      "title": "Small finds of trial 18: a sum law for setExisting as there is for set, one for the others and this one; List.join's note offers Sql.Piece.join, not joinWith; def main: {IO} Unit should say write ()",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
