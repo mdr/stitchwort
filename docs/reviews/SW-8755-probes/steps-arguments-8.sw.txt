@@ -1,0 +1,19 @@
+def one (b: Bool): Bool := match b with
+  | True => True
+  | False => False
+
+def slow: Nat -> Bool
+  | Zero => True
+  | Succ k => one (slow k)
+
+def heavy (k: Nat) (b: Bool): Bool := match slow k with
+  | True => one b
+  | False => one (one b)
+
+def K (h x: Bool): Prop := match h with
+  | True => x = True
+  | False => x = False
+
+def LemT (h b: Bool): Prop := ∀ (x1: Bool) (e1: x1 = True) (k1: K h x1) (x2: Bool) (e2: x2 = True) (k2: K h x2) (x3: Bool) (e3: x3 = True) (k3: K h x3) (x4: Bool) (e4: x4 = True) (k4: K h x4) (x5: Bool) (e5: x5 = True) (k5: K h x5) (x6: Bool) (e6: x6 = True) (k6: K h x6) (x7: Bool) (e7: x7 = True) (k7: K h x7) (x8: Bool) (e8: x8 = True) (k8: K h x8) (eb: b = True) => True = True
+
+theorem use ∀ (r: True = True) (kk: K True True) (lem: ∀ (b: Bool) => LemT (heavy 300 b) b): True = True := lem _ _ r kk _ r kk _ r kk _ r kk _ r kk _ r kk _ r kk _ r kk r

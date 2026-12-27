@@ -1,0 +1,13 @@
+def one (b: Bool): Bool := match b with
+  | True => True
+  | False => False
+
+def lastly (b: Bool): Bool := match b with
+  | True => True
+  | False => False
+
+def whole (x: Bool) (n: Nat): (Nat, Bool) := (n, x)
+
+theorem use ∀ (lem: ∀ (n: Nat) => whole (lastly (one (one (one (one (Std.Nat.leq 3 n)))))) n = (n, True)): whole (lastly True) 5 = (5, True) := lem _
+
+theorem explicit ∀ (lem: ∀ (n: Nat) => whole (lastly (one (one (one (one (Std.Nat.leq 3 n)))))) n = (n, True)): whole (lastly True) 5 = (5, True) := lem 5
