@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE-UNKNOWN] Error: unknown attribute `sql.name`
+   ╭─[ reject/attribute-unknown-type-used.sw:6:19 ]
+   │
+ 6 │ type Parcel = { @[sql.name "number"] id: Nat, name: Text }
+   │                   ────┬───  
+   │                       ╰───── not an attribute the compiler knows
+   │ 
+   │ Note 1: did you mean `js.name`?
+   │ 
+   │ Note 2: the attributes are `noReceiver`, `tailrec`, `reading`, `time`, `nativeTime`, `walk`, `walk.bind`, `walk.done`, `walk.weaken`, `allow`, `mark`, `mark.help`, `mark.words`, `json`, `json.name`, `json.names`, `json.tag`, `json.other`, `json.text`, `json.digits`, `json.as`, `json.either`, `js.tag`, `js.enum`, `js.name`, `shared.read`, `shared.write`, `shared.whole`, `audit.byWord`, `auto.help`, `js.optional`, `js.unboxed` and `sql`
+───╯

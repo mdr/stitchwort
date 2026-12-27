@@ -2,7 +2,7 @@
 
 A bakery sells cakes and takes the money through a payment company's API. Now there are two memories, our database and theirs, and no transaction covers both. A call can fail after the money was taken. This chapter puts the calls of [chapter 12](12-write-a-service.md#calling-an-http-api) and the database of [chapter 14](14-a-service-with-a-database.md) together so that nobody is charged twice and no order is lost.
 
-The program is one file, [examples/bakery.sw](examples/bakery.sw). Only one section, [A paid order stays paid](#a-paid-order-stays-paid), needs [chapter 15](15-a-rule-about-every-request.md). The payment company is made up; what is said of real ones has a link.
+The program is one file, [examples/bakery.sw](examples/bakery.sw), but for [Copying their list](#copying-their-list-a-page-at-a-time), which has [its own](examples/carrier-list.sw). Only one section, [A paid order stays paid](#a-paid-order-stays-paid), needs [chapter 15](15-a-rule-about-every-request.md). The payment company is made up; what is said of real ones has a link.
 
 ## Not the call first
 
@@ -721,8 +721,118 @@ The answers of the two are of different types, and the rule isn't about them, so
 - **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)). A program that may stand still meanwhile puts `Client.waiting` round its calls ([chapter 12](12-write-a-service.md#waiting-for-a-rate-limit)).
 - **A form for a body**, as many payment APIs want: `.form` on the path, in place of `.body T` ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **A list with one item that doesn't read**: `List (Json.Tried T)` keeps the others ([chapter 12](12-write-a-service.md#calling-an-http-api)).
-- **A copy of their list in a table of yours**: `table.insertOrChange row` for each item, new or not ([chapter 14](14-a-service-with-a-database.md#writes-and-why-one-is-refused)). Don't save it with `written`, which fails. The values are theirs, and one the database can't hold, such as a number past `bigint`, would end every sync at that item. Ask `write.refused` first, or `match` on the answer, then log the item and go on.
+- **A copy of their list in a table of yours**: [below](#copying-their-list-a-page-at-a-time). `table.insertOrChange row` for each item, new or not ([chapter 14](14-a-service-with-a-database.md#writes-and-why-one-is-refused)). Don't save it with `written`, which fails. The values are theirs, and one the database can't hold, such as a number past `bigint`, would end every sync at that item. Ask `write.refused` first, or `match` on the answer, then log the item and go on.
 - **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+
+## Copying their list, a page at a time
+
+A long list comes in pages, and a copy of it should keep each page as it comes: if the tenth fails, nine are saved. `Client.linkedPages` ([chapter 12](12-write-a-service.md#calling-an-http-api)) gives all the pages at once, and stops at a link to an address that isn't under the one you call. Both are in the way here, where we reach the carrier through a proxy and its links name its own host. So take the cursor out of the link, and use it in a call of your own:
+
+<!-- snippet: carrier-list.sw#page -->
+```stitchwort
+@[json, sql]
+type Shipment = { code: Text, status: Text }
+
+def Carrier.shipments: Path (Option Text) := Path.from "shipments" |> .query (Hole.text "cursor")
+
+--| Where their links point. We reach them through a proxy, at another address.
+def Carrier.named: Origin := Origin.of "https://panel.carrier.example/api"
+
+--| The cursor in a link of theirs, and nothing else of it: the link's own host is never called.
+def Carrier.cursorIn (link: Text): Option Text :=
+  let (_, query, _) <- Carrier.named.follow link
+  query.lookup "cursor"
+
+--| A page of the list, and the cursor of the next.
+def Carrier.page (proxy: Origin) (cursor: Option Text): {Client} Result (List Shipment, Option Text) Problem :=
+  let response <- Client.callWhole Get proxy Carrier.shipments cursor
+  let shipments <- Client.reads "GET shipments" response (List Shipment)
+  let broken := (why: Text) =>
+    Misread { asked = "GET shipments", status = Some response.status, why, shown = "the link header" }
+  match response.nextLink with
+    | Ok None => Ok (shipments, None)
+    | Ok (Some link) =>
+      match Carrier.cursorIn link with
+        | Some next => Ok (shipments, Some next)
+        | None => Err (broken "a next page with no cursor of theirs")
+    | Err why => Err (broken why)
+```
+
+`origin.follow link` reads an address under `origin`, and gives `None` for any other. The program still calls only the proxy, whatever the link says.
+
+`Client.pages` asks for the pages in turn, and what it is given to ask with may do more than ask. Here it saves the page too, and passes on what couldn't be saved in place of the page's items:
+
+<!-- snippet: carrier-list.sw#copy -->
+```stitchwort
+type Shop = { shipments: List Shipment }
+
+def Shipments.table: Sql.Table Shop Shipment := Sql.table .shipments (key := .code)
+
+--| Saves a shipment, new or not; or says why it can't be kept.
+def kept (shipment: Shipment): {Sql Shop, Fail} Option Text := match (Shipments.table.insertOrChange shipment).save with
+  | Ok _ => None
+  | Err clash => Some "${shipment.code}: ${clash}"
+
+--| Copies the whole list, each page saved before the next is asked for. What it gives is what couldn't be kept.
+def copied (proxy: Origin): {Client, Sql Shop, Fail} Result (List Text) (Http.Unfinished Text) :=
+  Client.pages
+    (most := 100)
+    (cursor =>
+      match Carrier.page proxy cursor with
+        | Ok (shipments, next) => Ok (shipments.filterMap kept, next)
+        | Err problem => Err problem)
+    (.fst)
+    (.snd)
+```
+
+No transaction goes round it, since a call can't be in one. If it breaks off, run it again: a shipment that is there already is written over with the same values.
+
+### A client of a service that calls out
+
+The desk has a program that calls ours, and ours calls the carrier. A test of the desk's program needs both, but a program can have only one `Client` at a time. So answer our own calls inside the answer to the desk's:
+
+<!-- snippet: carrier-list.sw#service -->
+```stitchwort
+--| The service's one call: copy the list now.
+def Desk.copy: Endpoint () (List Text) := Endpoint.on Post (Path.from "copy").path (List Text)
+
+def respond (proxy: Origin) (request: Request): {Client, Sql Shop, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.serving Desk.copy (() =>
+        match copied proxy with
+          | Ok lost => lost
+          | Err _ => Http.refuse Status.serviceUnavailable "not_copied" "the carrier's list broke off")
+    ]
+    request
+```
+
+<!-- snippet: carrier-list.sw#tests -->
+```stitchwort
+def proxy: Origin := Origin.of "http://127.0.0.1:9000"
+
+--| The carrier: two pages, the first with the link as its manual shows it. `down` is a carrier that fails at the second.
+def carrier (down: Bool): Client.Answers := count _ =>
+  let page := (code: Text) => Http.okText "application/json" "[{\"code\":\"${code}\",\"status\":\"announced\"}]"
+  match count with
+    | 0 => Ok ((page "A1").withHeader "link" "<https://panel.carrier.example/api/shipments?cursor=p2>; rel=\"next\"")
+    | _ => if down then Err (Unanswered.NoAnswer "5 s") else Ok (page "B2")
+
+--| The desk's own call, answered by our service, with the shop as it is afterwards.
+def atDesk (answers: Client.Answers): (Shop, Result (List Text) Problem) := Sql.onModel { shipments = [] } Kept (() =>
+  Client.answeredBy (request => Client.given answers (() => Http.answer (respond proxy) request)) (() =>
+    Desk.copy.call (Origin.of "http://shop.internal") ()))
+
+test "both pages are saved, and the desk is told that nothing was lost" :=
+  let (shop, told) := atDesk (carrier (down := False))
+  (shop.shipments.map (.code)).sort == ["A1", "B2"] ∧ told.toOption == Some []
+
+test "the page before the one that failed is saved" :=
+  let (shop, told) := atDesk (carrier (down := True))
+  shop.shipments.map (.code) == ["A1"] ∧ told.isErr
+```
+
+Outermost is `Client.answeredBy`, for the desk's call. Its function runs our service on the request, with `Client.given` round it for the calls that the service makes. `Client.given` begins again at the first answer with each request of the desk's.
 
 ## What isn't there
 

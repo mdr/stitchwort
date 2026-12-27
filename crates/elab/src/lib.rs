@@ -4131,7 +4131,23 @@ impl Elaborator {
         {
             self.mark_abstract(d);
         }
-        self.data_attributes(decl, d)?;
+        // A type whose attribute is wrong is still the type: it gets its fields
+        // and the rest, so that what uses it has no error of its own.
+        let attributes = self.data_attributes(decl, d);
+        let rest = self.after_data_attributes(decl, d);
+        attributes.and(rest)
+    }
+
+    /// [`Self::after_data`], once the type's attributes are read.
+    fn after_data_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
+        let Decl::Data {
+            name: data_name,
+            ctors,
+            ..
+        } = decl
+        else {
+            unreachable!()
+        };
         if let Decl::Data {
             new_type: Some(new_type),
             ..
@@ -4752,7 +4768,9 @@ impl Elaborator {
     /// Outside the body's other retries, so a body one of them saves is as
     /// it was, and one that checks keeps its terms. If no further attempt
     /// checks, but for goals left open (`?`), the first is run again and its
-    /// error is the answer.
+    /// error is the answer; or an attempt's own error is, if it is further on
+    /// than the first's ([`further_on`]): what the first failed at was right,
+    /// and this is what is wrong.
     fn rows_known<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         use effects::OuterRows;
         // Not inside another body's further attempt.
@@ -4838,7 +4856,8 @@ impl Elaborator {
             let held = effects::seeded_rows_hold_their_seeds(self);
             fired.outcome(&seeded);
             self.decl.row_seeds.borrow_mut().clear();
-            if answers(&seeded) && held {
+            let past = matches!(&seeded, Err(e) if !undo::fatal(e) && further_on(e, &first_error));
+            if held && (answers(&seeded) || past) {
                 known = Some(seeded);
                 break;
             }
@@ -8824,6 +8843,14 @@ fn leaf_checked(
         );
     }
     leave_leaf(cx, tree, open, result)
+}
+
+/// Whether `error` is written after all of what `first` is at, in the same file.
+fn further_on(error: &Diagnostic, first: &Diagnostic) -> bool {
+    match (error.primary_span(), first.primary_span()) {
+        (Some(error), Some(first)) => error.file == first.file && error.start >= first.end,
+        _ => false,
+    }
 }
 
 /// The error the arm of the leaf `tree` is known to fail with here, in an
