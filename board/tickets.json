@@ -1,5 +1,5 @@
 {
-  "next": 8787,
+  "next": 8788,
   "tickets": [
     {
       "id": 47,
@@ -87569,9 +87569,9 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).",
+      "body": "docs/reviews/eighth-database-trial.md finding 1. Billing.GuideStyle.patchedDirect in docs/reviews/eighth-database-trial/GuideStyle.sw.txt, put in app/src/Billing. Four small services in the same style check in 1.5 s: find what makes the difference first.\n\n26 Dec: cause found (what write.apply comes to takes over 2,000,000 steps for a wide table with references, so match looked for the write as written in a computed goal). lane/SW-8550 at 72893af1c3: the full-size patchedDirect checks in 218M steps, 18 s. Sent back for: a second try as before the change, so nothing accepted is refused; tests; check:trials.\n\nDone on lane/SW-8550 (26127e6b83), in batch-73: match opens only the calls on the way to a write too long to compute; if an arm then fails or runs out, the match is made again without that, so nothing accepted is refused. Library hashes equal; all 15 trials' apps pass. Left: the first try's steps count, so a proof that needs over half of the 10 billion steps could still run out; a match that finds nothing in a goal too large takes 1 to 2 s longer; what an attempt that ran out noted about time functions stays for the rest of the declaration (SW-8542's memo). Overmind to run all of AoC, the roguelike and tools/fmt. Model result: Opus, worked, 3 h with two extensions (est. 90 min).\n\nCompared by Overmind, 27 Dec (batch 72 f384370703 against main c1f282d11a): tools/fmt +0.2 % steps, roguelike +0.6 %, AoC -0.6 %. One declaration over 2x and 1 s: Aoc.Year2026.Day09.Proofs.Part2.searchRestAnswers, 29.2 to 70.7 M steps, brought by SW-8531 (batch 75), not by SW-8550. Day04's combinedCorrelationCounts went from 30.1 M to about 1,200.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": [
         "f520babdbb",
         "26127e6b83"
@@ -91971,6 +91971,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8771, 27 Dec. The first two weren't tested.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8787,
+      "title": "AoC 2026 day 9's searchRestAnswers takes 2.4x the steps since SW-8531 (batch 75): 29.2 to 70.7 M, 5.9 to 15.8 s, its source unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Overmind, 27 Dec. It calls bound names and has a Fail.toResult (() => …) in its statement: a second try is a guess, not looked into. SW-8766 mended another slip from the same batch, so measure on batch 87 or later first. Performance work is closed: for when Matt reopens it. Smaller: Aoc 2024 Day15 moveWideCount 1.7x, Std.Parse.readsFinalLineBreaks 1.6x, 2020 Day16 runsNotes 1.3x.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
