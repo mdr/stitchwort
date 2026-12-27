@@ -9,9 +9,9 @@ use stitchwort_core::budget::{Phase, ResourceError, Result};
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::proof_counts;
 use stitchwort_core::value::{
-    Closure, CompareAt, Elim, Head, Relation, ShapeKey, ShapeMemo, Spine, apply_icit, cast_at,
-    conv, eval, expand_step, fire_cast, force, force_solved, is_call_field, is_eta_type, is_folded,
-    matches_at_once, opens_by_tree, project, project_call, proof_field, proof_param,
+    Closure, CompareAt, Elim, Head, Relation, ShapeKey, ShapeMemo, Spine, apply_icit, body_seen,
+    cast_at, conv, eval, expand_step, fire_cast, force, force_solved, is_call_field, is_eta_type,
+    is_folded, matches_at_once, opens_by_tree, project, project_call, proof_field, proof_param,
     quote_as_written, quote_at_most, quote_folded, same_closure_solved, same_stuck_trees, sealed,
     underapplied, unfold_folded, unfold_folded_head, unfold_once, unfolds_head,
 };

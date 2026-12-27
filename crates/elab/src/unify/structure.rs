@@ -547,7 +547,9 @@ pub(super) fn same_heads(
                         && (blocked(g, a)?
                             || blocked(g, b)?
                             || stuck_on_pending(g, level, a)?
-                            || stuck_on_pending(g, level, b)?) =>
+                            || stuck_on_pending(g, level, b)?
+                            || waits_for_unknown(g, a)?
+                            || waits_for_unknown(g, b)?) =>
                 {
                     if alike_stuck(g, a, b) {
                         return Ok(true);
