@@ -230,6 +230,46 @@ theorem Sql.Table.onlyRow ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k] [st
         (rewrite its, present)
         (Eq.cong (x => [stored.write x]) (Eq.trans its (Sql.isSound of x other passes).flipped)))
 
+--| A sum over the table is the sum over the others and the part of this one,
+--| the row whose key is `x`. The others are written as the rule's function
+--| with 0 for this row, which is what a query with `(Sql.is x).not` on the
+--| key counts ([`Sql.Query.countWhereAll`]).
+--|
+--|     import Std (List, Nat, Sql, byComputing)
+--|
+--|     @[sql]
+--|     type Seat = { id: Nat, row: Nat }
+--|
+--|     type Theatre = { seats: List Seat }
+--|
+--|     def Seats.table: Sql.Table Theatre Seat := Sql.table .seats (key := .id)
+--|
+--|     def inRow (row: Nat) (seat: Seat): Nat := if seat.row == row then 1 else 0
+--|
+--|     theorem othersAndThis ∀ (theatre: Theatre) (seat: Seat) (row: Nat)
+--|         (keyed: Seats.table.Keyed theatre)
+--|         (there: seat ∈ theatre.seats):
+--|         theatre.seats.sumBy (other => if other.id == seat.id then 0 else inRow row other) + inRow row seat
+--|           = theatre.seats.sumBy (inRow row) :=
+--|       Seats.table.othersSum .id (inRow row) keyed there byComputing byComputing
+theorem Sql.Table.othersSum ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k] [state: db] [r: row] [x: k]
+    (table: Sql.Table db row) (of: FieldOf row k) (f: row → Nat) (keyed: table.Keyed state)
+    (member: r ∈ table.rows state)
+    (its: of.get r = x)
+    (isKey: table.key = Sql.unique of)
+    [auto present: (stored.write x).isNull = False]:
+    (table.rows state).sumBy (other => if of.get other == x then 0 else f other) + f r = (table.rows state).sumBy f :=
+  let which := ((Sql.is x).on of).holds
+  let split := List.sumByFilterSplit (table.rows state) which f
+  let others := List.sumByFilter (table.rows state) f (other => !(which other))
+  let same :=
+    List.sumByCong
+      (table.rows state)
+      (other => if !(which other) then f other else 0)
+      (other => if of.get other == x then 0 else f other)
+      (other => rewrite Sql.Test.isHolds of other [present := present] then cases)
+  rewrite table.onlyRow of keyed member its isKey [present := present] at split then arithmetic
+
 --| The row a saved `add` leaves in the table: `make`'s, with the number the
 --| database made in its column.
 def Sql.Table.added (table: Sql.Table db row) (make: Nat → row) (key: Nat): row := match table.made with
@@ -290,6 +330,75 @@ theorem Sql.Table.setSumSame ∀ [state after: db] [changes: List (Sql.Change ro
   let rows: table.rows after = (table.rows state).map (r => if which r then Sql.Change.all changes r else r) :=
     rewrite (table.setSaved state after changes (check.on of) saved).left then table.stored state _
   rewrite rows then List.sumByMapIfSame (table.rows state) which (Sql.Change.all changes) f same
+
+--| What a `setThat` does to a sum over the table, whichever rows the
+--| condition holds of, one, many or none: their parts before go, and their
+--| parts after take their place. A `set` by a field that isn't the key is one
+--| too, of `check.on of`. For one row by its key there is
+--| [`Sql.Table.setSum`], which needs no `filter`.
+--|
+--|     import Std (Bool, List, Nat, Result, Sql, byComputing)
+--|
+--|     @[sql]
+--|     type Ticket = { id: Nat, order: Nat, used: Bool }
+--|
+--|     type Fair = { tickets: List Ticket }
+--|
+--|     def Tickets.table: Sql.Table Fair Ticket := Sql.table .tickets (key := .id)
+--|
+--|     def useOrder (order: Nat): Sql.Write Fair := Tickets.table.set [Sql.to .used True] .order (Sql.is order)
+--|
+--|     def unused (ticket: Ticket): Nat := if ticket.used then 0 else 1
+--|
+--|     def used (ticket: Ticket): Ticket := { ticket | used = True }
+--|
+--|     theorem useOrderTakes ∀ (order: Nat) (fair after: Fair)
+--|         (done: (useOrder order).apply fair = Ok after):
+--|         after.tickets.sumBy unused + (fair.tickets.filter ((Sql.is order).on .order).holds).sumBy unused
+--|           = fair.tickets.sumBy unused :=
+--|       let changed := Tickets.table.setThatSum ((Sql.is order).on .order) unused done
+--|       arithmetic [List.sumByZeroIntro _ (ticket => unused (used ticket)) (_ _ => byComputing)]
+theorem Sql.Table.setThatSum ∀ [state after: db] [changes: List (Sql.Change row)] (table: Sql.Table db row)
+    (condition: Sql.Condition row) (f: row → Nat)
+    (saved: (table.setThat changes condition).apply state = Ok after):
+    (table.rows after).sumBy f + ((table.rows state).filter condition.holds).sumBy f
+      = (table.rows state).sumBy f
+        + ((table.rows state).filter condition.holds).sumBy (r => f (Sql.Change.all changes r)) :=
+  let rows: table.rows after
+    = (table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r) :=
+    rewrite (table.setSaved state after changes condition saved).left then table.stored state _
+  rewrite rows then List.sumByMapIf (table.rows state) condition.holds (Sql.Change.all changes) f
+
+--| [`Sql.Table.setThatSum`] of a `setExisting`, by whichever field its rows
+--| are chosen: their parts of the sum before go, and their parts after take
+--| their place. For one row by its key, [`Sql.Table.setExistingSaved`] gives
+--| [`Sql.Table.setSum`] the `set` that it asks for.
+--|
+--|     import Std (List, Nat, Result, Sql, byComputing)
+--|
+--|     @[sql]
+--|     type Parcel = { id: Nat, van: Nat, waits: Nat }
+--|
+--|     type Yard = { parcels: List Parcel }
+--|
+--|     def Parcels.table: Sql.Table Yard Parcel := Sql.table .parcels (key := .id)
+--|
+--|     def sendOff (van: Nat): Sql.Write Yard := Parcels.table.setExisting [Sql.to .waits 0] .van (Sql.is van)
+--|
+--|     def sent (parcel: Parcel): Parcel := { parcel | waits = 0 }
+--|
+--|     theorem noMoreWait ∀ (van: Nat) (yard after: Yard)
+--|         (done: (sendOff van).apply yard = Ok after):
+--|         after.parcels.sumBy .waits ≤ yard.parcels.sumBy .waits :=
+--|       let changed := Parcels.table.setExistingThatSum ((Sql.is van).on .van) .waits done
+--|       arithmetic [List.sumByZeroIntro _ (parcel => (sent parcel).waits) (_ _ => byComputing)]
+theorem Sql.Table.setExistingThatSum ∀ [state after: db] [changes: List (Sql.Change row)] (table: Sql.Table db row)
+    (condition: Sql.Condition row) (f: row → Nat)
+    (saved: (table.setExistingThat changes condition).apply state = Ok after):
+    (table.rows after).sumBy f + ((table.rows state).filter condition.holds).sumBy f
+      = (table.rows state).sumBy f
+        + ((table.rows state).filter condition.holds).sumBy (r => f (Sql.Change.all changes r)) :=
+  table.setThatSum condition f (table.setExistingSaved state after changes condition saved).left
 
 --| What a `change` does to a sum over the table, `r` being the row it writes
 --| over: `r`'s part goes, and the new row's takes its place.
