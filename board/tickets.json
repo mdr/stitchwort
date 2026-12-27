@@ -1,5 +1,5 @@
 {
-  "next": 8738,
+  "next": 8739,
   "tickets": [
     {
       "id": 47,
@@ -90894,7 +90894,7 @@
     {
       "id": 8731,
       "title": "Sql.Clash.CantHold names the table and column but not why: a number over bigint, a U+0000, a known word in the constructor for others",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90902,7 +90902,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8717's lane.",
+      "body": "From SW-8717's lane.\n\nDone (911d8cd184), read by the orchestrator, in batch 84. CantHold table column (why: Sql.Unheld): OutsideBigint, HasU0000, OutsideYears, WordOfAnother word, OwnRule rule. A column type gives unheld in place of fits. A log has the reason in words, never the value. No theorem's statement changed. Model result: Opus, worked, 39 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -90999,6 +90999,22 @@
       ],
       "epic": "diagnostics",
       "body": "From Overmind, 27 Dec: examples/projects/reject/import-namespace-item-alone, between batch 78 and 81. Its guess: Std.Map.Spec is no longer offered there, which leaves one library name, and a single one gets a quick fix. The snapshot is right; the output is wrong.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8738,
+      "title": "A type with its own Show can't reuse the derived one for toSource (Sql.Clash.source writes out eight constructors); an interface's method can't have a default value (E-FIELD-DEFAULT), though a record's field can",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-8731's lane, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
