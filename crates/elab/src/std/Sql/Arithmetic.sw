@@ -23,6 +23,10 @@ interface Sql.Addend (a: Type) (c: Type) = {
 --|
 --|   type Pence = new Nat
 --|   instance Pence.addend: Sql.Addend Pence Int := Sql.Addend.of (.value.toInt)
+--|
+--| Nothing checks that it is that number, so `stitchwort audit` names the
+--| instance under the theorems that rest on it.
+@[audit.byWord]
 def Sql.Addend.of (amount: a → Int): Sql.Addend a Int := { amount, both = work => work }
 
 instance Sql.Addend.nat: Sql.Addend Nat Int := Sql.Addend.of .toInt

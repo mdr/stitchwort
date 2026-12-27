@@ -158,7 +158,8 @@ pub struct ByWord {
     pub types: Vec<DataId>,
     /// The interfaces whose instances say how what is outside treats a type.
     pub interfaces: Vec<DataId>,
-    /// The definitions whose calls pair a text with a meaning. One that the
+    /// The definitions whose calls pair a text with a meaning, or make an
+    /// instance of a marked interface that nothing checks. One that the
     /// compiler made with a marked type, and that builds a value of it out
     /// of what it is given, is here too: `Sql.Choice.iso.from (columns, shape)`
     /// is `{ columns, shape }`.

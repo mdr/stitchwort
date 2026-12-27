@@ -19,7 +19,9 @@
 //! `@[audit.byWord]` on their declarations, and an operation is one when it
 //! answers with a value of such a type. A definition "gives a meaning"
 //! when it calls such a function or builds a value of such a type, by the
-//! constructor or by an update of another value. It is the checked terms
+//! constructor or by an update of another value. A function of the library
+//! that answers with an instance is marked when the instance is right only
+//! for some columns (`Sql.Worded.ranked`). It is the checked terms
 //! that are read, so it makes no difference where in the definition that
 //! is, or how it was written.
 //!
@@ -208,7 +210,10 @@ impl Marks {
                     Some((kind, g.data(*data).name().to_string()))
                 }
                 Term::Def(called) if marked.functions.contains(called) => {
-                    Some((Kind::Text, g.def(*called).name().to_string()))
+                    Some(match self.instance_of(g, *called) {
+                        Some(interface) => (Kind::Instance, g.data(interface).name().to_string()),
+                        None => (Kind::Text, g.def(*called).name().to_string()),
+                    })
                 }
                 _ => None,
             })
@@ -216,6 +221,20 @@ impl Marks {
         by.sort();
         by.dedup();
         by
+    }
+
+    /// The marked interface that `function` answers an instance of:
+    /// `Sql.Ranked` for `Sql.Worded.ranked`. Its caller says of the database
+    /// what an instance of its own would.
+    fn instance_of(&self, g: &Ev, function: DefId) -> Option<DataId> {
+        let mut answer = g.def(function).ty().strip_loc();
+        while let Term::Pi(_, _, _, rest, _) = answer {
+            answer = rest.strip_loc();
+        }
+        match answer {
+            Term::Data(data, _) if self.marked.interfaces.contains(data) => Some(*data),
+            _ => None,
+        }
     }
 
     /// The givers as the report shows them, those of a kind together: one
