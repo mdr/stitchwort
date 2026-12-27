@@ -571,7 +571,7 @@ At a write, the fact about it does the work. `(settles order Unsure None).step` 
 
 `roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 
-For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. A function that calls has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler. With `Emit` in the list as well, the statement is refused with `E-ABILITY`; that is why this worker [returns its lines](#the-worker).
+For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. A function that calls has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler. One that reads no clock and calls once needn't name the `Clock`: `Sql.StepsCalling.callThenSql` and `Sql.WorkerSteps.callThenSql` are for `{Client, Sql db, Fail}`, and [the last place](#the-last-place) uses it. With `Emit` in the list as well, the statement is refused with `E-ABILITY`; that is why this worker [returns its lines](#the-worker).
 
 A part that calls nobody keeps the type it has. Prove it with the law for its own abilities, and carry the proof into the handler:
 
@@ -741,18 +741,17 @@ def linked (id: Nat) (answer: Result Payment Problem): {Sql Course, Fail, Throw 
       | Err clash => Fail.fail "place ${id}: the address wasn't saved: ${clash}"
 
 --| Asks for the payment of a place, and writes down where.
-@[allow "unused-ability"] -- the clock is in the row of the law that `asked` is proved with
-def asked (api: Origin) (id: Nat): {Client, Clock, Sql Course, Fail, Throw ApiError} Response := linked id (ask api id)
+def asked (api: Origin) (id: Nat): {Client, Sql Course, Fail, Throw ApiError} Response := linked id (ask api id)
 
 --| Holds a place, asks for the payment, and writes down where to pay.
 @[allow "split-transaction"] -- a call can't be in a transaction, and the second write takes no place
-def booked (api: Origin) (new: NewPlace): {Client, Clock, Sql Course, Fail, Throw ApiError} Response :=
+def booked (api: Origin) (new: NewPlace): {Client, Sql Course, Fail, Throw ApiError} Response :=
   asked api (held new.guest)
 ```
 
 The route calls here, because the answer has the address in it, and so every other caller waits for up to 3 seconds ([Why the route doesn't call](#why-the-route-doesnt-call)). The order of the three is that of [Save, then call](#save-then-call): if no answer comes, the place is held, and the payment can be asked for again with the same key.
 
-`booked` has its two parts as functions, `held` and `asked`, for the proof. `asked` names the `Clock` in its type though it reads none, because the law for the steps of a program that calls is about that row. The hint `split-transaction` sees that it writes after a transaction that read, and asks whether that is right. It is: the second write takes no place, and the reason is next to the `@[allow …]`.
+`booked` has its two parts as functions, `held` and `asked`, for the proof. The hint `split-transaction` sees that it writes after a transaction that read, and asks whether that is right. It is: the second write takes no place, and the reason is next to the `@[allow …]`.
 
 The tests give the API's answer in memory. The last one has two guests ask for one place, and tries every order:
 
@@ -840,26 +839,26 @@ theorem heldGives ∀ (course: Course) (way: Sql.Way) (guest: Text) (before: cou
 
 `Sql.keepsGiving` is `Sql.keeps` for a first part. It takes one thing more, what is true of the answer that the part gives to the rest. Where the transaction refuses, the proof is that the rule holds. Where it gives an answer, the proof is a pair: that, and the promise about the answer. Here there is nothing to promise, so it is `_ => Unit` and `()`.
 
-What comes after is followed step by step, from any course and whatever the API answers, as [the worker's round](#the-workers-round) was:
+What comes after is followed step by step, from any course and whatever the API answers, as [the worker's round](#the-workers-round) was. `asked` calls once and then only uses the database, so what is left to prove of `linked` is a `Sql.Steps`, as in chapter 15, for each thing the call can come to:
 
 <!-- snippet: pottery.sw#asked-steps -->
 ```stitchwort
 --| What comes after it keeps the rule, from any course that does.
 theorem askedSteps ∀ (api: Origin) (id: Nat): Sql.StepsCalling Course.Fits (() => asked api id) :=
-  Sql.StepsCalling.call [call := () => ask api id] [next := linked id] (match
-    | Err _ => _ _ => .impossible
-    | Ok payment => _ _ now kept =>
+  Sql.StepsCalling.callThenSql [call := () => ask api id] [next := linked id] (match
+    | Err _ => .impossible
+    | Ok payment => now kept =>
       (paidAtFits id payment.address).step kept (saved := byComputing) (refused := _ => .impossible))
 ```
 
-`Sql.keepsThenCalling` joins the two:
+`Sql.keepsThenCalling` joins the two. The one that ends in `NoClock` is for a handler like ours, whose type names no `Clock`:
 
 <!-- snippet: pottery.sw#booked-keeps -->
 ```stitchwort
 theorem bookedKeeps ∀ (api: Origin) (new: NewPlace) (course: Course) (way: Sql.Way) (now: Instant)
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => booked api new)) :=
-  Sql.keepsThenCalling [next := asked api] (heldGives course way new.guest before) (id _ => askedSteps api id)
+  Sql.keepsThenCallingNoClock [next := asked api] (heldGives course way new.guest before) (id _ => askedSteps api id)
 ```
 
 `next` is the function that takes the transaction's answer. The last argument is the proof of it, for any answer `id`, and with what was promised of it, which is `_` here.
@@ -877,29 +876,59 @@ theorem neverOverfull ∀ (api: Origin) (request: Request) (course: Course) (way
     (answers: Client.Answers) (before: course.Fits):
     Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => respond api request)) :=
   Http.Routes.everyHandler _ request
-    (answer => Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => answer ())))
+    (answer => Sql.keeps Course.Fits course way (Sql.outcomeCallingNoClock now answers answer))
     (error => before)
     (
       Route.handles (new => bookedKeeps api new course way now answers before),
-      Route.handles (id => Sql.keepsWithCalls ((shownReads id).keeps before)),
+      Route.handles (id => Sql.keepsWithCallsNoClock ((shownReads id).keeps before)),
       ()
     )
 ```
 
-`shown` calls nobody, and `Sql.keepsWithCalls` carries its proof into a service that does, as `Sql.keepsWithClock` does for the clock. `neverOverfull` says that others may write between the transaction and the address, if they keep the rule too; [many requests at once](15-a-rule-about-every-request.md#many-requests-at-once) are one line from it.
+`shown` calls nobody, and `Sql.keepsWithCallsNoClock` carries its proof into a service that does, as `Sql.keepsWithClock` does for the clock. No handler here reads the clock, so the routes are gone through with `Sql.outcomeCallingNoClock`. Once one does, `respond` names the `Clock`, and these are `Sql.outcomeCalling now answers (() => answer ())` and `Sql.keepsWithCalls`. `neverOverfull` says that others may write between the transaction and the address, if they keep the rule too; [many requests at once](15-a-rule-about-every-request.md#many-requests-at-once) are one line from it.
 
 **For a handler of another shape:**
 
 | The handler | The law |
 |---|---|
-| decides, calls, writes | `Sql.keepsThenCalling` |
+| decides, calls, writes | `Sql.keepsThenCalling`, or `Sql.keepsThenCallingNoClock` if its type names no `Clock` |
 | asks the time first, `let now := Clock.now ()`, and gives it to the transaction | `Sql.keepsThenCallingAt`, with `[first := now => …]` and `[next := now => …]` |
-| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, about `Sql.outcome` |
-| is a worker | `Sql.keepsThenWorking`, about `Sql.workerOutcome` |
+| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, about `Sql.outcome`, or `Sql.keepsThenStepsAt`, about `Sql.outcomeAt`, if it asks the time first |
+| is a worker | `Sql.keepsThenWorking`, about `Sql.workerOutcome`, or `Sql.keepsThenWorkingNoClock`, or `Sql.keepsThenWorkingAt` if it asks the time first |
 | gives a value that its route writes, with `Route.serving` | its own law, and `Sql.keepsMapAnswerCalling` round it in the route's line |
 | has writes that each keep the rule from any state, the transaction's too | `Sql.StepsCalling` for all of it, with `Sql.StepsCalling.bind` |
 
-`Sql.keepsThenWorking` is about one job, from the state in which it is claimed. A round that claims several in a loop has no such law yet.
+**A worker that goes over a list** has one such job for each item, and each begins with a transaction that decides. Prove the job, and let the round call it for one item after another, outside what is proved ([sql-worker-jobs.sw](../../examples/accept/sql-worker-jobs.sw)):
+
+<!-- snippet: ../../../examples/accept/sql-worker-jobs.sw@offer,round,offerKeeps,neverOverfull -->
+```stitchwort
+def offer (api: Origin) (guest: Nat): {Client, Clock, Sql Course, Fail} () :=
+  let now := Clock.now ()
+  tell api (claimed guest now)
+
+def round (api: Origin): {Client, Clock, Sql Course, Fail, IO} () := Waiting.table.all.fetch.forEach (waiting =>
+  match Fail.toResult (() => offer api waiting.guest) with
+    | Ok _ => ()
+    | Err why => IO.printError "guest ${waiting.guest}: ${why}")
+
+theorem offerKeeps ∀ (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way) (now: Instant)
+    (answers: Client.Answers) (before: course.Fits):
+    Sql.keeps Course.Fits course way (Sql.workerOutcome now answers (() => offer api guest)) :=
+  Sql.keepsThenWorkingAt
+    [first := claimed guest]
+    [next := _ => tell api]
+    (claimedGives course way guest now before)
+    (place _ => tellSteps api place)
+
+theorem neverOverfull ∀ (api: Origin) (course: Course) (turns: List (Sql.Turn Job)) (before: course.Fits):
+    let work := (job: Job) => Sql.workerOutcome job.now job.answers (() => offer api job.guest)
+    (Sql.mixed work course turns).now.Fits :=
+  Sql.everyMixtureKeeps Course.Fits _ course turns
+    (job way now kept => offerKeeps api job.guest now way job.now job.answers kept)
+    before
+```
+
+`turns` is any list of jobs and of the pieces they are done in. So the theorem holds for a round of any length, and for two workers that go over the list at once. The program is better for it too: a job that fails is logged, and the next guest is still asked. The laws for a loop, such as `Sql.WorkerSteps.forEach`, don't fit here. They ask that each write keep the rule from any state, and the write that takes a place doesn't.
 
 What the theorem doesn't say: that a held place is ever paid for. A guest who never pays keeps it, until something gives it up, as [chapter 14](14-a-service-with-a-database.md#something-that-runs-out)'s theatre does with a time.
 

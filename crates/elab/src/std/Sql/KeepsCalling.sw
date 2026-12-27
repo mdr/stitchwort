@@ -112,11 +112,11 @@ theorem Sql.Stepping.callingFrom ∀ [rule: db → Prop] [now: Instant]
 --|             | Err _ => Throw.throw "not saved"
 --|
 --|     --| Asks where the place is paid for, and writes it down.
---|     def asked (api: Origin) (id: Nat): {Client, Clock, Sql Course, Fail, Throw Text} Text :=
+--|     def asked (api: Origin) (id: Nat): {Client, Sql Course, Fail, Throw Text} Text :=
 --|       linked id (Client.call Get api (Path.from "pay" |> .hole (Hole.nat "place")) id Text)
 --|
 --|     @[allow "split-transaction"] -- the second write takes no place
---|     def booked (api: Origin): {Client, Clock, Sql Course, Fail, Throw Text} Text := asked api held
+--|     def booked (api: Origin): {Client, Sql Course, Fail, Throw Text} Text := asked api held
 --|
 --|     --| No more than eight places are held.
 --|     def Course.Fits (course: Course): Prop := course.places.length ≤ 8
@@ -138,24 +138,25 @@ theorem Sql.Stepping.callingFrom ∀ [rule: db → Prop] [now: Instant]
 --|       rewrite (paidAt id pay).savedIs course after done then arithmetic [List.lengthMap course.places _]
 --|
 --|     theorem askedSteps ∀ (api: Origin) (id: Nat): Sql.StepsCalling Course.Fits (() => asked api id) :=
---|       Sql.StepsCalling.call
+--|       Sql.StepsCalling.callThenSql
 --|         [call := () => Client.call Get api (Path.from "pay" |> .hole (Hole.nat "place")) id Text]
 --|         [next := linked id]
 --|         (match
---|           | Err _ => _ _ => .impossible
---|           | Ok pay => _ _ now kept =>
+--|           | Err _ => .impossible
+--|           | Ok pay => now kept =>
 --|             (paidAtFits id pay).step kept (saved := byComputing) (refused := _ => .impossible))
 --|
 --|     theorem bookedKeeps ∀ (api: Origin) (course: Course) (way: Sql.Way)
 --|         (now: Instant) (answers: Client.Answers) (before: course.Fits):
 --|         Sql.keeps Course.Fits course way (Sql.outcomeCalling now answers (() => booked api)) :=
---|       Sql.keepsThenCalling [next := asked api] (heldGives course way before) (id _ => askedSteps api id)
+--|       Sql.keepsThenCallingNoClock [next := asked api] (heldGives course way before) (id _ => askedSteps api id)
 --|
 --| **How the handler has to be written.** The transaction and what follows it are
 --| functions of their own, joined as `next (first ())`; name `next` in the call.
 --| `first` performs `{Sql db, Fail, Throw r}`, as a transaction does, and `next`
---| has the row of [`Sql.StepsCalling`] in its own type, the `Clock` too if it
---| never reads it. For a handler that asks the time before the
+--| has the row of [`Sql.StepsCalling`], or less. A handler that names no `Clock`
+--| in its own type, as this one, has [`Sql.keepsThenCallingNoClock`], and one of a
+--| row `{Http.Client, Clock, Sql db, Fail, Throw r}` this law. For a handler that asks the time before the
 --| transaction there is [`Sql.keepsThenCallingAt`], for a worker
 --| [`Sql.keepsThenWorking`], and for a handler that calls nobody
 --| [`Sql.keepsThenSteps`]. If every write keeps the rule from any state, the
@@ -181,6 +182,63 @@ theorem Sql.keepsThenCalling ∀ [rule: db → Prop] [gives: b → Prop] [start:
     Sql.Stepping.callingSplit now answers first next
       (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
   let whole: Sql.keeps rule start way (() => Sql.outcomeCalling now answers (() => next (first ())) ()) :=
+    rewrite same then split
+  whole
+
+--| [`Sql.Stepping.callingSplit`] for a handler that reads no clock.
+theorem Sql.Stepping.unclockedSplit ∀ (now: Instant) (answers: Http.Client.Answers)
+    (first: () → {Throw r, Fail, Sql db} b) (next: b → {Http.Client, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (first ())):
+    Sql.outcomeCallingNoClock now answers (() => next (first ())) ()
+      = Sql.Stepping.callingAfter now answers (x => next x) (Sql.outcome first) () :=
+  match reify first with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Throw.raise _, _ => byComputing
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedSplit now answers (() => k y) next (later y)))
+    | Sql.write _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedSplit now answers (() => k y) next (later y)))
+    | Sql.add _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedSplit now answers (() => k y) next (later y)))
+    | Sql.mark _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedSplit now answers (() => k y) next (later y)))
+
+--| [`Sql.keepsThenCalling`] for a handler whose type names no `Clock`,
+--| `{Http.Client, Sql db, Fail, Throw r}`. `next` has the same row, or less.
+theorem Sql.keepsThenCallingNoClock ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers] [first: () → {Throw r, Fail, Sql db} b]
+    [next: b → {Http.Client, Sql db, Fail, Throw r} a] (kept: Sql.keepsGiving rule gives start way (Sql.outcome first))
+    (after: ∀ (answer: b) => gives answer → Sql.StepsCalling rule (() => next answer)):
+    Sql.keeps rule start way (Sql.outcomeCallingNoClock now answers (() => next (first ()))) :=
+  let split: Sql.keeps rule start way (() =>
+    Sql.Stepping.callingAfter now answers (x => next x) (Sql.outcome first) ()) :=
+    Sql.Stepping.givingThen
+      (Sql.Stepping.callingOn now answers (x => next x))
+      kept
+      (answer inside given ruled => Sql.Stepping.callingFrom (after answer given) inside ruled)
+      (_ _ ruled => ruled)
+      (_ _ ruled => ruled)
+  let same :=
+    Sql.Stepping.unclockedSplit now answers first next
+      (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+  let whole: Sql.keeps rule start way (() => Sql.outcomeCallingNoClock now answers (() => next (first ())) ()) :=
     rewrite same then split
   whole
 
@@ -272,17 +330,18 @@ theorem Sql.Stepping.workingSplit ∀ (now: Instant) (answers: Http.Client.Answe
 --| [`Throw.never`] round a [`Sql.transaction`], and its proof is about
 --| `Sql.outcome [r := Empty] (() => claimed ())`.
 --|
---| It is about one such job from the state it began in. A round that does this
---| for each of a list isn't proved with it: a loop's laws, such as
---| [`Sql.WorkerSteps.filterMap`], ask that each write keep the rule from any
---| state.
+--| It is about one such job from the state it began in. For a round that does this
+--| for each of a list, let the round call the job for one item after another, and
+--| prove the job: [`Sql.everyMixtureKeeps`] is then about any number of them, in
+--| any order. A loop's laws, such as [`Sql.WorkerSteps.filterMap`], don't fit, as
+--| they ask that each write keep the rule from any state.
 --|
 --|     --| Holds a place for the next guest who waits, if one is free.
 --|     def offered: {Sql Course, Fail} Option Nat := Throw.never (() =>
 --|       Sql.transaction (() => if taken.fetch ≥ 8 then None else holding.save |> match some | Ok id => id))
 --|
 --|     --| Asks for a payment, for whoever looks at the API's own list.
---|     def noticed (api: Origin): (place: Option Nat) → {Client, Clock, Sql Course, Fail} ()
+--|     def noticed (api: Origin): (place: Option Nat) → {Client, Sql Course, Fail} ()
 --|       | None => ()
 --|       | Some id =>
 --|         let _ := Client.call Get api (Path.from "pay" |> .hole (Hole.nat "place")) id Text
@@ -305,10 +364,10 @@ theorem Sql.Stepping.workingSplit ∀ (now: Instant) (answers: Http.Client.Answe
 --|       Sql.keepsThenWorking [next := noticed api] claim (place _ =>
 --|         match place with
 --|           | None => _ _ => byComputing
---|           | Some id => Sql.WorkerSteps.call
+--|           | Some id => Sql.WorkerSteps.callThenSql
 --|             [call := () => Client.call Get api (Path.from "pay" |> .hole (Hole.nat "place")) id Text]
 --|             [next := _ => ()]
---|             (_ _ _ => byComputing))
+--|             (_ => byComputing))
 theorem Sql.keepsThenWorking ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
     [answers: Http.Client.Answers] [first: () → {Fail, Sql db} b] [next: b → {Http.Client, Clock, Sql db, Fail} a]
     (kept: Sql.keepsGiving rule gives start way (Sql.outcome [r := Empty] (() => first ())))
@@ -343,6 +402,97 @@ theorem Sql.keepsThenWorking ∀ [rule: db → Prop] [gives: b → Prop] [start:
     rewrite same then split
   whole
 
+--| [`Sql.keepsThenWorking`] for a worker that asks the time before its
+--| transaction, as one does that claims what is due. `first` and `next` are both
+--| given the time, and both named in the call, as in
+--| [`Sql.keepsThenCallingAt`]:
+--| `Sql.keepsThenWorkingAt [first := claimed] [next := _ => tell api] …`.
+theorem Sql.keepsThenWorkingAt ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers] [first: Instant → {Fail, Sql db} b]
+    [next: Instant → b → {Http.Client, Clock, Sql db, Fail} a]
+    (kept: Sql.keepsGiving rule gives start way (Sql.outcome [r := Empty] (() => first now)))
+    (after: ∀ (answer: b) => gives answer → Sql.WorkerSteps rule (() => next now answer)):
+    Sql.keeps rule start way
+      (Sql.workerOutcome now answers (() =>
+        let now := Clock.now ()
+        next now (first now))) :=
+  let known: Sql.keeps rule start way (Sql.workerOutcome now answers (() => next now (first now))) :=
+    Sql.keepsThenWorking [first := () => first now] [next := next now] kept after
+  known
+
+--| [`Sql.Stepping.workingSplit`] for a worker that reads no clock.
+theorem Sql.Stepping.unclockedWorkSplit ∀ (now: Instant) (answers: Http.Client.Answers)
+    (first: () → {Fail, Sql db} b) (next: b → {Http.Client, Sql db, Fail} a)
+    (tree: Effect.AlwaysTree (x => Unit) (first ())):
+    Sql.workerOutcome now answers (Sql.Stepping.unclockedWork (() => next (first ()))) ()
+      = Sql.Stepping.workingAfter now answers (x => next x) (Sql.outcome (() => first ())) () :=
+  match reify first with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedWorkSplit now answers (() => k y) next (later y)))
+    | Sql.write _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedWorkSplit now answers (() => k y) next (later y)))
+    | Sql.add _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedWorkSplit now answers (() => k y) next (later y)))
+    | Sql.mark _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong
+            (Call _)
+            (Quot.funext _ _ _ _ (y => Sql.Stepping.unclockedWorkSplit now answers (() => k y) next (later y)))
+
+--| [`Sql.keepsThenWorking`] for a worker whose type names no `Clock`,
+--| `{Http.Client, Sql db, Fail}`, as a function of its own. Where the two parts are
+--| joined in the statement itself, `() => tell api (claimed ())`, it is
+--| [`Sql.keepsThenWorking`] whatever each names.
+theorem Sql.keepsThenWorkingNoClock ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers] [first: () → {Fail, Sql db} b] [next: b → {Http.Client, Sql db, Fail} a]
+    (kept: Sql.keepsGiving rule gives start way (Sql.outcome [r := Empty] (() => first ())))
+    (after: ∀ (answer: b) => gives answer → Sql.WorkerSteps rule (() => next answer)):
+    Sql.keeps rule start way (Sql.workerOutcome now answers (Sql.Stepping.unclockedWork (() => next (first ())))) :=
+  let split: Sql.keeps rule start way (() =>
+    Sql.Stepping.workingAfter now answers (x => next x) (Sql.outcome (() => first ())) ()) :=
+    Sql.Stepping.givingThen
+      (Sql.Stepping.workingOn now answers (x => next x))
+      kept
+      (answer inside given ruled =>
+        let work := () => Sql.Stepping.worked answers 0 (() => next answer) ()
+        Sql.Stepping.keepsFrom rule _
+          (Effect.Always.tree (x => Unit) _ (Effect.alwaysUnit _))
+          inside
+          ruled
+          (Sql.StepsWithClock.handled
+            [r := Empty]
+            False
+            rule
+            now
+            0
+            work
+            (Effect.Always.tree (x => Unit) (work ()) (Effect.alwaysUnit (work ())))
+            (after answer given answers 0)))
+      (none _ _ => Empty.impossible none)
+      (_ _ ruled => ruled)
+  let same :=
+    Sql.Stepping.unclockedWorkSplit now answers first next
+      (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
+  let whole: Sql.keeps rule start way (() =>
+    Sql.workerOutcome now answers (Sql.Stepping.unclockedWork (() => next (first ()))) ()) :=
+    rewrite same then split
+  whole
+
 --| What was proved of a handler that calls nobody and reads no clock serves in a
 --| service where another handler calls: [`Sql.keepsWithClock`] for such a service.
 --| For a handler proved step by step there is [`Sql.StepsCalling.noCallsOrClock`].
@@ -360,6 +510,17 @@ theorem Sql.keepsWithCalls ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [n
     [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcome service)):
     Sql.keeps rule start way (Sql.outcomeCalling now answers (() => service ())) :=
   rewrite Sql.Stepping.answeredTimed answers 0 service then Sql.keepsWithClock kept
+
+--| [`Sql.keepsWithCalls`] in a service that calls and of which no handler reads the
+--| clock: [`Sql.outcomeCallingNoClock`].
+theorem Sql.keepsWithCallsNoClock ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers]
+    [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcome service)):
+    Sql.keeps rule start way (Sql.outcomeCallingNoClock now answers (() => service ())) :=
+  let timed: Sql.keeps rule start way
+    (Sql.outcomeAt now (() => Sql.Stepping.answeredUnclocked answers 0 (() => service ()) ())) :=
+    rewrite Sql.Stepping.answeredUnclockedNone answers 0 service then Sql.keepsWithClock kept
+  timed
 
 --| The answer of `prog`, with `f` applied to it.
 def Sql.Stepping.mappedTimed (f: a → b) (prog: () → {Clock, Sql db, Fail, Throw r} a) ():
