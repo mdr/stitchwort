@@ -753,6 +753,23 @@ tasks:
     cmds:
       - nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/sql-over-postgres/race.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.ROUNDS}}
 
+  with-postgres:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'Run a command with a fresh, empty PostgreSQL that is taken away afterwards (usage: task with-postgres -- [--prefix NAME] [--migrations DIR] [--locale L] [--log] -- COMMAND [ARG...])'
+    summary: |
+      The command finds the server by PGHOST, PGPORT, PGUSER and PGDATABASE,
+      and by NAME_HOST and so on for each --prefix NAME. `dev/with-postgres`
+      itself exits as the command did (task turns any failure into 201), and
+      takes arguments with spaces or quotes, which this doesn't.
+    cmds:
+      - "'{{.ROOT_DIR}}/dev/with-postgres' {{.CLI_ARGS}}"
+
+  test:with-postgres:
+    desc: Test dev/with-postgres on real servers (about 40 s, no build)
+    cmds:
+      - python3 dev/with-postgres_test.py
+
   test:bundles:
     desc: Check the playground project manifests (web/bundle-projects.sh; no WebAssembly build or browser)
     cmds:
