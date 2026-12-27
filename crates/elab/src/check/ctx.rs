@@ -1536,11 +1536,17 @@ impl<'e> Ctx<'e> {
     /// definition's `@[auto.help]` gives, if it has one.
     pub(crate) fn auto_help(&self, d: Diagnostic) -> Diagnostic {
         match &self.auto_call {
-            Some(crate::auto::Wanted::Call(call)) => match self.e.tables.auto_helps.get(&call.to) {
-                Some(help) => d.with_note(help.as_str()),
-                None => d,
-            },
+            Some(crate::auto::Wanted::Call(call)) => self.help_of(call.to, d),
             _ => d,
+        }
+    }
+
+    /// `d`, an error about an argument of a call of `id`, with the note that
+    /// the definition's `@[auto.help]` gives, if it has one.
+    pub(crate) fn help_of(&self, id: stitchwort_core::DefId, d: Diagnostic) -> Diagnostic {
+        match self.e.tables.auto_helps.get(&id) {
+            Some(help) => d.with_note(help.as_str()),
+            None => d,
         }
     }
 

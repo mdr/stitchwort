@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `a`
+   ╭─[ reject/type-variable-undeclared.sw:6:26 ]
+   │
+ 6 │ type Box = { items: List a }
+   │                          ┬  
+   │                          ╰── not in scope
+   │ 
+   │ Note: if `a` stands for any type, it is a parameter of the type: write `(a: Type)` after `Box`
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `b`
+   ╭─[ reject/type-variable-undeclared.sw:8:49 ]
+   │
+ 8 │ type Two (a: Type) = | One (it: a) | Other (it: b)
+   │                                                 ┬  
+   │                                                 ╰── not in scope
+   │ 
+   │ Note: if `b` stands for any type, it is a parameter of the type: write `(b: Type)` after `Two`
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `a`
+    ╭─[ reject/type-variable-undeclared.sw:10:27 ]
+    │
+ 10 │ def lost (n: Nat): Nat := a + n
+    │                           ┬  
+    │                           ╰── not in scope
+────╯

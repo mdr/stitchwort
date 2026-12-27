@@ -3952,7 +3952,8 @@ impl Elaborator {
                         None,
                     ));
                 }
-                let (ty, _) = check_type(&mut cx, &binder.ty)?;
+                let (ty, _) = check_type(&mut cx, &binder.ty)
+                    .map_err(|e| unbound_type_variable(e, &data_name.text))?;
                 let n = &binder.name;
                 let ty = self.finish(&ty, cx.level())?;
                 let value = cx.eval(&ty)?;
@@ -8429,6 +8430,20 @@ impl Elaborator {
             }
         }
     }
+}
+
+/// `e`, an error in the type of a field of the type `data`: a letter that
+/// nothing binds there is a type variable, which a definition's header binds
+/// by itself and a type's has to declare.
+fn unbound_type_variable(e: Diagnostic, data: &str) -> Diagnostic {
+    let letter = match e.unknown_name_data().map(str::as_bytes) {
+        Some([x @ b'a'..=b'z']) => char::from(*x),
+        _ => return e,
+    };
+    e.with_note(format!(
+        "if `{letter}` stands for any type, it is a parameter of the type: write \
+         `({letter}: Type)` after `{data}`"
+    ))
 }
 
 /// Checks a compiled pattern match against `goal`, refining the goal in each

@@ -4044,7 +4044,10 @@ impl Elaborator {
                 d = d.with_import(STD, name.text.clone());
             }
         }
-        if !name.text.contains('.') {
+        // A letter that nothing binds is a type variable or a parameter that
+        // was left out, never a library name of one letter.
+        let letter = matches!(name.text.as_bytes(), [b'a'..=b'z']);
+        if !name.text.contains('.') && !letter {
             let mut keys: Vec<&String> = self
                 .scope
                 .keys()

@@ -107,6 +107,9 @@ theorem Spelling.Open.backOfApart ∀ [word: a → Text] [known: List a] [auto s
 --| `rest`, that a value not in `known` is an `other`, is `cases`, which looks
 --| at each constructor: one left out of `known` is an error there. Two values
 --| with one word are refused, naming the word ([`Spelling.Open.faults`]).
+@[
+  auto.help "each value with a word of its own belongs in the list, the first argument, and only the others are made by the third: if this is about a value left out of the list, add it there"
+]
 def Spelling.Open.of (known: List a) (word: a → Text) (other: Text → a)
     (rest: ∀ (x: a) (unlisted: x ∉ known) => x = other (word x)) [auto same: DecEq a]
     [auto kept: Spelling.Open.Keeps (text => word (other text))]
