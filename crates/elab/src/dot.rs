@@ -3212,7 +3212,13 @@ pub(crate) fn prefix_form<'a>(
                 Err(_) => Ok(None),
             }
         })();
-        snapshot.restore(cx);
+        let found = match found {
+            Err(e) => Err(snapshot.restore_with(cx, e)),
+            found => {
+                snapshot.restore(cx);
+                found
+            }
+        };
         match found {
             Ok(found) => {
                 cx.e.caches.dot_heads.borrow_mut().insert(key, found);
@@ -3971,6 +3977,7 @@ fn call_or_block(
     let snapshot = crate::undo::Snapshot::take(cx);
     match crate::check::apply_args(cx, head, &full) {
         Err(e) if !crate::undo::fatal(&e) && !recursive => {
+            let e = e.with_beside(snapshot.others(cx));
             mark_failed(cx, call_key(id), Some(e.clone()));
             let said = snapshot.restore_saying(cx);
             let done = as_dot_notation(cx, recv, field, args, Some(e));

@@ -84,7 +84,7 @@ fn fallback_with_holes(
             // that a retry the second attempt doesn't make had accepted
             // (docs/proposals/error-retry-cost.md §12).
             if inferred && !compared && cx.e.decl.holes_rescued.get() == rescued {
-                snapshot.restore(cx);
+                let e = snapshot.restore_with(cx, e);
                 crate::known_arms::count_again(cx.e, steps);
                 return Ok(Err(e));
             }
@@ -417,10 +417,9 @@ pub(super) fn holes_by_arguments(
             Ok(term)
         }
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => {
-            snapshot.restore(cx);
-            said.again(cx);
-            Err(failed)
+        Err(second) => {
+            let second = snapshot.restore_saying(cx).with(second);
+            Err(said.again_after(cx, failed, &second))
         }
     }
 }
@@ -488,7 +487,7 @@ fn waiting_for_the_outermost(
         Err(e) if used && !crate::undo::fatal(&e) => e,
         first => return first,
     };
-    snapshot.restore(cx);
+    let failed = snapshot.restore_with(cx, failed);
     let _noted = crate::progress::retrying(cx.e, &failed);
     let fired = crate::retries::fire(
         crate::retries::Site::LambdasHeld,
@@ -1749,7 +1748,7 @@ pub(super) fn propagate(
         // range _ secondRead [] _ after …`.)
         Err(first) if plan.by_variables => {
             let Propagation { snapshot, .. } = *plan;
-            snapshot.restore(cx);
+            let first = snapshot.restore_with(cx, first);
             let fired =
                 crate::retries::fire(crate::retries::Site::ByVariables, Some(expr.span()), &first);
             let off = &cx.e.decl.no_variable_propagation;
@@ -1767,7 +1766,7 @@ pub(super) fn propagate(
         }
         Err(first) if plan.by_arguments => {
             let Propagation { snapshot, args, .. } = *plan;
-            snapshot.restore(cx);
+            let first = snapshot.restore_with(cx, first);
             let fired = crate::retries::fire(
                 crate::retries::Site::AfterArguments,
                 Some(expr.span()),
@@ -1775,7 +1774,9 @@ pub(super) fn propagate(
             );
             let result = after_arguments_failed(cx, expr, expected, named);
             Ok(Some(match fired.finish(result) {
-                Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => Err(first),
+                Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => {
+                    Err(crate::undo::wrong_too(first, &e))
+                }
                 result => result,
             }))
         }
@@ -1788,7 +1789,7 @@ pub(super) fn propagate(
                 by_named,
                 ..
             } = *plan;
-            snapshot.restore(cx);
+            let propagated = snapshot.restore_with(cx, propagated);
             let args = with_pipes(&args, &pipes);
             Ok(Some(propagate_failed(
                 cx,
@@ -1832,7 +1833,7 @@ pub(super) fn fallback_holding_lambdas(
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(e) => e,
     };
-    snapshot.restore(cx);
+    let held_error = snapshot.restore_with(cx, held_error);
     let site = if crate::retries::enabled() {
         held_site(expr, &held_error)
     } else {
@@ -1849,7 +1850,9 @@ pub(super) fn fallback_holding_lambdas(
     let off = &cx.e.decl.no_holding;
     off.set(off.get() - 1);
     match fired.finish(ordinary) {
-        Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => Err(held_error),
+        Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => {
+            Err(crate::undo::wrong_too(held_error, &e))
+        }
         ordinary => ordinary,
     }
 }
@@ -2055,7 +2058,7 @@ pub(super) fn propagate_failed(
                 && (first_says_more(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
-            Err(propagated)
+            Err(crate::undo::wrong_too(propagated, &old))
         }
         old => old,
     }

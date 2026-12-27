@@ -571,7 +571,9 @@ pub(crate) fn check_match_named(
     let folded = undone_if_failed(cx, Fate::Undone, |cx| check_match(cx, expr, named));
     match folded {
         Err(e) if !crate::undo::fatal(&e) => {
-            let said = snapshot.restore_saying(cx);
+            let mut said = snapshot.restore_saying(cx);
+            // Reported if the second way runs out.
+            let e = said.with(e);
             cx.written_goal = written;
             let _noted = crate::progress::retrying(cx.e, &e);
             let fired =
@@ -1890,7 +1892,7 @@ fn guard_arms(
             match result {
                 Ok(term) => cases[usize::from(holds)] = Some(term),
                 Err(e) if crate::undo::stops_arms(&e) || g.machine.budget.exhausted().is_some() => {
-                    return Err(e);
+                    return Err(crate::retries::stopped_beside(cx, e, failed));
                 }
                 Err(e) => failed.push(e),
             }
@@ -2000,7 +2002,7 @@ fn refined_in_place(
             match result {
                 Ok(term) => cases[ctor] = Some(term),
                 Err(e) if crate::undo::stops_arms(&e) || g.machine.budget.exhausted().is_some() => {
-                    return Err(e);
+                    return Err(crate::retries::stopped_beside(cx, e, failed));
                 }
                 Err(e) => failed.push(e),
             }

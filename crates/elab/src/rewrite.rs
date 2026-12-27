@@ -733,7 +733,7 @@ fn as_written_first(
     let before = Snapshot::take(cx);
     let work = crate::known_arms::steps(cx.e);
     let first = run(cx);
-    let error = match first {
+    let mut error = match first {
         Err(error) if !fatal(&error) => error,
         done => {
             forget(cx, false);
@@ -806,10 +806,15 @@ fn as_written_first(
             forget(cx, false);
             return Err(e);
         }
-        Ok(None) | Err(_) => {}
+        Ok(None) => {
+            before.restore(cx);
+            said.again(cx);
+        }
+        Err(e) => {
+            let second = before.restore_saying(cx).with(e);
+            error = said.again_after(cx, error, &second);
+        }
     }
-    before.restore(cx);
-    said.again(cx);
     let error = noted(cx, error);
     forget(cx, false);
     Err(error)

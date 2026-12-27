@@ -362,10 +362,7 @@ pub(super) fn retrying<T>(cx: &mut Ctx, f: impl Fn(&mut Ctx) -> Result<T>) -> Re
         // Its error blames the literal that doesn't fit the type its
         // siblings gave, where the first one blames the siblings for not
         // being the type the literal defaulted to.
-        Err(e) => {
-            second_try.restore_saying(cx).again(cx);
-            Err(e)
-        }
+        Err(e) => Err(second_try.restore_saying(cx).again_with(cx, e)),
         ok => ok,
     }
 }
@@ -842,7 +839,7 @@ fn lambda_tried<'a>(
             Err(e)
         }
         Err(e) => {
-            snapshot.restore(cx);
+            let e = snapshot.restore_with(cx, e);
             let failed = crate::retries::enabled().then(|| e.clone());
             first_error.get_or_insert_with(|| Box::new(e));
             lambda_held(cx, at, value, held, failed)
@@ -1363,7 +1360,7 @@ pub(super) fn explicit_arg_failed<'a>(
     let Some(snapshot) = snapshot else {
         return Err(unit_call_hint(cx, &term, value, &dom, next_is_unit, e));
     };
-    snapshot.restore(cx);
+    let mut e = snapshot.restore_with(cx, e);
     if !crate::interfaces::has_unsolved(cx, &dom)? {
         if deferred {
             let snapshot = crate::undo::Snapshot::take(cx);
@@ -1378,7 +1375,10 @@ pub(super) fn explicit_arg_failed<'a>(
                     return Ok((Term::app(term, checked), ty));
                 }
                 Err(again) if crate::undo::fatal(&again) => return Err(again),
-                Err(_) => snapshot.restore(cx),
+                Err(again) => {
+                    let again = snapshot.restore_with(cx, again);
+                    e = crate::undo::wrong_too(e, &again);
+                }
             }
         }
         return Err(unit_call_hint(cx, &term, value, &dom, next_is_unit, e));

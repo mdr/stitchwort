@@ -7143,7 +7143,7 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
                 Err(e) if crate::undo::fatal(&e) => Err(e),
                 Err(e) if crate::unavoidable::unavoidable(began, &e) => {
                     said.again(cx);
-                    Err(e)
+                    Err(crate::unavoidable::beside(began, e))
                 }
                 Err(_) => Ok(Plain::Fails),
             };

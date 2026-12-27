@@ -56,6 +56,9 @@ struct Noted {
 #[derive(Default)]
 pub(crate) struct SaidWhere {
     noted: RefCell<Vec<Noted>>,
+    /// The alternatives of each failed `match` on something that its goal
+    /// hasn't got.
+    elsewhere: RefCell<Vec<Vec<Span>>>,
     /// While the body is checked for it: the expressions still to look at,
     /// each with how often it may be.
     wanted: RefCell<Vec<(Span, usize)>>,
@@ -67,11 +70,51 @@ pub(crate) struct SaidWhere {
 
 impl SaidWhere {
     pub(crate) fn is_empty(&self) -> bool {
-        self.noted.borrow().is_empty() && self.looking.get().is_none()
+        self.noted.borrow().is_empty()
+            && self.elsewhere.borrow().is_empty()
+            && self.looking.get().is_none()
     }
 
     pub(crate) fn forget(&self) {
         self.noted.borrow_mut().clear();
+        self.elsewhere.borrow_mut().clear();
+    }
+
+    /// Notes that a failed `match` with the alternatives `arms` is on
+    /// something that its goal hasn't got.
+    pub(crate) fn elsewhere(&self, arms: impl Iterator<Item = Span>) {
+        self.elsewhere.borrow_mut().push(arms.collect());
+    }
+
+    /// `others`, found beside the errors `told`, without those that follow
+    /// from what one before them does: in a `match` on something that the goal
+    /// hasn't got, every alternative may fail for that alone, so one of its
+    /// errors is enough.
+    pub(crate) fn without_follow_ups(
+        &self,
+        told: &[&Diagnostic],
+        others: Vec<Diagnostic>,
+    ) -> Vec<Diagnostic> {
+        let elsewhere = self.elsewhere.borrow();
+        let within = |arms: &[Span], e: &Diagnostic| {
+            (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(*arm, at)))
+        };
+        let mut told_in: Vec<bool> = (elsewhere.iter())
+            .map(|arms| told.iter().any(|e| within(arms, e)))
+            .collect();
+        let mut kept = Vec::new();
+        for e in others {
+            let mut follows = false;
+            for (arms, told) in elsewhere.iter().zip(&mut told_in) {
+                if within(arms, &e) {
+                    follows |= std::mem::replace(told, true);
+                }
+            }
+            if !follows {
+                kept.push(e);
+            }
+        }
+        kept
     }
 
     /// Notes that a failed `match` is on the expression at `at`, which a
@@ -134,9 +177,6 @@ impl Elaborator {
         if noted.is_empty() || undo::fatal(&first) || !self.goals.borrow().pending.is_empty() {
             return first;
         }
-        let holds = |arm: &Span, at: Span| {
-            arm.file == at.file && arm.start <= at.start && at.end <= arm.end
-        };
         // About the error the source has first, which is where one reads.
         let blamed = (self.attempt.branch_errors.borrow().iter())
             .chain([&first])
@@ -144,7 +184,7 @@ impl Elaborator {
             .min_by_key(|at| at.start);
         let Some(blamed) = blamed else { return first };
         let around: Vec<&Noted> = (noted.iter())
-            .filter(|n| n.arms.iter().any(|arm| holds(arm, blamed)))
+            .filter(|n| n.arms.iter().any(|arm| holds(*arm, blamed)))
             .collect();
         if around.is_empty() {
             return first;
@@ -198,6 +238,10 @@ impl Elaborator {
         drop(branches);
         first
     }
+}
+
+fn holds(arm: Span, at: Span) -> bool {
+    arm.file == at.file && arm.start <= at.start && at.end <= arm.end
 }
 
 /// The error that ends the check of a body for [`Elaborator::said_where`]. It

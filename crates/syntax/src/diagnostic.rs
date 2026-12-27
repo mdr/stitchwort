@@ -321,6 +321,13 @@ pub struct Detail {
     /// another way didn't finish: the resource error that stopped that one
     /// ([`Diagnostic::ran_out`]).
     pub ran_out: Option<Diagnostic>,
+    /// With [`Self::failed_first`]: that one is the error of another arm of a
+    /// `match` than the one that ran out, not of another way.
+    pub in_another_arm: bool,
+    /// The errors of other arms that the try which failed with this one found,
+    /// where that try was undone. They are reported if this one is, and go
+    /// with it if it is dropped; nothing the elaborator decides reads them.
+    pub beside: Vec<Diagnostic>,
 }
 
 /// [`Detail::unavoidable`]: the error is the same wherever these are.
@@ -719,6 +726,49 @@ impl Diagnostic {
     /// Whether this is core's ill-typed error ([`Detail::ill_typed`]).
     pub fn is_ill_typed(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.ill_typed)
+    }
+
+    /// The errors of other arms found with this one ([`Detail::beside`]).
+    pub fn beside(&self) -> &[Diagnostic] {
+        self.detail.as_ref().map_or(&[], |d| &d.beside)
+    }
+
+    /// [`Self::beside`], to change them.
+    pub fn beside_mut(&mut self) -> &mut [Diagnostic] {
+        self.detail.as_mut().map_or(&mut [], |d| &mut d.beside)
+    }
+
+    /// Adds the errors of other arms found with this one ([`Detail::beside`]).
+    pub fn with_beside(mut self, others: Vec<Diagnostic>) -> Self {
+        if !others.is_empty() {
+            self.detail_mut().beside.extend(others);
+        }
+        self
+    }
+
+    /// Drops the errors beside this one that aren't to be `kept`.
+    pub fn keep_beside(mut self, kept: impl Fn(&Diagnostic) -> bool) -> Self {
+        if let Some(detail) = &mut self.detail {
+            detail.beside.retain(kept);
+        }
+        self
+    }
+
+    /// Takes the errors beside this one, and those beside them.
+    pub fn take_beside(&mut self) -> Vec<Diagnostic> {
+        let mut taken = Vec::new();
+        let mut left = match &mut self.detail {
+            Some(detail) => std::mem::take(&mut detail.beside),
+            None => Vec::new(),
+        };
+        while let Some(mut other) = left.pop() {
+            if let Some(detail) = &mut other.detail {
+                left.append(&mut detail.beside);
+            }
+            taken.push(other);
+        }
+        taken.sort_by_key(|e| e.primary_span().map(|at| at.start));
+        taken
     }
 
     /// Whether this error is certain ([`Detail::certain`]).

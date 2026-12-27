@@ -5233,10 +5233,14 @@ impl Elaborator {
         let checked = self.in_body_of(id, ids, |e| e.lifted_body(id, name, equations));
         let shown = self.take_error_hole_shown();
         self.attempt.lambda_warnings.take();
-        let branches = self.attempt.branch_errors.take();
-        let Err(d) = checked else {
+        let mut branches = self.attempt.branch_errors.take();
+        let Err(mut d) = checked else {
             return Vec::new();
         };
+        let beside = d.take_beside();
+        let told: Vec<&Diagnostic> = branches.iter().chain([&d]).collect();
+        let beside = (self.decl.said_where).without_follow_ups(&told, beside);
+        branches.extend(beside);
         if undo::fatal(&d) {
             return vec![d];
         }
@@ -5766,11 +5770,21 @@ impl Elaborator {
                             .insert(&self.session.owners, *id, *at);
                     }
                 }
-                Err(d) => {
+                Err(mut d) => {
+                    let start = out.len();
+                    let mut others = self.attempt.branch_errors.take();
+                    let mut beside = retries::take_beside(&mut d);
+                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
+                    let first = d.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+                    // That an arm ran out says nothing of the others.
+                    let told: Vec<&Diagnostic> = (others.iter())
+                        .chain(first.or_else(|| (!undo::fatal(&d)).then_some(&d)))
+                        .collect();
+                    let beside = (self.decl.said_where).without_follow_ups(&told, beside);
                     out.push((item, d));
                     // The other bad branches of the case it failed in.
                     let mut seen: Vec<Span> = Vec::new();
-                    for d in self.attempt.branch_errors.take() {
+                    for d in others {
                         let at = d.labels.first().map(|l| l.span);
                         // The same error in another alternative of an
                         // or-pattern's arm is one error, in both.
@@ -5792,6 +5806,23 @@ impl Elaborator {
                             });
                         if !repeated {
                             seen.extend(at);
+                            out.push((item, d));
+                        }
+                    }
+                    // Those of a try that was undone may be about what is
+                    // reported already, in other words.
+                    for d in beside {
+                        if out
+                            .iter_mut()
+                            .any(|(_, o)| same_in_another_alternative(o, &d))
+                        {
+                            continue;
+                        }
+                        let repeated = out.iter().skip(start).any(|(_, o)| {
+                            let first = o.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+                            undo::same_place(first.unwrap_or(o), &d)
+                        });
+                        if !repeated {
                             out.push((item, d));
                         }
                     }
@@ -8850,7 +8881,7 @@ impl FailedArms {
 fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> Result<()> {
     if crate::undo::stops_arms(&error) || cx.g().machine.budget.exhausted().is_some() {
         cx.e.decl.failed_arms.borrow_mut().last = None;
-        return Err(error);
+        return Err(retries::stopped_beside(cx, error, std::mem::take(failed)));
     }
     {
         // The leaf's error with the arm's notes on it, as far as can be

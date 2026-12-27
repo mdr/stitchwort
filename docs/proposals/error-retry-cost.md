@@ -1451,3 +1451,46 @@ At 6 levels the first went from 243 to 0.
   worked out.
 - *A helper to come.* `() => …` drafts one, which computes only in the next attempt. An error
   after it might be mended by that, so it isn't carried past that `let`.
+
+## 23. What an undone try found in other arms (27 December 2026)
+
+SW-8823, SW-8819. A `match` checks all its arms and fails with one error; the others were noted
+aside (`Attempt::branch_errors`) and reported after it. But undoing a try drops what it noted. So
+where a try was undone and its error reported all the same, one arm was reported, and the next only
+once that was mended.
+
+**Measured** on 450 random definitions of nested `match`es in arguments, receivers and lambdas,
+852 wrong arms at known places: 120 weren't reported, in 85 definitions. Now 24 are missed, in
+16. No error is at an arm that is right, but for one that was there before, and none is given twice.
+
+**What is built.** An error takes the others with it (`Detail::beside`) wherever its try is undone:
+`Snapshot::restore_with`, `Said::again_with`, `undo::transaction`. If the error is dropped, so are
+they. They are put in the report once the declaration has failed for good.
+
+- *Nothing decides on them.* They aren't in `branch_errors`, which `cases_followed`,
+  `one_by_one` and `failed_part` read to choose what is tried next. So the tries are the same, and
+  with them what is accepted, the terms and the steps.
+- *Only an arm that is wrong in every try.* Where another way was tried and failed too, and the
+  first error is the one reported, only those of its others stay that are where the second found
+  one (`undo::wrong_too`). An arm that is right once it is run fails in the first check, which
+  leaves its calls as written, and must not be reported.
+- *Not in other words.* One at a place that is reported already isn't added.
+- *One for each `match` on the wrong thing.* Where a `match` in a proof is on something its goal
+  hasn't got, every arm fails for that. The search for a near miss notes such a `match`
+  (`SaidWhere::elsewhere`), and one error in its arms is enough. That can hold back a mistake of
+  another kind in a second arm of it, until the first is mended.
+
+**An arm that ran out** (SW-8819) stops the check of its `match`, and the error of a wrong arm
+before it was dropped. It goes beside the resource error now and is reported in its place, with a
+note, as SW-8807 does for another way that ran out. Not one that the second check might mend: at a
+tactic with more to try, or about a computation not run yet.
+
+**What is left.**
+
+- *Beside an error that no run can avoid* (section 20), the code isn't run, so nothing says whether a
+  run would have mended the other arms. They are dropped unless marked themselves: `n + "a"` in
+  the second arm where the first is `(n + 1).nope` and a third has `xs.map …`. These are the 24, as
+  far as looked at. To keep them, the error of an arm must be marked as unavoidable too, with what
+  it depends on, as in section 20.
+- *An arm after one that ran out* isn't checked: there are no steps left to check it with.
+- *`if`* stops at its first wrong branch, in every try.

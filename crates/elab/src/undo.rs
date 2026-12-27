@@ -147,9 +147,26 @@ impl Snapshot {
         let said = Said {
             warnings: cx.e.not_found_since(self.attempt.warnings()),
             others: Vec::new(),
+            beside: self.others(cx),
         };
         self.restore(cx);
         said
+    }
+
+    /// [`Self::restore`], and `e`, the error of the attempt undone, with the
+    /// errors of other arms the attempt found (`Detail::beside`).
+    pub(crate) fn restore_with(self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
+        let e = e.with_beside(self.others(cx));
+        self.restore(cx);
+        e
+    }
+
+    /// The errors of other arms noted since.
+    pub(crate) fn others(&self, cx: &Ctx) -> Vec<Diagnostic> {
+        let errors = cx.e.attempt.branch_errors.borrow();
+        (errors.get(self.attempt.branch_errors()..))
+            .unwrap_or_default()
+            .to_vec()
     }
 
     /// [`Self::restore_saying`], where no other way is tried if the error is
@@ -168,6 +185,7 @@ impl Snapshot {
             .collect();
         Said {
             others,
+            beside: Vec::new(),
             ..self.restore_saying(cx)
         }
     }
@@ -230,9 +248,33 @@ pub(crate) struct Said {
     /// The errors beside the one it failed with
     /// ([`Snapshot::restore_saying_all`]).
     others: Vec<Diagnostic>,
+    /// All of those, for its error to take with it ([`Self::with`]).
+    beside: Vec<Diagnostic>,
 }
 
 impl Said {
+    /// `e`, the attempt's error, with the errors of other arms the attempt
+    /// found ([`Detail::beside`]).
+    ///
+    /// [`Detail::beside`]: stitchwort_syntax::Detail::beside
+    pub(crate) fn with(&mut self, e: Diagnostic) -> Diagnostic {
+        e.with_beside(std::mem::take(&mut self.beside))
+    }
+
+    /// [`Self::again`] for an attempt whose error, `e`, is reported with no
+    /// other way tried: with the errors of other arms it found.
+    pub(crate) fn again_with(mut self, cx: &Ctx, e: Diagnostic) -> Diagnostic {
+        let e = self.with(e);
+        self.again(cx);
+        e
+    }
+
+    /// [`Self::again_with`], where another way failed too, with `second`:
+    /// only the errors of arms that are wrong both ways ([`wrong_too`]).
+    pub(crate) fn again_after(self, cx: &Ctx, e: Diagnostic, second: &Diagnostic) -> Diagnostic {
+        wrong_too(self.again_with(cx, e), second)
+    }
+
     /// Notes them again, beside the attempt's error, which is reported. One
     /// that is noted already, of a later try, isn't noted twice.
     pub(crate) fn again(self, cx: &Ctx) {
@@ -255,6 +297,23 @@ impl Said {
             }
         }
     }
+}
+
+/// `first`, the error one way failed with, with those errors beside it that
+/// are at a place where another way, which failed with `second`, found one too.
+/// An arm that the other way got past isn't wrong by itself.
+pub(crate) fn wrong_too(first: Diagnostic, second: &Diagnostic) -> Diagnostic {
+    first.keep_beside(|other| {
+        (std::iter::once(second).chain(second.beside())).any(|e| same_place(e, other))
+    })
+}
+
+/// Whether one of two errors is at a part of what the other is at.
+pub(crate) fn same_place(a: &Diagnostic, b: &Diagnostic) -> bool {
+    let (Some(a), Some(b)) = (a.primary_span(), b.primary_span()) else {
+        return false;
+    };
+    crate::lift::within(a, b) || crate::lift::within(b, a)
 }
 
 /// Whether two warnings are the same one about the same code.
@@ -339,23 +398,24 @@ pub(crate) fn transaction<T>(
     f: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
 ) -> Result<Option<T>> {
     let snapshot = Snapshot::take(cx);
-    let result = f(cx);
-    match &result {
-        Ok(Some(_)) => {}
-        Err(e) if fatal(e) => {}
-        // The error goes on to the caller, and with it the builds it may
-        // be inside of: they stay for its note (`build::again`).
-        Err(_) => {
+    match f(cx) {
+        // The error goes on to the caller, and with it the errors of other
+        // arms, and the builds it may be inside of: they stay for its note
+        // (`build::again`).
+        Err(e) if !fatal(&e) => {
             let made = (cx.e.decl.builds.borrow().made.get(snapshot.made..))
                 .map(<[_]>::to_vec)
                 .unwrap_or_default();
-            let said = snapshot.restore_saying(cx);
-            said.again(cx);
+            let e = snapshot.restore_saying(cx).again_with(cx, e);
             cx.e.decl.builds.borrow_mut().made.extend(made);
+            Err(e)
         }
-        Ok(None) => snapshot.restore(cx),
+        Ok(None) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+        done => done,
     }
-    result
 }
 
 /// Runs `f`, or if it fails (other than by running out of resources),

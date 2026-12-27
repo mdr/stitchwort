@@ -312,6 +312,12 @@ impl Checks {
         }
     }
 
+    /// Whether `e`, met in the first check, is at a tactic that has more to
+    /// try in the second.
+    pub(crate) fn may_mend(&self, e: &Diagnostic) -> bool {
+        self.check.get() == Check::First && self.blamed([e])
+    }
+
     /// Whether `again`, the second check's error, is `first` said better.
     fn clearer(&self, first: &Diagnostic, again: &Diagnostic) -> bool {
         let at = again.primary_span();
@@ -444,6 +450,16 @@ impl Elaborator {
             };
         }
         let ran_out = retries::ran_out(&second);
+        let e = match second {
+            // The second got past an arm that isn't among its errors, as by
+            // running a computation that the first left as written.
+            Err(again) if ran_out.is_none() => {
+                let others = self.attempt.branch_errors.borrow();
+                let others = others.get(before.branch_errors..).unwrap_or_default();
+                undo::wrong_too(e, &again.with_beside(others.to_vec()))
+            }
+            _ => e.keep_beside(|other| !other.is_unrun()),
+        };
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
             self.kernel.machine.budget.too_much_pending();

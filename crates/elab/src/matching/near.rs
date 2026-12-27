@@ -925,6 +925,10 @@ fn noted(
         }
         found
     });
+    if !found.is_empty() {
+        let arms = (alts.iter()).filter_map(|alt| Some(alt.body.as_ref()?.span()));
+        cx.e.decl.said_where.elsewhere(arms);
+    }
     let mut e = e;
     // An error that lists the `match`'s missing cases points at the warning.
     let warned_of = e.missing_data().is_some() && alternative(alts, &e).is_none();
