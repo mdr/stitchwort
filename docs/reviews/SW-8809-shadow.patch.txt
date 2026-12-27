@@ -1,0 +1,209 @@
+The shadow of SW-8809 (docs/proposals/error-retry-cost.md, section 19): a throwaway
+build that makes the old second check wherever the change leaves it out, or differs
+from it inside one. Apply it on top of the change with `git apply` (these lines are
+skipped), build the release compiler, and run it over a project with
+
+    STITCHWORT_SW8809=shadow stitchwort check --no-cache
+
+Each check it makes again is one line, `8809 SHADOW failed too: PLACE` or
+`8809 SHADOW second failed too: PLACE`. A line with SUCCEEDED is a declaration that
+the old compiler accepts and the new one refuses: there should be none.
+`STITCHWORT_SW8809=old` is the compiler before the change, for its steps.
+
+diff --git a/crates/elab/src/bound_names.rs b/crates/elab/src/bound_names.rs
+index cf7e1c21b5..a5b1ef4a12 100644
+--- a/crates/elab/src/bound_names.rs
++++ b/crates/elab/src/bound_names.rs
+@@ -397,13 +397,20 @@ fn is_plain(cx: &Ctx, ty: &Value) -> Result<bool> {
+ /// but can be filled in ([`Binding::filled`]).
+ #[inline(never)]
+ pub(crate) fn plain_field(cx: &Ctx, recv: &Expr, field: &Name, explicit: usize) -> Result<bool> {
++    if crate::retries::sw8809::old() {
++        return Ok(false);
++    }
+     let Some(receiver) = filled_type_of(cx, recv)? else {
+         return Ok(false);
+     };
+-    Ok(match filled_field(cx, recv, field, explicit, receiver)? {
++    let plain = match filled_field(cx, recv, field, explicit, receiver)? {
+         Some(ty) => is_plain(cx, &ty)?,
+         None => false,
+-    })
++    };
++    if plain && !cx.e.decl.unjudged_pure.get() {
++        crate::retries::sw8809::spare();
++    }
++    Ok(plain)
+ }
+ 
+ /// The type of `recv.field` given `explicit` arguments, for a `recv` of the
+@@ -472,6 +479,9 @@ fn filled_type_of(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+ /// ([`Binding::filled`]). The name has that type once it is in the context, so
+ /// what is read off it has no roots; but the name itself is read.
+ fn filled_name(cx: &Ctx, name: &str) -> Option<Value> {
++    if crate::retries::sw8809::old() {
++        return None;
++    }
+     let filled = NAMES.with_borrow(|names| {
+         let binding = names.iter().rfind(|b| b.name == name)?;
+         binding.filled.clone()
+diff --git a/crates/elab/src/further.rs b/crates/elab/src/further.rs
+index c439e822e9..3f4c61ab96 100644
+--- a/crates/elab/src/further.rs
++++ b/crates/elab/src/further.rs
+@@ -201,6 +201,14 @@ impl Checks {
+     }
+ 
+     pub(crate) fn put_back(&self, before: Noted) {
++        if crate::retries::sw8809::old() {
++            return;
++        }
++        if (self.unjudged.get() && !before.unjudged)
++            || self.noted.borrow().len() > before.noted.len()
++        {
++            crate::retries::sw8809::spare();
++        }
+         self.noted.replace(before.noted);
+         self.found.set(before.found);
+         self.clearer.replace(before.clearer);
+@@ -392,8 +400,12 @@ impl Elaborator {
+         let before = self.before_check();
+         let work = steps(self);
+         self.decl.further.begin(Check::First);
++        crate::retries::sw8809::take_spared();
+         let first = attempt(self);
+         let left = self.decl.further.left_some();
++        let shadow =
++            !left && crate::retries::sw8809::take_spared() && crate::retries::sw8809::on("shadow");
++        let left = left || shadow;
+         self.decl.further.begin(Check::Outside);
+         let e = match first {
+             Err(e)
+@@ -414,7 +426,44 @@ impl Elaborator {
+         let saved = self.kernel.machine.budget.start_attempt(limits);
+         self.decl.further.begin(Check::Second);
+         (self.decl.further.start).set(steps(self).saturating_sub(spent));
++        crate::retries::sw8809::set_old(shadow);
+         let second = attempt(self);
++        crate::retries::sw8809::set_old(false);
++        if shadow {
++            let how = if second.is_ok() {
++                "SUCCEEDED"
++            } else {
++                "failed too"
++            };
++            eprintln!(
++                "8809 SHADOW {how}: {}",
++                crate::retries::place(e.primary_span())
++            );
++        }
++        // A second check made by both rules may differ by the new one too.
++        if !shadow
++            && crate::retries::sw8809::on("shadow")
++            && crate::retries::sw8809::take_spared()
++            && second.is_err()
++        {
++            let aside = self.set_aside(&before);
++            self.forget_check(&before);
++            crate::retries::sw8809::set_old(true);
++            self.decl.further.begin(Check::Second);
++            let third = attempt(self);
++            crate::retries::sw8809::set_old(false);
++            let how = if third.is_ok() {
++                "SUCCEEDED"
++            } else {
++                "failed too"
++            };
++            eprintln!(
++                "8809 SHADOW second {how}: {}",
++                crate::retries::place(e.primary_span())
++            );
++            self.forget_check(&before);
++            self.put_back(&before, aside);
++        }
+         // The declaration's time or stack, which end it.
+         let ended = self.kernel.machine.budget.restore_attempt(saved);
+         drop(telling);
+diff --git a/crates/elab/src/matching/near.rs b/crates/elab/src/matching/near.rs
+index 068ccf4bb7..0cf6d52592 100644
+--- a/crates/elab/src/matching/near.rs
++++ b/crates/elab/src/matching/near.rs
+@@ -870,11 +870,10 @@ fn later(alts: &[Alt]) -> Vec<&Expr> {
+         } = expr
+         {
+             let scrutinees = scrutinees.iter().map(|s| &s.expr);
+-            out.extend(
+-                (scrutinees.clone()).filter(|on| {
+-                    !(bound.iter()).any(|name| crate::lint::mentions_variable(on, name))
+-                }),
+-            );
++            out.extend((scrutinees.clone()).filter(|on| {
++                crate::retries::sw8809::old()
++                    || !(bound.iter()).any(|name| crate::lint::mentions_variable(on, name))
++            }));
+             past(alts, &bound, &mut pending);
+             pending.extend(scrutinees.rev().map(|on| (on, bound.clone())));
+             continue;
+diff --git a/crates/elab/src/performs_memo.rs b/crates/elab/src/performs_memo.rs
+index accb0cd25f..b137686b44 100644
+--- a/crates/elab/src/performs_memo.rs
++++ b/crates/elab/src/performs_memo.rs
+@@ -357,7 +357,8 @@ fn key(cx: &Ctx, expr: &Expr) -> Key {
+     (
+         std::ptr::from_ref(expr) as usize,
+         cx.identity(),
+-        abilities << 4
++        abilities << 5
++            | u32::from(crate::retries::sw8809::old()) << 4
+             | u32::from(cx.e.decl.further.unjudged_counted.get()) << 3
+             | u32::from(cx.e.decl.recursion.is_some()) << 2
+             | u32::from(cx.e.decl.bare_rows_pure.get()) << 1
+diff --git a/crates/elab/src/retries.rs b/crates/elab/src/retries.rs
+index a00c1e3503..edd61280b9 100644
+--- a/crates/elab/src/retries.rs
++++ b/crates/elab/src/retries.rs
+@@ -60,6 +60,44 @@ use crate::metrics;
+ 
+ const VAR: &str = "STITCHWORT_RETRY_METRICS";
+ 
++/// `STITCHWORT_SW8809`, a list with commas: `shadow` makes the second checks
++/// that the change leaves out, by the old rules, and says how each ended
++/// (`8809 SHADOW`); `old` is the compiler before the change.
++pub(crate) mod sw8809 {
++    use std::cell::Cell;
++    use std::sync::OnceLock;
++
++    thread_local! {
++        /// Whether the old rules are in force.
++        static OLD: Cell<bool> = const { Cell::new(false) };
++        /// Whether the first check did without a note that it would have had.
++        static SPARED: Cell<bool> = const { Cell::new(false) };
++    }
++
++    pub(crate) fn on(what: &str) -> bool {
++        static GIVEN: OnceLock<String> = OnceLock::new();
++        (GIVEN.get_or_init(|| std::env::var("STITCHWORT_SW8809").unwrap_or_default()))
++            .split(',')
++            .any(|w| w == what)
++    }
++
++    pub(crate) fn old() -> bool {
++        OLD.get() || on("old")
++    }
++
++    pub(crate) fn set_old(old: bool) {
++        OLD.set(old);
++    }
++
++    pub(crate) fn spare() {
++        SPARED.set(true);
++    }
++
++    pub(crate) fn take_spared() -> bool {
++        SPARED.replace(false)
++    }
++}
++
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+ pub(crate) enum Site {
+     PureFirst,

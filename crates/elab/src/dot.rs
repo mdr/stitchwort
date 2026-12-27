@@ -3397,6 +3397,11 @@ pub(crate) fn target_place(
     Ok(Some((f, place.map(|(_, k)| k))))
 }
 
+/// The function `recv.field` calls for a `recv` of the type `ty`.
+pub(crate) fn target_on(cx: &Ctx, recv: &Expr, field: &AstName, ty: Value) -> Option<DefId> {
+    find_quietly(cx, recv, field, Ty::Value(ty)).map(|(_, id)| id)
+}
+
 /// Whether [`target`] finds nothing for `recv.field` because the receiver's
 /// type can't be read off, rather than because the type has no such method.
 pub(crate) fn unread(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<bool> {
