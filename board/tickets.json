@@ -93082,7 +93082,7 @@
     {
       "id": 8847,
       "title": "audit doesn't name a Sql.Stored given by hand: .whereIs [stored := otherWay] .count 1 sends -1, while the model finds the row with 1",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93090,7 +93090,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8845, 27 Dec. Sql.Ranked.through [stored := otherWay] gives a reversed order the same way. Idea: list only a stored that isn't the one that search finds, so that nothing new is said of ordinary programs.",
+      "body": "From SW-8845, 27 Dec. Sql.Ranked.through [stored := otherWay] gives a reversed order the same way. Idea: list only a stored that isn't the one that search finds, so that nothing new is said of ordinary programs.\n\nStarted 14:26 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8847 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93098,7 +93098,7 @@
     {
       "id": 8848,
       "title": "A proof whose body needs a failed declaration is searched to the end, though the report says it can't be judged",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93106,7 +93106,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.",
+      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.\n\nSent to Overmind's lane 14:26 on 27 Dec, est. 60 min, stop at 90; lane/SW-8848 from fbdd3e613c, with SW-8849's question if time is left.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
