@@ -49,6 +49,11 @@
 //!
 //! Unset (and not collecting), a retry pays one cached read of the
 //! variable, and only after it already failed.
+//!
+//! **Where the second attempt runs out** of steps, depth or size, the first's
+//! error is what the user is told, with a note that the check isn't finished
+//! (SW-8807): [`Fired::finish`], [`ran_out_after`] and [`report_first`].
+//! [`Site::first_is_the_programs`] says for which sites.
 
 use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, OnceLock};
@@ -245,7 +250,7 @@ fn said_beside(e: &Diagnostic) -> bool {
 /// Whether `e` says that something is wrong with the program: not that the
 /// check has to stop, nor that a goal is open.
 fn is_the_programs(e: &Diagnostic) -> bool {
-    !crate::undo::fatal(e) && e.code != crate::goals::UNFINISHED && e.kind != Kind::OpenGoal
+    !crate::undo::fatal(e) && e.kind != Kind::OpenGoal
 }
 
 /// `again`, what a second way of checking something gave after the first
