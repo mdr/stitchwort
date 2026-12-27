@@ -1,5 +1,5 @@
 {
-  "next": 8908,
+  "next": 8909,
   "tickets": [
     {
       "id": 47,
@@ -94033,7 +94033,7 @@
     {
       "id": 8899,
       "title": "if c then wrong else wrong tells only the first branch's mistake",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94049,7 +94049,7 @@
     {
       "id": 8900,
       "title": "A pure definition can blame a right arm: the pure check's error is kept where a run would have mended that arm (probe onlyLast: line 11 blamed, only line 13 is wrong)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94113,7 +94113,7 @@
     {
       "id": 8904,
       "title": "An arm like twice 1 + 1, right once run, is told as wrong beside a certain error: that arithmetic error lacks the not-run-yet mark",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94129,7 +94129,7 @@
     {
       "id": 8905,
       "title": "Research: the Blood language and its ecosystem, and which of its ideas Stitchwort might borrow",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94137,7 +94137,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.\n\nThe paper: docs/research/SW-8905-blood.md (55c64bf49e), read by the orchestrator. Best ideas: a model library whose verdict is a theorem (pilot, D4256 asked in chat), property tests that record their draws (into stage 4 of counterexample search), a flat line for several handlers (a proposal first). Nothing is built before Matt answers. Model result: Fable, worked, 8 min (est. 40).",
+      "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.\n\nThe paper: docs/research/SW-8905-blood.md (55c64bf49e), read by the orchestrator. Best ideas: a model library whose verdict is a theorem (pilot, D4256 asked in chat), property tests that record their draws (into stage 4 of counterexample search), a flat line for several handlers (a proposal first). Nothing is built before Matt answers. Model result: Fable, worked, 8 min (est. 40).\n\nD4256 (pilot of the state explorer), Matt, 27 Dec 23:00: 'Not rigth now.' Artifact: https://claude.ai/artifact/8B8vNeD4Ytq5qUR7M2yd9b",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -94163,7 +94163,7 @@
     {
       "id": 8907,
       "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94172,6 +94172,22 @@
       ],
       "epic": "test-infra",
       "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8908,
+      "title": "A model library: explore every state of a small machine, the shortest way to a bad one, and a theorem that none is reachable (over Graph.reachableIff)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Idea 1 of docs/research/SW-8905-blood.md. D4256, Matt, 27 Dec 2026: not right now. Don't start it unasked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
