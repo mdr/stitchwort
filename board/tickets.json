@@ -1,5 +1,5 @@
 {
-  "next": 8761,
+  "next": 8764,
   "tickets": [
     {
       "id": 47,
@@ -89771,7 +89771,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.\n\nJoint check of batches 84 and 85, 27 Dec: driver 277 of 278; the one failure is held_lambdas::a_slip_inside_a_held_lambda..., on batch 81 too, mended on lane/SW-8725.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.\n\nJoint check of batches 84 and 85, 27 Dec: driver 277 of 278; the one failure is held_lambdas::a_slip_inside_a_held_lambda..., on batch 81 too, mended on lane/SW-8725.\n\nThe two stale tests, and a third that passed for the wrong reason, mended by Overmind in ed779b5474 on lane/SW-8725.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": [
@@ -90840,7 +90840,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.",
+      "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.\n\nShadow run finished by Overmind, 27 Dec (66970cc92a, lane/SW-8725; NOT to merge before its full checks): about 3,500 skipped runs made all the same, none succeeded. std, accept, projects, fmt, AoC and roguelike skip nothing; the evidence is 764 probes (2,376), the rejects (45) and about 7,000 random definitions (1,060). A forced fault of each kind of mark is caught. Weaker: the guards of 'inferred' were never reached, so the result is tested, not the need for them. No reject snapshot moves. Left: match_apart doubles by level (SW-8761).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -91401,6 +91401,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From Overmind's SW-8727, 27 Dec. The first two are E-UNSOLVED: 'let p := ...' works for the first. The third is E-TYPE-MISMATCH.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8761,
+      "title": "match_apart doubles with each level: a type mismatch under nested local functions fires it 7, 63 and 511 times at 3, 6 and 9 levels",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From Overmind's SW-8725, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8762,
+      "title": "E-INSTANCE-NONE for DecEq of a computation ({Ask} Nat) is reported where the real mistake is elsewhere and mending that makes it go away",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From Overmind's SW-8725, probe f2-54, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8763,
+      "title": "Fuzzer: random wrong definitions checked with and without the marks of unavoidable.rs, comparing verdict and error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind has the checker from SW-8725 (about 7,000 definitions so far); compute mode.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
