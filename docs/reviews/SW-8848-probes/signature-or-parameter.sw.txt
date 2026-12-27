@@ -1,0 +1,25 @@
+import Std (Char, Eq, List, Nat, Option)
+
+def Bad (n: Nat): Type := if n.nope then Nat else Char
+
+type Pair = { left: Nat, right: Nat }
+
+ability Src (t: Type) where
+  next: () → {Src t} t
+
+def pairSrc(): {Src Pair} Pair := Src.next()
+
+def Ph (u: Type) (n: Nat): Prop := n = n
+
+def idl [a: Type] (x: a): a := x
+
+theorem phOf ∀ (f: t → Nat) (p: () → {Src t} a) (n: Nat): Ph t n := byComputing
+
+-- the signature's result is the parameter `a`: the head comes from the argument
+theorem byParameter: Ph (Bad 0) 0 := phOf (x => (let { left, right } := idl x; left + right)) pairSrc 0
+
+-- through a `let`
+theorem byLet: Ph (Bad 0) 0 := phOf (x => (let y := idl x; let { left, right } := y; left + right)) pairSrc 0
+
+-- the signature itself says it: never right
+theorem written (make: Nat → Bad 0): Ph (Bad 0) 0 := phOf (x => (let { left, right } := make 0; left + right)) pairSrc 0

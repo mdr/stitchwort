@@ -1,0 +1,27 @@
+import Std (Eq, List, Nat, Option)
+
+def Short (xs: List Nat) (n: Nat): Prop := ∃ (x ∈ xs) => x = n ∧ xs.nope < x
+
+def Needed (xs: List Nat): Prop := ∀ (x ∈ xs) => x = 0 → Short xs x
+
+theorem uses (xs: List Nat) (h: Needed xs) (x: Nat) (there: x ∈ xs) (z: x = 0): x ∈ xs :=
+  let (kind, known, isIt, less) := h x there z
+  rewrite <- isIt then known
+
+theorem deep (xs: List Nat) (o: Option Nat) (p: Option Nat) (h: Needed xs): (match o with | None => 0 | Some a => (match p with | None => 0 | Some b => 0)) = 0 :=
+  match o with
+    | None => byComputing
+    | Some a => match p with
+      | None => byComputing
+      | Some b =>
+        let f := (x: Nat) (there: x ∈ xs) (z: x = 0) =>
+          let (kind, known, isIt, less) := h x there z
+          (rewrite <- isIt then known: x ∈ xs)
+        byComputing
+
+theorem inLambda (xs: List Nat) (o: Option Nat) (h: Needed xs) (k: (∀ (x ∈ xs) => x = 0 → x ∈ xs) → 1 = 1): 1 = 1 :=
+  match o with
+    | None => byComputing
+    | Some a => k (x there z =>
+        let (kind, known, isIt, less) := h x there z
+        (rewrite <- isIt then known))
