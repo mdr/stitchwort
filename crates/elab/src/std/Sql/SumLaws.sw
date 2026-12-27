@@ -95,6 +95,7 @@ theorem Sql.Test.isHolds ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] [x: 
 --| value in a field: `sumBy` over all the rows, the others counting 0. It is the
 --| step from the number a handler reads to the one a rule is written with:
 --|
+--|     -- … the program's own `Hold`, `Theatre` and `Holds`
 --|     def seatsFor (show: Nat) (hold: Hold): Nat := if hold.show == show then hold.seats else 0
 --|
 --|     theorem takenIs ∀ (show: Nat) (theatre: Theatre):

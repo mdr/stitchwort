@@ -1727,14 +1727,18 @@ pub(super) fn finish_application(
                 // continuation cases it is for print types of 140 and 250
                 // characters, longer than the `decEq` type of the case it
                 // is noise in, so length cannot tell them apart.
+                // Not when the program was moved to more abilities: then no
+                // lambda could have fitted, and `mismatch` says why.
+                Some(_) if cx.moved_on_one_side(expected, &ty).is_some() => {
+                    cx.mismatch(expected, &ty)
+                }
                 Some(first) => {
                     if first.code == "E-TYPE-MISMATCH" && !crate::numbers::all_unknown(cx, &ty)? {
-                        let first = (*first).with_note(format!(
+                        (*first).with_note(format!(
                             "the call's own type `{}` also does not match the expected type `{}`",
                             cx.show(&ty),
                             cx.show_expected(expected)
-                        ));
-                        cx.with_moved_note(first, expected, &ty)
+                        ))
                     } else {
                         *first
                     }

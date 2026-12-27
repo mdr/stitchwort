@@ -27,5 +27,5 @@ expression: output
     │ 
     │ Note 4: `_no` is `FitsTimed.ifElse`'s implicit `no`, not worked out; give it with `[no := …]`
     │ 
-    │ Note 5: `keep asked n` is written for `{Store}`, and the expected type has it moved to `{Store, Timer}`, which isn't printed; the found type is about a program that isn't moved. A law like that fits this program at `{Store}`, its own abilities: prove the fact there, then carry it over to `{Store, Timer}`
+    │ Note 5: `keep asked n` is written for `{Store}`, and the expected type has it moved to `{Store, Timer}`, which isn't printed; the found type is about a program that isn't moved. Name `{Store, Timer}` in the program's own type and nothing is moved, or prove the fact at `{Store}`, where such a law fits it, and carry it over to `{Store, Timer}`
 ────╯

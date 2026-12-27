@@ -14,8 +14,8 @@ def Sql.Table.isOther (table: Sql.Table db row) (new r: row): Bool := !(table.ke
 def Sql.Table.putIn (table: Sql.Table db row) (rows: List row) (new: row): List row :=
   [new, ..rows.filter (table.isOther new)]
 
---| Add the row, or put it in the place of the one that has its key: what a
---| sync with somebody else's list writes for each item, whether it met the
+--| Add the row, or put it in the place of the one that has its key (an
+--| *upsert*): what a sync with somebody else's list writes for each item, whether it met the
 --| item before or not.
 --|
 --|   import Std (List, Sql, Text)

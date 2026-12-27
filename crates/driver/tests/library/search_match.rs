@@ -552,7 +552,7 @@ fn arithmetic_on_holes_is_tried_at_nat_and_at_int() {
 /// namespace written in full; one that names nothing says so.
 #[test]
 fn in_limits_the_search_to_a_namespace() {
-    let within = |namespaces: &[&str]| {
+    let search = |query: &str, namespaces: &[&str]| {
         with_session(STACK, Session::for_stack, |session| {
             session.load("search.sw", SOURCE).expect("the file checks");
             let options = Options {
@@ -560,9 +560,10 @@ fn in_limits_the_search_to_a_namespace() {
                 limit: usize::MAX,
                 ..Options::default()
             };
-            (session.search("_ ≤ _", &options, &Scope::File)).expect("searched")
+            (session.search(query, &options, &Scope::File)).expect("searched")
         })
     };
+    let within = |namespaces: &[&str]| search("_ ≤ _", namespaces);
     let report = within(&["Std.Nat"]);
     let found: Vec<&str> = report.results.iter().map(|r| r.name.as_str()).collect();
     assert!(!found.is_empty());
@@ -578,6 +579,15 @@ fn in_limits_the_search_to_a_namespace() {
         "{:?}",
         report.warnings
     );
+    // The library's namespaces by their short names too, as they are imported.
+    let report = within(&["Nat"]);
+    let found: Vec<&str> = report.results.iter().map(|r| r.name.as_str()).collect();
+    assert!(!found.is_empty());
+    assert!(found.iter().all(|n| n.starts_with("Std.Nat.")), "{found:?}");
+    // One that has declarations, none of which fits, isn't said to be empty.
+    let report = search("\"noSuchName\"", &["Std.Nat"]);
+    assert!(report.results.is_empty());
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
 }
 
 /// A pattern may begin with an `[auto]` binder (SW-2553): it matches a

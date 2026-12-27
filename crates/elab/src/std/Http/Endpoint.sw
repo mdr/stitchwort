@@ -112,6 +112,7 @@ def Http.Endpoint.unclear (endpoint: Http.Endpoint a b) (status: Http.Status): L
 --| The endpoint, with a refusal that has a type of its own: answers with
 --| this status hold an `r`.
 --|
+--|     -- … the program's own `Draft`, `Issue`, `Invalid` and `Paths`
 --|     def Tracker.open: Endpoint (Text, Draft) (Result Issue Invalid) :=
 --|       Endpoint.on Post Paths.issues Issue (status := Status.created) |> .refusing Status.unprocessable Invalid
 --|

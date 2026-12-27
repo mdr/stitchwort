@@ -505,6 +505,23 @@ enum DevCommand {
     /// directory has none. Fails unless every file checks and replays from
     /// the file just made. Prints what it holds
     StdCache { out: PathBuf },
+    /// Check the examples of a library file's docs, or of a guide chapter, and
+    /// run their tests, printing what failed: what the tests
+    /// `doc_examples::` and `guide::` do for all of them, for the ones named
+    /// and with no build. Of a library file, the blocks that start with a
+    /// declaration and hold no `…` are read, as whole programs with their
+    /// `import`s; of a chapter, the files in `examples/` that it quotes.
+    /// Exit status 1 if anything failed
+    Examples {
+        /// Library files (`Sql/Laws.sw`, or a path to one), or chapters
+        /// (`docs/guide/04-functions.md`)
+        #[arg(required = true)]
+        targets: Vec<String>,
+        /// Where the library's checked parts are kept (default:
+        /// `.stitchwort/cache` in this folder)
+        #[arg(long)]
+        cache_dir: Option<PathBuf>,
+    },
     /// Print the lossless tree of every `.sw` file after each of the
     /// formatter's four tidy passes (`== P1 ==`, the tree, `== P2 ==`, ...),
     /// for the self-hosted formatter's comparison (`task fmt:twin`). A file
@@ -1192,8 +1209,8 @@ enum Command {
         #[arg(long)]
         constructors: bool,
         /// Only declarations in this namespace, written in full
-        /// (`Std.List`, `Aoc.Year2021.Day16`), or one inside it; repeat for
-        /// more than one. With --at, the induction hypothesis and the
+        /// (`Std.List`, `Aoc.Year2021.Day16`; the library's also as `List`),
+        /// or one inside it; repeat for more than one. With --at, the induction hypothesis and the
         /// goal's hypotheses are offered too
         #[arg(long = "in", value_name = "NAMESPACE")]
         within: Vec<String>,
@@ -2122,6 +2139,12 @@ fn resolve_std_path_targets(cli: &mut Cli) -> Result<(), String> {
         | Command::Lint {
             targets, std: true, ..
         } => targets,
+        // Its other targets, a chapter, aren't in the library.
+        Command::Dev(DevCommand::Examples { targets, .. })
+            if targets.iter().all(|t| !t.ends_with(".md")) =>
+        {
+            targets
+        }
         _ => return Ok(()),
     };
     let Some(dir) = stitchwort_elab::std_text().dir.clone() else {
@@ -2944,6 +2967,9 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Dev(DevCommand::Tokens { paths }) => tokens_command(&paths),
         Command::Dev(DevCommand::Passes { paths }) => passes_command(&paths),
         Command::Dev(DevCommand::Doc { paths }) => doc_command(&paths),
+        Command::Dev(DevCommand::Examples { targets, cache_dir }) => {
+            examples_command(&targets, cache_dir)
+        }
         Command::Dev(DevCommand::Keys { project, cache }) => {
             keys_command(project.as_deref(), &cache)
         }
@@ -2975,6 +3001,25 @@ fn run(mut cli: Cli) -> ExitCode {
             native_spike(rounds, memory.as_deref())
         }
     }
+}
+
+/// `dev examples` ([`stitchwort_cli::doc_examples`]).
+fn examples_command(targets: &[String], cache_dir: Option<PathBuf>) -> ExitCode {
+    let cache = cache_dir.unwrap_or_else(|| PathBuf::from(".stitchwort/cache"));
+    // Absolute, since the examples are checked in folders of their own.
+    let cache = std::path::absolute(&cache).unwrap_or(cache);
+    let library = stitchwort_elab::std_text().library;
+    let mut code = ExitCode::SUCCESS;
+    for target in targets {
+        match stitchwort_cli::doc_examples::check(target, library, &cache) {
+            Ok(said) => println!("{said}"),
+            Err(problem) => {
+                eprintln!("error: {problem}");
+                code = ExitCode::FAILURE;
+            }
+        }
+    }
+    code
 }
 
 /// `stitchwort version`: the version line, where the standard library was

@@ -103,6 +103,12 @@ instance SafeInt.instShow: Show SafeInt := Show.fromText (i => Int.toText i.valu
 def SafeNat.ofBounded [k: Nat] (n: Nat) (bounded: n ≤ k) [auto small: k ≤ 9007199254740991]: SafeNat :=
   { value = n, fits = arithmetic }
 
+--| The number, or 2^53 - 1 if it is over that: for a count, which no program
+--| takes so far, with nothing to prove and no `Option`:
+--| `{ found = SafeNat.capped rows.length }`. Where a number over the bound can
+--| come, and must not be told as another, use [`SafeNat.ofNat`].
+def SafeNat.capped (n: Nat): SafeNat := (SafeNat.ofNat n).getOr 9007199254740991
+
 --| `Some` of the sum, or `None` if it is over 2^53 - 1.
 def SafeNat.add (a b: SafeNat): Option SafeNat := SafeNat.ofNat (a.value + b.value)
 
@@ -127,6 +133,10 @@ test "SafeNat.add, mul and sub" :=
     ∧ (5: SafeNat).sub 7 == None
 test "SafeNat.sum" :=
   SafeNat.sum [1, 2, 3] == Some 6 ∧ SafeNat.sum [] == Some 0 ∧ SafeNat.sum [9007199254740991, 1] == None
+test "SafeNat.capped" :=
+  SafeNat.capped [1, 2, 3].length == 3
+    ∧ SafeNat.capped 9007199254740991 == 9007199254740991
+    ∧ SafeNat.capped 9007199254740992 == 9007199254740991
 test "SafeNat.ofBounded" :=
   def light (grams: Nat): Option SafeNat := if small: grams ≤ 30000 then Some (SafeNat.ofBounded grams small) else None
   light 1200 == Some 1200 ∧ light 30001 == None
@@ -148,6 +158,14 @@ theorem SafeNat.ofNatSome ∀ (n: Nat) (safe: SafeNat) (found: SafeNat.ofNat n =
   else
     let none := rewrite SafeNat.ofNat.eq.ifFalse n fits at found then found
     Void.impossible (Option.noneNotSome safe none)
+
+--| [`SafeNat.capped`] is the number itself, up to the bound.
+theorem SafeNat.cappedFits ∀ (n: Nat) (fits: n ≤ 9007199254740991): (SafeNat.capped n).value = n :=
+  rewrite SafeNat.ofNatFits n fits
+
+--| [`SafeNat.capped`] of a number over the bound is the bound.
+theorem SafeNat.cappedOver ∀ (n: Nat) (over: 9007199254740991 < n): (SafeNat.capped n).value = 9007199254740991 :=
+  rewrite SafeNat.ofNatNone n over
 
 --| A number with a bound of its own is the `SafeNat` that `SafeNat.ofNat`
 --| finds.

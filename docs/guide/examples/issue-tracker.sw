@@ -1,5 +1,5 @@
 -- Chapter 12: calling somebody else's JSON API, a made-up issue tracker, and testing it with no network.
-import Std (Clock, Duration, Http, Instant, Json, List, Option, Result, SafeNat, Secret, Text, id)
+import Std (Clock, Duration, Http, Instant, Json, List, Nat, Option, Rat, Result, SafeNat, Secret, Text, id)
 import Std.Http (
   Client,
   Hole,
@@ -123,6 +123,26 @@ def commentsPatiently (name: Text): {Client, Clock} Result (List Comment) (Unfin
 def commentsTried (name: Text): {Client} Result (Json.Sifted Comment) (Unfinished (Json.Tried Comment)) :=
   (Client.linkedPages (most := 10) tracker Tracker.comments name (List (Json.Tried Comment)) id).map Json.sift
 -- end tried
+
+-- begin by-hand
+--| What an issue is worth to whoever closes it. The tracker writes pounds, as text: `"24.50"`.
+type Bounty = { pence: Nat }
+
+instance Bounty.json: Json.Codec Bounty :=
+  Json.Codec.via (bounty => (bounty.pence.toRat / 100).toDecimalText 2) (text =>
+    match (Rat.ofText text).map (pounds => pounds * 100) with
+      | Some pence if pence.isInteger ∧ 0 ≤ pence => Ok { pence = pence.num.natAbs }
+      | _ => Err "expected an amount such as \"24.50\"")
+
+@[json]
+type Reward = { issue: SafeNat, bounty: Bounty }
+
+test "an amount in pounds, as pence" :=
+  let reward: Reward := { issue = 7, bounty = { pence = 2450 } }
+  Json.encodeText reward == "{\"issue\":7,\"bounty\":\"24.50\"}"
+    ∧ (Json.decodeText "{\"issue\":7,\"bounty\":\"24.5\"}").toOption == Some reward
+    ∧ (Json.decodeText "{\"issue\":7,\"bounty\":\"lots\"}": Result Reward Json.Error).toOption == None
+-- end by-hand
 
 -- begin fake
 --| The tracker as the tests have it: a few routes, on the paths the calls use.

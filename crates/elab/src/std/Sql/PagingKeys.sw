@@ -330,6 +330,7 @@ theorem Sql.Table.noneLevel ∀ [auto stored: Sql.Stored k] [state: db] (table: 
 --| table's key ([`Sql.Ordered.pagesAreAll`], which has the details, with what it
 --| asks for of the order found by computing):
 --|
+--|     -- … the program's own `Ask`, `Shop` and `Jobs`
 --|     theorem listed ∀ (ask: Ask) (state: Shop) (size: Nat) (some: 0 < size) (keyed: Jobs.table.Keyed state):
 --|         (ask.jobs.pages state size (ask.jobs.rows state).length).concat = ask.jobs.run state :=
 --|       Jobs.table.pagesAreAll .id keyed ask.jobs byComputing (_ => byComputing) byComputing some (Nat.leRefl _)

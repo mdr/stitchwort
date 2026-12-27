@@ -845,7 +845,13 @@ pub fn moved_on_one_side_in(
     b: &Term,
 ) -> Option<MovedOnOneSide> {
     with_operation(g, || {
-        let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut Path::new(names)) else {
+        // A law's own unknowns (`_rule` against the rule) could be worked out
+        // if the program fitted, so they aren't what differs.
+        let mut path = Path {
+            unknowns_fit: true,
+            ..Path::new(names)
+        };
+        let Ok(Some(found)) = first_mismatch(g, a, b, true, &mut path) else {
             return None;
         };
         let printer = Printer::new(g, Some(scope));
@@ -5714,6 +5720,8 @@ struct Path {
     names: Vec<Name>,
     calls: Vec<CallPair>,
     depth: usize,
+    /// Whether an unknown is taken to be the same as whatever is opposite it.
+    unknowns_fit: bool,
 }
 
 impl Path {
@@ -5722,6 +5730,7 @@ impl Path {
             names: names.to_vec(),
             calls: Vec::new(),
             depth: 0,
+            unknowns_fit: false,
         }
     }
 }
@@ -5800,6 +5809,10 @@ fn mismatch_within(g: &Ev, a: &Term, b: &Term, explicit_only: bool, path: &mut P
         return Err(TooDeep);
     }
     let (a, b) = (bare(a), bare(b));
+    let unknown = |t: &Term| matches!(bare(full_spine(t).0), Term::Meta(_));
+    if path.unknowns_fit && (unknown(a) || unknown(b)) {
+        return Ok(None);
+    }
     let here = |path: &Path| {
         Ok(Some(Mismatch {
             left: a.clone(),

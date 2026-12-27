@@ -1588,7 +1588,8 @@ impl Session {
             rewrites: rewrites.len(),
         };
         let mut warnings: Vec<String> =
-            (crate::search::within_warning(&options.within, candidates.len()).into_iter())
+            (crate::search::resolve_within(&session.elab.ev(), &options.within).1)
+                .into_iter()
                 .collect();
         warnings.extend(unfolded_note);
         if !budget.exhausted {
@@ -1814,11 +1815,12 @@ fn searchable(
 ) -> (Vec<Candidate>, Vec<String>) {
     let g = &elab.ev();
     let helpers = crate::search::partial_helpers(g);
+    let (within, _) = crate::search::resolve_within(g, &options.within);
     let mut candidates = elab.search_candidates(&|item, path| {
         (options.all || !(hidden(path) || helpers.contains(path)))
             && (!prop || item.kind(g) != Kind::Definition)
             && !options.exclude.iter().any(|e| e == path)
-            && crate::search::in_namespaces(path, &options.within)
+            && crate::search::in_namespaces(path, &within)
     });
     // A goal is opened with its `∀`s introduced, so a lemma stating a
     // definition that unfolds to one is searched unfolded (SW-7203).

@@ -303,6 +303,106 @@ theorem Sql.Table.putAllInTwice ∀ (table: Sql.Table db row) (rows news: List r
       gone,
       again
 
+--| What a loop of [`Sql.Table.insertOrChange`]s leaves when those that are
+--| `refused` before sending are passed over: the rows that aren't refused, put
+--| in one after another, and nothing else changed. The table's keys are still
+--| distinct.
+--|
+--| It is for a table with no unique column but its key, that refers to none and
+--| that none refers to, so that nothing else can be refused. `only`, `refers`
+--| and `referred` are `byComputing` for a table written out. `same`, that
+--| putting back the rows that are there changes nothing, and `replaced`, that of
+--| two rows put in the model the second stays, are `_ => byComputing` and `_ _ _
+--| => byComputing` for a table that is a field of the model.
+theorem Sql.Table.insertOrChangeAll ∀ [table: Sql.Table db row] [state: db] (news: List row) (keyed: table.Keyed state)
+    (only: table.unique = [])
+    (refers: table.references = [])
+    (referred: table.referredBy = [])
+    (same: ∀ (any: db) => table.put any (table.rows any) = any)
+    (replaced: ∀ (any: db) (first second: List row) => table.put (table.put any first) second = table.put any second):
+    news.foldLeft state (state new => (table.insertOrChange new).leaves state)
+      = table.put state
+        (table.putAllIn (table.rows state) (news.filter (new => (table.insertOrChange new).refused.isNone)))
+      ∧ table.Keyed (news.foldLeft state (state new => (table.insertOrChange new).leaves state)) :=
+  match news with
+    | [] => ((same state).flipped, keyed)
+    | [new, ..rest] =>
+      match (table.insertOrChange new).refusedOrNot (table.insertOrChangeHonest new) with
+        | Inr (refused, left) =>
+          rewrite left state, refused then Sql.Table.insertOrChangeAll rest keyed only refers referred same replaced
+        | Inl fits =>
+          let saved := Sql.Table.insertOrChangeSaves new keyed fits only refers referred
+          let still := Sql.Table.insertOrChangeKeyed saved
+          let left := (table.insertOrChange new).savedLeaves state _ saved
+          let (is, keeps) := Sql.Table.insertOrChangeAll rest still only refers referred same replaced
+          rewrite left, fits then
+            ((rewrite is, table.insertOrChangeRows state _ new saved then replaced state _ _), keeps)
+
+--| **A second sync of the same list changes nothing, with rows in it that are
+--| refused too**: what a loop of [`Sql.Table.insertOrChange`]s leaves, passing
+--| over those that are `refused` before sending, a second loop of the same rows
+--| leaves as it is. The rest is as for [`Sql.Table.insertOrChangeAll`], and
+--| `present`, that no row has a null in its key, is `_ _ => byComputing` for a
+--| key that is never null.
+--|
+--| That a program is such a loop is shown by a `match` on the list and on what
+--| each write comes to:
+--|
+--|     import Std (List, Option, Result, Sql, Text, Fail)
+--|
+--|     @[sql]
+--|     type Refund = { id: Text, status: Text }
+--|
+--|     type Desk = { refunds: List Refund }
+--|
+--|     def Refunds.table: Sql.Table Desk Refund := Sql.table .refunds (key := .id)
+--|
+--|     --| One that the database can't hold is passed over.
+--|     def store (refunds: List Refund): {Sql Desk, Fail} () := refunds.forEach (refund =>
+--|       match (Refunds.table.insertOrChange refund).save with
+--|         | Ok _ => ()
+--|         | Err _ => ())
+--|
+--|     def stored (desk: Desk) (way: Sql.Way) (refunds: List Refund): Desk :=
+--|       (Sql.onModel desk way (() => Fail.toResult (() => store refunds))).fst
+--|
+--|     theorem storedIs ∀ (refunds: List Refund) (desk: Desk) (way: Sql.Way):
+--|         stored desk way refunds
+--|           = refunds.foldLeft desk (desk refund => (Refunds.table.insertOrChange refund).leaves desk) :=
+--|       match refunds with
+--|         | [] => byComputing
+--|         | [refund, ..rest] =>
+--|           match (Refunds.table.insertOrChange refund).apply desk with
+--|             | Ok after => storedIs rest after way
+--|             | Err _ => storedIs rest desk way
+--|
+--|     theorem twice ∀ (refunds: List Refund) (desk: Desk) (way later: Sql.Way) (keyed: Refunds.table.Keyed desk):
+--|         stored (stored desk way refunds) later refunds = stored desk way refunds :=
+--|       rewrite storedIs refunds desk way, storedIs refunds _ later then
+--|         Sql.Table.insertOrChangeAllTwice refunds keyed byComputing byComputing byComputing (_ => byComputing)
+--|           (_ _ _ => byComputing)
+--|           (_ _ => byComputing)
+theorem Sql.Table.insertOrChangeAllTwice ∀ [table: Sql.Table db row] [state: db]
+    (news: List row) (keyed: table.Keyed state)
+    (only: table.unique = [])
+    (refers: table.references = [])
+    (referred: table.referredBy = [])
+    (same: ∀ (any: db) => table.put any (table.rows any) = any)
+    (replaced: ∀ (any: db) (first second: List row) => table.put (table.put any first) second = table.put any second)
+    (present: ∀ (new ∈ news) => (table.key.values new).any .isNull = False):
+    news.foldLeft (news.foldLeft state (state new => (table.insertOrChange new).leaves state)) (state new =>
+      (table.insertOrChange new).leaves state)
+      = news.foldLeft state (state new => (table.insertOrChange new).leaves state) :=
+  let fits := (new: row) => (table.insertOrChange new).refused.isNone
+  let (once, still) := Sql.Table.insertOrChangeAll news keyed only refers referred same replaced
+  let (twice, _) := Sql.Table.insertOrChangeAll news still only refers referred same replaced
+  rewrite twice,
+      once,
+      table.stored state _,
+      table.putAllInTwice (table.rows state) (news.filter fits) (new there =>
+        present new (List.memFilter news fits there).left) then
+    replaced state _ _
+
 test "Sql: a row put in is added, or takes the place of the one with its key, and the others stay" :=
   let table := Sql.Example.table
   let rows := [{ a = 1, b = Some 4 }, { a = 2, b = None }]
