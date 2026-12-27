@@ -1,5 +1,5 @@
 {
-  "next": 8880,
+  "next": 8881,
   "tickets": [
     {
       "id": 47,
@@ -93505,10 +93505,16 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.\n\nBatch 92's whole check ended 16:40: a fifth failure, bare_body_reads_are_pinned (given_instances.rs, SW-8847, a report that skips proofs: no hole), given to this lane. All else passed; hashes recorded, new names only.",
+      "body": "27 Dec, a1754a0677. an_error_deep_inside_an_argument_or_a_lambda_is_cheap: .reverse round (xs.map (x => x.nope)).reverse takes 2,647, 6,705, 52,703 steps at 4, 8, 16 levels (at most 4 times each allowed).\n\nStarted 16:08 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8871 from batch 92, which waits for it.\n\nBatch 92's whole check ended 16:40: a fifth failure, bare_body_reads_are_pinned (given_instances.rs, SW-8847, a report that skips proofs: no hole), given to this lane. All else passed; hashes recorded, new names only.\n\nFinished (795058b02e), read by the orchestrator; its example suite and Overmind's pass over fmt and AoC are running. The regression: SW-8809's plain_field went down the whole receiver chain at each call; now it asks for the chain's first name first, and keeps the types found along a chain on a bound name. Steps at 16 levels 52,703 -> 9,743; on a bound name about 69,000 -> 18,701, now in the count test. Others: doc example whole, on-call-apart.sw out of errors/, apartThrough listed, audit reads by computing_body. Model result: Opus, worked, 43 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "85a62b2155",
+        "a66a65264f",
+        "b78c9a137f",
+        "7110b71c95",
+        "795058b02e"
+      ]
     },
     {
       "id": 8872,
@@ -93636,6 +93642,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8868, 27 Dec. Also without a test there: that searches wait while the library grows, and a project of several namespaces.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8880,
+      "title": "audit prints a compiler-made name for an opaque definition: tookTwoHidden.%body beside tookTwoHidden",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8871, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8871/a.sw; seen under tookTwoHidden.unfold.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
