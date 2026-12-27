@@ -978,10 +978,73 @@ pub(super) fn same_calls(
                 return Ok(Some(true));
             }
         }
+        if slow_calls_by_arguments(g, level, a, b)? {
+            return Ok(Some(true));
+        }
         work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
 }
+
+/// Makes two calls `a` and `b` of one definition, whose arguments unify by
+/// solving unknowns, equal by those solutions, if either call takes more
+/// than [`SLOW_CALL_STEPS`] steps to unfold to a head: `false`, with nothing
+/// solved, if neither does, or the rule is off.
+///
+/// `Clock.fixed at (() => sync 1000)` against `Clock.fixed at (() => ?next
+/// (first ()))` says what `?next` is before the handler has run either
+/// program, where the unfoldings are the programs run through all their
+/// thousand rounds (SW-8757). With a parameter for the 1000 both runs stop
+/// at the first `match` on it.
+///
+/// Equal arguments are enough for equal calls, not needed for them: `f ?x
+/// big` against `f 5 big`, where `f` ignores its first argument, leaves
+/// `?x` to a later comparison, which may say 7. So the rule is on only
+/// where a body that fails is elaborated again without it
+/// (`Elaborator::slow_calls_retried`).
+#[inline(never)]
+fn slow_calls_by_arguments(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
+    let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
+        return Ok(false);
+    };
+    if g.attempt.slow_calls.get() == SlowCalls::Unfolded {
+        return Ok(false);
+    }
+    let budget = &g.machine.budget;
+    let quick = |call: &Value| -> Result<bool> {
+        // A note of where an earlier operation ran out is kept.
+        let ran_out_in = budget.take_ran_out_in();
+        budget.set_ran_out_in(ran_out_in);
+        let mut steps = SLOW_CALL_STEPS;
+        let head = budget.limited(&mut steps, || force(g, call.clone()))?;
+        if head.is_none() {
+            budget.set_ran_out_in(ran_out_in);
+        }
+        Ok(head.is_some())
+    };
+    if quick(a)? && quick(b)? {
+        return Ok(false);
+    }
+    // As when it was tried, so that nothing inside is unfolded that wasn't.
+    let trail = g.store.meta_trail.borrow().len();
+    let same = {
+        let _open = ScopedCell::set(
+            &g.attempt.argument_checks,
+            g.attempt.argument_checks.get() + 1,
+        );
+        same_arguments(g, level, s1, s2)?
+    };
+    if !same {
+        return Ok(false);
+    }
+    g.attempt.slow_calls.set(SlowCalls::Used);
+    note_lossy(g, trail);
+    Ok(true)
+}
+
+/// The steps a call may take to unfold to a head before
+/// [`slow_calls_by_arguments`] compares it by its arguments.
+const SLOW_CALL_STEPS: u64 = 100_000;
 
 /// How many levels of nested comparisons ([`alike_depth`]) [`alike_calls`]
 /// and [`alike_stuck`] let go by between their walks.

@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty-seven sites do:
+//! last, came out in a form to improve. Twenty-nine sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -33,6 +33,7 @@
 //! | `checked_further` | the whole body, statement or type declaration, with each tactic that failed trying further (`further.rs`, SW-8340) |
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
+//! | `slow_calls` | the whole body, with no two slow calls made equal by their arguments (`slow_calls_retried`, SW-8757) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -89,9 +90,10 @@ pub(crate) enum Site {
     CheckedFurther,
     LambdasHeld,
     HolesByArguments,
+    SlowCalls,
 }
 
-const N: usize = 28;
+const N: usize = 29;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -122,6 +124,7 @@ const NAMES: [&str; N] = [
     "checked_further",
     "lambdas_held",
     "holes_by_arguments",
+    "slow_calls",
 ];
 
 #[derive(Clone, Copy, Default)]

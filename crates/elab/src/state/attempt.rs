@@ -35,6 +35,18 @@ impl UntypedParameter {
     }
 }
 
+/// [`Attempt::slow_calls`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum SlowCalls {
+    /// Two such calls are compared by their unfoldings.
+    #[default]
+    Unfolded,
+    /// By their arguments.
+    ByArguments,
+    /// By their arguments, and some were.
+    Used,
+}
+
 #[derive(Default)]
 pub(crate) struct Attempt {
     /// The metavariables, their solutions and the tables beside them.
@@ -201,6 +213,11 @@ pub(crate) struct Attempt {
     /// a decision procedure can be matched against the part of a goal an
     /// unknown stands for as written (`auto.rs`). Set by a guard.
     pub(crate) calls_as_written: Cell<bool>,
+    /// Whether two calls that take many steps to unfold may be made equal by
+    /// their arguments, solving ordinary unknowns
+    /// (`unify::slow_calls_by_arguments`): in a body's first try only
+    /// (`Elaborator::slow_calls_retried`, which sets it and puts it back).
+    pub(crate) slow_calls: Cell<SlowCalls>,
     /// While `unify::unify_abstracting` runs. Set by a guard.
     pub(crate) abstracting: Cell<bool>,
     /// Whether a `rewrite` inside the proof of a rule of `rewrite
@@ -351,6 +368,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             calls_as_written: _,
+            slow_calls: _,
             abstracting: _,
             held_if_step: _,
             reading_arguments: _,
@@ -418,6 +436,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             calls_as_written: _,
+            slow_calls: _,
             abstracting: _,
             held_if_step: _,
             reading_arguments: _,
@@ -526,6 +545,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             calls_as_written: _,
+            slow_calls: _,
             abstracting: _,
             held_if_step: _,
             reading_arguments: _,
@@ -600,6 +620,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             calls_as_written: _,
+            slow_calls: _,
             abstracting: _,
             held_if_step: _,
             reading_arguments: _,
@@ -675,6 +696,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             calls_as_written: _,
+            slow_calls: _,
             abstracting: _,
             held_if_step: _,
             reading_arguments: _,

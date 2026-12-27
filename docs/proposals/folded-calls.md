@@ -837,6 +837,31 @@ about `next (first ())`, goes from 154.7 M steps to 121.3 M; with a parameter
 for the 1,000 it takes 16 thousand. All of it is in the elaborator's unifier;
 the kernel takes 0.3 ms.
 
+*Two slow calls are equal by their arguments* (`unify/calls.rs`,
+`slow_calls_by_arguments`), where those solve an unknown. If either call takes
+over 100,000 steps to unfold to a head, the arguments' solution is kept rather
+than taken back, and the unfoldings are not compared. `Fine (() => sync 1000)`
+then takes 4.2 M steps, the same for 1,000 rounds and 10,000. Nearly all of
+that is two reads of the lambda's parameter type, each stopped at 2 M steps
+(`interfaces::has_unsolved`).
+
+*This departs from what was decided after stage 2* (§10), that matching calls
+by their arguments solves nothing, for slow calls only. Where `f` ignores its
+first argument, `f ?x big` against `f 5 big` says nothing of `?x`, and the rule
+says 5.
+
+- **What checked still checks.** The rule is on only in a body's first try,
+  and a body that fails after using it is elaborated again without it
+  (`slow_calls_retried`), out of steps or stack included.
+  `examples/accept/unknown-not-solved-from-slow-call-arguments.sw` pays for
+  both tries (12.5 M steps to 17.9 M).
+- **A value can change.** Nothing fails where two solutions both check. With
+  `pick [k] (same: f k heavy = f k heavy) (low: down k = 0) := k`, given `f 300
+  heavy = f 300 heavy` and `down 7 = 0`, `k` was 7 and is 300, since `down 300`
+  computes to 0 too. Without the rule, 300 was only the fallback ("Filling
+  arguments"), for an unknown that nothing else solves. In a proof no value
+  depends on it.
+
 ## 8. Risks
 
 - **A missed place in stage 1** shows up as a spurious "can't decide",
