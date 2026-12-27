@@ -1,5 +1,5 @@
 {
-  "next": 8760,
+  "next": 8761,
   "tickets": [
     {
       "id": 47,
@@ -90872,9 +90872,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.",
+      "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.\n\nMended by Overmind (18cd1292ec, lane/SW-8727); NOT to merge before its full checks, started 03:32. A row's rest that nothing says is set to empty last, only where it would have been unsolved. A row still can't be written as an argument, [e := {Emit Text}]: left (the orchestrator's call; it would be new syntax, Matt's, and nothing needs it now).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -91385,6 +91385,22 @@
       ],
       "epic": "microservice",
       "body": "Follows trial 13 (SW-8739) on batch 86's compiler: do the gaps mended since then (rules about every request, narrow rows, search in docs) show? Expected 40 min, stop at 75. Opus.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8760,
+      "title": "An open row nothing says, three leftovers of SW-8727: a local def of a Prop with Open (...) in a body; Fail.context around a part that only fails, beside one that emits; Open prog and Open (() => prog ()) not interchangeable in a proof",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind's SW-8727, 27 Dec. The first two are E-UNSOLVED: 'let p := ...' works for the first. The third is E-TYPE-MISMATCH.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
