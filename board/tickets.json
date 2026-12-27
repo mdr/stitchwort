@@ -1,5 +1,5 @@
 {
-  "next": 8741,
+  "next": 8742,
   "tickets": [
     {
       "id": 47,
@@ -89193,7 +89193,7 @@
     {
       "id": 8637,
       "title": "A command that runs the examples in one library file's docs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89201,9 +89201,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "check --std says nothing of a doc example that doesn't compile (SW-8628's lane, 2 min lost).",
+      "body": "check --std says nothing of a doc example that doesn't compile (SW-8628's lane, 2 min lost).\n\nDone (29bbcc30de), in batch 84: stitchwort dev examples FILE… runs a library file's or a chapter's examples with the built compiler. Blocks indented deeper or in a fence count as examples now.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90782,7 +90782,7 @@
     {
       "id": 8724,
       "title": "Small findings of trial 12: a codec by hand in chapters 12 to 16; a length for a SafeNat field; search upsert with several words, and --in Std.Sql finding nothing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90790,9 +90790,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.",
+      "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 11.\n\nDone (9da85620f6), in batch 84: a codec by hand in chapter 12, SafeNat.capped for a count, upsert found by search, --in Std.Sql's false warning gone. Two unknown lowercase words are now searched as words, not as the pattern _ _. Json.unread at Json.Tried is explained, not changed.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90878,7 +90878,7 @@
     {
       "id": 8730,
       "title": "A loop of writes where some items are refused has no ready law that twice is once; and .step in a loop, in a program whose row lacks Throw, says 'this is a function, but the expected type is Always …'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90886,9 +90886,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.",
+      "body": "From SW-8716's lane. The trial needs its own fitting and storedIs for the first. For the second, adding Throw r to the program was the mend, and nothing in the message points there.\n\nDone (c7c1e58145), statements read by the orchestrator, in batch 84. Sql.Table.insertOrChangeAll and insertOrChangeAllTwice: a loop that passes over refused rows, for a table with no other unique column, no references and no referrers; Sql.Write.refusedOrNot. The message about a moved program comes first and says to name the row. The trial's proof 37 to 25 lines, though of a loop that passes over refused rows, where the old one stopped. Model result: Opus, worked, 87 min with SW-8724 and 8637 (est. 60), about 25 in the build queue.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -91047,6 +91047,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8741,
+      "title": "Small things left by SW-8724's lane: Json.unread could see through Json.Tried with a new Described.Shape constructor (about ten files of proofs); no general law ties a forEach over the model to a fold of leaves; Kind::HoleAlone in search.rs is set and never read",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From the lane's report, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
