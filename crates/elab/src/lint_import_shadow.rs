@@ -63,6 +63,12 @@ impl Elaborator {
                 } else {
                     (brings, declaration)
                 };
+                let way = match self.import_renamed(&key) {
+                    Some((import, renamed)) if !self.full_names_reach(&key) => {
+                        format!("add `{import}` and write `{renamed}`")
+                    }
+                    _ => format!("write `{}` in full", display(&key)),
+                };
                 let d = Diagnostic::warning(
                     IMPORT_SHADOW,
                     format!(
@@ -73,8 +79,7 @@ impl Elaborator {
                 .with_label(first.0, first.1)
                 .with_label(second.0, second.1)
                 .with_note(format!(
-                    "write `{}` in full to mean the imported one, or rename this declaration",
-                    display(&key)
+                    "{way} to mean the imported one, or rename this declaration"
                 ));
                 found.push(d);
             }
