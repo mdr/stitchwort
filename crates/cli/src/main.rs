@@ -14,7 +14,9 @@ use stitchwort_cli::render::{ColorChoice, render};
 use stitchwort_cli::run::Main;
 use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
-use stitchwort_syntax::{Diagnostic, FileId, Severity, SourceMap, parse_namespace_line};
+use stitchwort_syntax::{
+    Diagnostic, FileId, Kind, Limit, Severity, SourceMap, parse_namespace_line,
+};
 
 /// Whether anything was printed to standard output, and the `error:` lines
 /// printed to standard error: what `json_contract` needs to give a failed
@@ -3116,13 +3118,14 @@ fn exit(ok: bool) -> ExitCode {
 const STOPPED_EARLY: u8 = 3;
 
 /// The first diagnostic saying a resource limit stopped the check before it
-/// finished: evaluation steps, time, depth, or size. Other errors, including
-/// an internal budget that gave up (`cases`, `rewrite repeatedly`, an
-/// instance search), are ordinary failures of a check that finished.
+/// finished: evaluation steps, time or depth. Other errors are ordinary
+/// failures of a check that finished: an internal budget that gave up
+/// (`cases`, `rewrite repeatedly`, an instance search), and a value too large
+/// to write out, which uses no limit up, so what comes after it is checked.
 fn stopped_early(diagnostics: &[Diagnostic]) -> Option<&Diagnostic> {
-    diagnostics
-        .iter()
-        .find(|d| d.severity == Severity::Error && d.is_resource())
+    diagnostics.iter().find(|d| {
+        d.severity == Severity::Error && d.is_resource() && d.kind != Kind::Resource(Limit::Size)
+    })
 }
 
 /// Says in one line that `check` stopped before finishing, and why; `at` is
