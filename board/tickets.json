@@ -1,5 +1,5 @@
 {
-  "next": 8835,
+  "next": 8836,
   "tickets": [
     {
       "id": 47,
@@ -91924,7 +91924,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.\n\nCommitted by Overmind: 0045d0ef7a on lane/SW-8780; its suites after batch 91's.\n\nRead by the orchestrator, nothing wrong found: the error is kept in one place, emptied by any undoing, and given again only with the same call, solutions, attempt, context and rules. Merging it after SW-8796 clashes in state/attempt.rs (both add Mark::branch_errors).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92850,6 +92850,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Overmind, 27 Dec, by its corrected comparison (the earlier one read the cheap line of two). Two steps: SW-8550's change (+8.7 %) and batch 90 (+4 %, perhaps SW-8789's 62effd0d1f). Waits with the other performance work unless a slip is found.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8835,
+      "title": "An editor test fills the library cache from nothing and takes 450 to 560 s of its 600: type_search_in_a_projects_file_reads_the_editors_text timed out in batch 91 at load 100",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
