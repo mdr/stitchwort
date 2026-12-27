@@ -1,5 +1,5 @@
 {
-  "next": 8815,
+  "next": 8817,
   "tickets": [
     {
       "id": 47,
@@ -92186,10 +92186,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.\n\nThe title's program was the finding lane's misquote; the real one has no mistake in it (docs/reviews/SW-8762-probes on origin lane/SW-8762, 461d5202bc; reproduced on batch 89). Lane started 09:43 on 27 Dec with SW-8797, Opus, est. 60 min, stop at 90; lane/SW-8795 from batch 90.",
+      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.\n\nThe title's program was the finding lane's misquote; the real one has no mistake in it (docs/reviews/SW-8762-probes on origin lane/SW-8762, 461d5202bc; reproduced on batch 89). Lane started 09:43 on 27 Dec with SW-8797, Opus, est. 60 min, stop at 90; lane/SW-8795 from batch 90.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f12f3fae88"
+      ]
     },
     {
       "id": 8796,
@@ -92218,10 +92220,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by Overmind in SW-8762, 27 Dec: the mark 'unrun' doesn't reach inside a list.",
+      "body": "Found by Overmind in SW-8762, 27 Dec: the mark 'unrun' doesn't reach inside a list.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f12f3fae88"
+      ]
     },
     {
       "id": 8798,
@@ -92499,6 +92503,38 @@
       ],
       "epic": "microservice",
       "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8815,
+      "title": "[H, n].length never runs the computed call H, while [n, H].length and [H, n].sort run it: the order of items decides, against the rule docs/syntax.md had (unrun only where nothing beside it says the item's type). Make it run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8795, 27 Dec. H is (if c then helper else other) (). It changes what an accepted program does, so tell Matt before it merges; the lane wrote today's meaning into docs/syntax.md and bound-names-perform.md section 8: put the rule back there.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8816,
+      "title": "A mistake under nested lists with an unrun call costs 6.3 times more a level (50,431 retries at five); [H].head at Option Nat is refused though helper () there gives a Nat; [[1], [H]] in a pure function says mismatch at 1 where E-ABILITY at the call is clearer",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8795, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
