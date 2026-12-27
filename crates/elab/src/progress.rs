@@ -489,15 +489,20 @@ pub fn message(
 /// Starts reporting on the check of `label` (one declaration, or a group
 /// checked together), whose budget is `limit` steps, first after `after`
 /// steps if given (and then an error held back is shown after no more than
-/// that). Returns what [`end`] needs to put back: `None` if no sink is
-/// installed.
+/// that). `theorem` is where it is written, if it is a theorem: a note on its
+/// proof also says what is unfolded a step at a time from a large number
+/// ([`crate::unrolled_literal`]). Returns what [`end`] needs to put back:
+/// `None` if no sink is installed.
 pub(crate) fn begin(
     budget: &Budget,
     defs: &[Def],
     label: impl FnOnce() -> String,
     limit: u64,
     after: Option<u64>,
+    theorem: Option<Span>,
 ) -> Option<Before> {
+    let countdown = budget.countdown();
+    countdown.clear();
     let sink = *SINK.get()?;
     let names = NAMES.with(Rc::clone);
     refresh(&mut names.borrow_mut(), defs);
@@ -519,13 +524,17 @@ pub(crate) fn begin(
         let Due::Steps(steps) = due else { return };
         let names = names.borrow();
         let name = entered.and_then(|i| names.get(i)).map(|n| &**n);
-        sink(&message(
-            &label,
-            steps,
-            limit,
-            name,
-            retry_note().as_deref(),
-        ));
+        let mut text = message(&label, steps, limit, name, retry_note().as_deref());
+        let unrolled = theorem.and_then(|at| {
+            crate::unrolled_literal::note(&countdown, at, |i| {
+                names.get(i).map(|name| name.to_string())
+            })
+        });
+        if let Some(unrolled) = unrolled {
+            text.push_str(". ");
+            text.push_str(&unrolled);
+        }
+        sink(&text);
     };
     let progress = budget.set_progress(Some(Rc::new(note)), after.unwrap_or(PROGRESS_FIRST));
     Some(Before {

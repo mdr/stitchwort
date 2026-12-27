@@ -391,26 +391,7 @@ pub fn summary(text: &str) -> String {
         .take_while(|l| !l.is_empty())
         .collect();
     let joined: Vec<char> = paragraph.join(" ").chars().collect();
-    let mut quoted = false;
-    let mut end = joined.len();
-    for (i, &c) in joined.iter().enumerate() {
-        match c {
-            '`' => quoted = !quoted,
-            '.' if !quoted && joined.get(i + 1).is_none_or(|n| n.is_whitespace()) => {
-                // `e.g.` and `i.e.`: the `.` after a lone letter that follows
-                // `x.` at a word's start.
-                let abbreviated = i >= 3
-                    && matches!(joined[i - 3..i], ['e', '.', 'g'] | ['i', '.', 'e'])
-                    && (i == 3 || !joined[i - 4].is_alphanumeric());
-                if !abbreviated {
-                    end = i + 1;
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    let sentence = &joined[..end];
+    let sentence = &joined[..sentence_end(&joined)];
     if sentence.len() <= SUMMARY_LIMIT {
         return sentence.iter().collect();
     }
@@ -433,10 +414,58 @@ pub fn summary(text: &str) -> String {
     }
 }
 
+/// Where the first sentence of `text`, a paragraph on one line, ends: after
+/// the first `.` that [`summary`] takes for one.
+fn sentence_end(text: &[char]) -> usize {
+    let mut quoted = false;
+    for (i, &c) in text.iter().enumerate() {
+        match c {
+            '`' => quoted = !quoted,
+            '.' if !quoted && text.get(i + 1).is_none_or(|n| n.is_whitespace()) => {
+                // `e.g.` and `i.e.`: the `.` after a lone letter that follows
+                // `x.` at a word's start.
+                let abbreviated = i >= 3
+                    && matches!(text[i - 3..i], ['e', '.', 'g'] | ['i', '.', 'e'])
+                    && (i == 3 || !text[i - 4].is_alphanumeric());
+                if !abbreviated {
+                    return i + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    text.len()
+}
+
+/// The sentences of a doc's `text`, each on one line; a paragraph ends one.
+pub fn sentences(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let mut found = Vec::new();
+    for paragraph in lines.split(|line| line.is_empty()) {
+        let joined: Vec<char> = paragraph.join(" ").chars().collect();
+        let mut rest = &joined[..];
+        while !rest.is_empty() {
+            let (sentence, after) = rest.split_at(sentence_end(rest));
+            found.push(sentence.iter().collect::<String>().trim().to_string());
+            rest = after;
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::SourceMap;
+
+    #[test]
+    fn a_doc_is_split_into_its_sentences() {
+        assert_eq!(
+            sentences("One, e.g. this\nand `a. b`. Two.\n\n    code x\n\nThree"),
+            ["One, e.g. this and `a. b`.", "Two.", "code x", "Three"]
+        );
+        assert!(sentences("").is_empty());
+    }
 
     fn file() -> FileId {
         SourceMap::new().add("input.sw", "")

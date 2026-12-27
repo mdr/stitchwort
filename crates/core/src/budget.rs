@@ -626,6 +626,8 @@ pub struct Budget {
     /// preference to `entered`, since a std function (`List.length`
     /// alternating with `replicate`) says nothing of what the user wrote.
     entered_user: Cell<usize>,
+    /// See [`Countdown`].
+    countdown: Rc<Countdown>,
     /// The definition last entered when the operation ran out of steps or
     /// frames, for whoever reports it ([`Budget::take_ran_out_in`]).
     ran_out_in: Cell<Option<usize>>,
@@ -687,6 +689,7 @@ impl Default for Budget {
             peak_frames: Cell::new(0),
             entered: Cell::new(usize::MAX),
             entered_user: Cell::new(usize::MAX),
+            countdown: Rc::default(),
             ran_out_in: Cell::new(None),
             cancel: RefCell::new(None),
             watching: Cell::new(false),
@@ -700,6 +703,67 @@ impl Default for Budget {
             suspended: Cell::new(0),
             progress: RefCell::new(None),
             progress_on: Cell::new(false),
+        }
+    }
+}
+
+/// The largest number that a definition's `match` has counted down from, for
+/// a message about a check that takes long: a recursion on a large number
+/// written in the program is unfolded a step at a time (SW-8747).
+///
+/// Written by the evaluator ([`Budget::note_countdown`]) and read only by the
+/// elaborator's messages ([`Budget::countdown`]). Nothing in this crate reads
+/// it but to write it: no result, step or error depends on it.
+#[derive(Debug, Default)]
+pub struct Countdown([Count; 4]);
+
+/// A count of [`Countdown`]'s: definitions share the four by their numbers,
+/// so that two whose counts alternate don't put each other out.
+#[derive(Debug, Default)]
+struct Count {
+    definition: Cell<usize>,
+    from: Cell<u64>,
+    /// The number the definition's `match` was last given on the way down.
+    reached: Cell<u64>,
+}
+
+/// Numbers up to this one aren't noted ([`Budget::note_countdown`]).
+pub const COUNTDOWN_OVER: u64 = 100;
+
+/// How many steps down make a count.
+const COUNTDOWN_STEPS: u64 = 50;
+
+impl Countdown {
+    /// The definition that has gone down most steps, and the number it went
+    /// down from; `None` if none has gone down [`COUNTDOWN_STEPS`]. It may
+    /// have begun higher, if another number came between its first steps.
+    pub fn from(&self) -> Option<(usize, u64)> {
+        let steps = |count: &&Count| count.from.get() - count.reached.get();
+        (self.0.iter().max_by_key(steps))
+            .filter(|count| steps(count) >= COUNTDOWN_STEPS)
+            .map(|count| (count.definition.get(), count.from.get()))
+    }
+
+    /// Forgets what was noted, for the next declaration.
+    pub fn clear(&self) {
+        for count in &self.0 {
+            count.from.set(0);
+            count.reached.set(0);
+        }
+    }
+
+    #[inline(never)]
+    fn note(&self, definition: usize, number: u64) {
+        let count = &self.0[definition % self.0.len()];
+        let (from, reached) = (count.from.get(), count.reached.get());
+        if count.definition.get() == definition && number.wrapping_add(1) == reached {
+            count.reached.set(number);
+        } else if (number > from || reached == from) && from - reached < COUNTDOWN_STEPS {
+            // A larger one, or the one noted was only looked at. (Not once it
+            // is a count: what comes between would hide where that began.)
+            count.definition.set(definition);
+            count.from.set(number);
+            count.reached.set(number);
         }
     }
 }
@@ -1772,6 +1836,22 @@ impl Budget {
         }
     }
 
+    /// The evaluator is taking `number` apart for a `match` of definition
+    /// `id`. Only writes a note ([`Countdown`]): it can't fail, takes no step
+    /// and allocates nothing.
+    #[inline]
+    pub fn note_countdown(&self, id: usize, number: u64) {
+        if number > COUNTDOWN_OVER {
+            self.countdown.note(id, number);
+        }
+    }
+
+    /// What [`Budget::note_countdown`] has noted, for the elaborator's
+    /// messages.
+    pub fn countdown(&self) -> Rc<Countdown> {
+        self.countdown.clone()
+    }
+
     /// The definition last entered that isn't from std, or if the operation
     /// has entered only std's, the last one; `None` if none.
     pub fn last_entered(&self) -> Option<usize> {
@@ -2489,6 +2569,25 @@ mod tests {
         assert!(b.restore_progress(taken).is_none());
         assert!(b.set_progress(None, 0).is_some());
         assert_eq!(told.borrow().len(), 4);
+    }
+
+    /// SW-8747: the number a count began at is kept while it goes down, and
+    /// one that is only looked at gives way to the next.
+    #[test]
+    fn a_countdown_is_noted_from_where_it_began() {
+        let b = Budget::default();
+        let noted = b.countdown();
+        b.note_countdown(3, 100);
+        b.note_countdown(1, 5000);
+        assert_eq!(noted.from(), None);
+        for n in (101..=1000).rev() {
+            b.note_countdown(2, n);
+            b.note_countdown(1, 500);
+        }
+        b.note_countdown(2, 5000);
+        assert_eq!(noted.from(), Some((2, 1000)));
+        noted.clear();
+        assert_eq!(noted.from(), None);
     }
 
     #[test]

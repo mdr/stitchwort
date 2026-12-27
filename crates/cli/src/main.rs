@@ -7178,9 +7178,12 @@ fn unchecked_summary(
     diagnostics: &[stitchwort_syntax::Diagnostic],
     what: &str,
 ) {
-    use stitchwort_syntax::Severity;
+    use stitchwort_syntax::{Kind, Limit, Severity};
+    // A proof that was stopped is `out_of_time_summary`'s.
     let errors: Vec<_> = (diagnostics.iter())
-        .filter(|d| d.severity == Severity::Error)
+        .filter(|d| {
+            d.severity == Severity::Error && !matches!(d.kind, Kind::Resource(Limit::Deadline))
+        })
         .collect();
     let goals = (diagnostics.iter())
         .filter(|d| d.severity == Severity::Goal)
@@ -7213,6 +7216,36 @@ fn unchecked_summary(
         plural(errors.len(), "error", "errors"),
         first.code,
         first.message
+    );
+}
+
+/// How long a `search` spends, altogether, on proofs of the file or project
+/// that the check cache doesn't have (SW-8748): what the search is for is the
+/// library, or a statement, and one proof can run for minutes.
+const SEARCH_PROOF_TIME: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Says which theorems a `search` left out because their proofs weren't
+/// checked within [`SEARCH_PROOF_TIME`].
+fn out_of_time_summary(session: &Session, what: &str) {
+    const NAMED: usize = 3;
+    let left_out = session.elab.proofs_out_of_time();
+    if left_out.is_empty() {
+        return;
+    }
+    let mut names: Vec<String> = (left_out.iter().take(NAMED))
+        .map(|name| format!("`{name}`"))
+        .collect();
+    if left_out.len() > NAMED {
+        names.push(format!("{} more", left_out.len() - NAMED));
+    }
+    let theorems = match left_out.len() {
+        1 => "1 theorem".to_string(),
+        n => format!("{n} theorems"),
+    };
+    eprintln!(
+        "note: {theorems} of {what} left out, whose proofs take too long to check during a search: \
+         {}; once `stitchwort check` has accepted them, they are searched too",
+        names.join(", ")
     );
 }
 
@@ -7267,6 +7300,11 @@ fn search(
         }
     }
     let mut session = new_session(false);
+    if duplicates.is_none() {
+        session.elab.set_proof_time(SEARCH_PROOF_TIME);
+        // They explain an error, and `unchecked_summary` shows none whole.
+        session.elab.options.no_counterexamples = true;
+    }
     // Held until the library is loaded.
     let fill;
     let scope = match file {
@@ -7299,6 +7337,7 @@ fn search(
             if let Err(diagnostics) = session.load_file(&path.display().to_string(), &text, context)
             {
                 unchecked_summary(&session.sources, &diagnostics, "the file");
+                out_of_time_summary(&session, "the file");
             }
             std::mem::take(&mut session.warnings);
             Scope::File
@@ -7375,6 +7414,7 @@ fn search(
                             }
                             Err(diagnostics) => {
                                 unchecked_summary(&session.sources, &diagnostics, "the project");
+                                out_of_time_summary(&session, "the project");
                             }
                         }
                         session.elab.leave_namespace();
