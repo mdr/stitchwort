@@ -301,6 +301,8 @@ theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request
 
 `turns` is a list of what happens next: a request arrives, or one of those not finished does its next statement or transaction, or one stops and is never finished. `Sql.mixed` plays them on the model, and the law `Sql.everyMixtureKeeps` needs only the theorem about one request.
 
+For a rule that two requests at one moment break as soon as a transaction is forgotten, see [Two doctors on call](#two-doctors-on-call).
+
 ## An empty shop
 
 Both theorems begin with a shop that keeps the rule. So there must be one:
@@ -726,6 +728,143 @@ theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
 ```
 
 `addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
+
+## Two doctors on call
+
+At night a hospital needs at least one doctor on call. Alice and Bob both are, and both ask to go off at the same moment. The service counts for Alice: two are on call, so she may go. It counts for Bob: also two. Each then changes only their own row, and nobody is left. This is called *write skew*: two transactions read the same rows, and each writes a different one.
+
+No constraint of a table can say "at least one row", so the handler has to look first ([examples/on-call.sw](examples/on-call.sw)):
+
+<!-- snippet: on-call.sw@leaving,wentOff,Covered -->
+```stitchwort
+def leaving (id: Nat): {Sql Hospital, Fail, Throw ApiError} Response :=
+  let Some doctor := (doctorById id).first.fetch
+    else Http.refuse Status.notFound "no_such_doctor" "no doctor has that number"
+  if !doctor.oncall then Http.noContent
+  else if howMany.fetch < 2 then Http.refuse Status.conflict "last_on_call" "nobody else is on call"
+  else
+    match (goOff id).save with
+      | Ok _ => Http.noContent
+      | Err _ => Http.refuse Status.conflict "not_changed" "the doctor could not go off call"
+
+def wentOff (id: Nat): {Sql Hospital, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() => leaving id)
+
+type Covered (hospital: Hospital): Prop = {
+  somebody: ∃ (doctor ∈ hospital.doctors) => doctor.oncall = True,
+  keyed: Doctors.table.Keyed hospital
+}
+```
+
+`Covered` is the rule. It has the doctors' numbers in it because of the count: if two rows had Alice's number, her going off could change both.
+
+The theorem about the write says that where two were counted, one is left:
+
+<!-- snippet: on-call.sw@counts,howManyIs,somebodyCounted,goOffCovered -->
+```stitchwort
+def counts (doctor: Doctor): Nat := if doctor.oncall then 1 else 0
+
+theorem howManyIs ∀ (hospital: Hospital): howMany.value hospital = hospital.doctors.sumBy counts :=
+  Doctors.table.all.countWhere ((Sql.is True).on .oncall) .oncall hospital (doctor => cases)
+
+theorem somebodyCounted ∀ (doctors: List Doctor)
+    (some: doctors.sumBy counts > 0):
+    ∃ (doctor ∈ doctors) => doctor.oncall = True :=
+  match found: doctors.any .oncall with
+    | True => (List.anyReads doctors .oncall).forward found
+    | False =>
+      let none := List.sumByZeroIntro doctors counts (doctor there =>
+        rewrite (List.anyReadsFalse doctors .oncall).forward found doctor there)
+      arithmetic
+
+theorem goOffCovered ∀ (hospital after: Hospital) (doctor: Doctor)
+    (before: Covered hospital)
+    (there: doctor ∈ hospital.doctors)
+    (two: (howMany.value hospital < 2) = False)
+    (done: (goOff doctor.id).apply hospital = Ok after):
+    Covered after :=
+  let changed := Doctors.table.setSum .id counts before.keyed there byComputing byComputing done
+  let once: counts doctor ≤ 1 := cases
+  { somebody = somebodyCounted after.doctors (arithmetic [howManyIs hospital]), keyed = Sql.Table.setKeyed done }
+```
+
+It is a rule [about a sum](#about-a-sum) again. `setSum` says that the sum loses Alice's part and gains her new one. She counted 1 at most, so of two or more at least one is left.
+
+The proofs for the handlers and the service are of the kind shown before. Then comes what the hospital asked for:
+
+<!-- snippet: on-call.sw@alwaysCovered -->
+```stitchwort
+theorem alwaysCovered ∀ (hospital: Hospital) (turns: List (Sql.Turn Request))
+    (before: Covered hospital):
+    ∃ (doctor ∈ (Sql.mixed (request => Sql.outcome (() => respond request)) hospital turns).now.doctors) =>
+      doctor.oncall = True :=
+  Sql.everyMixtureKeeps
+    (hospital => Covered hospital) _
+    hospital
+    turns
+    (request way now => everyRequestKeeps now way request)
+    before
+    |> .somebody
+```
+
+If somebody is on call at the start (and no two doctors have one number, which the table's key sees to), somebody is on call after any requests, of any number, in any order, with their steps mixed in any way. `tonightCovered`, in the same file, shows a hospital to start from. The theorem doesn't say that a doctor who may go off is let go: a service that refuses everybody would keep the rule too. For that there are the file's tests.
+
+**Without the transaction.** `leaving` by itself does all that `wentOff` does, but in three steps with gaps between them. A list of turns can play the bad night:
+
+<!-- snippet: on-call.sw#skew -->
+```stitchwort
+--| Alice and Bob ask at one moment, and there is no transaction round what
+--| `leaving` does: each looks, each counts two, and each goes off.
+def skew: List (Sql.Turn Nat) := [
+  Arrives 1 Kept,
+  Arrives 2 Kept,
+  GoesOn 0, -- Alice is on call
+  GoesOn 1, -- Bob is on call
+  GoesOn 0, -- for Alice, two are on call
+  GoesOn 1, -- for Bob, two are on call
+  GoesOn 0, -- Alice goes off
+  GoesOn 0 -- Bob goes off: his is the one request left
+]
+
+def skewed: Sql.Mixture Nat Hospital (Result (Result Response ApiError) Text) :=
+  Sql.mixed (id => Sql.outcome (() => leaving id)) tonight skew
+
+test "without the transaction both go off, and nobody is on call" :=
+  skewed.now.doctors.filter .oncall == []
+    ∧ skewed.answered.map .answer == [Ok (Ok Http.noContent), Ok (Ok Http.noContent)]
+```
+
+Two things warn you. `check` does, with no theorem written, once no `wentOff` puts a transaction round `leaving`:
+
+<!-- output: check errors/on-call-apart.sw -->
+```
+[L-SPLIT-TRANSACTION] Warning: `leaving` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ errors/on-call-apart.sw:26:5 ]
+    │
+ 26 │ ╭─▶     match (goOff id).save with
+    ┆ ┆
+ 28 │ ├─▶       | Err _ => Http.refuse Status.conflict "not_changed" "the doctor could not go off call"
+    │ │
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
+    │
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+checked errors/on-call-apart.sw
+```
+
+And the proof doesn't fit. Give the proof of `wentOff` to `leaving`, without the two lines that open the transaction, and it is refused after the count: "two things are to be shown here, and this is a proof of the first only". The second is that the rest keeps the rule from any hospital that others may have left meanwhile. That can't be shown, as the count was of the hospital before. `leavingDoesNot`, in on-call.sw, proves that the rule isn't kept, from the turns above.
+
+**What PostgreSQL has to do.** On the model a transaction is one step. That a real one behaves so is trusted, not proved, and it depends on the isolation level:
+
+| Level | Alice and Bob at one moment |
+|---|---|
+| [Read Committed](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED), PostgreSQL's default | both commit, and nobody is on call |
+| [Repeatable Read](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-REPEATABLE-READ) | the same: each sees a stable view, but the views need not fit any order of one after the other |
+| [Serializable](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-SERIALIZABLE) | one commits, and the other gets error 40001, "could not serialize access due to read/write dependencies among transactions" |
+
+We saw each of these on PostgreSQL 18, with the two transactions in two `psql` sessions. The transaction alone is therefore not enough in every program. Here it is, because `Sql.overPostgres` asks for Serializable, and on connecting checks that it got it. When PostgreSQL takes a transaction back, `Sql.transaction` runs it again. This time it counts one, and that doctor gets the 409. We also sent both requests at one moment to two copies of this service, 300 times: somebody was always on call. With `leaving` in the route in place of `wentOff`, nobody was after 248 of the 300.
 
 ## Where something runs out
 
