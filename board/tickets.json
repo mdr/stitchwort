@@ -92609,7 +92609,7 @@
     {
       "id": 8818,
       "title": "cases spends its budget reading facts in scope that can't bear on the goal: one-law-moved.sw.txt with cases for the match runs out; pottery.sw's shownReads := rule => cases takes 63 M steps, 1.9 M by match",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92621,7 +92621,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "142241d747"
+        "142241d747",
+        "5cd2aa96a2",
+        "b87ca3a333"
       ]
     },
     {
@@ -92900,7 +92902,7 @@
     {
       "id": 8835,
       "title": "An editor test fills the library cache from nothing and takes 450 to 560 s of its 600: type_search_in_a_projects_file_reads_the_editors_text timed out in batch 91 at load 100",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92913,7 +92915,8 @@
       "updated": "2026-12-27",
       "commits": [
         "bff68b09d6",
-        "49a4d10c92"
+        "49a4d10c92",
+        "96ea606c5f"
       ]
     },
     {
@@ -93167,7 +93170,7 @@
     {
       "id": 8850,
       "title": "The language server gave no diagnostics in over 10 minutes on a project with an empty cache",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93179,7 +93182,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "8944a5be2a"
+        "8944a5be2a",
+        "96ea606c5f"
       ]
     },
     {
@@ -93313,7 +93317,7 @@
     {
       "id": 8859,
       "title": "Move postgres-conformance/agree.sh and sql-over-postgres/race.sh to dev/with-postgres: fixed ports, so two runs clash",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93325,13 +93329,14 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "6601e59297"
+        "6601e59297",
+        "3b432f5dda"
       ]
     },
     {
       "id": 8860,
       "title": "Say in Sql.Worded.ranked's doc or the guide that macOS's en_US.UTF-8 sorts as C, so a wrong text order shows only on another database",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93343,7 +93348,8 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "72191f22e5"
+        "72191f22e5",
+        "3b432f5dda"
       ]
     },
     {
@@ -93399,7 +93405,7 @@
     {
       "id": 8864,
       "title": "Trial 18: room bookings that never overlap, written from the guide, proved for any interleaving and tried on PostgreSQL with requests at once",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93411,7 +93417,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "1a51e69d62"
+        "1a51e69d62",
+        "919a3d8105",
+        "12a98265c2"
       ]
     },
     {
@@ -93457,7 +93465,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.",
+      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.\n\nAlone, aoc_navigation_matches_check_index passes in 114 s (batch 93, 19:10): the timeout was load. ver94 runs it apart.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93465,7 +93473,7 @@
     {
       "id": 8868,
       "title": "The editor's first diagnostics wait for the whole library, 200 s and more on an empty cache, even when the file uses little of it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93478,7 +93486,8 @@
       "updated": "2026-12-27",
       "commits": [
         "7c5bb712e6",
-        "184e58b7ee"
+        "184e58b7ee",
+        "1901c8760c"
       ]
     },
     {
@@ -93538,7 +93547,7 @@
     {
       "id": 8872,
       "title": "A proof that matches on a query the handler doesn't ask: name the match, and fail sooner",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93550,7 +93559,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "4f09f8debc"
+        "4f09f8debc",
+        "e4ae95ec83",
+        "4ac8e5a051"
       ]
     },
     {
@@ -93575,7 +93586,7 @@
     {
       "id": 8874,
       "title": "Guide chapter 15: a rule with a clock for any moment no request's clock is past; a start question about pairs of rows; old rows kept as exceptions to a new rule; what a cancel leaves",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93587,7 +93598,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "919a3d8105"
+        "919a3d8105",
+        "4ac8e5a051",
+        "12a98265c2"
       ]
     },
     {
@@ -93628,7 +93641,7 @@
     {
       "id": 8877,
       "title": "arithmetic can't read an Instant comparison that Ord.lessOrLe gives (match Ord.lessOrLe a b with | Inl first => arithmetic [first]); on Nat it can, and so it can from match first: a < b",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -93640,7 +93653,9 @@
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "5fb1da7280"
+        "5fb1da7280",
+        "e6d7371855",
+        "1901c8760c"
       ]
     },
     {
