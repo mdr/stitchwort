@@ -1,5 +1,5 @@
 {
-  "next": 8781,
+  "next": 8782,
   "tickets": [
     {
       "id": 47,
@@ -91663,7 +91663,7 @@
     {
       "id": 8770,
       "title": "A mismatch whose two sides print the same must always say what differs: the note about a moved program comes only sometimes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91671,7 +91671,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.\n\nLane started 05:09 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.\n\nLane started 05:09 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (518c490d10), read by the orchestrator, in batch 88. x => f x prints as f beside f; the note on moves names the row the program was written for and says to name the whole row; a general note finds the first unprinted difference. Messages only. onward stays unclear (needs Sql.outcomeCalling, SW-8769). Not run: check_early::, accepts, timing (batch 88's check). Model result: Opus, worked, 54 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91832,6 +91832,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8781,
+      "title": "A row can print as {Client, Fail, Throw Nat, Sql db | {Clock}} when moves are shown: print one flat row. And E-PARSE says 'a interface's parameter'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8770, 27 Dec. Also from there: a STITCHWORT_TRACE_MISMATCH that prints both sides of a mismatch would save a lane a rebuild.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
