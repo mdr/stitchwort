@@ -375,6 +375,57 @@ pub(super) fn blocked(g: &Unifier<'_>, v: &Value) -> Result<bool> {
 /// How deep [`blocked`] looks.
 pub(super) const BLOCKED_DEPTH: usize = 3;
 
+/// Whether `v` is a call whose own `match` waits for an unknown not solved
+/// yet, up to [`WAITS_DEPTH`] calls down: `first (keep (f (g ?x))) rest` is
+/// stuck on `keep …`, that on `f …`, and so on. [`blocked`] looks at every
+/// argument, so it stops after [`BLOCKED_DEPTH`] calls; this follows only the
+/// argument each call is stuck on, which has been computed already. Such a
+/// call may take another branch once the unknown is solved, so parts of it
+/// that differ now don't tell it from another call.
+pub(super) fn waits_for_unknown(g: &Unifier<'_>, v: &Value) -> Result<bool> {
+    let mut next = matched_on(g, &force(g, v.clone())?);
+    for _ in 0..WAITS_DEPTH {
+        let Some(arg) = next else { return Ok(false) };
+        g.machine.budget.step()?;
+        let arg = force(g, arg)?;
+        next = match &arg {
+            Value::Neutral(Head::Meta(m), _) => return Ok(!frozen(g, *m)),
+            Value::Neutral(Head::Def(_), _) => match matched_on(g, &arg) {
+                // Not a `match` (`?x ≤ 3`, a native): any of its arguments.
+                None => return blocked(g, &arg),
+                further => further,
+            },
+            _ => return Ok(false),
+        };
+    }
+    Ok(false)
+}
+
+/// How many calls down [`waits_for_unknown`] looks. Calls that wait are
+/// compared by recursion on the native stack, others on the work list, so a
+/// chain of thousands must not count as waiting at every level.
+const WAITS_DEPTH: usize = 16;
+
+/// The argument that stuck call `v`'s case tree matches on first; `None` for
+/// anything else, a definition with a native implementation included.
+fn matched_on(g: &Unifier<'_>, v: &Value) -> Option<Value> {
+    let Value::Neutral(Head::Def(id), spine) = v else {
+        return None;
+    };
+    let arity = g.def(*id).arity();
+    if spine.len() != arity || g.env.builtins().native(*id).is_some() {
+        return None;
+    }
+    let tree = Term::peel_lams_rc(body_seen(g, *id)?, arity);
+    let (Term::Case(ix, ..) | Term::NumCase(ix, ..)) = &*tree else {
+        return None;
+    };
+    match spine.get(arity.checked_sub(1 + ix)?)? {
+        Elim::App(arg, _) => Some(arg.clone()),
+        _ => None,
+    }
+}
+
 /// `v` read back and evaluated again, with every solution so far put in:
 /// a computation stuck on an unknown solved since takes its steps.
 pub(super) fn afresh(g: &Unifier<'_>, level: usize, v: &Value) -> Result<Value> {
