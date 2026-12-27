@@ -30,6 +30,7 @@ mod interfaces;
 mod known_arms;
 mod lambda_migration;
 mod lambda_printer;
+mod law_notes;
 mod lexical_recovery;
 mod lints;
 mod named_arguments;

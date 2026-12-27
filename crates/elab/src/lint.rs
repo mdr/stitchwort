@@ -5117,6 +5117,7 @@ pub(crate) fn note_moved_lambda(
     row: &Value,
 ) -> Result<()> {
     let snapshot = Snapshot::take(cx);
+    let left = crate::undo::LeftForRetries::note(cx);
     let abilities = (|| -> Result<Option<Vec<usize>>> {
         if let Some(section) = as_section(lambda) {
             return match crate::dot::section_function_type(cx, &section, parameter)? {
@@ -5135,6 +5136,7 @@ pub(crate) fn note_moved_lambda(
         Ok(Some(all))
     })();
     snapshot.restore(cx);
+    left.put_back(cx);
     match abilities {
         // A function that performs nothing decides no row.
         Ok(Some(abilities)) if !abilities.is_empty() => {

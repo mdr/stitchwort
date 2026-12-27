@@ -192,6 +192,11 @@ pub(crate) fn kept() -> u64 {
     KEPT.with(Cell::get)
 }
 
+/// Puts [`kept`] back to `before`, after a search for a message.
+pub(crate) fn put_back_kept(before: u64) {
+    KEPT.with(|k| k.set(before));
+}
+
 /// Counts a result of the step that its caller kept.
 pub(crate) fn note_kept() {
     KEPT.with(|k| k.set(k.get() + 1));

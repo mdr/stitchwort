@@ -191,7 +191,14 @@ impl Snapshot {
 /// other ways to check the body are worth a try, and what its error says of
 /// this one. A search made only to word an error takes it all back, or its
 /// note would change how the rest is checked, or what else the error says.
-/// Not which failed definitions and open goals were printed
+/// So does what elaborates code again for a hint, where the program checks.
+/// Every field of `Decl` is gone through in
+/// docs/reviews/SW-8881-what-a-search-leaves.md.
+/// Not a `match` or a `cases` that the search noted for another way of
+/// checking (`Decl::laws_kept`, `Decl::unfound`, `Decl::cases_followed`): one
+/// of the program's at the same place is then checked that way too, and might
+/// be accepted for it (SW-8893).
+/// Nor which failed definitions and open goals were printed
 /// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`): the search may have
 /// printed what the error goes on to say.
 pub(crate) struct LeftForRetries {
@@ -203,6 +210,11 @@ pub(crate) struct LeftForRetries {
     equation_wanted: Vec<Span>,
     outer_rows: crate::effects::OuterRows,
     moved_open: Option<Vec<crate::effects::RowSeed>>,
+    lambda_waits: crate::state::LambdaWaits,
+    holes_rescued: u64,
+    rewrites: crate::rewrite::SecondTries,
+    hole_log: Option<usize>,
+    unfold_kept: u64,
 }
 
 impl LeftForRetries {
@@ -217,6 +229,11 @@ impl LeftForRetries {
             equation_wanted: decl.equation_wanted.borrow().clone(),
             outer_rows: decl.outer_rows.get(),
             moved_open: decl.moved_open.borrow().clone(),
+            lambda_waits: decl.lambda_waits.get(),
+            holes_rescued: decl.holes_rescued.get(),
+            rewrites: decl.rewrite_places.borrow().second_tries(),
+            hole_log: decl.hole_log.borrow().as_ref().map(Vec::len),
+            unfold_kept: crate::unfold_path::kept(),
         }
     }
 
@@ -232,6 +249,13 @@ impl LeftForRetries {
         decl.equation_wanted.replace(self.equation_wanted);
         decl.outer_rows.set(self.outer_rows);
         decl.moved_open.replace(self.moved_open);
+        decl.lambda_waits.set(self.lambda_waits);
+        decl.holes_rescued.set(self.holes_rescued);
+        (decl.rewrite_places.borrow_mut()).put_back_second_tries(self.rewrites);
+        if let (Some(log), Some(before)) = (decl.hole_log.borrow_mut().as_mut(), self.hole_log) {
+            log.truncate(before);
+        }
+        crate::unfold_path::put_back_kept(self.unfold_kept);
     }
 }
 
@@ -895,6 +919,30 @@ mod tests {
             settled[1].undone,
             "a call whose type argument was dropped can't be printed"
         );
+    }
+
+    /// A lambda that a search put off, or a retry accepted in it, says
+    /// nothing of the attempt around it (SW-8881).
+    #[test]
+    fn a_search_leaves_nothing_for_the_retries_around_it() {
+        use crate::state::LambdaWaits;
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let decl = &e.decl;
+        decl.lambda_waits.set(LambdaWaits::Allowed);
+        let left = LeftForRetries::note(&cx);
+        assert!(LambdaWaits::put_off(&cx));
+        decl.holes_rescued.set(1);
+        let kept = crate::unfold_path::kept();
+        crate::unfold_path::note_kept();
+        left.put_back(&cx);
+        assert_eq!(decl.lambda_waits.get(), LambdaWaits::Allowed);
+        assert_eq!(decl.holes_rescued.get(), 0);
+        assert_eq!(crate::unfold_path::kept(), kept);
+        // What the program put off itself stays.
+        assert!(LambdaWaits::put_off(&cx));
+        LeftForRetries::note(&cx).put_back(&cx);
+        assert_eq!(decl.lambda_waits.get(), LambdaWaits::Used);
     }
 
     /// G2: a metavariable frozen inside an attempt is thawed when the
