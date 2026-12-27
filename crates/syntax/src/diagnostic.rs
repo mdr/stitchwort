@@ -289,6 +289,10 @@ pub struct Detail {
     /// Set on an error that running a computation can't avoid: what it
     /// depends on (`unavoidable` in the elaborator).
     pub unavoidable: Option<Unavoidable>,
+    /// Set on the error that a computation has no such field: its receiver
+    /// was taken as written, so where it is run instead, that way's error is
+    /// about the result, and is the one to report.
+    pub unrun_receiver: bool,
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
@@ -713,6 +717,19 @@ impl Diagnostic {
     /// ([`Detail::unavoidable`]).
     pub fn with_unavoidable(mut self, needs: Unavoidable) -> Self {
         self.detail_mut().unavoidable = Some(needs);
+        self
+    }
+
+    /// Whether this error is about a receiver that is a computation nothing
+    /// has run ([`Detail::unrun_receiver`]).
+    pub fn has_unrun_receiver(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.unrun_receiver)
+    }
+
+    /// Marks this error as one about a receiver that is a computation
+    /// nothing has run ([`Detail::unrun_receiver`]).
+    pub fn with_unrun_receiver(mut self) -> Self {
+        self.detail_mut().unrun_receiver = true;
         self
     }
 

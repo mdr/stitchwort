@@ -494,13 +494,23 @@ pub(crate) enum PureFirst {
 impl PureFirst {
     /// The error to report when running the expression failed too: the
     /// plain way's, unless running it found an ability a pure context
-    /// can't perform, which is what the plain way's mismatch came from.
+    /// can't perform, which is what the plain way's mismatch came from, or
+    /// the result of a computation that the plain way looked for a field of.
     pub(super) fn error(plain_error: Option<Diagnostic>, run_error: Diagnostic) -> Diagnostic {
         match plain_error {
-            Some(plain) if run_error.kind != Kind::Ability => plain,
+            Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
+                plain
+            }
             _ => run_error,
         }
     }
+}
+
+/// Whether `plain`, an error of code taken as written, is that a computation
+/// has no such field, and `run`, that of the same code run, is about what the
+/// computation gives, or something else.
+pub(crate) fn finds_result(plain: &Diagnostic, run: &Diagnostic) -> bool {
+    plain.has_unrun_receiver() && !run.has_unrun_receiver() && !crate::undo::fatal(run)
 }
 
 /// [`infer_inner`] once it's known that `expr` isn't run as a whole.
