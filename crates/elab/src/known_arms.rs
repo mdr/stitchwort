@@ -145,10 +145,13 @@ pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
 }
 
 /// `f`, whose steps [`taken`] and [`steps`] leave out: work that only words
-/// an error, which may be caught, so it mustn't raise a limit set by them.
+/// an error, which may be caught, so it mustn't raise a limit set by them. Nor
+/// does it leave a note for a second check ([`crate::further`]).
 pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let before = cx.e.kernel.machine.budget.total_work();
+    let noted = cx.e.decl.further.noted_so_far();
     let out = f(cx);
+    cx.e.decl.further.put_back(noted);
     leave_out(cx.e, before);
     out
 }
@@ -797,6 +800,8 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // The same all through an attempt at a body, but for the `cases` that
         // ran out: the first check of the arm has noted those in it.
         cases_followed: _,
+        // Only a message reads it.
+        said_where: _,
         case_lines: _,
         failed_instance: _,
         type_names: _,
@@ -813,6 +818,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         call_checked: _,
         conjunction: _,
         failed_arms: _,
+        made_up_types: _,
         guard_nodes: _,
         arounds: _,
         read_backs: _,

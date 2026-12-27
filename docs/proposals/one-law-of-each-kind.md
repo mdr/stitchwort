@@ -307,7 +307,7 @@ proof about every `around` is one about every time, all answers and any bytes
    about") go, and with them "take one of them, not two in a row", the
    `NoClock` rule and the advice to give a loop a lambda. A trial by a
    newcomer after it.
-5. **A row that ends in `e`**, so that a worker may log: a probe of one
+5. **A row that ends in `e`** (probed since: §9), so that a worker may log: a probe of one
    induction over the computation first.
 
 Stage 2 is of use without 3: `Steps.keeps` can give each of today's runs, with
@@ -331,3 +331,96 @@ new ability of the library's would then add a line to the row, a field to
    others are deleted. **Recommended: yes.**
 
 The work can begin with stage 1 whatever the answers are.
+
+## 9. A row that ends in a variable (SW-8821)
+
+*Added 27 December 2026, a probe after the
+[review](../reviews/SW-8783-one-law-review.md). Compiler of batch 89, scratch
+library; nothing in the repo's library was changed. Kept beside the others:
+[open-row-library.sw.txt](laws-across-abilities/open-row-library.sw.txt) and
+[open-row-worker.sw.txt](laws-across-abilities/open-row-worker.sw.txt).*
+
+**Yes, for the steps.** One induction over the computation itself gives the
+laws for `{Sql db, Fail, Throw r | e}`, whatever `e` is, with nothing added to
+the language. A worker may have an ability of its own: chapter 16's worker
+with `Emit Text` is proved down to `Sql.keeps` of today's run. `Beside`
+isn't gone: it stays in the row that the laws name. **The run**
+(`outcome around`) isn't helped: it has to say how `e` is answered.
+
+**The definition has to change.** Today's `Sql.Steps`, with its `e`, is enough
+for `bind` and the loops **[measured, for every `e`]**. It isn't for a part
+proved in a smaller row: `answered`'s `e` is empty, the worker's is
+`{Client, Clock}`, and the proof ran past 250 million steps before I stopped
+it. Today's steps are a computation in `e` that gives a proposition; the new
+ones are a fold straight into a proposition, which also says what holds of the
+result:
+
+    def To [e] (rule: db → Prop) (ends: a → Prop) (prog: () → {Sql db, Fail, Throw r, Beside | e} a): Prop
+
+`Steps rule` is `To rule (_ => True)`. The new steps give today's
+`Sql.StepsCalling` **[measured, `callingFromOpen`]**, so they claim no less;
+with one case answered wrongly that proof is refused. The other direction, and
+failures (`…ThroughFailures`), weren't tried.
+
+**What is asked of an operation in `e`:** that the rest keeps the rule for any
+answer. That is right even if its handler writes to the database, because
+`Steps` is only about the program's own writes. The condition belongs to the
+law about that handler: what it does must keep the rule too. `Handled.logged`
+is that law for a log, with `writes: ∀ line => Steps rule (() => write line)`
+**[measured as a law; I didn't get it applied to a program whose log goes to
+the database]**.
+
+**Why `Beside` stays.** A program with exactly the row of the law isn't
+moved, and a law about moved programs doesn't fit it (§2, 3): without `Beside`,
+chapter 16's `linked`, `{Sql Course, Fail, Throw ApiError}`, is refused. The
+other way is two laws of each kind. Today's runs never meet it, as the law
+from steps to `Sql.keeps` is about the program's own row; the wide run would
+keep it, since `keepsThen` is about moved programs too **[judged]**.
+
+**A proof in a smaller row** needs `.part`, once, and nothing else, also where
+the two rows have different `e`s: `askedSteps`, about `{Client, …}`, is used
+in a handler that reads the clock.
+
+**Cost**, in millions of steps. Both columns of new laws use
+`o => cases o then byComputing` for each part. Today's are the chapters' own
+proofs.
+
+| | today | wide row | open row |
+|---|---|---|---|
+| `askedSteps` | 1.4 | 30.3 | 10.1 |
+| `linkedSteps` | | 0.57 | 0.12 |
+| `shownSteps`, by `match` | | 1.9 | 0.16 |
+| `shown` by `rule => cases` | 63 | refused | 60.5 |
+| the worker: `answeredSteps` | 3.5 | 7.6 | 1.3 |
+| `collectSteps` | 7.7 | 85.7 | 46.9 |
+| `roundSteps` | 1.6 | 0.63 | 0.28 |
+| with `Emit Text`: `collectLoggedSteps`, `roundLoggedSteps` | can't | can't | 53.6, 0.65 |
+
+The laws of steps are 17 declarations in 200 lines, 1.2 million steps
+together; only one of them, `askingOn`, knows the database's operations.
+The logging worker's last two inductions, over closed rows, cost 46.2 and
+15.2 million, once; in the library they would be the handler's law and the
+run's.
+
+**Errors are no better** **[measured]**. `.part` forgotten: "`Empty` here, but
+`{Client}` is expected", then two statements that print alike. Forgotten in a
+handler that reads the clock: a mismatch with five notes, the first "they first
+differ at `Clock` against `Client`". One `.part` too many: "`o` can't be split:
+its type `_op1` isn't data", in 2 seconds rather than a minute. And
+`Steps.bind` doesn't fit where the first part's first operation is already
+known, since the goal has computed past the sequence; there the proof takes
+the step (`now kept => …`), as today.
+
+**What follows.**
+
+- *Stage 2* is built on the open row: `To`, `stepOn`, `bindFrom`, `partFrom`,
+  and the loops from `bind`. The induction for `bind` over the wide row, and the
+  review's bridge for a handler that only reads, aren't needed; its condition,
+  that `rule => cases` keeps working, is met. A new ability of the library's
+  changes no law of steps. The messages the review asks for are still to do.
+- *Stage 3* keeps closed rows: one law from steps to `Sql.keeps` for each run
+  there is. That is one with the wide run, two with the review's A′.
+- *Stage 5* is no stage of its own. What is left of it is a law for a handler
+  of the user's: `runAny`, one induction for all handlers, from which a
+  handler without a state takes one case for each ability.
+- *Stage 1* is as it was: `each` is the same phrase at the same places.

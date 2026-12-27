@@ -301,6 +301,8 @@ theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request
 
 `turns` is a list of what happens next: a request arrives, or one of those not finished does its next statement or transaction, or one stops and is never finished. `Sql.mixed` plays them on the model, and the law `Sql.everyMixtureKeeps` needs only the theorem about one request.
 
+For a rule that two requests at one moment break as soon as a transaction is forgotten, see [Two doctors on call](#two-doctors-on-call).
+
 ## An empty shop
 
 Both theorems begin with a shop that keeps the rule. So there must be one:
@@ -329,7 +331,7 @@ create table charges (
 insert into charges (job, pence) select id, 0 from jobs where done;
 ```
 
-What to write for them is yours to decide. If shelves get a limit, for instance, one default for all is wrong for a shelf that holds more already: give each old shelf the larger of the default and what it holds.
+What to write for them is yours to decide. If shelves get a limit, for instance, one default for all is wrong for a shelf that holds more already: give each old shelf the larger of the default and what it holds. Or the old rows may stay as they are, and the rule makes [an exception of them](#old-rows-that-may-stay-as-they-are).
 
 **In `main`, ask before serving.** Chapter 14's `uncharged` finds the finished jobs with no charge, and its [`main`](14-a-service-with-a-database.md#running-it) has this line before `Http.serveWith`:
 
@@ -337,7 +339,7 @@ What to write for them is yours to decide. If shelves get a limit, for instance,
 if uncharged.any.fetch then Fail.fail "a finished job has no charge: put that right first"
 ```
 
-On a database with such a job the service doesn't start:
+If the rule is about two rows at a time, `main` asks [a question for each row](#a-question-about-pairs-of-rows). On a database with such a job the service doesn't start:
 
 ```sh
 $ WORKSHOP_DB_USER=workshop stitchwort run workshop.sw
@@ -431,6 +433,20 @@ To use such a fact, take its part and ask:
 | a booking keeps the table's rule | `Bookings.table.rowKeeps "ends_after_start" sound.checked there` |
 
 [sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. A row read twice by its key is the same row, if nothing was written to its table in between. Below `match found:` of the first read, `rewrite Sql.Table.readAgain keyed found then …` puts what it found in place of the second ([sql-read-again.sw](../../examples/accept/sql-read-again.sw), which also has the fact given to `cases`). It is written the same for a read by a `.withUnique` column, or by all the columns of a `.withUniqueAll` ([sql-read-again-unique.sw](../../examples/accept/sql-read-again-unique.sw)).
+
+`pointsAt` wants one type for the column and the key. If the column has [a type of its own](14-a-service-with-a-database.md#two-numbers-that-could-change-places) and the key is a `Nat`, use `pointsAtRow`, and say in a line what the link compares ([examples/two-ids.sw](examples/two-ids.sw)):
+
+<!-- snippet: two-ids.sw#proof -->
+```stitchwort
+theorem goesWith ∀ (task: Task) (job: Job): Shop.taskJob.toTarget.matches task job = (JobId job.id == task.job) := cases
+
+--| Every task's job is there.
+theorem jobThere ∀ (shop: Shop) (task: Task) (sound: Tasks.table.Enforced shop)
+    (there: task ∈ shop.tasks):
+    ∃ (job ∈ shop.jobs) => JobId job.id = task.job :=
+  let (job, inJobs, matches) := Tasks.table.pointsAtRow Shop.taskJob sound.linked there byComputing
+  (job, inJobs, DecEq.sound (rewrite <- goesWith task job then matches))
+```
 
 A rule that is a record can have just one of the parts as a field, `keyed: Jobs.table.Keyed shop`, as `Tallied` has [below](#two-reads-and-a-write-between-them). After a write, `Sql.Table.addKeyed done` or `Sql.Table.setKeyed done` proves it. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
 
@@ -662,6 +678,107 @@ theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (befo
 
 `Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
+## Old rows that may stay as they are
+
+An office books its meeting rooms with a service that lets no two bookings of a room overlap ([examples/meeting-rooms.sw](examples/meeting-rooms.sw)). Now it wants a quarter of an hour for cleaning round each booking. Many old bookings touch, and nobody wants to move them.
+
+So the rows get a column that says whether the new rule is for them. It is false for the old ones, and true for each one written from now on:
+
+```sql
+alter table bookings add column cleaned boolean not null default false;
+alter table bookings alter column cleaned drop default;
+```
+
+The rule reads the column. Here each booking has a gap of its own, and an old one's is nothing:
+
+<!-- snippet: meeting-rooms.sw@cleaning,Booking.gap,near,Office.Apart -->
+```stitchwort
+def cleaning: Duration := Duration.ofMinutes 15
+
+def Booking.gap (booking: Booking): Duration := if booking.cleaned then cleaning else Duration.ofMinutes 0
+
+def near (gap: Duration) (room: Nat) (starts ends: Instant): Sql.Query Office Booking :=
+  Bookings.table.all
+    |> .whereIs .room room
+    |> .where .starts (Sql.lessThan (ends.plus gap))
+    |> .where .ends (Sql.moreThan (starts.minus gap))
+
+def Office.Apart (office: Office): Prop :=
+  ∀ (one other ∈ office.bookings) => one.room = other.room
+    → one.id ≠ other.id
+    → other.ends.plus one.gap ≤ one.starts ∨ one.ends.plus one.gap ≤ other.starts
+```
+
+Two old bookings may touch, but still not overlap. The rule is about each of the two in turn, so as soon as one of them is new there is a quarter of an hour between them. The handler asks `near cleaning …` before it adds a booking, and the row it adds has `cleaned = True`. The proof is of the kind above, with `notAny`.
+
+**Stop every old copy of the service before the migration runs.** The column has no default at the end, so an old copy can't start beside the new one, and one that is running can't add a booking. But it can still *change* one. We tried it with a service that can also move a booking: the old copy moved an old booking right up to a new one, and answered 204. [One version of the program](#one-version-of-the-program) has the rest.
+
+### A question about pairs of rows
+
+`main` has to ask whether [the rows that are there](#the-rows-that-are-there) keep the rule. This one is about two rows at a time, so ask one question for each row: is another too near?
+
+<!-- snippet: meeting-rooms.sw#question -->
+```stitchwort
+--| The bookings that this one's gap doesn't leave room for.
+def tooNear (booking: Booking): Sql.Query Office Booking :=
+  (near booking.gap booking.room booking.starts booking.ends).whereThat ((Sql.is booking.id).on .id).not
+
+--| What breaks a rule, in words: each booking and each person at most once.
+def broken (): {Clock, Sql Office, Fail} List Text :=
+  let now := Clock.now ()
+  let bookings := Bookings.table.all.fetch
+  let crowded := bookings.flatMap (booking =>
+    if (tooNear booking).any.fetch then ["booking ${booking.id} is too near another"] else [])
+  let busy := (bookings.map .person).unique.flatMap (person =>
+    if (toCome person now).fetch > most then ["person ${person} has more than 3 to come"] else [])
+  [..crowded, ..busy]
+```
+
+Before `Http.serveWith`, `main` then has:
+
+```stitchwort
+let wrong := broken ()
+if !wrong.isEmpty then Fail.fail "put these right first: ${wrong.joinWith "; "}"
+```
+
+`broken` goes through the bookings for the first rule, so it names each booking once. For the rule about persons ([below](#a-rule-about-what-is-still-to-come)) it goes through the persons, with `.unique`: in a loop over the bookings, somebody with four to come would be named four times.
+
+<!-- snippet: meeting-rooms.sw#apart-at-start -->
+```stitchwort
+--| If no booking has another too near, the rooms' rule holds.
+theorem apartAtStart ∀ (office: Office)
+    (answers: ∀ (booking ∈ office.bookings) => (tooNear booking).any.value office = False):
+    office.Apart :=
+  one inOne other inOther sameRoom different =>
+    clear one.gap one.starts one.ends other (first second =>
+      (tooNear one).notAny (answers one inOne) inOther (
+        Sql.isFinds .room other sameRoom.flipped,
+        first,
+        second,
+        rewrite Sql.notIsHoldsNat .id one.id other then DecEq.trueOfNe (same => different same.flipped),
+        ()
+      ))
+```
+
+The theorem says that the questions are the right ones: if each booking's answer is no, the rule holds. It says nothing of the loop, nor of what other copies write between one question and the next. The second does no harm once the old copies have stopped, since no handler adds a row that breaks the rule. But if `broken` left out a booking, or took a yes for a no, the theorem would be as true as before. So test it with rows that break the rule:
+
+<!-- snippet: meeting-rooms.sw#question-tests -->
+```stitchwort
+--| What `main` finds wrong, asked at eight o'clock.
+def found (bookings: List Booking): {Fail} List Text :=
+  (Sql.onModel { bookings } Kept (() => Clock.fixed (at 8 0) broken)).snd
+
+test "two old bookings may touch, and an old and a new one may not" :=
+  found office.bookings == []
+    ∧ found (office.bookings.map (booking => { booking | cleaned = booking.id == 2 }))
+      == ["booking 2 is too near another"]
+
+test "a person with four bookings to come is named once" :=
+  let rooms := [1, 2, 3, 4]
+  found (rooms.map (room => { id = room, room, person = 7, starts = at 10 0, ends = at 11 0, cleaned = True }))
+    == ["person 7 has more than 3 to come"]
+```
+
 ## About a sum
 
 The workshop hires a coach now and then, and sells seats on it: no coach may have more seats booked than it has. The handler asks the database for the sum. The rule is about the model, so it adds up a list, with a function that says what one row counts for:
@@ -713,6 +830,139 @@ theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
 
 `addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
 
+## Two doctors on call
+
+At night a hospital needs at least one doctor on call. Alice and Bob both are, and both ask to go off at the same moment. The service counts for Alice: two are on call, so she may go. It counts for Bob: also two. Each then changes only their own row, and nobody is left. This is called *write skew*: two transactions read the same rows, and each writes a different one.
+
+No constraint of a table can say "at least one row", so the handler has to look first ([examples/on-call.sw](examples/on-call.sw)):
+
+<!-- snippet: on-call.sw@leaving,wentOff,Covered -->
+```stitchwort
+def leaving (id: Nat): {Sql Hospital, Fail, Throw ApiError} Response :=
+  let Some doctor := (doctorById id).first.fetch
+    else Http.refuse Status.notFound "no_such_doctor" "no doctor has that number"
+  if !doctor.oncall then Http.noContent
+  else if howMany.fetch < 2 then Http.refuse Status.conflict "last_on_call" "nobody else is on call"
+  else
+    match (goOff id).save with
+      | Ok _ => Http.noContent
+      | Err _ => Http.refuse Status.conflict "not_changed" "the doctor could not go off call"
+
+def wentOff (id: Nat): {Sql Hospital, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() => leaving id)
+
+type Covered (hospital: Hospital): Prop = {
+  somebody: ∃ (doctor ∈ hospital.doctors) => doctor.oncall = True,
+  keyed: Doctors.table.Keyed hospital
+}
+```
+
+`Covered` is the rule. It has the doctors' numbers in it because of the count: if two rows had Alice's number, her going off could change both.
+
+The theorem about the write says that where two were counted, one is left:
+
+<!-- snippet: on-call.sw@counts,howManyIs,somebodyCounted,goOffCovered -->
+```stitchwort
+def counts (doctor: Doctor): Nat := if doctor.oncall then 1 else 0
+
+theorem howManyIs ∀ (hospital: Hospital): howMany.value hospital = hospital.doctors.sumBy counts :=
+  Doctors.table.all.countWhere ((Sql.is True).on .oncall) .oncall hospital (doctor => cases)
+
+theorem somebodyCounted ∀ (doctors: List Doctor)
+    (some: doctors.sumBy counts > 0):
+    ∃ (doctor ∈ doctors) => doctor.oncall = True :=
+  let (doctor, there, counted) := List.sumByPositive doctors counts some
+  (doctor, there, cases)
+
+theorem goOffCovered ∀ (hospital after: Hospital) (doctor: Doctor)
+    (before: Covered hospital)
+    (there: doctor ∈ hospital.doctors)
+    (two: (howMany.value hospital < 2) = False)
+    (done: (goOff doctor.id).apply hospital = Ok after):
+    Covered after :=
+  let changed := Doctors.table.setSum .id counts before.keyed there byComputing byComputing done
+  let once: counts doctor ≤ 1 := cases
+  { somebody = somebodyCounted after.doctors (arithmetic [howManyIs hospital]), keyed = Sql.Table.setKeyed done }
+```
+
+It is a rule [about a sum](#about-a-sum) again. `setSum` says that the sum loses Alice's part and gains her new one. She counted 1 at most, so of two or more at least one is left, and `List.sumByPositive` finds a doctor whom a count above 0 has counted. Going on call needs no count: `Doctors.table.setExistingSome` says that where some row was as the rule asks, some row still is, if the changes undo it for none.
+
+The proofs for the handlers and the service are of the kind shown before. Then comes what the hospital asked for:
+
+<!-- snippet: on-call.sw@alwaysCovered -->
+```stitchwort
+theorem alwaysCovered ∀ (hospital: Hospital) (turns: List (Sql.Turn Request))
+    (before: Covered hospital):
+    ∃ (doctor ∈ (Sql.mixed (request => Sql.outcome (() => respond request)) hospital turns).now.doctors) =>
+      doctor.oncall = True :=
+  Sql.everyMixtureKeeps
+    (hospital => Covered hospital) _
+    hospital
+    turns
+    (request way now => everyRequestKeeps now way request)
+    before
+    |> .somebody
+```
+
+If somebody is on call at the start (and no two doctors have one number, which the table's key sees to), somebody is on call after any requests, of any number, in any order, with their steps mixed in any way. `tonightCovered`, in the same file, shows a hospital to start from. The theorem doesn't say that a doctor who may go off is let go: a service that refuses everybody would keep the rule too. For that there are the file's tests.
+
+**Without the transaction.** `leaving` by itself does all that `wentOff` does, but in three steps with gaps between them. A list of turns can play the bad night:
+
+<!-- snippet: on-call.sw#skew -->
+```stitchwort
+--| Alice and Bob ask at one moment, and there is no transaction round what
+--| `leaving` does: each looks, each counts two, and each goes off.
+def skew: List (Sql.Turn Nat) := [
+  Arrives 1 Kept,
+  Arrives 2 Kept,
+  GoesOn 0, -- Alice is on call
+  GoesOn 1, -- Bob is on call
+  GoesOn 0, -- for Alice, two are on call
+  GoesOn 1, -- for Bob, two are on call
+  GoesOn 0, -- Alice goes off
+  GoesOn 0 -- Bob goes off: his is the one request left
+]
+
+def skewed: Sql.Mixture Nat Hospital (Result (Result Response ApiError) Text) :=
+  Sql.mixed (id => Sql.outcome (() => leaving id)) tonight skew
+
+test "without the transaction both go off, and nobody is on call" :=
+  skewed.now.doctors.filter .oncall == []
+    ∧ skewed.answered.map .answer == [Ok (Ok Http.noContent), Ok (Ok Http.noContent)]
+```
+
+Two things warn you. `check` does, with no theorem written, once no `wentOff` puts a transaction round `leaving`:
+
+<!-- output: check on-call-apart.sw -->
+```
+[L-SPLIT-TRANSACTION] Warning: `leaving` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ on-call-apart.sw:26:5 ]
+    │
+ 26 │ ╭─▶     match (goOff id).save with
+    ┆ ┆
+ 28 │ ├─▶       | Err _ => Http.refuse Status.conflict "not_changed" "the doctor could not go off call"
+    │ │
+    │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
+    │
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+checked on-call-apart.sw
+```
+
+And the proof doesn't fit. Give the proof of `wentOff` to `leaving`, without the two lines that open the transaction, and it is refused after the count: "two things are to be shown here, and this is a proof of the first only". The second is that the rest keeps the rule from any hospital that others may have left meanwhile. That can't be shown, as the count was of the hospital before. `leavingDoesNot`, in on-call.sw, proves that the rule isn't kept, from the turns above.
+
+**What PostgreSQL has to do.** On the model a transaction is one step. That a real one behaves so is trusted, not proved, and it depends on the isolation level:
+
+| Level | Alice and Bob at one moment |
+|---|---|
+| [Read Committed](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED), PostgreSQL's default | both commit, and nobody is on call |
+| [Repeatable Read](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-REPEATABLE-READ) | the same: each sees a stable view, but the views need not fit any order of one after the other |
+| [Serializable](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-SERIALIZABLE) | one commits, and the other gets error 40001, "could not serialize access due to read/write dependencies among transactions" |
+
+We saw each of these on PostgreSQL 18, with the two transactions in two `psql` sessions. The transaction alone is therefore not enough in every program. Here it is, because `Sql.overPostgres` asks for Serializable, and on connecting checks that it got it. When PostgreSQL takes a transaction back, `Sql.transaction` runs it again. This time it counts one, and that doctor gets the 409. We also sent both requests at one moment to two copies of this service, 300 times: somebody was always on call. With `leaving` in the route in place of `wentOff`, nobody was after 248 of the 300.
+
 ## Where something runs out
 
 The theatre of [Something that runs out](14-a-service-with-a-database.md#something-that-runs-out) must never have more seats sold and held than there are. Its rule counts every hold, run out or not:
@@ -742,7 +992,7 @@ theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
   rewrite (pay id).savedIs theatre after done then arithmetic [List.lengthMap theatre.holds _]
 ```
 
-There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own.
+There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own. For some rules there is [a way round that](#a-rule-about-what-is-still-to-come).
 
 The handlers follow, as before. This is the booking's:
 
@@ -784,6 +1034,52 @@ theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits)
 `neverOversold` is what the theatre wanted to know: whatever time you ask about, the seats sold or still held then are no more than there are.
 
 Where the handler goes on after the transaction, as one does that holds a place and then asks somebody else's API for the payment, the transaction is proved as here and joined to a proof of the rest: [chapter 16](16-somebody-elses-api.md#never-overfull).
+
+### A rule about what is still to come
+
+In the [meeting rooms](#old-rows-that-may-stay-as-they-are) nobody may have more than 3 bookings still to come. This rule can't do without the time, and there is nothing to count in its place: bookings that are over must not count. So the rule is about a moment, `time`:
+
+<!-- snippet: meeting-rooms.sw@counts,Office.Limited,Sound -->
+```stitchwort
+def counts (person: Nat) (time: Instant) (booking: Booking): Nat :=
+  if booking.person == person && time < booking.starts then 1 else 0
+
+def Office.Limited (office: Office) (time: Instant): Prop :=
+  ∀ (person: Nat) => office.bookings.sumBy (counts person time) ≤ most
+
+type Sound (time: Instant) (office: Office): Prop = {
+  apart: office.Apart,
+  limited: office.Limited time
+}
+```
+
+Each request counts by its own clock, `now`. If `now` is no later than `time`, whatever is to come at `time` was to come at `now` too, so the request counted at least as many. The handler's theorem has that as a condition, `(early: now ≤ time)`. But `Sql.everyMixtureKeeps` takes no condition on the requests. Put it in the type of a request, which then carries its own proof:
+
+<!-- snippet: meeting-rooms.sw@Timely,everyMixtureKeeps -->
+```stitchwort
+type Timely (time: Instant) = {
+  now: Instant,
+  request: Request,
+  early: now ≤ time
+}
+
+theorem everyMixtureKeeps ∀ (time: Instant) (office: Office)
+    (turns: List (Sql.Turn (Timely time)))
+    (before: Sound time office):
+    Sound time (Sql.mixed (asked => Sql.outcomeAt asked.now (() => respond asked.request)) office turns).now :=
+  Sql.everyMixtureKeeps
+    (office => Sound time office) _
+    office
+    turns
+    (asked way now before => everyRequestKeeps time asked now way before)
+    before
+```
+
+In words: take any moment that no request's clock is past. At that moment nobody has more than 3 bookings to come, whatever was asked, and in whatever order.
+
+**What it doesn't promise** is anything about a copy whose clock is behind that moment. If a copy is five minutes slow, a booking that began two minutes ago is still to come for it, and by its clock somebody may well have four.
+
+This works because time alone only makes the number smaller, and because a request that adds to it has counted first. In the theatre a payment adds to it without counting: it makes a hold count again that had run out. That is why the theatre counts every hold.
 
 ## Handlers of other shapes
 
@@ -1002,6 +1298,44 @@ everyRequest shop way request before
 
 `Sql.everyMixtureAnswers` is the law for all requests at once.
 
+## What a handler leaves alone
+
+Say that a slip in the [meeting rooms](#old-rows-that-may-stay-as-they-are) makes a cancel delete the booking *and every later one*. All that was proved so far still holds. With fewer bookings nothing overlaps and nobody has too many, so the rules alone don't cover it. The same goes for any rule that says what mustn't be there.
+
+So say of the cancel what it leaves. `Sql.keepsAnswering` can do that too, since `office` is the office before and `left` the one after:
+
+<!-- snippet: meeting-rooms.sw#cancel -->
+```stitchwort
+--| A cancel keeps the rules, and leaves every other booking as it was: none
+--| is gone, none is changed and none is new.
+theorem cancelLeavesTheRest ∀ (time: Instant) (office: Office) (way: Sql.Way) (id: Nat)
+    (before: Sound time office):
+    Sql.keepsAnswering
+      (office => Sound time office)
+      (left _ => ∀ (booking: Booking) => booking.id ≠ id → (booking ∈ left.bookings ↔ booking ∈ office.bookings))
+      office
+      way
+      (Sql.outcome (() => cancelled id)) :=
+  match saved: (removing id).apply office with
+    | Err _ => (before, booking other => Iff.refl _)
+    | Ok after => (
+      removingSound time office after id before saved,
+      rewrite (removing id).savedIs office after saved then
+        (booking other =>
+          {
+            forward = there => (List.memFilter _ _ there).left,
+            backward = there =>
+              List.memFilterIntro _ _ there (rewrite Sql.isHoldsNat .id id booking then DecEq.trueOfNe other)
+          })
+    )
+```
+
+For every other booking: it is there after the cancel if it was there before, and the other way round. A row is all its columns, so none of them has changed either. With the slip this theorem is refused, and the one about the rules isn't.
+
+This fits a handler with one write, or one transaction. If a handler has two, others may change rows between them, and `left` has their changes in it. Then say it of each write, as in [the writes](#the-writes): `(done: (removing id).apply office = Ok after)`.
+
+The theorem doesn't say that the booking itself is gone. For that there is a test. Give such a test two rows: one that cancels the only booking there is passes with the slip as well.
+
 ## What is trusted
 
 `stitchwort audit` lists what a theorem rests on ([chapter 10](10-proofs.md)):
@@ -1039,3 +1373,84 @@ The database is no help: a new table is no reason for the old copy to stop. At i
 
 - **Stop every old copy** before the migration runs, and start the new version after it. To make sure that none comes back, let the migration do something that an old copy refuses to start beside: a new column that must be given and has no default, on a table that it writes.
 - **Do it in two releases.** The first knows the new table and keeps the new rule, but has no route that writes to it. Once every copy is of that release, start the second, which has the route. Beside each other, the first and the second both keep the rule.
+
+## A service that somebody else proved
+
+Say that you take over a proved service and have to change it. `check` names every place that has to answer for your change, and once it is quiet, all that was proved still holds. It doesn't say that your change does what you wanted, nor that the old program did.
+
+**Read the theorems first, and write down what they don't say.** Read the rules and the statements about every request, not the proofs. Then ask of each whether it would hold of a service that
+
+- refuses everything. "Every finished job has its charge" would. Then nothing says that a request which should succeed does.
+- gives a handler its arguments in the wrong order.
+- does more than it was asked to. "No two bookings overlap" holds if a cancel deletes other people's bookings too ([What a handler leaves alone](#what-a-handler-leaves-alone)).
+- does something for no reason. "A product has one open order at most" holds of an order that nobody needed.
+
+What you find belongs on a page beside the rules, for whoever comes next.
+
+**A proof can agree with a slip.** This route takes a job and a mechanic from the body, and gives them to `assigned` the wrong way round ([examples/exchanged.sw](examples/exchanged.sw)):
+
+<!-- snippet: exchanged.sw#route -->
+```stitchwort
+def assigned (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Tasks.table.add (id => { id, job, mechanic })).save with
+    | Ok _ => Http.noContent
+    | Err _ => Http.refuse Status.conflict "not_assigned" "there is no such job or no such mechanic"
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+  Http.Routes.respond
+    [Route.on Post (Path.from "tasks" |> .body Assigning) (task => assigned task.mechanic.toNat task.job.toNat)]
+    request
+```
+
+If only the route is wrong, `check` refuses the proof at the line for that route. But that line lists the arguments too, and here somebody has made it match:
+
+<!-- snippet: exchanged.sw#proof -->
+```stitchwort
+--| Whichever job and mechanic are given, each task's job and mechanic are there.
+theorem assignedKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: Tasks.table.Enforced shop):
+    Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => assigned job mechanic)) :=
+  match ran: (Tasks.table.add (id => { id, job, mechanic })).onModel way shop with
+    | Err _ => before
+    | Ok (id, after) => tasksKeep.add before (Sql.Add.onModelSaved _ way shop after id ran)
+
+theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: Tasks.table.Enforced shop):
+    Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => respond request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => answer ())))
+    (error => before)
+    (Route.handles (task => assignedKeeps shop way task.mechanic.toNat task.job.toNat before), ())
+```
+
+This checks, and the theorems are true. `assignedKeeps` is about *any* job and mechanic, and nothing in it says which number the caller meant. So when a proof refuses your change, find out which side is wrong before you touch the proof. If you meant to change what the handler does, the proof has to follow. If you made a slip, the proof is right. Take most care with a line that lists arguments.
+
+A test finds the slip, if its numbers differ:
+
+<!-- snippet: exchanged.sw#tests -->
+```stitchwort
+def shop: Shop := {
+  jobs = [{ id = 1, bike = "tandem" }, { id = 2, bike = "trike" }],
+  mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
+  tasks = []
+}
+
+--| The job and the mechanic of each task, after one is asked for.
+def tasksAfter (job mechanic: Nat): List (Nat, Nat) :=
+  let ask := Http.Test.postText "/tasks" "{\"job\":${job},\"mechanic\":${mechanic}}"
+  let (after, _) := Sql.onModel shop Kept (() => (Http.answer respond ask).status.code)
+  after.tasks.map (task => (task.job, task.mechanic))
+
+test "with one number for both, nothing shows" := tasksAfter (job := 1) (mechanic := 1) == [(1, 1)]
+test "with two, the slip does: this is mechanic 1 on job 2" := tasksAfter (job := 1) (mechanic := 2) == [(2, 1)]
+```
+
+The second test states what the program does, which is wrong; a test of what it should do, `== [(1, 2)]`, fails. Write one such test for each route that takes more than one number. Two more things help. Numbers of different things can have [types of their own](14-a-service-with-a-database.md#two-numbers-that-could-change-places), and then neither the route nor the proof compiles. And a handler that takes the whole body, as the workshop's `booked` does, leaves no list of arguments in the route or in the proof's line for it.
+
+**In a review, compare the statements.** `check` has read the proofs. What it can't judge is whether a statement still says what it should, so look in the diff for these:
+
+- a `theorem` whose statement changed, above all one with a new condition;
+- a `def` or a `type` that a rule is made of;
+- a line in a proof that lists a route's arguments.
+
+A rule can also come to mean less with no word of it changed. "No shelf holds more than its limit" was a promise while nobody could change a limit. Once a new route sets it, the rule is about the last limit that somebody set. So ask of each new route which words of the old rules it can change.
+
+If your change is to bring something new, [state it as a rule first](#a-second-rule), and see to [the rows that are there](#the-rows-that-are-there).

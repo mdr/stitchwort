@@ -1168,7 +1168,9 @@ definition is the program's model and is taken at its word.
 
 Also listed are a program's own instances of `Sql.Ranked` and its likes,
 which say how the database orders or adds up a type, and a definition
-that performs `Sql.ask` itself (SW-8411, SW-8412).
+that performs `Sql.ask` itself (SW-8411, SW-8412). An instance of
+`Sql.Stored` is listed where a call is given another than the one the
+compiler finds, by which the column is written (SW-8847).
 
 ## A key the database makes (SW-8004)
 

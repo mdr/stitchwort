@@ -593,6 +593,27 @@ fn method_section_stays_quiet_where_the_lambda_is_not_one() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
+/// Where a function performs less than the code around, a loop given it by
+/// name is another term than one given a lambda, so neither hint offers it
+/// (SW-8873). In a row with no more in it, and for a function that performs
+/// nothing, both do.
+#[test]
+fn a_lambda_in_a_larger_row_than_its_function_s_gets_no_section_or_composition() {
+    let hints = |name: &str| -> Vec<&'static str> {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        (lints(&session).iter())
+            .map(|d| d.code)
+            .filter(|code| ["L-METHOD-SECTION", "L-COMPOSE"].contains(code))
+            .collect()
+    };
+    assert_eq!(hints("lint-section-larger-row.sw"), [""; 0]);
+    assert_eq!(
+        hints("lint-section-same-row.sw"),
+        ["L-METHOD-SECTION", "L-COMPOSE", "L-METHOD-SECTION"]
+    );
+}
+
 /// `compose` fires on the four lambdas of its example that are compositions,
 /// and on nothing else there: not on eta, a written parameter type, a
 /// parameter used again after the calls, or a method call on it.
@@ -1561,7 +1582,9 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
 
 /// A handler that reads and then writes, in a namespace that doesn't run it,
 /// is reported where another namespace runs it with no transaction round it,
-/// by its own name, and nowhere if each that runs it has one (SW-8559).
+/// by its own name, and nowhere if each that runs it has one (SW-8559). One
+/// that hands a server what it read before is reported itself: no caller could
+/// put that right (SW-8829).
 #[test]
 fn a_split_transaction_in_a_handler_is_its_callers_to_answer_for() {
     let root = project("accept/lint-split-callers");
@@ -1581,6 +1604,8 @@ fn a_split_transaction_in_a_handler_is_its_callers_to_answer_for() {
             "`Desk.wrongHelper` runs `Rooms.helper`",
             "`Desk.wrongTwice` runs `Rooms.booked`",
             "`Desk.wrong` runs `Rooms.booked`",
+            "`Front.counting` changes the database because of what it read there, and somebody \
+             else may change it in between",
         ],
         "{:#?}",
         lints(&session)

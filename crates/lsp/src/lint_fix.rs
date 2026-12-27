@@ -150,7 +150,7 @@ impl Checker {
                 let Some(Work::Project(p)) = self.work.get_mut(&key) else {
                     return Err(fail("this fix is checked on the project first"));
                 };
-                if p.live.pending() {
+                if !p.live.settled() {
                     return Err(fail(
                         "the project is still being checked: try the fix again in a moment",
                     ));

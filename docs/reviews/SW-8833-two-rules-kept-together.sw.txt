@@ -1,0 +1,87 @@
+-- Two rules that a handler keeps, one resting on the other (SW-8833): the law
+-- that was tried and not added to the library, and the forms that are false.
+--
+-- On the inherited warehouse of trial 17 it saved 20 of the 540 lines that the
+-- new rule took. The rest of what was handed on is no old rule but what a
+-- handler changes ("the shortages are as they were, there is no more of
+-- anything"), and no law about two kept rules gives that.
+--
+-- docs/proposals/outside-a-transaction.md has the pieces and their gaps.
+import Std (Nat, Sql, Void, byComputing)
+import Std.Sql.Pieces (Last, Then)
+
+--| Two rules kept by one program are kept as one rule, `both`, if `both` holds
+--| just when they do. At a gap the others keep `both`, and so each of the two.
+theorem together ∀ [pieces: Sql.Pieces db a] [old new both: db → Prop] (kept: pieces.Keeps old (left _ => old left))
+    (also: pieces.Keeps new (left _ => new left)) (joins: ∀ (state: db) => old state → new state → both state)
+    (parts: ∀ (state: db) => both state → old state ∧ new state):
+    pieces.Keeps both (left _ => both left) :=
+  match pieces with
+    | Last left _ => joins left kept also
+    | Then left rest => (
+      joins left kept.left also.left,
+      (now holds =>
+        let (isOld, isNew) := parts now holds
+        together (kept.right now isOld) (also.right now isNew) joins parts)
+    )
+
+--| Each kept by itself.
+theorem keepsBoth ∀ [one other: db → Prop] [start: db] [way: Sql.Way] [prog: () → {Sql db} a]
+    (kept: Sql.keeps one start way prog) (also: Sql.keeps other start way prog):
+    Sql.keeps (state => one state ∧ other state) start way prog :=
+  together kept also (_ isOne isOther => (isOne, isOther)) (_ both => both)
+
+--| A new rule that rests on an old one. The old theorem stays as it is; of the
+--| new rule it is enough that each state left keeps it if it keeps the old.
+theorem keepsGiven ∀ [old new: db → Prop] [start: db] [way: Sql.Way] [prog: () → {Sql db} a]
+    (kept: Sql.keeps old start way prog) (given: Sql.keeps (state => old state → new state) start way prog):
+    Sql.keeps (state => old state ∧ new state) start way prog :=
+  together [new := state => old state → new state] kept given (_ isOld gives => (isOld, gives isOld)) (_ both =>
+    (both.left, _ => both.right))
+
+-- False: "it keeps the old rule, and the new one follows from the old, so it
+-- keeps the new one". The others may leave a state that keeps only the new.
+
+--| Leaves 0; and after the gap, twice what it finds.
+def doubling: Sql.Pieces Nat () := Then 0 (now => Last (now + now) ())
+
+def IsZero (n: Nat): Prop := n = 0
+def AtMostOne (n: Nat): Prop := n ≤ 1
+
+theorem doublingKeepsZero: doubling.Keeps IsZero (left _ => IsZero left) :=
+  (byComputing, now is => arithmetic [(is: now = 0)])
+
+theorem zeroIsAtMostOne ∀ (n: Nat) (is: IsZero n): AtMostOne n := arithmetic [(is: n = 0)]
+
+theorem doublingBreaksOne: ¬(doubling.Keeps AtMostOne (left _ => AtMostOne left)) := kept =>
+  let one: (1: Nat) ≤ 1 := arithmetic
+  let two: (1: Nat) + 1 ≤ 1 := kept.right 1 one
+  Void.impossible (arithmetic)
+
+--| Nor does it follow from the old rule together with "new if old".
+theorem doublingKeepsGiven: doubling.Keeps (n => IsZero n → AtMostOne n) (left _ => IsZero left → AtMostOne left) :=
+  (zeroIsAtMostOne 0, now _ => zeroIsAtMostOne (now + now))
+
+-- What `keepsGiven` asks after a gap is more than it need be: "new if old" of
+-- the state found, and not that both hold. This one keeps both together, and
+-- not "new if old". For such a program prove `old ∧ new` as one rule.
+
+def startled: Sql.Pieces Nat () := Then 0 (now => Last (if now == 1 then 5 else 0) ())
+
+def NotOne (n: Nat): Prop := n ≠ 1
+def AtMostThree (n: Nat): Prop := n ≤ 3
+
+theorem startledKeepsBoth: startled.Keeps (n => NotOne n ∧ AtMostThree n) (left _ => NotOne left ∧ AtMostThree left) :=
+  (
+    (arithmetic, arithmetic),
+    (now both =>
+      match is: now == 1 with
+        | True => Void.impossible (both.left arithmetic)
+        | False => (arithmetic, arithmetic))
+  )
+
+theorem startledBreaksGiven: ¬(startled.Keeps (n => NotOne n → AtMostThree n) (left _ =>
+      NotOne left → AtMostThree left)) :=
+  kept =>
+    let left: (5: Nat) ≤ 3 := kept.right 1 (notOne => Void.impossible (notOne byComputing)) arithmetic
+    Void.impossible (arithmetic)

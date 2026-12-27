@@ -158,23 +158,101 @@ impl Snapshot {
     /// attempt undone: with what the attempt said that explains it, to say
     /// again if so.
     pub(crate) fn restore_saying(self, cx: &mut Ctx) -> Said {
-        let said = Said(cx.e.not_found_since(self.attempt.warnings()));
+        let said = Said {
+            warnings: cx.e.not_found_since(self.attempt.warnings()),
+            others: Vec::new(),
+        };
         self.restore(cx);
         said
     }
+
+    /// [`Self::restore_saying`], where no other way is tried if the error is
+    /// reported: with those errors of other arms that are to be `kept`, as a
+    /// later try would find them too.
+    pub(crate) fn restore_saying_all(
+        self,
+        cx: &mut Ctx,
+        kept: impl Fn(&Diagnostic) -> bool,
+    ) -> Said {
+        let reported = self.attempt.branch_errors();
+        let others = (cx.e.attempt.branch_errors.borrow().iter())
+            .skip(reported)
+            .filter(|other| kept(other))
+            .cloned()
+            .collect();
+        Said {
+            others,
+            ..self.restore_saying(cx)
+        }
+    }
 }
 
-/// The warnings of an attempt undone that its error may be due to
-/// ([`Snapshot::restore_saying`]).
+/// What a failure leaves for the code around it, outside a [`Snapshot`]: which
+/// other ways to check the body are worth a try, and what its error says of
+/// this one. A search made only to word an error takes it all back, or its
+/// note would change how the rest is checked, or what else the error says.
+/// Not which failed definitions and open goals were printed
+/// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`): the search may have
+/// printed what the error goes on to say.
+pub(crate) struct LeftForRetries {
+    settled: usize,
+    let_rows: usize,
+    holes_retry_skipped: bool,
+    variable_plans: usize,
+    proposition_waited: bool,
+    equation_wanted: Vec<Span>,
+    outer_rows: crate::effects::OuterRows,
+    moved_open: Option<Vec<crate::effects::RowSeed>>,
+}
+
+impl LeftForRetries {
+    pub(crate) fn note(cx: &Ctx) -> LeftForRetries {
+        let decl = &cx.e.decl;
+        LeftForRetries {
+            settled: decl.settled.borrow().len(),
+            let_rows: decl.let_rows.borrow().len(),
+            holes_retry_skipped: decl.holes_retry_skipped.get(),
+            variable_plans: decl.variable_plans.get(),
+            proposition_waited: decl.proposition_waited.get(),
+            equation_wanted: decl.equation_wanted.borrow().clone(),
+            outer_rows: decl.outer_rows.get(),
+            moved_open: decl.moved_open.borrow().clone(),
+        }
+    }
+
+    /// Takes back what was left since. After [`Snapshot::restore`], which
+    /// keeps the rows it undoes for a retry (`effects::keep_moved_open`).
+    pub(crate) fn put_back(self, cx: &Ctx) {
+        let decl = &cx.e.decl;
+        decl.settled.borrow_mut().truncate(self.settled);
+        decl.let_rows.borrow_mut().truncate(self.let_rows);
+        decl.holes_retry_skipped.set(self.holes_retry_skipped);
+        decl.variable_plans.set(self.variable_plans);
+        decl.proposition_waited.set(self.proposition_waited);
+        decl.equation_wanted.replace(self.equation_wanted);
+        decl.outer_rows.set(self.outer_rows);
+        decl.moved_open.replace(self.moved_open);
+    }
+}
+
+/// What an attempt undone said.
 #[must_use]
-pub(crate) struct Said(Vec<Diagnostic>);
+pub(crate) struct Said {
+    /// The warnings that its error may be due to
+    /// ([`Snapshot::restore_saying`]).
+    warnings: Vec<Diagnostic>,
+    /// The errors beside the one it failed with
+    /// ([`Snapshot::restore_saying_all`]).
+    others: Vec<Diagnostic>,
+}
 
 impl Said {
     /// Notes them again, beside the attempt's error, which is reported. One
     /// that is noted already, of a later try, isn't noted twice.
     pub(crate) fn again(self, cx: &Ctx) {
+        (cx.e.attempt.branch_errors.borrow_mut()).extend(self.others);
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
-        for warning in self.0 {
+        for warning in self.warnings {
             if !noted.iter().any(|w| same(w, &warning)) {
                 noted.push(warning);
             }
@@ -185,7 +263,7 @@ impl Said {
     /// `match`es, where this attempt had the goal as the program has it.
     pub(crate) fn in_place(self, cx: &Ctx) {
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
-        for warning in self.0 {
+        for warning in self.warnings {
             if let Some(later) = noted.iter_mut().find(|w| same(w, &warning)) {
                 *later = warning;
             }
@@ -221,11 +299,12 @@ impl crate::Elaborator {
 /// other way avoids, such as a name that means nothing here. So is a bug in `arithmetic` or `algebra`
 /// ([`Kind::WrongProof`]): `auto`, `cases` and `rewrite` must report it, not take it as "not
 /// proved" and hide it from users and the elaboration fuzzer (SW-1936).
-/// So is an item's clash that the literal around it acts on (`row_joins`).
+/// So is an item's clash that the literal around it acts on (`row_joins`), and
+/// the end of a check made for a message (`said_where`).
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
     matches!(
         e.kind,
-        Kind::Resource(_) | Kind::ItemsJoin | Kind::WrongProof
+        Kind::Resource(_) | Kind::ItemsJoin | Kind::WrongProof | Kind::Looked
     ) || e.is_ill_typed()
         || e.is_certain()
 }
@@ -360,6 +439,17 @@ pub(crate) fn unify_by_unknown_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> 
         Ok((found == ByUnknown::Same).then_some(()))
     })?;
     Ok(found)
+}
+
+/// [`crate::unify::unify_by_unknown_thunks`], undoing what it solved if it fails.
+#[track_caller]
+pub(crate) fn unify_by_unknown_thunks(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
+    let at = std::panic::Location::caller();
+    Ok(transaction(cx, |cx| {
+        let found = crate::unify::unify_by_unknown_thunks(&cx.u_typed(), cx.level(), a, b, at)?;
+        Ok((found == ByUnknown::Same).then_some(()))
+    })?
+    .is_some())
 }
 
 #[cfg(test)]

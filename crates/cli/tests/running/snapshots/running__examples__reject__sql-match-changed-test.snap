@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-changed-test.sw:27:15 ]
+    │
+ 26 │   match full: (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │                ─────────────────────────┬─────────────────────────  
+    │                                         ╰─────────────────────────── not in the goal, which has `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt`
+ 27 │     | True => before
+    │               ───┬──  
+    │                  ╰──── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: rule start
+────╯
+[E-TYPE-MISMATCH] Error: `way.asked` here, but `way` is expected
+    ╭─[ reject/sql-match-changed-test.sw:28:16 ]
+    │
+ 26 │   match full: (heldOn shelf).value now + pieces.toInt > most.toInt with
+    │                ─────────────────────────┬─────────────────────────  
+    │                                         ╰─────────────────────────── not in the goal, which has `most.toInt - 1 < (heldOn shelf).value now + pieces.toInt`
+    │ 
+ 28 │     | False => goesOn
+    │                ───┬──  
+    │                   ╰──── this has the `found` type below
+    │ 
+    │ Note: expected: Sql.Within rule (left _ => rule left) closed start now way (_ => let _ := put shelf pieces most; rest ())
+    │          found: Sql.Within rule (left _ => rule left) closed start now way.asked rest
+────╯

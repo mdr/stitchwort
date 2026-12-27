@@ -19,9 +19,16 @@
 //! `@[audit.byWord]` on their declarations, and an operation is one when it
 //! answers with a value of such a type. A definition "gives a meaning"
 //! when it calls such a function or builds a value of such a type, by the
-//! constructor or by an update of another value. It is the checked terms
+//! constructor or by an update of another value. A function of the library
+//! that answers with an instance is marked when the instance is right only
+//! for some columns (`Sql.Worded.ranked`). It is the checked terms
 //! that are read, so it makes no difference where in the definition that
 //! is, or how it was written.
+//!
+//! An interface marked `@[audit.given]` (`Sql.Stored`) is trusted for the
+//! instance that the compiler finds, by which a table's column is written
+//! and read. A definition that passes a call another one by name says that
+//! the column holds what that one writes, and is listed too (SW-8847).
 //!
 //! A theorem's proof is not looked at, only what it states. The kernel has
 //! checked the statement however it was proved, so a record that stands
@@ -111,6 +118,9 @@ pub struct Marks {
     /// The definitions of the program that the elaborator made out of parts
     /// of others: a `match`, a local definition.
     helpers: Rc<HashMap<DefId, Helper>>,
+    /// The interfaces marked `@[audit.given]` that each definition of the
+    /// program passes an instance of by hand, other than the one found.
+    given: Rc<HashMap<DefId, Vec<DataId>>>,
 }
 
 /// Where a helper's code is written.
@@ -131,9 +141,12 @@ impl Marks {
             checked: g.env.registry().loaded_data(Builtin::SqlChecked),
             library_files: session.elab.std_file_count(),
             helpers: Rc::default(),
+            given: Rc::default(),
         };
         if !marks.none() {
             marks.helpers = Rc::new(helpers(session, g, marks.library_files));
+            let program = programs(g, marks.library_files);
+            marks.given = Rc::new(session.elab.given_instances(program, &marks.marked.given));
         }
         marks
     }
@@ -208,14 +221,33 @@ impl Marks {
                     Some((kind, g.data(*data).name().to_string()))
                 }
                 Term::Def(called) if marked.functions.contains(called) => {
-                    Some((Kind::Text, g.def(*called).name().to_string()))
+                    Some(match self.instance_of(g, *called) {
+                        Some(interface) => (Kind::Instance, g.data(interface).name().to_string()),
+                        None => (Kind::Text, g.def(*called).name().to_string()),
+                    })
                 }
                 _ => None,
             })
             .collect();
+        let given = self.given.get(&id).into_iter().flatten();
+        by.extend(given.map(|i| (Kind::Instance, g.data(*i).name().to_string())));
         by.sort();
         by.dedup();
         by
+    }
+
+    /// The marked interface that `function` answers an instance of:
+    /// `Sql.Ranked` for `Sql.Worded.ranked`. Its caller says of the database
+    /// what an instance of its own would.
+    fn instance_of(&self, g: &Ev, function: DefId) -> Option<DataId> {
+        let mut answer = g.def(function).ty().strip_loc();
+        while let Term::Pi(_, _, _, rest, _) = answer {
+            answer = rest.strip_loc();
+        }
+        match answer {
+            Term::Data(data, _) if self.marked.interfaces.contains(data) => Some(*data),
+            _ => None,
+        }
     }
 
     /// The givers as the report shows them, those of a kind together: one
@@ -305,16 +337,19 @@ impl Marks {
     }
 }
 
+/// The program's own definitions.
+fn programs(g: &Ev, library_files: usize) -> impl Iterator<Item = DefId> {
+    (0..g.env.def_count())
+        .map(DefId)
+        .filter(move |id| g.def(*id).span().file.index() >= library_files)
+}
+
 /// The program's helpers. One is named under what it was made out of
 /// (`T.%match1`), so it belongs to the nearest definition around it that
 /// isn't a helper itself. Where that is not to be found the helper is taken
 /// for a definition of its own, which is listed rather than left out.
 fn helpers(session: &Session, g: &Ev, library_files: usize) -> HashMap<DefId, Helper> {
-    let program = || {
-        (0..g.env.def_count())
-            .map(DefId)
-            .filter(|id| g.def(*id).span().file.index() >= library_files)
-    };
+    let program = || programs(g, library_files);
     let at: HashMap<&str, DefId> = program().map(|id| (&**g.def(id).path(), id)).collect();
     let lifted = session.elab.lifted_helpers();
     let is_helper = |id: DefId| lifted.contains(&id.0) || session.elab.is_local_helper(id);

@@ -118,7 +118,8 @@ instance Sql.Ordered.decNarrowsSelect [table: Sql.Table db row]
 
 --| That no two values of a type share a place in its order. It is found for
 --| the library's types that hold a number, a moment or a day; for a key of a
---| type of your own, write the instance beside its [`Sql.Ranked`].
+--| type of your own, write the instance beside its [`Sql.Ranked`], by
+--| [`Sql.Ranked.apartThrough`] where that is by [`Sql.Ranked.through`].
 type Sql.Ranked.Apart (a: Type) (ranked: Sql.Ranked a): Prop = {
   apart: ∀ (x y: a) => ranked.rank x = ranked.rank y → x = y
 }
@@ -159,6 +160,51 @@ instance Sql.Ranked.decApartDate: Decidable (Sql.Ranked.Apart Date Sql.Ranked.da
   sound = yes => { apart = x y same => Eq.cong (days => ({ days }: Date)) (Sql.Ranked.oneNumber same) },
   complete = given => byComputing
 }
+
+--| That no two values of a type of your own share a place, where its order is by
+--| [`Sql.Ranked.through`]: values that are written alike are one value, by the
+--| law of [`Sql.Stored`]. So a list that ends its order in a `RiderId` can be
+--| read in pages ([`Sql.Table.pagesAreAll`]).
+--|
+--|   import Std (Decidable, List, Nat, Sql, byComputing)
+--|
+--|   type RiderId = new Nat
+--|   instance RiderId.stored: Sql.Stored RiderId := Sql.Stored.through (.value) RiderId (id => byComputing)
+--|   instance RiderId.ranked: Sql.Ranked RiderId := Sql.Ranked.through (.value) (id => byComputing)
+--|   instance RiderId.apart: Decidable (Sql.Ranked.Apart RiderId RiderId.ranked) :=
+--|     Sql.Ranked.apartThrough RiderId.value (id => byComputing)
+--|
+--|   @[sql]
+--|   type Rider = { id: RiderId, club: Nat }
+--|
+--|   type Tour = { riders: List Rider }
+--|
+--|   def Riders.table: Sql.Table Tour Rider := Sql.table .riders (key := .id)
+--|
+--|   def byClub: Sql.Ordered Tour Rider Rider := Riders.table.all.orderBy .club |> .thenBy (Sql.ascending .id)
+--|
+--|   theorem everyPage ∀ (tour: Tour) (size: Nat) (some: 0 < size) (keyed: Riders.table.Keyed tour):
+--|       (byClub.pages tour size (byClub.rows tour).length).concat = byClub.run tour :=
+--|     Riders.table.pagesAreAll .id keyed byClub byComputing (_ => byComputing) byComputing some (Nat.leRefl _)
+--|
+--| `to` and `same` are those given to `through`. Write `to` with its type, as
+--| `RiderId.value`: a bare `(.value)` doesn't say which type the order is from.
+def Sql.Ranked.apartThrough [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b]
+    [auto apart: Sql.Ranked.Apart b ranked] (to: a → b)
+    (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))):
+    Decidable (Sql.Ranked.Apart a (Sql.Ranked.through to same)) :=
+  {
+    holds = True,
+    sound = yes =>
+      {
+        apart = x y level =>
+          let together: to x = to y := apart.apart (to x) (to y) level
+          let written: stored.write x = stored.write y :=
+            rewrite Eq.cong (.snd) (same x), Eq.cong (.snd) (same y), together
+          Result.okInjective (Eq.trans (stored.back x).flipped (rewrite written then stored.back y))
+      },
+    complete = given => byComputing
+  }
 
 --| Values with one place going up, or one going down, have one place.
 theorem Sql.Ranked.placeSame ∀ [ranked: Sql.Ranked a] (down: Bool) (x y: a)

@@ -602,7 +602,6 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
-@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
@@ -615,7 +614,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 `Sql.overPostgres settings schema (tables := …) body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server. That is why the server is `Http.serveWith`, which takes a function from a request. `Http.serve` takes a list of routes, and can't be used when the handlers perform an ability handled round the server.
 
-The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. The line with `@[allow …]` answers a lint that warns of a read and a later write with no transaction round them. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
+The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
 
 **Settings.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads five variables:
 
@@ -864,6 +863,82 @@ The order is the migration's. A third column goes in a list: `.withUniqueAll (.h
 
 - *No foreign key.* The column is a plain number, and the migration says why. The room can go and its moves stay. But the database no longer checks the number, and a join leaves out the moves whose room is gone. If people read the history, keep the room's name in it too.
 - *Keep the room.* It gets a column `closed`, null until it closes, and nothing is deleted. The key and the joins stay whole. But every query for the rooms in use must leave out the closed ones.
+
+### Two numbers that could change places
+
+`given` takes the job's number and the mechanic's, and both are a `Nat`. Exchange them in the route and the program checks. So may its theorems, as [chapter 15](15-a-rule-about-every-request.md#a-service-that-somebody-else-proved) shows. A type for each ([chapter 3](03-data.md)) prevents it ([examples/two-ids.sw](examples/two-ids.sw)):
+
+<!-- snippet: two-ids.sw#ids -->
+```stitchwort
+@[json, json.digits]
+type JobId = new Nat
+
+@[json, json.digits]
+type MechanicId = new Nat
+
+instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)
+instance MechanicId.stored: Sql.Stored MechanicId := Sql.Stored.through .value MechanicId (id => byComputing)
+
+def MechanicId.hole: Hole MechanicId := (Hole.nat "mechanic").as "MechanicId" MechanicId .value
+```
+
+In JSON, in a column and in an address each is a plain number, as before. In the program it is a `JobId` or a `MechanicId`, wherever a row, a link, a body, a path or a query has one:
+
+<!-- snippet: two-ids.sw#tasks -->
+```stitchwort
+--| A mechanic's part in a job, of which a job may have several.
+@[sql]
+type Task = { id: Nat, job: JobId, mechanic: MechanicId }
+
+type Shop = { jobs: List Job, mechanics: List Mechanic, tasks: List Task }
+
+def Shop.taskJob: Sql.Link Shop Task Job := Sql.link .tasks .job (to := .jobs) (key := .id)
+def Shop.taskMechanic: Sql.Link Shop Task Mechanic := Sql.link .tasks .mechanic (to := .mechanics) (key := .id)
+```
+
+<!-- snippet: two-ids.sw#handlers -->
+```stitchwort
+@[json]
+type Assigning = { job: JobId, mechanic: MechanicId }
+
+def assigned (job: JobId) (mechanic: MechanicId): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Tasks.table.add (id => { id, job, mechanic })).save with
+    | Ok _ => Http.noContent
+    | Err _ => Http.refuse Status.conflict "not_assigned" "there is no such job or no such mechanic"
+
+def jobsOf (mechanic: MechanicId): {Sql Shop, Fail} Response :=
+  Http.ok ((Tasks.table.all |> .whereIs .mechanic mechanic |> .orderBy .id).fetch.map .job)
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "tasks" |> .body Assigning) (task => assigned task.job task.mechanic),
+      Route.on Get (Path.from "mechanics" |> .hole MechanicId.hole |> .at "jobs") jobsOf
+    ]
+    request
+```
+
+The wrong order is now an error where it is written, in a route or in a proof:
+
+<!-- output: check errors/ids-exchanged.sw -->
+```
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ errors/ids-exchanged.sw:6:65 ]
+   │
+ 6 │ def asked (job: JobId) (mechanic: MechanicId): Text := assigned mechanic job
+   │                                                                 ────┬───
+   │                                                                     ╰───── expected `JobId`, but this has type `MechanicId`
+───╯
+1 error: in `asked`
+```
+
+Do this from the start if your handlers take numbers of two things or more: later it means changing nearly every signature that has one. In a service with one kind of number there is nothing to exchange, and a `Nat` is simpler. (The workshop's other programs keep to `Nat`, to stay short.) Some things to know:
+
+- **A key that the database numbers stays a `Nat`**, because `.withMade` takes no other column. A link from a `JobId` to it is allowed. Where the program goes from one to the other you say so: `JobId job.id` for a job you have read, and `.whereIs .id task.job.value` to find a task's job.
+- **To sort by such a column, or compare it with `Sql.atLeast` and its like,** takes one more line, `instance JobId.ranked: Sql.Ranked JobId := Sql.Ranked.through .value (id => byComputing)`. The proof in it says that a `JobId` is written in its column as its number is, so the database sorts the two alike.
+- **In a proof**, `Sql.isHolds .job job task (_ => byComputing)` says that a query for one job finds a task just when `task.job == job`, as `Sql.isHoldsNat` says it of a plain number.
+- **A column that may be null** takes [an instance of `Sql.Plain`](../../examples/accept/sql-own-types.sw).
+- **Two numbers of one kind can still change places**, such as the two shelves of a move. For those there is only a test, with [numbers that differ](15-a-rule-about-every-request.md#a-service-that-somebody-else-proved).
 
 ### A rule about one row
 

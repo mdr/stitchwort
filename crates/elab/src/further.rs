@@ -130,6 +130,17 @@ pub(crate) struct Checks {
     pub(crate) another_type: Cell<Option<Span>>,
 }
 
+/// What [`Checks`] had noted when a search for a message began.
+pub(crate) struct Noted {
+    noted: Vec<Span>,
+    found: bool,
+    clearer: Vec<Span>,
+    failing: u64,
+    tries: Vec<Span>,
+    ran_out: u64,
+    unjudged: bool,
+}
+
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
 #[derive(Clone, Copy)]
 pub(crate) struct ArmBegan {
@@ -170,6 +181,33 @@ impl Checks {
             self.unjudged.set(true);
         }
         check != Check::First
+    }
+
+    /// What is noted, for [`Checks::put_back`] after a search that only words
+    /// an error. What it elaborates isn't the program: a note of its own would
+    /// have the program checked once more just as it was, to fail again. The
+    /// `there` of a later arm, read outside it, was such a call that can't be
+    /// judged (SW-8809).
+    pub(crate) fn noted_so_far(&self) -> Noted {
+        Noted {
+            noted: self.noted.borrow().clone(),
+            found: self.found.get(),
+            clearer: self.clearer.borrow().clone(),
+            failing: self.failing.get(),
+            tries: self.tries.borrow().clone(),
+            ran_out: self.ran_out.get(),
+            unjudged: self.unjudged.get(),
+        }
+    }
+
+    pub(crate) fn put_back(&self, before: Noted) {
+        self.noted.replace(before.noted);
+        self.found.set(before.found);
+        self.clearer.replace(before.clearer);
+        self.failing.set(before.failing);
+        self.tries.replace(before.tries);
+        self.ran_out.set(before.ran_out);
+        self.unjudged.set(before.unjudged);
     }
 
     /// Whether this check, the first or the second, has met one.

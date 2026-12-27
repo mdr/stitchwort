@@ -219,6 +219,9 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
 -- Its row is written out, with no `| e` for others: a handler that performs
 -- less is then fitted to it as to a type written on a `let`. Fitted to a row
 -- not known yet, it would be another program to `byComputing`.
+@[
+  auto.help "a handler that reads the clock is run at a time, `Sql.outcomeAt now (() => …)`; one that asks for random bytes on a source, `Sql.outcomeFrom source`; one that does both, `Sql.outcomeAtFrom now source`; one that calls another service, `Sql.outcomeCalling now answers`, and anything else is handled inside, round the handler"
+]
 def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result (Result a r) Text :=
   Fail.toResult (() => Throw.toResult service)
 
@@ -227,6 +230,9 @@ def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result 
 --| the clock every handler is run at a time. A theorem about one that doesn't
 --| read it can stay as it is, with [`Sql.outcome`]: [`Sql.keepsWithClock`] turns
 --| it into the one the service asks for.
+@[
+  auto.help "for a handler that asks for random bytes as well, `Sql.outcomeAtFrom now source (() => …)`; for one that calls another service, `Sql.outcomeCalling now answers`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
     {Sql db} Result (Result a r) Text :=
   Clock.fixed at (() => Fail.toResult (() => Throw.toResult service))

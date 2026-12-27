@@ -448,7 +448,8 @@ pub(crate) fn pure_first(
         }
         Err(e) => {
             let drafted = began.drafted(cx);
-            let said = snapshot.restore_saying(cx);
+            let said = snapshot
+                .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             let e = match expected {
                 None if !drafted => crate::unavoidable::inferred(cx, expr, began, e)?,
                 _ => e,
@@ -998,6 +999,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let ty = cx.fresh_meta();
     let ty = cx.eval(&ty)?;
     let whole = crate::row_joins::Whole::If;
+    let _made_up = made_up::begin(cx, &ty);
     let (term, ty) = crate::row_joins::check_joining(cx, expr.span(), whole, ty, |cx, ty| {
         check_if(cx, binder.as_ref(), cond, then, otherwise, ty, ty)
     })?;
@@ -1007,6 +1009,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     snapshot.restore(cx);
     match proof_branch_type(cx, then, otherwise)? {
         Some(ty) => {
+            let _made_up = made_up::begin(cx, &ty);
             let term = check_if(cx, binder.as_ref(), cond, then, otherwise, &ty, &ty)?;
             Ok((term, ty))
         }
@@ -1475,8 +1478,17 @@ fn lambda_body_runs(cx: &mut Ctx, names: &[Name], given: &[Value], body: &Expr) 
         }
         effects::to_run(cx, body)
     })();
-    snapshot.restore(cx);
-    runs
+    match runs {
+        Ok(runs) => {
+            snapshot.restore(cx);
+            Ok(runs)
+        }
+        // The lambda isn't checked then.
+        Err(e) => {
+            snapshot.restore_saying_all(cx, |_| true).again(cx);
+            Err(e)
+        }
+    }
 }
 
 /// [`fresh_function_type`], whose result is a computation in `row`, if

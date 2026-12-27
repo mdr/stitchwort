@@ -35,6 +35,7 @@ mod lints;
 mod named_arguments;
 mod natives;
 mod negative_arguments;
+mod nested_functions;
 mod nesting;
 mod number_patterns;
 mod open_counts;
