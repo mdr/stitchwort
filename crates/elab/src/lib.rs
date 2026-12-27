@@ -4129,7 +4129,23 @@ impl Elaborator {
         {
             self.mark_abstract(d);
         }
-        self.data_attributes(decl, d)?;
+        // A type whose attribute is wrong is still the type: it gets its fields
+        // and the rest, so that what uses it has no error of its own.
+        let attributes = self.data_attributes(decl, d);
+        let rest = self.after_data_attributes(decl, d);
+        attributes.and(rest)
+    }
+
+    /// [`Self::after_data`], once the type's attributes are read.
+    fn after_data_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
+        let Decl::Data {
+            name: data_name,
+            ctors,
+            ..
+        } = decl
+        else {
+            unreachable!()
+        };
         if let Decl::Data {
             new_type: Some(new_type),
             ..
