@@ -185,9 +185,11 @@ in [../proposals/README.md](../proposals/README.md).
 
 - **Problem:** in a function that performs, each `let level := () => …` around a mistake had
   its body checked twice (`match_apart`): 7, 63 and 511 more checks at 3, 6 and 9 levels.
-- **Change:** the second check is made only if a comparison looked at an unknown of the
-  result's type in the first. Otherwise nothing that differs between them was used
-  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 16).
+- **Change:** the second check is made only if the first looked at an unknown of the
+  result's type. Otherwise nothing that differs between them was used
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 17).
+- **Not mended:** `x => match x with …` nested so, still 63 at 6 levels. Each level reads its
+  arms' goal, where what the unknown is applied to does show.
 - **Measured:** none fire at 3, 6 and 9 levels. A mistake under nine levels takes 97,000 steps
   more than under three; it took 5.9 M more.
 - **Tried and mended on the way:** the first version watched the unknown it had made, but

@@ -622,8 +622,8 @@ enum Apart {
     Checked(Term),
     /// It failed, and was undone.
     Failed(Box<Diagnostic>),
-    /// The same, before anything was compared with an unknown of the goal: it
-    /// fails so against the goal as it is too.
+    /// The same, before anything looked at an unknown of the goal: it fails so
+    /// against the goal as it is too.
     FailedElsewhere(Box<Diagnostic>),
 }
 
@@ -700,10 +700,12 @@ fn unknowns_of_matched(
 /// then checks the `match` against `goal` as it is, which a type that does
 /// depend on a matched variable needs.
 ///
-/// Not if it failed before anything was compared with one of them, as for a
-/// mistake inside a local function defined in an arm. Such unknowns are all
+/// Not if it failed before anything looked at one of them, as for a mistake
+/// in a local function that an outer one is made of. Such unknowns are all
 /// that the two ways differ in, so the other fails there too; and each level
 /// of functions defined in each other checked the mistake twice (SW-8761).
+/// A look is any force, read-back or comparison that meets one, except those
+/// that only ask what form a type has (`Ctx::form`) and [`unit_parameter`]'s.
 fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> {
     let (scrutinees, _, _, _) = parts(expr);
     let matched: Vec<usize> = scrutinees.iter().filter_map(|s| variable(cx, s)).collect();
@@ -746,22 +748,29 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
         }
         apart.push(fresh);
     }
-    let mut compared = true;
+    let mut looked_at = true;
     let first = if narrowed {
         // What the goal holds now: narrowing may have solved the fresh unknown
         // by yet another one.
         let mut held = Vec::new();
+        for unknown in &found {
+            if let Value::Neutral(Head::Meta(m), _) = unknown {
+                held.push(*m);
+            }
+        }
+        let mut all = true;
         for fresh in &apart {
             if let Value::Neutral(Head::Meta(m), _) =
                 stitchwort_core::value::force(&cx.g(), fresh.clone())?
             {
                 held.push(m);
+            } else {
+                all = false;
             }
         }
-        let all = held.len() == apart.len();
         let watched = cx.metas().watch(held.into_iter());
         let result = check_match_retried(cx, expr, goal);
-        compared = cx.metas().unwatch(watched) || !all;
+        looked_at = cx.metas().unwatch(watched) || !all;
         match result {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             result => Some(result),
@@ -787,7 +796,7 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
     let said = snapshot.restore_saying(cx);
     cx.written_goal = written;
     Ok(match first {
-        Some(Err(e)) if compared => Apart::Failed(Box::new(e)),
+        Some(Err(e)) if looked_at => Apart::Failed(Box::new(e)),
         Some(Err(e)) => {
             said.again(cx);
             cx.e.attempt.branch_errors.borrow_mut().extend(others);
@@ -1084,7 +1093,20 @@ fn unit_parameter<'e>(cx: &mut Ctx, expr: &'e Expr, goal: &Value) -> Result<Opti
         return Ok(None);
     };
     let index = cx.level() - 1 - level;
-    if cx.quote_unfolded(goal)?.mentions(index) {
+    // Not noted as a look at an unknown of the goal, though the answer is
+    // another where one is applied to the parameter
+    // ([`apart_from_matched`]). `body` is checked either way: here against
+    // `goal`, there as the one alternative, against `goal` with `()` for the
+    // parameter. It can't name the parameter, and no later variable's type
+    // mentions it, so all that differs is `()` among what the unknown is
+    // applied to, and `body` failing without a look at that fails there too.
+    // Only a failure rests on this: a `body` that checks gives the thunk
+    // here, `%arg0 => body`, whatever was looked at.
+    let mentioned = {
+        let _unnoted = cx.metas().unnoted();
+        cx.quote_unfolded(goal)?.mentions(index)
+    };
+    if mentioned {
         return Ok(None);
     }
     let unit = Value::Data(

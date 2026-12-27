@@ -213,10 +213,9 @@ pub struct MetaStore {
     /// them; elsewhere a lone unknown prints as the plain `_n`.
     pub label_subscripts: Cell<bool>,
     /// The unknowns that tries going on have made and [watch](Self::watch),
-    /// each with whether a comparison has looked at it. Cleared with `metas`.
+    /// each with whether anything has looked at it. Cleared with `metas`.
     watched: RefCell<Vec<(usize, bool)>>,
-    /// Whether a comparison is going on while some are watched
-    /// ([`MetaStore::comparing`]).
+    /// Whether there are any, read at each look at an unknown.
     watching: Cell<bool>,
 }
 
@@ -307,12 +306,15 @@ impl MetaStore {
     }
 
     /// Notes, until [`MetaStore::unwatch`] is given what this returns,
-    /// whether a comparison looks at one of `unknowns`, or it is solved.
-    /// Undoing a try leaves the notes.
+    /// whether anything looks at one of `unknowns`, or it is solved. Forcing,
+    /// reading back and comparing all ask for its solution, which is where a
+    /// look is noted; [`MetaStore::unnoted`] is for the few that may not
+    /// count. Undoing a try leaves the notes.
     pub(crate) fn watch(&self, unknowns: impl Iterator<Item = usize>) -> usize {
         let mut watched = self.watched.borrow_mut();
         let from = watched.len();
         watched.extend(unknowns.map(|m| (m, false)));
+        self.watching.set(!watched.is_empty());
         from
     }
 
@@ -322,12 +324,15 @@ impl MetaStore {
         // Gone if the unknowns were cleared meanwhile.
         let looked_at = (watched.get(from..)).is_none_or(|w| w.iter().any(|&(_, at)| at));
         watched.truncate(from);
+        self.watching.set(!watched.is_empty());
         looked_at
     }
 
-    /// Notes what a comparison looks at while the guard lives.
-    pub(crate) fn comparing(&self) -> ScopedCell<'_, bool> {
-        ScopedCell::set(&self.watching, !self.watched.borrow().is_empty())
+    /// While it lives, no look is noted: for one whose answer can't change
+    /// what comes of the check, such as whether a type is an unknown or a
+    /// computation. Around that look alone, never a check.
+    pub(crate) fn unnoted(&self) -> ScopedCell<'_, bool> {
+        ScopedCell::set(&self.watching, false)
     }
 
     #[cold]
@@ -500,6 +505,9 @@ impl MetaStore {
 
     /// See [`Meta::ty`].
     pub fn meta_type(&self, m: usize) -> Option<(Value, usize)> {
+        if self.watching.get() {
+            self.looked_at(m);
+        }
         self.metas.borrow()[m].ty.clone()
     }
 
@@ -616,9 +624,10 @@ impl MetaStore {
             meta_epoch: _,
             label_subscripts: _,
             watched,
-            watching: _,
+            watching,
         } = self;
         watched.swap(&other.watched);
+        watching.swap(&other.watching);
         metas.swap(&other.metas);
         meta_trail.swap(&other.meta_trail);
         trail_stamps.swap(&other.trail_stamps);
@@ -780,10 +789,11 @@ impl MetaStore {
             fallbacks_given: _,
             label_subscripts: _,
             watched,
-            watching: _,
+            watching,
         } = self;
         self.metas_taken_back();
         watched.borrow_mut().clear();
+        watching.set(false);
         metas.borrow_mut().clear();
         frozen_metas.borrow_mut().clear();
         subject_log.borrow_mut().clear();

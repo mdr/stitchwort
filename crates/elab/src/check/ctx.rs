@@ -207,6 +207,23 @@ impl<'e> Ctx<'e> {
         self.e.ev()
     }
 
+    /// `value`, forced, for a caller that asks only what form it has: a data
+    /// type, a function, a computation, a sort or an unknown.
+    ///
+    /// Not noted as a look at an unknown
+    /// ([`MetaStore::watch`](crate::state::MetaStore::watch)), so nothing may
+    /// be read from the result that depends on what an unknown is applied
+    /// to. The form doesn't: the two ways a `match` is checked
+    /// (`matching::apart_from_matched`) have the same types but for an
+    /// unknown applied to more variables in one, which is an unknown in
+    /// both until it is solved, and solving it is noted. So each caller takes
+    /// the same branch both ways. Whatever goes on to read or compare the
+    /// result forces it again, and that is a look.
+    pub(crate) fn form(&self, value: &Value) -> Result<Value> {
+        let _unnoted = self.metas().unnoted();
+        Ok(stitchwort_core::value::force(&self.g(), value.clone())?)
+    }
+
     /// The elaborator's metavariables.
     pub(crate) fn metas(&self) -> &'e crate::state::MetaStore {
         &self.e.attempt.store

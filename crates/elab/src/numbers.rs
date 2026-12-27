@@ -212,7 +212,7 @@ enum Class {
 /// such as `Price = Int` are already unfolded by evaluation.
 fn classify(cx: &Ctx, ty: &Value) -> Result<Class> {
     let g = cx.g();
-    Ok(match force(&g, ty.clone())? {
+    Ok(match cx.form(ty)? {
         Value::Data(d, params) if params.is_empty() && Some(d) == g.env.builtins().nat => {
             Class::Num(Kind::Nat)
         }

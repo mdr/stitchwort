@@ -1080,7 +1080,7 @@ with the row unknown compares the handlers twice, for `propagate_failed`'s argum
 plain one, about 12 s each for the trial's under load. A wrong proof pays for all the ways,
 as before.
 
-## 16. A `match` that failed before its type mattered (27 December 2026)
+## 17. A `match` that failed before its type mattered (27 December 2026)
 
 SW-8761. A `match` whose expected type holds an unknown that could depend on what is matched
 is checked with the unknown kept from depending on it, and if that fails, against the type as
@@ -1090,10 +1090,17 @@ unknown. In a function that performs, each local function `let level := () => �
 their result types had been compared with anything yet.
 
 **What is built.** The first way's unknowns are watched (`MetaStore::watch`): if it failed and
-no comparison had looked at one of them, nor solved one, the second would fail at the same
-place, since the unknowns are all that differs. Then its error is the answer. A comparison
-that looked and was undone counts, so a type that does depend on a matched variable is still
-tried.
+nothing had looked at one of them, nor solved one, the second would fail at the same place,
+since the unknowns are all that differs. Then its error is the answer. Every force, read-back
+and comparison that meets an unknown asks for its solution, and that is a look, undone or not.
+Two kinds aren't:
+
+- Asking what form a type has (`Ctx::form`): a data type, a computation, or an unknown. An
+  unknown is one whatever it is applied to.
+- Whether the goal mentions the `()` of `() => …` (`unit_parameter`). The answer differs, but
+  the body is checked either way, and can't name the `()`.
+
+A program whose type does depend on what is matched is still tried both ways.
 
 | levels | `match_apart` fired, before | after |
 |---|---|---|
@@ -1101,7 +1108,8 @@ tried.
 | 6 | 63 | 0 |
 | 9 | 511 | 0 |
 
-[measured] The same with `(a, b) => …` and `x => match x with …` at 3 and 6 levels.
+[measured] The same with `(a, b) => …`. Not with `x => match x with …`, still 63 at 6 levels:
+each level reads its arms' goal, where what the unknown is applied to does show.
 
 **What is left.** In a function that performs nothing, the same nesting makes `pure_first`
 run 3ⁿ⁻¹ times: 9 at 3 levels, 243 at 6. That is another retry, in the second check.
