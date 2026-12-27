@@ -362,3 +362,10 @@ try the siblings there in the same way.
 `note`'s row that is moved as a whole; `jobs.forEach (job => note job)` is a
 loop in the program's row. The laws are about the second, and their docs and
 chapter 16 now say to write it.
+
+## 10. One law of each kind (SW-8783)
+
+*Added 27 December 2026.* [one-law-of-each-kind.md](one-law-of-each-kind.md)
+counts the families, and has a design with which one law serves every set of
+abilities, without a change to the kernel: every handler is run in one wide
+row, and the laws are about any move into it.
