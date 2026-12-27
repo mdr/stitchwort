@@ -1295,6 +1295,9 @@ fn assert_rejected_with(session: &mut Session, example: &Example, names_checked:
             example.name
         );
     };
+    // As the command line and the language server do: an error may name a
+    // place in the program's text.
+    stitchwort_syntax::record_sources();
     match check(session, example) {
         Ok(()) => panic!("{} should be rejected but checks", example.name),
         Err(diagnostics) => {
