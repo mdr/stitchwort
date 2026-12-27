@@ -1109,7 +1109,7 @@ fn a_user_s_own_mistake_is_reported_beside_what_waits_for_the_error() {
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(stderr.contains("write `Some (…)`"), "{stderr}");
+    assert!(stderr.contains("write `Some seven`"), "{stderr}");
     assert!(stderr.contains("7 errors: "), "{stderr}");
     let waiting: Vec<&str> = (stderr.lines())
         .skip_while(|l| *l != "3 declarations can't be checked until an error is fixed:")

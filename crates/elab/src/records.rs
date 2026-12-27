@@ -317,7 +317,7 @@ impl Elaborator {
                 {
                     return Err(crate::reading::pending_error(self, span, p));
                 }
-                return Err(error(
+                let e = error(
                     "E-CANNOT-INFER",
                     span,
                     "can't tell which record type this pattern matches",
@@ -327,7 +327,11 @@ impl Elaborator {
                     "a record pattern needs the type of what it matches to be known: a \
                      parameter's type from the signature, or a field's from the constructor \
                      around it",
-                ));
+                );
+                return Err(match ty {
+                    Some(ty) => crate::matching::note_of_failed(self, ty, e),
+                    None => e,
+                });
             }
         };
         let ctor = &g.data(d).ctors()[0];

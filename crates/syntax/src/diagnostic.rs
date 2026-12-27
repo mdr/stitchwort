@@ -297,6 +297,9 @@ pub struct Detail {
     /// was taken as written, so where it is run instead, that way's error is
     /// about the result, or is another mistake, and is the one to report.
     pub unrun: bool,
+    /// Set on the error that a pattern takes apart a value whose type is a
+    /// call of a definition that failed, which computes to nothing.
+    pub of_failed: bool,
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
@@ -724,6 +727,17 @@ impl Diagnostic {
     /// Whether this error is certain ([`Detail::certain`]).
     pub fn is_certain(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.certain)
+    }
+
+    /// Whether a pattern met a type that failed ([`Detail::of_failed`]).
+    pub fn is_of_failed(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.of_failed)
+    }
+
+    /// Notes that a pattern met a type that failed ([`Detail::of_failed`]).
+    pub fn with_of_failed(mut self) -> Self {
+        self.detail_mut().of_failed = true;
+        self
     }
 
     /// Marks this error certain ([`Detail::certain`]).

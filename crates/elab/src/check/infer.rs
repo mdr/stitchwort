@@ -815,8 +815,10 @@ pub(super) fn infer_typed_lambda(
     annotation_metas_may_ignore(cx, metas_from);
     let dom = cx.eval(&dom)?;
     let (body, cod) = with_own_row(cx, at, |cx, row| {
+        let signed = crate::signature_types::Signed::written(cx, ann)?;
         let mark = cx.mark();
         cx.bind(&name.text, dom.clone());
+        cx.sign(signed);
         // A body that may perform abilities is checked against a
         // computation whose row it works out: not one that calls only the
         // like of `List.all`, with callbacks that turn out pure, whose type

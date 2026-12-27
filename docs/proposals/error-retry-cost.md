@@ -1498,3 +1498,59 @@ for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
   steps to 131,346 at 6 levels [measured].
 - With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
   fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].
+
+## 22. What a signature rules out in every way (27 December 2026)
+
+SW-8848 and SW-8849, from trial 17. (Section 20 is SW-8796's and 21 SW-8780's.) The design and its
+programs are in [SW-8848-failed-definition-search.md](../reviews/SW-8848-failed-definition-search.md).
+
+Two errors were found at once and then again in every other way of checking the proof:
+
+- **A pattern on a type that failed.** `Short` has an error, so a stand-in takes its place, which
+  computes to nothing. `let (kind, …) := needed row …`, whose type is `Short …`, then can't be right.
+- **A missing field.** `house.onHand`, where `(house: House)` is written and no `onHand` is in scope.
+
+Ending the search at such an error wherever the type is worked out would refuse right proofs. The first
+way may solve a type parameter from the goal and the second from the arguments, so `x => x.stock` can be
+wrong while `x` is an `Other` and right once it is a `House`. The same goes for a pattern, and for a dot
+call on `x`, whose function is another one then.
+
+**What is built.** `signature_types.rs` says of an expression what a signature or an annotation says of
+its type, with every argument left open. It knows a plain name applied to plain arguments, a parameter
+with a written type, and a `let` of either. The two errors are certain (`Diagnostic::with_certain`) where
+that alone gives the failed definition, or the data type. All retries heed a certain error already.
+
+**Not covered**, so tried in every way as before: a value from a dot call (`books.needed x`), a lambda's
+plain parameter, a pattern's variable, a type that a `match` works out further, and a `match` on several
+things.
+
+**Why nothing accepted is refused.** What a signature has at its head for all arguments it has for those
+of any way, and names are found in the scope alone. "Failed" is final: a stand-in is made when the
+check of a definition, and of its whole recursive group, has ended. Assumed and not proved: that every
+way elaborates what is written. The rule for names (SW-8667) assumes that too.
+
+The trial, whole project, with both rules [measured by the coordinator, the same warm cache on both sides]:
+
+| | M steps before | after | time before | after |
+|---|---|---|---|---|
+| `receivedNeeded` (a pattern on `Short`) | 741.0 | 14.5 | 229 s | 5.4 s |
+| `noticedKeeps` (a missing field), each of two rounds | 476.2 | 18.1 | 162 to 205 s | 7 s |
+
+All 143 retries of `receivedNeeded` and all 101 of `noticedKeeps` had failed. A small proof under *n* named
+`match`es, thousands of steps [measured]:
+
+| *n* | right | pattern on a failed type, before | after | missing field, before | after |
+|---|---|---|---|---|---|
+| 2 | 2.7 | 5.0 | 2.3 | 3.0 | 1.7 |
+| 4 | 6.8 | 15.3 | 4.3 | 10.9 | 3.5 |
+| 6 | 12.9 | 35.7 | 7.2 | 27.9 | 6.1 |
+
+**The alarm.** A shadow compiler goes on trying where a mark would stop and says if a later way succeeds.
+As built, none did on 13 small programs [measured]. Told to mark by the worked-out type instead, the same
+compiler reported nine right proofs: six for the pattern (`apart`, `apartFirst`, `apartMatch`, `byLet`,
+`byParameter`, and `opened`, a dot call on a plain parameter) and three for the field (`field`,
+`lambdaField`, `lambdaFirst`). `opened` and `field` are in
+[right-beside-a-failed-definition.sw](../../examples/reject/right-beside-a-failed-definition.sw).
+
+**Tried and dropped:** a smaller allowance of steps once a declaration is known to mention a failed one. For
+every allowance there is a right theorem that needs more, so it would be reported.
