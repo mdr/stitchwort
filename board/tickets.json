@@ -92629,7 +92629,7 @@
     {
       "id": 8819,
       "title": "One arm of a match has failed for good and another runs out of steps: the user sees only E-RESOURCE (stops_arms in matching.rs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92640,7 +92640,9 @@
       "body": "From SW-8807, 27 Dec: keep-8807/F.sw at a limit of 9,000,000. The note needs other words than SW-8807's. Also: with 3 wrong laws the first pass finds the mistake at the right line and lambdas_held replaces it with a worse error (see SW-8740).\n\nA wrong arm beside one that ran out is reported in place of E-RESOURCE, with a note that not everything has been checked. With SW-8823.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0f4fe77ac8"
+      ]
     },
     {
       "id": 8820,
@@ -92696,7 +92698,7 @@
     {
       "id": 8823,
       "title": "Undoing a try drops the errors of the other wrong arms, so some mistakes show only once the first is mended",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92704,10 +92706,14 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.\n\n39208e6a3f, with batch 94 and SW-8848 merged in, read by the orchestrator. No decision compares whole errors (found by taking PartialEq away); an error beside another is kept once (unit test over 20 levels); a body with a syntax error tells its wrong arm too. Not told now: 19 of 1,223 (171 before the lane), one false extra as before. Also mended: beside a certain error, which ends the check before anything is run, an arm that only needs a run was told as wrong; SW-8848 made that more common. Model result: Opus, worked, 65 + 49 min (est. 60 + 35).",
+      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.\n\n0f4fe77ac8, read by the orchestrator. The other arms' errors go with the main error (Detail::beside) when its try is undone, and are told once the definition has failed; only arms wrong both ways. 650 random definitions, 1,223 wrong arms: not told 171 -> 34, false ones 1 -> 1 (the same), none twice. Back with the lane for three checks (equality of diagnostics, copying, lifted_body) and the merge with batch 94 and SW-8848. For batch 95.\n\n39208e6a3f, with batch 94 and SW-8848 merged in, read by the orchestrator. No decision compares whole errors (found by taking PartialEq away); an error beside another is kept once (unit test over 20 levels); a body with a syntax error tells its wrong arm too. Not told now: 19 of 1,223 (171 before the lane), one false extra as before. Also mended: beside a certain error, which ends the check before anything is run, an arm that only needs a run was told as wrong; SW-8848 made that more common. Model result: Opus, worked, 65 + 49 min (est. 60 + 35).\n\nExamples suite with soundness on 39208e6a3f: 5 of 5. Merged into batch 95.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0f4fe77ac8",
+        "d1b0942f8f",
+        "39208e6a3f"
+      ]
     },
     {
       "id": 8824,
