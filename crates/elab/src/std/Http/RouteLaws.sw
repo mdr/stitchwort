@@ -24,7 +24,8 @@ import Http.Fit (Fits, Refused, NoFit)
 --|
 --| **A property that no refusal can break** needs less:
 --| [`Http.Routes.everyHandler`] asks for one proof about refusals, and then
---| [`Http.Route.handles`] or [`Http.Route.fixedHandles`] for each route.
+--| [`Http.Route.handles`] or [`Http.Route.fixedHandles`] for each route,
+--| inside [`Http.Route.answersHandles`] for one that says what it answers.
 --|
 --| **A service whose handlers perform abilities of its own** (a count in
 --| `State`) is a function from the request, and its fact is stated round
@@ -393,6 +394,10 @@ type Http.Route.Handles (e: Effect.Effects) (route: Http.Route e)
 --| makes no difference, and the proof is the handler's own under
 --| [`Sql.keepsMapAnswer`], or [`Sql.StepsCalling.mapAnswer`] and its like for one
 --| that is followed step by step.
+--|
+--| Where the route goes on with `|> .answers "text/csv"`, this proof goes
+--| inside [`Http.Route.answersHandles`], and with `|> .answersBytes …` inside
+--| [`Http.Route.answersBytesHandles`].
 theorem Http.Route.handles ∀ [e: Effect.Effects] [method: Http.Method] [path: Http.Path a]
     [says: List Http.Route.Answer] [handler: a → {Throw Http.ApiError, Fail | e} Http.Response] [request: Http.Request]
     [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
@@ -438,6 +443,47 @@ theorem Http.Routes.underHandles ∀ [e: Effect.Effects]
             match (kept rest).left with
               | Http.Route.Handles.Given keeps => keeps refused)))
         (Http.Routes.underHandles others prefix request holds (rest => (kept rest).right))
+
+--| A route that says of its answers what a description of the service should
+--| have ([`Http.Route.answers`]) keeps what it kept before: it is said to
+--| [`Http.OpenApi.document`] alone, and the handler is the same.
+--| `Http.Route.answersKeeps (Http.Route.onKeeps _ _ _ _ _ …)`.
+theorem Http.Route.answersKeeps ∀ [e: Effect.Effects]
+    [route: Http.Route e]
+    [contentType: Text] [request: Http.Request] [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (kept: Http.Route.Keeps e route request holds):
+    Http.Route.Keeps e (route.answers contentType) request holds :=
+  match kept with | Http.Route.Keeps.Kept answers refuses => Http.Route.Keeps.Kept answers refuses
+
+--| [`Http.Route.answersKeeps`] for a route that answers in bytes
+--| ([`Http.Route.answersBytes`]).
+theorem Http.Route.answersBytesKeeps ∀ [e: Effect.Effects]
+    [route: Http.Route e]
+    [contentType: Text] [request: Http.Request] [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (kept: Http.Route.Keeps e route request holds):
+    Http.Route.Keeps e (route.answersBytes contentType) request holds :=
+  match kept with | Http.Route.Keeps.Kept answers refuses => Http.Route.Keeps.Kept answers refuses
+
+--| The proof for a route with `|> .answers "text/csv"` after it, from the
+--| proof for the route without: `Http.Route.answersHandles (Http.Route.handles (name => …))`.
+theorem Http.Route.answersHandles ∀ [e: Effect.Effects]
+    [route: Http.Route e]
+    [contentType: Text] [request: Http.Request] [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (handled: Http.Route.Handles e route request holds):
+    Http.Route.Handles e (route.answers contentType) request holds :=
+  match handled with
+    | Http.Route.Handles.Given keeps => Http.Route.Handles.Given (refused => Http.Route.answersKeeps (keeps refused))
+
+--| [`Http.Route.answersHandles`] for a route with `|> .answersBytes "application/pdf"`
+--| after it.
+theorem Http.Route.answersBytesHandles ∀ [e: Effect.Effects]
+    [route: Http.Route e]
+    [contentType: Text] [request: Http.Request] [holds: (() → {Throw Http.ApiError, Fail | e} Http.Response) → Prop]
+    (handled: Http.Route.Handles e route request holds):
+    Http.Route.Handles e (route.answersBytes contentType) request holds :=
+  match handled with
+    | Http.Route.Handles.Given keeps =>
+      Http.Route.Handles.Given (refused => Http.Route.answersBytesKeeps (keeps refused))
 
 --| Routes that keep a property once it is known of every refusal keep it,
 --| when it is.
