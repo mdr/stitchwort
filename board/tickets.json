@@ -1,5 +1,5 @@
 {
-  "next": 8792,
+  "next": 8794,
   "tickets": [
     {
       "id": 47,
@@ -91167,7 +91167,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.\n\nDesign only (db7e0336f4, error-retry-cost.md section 16, in batch 89): the doubling is the second pass of waiting_for_the_outermost (lambdas_held), which never ran in 356 library files and 295 programs. Without it: 2 laws wrong 1,469 to 226 M steps, 3 laws 4,292 to 502 M, paidKeeps wrong from no verdict to 444 M (52 s), and a better error; right proofs the same. It could in principle refuse a program accepted today, so it is Matt's: D4250, once Overmind has counted its rescues in AoC, tools/fmt and the roguelike. Model result: Opus, worked, 75 min (est. 80).",
+      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.\n\nDesign only (db7e0336f4, error-retry-cost.md section 16, in batch 89): the doubling is the second pass of waiting_for_the_outermost (lambdas_held), which never ran in 356 library files and 295 programs. Without it: 2 laws wrong 1,469 to 226 M steps, 3 laws 4,292 to 502 M, paidKeeps wrong from no verdict to 444 M (52 s), and a better error; right proofs the same. It could in principle refuse a program accepted today, so it is Matt's: D4250, once Overmind has counted its rescues in AoC, tools/fmt and the roguelike. Model result: Opus, worked, 75 min (est. 80).\n\nCorrection (Overmind, 27 Dec): lambdas_held does rescue one accepted example, examples/accept/lambda-held-for-a-later-lambda.sw, written for it by SW-8584. Without the second pass it would be refused; step [c := True] in it checks with no retry; annotating the outer lambda doesn't help. error-retry-cost.md section 16 corrected on batch 89.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91499,7 +91499,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).\n\nLane started 06:37 on 27 Dec, Opus, est. 60 min, stop at 85.",
+      "body": "From SW-8747. With pages most the unifier meets the folded calls and stops; with a literal both programs are evaluated already. Reproduction in the scratchpad, keep-8747/a.sw, and in crates/driver/tests/resources.rs (a_proof_that_unrolls_a_literal_says_which).\n\nLane started 06:37 on 27 Dec, Opus, est. 60 min, stop at 85.\n\nTwo rules built (lane/SW-8757, 46f35a5aae): (1) a solution over 20,000 steps to write is written with its calls folded; (2) two calls over 100,000 steps to unfold are matched by their arguments, solving unknowns, in a body's first try only. sync 1000: 154.7 M steps to 4.2 M (12.2 s to 0.33 s), the same for 10,000; rule 1 alone 121.3 M, rule 2 alone 12.8 M. Rule 2 departs from Matt's decision of 24 Oct (folded-calls.md section 10), so it waits for D4251. Being split: rule 1 for batch 89, rule 2 on lane/SW-8757-slow-calls, with probes of whether it fills in a value nobody wrote. Model result: Opus, worked, 68 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92051,6 +92051,38 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8740, 27 Dec: 10 min and two builds spent on a probe. Also from there: checking a call's type against a goal of unknowns unfolds Rest and runs both handlers, 4.5 M steps before the lambda is looked at, now the main cost of such wrong proofs.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8792,
+      "title": "Reading a lambda's parameter type for unknowns takes up to 2 M steps twice for each theorem (interfaces::has_unsolved)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8757, 27 Dec: nearly all of the 4.2 M steps left in its reproduction, about 0.3 s a theorem of this kind. Performance work: waits until Matt asks.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8793,
+      "title": "Building one driver test also builds the js, native and bench crates; run-test --binary needs --package but its usage says it is optional; scan_tests should print every match when a count is exceeded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8757, 27 Dec: 18 min of queue and build in a 68 min lane, plus 5 min on the other two.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
