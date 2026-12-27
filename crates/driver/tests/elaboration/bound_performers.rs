@@ -539,8 +539,9 @@ const MISTAKES: &[&str] = &[
   | False => CALL.tak 1",
 ];
 
-/// An ability, alone and with a variable.
-const ROWS: &[&str] = &["Ask", "Ask | e"];
+/// An ability, alone and with a variable; a variable alone, and
+/// nontermination, whose computations have other types than `Effect.Comp`.
+const ROWS: &[&str] = &["Ask", "Ask | e", "e", "Partial"];
 
 /// A mistake after a call that can't be judged is told as after one that can,
 /// about what the call gives. The declaration's first check takes the call to

@@ -1644,7 +1644,9 @@ fn find_in_view(
             }
             Step::Head(h, at) => {
                 if tried.contains(&h) {
-                    return Err(blocked(cx, recv, field, &tried));
+                    return Err(unrun_or(cx, recv, field, &tried, &receiver_ty, || {
+                        blocked(cx, recv, field, &tried)
+                    }));
                 }
                 tried.push(h);
                 let ns = namespace(cx, h);
@@ -1772,7 +1774,11 @@ fn find_in_view(
                 match h {
                     TyHead::Def(id) => match unfold(&g, id, at)? {
                         Some(next) => ty = next,
-                        None => return Err(blocked(cx, recv, field, &tried)),
+                        None => {
+                            return Err(unrun_or(cx, recv, field, &tried, &receiver_ty, || {
+                                blocked(cx, recv, field, &tried)
+                            }));
+                        }
                     },
                     _ => {
                         let fallback = match aliases {
