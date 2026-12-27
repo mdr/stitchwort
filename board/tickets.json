@@ -91057,7 +91057,7 @@
     {
       "id": 8734,
       "title": "((pick (Some lst) lst) ()).foldLeft (acc => x => acc) [] says 'Effect.Comp has no field or function foldLeft', where a receiver that can be judged gets the real type mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91068,7 +91068,11 @@
       "body": "From Overmind's look over SW-8531, 27 Dec. In batch 71 too.\n\nDone by Overmind (ae9b609ca6, b5678d94a0, a52bbf5259 on origin lane/SW-8734), diff read by the orchestrator: an error about a field of a computation that wasn't run gives way to the run's; {Partial} and {e} rows too. hash --std the same. Waits for Overmind's examples and projects, then batch 88. Model result: Opus, worked.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "a52bbf5259",
+        "b5678d94a0",
+        "ae9b609ca6"
+      ]
     },
     {
       "id": 8735,
@@ -91459,7 +91463,7 @@
     {
       "id": 8755,
       "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91470,7 +91474,15 @@
       "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).\n\nFable's review (d14f5fc9dc, docs/reviews/SW-8755-stuck-unfolding-review.md): merge the core commit a4d6f980b2 (no new acceptance; worst case found 1.85x the steps, linear); don't merge be09a8cfef as it is: it refuses a valid program batch 86 accepts (the example with 7 for True). Back to the lane at 05:47, est. 40 min: choose a fallback by whether it fits.\n\nFallback rule replaced (e617bda412), read by the orchestrator: an unknown keeps every fallback with its type and takes the newest that fits; if none does, the newest, as before. Both programs accepted, all 1,399 accepts pass, hash --std unmoved by it. Core commit reviewed by Fable. In batch 88, whose check must run examples::soundness, core and tools/fmt whole. Model result: Opus, worked, needed fixes (the first rule refused a valid program, found by Fable), 29 min (est. 40).\n\nBatch 88's check found a crash in e617bda412 (type_now, crates/elab/src/unify/calls.rs): reject/reads-chain-swapped-pair.sw ends in 'variable at level 4 read back with 4 in scope'. Back to the lane at 07:10 on lane/SW-8755-fallback, est. 30 min. Batch 88 waits for it.\n\nMended (e2e1781373, lane/SW-8755-fallback), read by the orchestrator: an unknown's type is read back at the recorded depth of its context, not the number of its arguments; where that isn't recorded, the newest fallback, as in batch 87. All accepts, rejects and soundness pass; hash --std the same; 38 probes: none newly refused, 9 newly accepted. Crash found by batch 88's check. Model result: Opus, needed fixes (a crash: the rejects weren't rerun after the rewrite), 26 min (est. 30).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "569b130d3f",
+        "e2e1781373",
+        "e617bda412",
+        "d14f5fc9dc",
+        "f12c163ee6",
+        "be09a8cfef",
+        "a4d6f980b2"
+      ]
     },
     {
       "id": 8756,
@@ -91690,7 +91702,7 @@
     {
       "id": 8769,
       "title": "A handler that decides in a transaction, calls a service, then writes has no law for its proof: join Sql.keeps of the transaction to Sql.StepsCalling of the rest, with a page in the guide; and mend what hides the way there (Succ before against before + 1 in Client.given; small in trial 14 refused)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91701,12 +91713,17 @@
       "body": "Trial 14 (SW-8759), obstacles 1 and 2: 18 min and a library source read. goesOnFrom in the report is a start.\n\nLane started 04:31 on 27 Dec, Opus, est. 75 min, stop at 110.\n\nDone (5ca27f0b29, a43fab2d97, 1d4d67349b), statements read by the orchestrator, in batch 88. Sql.keepsThenCalling and its kin (keepsThenCallingAt, keepsThenWorking, keepsThenSteps, keepsWithCalls, keepsMapAnswerCalling), Sql.keepsGiving, Sql.outcomeCalling; chapter 16 'The last place' with pottery.sw. The trial's proof about booked: 134 lines to 78. NOT met as asked: small and onward written with Client.given are still refused; they check with Sql.outcomeCalling. Not run by the lane: the guide's test binary, all users of Sql/StepsCalling.sw (batch 88's check). Model result: Opus, worked, 75 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "569b130d3f",
+        "1d4d67349b",
+        "a43fab2d97",
+        "5ca27f0b29"
+      ]
     },
     {
       "id": 8770,
       "title": "A mismatch whose two sides print the same must always say what differs: the note about a moved program comes only sometimes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91717,7 +91734,10 @@
       "body": "Trial 14 (SW-8759), obstacle 2, 17 min. The report has a 7-line program.\n\nLane started 05:09 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (518c490d10), read by the orchestrator, in batch 88. x => f x prints as f beside f; the note on moves names the row the program was written for and says to name the whole row; a general note finds the first unprinted difference. Messages only. onward stays unclear (needs Sql.outcomeCalling, SW-8769). Not run: check_early::, accepts, timing (batch 88's check). Model result: Opus, worked, 54 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "569b130d3f",
+        "518c490d10"
+      ]
     },
     {
       "id": 8771,
@@ -91730,7 +91750,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).\n\nThe new SHA-256 definition (3daea20a32, 8e8419ed2a, adf6d7796d) is taken out of batch 88 again (d7533cc579): trial 15's Shop.Every.listedReads (cases then Sql.Steps.transaction cases, over a handler that looks a token up by its hash) passes on batch 87 and ends in E-CASES-BUDGET with it, found by SW-8788's lane, which narrowed it to Crypto.sw. The orchestrator had accepted it on the equality proof and trial 14's programs only. The rest of the ticket stays in batch 88. A lane on lane/SW-8771-again looks for a definition that serves both, from 07:48, est. 45 min.",
+      "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).\n\nThe new SHA-256 definition (3daea20a32, 8e8419ed2a, adf6d7796d) is taken out of batch 88 again (d7533cc579): trial 15's Shop.Every.listedReads (cases then Sql.Steps.transaction cases, over a handler that looks a token up by its hash) passes on batch 87 and ends in E-CASES-BUDGET with it, found by SW-8788's lane, which narrowed it to Crypto.sw. The orchestrator had accepted it on the equality proof and trial 14's programs only. The rest of the ticket stays in batch 88. A lane on lane/SW-8771-again looks for a definition that serves both, from 07:48, est. 45 min.\n\nIn main with batch 88 (08:12, 27 Dec): doc's 3 s, the messages, names by other words. Not in main: the SHA-256 definition, with lane/SW-8771-again.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91802,7 +91822,7 @@
     {
       "id": 8776,
       "title": "More laws for a handler that decides, calls, then writes: a worker's round that loops over items, each in its own transaction; a worker or a handler without calls that reads the clock first; Sql.StepsCalling.call for a part that names no Clock (removes an @[allow unused-ability] each)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91813,7 +91833,12 @@
       "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.\n\nLane started 05:46 on 27 Dec, Opus (SW-8769's agent resumed), est. 60 min, stop at 90.\n\nDone (8163897e4b, b223d92aca, 37d621d664), statements read by the orchestrator, in batch 88. callThenSql, callNoClock and the other NoClock laws; keepsThenStepsAt, keepsThenWorkingAt; a worker's list is proved one job at a time with everyMixtureKeeps (examples/accept/sql-worker-jobs.sw). No law for the loop as one program: it needs to say that an item leaves no transaction open. Model result: Opus, worked, 34 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "569b130d3f",
+        "37d621d664",
+        "b223d92aca",
+        "8163897e4b"
+      ]
     },
     {
       "id": 8777,
