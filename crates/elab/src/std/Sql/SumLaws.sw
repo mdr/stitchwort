@@ -125,6 +125,51 @@ theorem Sql.Query.countWhereIs ∀ [auto stored: Sql.Stored k] [auto eq: DecEq k
   Sql.Query.countWhere query ((Sql.is x).on key) (r => key.get r == x) state (r =>
     Sql.Test.isHolds key r [present := present])
 
+--| How many rows pass every one of the tests, as a sum over all the rows: 1
+--| for each that does, `f` saying which.
+theorem Sql.passingCount ∀ (rows: List row) (tests: List (row → Bool)) (f: row → Nat)
+    (each: ∀ (r: row) => (if tests.all (asked => asked r) then 1 else 0) = f r):
+    (Sql.passing rows tests).length = rows.sumBy f :=
+  match tests with
+    | [] => rewrite <- List.sumByOne rows then List.sumByCong rows (r => 1) f each
+    | [asked, ..rest] =>
+      let left :=
+        Sql.passingCount (rows.filter asked) rest (r => if rest.all (next => next r) then 1 else 0) (r => byComputing)
+      rewrite List.sumByFilter at left then Eq.trans left (List.sumByCong rows _ f (r => rewrite <- each r then cases))
+
+--| What a query with any number of conditions counts, as a sum over the
+--| table's rows: `f` is the rule's own function, 1 for a row that counts and
+--| 0 for another, and `each` that the conditions say the same of every row,
+--| which is mostly `cases`. The query need not be written again: `_` is
+--| read from the goal.
+--|
+--|     import Std (Bool, List, Nat, Sql)
+--|
+--|     @[sql]
+--|     type Loan = { id: Nat, reader: Nat, back: Bool }
+--|
+--|     type Library = { loans: List Loan }
+--|
+--|     def Loans.table: Sql.Table Library Loan := Sql.table .loans (key := .id)
+--|
+--|     def howManyOut (reader: Nat): Sql.One Library Nat :=
+--|       Loans.table.all |> .whereIs .reader reader |> .whereIs .back False |> .total Sql.count
+--|
+--|     def isOut (reader: Nat) (loan: Loan): Nat := if loan.reader == reader && !loan.back then 1 else 0
+--|
+--|     theorem howManyOutIs ∀ (reader: Nat) (library: Library):
+--|         (howManyOut reader).value library = library.loans.sumBy (isOut reader) :=
+--|       Sql.Query.countWhereAll _ (isOut reader) library (loan => cases)
+--|
+--| For one condition on top of a query there is [`Sql.Query.countWhere`].
+theorem Sql.Query.countWhereAll ∀ [rows: List row] (query: Sql.Query db row) (f: row → Nat) (state: db)
+    [auto narrows: Sql.Narrows row (query.rows state) (Sql.passing rows (query.tests state))]
+    (each: ∀ (r: row) => (if (query.tests state).all (asked => asked r) then 1 else 0) = f r):
+    (query.total Sql.count).value state = rows.sumBy f :=
+  let counted: (query.rows state).length = rows.sumBy f :=
+    rewrite narrows.same then Sql.passingCount rows (query.tests state) f each
+  counted
+
 --| Rows fetched add up to the same whatever order they came in: `f` over any
 --| answer a database may give to a query is `f` over the query's rows. The model's
 --| own answer is one, by [`Sql.Query.fetchAllowed`].
