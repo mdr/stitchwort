@@ -1,5 +1,5 @@
 {
-  "next": 8774,
+  "next": 8775,
   "tickets": [
     {
       "id": 47,
@@ -91423,7 +91423,7 @@
     {
       "id": 8755,
       "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91431,7 +91431,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91720,6 +91720,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8766's lane and batch 86's check, 27 Dec. Routes written out still cost four to seven times what _ does (error-retry-cost.md, section 15).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8774,
+      "title": "A fallback leaked from a comparison that failed can fill a _ with an arbitrary value (lem _ becomes lem 5), or give a misleading mismatch; ending it would refuse programs accepted today, so Matt's call. And lem _ True is refused where lem _ _ passes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
