@@ -322,7 +322,11 @@ pub(super) fn values_differ(
             afresh(g, level, &b)?,
         ));
         true
-    } else if blocked(g, &a)? || blocked(g, &b)? {
+    } else if blocked(g, &a)?
+        || blocked(g, &b)?
+        || waits_for_unknown(g, &a)?
+        || waits_for_unknown(g, &b)?
+    {
         let trail = g.store.meta_trail.borrow().len();
         let open = open_on(work);
         work.insert(0, Task::Later(level, a, b, trail, open));
