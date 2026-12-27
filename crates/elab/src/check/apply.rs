@@ -976,8 +976,11 @@ pub(super) fn explicit_arg<'a>(
     match checked {
         Ok(checked) => explicit_arg_checked(cx, ready, value, checked),
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(e) => explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
-            .map(|applied| (applied, None)),
+        Err(e) => {
+            let e = crate::unavoidable::argument(cx, &ready.term, value, &ready.dom, e)?;
+            explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
+                .map(|applied| (applied, None))
+        }
     }
 }
 

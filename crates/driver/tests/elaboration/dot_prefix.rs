@@ -112,6 +112,49 @@ fn a_misspelt_name_deep_inside_calls_is_cheap() {
     }
 }
 
+/// So is an argument of the wrong type, and a name misspelt in a lambda, in
+/// steps that grow about as the nesting does, or for an `if`, whose branches
+/// are compared again further out, as its square (SW-8725).
+#[test]
+fn an_error_deep_inside_an_argument_or_a_lambda_is_cheap() {
+    let mut session = Session::new();
+    let names = "def xs: List Nat := [1, 2, 3]\ndef idl (ys: List Nat): List Nat := ys\n";
+    assert!(session.load("names.sw", names).is_ok());
+    let mut programs = 0;
+    let mut steps = |n: usize, (before, after): (&str, &str), (inside, code): (&str, &str)| {
+        // One session checks them all, so each defines another name.
+        programs += 1;
+        let (before, after) = (before.repeat(n), after.repeat(n));
+        let program = format!("def r{programs}: List Nat := {before}{inside}{after}\n");
+        let start = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("wrong.sw", &program).expect_err(&program);
+        assert_eq!(errors.len(), 1, "{errors:#?}");
+        assert_eq!(errors[0].code, code, "{errors:#?}");
+        session.elab.kernel.machine.budget.total_work() - start
+    };
+    let argument = ("(xs.take \"a\")", "E-TYPE-MISMATCH");
+    let field = ("(xs.map (x => x.nope)).reverse", "E-UNKNOWN-FIELD");
+    let computed = ("(if xs.isEmpty then idl else idl) (", ")");
+    let applied = ("((q: Nat) => ", ") 1");
+    let branch = ("idl (if xs.isEmpty then xs else ", ")");
+    for (around, inside) in [
+        (computed, argument),
+        (applied, argument),
+        (branch, argument),
+        (computed, field),
+        (applied, field),
+        (branch, field),
+        (("idl (", ")"), field),
+        (("", ".reverse"), field),
+    ] {
+        // The first checks what the shape uses of the library.
+        let [_, four, eight, sixteen] = [1, 4, 8, 16].map(|n| steps(n, around, inside));
+        let said = format!("{around:?} {inside:?}: 4, 8, 16 levels {four}, {eight}, {sixteen}");
+        println!("{said}");
+        assert!(eight <= 4 * four && sixteen <= 4 * eight, "{said}");
+    }
+}
+
 /// A postponed dot call is checked again from a copy of its syntax. When
 /// the dot-call caches were keyed by where syntax sat in memory, a copy put
 /// where an earlier, freed one had been found what that one left, so this

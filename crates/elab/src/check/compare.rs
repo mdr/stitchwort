@@ -465,18 +465,23 @@ pub(super) fn inferred_against(
     if as_named(cx, &found, expected, named)? {
         return Ok(term);
     }
-    if !matches!(expr, Expr::App(..)) {
-        return compare_named(cx, term, &found, expected, Some(named));
+    let compared = if matches!(expr, Expr::App(..)) {
+        crate::queue::framed(
+            cx,
+            |cx| compare_named(cx, term, &found, expected, Some(named)),
+            |_| CallFrame {
+                expr: expr.clone(),
+                found: found.clone(),
+                expected: expected.clone(),
+            },
+        )
+    } else {
+        compare_named(cx, term, &found, expected, Some(named))
+    };
+    if compared.is_err() {
+        crate::unavoidable::note_another_type(cx, expr, &found, expected);
     }
-    crate::queue::framed(
-        cx,
-        |cx| compare_named(cx, term, &found, expected, Some(named)),
-        |_| CallFrame {
-            expr: expr.clone(),
-            found: found.clone(),
-            expected: expected.clone(),
-        },
-    )
+    compared
 }
 
 /// Whether `found` unifies with the expected type as written, `named`,
