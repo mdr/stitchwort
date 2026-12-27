@@ -181,6 +181,20 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### The search for a law that fits asks first whether one can (SW-8866)
+
+Steps of the checker, measured.
+
+- **Problem:** where an argument doesn't fit, other laws are tried to name one that does, also at an error that a later way of
+  checking gets past. In fmt that was 1,490 searches and 59.5 M steps for 3 notes, all in proofs that are accepted (run by the
+  coordinator).
+- **Change:** no search without a law that proves the wanted kind of thing, and none of a law whose conclusion has another data
+  type at a place that can't compute.
+- **`Syntax.FollowsDeclData`:** its searches 46.7 M to 0.7 M, `followsFieldsAt` 120.5 M to 76.1 M. `Syntax.LexReadsProofs`: 3.7 M
+  to about 2.3 M.
+- **fmt**, run by the coordinator: searches 59.5 M to 7.8 M, with the same 3 notes; in all 1,411.9 M to 1,356.8 M, where it is
+  1,348.6 M with no search at all.
+- **The order alone** (does the namespace have such a law, before what the proof says) saved 0.003 M of the 46.7 M: it had one.
 ### `cases` reads a large fact once, not at every split (SW-8818)
 
 Steps of the checker, measured (`STITCHWORT_TRACE_CASES`, `check --timings=all`).
@@ -212,6 +226,29 @@ Steps of the checker, measured; the account is in
   programs, which this doesn't change.
 - **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
   `mulWholeCross` goes from 435 to 486 thousand.
+
+### A mistake deep in the receivers of dot calls is found once a level (SW-8780)
+
+- **Problem:** a wrong argument under *n* computed calls, each with a dot call on its result
+  (`((pick (Some lf) lf) (…)).reverse`), took about twice the steps for each level more.
+- **Change:** the receiver of a dot call is inferred to find the call's function and, where that
+  failed, was inferred again as the call's. Its error is now kept for that second time
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 20).
+- **Measured, steps:** at 4 levels 151,217 to 75,237, at 8 levels 2,605,241 to 298,327, at 16
+  1,491,863, where there was no verdict in a minute. A misspelt name instead: the same.
+- **What is left** grows as the square of the depth, since each level is still tried plainly
+  before it is run.
+### An error that a signature makes certain ends the search (SW-8848, SW-8849)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), section 22.
+
+- **Problem:** a pattern on a value whose type has an error, and a field that a type hasn't, were found
+  at once and then again in every other way of checking the proof.
+- **Change:** both end the search where the type is what a signature or annotation says for all arguments.
+- **Trial 17**, run by the coordinator: `receivedNeeded` 741.0 M to 14.5 M, `noticedKeeps` 476.2 M to
+  18.1 M in each of two rounds. Small right proofs: unchanged.
+
 ### A proof that matches on a test since changed (SW-8809)
 
 Steps of the checker, measured; the account is in

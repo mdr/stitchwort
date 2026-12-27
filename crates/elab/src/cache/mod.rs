@@ -1130,6 +1130,15 @@ impl Elaborator {
         Some((self.cache_unit(f), self.library_key(f)))
     }
 
+    /// Whether the check cache has an entry for library file `f` as it is.
+    pub(crate) fn library_file_kept(&self, f: usize) -> bool {
+        let (Some((unit, key)), Some(store)) = (self.cache_lookup(f), &self.options.check_cache)
+        else {
+            return false;
+        };
+        (store.read(&unit, &key)).is_some_and(|bytes| open(&bytes, &key, store.salt()).is_ok())
+    }
+
     /// Loads library file `f` from the entry for `key`, if there is one and
     /// it fits; `false` if it has to be elaborated instead (and then
     /// nothing has changed).
@@ -1775,14 +1784,7 @@ impl Elaborator {
             .any(|d| matches!(d.severity, Severity::Error | Severity::Goal))
             && self.tables.unfinished_count() == unfinished
             && !self.kernel.machine.budget.cancelled();
-        // An importer of a namespace that failed is checked, but its entry
-        // would be keyed to the broken source: storing it would delete the
-        // healthy entry, which is the one the fixed source finds again.
-        let broken_dependency = closure.iter().find(|dependency| {
-            self.session
-                .failed_namespaces
-                .contains_key(dependency.as_str())
-        });
+        let broken_dependency = self.broken_dependency(closure);
         // `check --verify-cache`: whether the fresh check made an entry to
         // compare with the one kept. One kept where checking makes none (it
         // fails now, or can't be encoded) is stale too.
@@ -1862,6 +1864,24 @@ impl Elaborator {
         diagnostics
     }
 
+    /// What the module just checked, which uses the namespaces `closure`,
+    /// uses that has an error: a namespace, or a library file. It is checked
+    /// all the same, but its entry would be keyed to the broken source:
+    /// storing it would delete the healthy entry, which is the one the fixed
+    /// source finds again. And one that uses a broken library file would be
+    /// taken for checked, with the file's errors told to nobody.
+    fn broken_dependency(&self, closure: &[String]) -> Option<String> {
+        let failed = &self.session.failed_namespaces;
+        (closure.iter())
+            .find(|dependency| failed.contains_key(dependency.as_str()))
+            .cloned()
+            .or_else(|| {
+                let reach = self.unit.module.library_reach.as_ref()?;
+                let path = self.broken_library_file(reach.iter().copied())?;
+                Some(format!("std/{path}"))
+            })
+    }
+
     /// Checks project namespace `ns` as an interface pass
     /// ([`Self::set_interface_pass`]): its diagnostics. Its interface entry,
     /// if it makes one, is the host's to take.
@@ -1911,12 +1931,7 @@ impl Elaborator {
             .any(|d| matches!(d.severity, Severity::Error | Severity::Goal))
             && self.tables.unfinished_count() == unfinished
             && !self.kernel.machine.budget.cancelled();
-        let broken_dependency = closure.iter().any(|dependency| {
-            self.session
-                .failed_namespaces
-                .contains_key(dependency.as_str())
-        });
-        if ok && !broken_dependency {
+        if ok && self.broken_dependency(closure).is_none() {
             // Its own warnings aren't kept: workers report nothing.
             match self.encode_namespace(ns, files, &capture, &questions, &[], key, store.salt()) {
                 _ if self.kernel.machine.budget.cancelled() => {

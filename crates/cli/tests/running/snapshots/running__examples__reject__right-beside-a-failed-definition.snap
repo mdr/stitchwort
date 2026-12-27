@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/right-beside-a-failed-definition.sw:5:28 ]
+   │
+ 5 │ def bad (n: Nat): Nat := n.nope
+   │                            ──┬─  
+   │                              ╰─── looked in `Nat`
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/right-beside-a-failed-definition.sw:7:32 ]
+   │
+ 7 │ def Bad (n: Nat): Type := if n.nope then Nat else Char
+   │                                ──┬─  
+   │                                  ╰─── looked in `Nat`
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-beside-a-failed-definition.sw:35:50 ]
+    │
+ 35 │ def Shut.open (shut: Shut): Bad 0 := shut.inside.nope
+    │                                                  ──┬─  
+    │                                                    ╰─── looked in `Nat`
+────╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/right-beside-a-failed-definition.sw:58:12 ]
+    │
+ 58 │   | 0 => n.nope
+    │            ──┬─  
+    │              ╰─── looked in `Nat`
+────╯

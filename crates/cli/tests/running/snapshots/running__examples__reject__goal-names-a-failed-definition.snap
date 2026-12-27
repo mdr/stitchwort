@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/goal-names-a-failed-definition.sw:5:46 ]
+   │
+ 5 │ def Short (n: Nat): Prop := ∃ (x ∈ [n]) => x.nope = 0
+   │                                              ──┬─  
+   │                                                ╰─── looked in `Nat`
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+   ╭─[ reject/goal-names-a-failed-definition.sw:7:30 ]
+   │
+ 7 │ def count (n: Nat): Nat := n.nope
+   │                              ──┬─  
+   │                                ╰─── looked in `Nat`
+───╯
+[GOAL] Goal: in `counts`
+   ╭─[ reject/goal-names-a-failed-definition.sw:9:64 ]
+   │
+ 9 │ theorem counts (short: Short 0) (n: Nat): count n = count 0 := ?
+   │                                                                ┬  
+   │                                                                ╰── short: Short 0
+   │                                                                    n: Nat
+   │                                                                    ⊢ count n = count 0
+───╯
+[GOAL] Goal: in `shortThree`
+    ╭─[ reject/goal-names-a-failed-definition.sw:11:32 ]
+    │
+ 11 │ theorem shortThree: Short 3 := ?
+    │                                ┬  
+    │                                ╰── ⊢ Short 3
+────╯

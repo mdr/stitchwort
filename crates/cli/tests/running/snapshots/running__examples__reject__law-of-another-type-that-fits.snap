@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-of-another-type-that-fits.sw:22:73 ]
+    │
+ 22 │ theorem seen ∀ (n: Nat) (odd: Odd n): Rule.Seen Char n := Rule.fromEven odd
+    │                                                                         ─┬─  
+    │                                                                          ╰─── expected `Even n`, but this has type `Odd n`
+    │ 
+    │ Note 1: `Even n` is `n * 2 = 4`
+    │ 
+    │ Note 2: `Odd n` is `n * 2 = 6`
+    │ 
+    │ Note 3: `Rule.fromOdd` is the law that fits here: write `Rule.fromOdd odd`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-of-another-type-that-fits.sw:24:76 ]
+    │
+ 24 │ theorem every ∀ (n: Nat) (odd: Odd n): Rule.Every Char n := Rule.everyEven odd
+    │                                                                            ─┬─  
+    │                                                                             ╰─── expected `Even n`, but this has type `Odd n`
+    │ 
+    │ Note 1: `Even n` is `n * 2 = 4`
+    │ 
+    │ Note 2: `Odd n` is `n * 2 = 6`
+    │ 
+    │ Note 3: the call's own type `Rule.Every Nat _n` also does not match the expected type `Rule.Every Char n`
+────╯

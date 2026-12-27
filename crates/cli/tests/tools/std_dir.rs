@@ -292,6 +292,84 @@ fn a_library_file_that_does_not_parse_is_named_to_the_program_that_uses_it() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
+/// A library file with errors is told of by every check of something that
+/// builds on it (SW-8827): of a file that imports a name from it and doesn't
+/// use it, for which nothing loads the library file, and of a namespace that
+/// was checked before beside another one, which had the errors. What doesn't
+/// import from the file checks as before.
+#[test]
+fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
+    let scratch = scratch_dir("std-errors");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let file = std.join("Vec/Grid.sw");
+    let whole = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        whole.contains("def Vec.shiftRight ") && whole.contains("def Vec.shiftLeft"),
+        "the functions are in another file now"
+    );
+    let hole = "\ntheorem Vec.unproved ∀ (n: Nat): n = n + 0 := ?\n";
+    let source = scratch.join("shop/src");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(scratch.join("shop/stitchwort.yaml"), "sources: [src]\n").unwrap();
+    for (namespace, shift) in [("A", "shiftRight"), ("B", "shiftLeft")] {
+        let text = format!(
+            "namespace Shop.{namespace}\n\nimport Std (Vec)\n\n\
+             def moved (row: Vec Nat 3): Vec Nat 3 := row.{shift} 0\n"
+        );
+        std::fs::write(source.join(format!("{namespace}.sw")), text).unwrap();
+    }
+    let unused = "import Std.Vec (shiftRight)\n\ndef three: Nat := 3\n";
+    std::fs::write(scratch.join("unused.sw"), unused).unwrap();
+    let other = "import Std (Vec)\n\ndef rows (row: Vec Nat 3): List Nat := row.toList\n";
+    std::fs::write(scratch.join("other.sw"), other).unwrap();
+    let cache = scratch.join("cache").display().to_string();
+    let check = |folder: &str, target: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["check", "--cache-dir", &cache])
+            .args(target)
+            .current_dir(scratch.join(folder))
+            .env("STITCHWORT_STD_DIR", &std)
+            .env("STITCHWORT_JOBS", "1")
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        (output.status.code(), stderr)
+    };
+
+    std::fs::write(&file, format!("{whole}{hole}")).unwrap();
+    let broken: [(&str, &[&str]); 5] = [
+        (".", &["unused.sw"]),
+        // Again, with the cache the first one left.
+        (".", &["unused.sw"]),
+        ("shop", &[]),
+        ("shop", &["Shop.B"]),
+        ("shop", &["Shop.A"]),
+    ];
+    for (folder, target) in broken {
+        let (status, stderr) = check(folder, target);
+        assert_eq!(status, Some(1), "{target:?}:\n{stderr}");
+        for wanted in ["std/Vec/Grid.sw", "Vec.unproved"] {
+            assert!(stderr.contains(wanted), "{target:?}, {wanted}:\n{stderr}");
+        }
+        assert!(!stderr.contains("checked "), "{target:?}:\n{stderr}");
+    }
+    let (status, stderr) = check(".", &["other.sw"]);
+    assert_eq!(status, Some(0), "{stderr}");
+
+    std::fs::write(&file, &whole).unwrap();
+    let sound: [(&str, &[&str]); 2] = [(".", &["unused.sw"]), ("shop", &[])];
+    for (folder, target) in sound {
+        let (status, stderr) = check(folder, target);
+        assert_eq!(status, Some(0), "{target:?}:\n{stderr}");
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// `test --std Nat/Iterate.sw` runs the tests declared in that file and no
 /// others, and a target that names no library file fails.
 #[test]

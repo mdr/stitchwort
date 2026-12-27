@@ -285,7 +285,7 @@ impl Fallback {
 
 /// How many metavariables there were and how long the trail was: where a
 /// [`MetaStore::restore`] goes back to.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MetasMark {
     pub(crate) metas: usize,
     pub(crate) trail: usize,

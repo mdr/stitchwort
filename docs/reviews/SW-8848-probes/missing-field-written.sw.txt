@@ -1,0 +1,16 @@
+import Std (Char, Eq, List, Nat, Option)
+
+type House = { stock: Nat }
+
+theorem written ∀ (house: House) (o p: Option Nat): 1 = 1 :=
+  match o with
+    | None => byComputing
+    | Some a => match p with
+      | None => byComputing
+      | Some b =>
+        let n := house.onHand
+        byComputing
+
+def idl [a: Type] (x: a): a := x
+
+theorem viaCall ∀ (house: House): (idl house).onHand = 0 := byComputing

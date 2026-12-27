@@ -257,7 +257,7 @@ const UNDONE_WARNINGS: [&str; 7] = [
 /// Where an [`Attempt`] was: lengths only, so taking one allocates nothing.
 /// The tables keyed by metavariable need no entry: they are cut by the
 /// metavariables' own mark, which `undo::Snapshot` keeps.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Mark {
     store: MetasMark,
     obligations: usize,

@@ -72,6 +72,60 @@ fn doc_link_warnings_follow_names_changed_in_a_later_namespace() {
     })
 }
 
+/// While a file is half typed, one that imports everything from it still has
+/// the names that parsed, so its own answers don't change until it uses the
+/// declaration being typed (SW-8831).
+#[test]
+fn a_half_typed_file_keeps_its_names_for_an_import_of_everything() {
+    let typed = "namespace Typed\n\ntype Short =\n  | MkShort (missing: Nat)\n\n\
+                 def Short.twice (s: Short): Nat := s.missing + s.missing\n\n\
+                 def value: Nat := 1\n\ndef last (n: Nat): Nat := n\n";
+    let other = "namespace Other\n\ndef next: Nat := 6\n";
+    let user = "namespace User\n\nimport Other (..)\nimport Typed (..)\n\n\
+                def a (s: Short): Nat := s.missing + s.twice + next\n\n\
+                def b: Nat := last value\n\ntheorem c: b = 1 := byComputing\n";
+    with_stack(STACK, || {
+        let files = BTreeMap::from([
+            ("src/Typed.sw".to_string(), typed.to_string()),
+            ("src/Other.sw".to_string(), other.to_string()),
+            ("src/User.sw".to_string(), user.to_string()),
+        ]);
+        let config = Some("sources: [src]\n".to_string());
+        let mut live = LiveProject::new_loading_on_demand(session(), "half", config, files);
+        let mut told = |text: String| -> Vec<String> {
+            live.set_text("src/Typed.sw", Some(text));
+            while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+            (live.answers().into_iter())
+                .filter(|(place, _)| {
+                    matches!(place, stitchwort_driver::live::Place::Program(p) if p == "src/User.sw")
+                })
+                .flat_map(|(_, file)| file.diagnostics)
+                .map(|d| format!("{} {}", d.code, d.message))
+                .collect()
+        };
+        let nothing = Vec::<String>::new();
+        assert_eq!(told(typed.to_string()), nothing);
+        // A declaration being added at the end.
+        for more in ["def new", "def new (n: Nat", "def new (n: Nat): Nat := n +"] {
+            let now = told(format!("{typed}\n{more}\n"));
+            assert_eq!(now, nothing, "{more}");
+        }
+        // One that `User` uses, and one that is called as another it uses.
+        assert_eq!(
+            told(typed.replace("value: Nat", "value: Na (")),
+            [
+                "E-USES-FAILED `value` has an error, so 2 declarations here can't be checked \
+              until it's fixed"
+            ]
+        );
+        assert_eq!(
+            told(format!("{typed}\ndef next\n")),
+            ["E-AMBIGUOUS `next` could mean `Other.next` or `Typed.next`"]
+        );
+        assert_eq!(told(typed.to_string()), nothing);
+    })
+}
+
 /// L6: warnings in the session before the file's mark aren't the file's.
 #[test]
 fn a_file_is_published_only_the_warnings_it_made() {

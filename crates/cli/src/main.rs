@@ -3327,8 +3327,10 @@ struct Reporting {
 static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(None);
 
 /// For a check that is being stopped: prints what it has found and not
-/// reported, each once. That is the warnings, lints and open goals of the
-/// namespaces it finished (SW-8059) and every error; then how one way of
+/// reported, each once. That is the project's syntax errors, then the
+/// warnings, lints and open goals of the namespaces it finished (SW-8059) and
+/// every error, leaving out what follows from a syntax error as the report of
+/// a check that ends does (SW-8831); then how one way of
 /// checking the declaration it is in the middle of failed, if one did
 /// (SW-8137), as a warning, since another may succeed (SW-8789); then which
 /// namespaces it finished.
@@ -3363,11 +3365,24 @@ fn report_found_so_far() {
     };
     let found = progress::found_so_far();
     let mut count = 0;
+    for (_, sources, errors) in &found.syntax {
+        count += show(sources, errors);
+    }
     for (_, sources, rest) in &found.finished {
         show(sources, rest);
     }
     for (sources, errors) in &found.errors {
         count += show(sources, errors);
+    }
+    let broken: Vec<&String> = found.syntax.iter().map(|(name, ..)| name).collect();
+    let hidden: Vec<(&str, usize)> = (found.hidden.iter())
+        .filter(|(_, count)| **count > 0)
+        .map(|(name, count)| (name.as_str(), *count))
+        .collect();
+    if let Some((_, sources, _)) = found.syntax.first()
+        && let Some(summary) = stitchwort_driver::project::hidden_summary(&broken, &hidden)
+    {
+        show(sources, &[summary]);
     }
     if count > 0 {
         let s = if count == 1 { "" } else { "s" };
@@ -4089,6 +4104,47 @@ fn load_file_into(
     }
 }
 
+/// Checks the library files that the file at `path`, just checked in
+/// `session`, imports from without using what they declare: nothing else
+/// would tell of their errors, and the file would pass for one that builds on
+/// a sound library. With all of the library in the check cache there is
+/// nothing to check. `Err` once the errors are reported, with whether they are
+/// that a check was stopped early.
+fn check_unused_imports(
+    session: &Session,
+    path: &str,
+    navigation: bool,
+    cache: &CacheArgs,
+) -> Result<(), bool> {
+    let shown = Path::new(path).display().to_string();
+    let file = (session.sources.iter())
+        .filter(|(_, source)| source.name == shown)
+        .last();
+    let unchecked = file.map_or_else(Vec::new, |(file, _)| session.unchecked_imports(file));
+    let mut result = Ok(());
+    for library_file in unchecked {
+        // Not in the file's own session, which its index is written from.
+        let mut session = new_session(navigation);
+        use_cache(&mut session, cache, Path::new("."));
+        let name = [library_file];
+        let Err(errors) = session.elab.check_library_targets(&name) else {
+            continue;
+        };
+        report(&session.sources, &errors);
+        eprintln!(
+            "error: {path} imports from std/{}, which has errors (nothing in {path} uses what \
+             it imports from there)",
+            name[0]
+        );
+        let ran_out = stopped_early(&errors);
+        if let Some(diagnostic) = ran_out {
+            report_stopped_early_diagnostic(diagnostic);
+        }
+        result = Err(ran_out.is_some() || result == Err(true));
+    }
+    result
+}
+
 /// Writes the navigation index of `session` to `index` (`-` is standard
 /// output).
 fn write_index(
@@ -4376,7 +4432,15 @@ fn check(
             }
             let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
-            if loaded && goals == 0 {
+            let imports = if loaded && !lint_mode() && !(expand || expand_walk || expand_facts) {
+                check_unused_imports(&session, path, index.is_some(), cache)
+            } else {
+                Ok(())
+            };
+            if let Err(ran_out) = imports {
+                ok = false;
+                stopped |= ran_out;
+            } else if loaded && goals == 0 {
                 match count {
                     Some((checked, total)) if checked < total => eprintln!(
                         "checked {checked} of {total} theorems of {path}: the other {} were NOT \

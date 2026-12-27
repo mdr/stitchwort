@@ -2226,9 +2226,10 @@ impl<'g> Printer<'g> {
         text
     }
 
-    /// Whether `head` is an open goal's assumption.
+    /// Whether `head` is an open goal's assumption. A failed declaration's
+    /// stand-in isn't: it is shown by its name, as the reader wrote it.
     fn is_assumed(&self, head: &Term) -> bool {
-        matches!(head, Term::Def(id) if self.g.def(*id).assumption.is_some())
+        matches!(head, Term::Def(id) if self.g.def(*id).is_open_goal())
     }
 
     /// `unicode`, or `ascii` when printing for JavaScript.
@@ -2609,7 +2610,7 @@ impl<'g> Printer<'g> {
             {
                 self.go(names, body)
             }
-            Term::Def(id) if self.g.def(*id).assumption.is_some() => ("?".into(), Prec::Atom),
+            Term::Def(id) if self.g.def(*id).is_open_goal() => ("?".into(), Prec::Atom),
             Term::Def(id) => (self.def_name(names, *id), Prec::Atom),
             Term::Sort(Sort::Prop) => ("Prop".into(), Prec::Atom),
             Term::Sort(Sort::Type(0)) => ("Type".into(), Prec::Atom),

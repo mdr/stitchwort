@@ -1648,6 +1648,11 @@ pub(crate) struct LibraryState {
     pub stack: Vec<usize>,
     /// The files loaded so far, in order.
     pub order: Vec<usize>,
+    /// Those of them that have errors. Their errors were given to whoever
+    /// loaded them first, and nobody after that is told, so nothing checked
+    /// with one of them may be kept as checked
+    /// ([`Elaborator::broken_library_file`]).
+    pub failed: BTreeSet<usize>,
     /// What the core declared, for making its equations in its own scope.
     pub core: scope::CoreExtent,
     /// The cache keys of the files worked out so far (`cache::Elaborator::
@@ -1733,6 +1738,7 @@ impl Elaborator {
             state,
             stack: Vec::new(),
             order: Vec::new(),
+            failed: BTreeSet::new(),
             core: scope::CoreExtent {
                 defs: self.kernel.env.def_count(),
                 datas: self.kernel.env.data_count(),
@@ -2353,6 +2359,43 @@ impl Elaborator {
         self.load_libraries(&all)
     }
 
+    /// The path of a library file that loaded with errors, among `files` and
+    /// those they need.
+    pub(crate) fn broken_library_file(
+        &self,
+        files: impl IntoIterator<Item = usize>,
+    ) -> Option<&str> {
+        let lib = self.session.library.as_ref()?;
+        if lib.failed.is_empty() {
+            return None;
+        }
+        let needed = lib.index.closure(&files.into_iter().collect(), &|_| false);
+        let f = needed.intersection(&lib.failed).next()?;
+        Some(&lib.index.files[*f].path)
+    }
+
+    /// The library files that declare what `module` imports by name and that
+    /// nobody has checked: not loaded, since nothing uses what they declare,
+    /// and with no entry in the check cache, which has one only for a file
+    /// without errors. By path. What `import N (..)` brings names no file.
+    pub fn unchecked_imports(&self, module: &Module) -> Vec<String> {
+        let Some(lib) = &self.session.library else {
+            return Vec::new();
+        };
+        let named: BTreeSet<usize> = (module.imports.iter())
+            .flat_map(|import| {
+                (import.items.iter()).map(|item| format!("{}.{}", import.path.text, item.name.text))
+            })
+            .filter_map(|name| {
+                (lib.index.owner(&name)).or_else(|| lib.index.owner(&format!("Std.{name}")))
+            })
+            .filter(|&f| lib.state[f] == LoadState::NotLoaded && !self.library_file_kept(f))
+            .collect();
+        (named.into_iter())
+            .map(|f| lib.index.files[f].path.clone())
+            .collect()
+    }
+
     /// How many library files there are besides the core, which every
     /// session loads as it starts.
     pub fn library_file_count(&self) -> usize {
@@ -2719,12 +2762,16 @@ impl Elaborator {
         // isn't cached: every `check --std` of it says so again. Other
         // sessions keep caching files whose pinned lints they never show.
         let clean = ok
+            && self.broken_library_file([f]).is_none()
             && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE)
             && !(self.options.library_lints && !diagnostics.is_empty());
         if let (Some(before), Some((unit, key))) = (before, &cached) {
             self.cache_after(f, before, clean, unit, key);
         }
         if !ok {
+            if let Some(lib) = &mut self.session.library {
+                lib.failed.insert(f);
+            }
             // Running out of resources isn't a bug in the file: it's the
             // answer for the program that needed it, as for the core.
             // Nor is a syntax error in a library file being edited.

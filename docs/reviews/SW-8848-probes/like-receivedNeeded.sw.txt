@@ -1,0 +1,23 @@
+import Std (Eq, List, Nat, Option)
+
+def Short (xs: List Nat) (n: Nat): Prop := ∃ (x ∈ xs) => x = n ∧ xs.nope < x
+
+def Needed (xs: List Nat): Prop := ∀ (x ∈ xs) => x = 0 → Short xs x
+
+def Goal (xs: List Nat): Prop := ∀ (x ∈ xs) => x = 0 → x ∈ xs
+
+theorem still ∀ (xs ys: List Nat) (h: Needed xs) (same: ys = xs): Needed ys := rewrite same then h
+
+theorem likeReceived ∀ (xs: List Nat) (o p q: Option Nat) (h: Needed xs): Goal xs :=
+  match o with
+    | None => x there z => there
+    | Some a =>
+      let needed := still xs xs h byComputing
+      match p with
+        | None => x there z => there
+        | Some b =>
+          match q with
+            | None => x there z => there
+            | Some c => x there z =>
+              let (kind, known, isIt, _) := needed x there z
+              rewrite <- isIt then known
