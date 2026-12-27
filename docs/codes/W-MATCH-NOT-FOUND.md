@@ -2,6 +2,8 @@
 
 A `match h: e` generalises the goal and hypotheses that hold `e`, but its search compares what terms compute to, and it found no occurrence of `e` there. Every arm then has the goal unchanged. Write the expression as the goal shows it, `rewrite` the goal into that form first, or bind the expression with a `let` before the `match`.
 
+A `match` in an arm of one that isn't in the goal has the goal as it was too, so it may be right and still not be found. Where the error says at the outer `match` that it decides nothing, only that one is named: mend it first.
+
 A `match` over a proof (`e`'s type is a proposition) isn't warned about: splitting the proof is what the `match` is for, and a proof is never expected in the goal.
 
 A record hypothesis shows only the record's parameters: with `type Holds (x: Nat) = { none: half x = None }`, a hypothesis `held: Holds x` has `half x` in no type the search reads, though `held.none` is about it. When the expression is in the type of a field of a hypothesis in scope, or of a premise of the goal still to be introduced, a note names the field and says to bind it first: `let none := held.none` before the `match` (after `held =>` for a premise), which then finds the expression in `none` and refines it (`examples/accept/match-not-found-record-field.sw`, and `match-found-record-field-let.sw` beside it). A record that is itself a proposition has no fields to take out, and gets no note.

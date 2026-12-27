@@ -1040,6 +1040,7 @@ fn a_changed_builtin_isnt_bound() {
         sources: SourceMap::new(),
         elab: Box::new(stitchwort_elab::Elaborator::new()),
         warnings: Vec::new(),
+        probes_on_demand: false,
     };
     session.elab.set_loading_prelude(true);
     load(&mut session, &changed);

@@ -4989,7 +4989,13 @@ impl Elaborator {
         let own = self.current_namespace().map(str::to_string);
         let file = self.current_file();
         let dots = import.everything.unwrap_or(import.span);
-        match self.wildcard_source(k, own.as_deref()) {
+        let source = match self.wildcard_source(k, own.as_deref()) {
+            // It didn't parse. What did of it was checked before this file,
+            // and is imported, as by name; a name it lost is unknown.
+            Some(WildcardSource::Unknown) => Some(WildcardSource::Names(self.names_in(k))),
+            source => source,
+        };
+        match source {
             Some(WildcardSource::Names(names)) => {
                 if self.scope.wildcards.len() <= file {
                     self.scope.wildcards.resize_with(file + 1, BTreeMap::new);
@@ -5038,7 +5044,6 @@ impl Elaborator {
                 (self.scope.wildcard_failed.entry(file))
                     .or_insert_with(|| (import.path.text.clone(), import.path.span));
             }
-            // The namespace didn't parse: it isn't checked either.
             Some(WildcardSource::Unknown) => {}
             None => {
                 diagnostics.push(
@@ -5055,6 +5060,21 @@ impl Elaborator {
         }
     }
 
+    /// The names that namespace `k` itself has, of what is loaded, sorted.
+    fn names_in(&self, k: &str) -> Vec<String> {
+        let prefix = format!("{k}.");
+        let mut names: Vec<String> = self
+            .scope
+            .keys()
+            .filter_map(|key| key.strip_prefix(&prefix))
+            .filter(|x| !x.contains('.') && !x.starts_with('%'))
+            .map(str::to_string)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
     /// What `import k (..)` brings, for a file of namespace `own`. `None` if
     /// `k` is no namespace this can import from at all.
     pub(crate) fn wildcard_source(&self, k: &str, own: Option<&str>) -> Option<WildcardSource> {
@@ -5062,17 +5082,7 @@ impl Elaborator {
             return Some(WildcardSource::Refused(Refusal::StdRoot));
         }
         if k.starts_with("Std.") && self.scope.is_namespace(k) {
-            let prefix = format!("{k}.");
-            let mut names: Vec<String> = self
-                .scope
-                .keys()
-                .filter_map(|key| key.strip_prefix(&prefix))
-                .filter(|x| !x.contains('.') && !x.starts_with('%'))
-                .map(str::to_string)
-                .collect();
-            names.sort_unstable();
-            names.dedup();
-            return Some(WildcardSource::Names(names));
+            return Some(WildcardSource::Names(self.names_in(k)));
         }
         if own == Some(k) {
             return Some(WildcardSource::Refused(Refusal::Own));

@@ -1,0 +1,85 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-inside-mistaken-match.sw:51:15 ]
+    │
+ 50 │   match isLocked shelf box with
+    │         ─────────┬────────  
+    │                  ╰────────── not in the goal, so this `match` decides nothing there: the goal's next decision is on `isFull shelf`
+ 51 │     | True => before
+    │               ───┬──  
+    │                  ╰──── expected `Keeps rule (onShelf (_ => add) shelf)`, but this has type `rule shelf`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-inside-mistaken-match.sw:54:22 ]
+    │
+ 54 │         | Ok left => goesOn left
+    │                      ─────┬─────  
+    │                           ╰─────── expected `Keeps rule (onShelf (_ => add) shelf)`, but this has type `rule { shelf | boxes = [left, ..shelf.boxes] }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-inside-mistaken-match.sw:55:24 ]
+    │
+ 55 │         | Err count => goesOn count
+    │                        ──────┬─────  
+    │                              ╰─────── expected `Keeps rule (onShelf (_ => add) shelf)`, but this has type `rule { shelf | boxes = [count, ..shelf.boxes] }`
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-inside-mistaken-match.sw:65:13 ]
+    │
+ 43 │ ╭─▶     match room (Store.look ()) with
+    ┆ ┆   
+ 45 │ ├─▶       | Err count => Store.put count
+    │ │                                          
+    │ ╰────────────────────────────────────────── this `match`
+    │ 
+ 65 │           match limit shelf with
+    │                 ─────┬─────  
+    │                      ╰─────── looked for `limit shelf`
+    │     
+    │     Note 1: in the goal `Keeps rule (Std.Effect.runPure (handle (match room shelf with …) with …) shelf)`
+    │     
+    │     Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │     
+    │     Note 3: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+    │     
+    │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `add`: source has no name for it. To state a lemma about it, make it a local `def` there and write `add.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-inside-mistaken-match.sw:66:22 ]
+    │
+ 43 │ ╭─▶     match room (Store.look ()) with
+    ┆ ┆   
+ 45 │ ├─▶       | Err count => Store.put count
+    │ │                                          
+    │ ╰────────────────────────────────────────── this `match`
+    │ 
+ 66 │             | Ok most => goesOn most
+    │                          ─────┬─────  
+    │                               ╰─────── this has the `found` type below
+    │     
+    │     Note 1: expected: Keeps rule (Std.Effect.runPure (handle (match room shelf with …) with …) shelf)
+    │                found: rule { shelf | boxes = [most, ..shelf.boxes] }
+    │     
+    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `add`: source has no name for it. To state a lemma about it, make it a local `def` there and write `add.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-inside-mistaken-match.sw:67:24 ]
+    │
+ 43 │ ╭─▶     match room (Store.look ()) with
+    ┆ ┆   
+ 45 │ ├─▶       | Err count => Store.put count
+    │ │                                          
+    │ ╰────────────────────────────────────────── this `match`
+    │ 
+ 67 │             | Err least => goesOn least
+    │                            ──────┬─────  
+    │                                  ╰─────── this has the `found` type below
+    │     
+    │     Note 1: expected: Keeps rule (Std.Effect.runPure (handle (match room shelf with …) with …) shelf)
+    │                found: rule { shelf | boxes = [least, ..shelf.boxes] }
+    │     
+    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `add`: source has no name for it. To state a lemma about it, make it a local `def` there and write `add.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

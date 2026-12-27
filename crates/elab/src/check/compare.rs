@@ -22,16 +22,43 @@ pub(super) fn fallback_named(
     {
         return fallback_pipe(cx, value, f, expected, named);
     }
-    // The call's arguments stand on this frame: the retry and the notes are
+    // The call's arguments stand on this frame: the retries and the notes are
     // out of line (SW-8575).
-    let result = match holes_retry_key(expr) {
-        Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
-        None => fallback_once(cx, expr, expected, named).0,
+    let result = match crate::moved_loop::tries(cx, expr) {
+        true => fallback_moving(cx, expr, (expected, named))?,
+        false => match holes_retry_key(expr) {
+            Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
+            None => fallback_once(cx, expr, expected, named).0,
+        },
     };
     match result {
         Ok(term) => Ok(term),
         Err(e) => Err(fallback_notes(cx, expr, (expected, named), e)),
     }
+}
+
+/// [`fallback_named`] of what may be a law, tried again if it fails where its
+/// goal has a loop that was moved whole ([`crate::moved_loop`]). The outer error
+/// is as [`fallback_with_holes`]'s.
+#[inline(never)]
+fn fallback_moving(
+    cx: &mut Ctx,
+    expr: &Expr,
+    (expected, named): (&Value, &Value),
+) -> Result<Result<Term>> {
+    let before = Box::new(crate::undo::Snapshot::take(cx));
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let result = match holes_retry_key(expr) {
+        Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
+        None => fallback_once(cx, expr, expected, named).0,
+    };
+    Ok(match result {
+        Err(first) => {
+            crate::moved_loop::again_or(cx, expr, named, *before, (warned, errors), first)
+        }
+        result => result,
+    })
 }
 
 /// [`fallback_named`], once, and whether that was [`fallback_inferred`]
@@ -84,7 +111,7 @@ fn fallback_with_holes(
             // that a retry the second attempt doesn't make had accepted
             // (docs/proposals/error-retry-cost.md §12).
             if inferred && !compared && cx.e.decl.holes_rescued.get() == rescued {
-                snapshot.restore(cx);
+                let e = snapshot.restore_with(cx, e);
                 crate::known_arms::count_again(cx.e, steps);
                 return Ok(Err(e));
             }
@@ -103,6 +130,7 @@ fn fallback_notes(
     (expected, named): (&Value, &Value),
     e: Diagnostic,
 ) -> Diagnostic {
+    crate::moved_loop::note(cx, expr, named, &e);
     if let Some(mistaken) = super::written_argument::mistaken(cx, expr, named, &e) {
         return mistaken;
     }
@@ -417,10 +445,9 @@ pub(super) fn holes_by_arguments(
             Ok(term)
         }
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => {
-            snapshot.restore(cx);
-            said.again(cx);
-            Err(failed)
+        Err(second) => {
+            let second = snapshot.restore_saying(cx).with(second);
+            Err(said.again_after(cx, failed, &second))
         }
     }
 }
@@ -488,7 +515,7 @@ fn waiting_for_the_outermost(
         Err(e) if used && !crate::undo::fatal(&e) => e,
         first => return first,
     };
-    snapshot.restore(cx);
+    let failed = snapshot.restore_with(cx, failed);
     let _noted = crate::progress::retrying(cx.e, &failed);
     let fired = crate::retries::fire(
         crate::retries::Site::LambdasHeld,
@@ -1749,7 +1776,7 @@ pub(super) fn propagate(
         // range _ secondRead [] _ after …`.)
         Err(first) if plan.by_variables => {
             let Propagation { snapshot, .. } = *plan;
-            snapshot.restore(cx);
+            let first = snapshot.restore_with(cx, first);
             let fired =
                 crate::retries::fire(crate::retries::Site::ByVariables, Some(expr.span()), &first);
             let off = &cx.e.decl.no_variable_propagation;
@@ -1767,7 +1794,7 @@ pub(super) fn propagate(
         }
         Err(first) if plan.by_arguments => {
             let Propagation { snapshot, args, .. } = *plan;
-            snapshot.restore(cx);
+            let first = snapshot.restore_with(cx, first);
             let fired = crate::retries::fire(
                 crate::retries::Site::AfterArguments,
                 Some(expr.span()),
@@ -1775,7 +1802,9 @@ pub(super) fn propagate(
             );
             let result = after_arguments_failed(cx, expr, expected, named);
             Ok(Some(match fired.finish(result) {
-                Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => Err(first),
+                Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => {
+                    Err(crate::undo::wrong_too(first, &e))
+                }
                 result => result,
             }))
         }
@@ -1788,7 +1817,7 @@ pub(super) fn propagate(
                 by_named,
                 ..
             } = *plan;
-            snapshot.restore(cx);
+            let propagated = snapshot.restore_with(cx, propagated);
             let args = with_pipes(&args, &pipes);
             Ok(Some(propagate_failed(
                 cx,
@@ -1832,7 +1861,7 @@ pub(super) fn fallback_holding_lambdas(
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(e) => e,
     };
-    snapshot.restore(cx);
+    let held_error = snapshot.restore_with(cx, held_error);
     let site = if crate::retries::enabled() {
         held_site(expr, &held_error)
     } else {
@@ -1849,7 +1878,9 @@ pub(super) fn fallback_holding_lambdas(
     let off = &cx.e.decl.no_holding;
     off.set(off.get() - 1);
     match fired.finish(ordinary) {
-        Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => Err(held_error),
+        Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => {
+            Err(crate::undo::wrong_too(held_error, &e))
+        }
         ordinary => ordinary,
     }
 }
@@ -2055,7 +2086,7 @@ pub(super) fn propagate_failed(
                 && (first_says_more(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
-            Err(propagated)
+            Err(crate::undo::wrong_too(propagated, &old))
         }
         old => old,
     }

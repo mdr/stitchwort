@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/wrong-arms-of-an-argument.sw:9:16 ]
+   │
+ 9 │     | 0 => n + "a"
+   │                ─┬─  
+   │                 ╰─── expected `Nat`, but this has type `Text`
+   │ 
+   │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `nope`
+    ╭─[ reject/wrong-arms-of-an-argument.sw:11:14 ]
+    │
+ 11 │     | 2 => n.nope
+    │              ──┬─  
+    │                ╰─── looked in `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arms-of-an-argument.sw:12:12 ]
+    │
+ 12 │     | _ => "b")
+    │            ─┬─  
+    │             ╰─── expected `Nat`, but this has type `Text`
+────╯

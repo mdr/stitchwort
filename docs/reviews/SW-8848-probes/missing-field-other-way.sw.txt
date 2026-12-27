@@ -1,0 +1,21 @@
+import Std (Char, Eq, List, Nat, Option)
+
+ability Src (t: Type) where
+  next: () → {Src t} t
+
+type House = { stock: Nat }
+type Other = { name: Nat }
+
+def Ph (u: Type) (n: Nat): Prop := n = n
+
+theorem ph ∀ (p: () → {Src t} a) (f: t → Nat) (n: Nat): Ph t n := byComputing
+
+theorem phFirst ∀ (f: t → Nat) (p: () → {Src t} a) (n: Nat): Ph t n := byComputing
+
+def houseSrc(): {Src House} House := Src.next()
+
+theorem lambdaField: Ph Other 0 := ph houseSrc (x => x.stock) 0
+
+theorem lambdaFirst: Ph Other 0 := phFirst (x => x.stock) houseSrc 0
+
+theorem lambdaWritten: Ph Other 0 := phFirst ((x: House) => x.stock) houseSrc 0

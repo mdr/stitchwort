@@ -48,7 +48,7 @@ pub struct Help {
     pub stack: usize,
     /// A session with the options of the command's own, without a check
     /// cache: with others, the entries' keys would differ.
-    pub make_session: fn() -> Session,
+    pub make_session: Arc<dyn Fn() -> Session + Send + Sync>,
     /// A thread's handle on the check cache.
     pub make_store: Arc<dyn Fn() -> Rc<dyn Store> + Send + Sync>,
     /// Told how many of the library's files are ready, and how many there
@@ -66,12 +66,27 @@ struct Shared {
     /// The units of the library files that have an entry, as far as any
     /// thread has seen.
     ready: Mutex<BTreeSet<String>>,
-    /// Set when the command's session has loaded the library.
+    /// Set when the host wants no more help: the command's session has
+    /// loaded the library, or the server is done with the project.
     stop: Arc<AtomicBool>,
     stopped: Condvar,
+    /// The helpers still loading files.
+    walking: AtomicUsize,
 }
 
 impl Shared {
+    fn new(files: usize) -> Arc<Shared> {
+        Arc::new(Shared {
+            claims: Arc::new(Claims::new(CLAIM_PATIENCE)),
+            next: AtomicUsize::new(1),
+            files,
+            ready: Mutex::default(),
+            stop: Arc::default(),
+            stopped: Condvar::new(),
+            walking: AtomicUsize::new(0),
+        })
+    }
+
     fn ready(&self) -> MutexGuard<'_, BTreeSet<String>> {
         self.ready.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -159,14 +174,7 @@ impl LibraryFill {
     /// Makes `session` load through the check cache that `help` names,
     /// with helpers from the first library file that has no entry on.
     pub fn new(session: &mut Session, help: Help) -> LibraryFill {
-        let shared = Arc::new(Shared {
-            claims: Arc::new(Claims::new(CLAIM_PATIENCE)),
-            next: AtomicUsize::new(1),
-            files: session.elab.library_file_count(),
-            ready: Mutex::default(),
-            stop: Arc::default(),
-            stopped: Condvar::new(),
-        });
+        let shared = Shared::new(session.elab.library_file_count());
         let claims = ClaimStore::new((help.make_store)(), shared.claims.clone(), 0);
         claims.begin_job();
         let starter = Rc::new(Starter {
@@ -207,6 +215,61 @@ impl Drop for LibraryFill {
     }
 }
 
+/// The check of the whole library into a check cache on threads of its own,
+/// for a host that goes on answering meanwhile (the language server) and
+/// replays the library once this is over. What a thread couldn't check has
+/// no entry, and is the host's to check and report. Dropped, it stops the
+/// threads, each within a few thousand steps, without waiting for them.
+pub struct BackgroundFill {
+    shared: Arc<Shared>,
+}
+
+impl BackgroundFill {
+    /// Starts `help.workers` threads on the library's `files` files;
+    /// `help.tell` isn't used. Nothing starts, and the fill is over, if the
+    /// system refuses every thread.
+    pub fn start(files: usize, help: &Help) -> BackgroundFill {
+        let shared = Shared::new(files);
+        for worker in 0..help.workers.min(MOST_WORKERS) {
+            let (help, walked) = (help.clone(), shared.clone());
+            shared.walking.fetch_add(1, Ordering::SeqCst);
+            let thread = std::thread::Builder::new()
+                .name(format!("stitchwort-library-{worker}"))
+                .stack_size(help.stack)
+                .spawn(move || {
+                    // A panic loses one thread's help, as for a command.
+                    let session = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        walk(worker, &help, &walked)
+                    }));
+                    // Freeing the session takes a while, and nothing waits
+                    // for it.
+                    walked.walking.fetch_sub(1, Ordering::SeqCst);
+                    drop(session);
+                });
+            if thread.is_err() {
+                shared.walking.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        BackgroundFill { shared }
+    }
+
+    /// Whether every thread has come to its end.
+    pub fn over(&self) -> bool {
+        self.shared.walking.load(Ordering::SeqCst) == 0
+    }
+
+    /// How many of the library's files are known to be ready.
+    pub fn ready(&self) -> usize {
+        self.shared.ready().len().min(self.shared.files)
+    }
+}
+
+impl Drop for BackgroundFill {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::Relaxed);
+    }
+}
+
 /// Starts the helpers, and the thread that tells how far they are.
 fn start(help: &Help, shared: &Arc<Shared>) -> Vec<JoinHandle<()>> {
     let (tell, telling) = (help.tell, shared.clone());
@@ -227,15 +290,19 @@ fn start(help: &Help, shared: &Arc<Shared>) -> Vec<JoinHandle<()>> {
         let (help, shared) = (help.clone(), shared.clone());
         std::thread::Builder::new()
             .stack_size(help.stack)
-            .spawn(move || walk(worker, &help, &shared))
+            .spawn(move || {
+                // Freeing it takes longer than the command has left.
+                std::mem::forget(walk(worker, &help, &shared));
+            })
     });
     // A thread that the system refuses is help the command does without.
     std::iter::once(teller).chain(helpers).flatten().collect()
 }
 
 /// A helper: loads the library's files, each the next that no helper has
-/// taken, until there are none or the command's session has them all.
-fn walk(worker: usize, help: &Help, shared: &Arc<Shared>) {
+/// taken, until there are none or the host wants no more. Its session, which
+/// the caller frees or doesn't.
+fn walk(worker: usize, help: &Help, shared: &Arc<Shared>) -> Session {
     let store = Rc::new(FillStore {
         claims: ClaimStore::new((help.make_store)(), shared.claims.clone(), worker),
         shared: shared.clone(),
@@ -262,8 +329,7 @@ fn walk(worker: usize, help: &Help, shared: &Arc<Shared>) {
             break;
         }
     }
-    // Freeing it takes longer than the command has left.
-    std::mem::forget(session);
+    session
 }
 
 #[cfg(test)]
@@ -283,17 +349,50 @@ mod tests {
         assert!(test.join().is_ok());
     }
 
-    fn loads_twice() {
-        let dir = std::env::temp_dir().join(format!("stitchwort-fill-{}", std::process::id()));
+    /// What the background's threads check is in the cache once it is over:
+    /// a session loads those files and checks none.
+    #[test]
+    fn the_background_leaves_every_file_in_the_cache() {
+        let test = std::thread::Builder::new().stack_size(STACK);
+        let test = test.spawn(|| {
+            let (dir, help) = in_a_new_folder("background");
+            let files = 4;
+            let fill = BackgroundFill::start(files, &help);
+            while !fill.over() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert!(fill.ready() >= files, "{}", fill.ready());
+            let mut session = (help.make_session)();
+            session.elab.set_check_cache((help.make_store)());
+            for file in 1..=files {
+                assert!(session.elab.load_library_number(file).is_ok(), "{file}");
+            }
+            assert_eq!(session.elab.check_cache_stats().misses, 0);
+            let _ = std::fs::remove_dir_all(&dir);
+        });
+        assert!(test.expect("a thread").join().is_ok());
+    }
+
+    /// Two workers on a check cache in a new folder.
+    fn in_a_new_folder(name: &str) -> (std::path::PathBuf, Help) {
+        let dir =
+            std::env::temp_dir().join(format!("stitchwort-fill-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let cache = dir.clone();
         let help = Help {
             workers: 2,
             stack: STACK,
-            make_session: || Session::try_for_stack(STACK).unwrap_or_else(|_| panic!("the core")),
+            make_session: Arc::new(|| {
+                Session::try_for_stack(STACK).unwrap_or_else(|_| panic!("the core"))
+            }),
             make_store: Arc::new(move || Rc::new(CheckCache::at(&cache).without_installed())),
             tell: |_, _| {},
         };
+        (dir, help)
+    }
+
+    fn loads_twice() {
+        let (dir, help) = in_a_new_folder("twice");
         let started = |help: &Help| {
             let mut session = (help.make_session)();
             let fill = LibraryFill::new(&mut session, help.clone());

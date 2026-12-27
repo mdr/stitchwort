@@ -149,6 +149,62 @@ impl IndexedFile {
     }
 }
 
+/// A definition of a library file that isn't loaded, as its source has it
+/// ([`LibraryIndex::pending_signature`]).
+pub(crate) struct PendingSignature<'i> {
+    index: &'i LibraryIndex,
+    file: &'i IndexedFile,
+    key: &'i str,
+    ty: &'i Expr,
+    /// As `Elaborator::global_kind` would say of it, loaded.
+    pub kind: &'static str,
+}
+
+impl PendingSignature<'_> {
+    /// Whether its first explicit parameter is written as the data type
+    /// `owner` (a key), applied to anything. When this is false it may still
+    /// take one: through a type alias, say, which only loading unfolds.
+    pub fn takes_first(&self, owner: &str) -> bool {
+        let mut ty = self.ty;
+        let head = loop {
+            match ty {
+                Expr::Bracketed(inner, _) => ty = inner,
+                Expr::Pi {
+                    implicit: false,
+                    auto: false,
+                    dom,
+                    ..
+                } => break applied(dom).map(|(head, _)| head),
+                Expr::Pi { cod, .. } => ty = cod,
+                _ => break None,
+            }
+        };
+        let Some(head) = head.filter(|head| *head == last_part(owner)) else {
+            return false;
+        };
+        // An import could give the name another meaning in that file.
+        let module = self.file.module();
+        if (module.imports.iter())
+            .any(|i| i.everything.is_some() || i.items.iter().any(|x| x.local().text == head))
+        {
+            return false;
+        }
+        // The nearest namespace round the declaration that has the name.
+        let mut around = self.key;
+        while let Some((parent, _)) = around.rsplit_once('.') {
+            let found = format!("{parent}.{head}");
+            if found == owner {
+                return true;
+            }
+            if self.index.owner(&found).is_some() {
+                return false;
+            }
+            around = parent;
+        }
+        false
+    }
+}
+
 /// What the library marks `@[audit.byWord]`: what a program that makes or
 /// performs one of these says of something outside itself is its author's
 /// word ([`Elaborator::by_word`]).
@@ -186,6 +242,8 @@ pub struct LibraryIndex {
     /// whose last name component is the key, as the file it's in and the
     /// file that declares its namespace.
     dots_by_short: HashMap<String, Vec<DotTarget>>,
+    /// [`LibraryIndex::moved_loops`], once asked for.
+    pub(crate) moved_loops: OnceLock<Vec<(String, usize)>>,
 }
 
 /// A library function `T.f` that a dot call `x.f` might mean.
@@ -291,7 +349,7 @@ impl LibraryIndex {
 
     /// The full names of the types, interfaces and definitions the library
     /// marks `marked`, and whether each is an interface. Only a file that writes it is parsed for it.
-    fn marked(&self, marked: &str) -> Vec<(String, bool)> {
+    pub(crate) fn marked(&self, marked: &str) -> Vec<(String, bool)> {
         (self.files.iter())
             .filter(|file| file.text.contains(marked))
             .flat_map(|file| &file.module().decls)
@@ -308,6 +366,17 @@ impl LibraryIndex {
             .filter(|(attrs, ..)| attrs.iter().any(|a| a.name.text == marked))
             .map(|(_, name, interface)| (format!("Std.{}", name.text), interface))
             .collect()
+    }
+
+    /// The equations that a loop is moved by ([`crate::moved_loop`]), by full name,
+    /// each with its file.
+    pub(crate) fn moved_loops(&self) -> &[(String, usize)] {
+        self.moved_loops.get_or_init(|| {
+            (self.marked(crate::attributes::LOOP_MOVED).into_iter())
+                .filter_map(|(name, _)| Some((self.owner(&name)?, name)))
+                .map(|(file, name)| (name, file))
+                .collect()
+        })
     }
 
     /// The index of a core and library files given as text, for tests of
@@ -391,6 +460,7 @@ impl LibraryIndex {
             files: parsed,
             owner,
             dots_by_short,
+            moved_loops: OnceLock::new(),
         };
 
         // The edges: each reference resolved to the file that owns it, by
@@ -422,6 +492,16 @@ impl LibraryIndex {
             let mut ignored = Vec::new();
             scratch.add_imports(&file.module().imports, false, &mut ignored);
             scratch.add_imports(&file.module().imports, true, &mut ignored);
+            // An equation imported for the compiler, which nothing writes.
+            for item in file.module().imports.iter().flat_map(|i| &i.items) {
+                let of = Ref::Name(item.local());
+                if let Resolved::Found { key, rest, .. } = scratch.resolve(&item.local().text)
+                    && rest.is_empty()
+                    && index.moved_loops().iter().any(|(name, _)| name == key)
+                {
+                    scratch.note_library_use(&index, &of, &mut n);
+                }
+            }
             for (decl, equations) in grouped(&file.module().decls) {
                 for (r, _) in decl_refs(decl, equations) {
                     if let Ref::Name(name) = &r
@@ -672,6 +752,38 @@ impl LibraryIndex {
             Some((true, _)) => BodyRole::Theorem,
             Some((_, true)) => BodyRole::Other,
             _ => BodyRole::Definition,
+        })
+    }
+
+    /// What the source of a file that isn't loaded says of the name `at`,
+    /// for completion. `None` for a name that has no declaration of its own
+    /// there: one the compiler makes may turn out not to exist
+    /// ([`IndexedName::candidate`]).
+    pub(crate) fn pending_signature(&self, at: PendingAt) -> Option<PendingSignature<'_>> {
+        let file = &self.files[at.file];
+        let name = file.names.get(at.name as usize)?;
+        if name.candidate {
+            return None;
+        }
+        file.module().decls.iter().find_map(|decl| match decl {
+            Decl::Signature {
+                name: n,
+                ty,
+                theorem,
+                instance,
+                ..
+            } if n.span == name.span => Some(PendingSignature {
+                index: self,
+                file,
+                key: &name.key,
+                ty,
+                kind: match (theorem, instance) {
+                    (true, _) => "theorem",
+                    (_, true) => "instance",
+                    _ => "def",
+                },
+            }),
+            _ => None,
         })
     }
 
@@ -1536,6 +1648,11 @@ pub(crate) struct LibraryState {
     pub stack: Vec<usize>,
     /// The files loaded so far, in order.
     pub order: Vec<usize>,
+    /// Those of them that have errors. Their errors were given to whoever
+    /// loaded them first, and nobody after that is told, so nothing checked
+    /// with one of them may be kept as checked
+    /// ([`Elaborator::broken_library_file`]).
+    pub failed: BTreeSet<usize>,
     /// What the core declared, for making its equations in its own scope.
     pub core: scope::CoreExtent,
     /// The cache keys of the files worked out so far (`cache::Elaborator::
@@ -1621,6 +1738,7 @@ impl Elaborator {
             state,
             stack: Vec::new(),
             order: Vec::new(),
+            failed: BTreeSet::new(),
             core: scope::CoreExtent {
                 defs: self.kernel.env.def_count(),
                 datas: self.kernel.env.data_count(),
@@ -2241,6 +2359,43 @@ impl Elaborator {
         self.load_libraries(&all)
     }
 
+    /// The path of a library file that loaded with errors, among `files` and
+    /// those they need.
+    pub(crate) fn broken_library_file(
+        &self,
+        files: impl IntoIterator<Item = usize>,
+    ) -> Option<&str> {
+        let lib = self.session.library.as_ref()?;
+        if lib.failed.is_empty() {
+            return None;
+        }
+        let needed = lib.index.closure(&files.into_iter().collect(), &|_| false);
+        let f = needed.intersection(&lib.failed).next()?;
+        Some(&lib.index.files[*f].path)
+    }
+
+    /// The library files that declare what `module` imports by name and that
+    /// nobody has checked: not loaded, since nothing uses what they declare,
+    /// and with no entry in the check cache, which has one only for a file
+    /// without errors. By path. What `import N (..)` brings names no file.
+    pub fn unchecked_imports(&self, module: &Module) -> Vec<String> {
+        let Some(lib) = &self.session.library else {
+            return Vec::new();
+        };
+        let named: BTreeSet<usize> = (module.imports.iter())
+            .flat_map(|import| {
+                (import.items.iter()).map(|item| format!("{}.{}", import.path.text, item.name.text))
+            })
+            .filter_map(|name| {
+                (lib.index.owner(&name)).or_else(|| lib.index.owner(&format!("Std.{name}")))
+            })
+            .filter(|&f| lib.state[f] == LoadState::NotLoaded && !self.library_file_kept(f))
+            .collect();
+        (named.into_iter())
+            .map(|f| lib.index.files[f].path.clone())
+            .collect()
+    }
+
     /// How many library files there are besides the core, which every
     /// session loads as it starts.
     pub fn library_file_count(&self) -> usize {
@@ -2607,12 +2762,16 @@ impl Elaborator {
         // isn't cached: every `check --std` of it says so again. Other
         // sessions keep caching files whose pinned lints they never show.
         let clean = ok
+            && self.broken_library_file([f]).is_none()
             && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE)
             && !(self.options.library_lints && !diagnostics.is_empty());
         if let (Some(before), Some((unit, key))) = (before, &cached) {
             self.cache_after(f, before, clean, unit, key);
         }
         if !ok {
+            if let Some(lib) = &mut self.session.library {
+                lib.failed.insert(f);
+            }
             // Running out of resources isn't a bug in the file: it's the
             // answer for the program that needed it, as for the core.
             // Nor is a syntax error in a library file being edited.

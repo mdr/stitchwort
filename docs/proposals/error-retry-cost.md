@@ -1451,3 +1451,155 @@ At 6 levels the first went from 243 to 0.
   worked out.
 - *A helper to come.* `() => …` drafts one, which computes only in the next attempt. An error
   after it might be mended by that, so it isn't carried past that `let`.
+
+## 21. The receiver of a dot call, inferred twice (27 December 2026)
+
+SW-8780. A wrong argument inside *n* calls that are worked out and
+perform, with a dot call on each result, took twice the steps for each level more:
+
+```text
+((pick (Some lf) lf) (((pick (Some lst) lst) ()).take "a")).reverse
+```
+
+**Why.** Not a retry that is counted: `pure_first` fires once each time the innermost argument
+is reached, and that is what doubled. `x.reverse` is elaborated as `List.reverse x`, and to find
+that it is `List`'s, `x` is inferred and that is undone (`dot::prefix_form`). Where `x` failed,
+its error was dropped and the call elaborated by dot notation, which infers `x` first. That is
+the same inference from the same state, so it fails the same. With an `x` that has another such
+call in an argument, each level did all below it twice.
+
+**What is built.** The error is kept for that second time (`dot::FailedReceiver`, which has the
+argument), in one place, and is given again only if the call, the solutions, all else the
+attempt keeps, the context and the rules in force are what they were and nothing was undone in
+between. It isn't kept if it waits for more to be known, is for want of room, or if the receiver
+left more than warnings beside it: a drafted helper, another arm's error, an open goal, or notes
+for the editor. It needs no marks (`unavoidable.rs`) and no bound by steps.
+
+| levels | steps, before | after | `pure_first` fired, before | after |
+|---|---|---|---|---|
+| 4 | 151,217 | 75,237 | 45 | 21 |
+| 8 | 2,605,241 | 298,327 | 765 | 73 |
+| 16 | no verdict in a minute | 1,491,863 | | 273 |
+
+[measured]
+
+**What is left.**
+
+- The steps grow as the square of the depth: each level is tried as plain code, all the way
+  down, before it is run.
+- With code navigation on (the language server, `check --index`) a receiver that failed may
+  have noted what its names refer to and the types of its parts, and then its error isn't kept.
+  The steps still double there, from a lower start: 705,551 at 8 levels (2,605,241 before),
+  2,198,987 at 10 and 7,699,895 at 12, where a plain `check` takes 746,693 [measured with
+  `check --index`]. The references could be kept with the error and noted again. The types may
+  mention unknowns that are undone, so they would have to be printed first.
+- Nor is it kept for a receiver that had several wrong arms or drafted a helper before it
+  failed, which can still double. A `match` with one wrong arm at each level doesn't: 602,117
+  steps to 131,346 at 6 levels [measured].
+- With each call in a lambda given to the last (`lf (xs.map (x => (…).length))`), other retries
+  fire at each level too: 576,479 steps to 409,280 at only 2 levels [measured].
+
+## 22. What a signature rules out in every way (27 December 2026)
+
+SW-8848 and SW-8849, from trial 17. (Section 20 is SW-8796's and 21 SW-8780's.) The design and its
+programs are in [SW-8848-failed-definition-search.md](../reviews/SW-8848-failed-definition-search.md).
+
+Two errors were found at once and then again in every other way of checking the proof:
+
+- **A pattern on a type that failed.** `Short` has an error, so a stand-in takes its place, which
+  computes to nothing. `let (kind, …) := needed row …`, whose type is `Short …`, then can't be right.
+- **A missing field.** `house.onHand`, where `(house: House)` is written and no `onHand` is in scope.
+
+Ending the search at such an error wherever the type is worked out would refuse right proofs. The first
+way may solve a type parameter from the goal and the second from the arguments, so `x => x.stock` can be
+wrong while `x` is an `Other` and right once it is a `House`. The same goes for a pattern, and for a dot
+call on `x`, whose function is another one then.
+
+**What is built.** `signature_types.rs` says of an expression what a signature or an annotation says of
+its type, with every argument left open. It knows a plain name applied to plain arguments, a parameter
+with a written type, and a `let` of either. The two errors are certain (`Diagnostic::with_certain`) where
+that alone gives the failed definition, or the data type. All retries heed a certain error already.
+
+**Not covered**, so tried in every way as before: a value from a dot call (`books.needed x`), a lambda's
+plain parameter, a pattern's variable, a type that a `match` works out further, and a `match` on several
+things.
+
+**Why nothing accepted is refused.** What a signature has at its head for all arguments it has for those
+of any way, and names are found in the scope alone. "Failed" is final: a stand-in is made when the
+check of a definition, and of its whole recursive group, has ended. Assumed and not proved: that every
+way elaborates what is written. The rule for names (SW-8667) assumes that too.
+
+The trial, whole project, with both rules [measured by the coordinator, the same warm cache on both sides]:
+
+| | M steps before | after | time before | after |
+|---|---|---|---|---|
+| `receivedNeeded` (a pattern on `Short`) | 741.0 | 14.5 | 229 s | 5.4 s |
+| `noticedKeeps` (a missing field), each of two rounds | 476.2 | 18.1 | 162 to 205 s | 7 s |
+
+All 143 retries of `receivedNeeded` and all 101 of `noticedKeeps` had failed. A small proof under *n* named
+`match`es, thousands of steps [measured]:
+
+| *n* | right | pattern on a failed type, before | after | missing field, before | after |
+|---|---|---|---|---|---|
+| 2 | 2.7 | 5.0 | 2.3 | 3.0 | 1.7 |
+| 4 | 6.8 | 15.3 | 4.3 | 10.9 | 3.5 |
+| 6 | 12.9 | 35.7 | 7.2 | 27.9 | 6.1 |
+
+**The alarm.** A shadow compiler goes on trying where a mark would stop and says if a later way succeeds.
+As built, none did on 13 small programs [measured]. Told to mark by the worked-out type instead, the same
+compiler reported nine right proofs: six for the pattern (`apart`, `apartFirst`, `apartMatch`, `byLet`,
+`byParameter`, and `opened`, a dot call on a plain parameter) and three for the field (`field`,
+`lambdaField`, `lambdaFirst`). `opened` and `field` are in
+[right-beside-a-failed-definition.sw](../../examples/reject/right-beside-a-failed-definition.sw).
+
+**Tried and dropped:** a smaller allowance of steps once a declaration is known to mention a failed one. For
+every allowance there is a right theorem that needs more, so it would be reported.
+
+## 23. What an undone try found in other arms (27 December 2026)
+
+SW-8823, SW-8819. A `match` checks all its arms and fails with one error; the others were noted
+aside (`Attempt::branch_errors`) and reported after it. But undoing a try drops what it noted. So
+where a try was undone and its error reported all the same, one arm was reported, and the next only
+once that was mended.
+
+**Measured** on 450 random definitions of nested `match`es in arguments, receivers and lambdas,
+852 wrong arms at known places: 120 weren't reported, in 85 definitions. Now 24 are missed, in
+16. No error is at an arm that is right, but for one that was there before, and none is given twice.
+
+**What is built.** An error takes the others with it (`Detail::beside`) wherever its try is undone:
+`Snapshot::restore_with`, `Said::again_with`, `undo::transaction`. If the error is dropped, so are
+they. They are put in the report once the declaration has failed for good.
+
+- *Nothing decides on them.* They aren't in `branch_errors`, which `cases_followed`,
+  `one_by_one` and `failed_part` read to choose what is tried next. So the tries are the same, and
+  with them what is accepted, the terms and the steps.
+- *Only an arm that is wrong in every try.* Where another way was tried and failed too, and the
+  first error is the one reported, only those of its others stay that are where the second found
+  one (`undo::wrong_too`). An arm that is right once it is run fails in the first check, which
+  leaves its calls as written, and must not be reported.
+- *Each once.* Two tries around an arm may both have noted its error. The list is flat and has each
+  error once, so it is as long as the arms that are wrong, not doubled at each level.
+- *Not one that waits for a run, beside a certain error.* A name that means nothing, or a field that a
+  signature rules out (section 22), ends the search before anything is run. An arm that fails
+  because a computation in it wasn't run may then be right, and isn't told. (Beside an unknown name
+  it was, before.)
+- *Not in other words.* One at a place that is reported already isn't added.
+- *One for each `match` on the wrong thing.* Where a `match` in a proof is on something its goal
+  hasn't got, every arm fails for that. The search for a near miss notes such a `match`
+  (`SaidWhere::elsewhere`), and one error in its arms is enough. That can hold back a mistake of
+  another kind in a second arm of it, until the first is mended.
+
+**An arm that ran out** (SW-8819) stops the check of its `match`, and the error of a wrong arm
+before it was dropped. It goes beside the resource error now and is reported in its place, with a
+note, as SW-8807 does for another way that ran out. Not one that the second check might mend: at a
+tactic with more to try, or about a computation not run yet.
+
+**What is left.**
+
+- *Beside an error that no run can avoid* (section 20), the code isn't run, so nothing says whether a
+  run would have mended the other arms. They are dropped unless marked themselves: `n + "a"` in
+  the second arm where the first is `(n + 1).nope` and a third has `xs.map …`. These are the 24, as
+  far as looked at. To keep them, the error of an arm must be marked as unavoidable too, with what
+  it depends on, as in section 20.
+- *An arm after one that ran out* isn't checked: there are no steps left to check it with.
+- *`if`* stops at its first wrong branch, in every try.

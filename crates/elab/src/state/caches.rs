@@ -39,6 +39,9 @@ pub(crate) struct Caches {
     /// failed in: not tried again until that changes (`dot::infer_call`). Each
     /// with the form's error, if it was elaborated.
     pub(crate) dot_failed: RefCell<HashMap<(dot::CallKey, usize, usize), Option<Diagnostic>>>,
+    /// The receiver that failed last while a dot call's head was looked for,
+    /// until something is undone (`dot::FailedReceiver`).
+    pub(crate) failed_receiver: RefCell<Option<Box<dot::FailedReceiver>>>,
     /// Each definition's congruence lemmas for `rewrite`
     /// (`congruence::candidates`), with how many definitions there were
     /// when they were looked up: a later declaration may add one; and the
@@ -110,6 +113,7 @@ impl Caches {
         let Caches {
             dot_heads: _,
             dot_failed: _,
+            failed_receiver: _,
             cong_candidates,
             result_heads,
             decision_order,
@@ -142,6 +146,7 @@ impl Caches {
     pub(crate) fn forget_dot_calls(&mut self) {
         self.dot_heads.get_mut().clear();
         self.dot_failed.get_mut().clear();
+        *self.failed_receiver.get_mut() = None;
     }
 
     /// Forgets what was only found because the declaration before had run
@@ -176,6 +181,7 @@ impl Caches {
         let Caches {
             dot_heads: _,
             dot_failed: _,
+            failed_receiver: _,
             cong_candidates,
             result_heads,
             decision_order,

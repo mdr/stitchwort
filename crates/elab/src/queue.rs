@@ -345,7 +345,7 @@ pub(crate) struct Queue {
 }
 
 /// The queue's lengths at a snapshot.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Mark {
     items: usize,
     log: usize,
@@ -1180,8 +1180,7 @@ pub(crate) fn tactic_or_wait(
         Err(e) if !crate::undo::fatal(&e) => {
             let said = before.restore_saying(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
-                said.again(cx);
-                return Err(e);
+                return Err(said.again_with(cx, e));
             };
             let check = WaitingTactic {
                 expr: expr.clone(),
@@ -1218,10 +1217,7 @@ impl Check for WaitingTactic {
                 let said = before.restore_saying(cx);
                 match search_pending_in(cx, &expected)? {
                     Some(m) => Ok(Resumed::Waiting(on(m))),
-                    None => {
-                        said.again(cx);
-                        Err(e)
-                    }
+                    None => Err(said.again_with(cx, e)),
                 }
             }
             Err(e) => Err(e),

@@ -312,6 +312,9 @@ pub struct Detail {
     /// was taken as written, so where it is run instead, that way's error is
     /// about the result, or is another mistake, and is the one to report.
     pub unrun: bool,
+    /// Set on the error that a pattern takes apart a value whose type is a
+    /// call of a definition that failed, which computes to nothing.
+    pub of_failed: bool,
     /// Set on a type mismatch that prints an unknown nothing has worked out,
     /// so that one which knew what it is can be reported instead.
     pub unknown_shown: bool,
@@ -336,6 +339,13 @@ pub struct Detail {
     /// another way didn't finish: the resource error that stopped that one
     /// ([`Diagnostic::ran_out`]).
     pub ran_out: Option<Diagnostic>,
+    /// With [`Self::failed_first`]: that one is the error of another arm of a
+    /// `match` than the one that ran out, not of another way.
+    pub in_another_arm: bool,
+    /// The errors of other arms that the try which failed with this one found,
+    /// where that try was undone. They are reported if this one is, and go
+    /// with it if it is dropped; nothing the elaborator decides reads them.
+    pub beside: Vec<Diagnostic>,
 }
 
 /// [`Detail::unavoidable`]: the error is the same wherever these are.
@@ -749,9 +759,77 @@ impl Diagnostic {
         self.detail.as_ref().is_some_and(|d| d.ill_typed)
     }
 
+    /// The errors of other arms found with this one ([`Detail::beside`]).
+    pub fn beside(&self) -> &[Diagnostic] {
+        self.detail.as_ref().map_or(&[], |d| &d.beside)
+    }
+
+    /// [`Self::beside`], to change them.
+    pub fn beside_mut(&mut self) -> &mut [Diagnostic] {
+        self.detail.as_mut().map_or(&mut [], |d| &mut d.beside)
+    }
+
+    /// Adds the errors of other arms found with this one ([`Detail::beside`]),
+    /// and those beside them. Each is there once, however many of the tries
+    /// around an arm noted it: twice at each level would be 2^levels.
+    pub fn with_beside(mut self, others: Vec<Diagnostic>) -> Self {
+        if others.is_empty() {
+            return self;
+        }
+        let place = |e: &Diagnostic| e.primary_span().map(|at| (at.start, at.end));
+        let beside = &mut self.detail_mut().beside;
+        let mut there: std::collections::BTreeMap<_, Vec<usize>> = Default::default();
+        for (i, e) in beside.iter().enumerate() {
+            there.entry(place(e)).or_default().push(i);
+        }
+        for mut other in others {
+            let more = other.take_beside();
+            for e in std::iter::once(other).chain(more) {
+                let same = there.entry(place(&e)).or_default();
+                let is_e = |b: &Diagnostic| {
+                    (b.primary_span(), b.code, &b.message) == (e.primary_span(), e.code, &e.message)
+                };
+                if !same.iter().any(|&i| is_e(&beside[i])) {
+                    same.push(beside.len());
+                    beside.push(e);
+                }
+            }
+        }
+        self
+    }
+
+    /// Drops the errors beside this one that aren't to be `kept`.
+    pub fn keep_beside(mut self, kept: impl Fn(&Diagnostic) -> bool) -> Self {
+        if let Some(detail) = &mut self.detail {
+            detail.beside.retain(kept);
+        }
+        self
+    }
+
+    /// Takes the errors beside this one, in the source's order.
+    pub fn take_beside(&mut self) -> Vec<Diagnostic> {
+        let mut taken = match &mut self.detail {
+            Some(detail) => std::mem::take(&mut detail.beside),
+            None => Vec::new(),
+        };
+        taken.sort_by_key(|e| e.primary_span().map(|at| at.start));
+        taken
+    }
+
     /// Whether this error is certain ([`Detail::certain`]).
     pub fn is_certain(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.certain)
+    }
+
+    /// Whether a pattern met a type that failed ([`Detail::of_failed`]).
+    pub fn is_of_failed(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.of_failed)
+    }
+
+    /// Notes that a pattern met a type that failed ([`Detail::of_failed`]).
+    pub fn with_of_failed(mut self) -> Self {
+        self.detail_mut().of_failed = true;
+        self
     }
 
     /// Marks this error certain ([`Detail::certain`]).
@@ -1031,6 +1109,27 @@ impl Diagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two tries at each of 20 levels note the errors of the arms inside, and
+    /// each is kept once, not 2^20 times.
+    #[test]
+    fn an_error_beside_another_is_kept_once() {
+        let mut e = Diagnostic::error("E-TEST", "innermost");
+        for level in 0..20 {
+            let arm = Diagnostic::error("E-TEST", format!("arm {level}"));
+            let noted = vec![e.clone(), arm.clone()];
+            e = arm.with_beside(noted.clone()).with_beside(noted);
+        }
+        let mut beside: Vec<String> = (e.take_beside().into_iter())
+            .inspect(|e| assert!(e.beside().is_empty()))
+            .map(|e| e.message.clone())
+            .collect();
+        beside.sort();
+        let mut expected: Vec<String> = (0..20).map(|level| format!("arm {level}")).collect();
+        expected.push("innermost".to_string());
+        expected.sort();
+        assert_eq!(beside, expected);
+    }
 
     /// Each kind's constructor sets the code users see and the kind the
     /// compiler reads together (SW-1974).

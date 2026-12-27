@@ -40,7 +40,7 @@ fit the laws, but proofs accepted today would be refused. With `small: {Fail}` h
 A proof carried over from `{Fail}`, which the compiler's own note advises, is at risk in the same way.
 The terms and hashes of such programs would move too.
 
-## B, proposed: move the goal by a proved equation
+## B, built: move the goal by a proved equation
 
 Five equations, each for any two rows that have abilities, and any `m` between them:
 
@@ -50,39 +50,60 @@ Five equations, each for any two rows that have abilities, and any `m` between t
     translate m (xs.flatMap f)            = xs.flatMap (x => translate m (f x))
     translate m (xs.foldLeft initial f)   = xs.foldLeft initial (y x => translate m (f y x))
 
-All five are proved as library code, 4 to 7 lines of proof each, from `Effect.translateBind` and
-`Effect.bindCong` **[measured]**: [SW-8873-moved-loops.sw.txt](SW-8873-moved-loops.sw.txt), checked as
-`Effect/Moved.sw` in a copy of the library. The rows are written `Effects.Ops op res`, so the empty row
-and a bare row variable `{e}` aren't covered; a pure function isn't moved in this way.
+They are the library's, `Effect.translateMap` and so on in `Effect/Moved.sw`, 3 to 7 lines of proof each,
+from `Effect.translateBind` and `Effect.bindCong`. The rows are written `Effects.Ops op res`, so the empty
+row and a bare row variable `{e}` aren't covered; a pure function isn't moved in this way.
 
-**How the compiler finds them.** By a mark that only the library may use (`@[moved]`, say), on an
-equation whose left side is `translate m (F … f …)`. No name of a function is in the compiler, and a loop
-added to the library later gets the mark with its equation.
+**How the compiler finds them.** By a mark that only the library may use, `@[loop.moved]` (a provisional
+name), on an equation whose left side is `translate m (F … f …)`. No function's name is in the compiler, and
+a loop added to the library later gets the mark with its equation. An equation is used where its file is one
+that the module needs, so that a proof doesn't depend on what else is loaded: `Sql/Steps.sw`, which has the
+laws about loops, imports them.
 
-**When.** Only after a law, or the law in `cases then law`, has failed against a goal with a moved loop.
-`fallback_notes` (crates/elab/src/check/compare.rs) sees the failed call and the goal, and
-`with_moved_note` (messages.rs) already recognises "moved on one side only". The retry must come before
-the error is made, in `fallback_with_holes` or beside it. It rewrites the goal with the equation, tries the
-law once more, and carries the proof back with the equation. A proof that passes never gets there.
+**When.** Only once the declaration has failed for good, in the second check that `crates/elab/src/further.rs`
+makes of it. The first check only notes that a law failed against a goal waiting for a moved loop. This is
+what settles "a failure is information elsewhere": whatever reads a failure in the first check, reads the
+same as before, so everything accepted before is accepted with the same term, and a proof found in the new
+way that a later step refuses can only be that of a declaration which was refused anyway.
 
-**What it could get wrong.**
+**What is done** (`crates/elab/src/moved_loop.rs`). The goal is followed to what it waits for, through the
+functions that run the program, to a `translate` of a loop with an equation. The goal is rewritten by it, as
+`rewrite Effect.translateMap then law` would, and the law is tried once more. A loop moved twice is done
+again inside that try, a move at a time. Only for propositions. The try has steps of its own, and running
+out of them isn't an error.
 
-- The failure may surface in an argument. In `rule => Sql.Steps.map (room => cases)` the error reported
-  today is the inner `cases` on `_f room`, not the mismatch **[measured]**. So the retry has to compare the
-  law's conclusion with the goal first, before the arguments.
-- A failure is information elsewhere: a retry, an `Or`'s sides, hints that drop an item. A proof found
-  where one failed can change what is chosen, so every caller of the fallback is to be looked at.
-- The goal may hold several moved loops, or one under two moves. Take the outermost, once; no search.
-- The second try must have steps of its own: running out is fatal.
-- The proof term holds the equation, which uses `Quot.sound`, as `Effect.translateBind` does.
-- The goal has the loop under the program's `() => …`. The rewrite needs the motive that abstracts the
-  moved loop alone, and `m` must be the same term in both places.
+**If that fails too**, the error is the law's own, at the same place. It no longer says to write the
+lambda, which wouldn't help, but marks what failed once the loop was moved (`note one` for `note job`), or
+says that the try took too many steps.
 
-**Estimate.** The equations and the mark 20 minutes, the retry 60 to 90, tests and a review of the callers
-40: about two and a half hours of an Opus lane. First a pilot: write the rewrite by hand in the proof of
-`listed`, and see that the law then fits.
+**Measured** (27 December 2026, evaluation steps of the whole declaration, one run each):
+
+| Proof | with the lambda | by name, before (refused) | by name, now |
+|---|---|---|---|
+| `Sql.Steps.map (room => cases)` | 0.5 M | 1.6 M | 5.7 M |
+| `Sql.Steps.filterMap`, `flatMap`, `foldLeft` | 0.3 to 0.4 M | 1.6 M | 5.0 to 5.3 M |
+| a loop in a loop | 0.6 M | 9.8 M | 12.1 M |
+| `Sql.WorkerSteps.forEach` over a function that writes | 0.3 M | 31.7 M | 37.1 M |
+| `cases then Sql.Steps.mapThen …` | 1.1 M, 0.1 s | 161.6 M, 13.6 s | 149.4 M, 13.4 s |
+
+So a proof by name passes, but costs what the refusal cost: the first check has to fail first. That is
+little for a law by itself. After `cases then` it is 13 s, since `cases` goes on splitting where its `then`
+fails, for as long as it is allowed. Trying the moved loop there at once would save that, and would change
+the terms of proofs that pass today by a later split.
 
 ## C, not taken: a second law for each loop
 
 `Sql.Steps.mapMoved` and its like, about a moved loop. Small, and in the library alone, but one more name
 to learn for each loop and kind of handler, and `.view` still isn't the same to the law.
+
+## Since then: the message (SW-8886)
+
+`rule => Sql.Steps.map (room => cases)` now reports the law, with the note about the moved loop, and not
+the inner `cases` on `_f room`. The note was looked for already, by comparing the law's conclusion with the
+goal, but `Sql.Stepping.Steps _failing _rule (…)` computes to nothing while `_failing` is unknown, so the
+two had no part in common. The unknowns that fit the goal are now worked out for that comparison alone
+(`moved_apart`, crates/elab/src/check/apply.rs), and undone after it.
+
+Where the proof is `rule => cases then Sql.Steps.mapThen (room => …) (views => …)` and what is given for an
+item doesn't prove it, the error is still the inner `cases`: `mapThen` proves something of `next (xs.map f)`
+with `next` unknown, which doesn't say where in the goal the loop is.

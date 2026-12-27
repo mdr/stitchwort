@@ -36,6 +36,7 @@ use crate::check::{Ctx, Mark, Result, infer, insert};
 use crate::kernel;
 use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound};
+use crate::said_where::Asked;
 use crate::undo::Snapshot;
 
 /// The most steps one search takes: a goal that needs more to be read is
@@ -925,15 +926,22 @@ fn noted(
         }
         found
     });
+    if !found.is_empty() {
+        let arms = (alts.iter()).filter_map(|alt| Some(alt.body.as_ref()?.span()));
+        cx.e.decl.said_where.elsewhere(arms);
+    }
     let mut e = e;
     // An error that lists the `match`'s missing cases points at the warning.
     let warned_of = e.missing_data().is_some() && alternative(alts, &e).is_none();
-    let look_again = |at: Span, said: Option<String>| {
-        let arms = alts
-            .iter()
-            .filter_map(|alt| Some(alt.body.as_ref()?.span()));
-        cx.e.decl.said_where.note(at, arms, said);
+    let arms = || -> Vec<Span> {
+        (alts.iter())
+            .filter_map(|alt| Some(alt.body.as_ref()?.span()))
+            .collect()
     };
+    // One on another expression too may still decide that.
+    let alone = on.len() == 1;
+    let look_again =
+        |at: Span, said: Option<String>| cx.e.decl.said_where.note(at, arms(), said, alone);
     for (at, place) in found {
         let mut said = false;
         if let InPlace::Next { text, plain: false } = &place {
@@ -941,8 +949,8 @@ fn noted(
         }
         // The errors of the other alternatives are reported beside `e`, in
         // the source's order.
-        let mut others = cx.e.attempt.branch_errors.borrow_mut();
-        let others = others.iter_mut().filter(|e| alternative(alts, e).is_some());
+        let mut branches = cx.e.attempt.branch_errors.borrow_mut();
+        let others = (branches.iter_mut()).filter(|e| alternative(alts, e).is_some());
         for e in others.chain([&mut e]) {
             match &place {
                 InPlace::Other(text) => label(e, at, text),
@@ -958,6 +966,11 @@ fn noted(
         if said && !warned_of {
             let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
             warnings.retain(|w| w.kind != Kind::MatchNotFound || w.primary_span() != Some(at));
+            if alone {
+                crate::said_where::follows_from_outer(&mut warnings, &arms(), || {
+                    branches.iter().chain([&e])
+                });
+            }
         }
     }
     e
@@ -1070,7 +1083,7 @@ fn asked_instead(
     goal: &Value,
     later: &[&Expr],
     unsettled: &mut bool,
-) -> Result<Option<String>> {
+) -> Result<Option<Asked>> {
     if matches!(expr, Expr::Var(_)) || !proposition(cx, goal)? {
         return Ok(None);
     }
@@ -1119,7 +1132,8 @@ fn asked_instead(
         None => search.worded(&next, &[])?.0,
     };
     let asked = search.cx.show_term(&asked);
-    Ok(Some(match given {
+    let idle = given.is_none();
+    let text = match given {
         Some(name) => format!(
             "in {}, but the goal's next decision is on `{asked}`, which this `match` leaves open",
             name.as_deref().unwrap_or("a hypothesis")
@@ -1128,7 +1142,8 @@ fn asked_instead(
             "not in the goal, so this `match` decides nothing there: the goal's next decision is \
              on `{asked}`"
         ),
-    }))
+    };
+    Ok(Some(Asked { text, idle }))
 }
 
 fn label(e: &mut Diagnostic, at: Span, text: &str) {

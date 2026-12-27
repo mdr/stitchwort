@@ -255,6 +255,9 @@ struct Probe {
     /// Completion after a `.`: where the name after it starts
     /// ([`Elaborator::probe_members`]), and what can be written there.
     members_at: Option<(FileId, u32)>,
+    /// A file to be checked, not replayed from the check cache, for what
+    /// only checking records ([`Elaborator::check_afresh`]).
+    afresh: Option<FileId>,
     members: Option<Vec<crate::nav::ScopeName>>,
     /// The text of the declaration the probed position is in: its steps
     /// are recorded, and only its ([`Elaborator::probe_declaration`]).
@@ -1885,6 +1888,23 @@ impl Elaborator {
         };
     }
 
+    /// Has the namespace of `file` checked rather than replayed from the
+    /// check cache, for what is recorded only as it is checked
+    /// ([`Elaborator::record_expansions`]). Call before loading the file, in
+    /// a session that records navigation: without it, single proofs are
+    /// replayed too.
+    pub fn check_afresh(&self, file: FileId) {
+        self.goals.borrow_mut().probe = Probe {
+            afresh: Some(file),
+            ..Probe::default()
+        };
+    }
+
+    /// Ends what [`Elaborator::check_afresh`] asked for.
+    pub(crate) fn end_check_afresh(&self) {
+        self.goals.borrow_mut().probe.afresh = None;
+    }
+
     /// What [`Elaborator::probe_members`] found, once: none if checking
     /// never reached the `.`.
     pub fn take_probed_members(&self) -> Option<Vec<crate::nav::ScopeName>> {
@@ -1910,11 +1930,12 @@ impl Elaborator {
         self.goals.borrow_mut().probe.members = Some(members);
     }
 
-    /// Whether a context, or the members after a `.`, are asked for in one
-    /// of `files`.
+    /// Whether one of `files` is asked about: a context, the members after a
+    /// `.`, or what only checking it records.
     pub(crate) fn probes_one_of(&self, files: &[crate::project::SourceUnit]) -> bool {
         let probe = &self.goals.borrow().probe;
-        let Some((probed, _)) = probe.want.or(probe.members_at) else {
+        let at = probe.want.or(probe.members_at).map(|(file, _)| file);
+        let Some(probed) = at.or(probe.afresh) else {
             return false;
         };
         files.iter().any(|f| f.file == Some(probed))

@@ -32,7 +32,7 @@
 //! evaluated to show it.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::ThreadId;
@@ -44,6 +44,7 @@ use stitchwort_core::term::Name;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, RecordedSources, Severity, Span};
 
 use crate::Elaborator;
+use crate::module::{FAILED_DEPENDENCY, USES_FAILED};
 
 static SINK: OnceLock<fn(&str)> = OnceLock::new();
 
@@ -154,6 +155,12 @@ pub struct Found {
     /// The namespaces checked to their end, by name, with what each has to
     /// report besides errors: warnings, lints and open goals.
     pub finished: Vec<(String, RecordedSources, Vec<Diagnostic>)>,
+    /// The syntax errors of the project's namespaces, by name
+    /// ([`note_syntax_errors`]).
+    pub syntax: Vec<(String, RecordedSources, Vec<Diagnostic>)>,
+    /// How many diagnostics of a namespace that uses one of `syntax` are left
+    /// out, by its name ([`InReport::Hidden`]).
+    pub hidden: BTreeMap<String, usize>,
 }
 
 static FOUND: Mutex<Found> = Mutex::new(Found {
@@ -161,10 +168,34 @@ static FOUND: Mutex<Found> = Mutex::new(Found {
     lasting: Vec::new(),
     passed: BTreeSet::new(),
     finished: Vec::new(),
+    syntax: Vec::new(),
+    hidden: BTreeMap::new(),
 });
 
 fn found() -> std::sync::MutexGuard<'static, Found> {
     FOUND.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Notes the syntax errors of a project's namespaces, given by name, before
+/// any is checked, if the host wants notes ([`report_to`]). They are in the
+/// report whatever the check finds. A parallel check notes them twice.
+pub fn note_syntax_errors<'n>(
+    namespaces: impl IntoIterator<Item = (&'n String, &'n [Diagnostic])>,
+) {
+    if SINK.get().is_some() {
+        let sources = stitchwort_syntax::recorded_sources();
+        found().syntax = (namespaces.into_iter())
+            .map(|(name, errors)| (name.clone(), sources.clone(), errors.to_vec()))
+            .collect();
+    }
+}
+
+/// Notes that `count` diagnostics of the namespace called `name` are left out
+/// ([`InReport::Hidden`]), in place of those counted while it was checked.
+pub fn note_hidden(name: &str, count: usize) {
+    if SINK.get().is_some() {
+        found().hidden.insert(name.to_string(), count);
+    }
 }
 
 /// Notes the errors among `diagnostics`, found in a declaration or a file
@@ -180,11 +211,17 @@ pub fn note_errors<'d>(
         return;
     }
     // A cancelled check says nothing about the program.
-    let errors: Vec<Diagnostic> = diagnostics
+    let mut errors: Vec<Diagnostic> = diagnostics
         .into_iter()
         .filter(|d| d.severity == Severity::Error && d.kind != Kind::Resource(Limit::Cancelled))
         .cloned()
         .collect();
+    if let InReport::Hidden(name) = IN_REPORT.with_borrow(Clone::clone) {
+        errors.retain(|d| d.code != FAILED_DEPENDENCY);
+        let own = errors.len();
+        errors.retain(|d| d.code == USES_FAILED);
+        *(found().hidden.entry(name.to_string())).or_default() += own - errors.len();
+    }
     if !errors.is_empty() {
         let sources = stitchwort_syntax::recorded_sources();
         let mut found = found();
@@ -193,7 +230,7 @@ pub fn note_errors<'d>(
         let (after, resources) = match IN_REPORT.with_borrow(Clone::clone) {
             InReport::Yes => (Some(Arc::default()), true),
             InReport::OncePassed(after) => (Some(after), false),
-            InReport::No => (None, false),
+            InReport::No | InReport::Hidden(_) => (None, false),
         };
         if let Some(after) = after {
             let lasting =
@@ -212,6 +249,10 @@ pub enum InReport {
     #[default]
     Yes,
     No,
+    /// The namespace of this name uses one with a syntax error, so what it
+    /// finds is mostly a consequence and is counted rather than shown, but
+    /// for `E-USES-FAILED`, which leads back to the syntax error.
+    Hidden(Arc<str>),
     /// Another check reports, and finds the same if these namespaces, all
     /// that it uses, pass. If one fails, what an error here rests on may
     /// have failed, and the report then says that instead.
@@ -221,6 +262,11 @@ pub enum InReport {
 thread_local! {
     /// Of what this thread checks.
     static IN_REPORT: RefCell<InReport> = const { RefCell::new(InReport::Yes) };
+}
+
+/// Whether what this thread's check finds is left out ([`InReport::Hidden`]).
+fn is_hidden() -> bool {
+    IN_REPORT.with_borrow(|report| matches!(report, InReport::Hidden(_)))
 }
 
 /// Runs `check`, the check of a namespace.
@@ -250,6 +296,11 @@ pub fn note_passed<'n>(names: impl IntoIterator<Item = &'n String>) {
 /// and comes again at every call.
 pub fn each_lasting_error(mut see: impl FnMut(&RecordedSources, &Diagnostic)) {
     let found = found();
+    for (_, sources, errors) in &found.syntax {
+        for error in errors {
+            see(sources, error);
+        }
+    }
     for (sources, error, after) in &found.lasting {
         if after.iter().all(|name| found.passed.contains(name)) {
             see(sources, error);
@@ -266,7 +317,7 @@ pub fn note_finished(name: &str, diagnostics: &[Diagnostic]) {
         return;
     }
     let rest = (diagnostics.iter())
-        .filter(|d| d.severity != Severity::Error)
+        .filter(|d| d.severity != Severity::Error && !is_hidden())
         .cloned()
         .collect();
     let sources = stitchwort_syntax::recorded_sources();
@@ -397,7 +448,7 @@ pub(crate) fn retrying(e: &Elaborator, first: &Diagnostic) -> Retrying {
         r.borrow().len() == 1
     });
     if outermost {
-        let to_show = e.is_shown_while_held(first);
+        let to_show = !is_hidden() && e.is_shown_while_held(first);
         set_retrying(to_show.then(|| (stitchwort_syntax::recorded_sources(), first.clone())));
         if SHOW.get().is_some() {
             let budget = &e.kernel.machine.budget;
