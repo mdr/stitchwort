@@ -590,6 +590,7 @@ pub(crate) fn check_match_named(
 /// has any, then against `goal` as it is. An error says where the goal has
 /// something close to what the `match` is on ([`near::explained`]).
 pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    near::looked_at(cx, expr, goal)?;
     let mark = cx.mark();
     check_match_apart(cx, expr, goal).map_err(|e| near::explained(cx, expr, goal, mark, e))
 }
@@ -1479,7 +1480,11 @@ fn split_ready(
     let ready = (|| -> Result<std::result::Result<Box<Split>, Term>> {
         let exprs = one_scrutinee(cx, term, ty, span, name, true)?;
         let columns = vec![Column::Expr(0)];
-        let read = Box::<Read>::default();
+        // As a written `match` leaves them ([`blocker`]).
+        let read = Box::new(Read {
+            untouched: untouched::levels(cx, &exprs, base)?,
+            ..Read::default()
+        });
         let skip = Some(skip);
         let g = cx.g();
         let read = case_phase(&g, "generalise: look for it", || {

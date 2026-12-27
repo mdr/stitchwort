@@ -719,12 +719,11 @@ tasks:
   test:postgres:
     desc: "Std.Sql against a real PostgreSQL: each statement's answer compared with the model's (about a minute and a half; SEED=1 COUNT=40)"
     summary: |
-      Starts a throwaway PostgreSQL (nix's, on 127.0.0.1, in a temporary
-      folder), fills it from model values, sends the statements of fixed and
+      Starts a throwaway PostgreSQL (dev/with-postgres, so several can run
+      at once), fills it from model values, sends the statements of fixed and
       generated queries and writes of Std.Sql through Std.Postgres, reads
       the answers back with the library's readers and compares them with
-      the model's (docs/reviews/postgres-conformance/agreement.sw). It
-      stops the server it started and nothing else. A difference prints the
+      the model's (docs/reviews/postgres-conformance/agreement.sw). A difference prints the
       statement and both answers, and the last line says the seed. It ends
       with what became of each kind of generated operation, and fails when
       one never reached the server, was never saved or never gave a row.
@@ -735,23 +734,22 @@ tasks:
       SEED: '{{.SEED | default "1"}}'
       COUNT: '{{.COUNT | default "40"}}'
     cmds:
-      - nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/postgres-conformance/agree.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.COUNT}}
+      - dev/with-postgres -- sh docs/reviews/postgres-conformance/agree.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.COUNT}}
 
   test:postgres-race:
     desc: "Four sessions race through Sql.overPostgres on a real PostgreSQL, their answers judged by the model (about 20 s; SEED=1 ROUNDS=300)"
     summary: |
-      Starts a throwaway PostgreSQL (nix's, on 127.0.0.1, in a temporary
-      folder) and four sessions that go for the same few keys, then looks
+      Starts a throwaway PostgreSQL (dev/with-postgres, so several can run
+      at once) and four sessions that go for the same few keys, then looks
       for an order of their operations in which the model gives the same
-      answers and rows (docs/reviews/sql-over-postgres/race.sw). It stops
-      the server it started and nothing else. Needs
+      answers and rows (docs/reviews/sql-over-postgres/race.sw). Needs
       target/release/stitchwort (task build). No lane, verifier or tier
       runs it unasked (docs/testing.md).
     vars:
       SEED: '{{.SEED | default "1"}}'
       ROUNDS: '{{.ROUNDS | default "300"}}'
     cmds:
-      - nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/sql-over-postgres/race.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.ROUNDS}}
+      - dev/with-postgres -- sh docs/reviews/sql-over-postgres/race.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.ROUNDS}}
 
   with-postgres:
     silent: true
@@ -769,6 +767,21 @@ tasks:
     desc: Test dev/with-postgres on real servers (about 40 s, no build)
     cmds:
       - python3 dev/with-postgres_test.py
+
+  test:dev-tools:
+    desc: The tests of the Python tools in dev (dev/*_test.py), all of them even when one fails (about 15 s, no build)
+    summary: |
+      Two slow ones have tasks of their own: dev/with-postgres_test.py (task
+      test:with-postgres) and dev/bundle-projects_test.py (task test:bundles).
+    cmds:
+      - |
+        failed=
+        for test in dev/*_test.py; do
+          case $test in dev/with-postgres_test.py | dev/bundle-projects_test.py) continue ;; esac
+          echo "== $test"
+          python3 -W ignore "$test" || failed="$failed $test"
+        done
+        [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
 
   test:bundles:
     desc: Check the playground project manifests (web/bundle-projects.sh; no WebAssembly build or browser)

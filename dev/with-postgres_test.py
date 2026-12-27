@@ -92,6 +92,10 @@ class WithPostgres(unittest.TestCase):
         self.assertIn("the server's log:", err)
         self.assertIn("STATEMENT:  select nonsense", err)
 
+    def test_the_command_can_read_the_log(self):
+        query = "psql -qc 'select nonsense' 2>/dev/null; grep -c 'STATEMENT:  select nonsense' \"$WITH_POSTGRES_LOG\""
+        self.assertEqual(self.run_script("--", "sh", "-c", query), (0, "1\n", ""))
+
     def test_an_icu_locale_orders_texts_as_a_dictionary_does(self):
         query = "select string_agg(x, ' ' order by x) from (values ('apple'), ('Zebra')) t(x)"
         self.assertEqual(self.run_script("--", "psql", "-Atc", query)[1], "Zebra apple\n")

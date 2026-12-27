@@ -2362,17 +2362,34 @@ impl Elaborator {
         &mut self,
         skip: &BTreeSet<String>,
     ) -> Result<(), Vec<Diagnostic>> {
+        self.load_libraries(&self.library_files_except(skip))
+    }
+
+    /// The files [`Self::load_libraries_except`] loads.
+    fn library_files_except(&self, skip: &BTreeSet<String>) -> BTreeSet<usize> {
         let Some(lib) = &self.session.library else {
-            return Ok(());
+            return BTreeSet::new();
         };
         let index = &lib.index;
         let skipped: BTreeSet<usize> = (1..index.files.len())
             .filter(|&f| skip.contains(&index.files[f].path))
             .collect();
-        let wanted: BTreeSet<usize> = (1..index.files.len())
+        (1..index.files.len())
             .filter(|&f| (index.closure(&BTreeSet::from([f]), &|_| false)).is_disjoint(&skipped))
-            .collect();
-        self.load_libraries(&wanted)
+            .collect()
+    }
+
+    /// What [`Self::load_libraries_except`] has yet to load, in the order it
+    /// would: for a host that loads them one at a time
+    /// ([`Self::load_library_number`]).
+    pub fn library_files_left(&self, skip: &BTreeSet<String>) -> Vec<usize> {
+        let Some(lib) = &self.session.library else {
+            return Vec::new();
+        };
+        let wanted = self.library_files_except(skip);
+        (lib.index)
+            .load_order(&wanted, &|f| lib.state[f] == LoadState::Loaded)
+            .unwrap_or_else(|_| wanted.into_iter().collect())
     }
 
     /// Loads every library file that checks under this session's limits,

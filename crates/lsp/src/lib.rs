@@ -210,8 +210,33 @@ pub struct Options {
     pub faults: Arc<Faults>,
     /// The projects' start-up fills ([`Settings::startup_workers`]).
     pub fills: Arc<Fills>,
+    /// The projects whose library is still being checked, after their first
+    /// answers ([`Growing`]).
+    growing: Arc<Mutex<BTreeSet<PathBuf>>>,
     /// Set when the server stops for good: a library load in progress ends.
     stop: Arc<AtomicBool>,
+}
+
+/// While it lives, the project at this folder is in [`Options::growing`].
+struct Growing {
+    projects: Arc<Mutex<BTreeSet<PathBuf>>>,
+    root: PathBuf,
+}
+
+impl Growing {
+    fn new(options: &Options, root: &Path) -> Self {
+        lock(&options.growing).insert(root.to_path_buf());
+        Growing {
+            projects: options.growing.clone(),
+            root: root.to_path_buf(),
+        }
+    }
+}
+
+impl Drop for Growing {
+    fn drop(&mut self) {
+        lock(&self.projects).remove(&self.root);
+    }
 }
 
 /// The start-up fills (SW-4760, docs/proposals/parallel-checking.md 9.9):
@@ -602,6 +627,7 @@ impl Options {
             members: Arc::default(),
             faults: Arc::default(),
             fills: Arc::default(),
+            growing: Arc::default(),
             stop: Arc::default(),
         }
     }
@@ -1692,6 +1718,7 @@ fn search_worker(
     source: Arc<dyn Source>,
 ) -> bool {
     for job in jobs {
+        await_grown(&job, &options);
         if !run_search(job, &sender, &searches, &options, &*source) {
             return true;
         }
@@ -1701,6 +1728,22 @@ fn search_worker(
     #[cfg(not(target_family = "wasm"))]
     drop(WARM.with(|w| w.borrow_mut().take()));
     false
+}
+
+/// Before a search of a project's file: waits for the checker to have the
+/// whole library checked, or for the search to be cancelled. The search
+/// reads all of the library, which this thread would otherwise check from
+/// source too, at the same time, in a second session.
+fn await_grown(job: &SearchJob, options: &Options) {
+    let Some((root, ..)) = &job.search.target.project else {
+        return;
+    };
+    while !job.pending.cancel.load(Ordering::Relaxed)
+        && !options.stop.load(Ordering::Relaxed)
+        && lock(&options.growing).contains(root)
+    {
+        std::thread::sleep(FILL_POLL);
+    }
 }
 
 /// The text of a panic's payload.
@@ -4054,10 +4097,143 @@ pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
 }
 
 /// The check cache, written only while every file of the project is as on
-/// disk (an entry for unsaved text would only churn the cache).
+/// disk (an entry for unsaved text would only churn the cache). A library
+/// file's entry says nothing of the project's text, so it is always written.
 struct GatedCache {
     inner: CheckCache,
     writable: Rc<Cell<bool>>,
+    /// Told of each library file read, if the client shows progress.
+    library: Option<Rc<LibraryProgress>>,
+}
+
+/// What the user sees while the library is checked for a project: minutes
+/// in a folder whose cache has none of it. The files that the open file uses
+/// come first, and then its diagnostics; the rest after them
+/// (`LiveProject::grow_library`). It begins at the first library file with
+/// no entry, so a full cache shows nothing.
+struct LibraryProgress {
+    sender: Sender<Message>,
+    project: String,
+    files: usize,
+    /// The units of the library files looked up: a file is again after each
+    /// rewind below it.
+    seen: RefCell<BTreeSet<String>>,
+    /// The most files that were ready.
+    ready: Cell<usize>,
+    shown: Cell<bool>,
+    /// How often it has begun: a token serves once.
+    begun: Cell<usize>,
+    /// The open file's diagnostics have been published.
+    answered: Cell<bool>,
+    /// The load is over: a library file looked up later is no wait.
+    over: Cell<bool>,
+}
+
+impl LibraryProgress {
+    fn new(sender: &Sender<Message>, project: &Path, files: usize) -> Rc<Self> {
+        Rc::new(LibraryProgress {
+            sender: sender.clone(),
+            project: project.display().to_string(),
+            files: files.max(1),
+            seen: RefCell::default(),
+            ready: Cell::new(0),
+            shown: Cell::new(false),
+            begun: Cell::new(0),
+            answered: Cell::new(false),
+            over: Cell::new(false),
+        })
+    }
+
+    /// A library file was looked up, and its entry found or not. The file is
+    /// checked after this, so it isn't among those that are ready.
+    fn looked_up(&self, unit: &str, found: bool) {
+        if self.over.get() {
+            return;
+        }
+        let ready = {
+            let mut seen = self.seen.borrow_mut();
+            seen.remove(unit);
+            let ready = seen.len().clamp(self.ready.get(), self.files);
+            seen.insert(unit.to_string());
+            ready
+        };
+        self.ready.set(ready);
+        if !found && !self.shown.replace(true) {
+            self.begun.set(self.begun.get() + 1);
+            let token = self.token();
+            let create = Request::new(
+                lsp_server::RequestId::from(format!("{token}-create")),
+                "window/workDoneProgress/create".to_string(),
+                serde_json::json!({ "token": token }),
+            );
+            let _ = self.sender.send(create.into());
+            self.send(serde_json::json!({
+                "kind": "begin",
+                "title": "Checking the standard library",
+                "cancellable": false,
+                "percentage": 0,
+            }));
+        }
+        self.report();
+    }
+
+    fn report(&self) {
+        if !self.shown.get() {
+            return;
+        }
+        let (ready, files) = (self.ready.get(), self.files);
+        let errors = if self.answered.get() {
+            "Errors in the open file are shown already."
+        } else {
+            "Those that the open file uses come first, and then its errors are shown."
+        };
+        self.send(serde_json::json!({
+            "kind": "report",
+            "message": format!("{ready} of {files} files. {errors}"),
+            "percentage": ready * 100 / files,
+        }));
+    }
+
+    /// The open file has to be checked (again): the library files looked up
+    /// next are those it uses.
+    fn unanswered(&self) {
+        self.answered.set(false);
+    }
+
+    /// The open file's diagnostics have been published.
+    fn answered(&self) {
+        if !self.answered.replace(true) {
+            self.report();
+        }
+    }
+
+    fn token(&self) -> String {
+        format!("stitchwort-library-{}-{}", self.begun.get(), self.project)
+    }
+
+    fn send(&self, value: serde_json::Value) {
+        let _ = self.sender.send(progress_message(&self.token(), value));
+    }
+
+    /// The library is loaded, or its load was given up.
+    fn end(&self) {
+        self.over.set(true);
+        self.pause();
+    }
+
+    /// Nothing is being checked for the project now.
+    fn pause(&self) {
+        if self.shown.replace(false) {
+            self.send(serde_json::json!({"kind": "end"}));
+        }
+    }
+}
+
+/// Ends the progress with the project's session, a panic included.
+impl Drop for LibraryProgress {
+    fn drop(&mut self) {
+        self.pause();
+    }
 }
 
 impl Store for GatedCache {
@@ -4074,15 +4250,21 @@ impl Store for GatedCache {
         self.inner.salt()
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        self.inner.read(unit, key)
+        let found = self.inner.read(unit, key);
+        if let Some(progress) = &self.library
+            && unit.starts_with("std.")
+        {
+            progress.looked_up(unit, found.is_some());
+        }
+        found
     }
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
-        if self.writable.get() {
+        if self.writable.get() || unit.starts_with("std.") {
             self.inner.write(unit, key, entry);
         }
     }
     fn keeps(&self, unit: &str) -> bool {
-        self.writable.get() && self.inner.keeps(unit)
+        (self.writable.get() || unit.starts_with("std.")) && self.inner.keeps(unit)
     }
 }
 
@@ -4096,6 +4278,10 @@ struct ProjectWork {
     writable: Rc<Cell<bool>>,
     /// How many units carried over from another build have been logged.
     carried_logged: usize,
+    /// While the library is still being checked for it, what the user is
+    /// shown of that, and what holds its searches back.
+    library: Option<Rc<LibraryProgress>>,
+    growing: Option<Growing>,
 }
 
 impl ProjectWork {
@@ -4121,6 +4307,14 @@ impl ProjectWork {
             ),
             first,
         ))
+    }
+
+    /// The whole library is loaded for it.
+    fn library_grown(&mut self) {
+        self.growing = None;
+        if let Some(library) = self.library.take() {
+            library.end();
+        }
     }
 
     /// Whether `relative` (a path within the project) is one of its
@@ -4240,6 +4434,12 @@ impl Work {
             Work::Project(p) => p.live.pending(),
             Work::File(f) => f.pending(),
         }
+    }
+
+    /// Whether library files are still to be checked for the project, once
+    /// nothing of it is pending (`LiveProject::growing`).
+    fn growing(&self) -> bool {
+        matches!(self, Work::Project(p) if p.live.growing())
     }
 }
 
@@ -4860,7 +5060,30 @@ impl Checker {
             self.caught(None, Checker::complete_libraries)?;
             let idle = !self.work.values().any(Work::pending);
             let mut edited = std::mem::take(&mut carried);
-            if idle && self.awaits_library() {
+            if idle && let Some(key) = self.growing_key() {
+                // An edit before typing has paused needs the steps that
+                // growing the library takes away.
+                let quiet = (self.last_edit).map_or(Duration::ZERO, |t| {
+                    self.options.sweep_quiet.saturating_sub(t.elapsed())
+                });
+                let mut waiting = edits.recv_timeout(quiet);
+                if let Err(RecvTimeoutError::Timeout) = waiting {
+                    // Cleared before the last look, as for a step below.
+                    self.cancel.store(false, Ordering::Relaxed);
+                    waiting = edits.recv_timeout(Duration::ZERO);
+                }
+                match waiting {
+                    Ok(edit) => {
+                        self.apply_caught(edit)?;
+                        edited = true;
+                    }
+                    Err(RecvTimeoutError::Timeout) => {
+                        self.caught(Some(&key), |c| c.grow(&key))?;
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                }
+            } else if idle && self.awaits_library() {
                 // Nothing tells this thread when the rest of the library
                 // arrives: it looks again now and then.
                 match edits.recv_timeout(FILL_POLL) {
@@ -4947,6 +5170,30 @@ impl Checker {
         }
     }
 
+    /// The project to check the next library file for: the one edited last,
+    /// if its library is still growing, or else the first whose is.
+    fn growing_key(&self) -> Option<PathBuf> {
+        let grows = |k: &PathBuf| self.work.get(k).is_some_and(Work::growing);
+        (self.last.clone().filter(grows)).or_else(|| self.work.keys().find(|k| grows(k)).cloned())
+    }
+
+    /// Checks the next library file for the project at `key`, whose first
+    /// answers are published. An edit stops it.
+    fn grow(&mut self, key: &Path) {
+        let Some(Work::Project(p)) = self.work.get_mut(key) else {
+            return;
+        };
+        stitchwort_syntax::record_files_of(&p.live.session.sources);
+        if let Some(library) = &p.library {
+            library.answered();
+        }
+        let grown = p.live.grow_library();
+        trace(|| format!("{}: a library file: {grown:?}", key.display()));
+        if !p.live.growing() {
+            p.library_grown();
+        }
+    }
+
     /// Whether a project has only part of the library and the rest is
     /// still to come.
     fn awaits_library(&self) -> bool {
@@ -4982,6 +5229,11 @@ impl Checker {
         let Some(Work::Project(p)) = self.work.get_mut(key) else {
             return false;
         };
+        // The fill takes the project's namespaces in its own order, and the
+        // open file's first answers don't wait for the others.
+        if p.live.growing() {
+            return false;
+        }
         p.saved() && p.live.next_namespace().is_some_and(|n| watch.pending(n))
     }
 
@@ -5056,9 +5308,13 @@ impl Checker {
             && self.sweep_wait().is_none()
         {
             self.step(&key);
+        } else if !self.work.values().any(Work::pending)
+            && let Some(key) = self.growing_key()
+        {
+            self.grow(&key);
         }
         self.announce();
-        self.work.values().any(Work::pending)
+        (self.work.values()).any(|w| w.pending() || w.growing())
     }
 
     /// Checks the next namespace of the workspace `key`, and publishes when
@@ -5084,6 +5340,9 @@ impl Checker {
         let progress = match work {
             Work::Project(p) => {
                 p.writable.set(p.saved());
+                if let Some(library) = &p.library {
+                    library.unanswered();
+                }
                 p.live.step()
             }
             Work::File(f) => f.step(),
@@ -5137,7 +5396,7 @@ impl Checker {
             let (checked, total) = p.live.progress();
             let n = Notification::new(
                 "stitchwort/progress".to_string(),
-                serde_json::json!({ "checked": checked, "total": total, "done": !p.live.pending() }),
+                serde_json::json!({ "checked": checked, "total": total, "done": p.live.settled() }),
             );
             let _ = self.sender.send(n.into());
         }
@@ -5269,6 +5528,7 @@ impl Checker {
     /// for any version of a document (they are for the text a rename left,
     /// which the client has yet to apply).
     fn publish_as(&mut self, key: &Path, project: bool, answers: Answers, versioned: bool) {
+        let growing = self.work.get(key).is_some_and(Work::growing);
         let mut guard = self.nav.write().unwrap_or_else(|e| e.into_inner());
         let nav = &mut *guard;
         let nav_goals = &mut nav.goals;
@@ -5282,9 +5542,11 @@ impl Checker {
         // A project's answers leave the library files' out. Set under the
         // lock the answers are stored under, and before the client is told
         // of them: a request that reads the library never finds the
-        // project's answers without the flag.
+        // project's answers without the flag. While the library is still
+        // being checked there is no index of it to wait for: such a request
+        // is answered from the project's files.
         if project {
-            ws.library_due = !ws.library_stored;
+            ws.library_due = !ws.library_stored && !growing;
         }
         let mut notes = Vec::new();
         for (place, file) in answers {
@@ -5594,8 +5856,12 @@ impl Checker {
         {
             return;
         }
-        if let Some(Work::Project(p)) = self.work.remove(home) {
+        if let Some(Work::Project(mut p)) = self.work.remove(home) {
             self.forget(home);
+            p.growing = None;
+            if let Some(library) = &p.library {
+                library.pause();
+            }
             self.lingering = Some((home.to_path_buf(), *p));
         }
     }
@@ -5743,7 +6009,10 @@ impl Checker {
             };
             let work = kept.or_else(|| self.load_project(&home));
             stitchwort_driver::live::phases::add("load project", began.elapsed());
-            if let Some(work) = work {
+            if let Some(mut work) = work {
+                if work.live.growing() {
+                    work.growing = Some(Growing::new(&self.options, &home));
+                }
                 self.work
                     .insert(home.clone(), Work::Project(Box::new(work)));
             }
@@ -5820,6 +6089,7 @@ impl Checker {
         let writable = Rc::new(Cell::new(true));
         let mut skip = BTreeSet::new();
         let mut partial = false;
+        let mut progress = None;
         if let Some(cache) = self.source.project_cache(dir) {
             let workers = self.options.settings.startup_workers();
             if workers >= 2
@@ -5834,9 +6104,13 @@ impl Checker {
                     workers,
                 );
             }
+            progress = (self.options.work_done_progress).then(|| {
+                LibraryProgress::new(&self.sender, dir, session.elab.library_file_count())
+            });
             session.elab.set_check_cache(Rc::new(GatedCache {
                 inner: CheckCache::at(&cache),
                 writable: writable.clone(),
+                library: progress.clone(),
             }));
             // The editor starts warm after an update to Stitchwort that left
             // the kernel side alone; what was carried over is logged (`step`)
@@ -5870,6 +6144,8 @@ impl Checker {
                 .unwrap_or_default();
             let (config, files) = (project.config, project.files);
             LiveProject::new_partial(session, &name, config, files, &skip, &list)
+        } else if self.source.project_cache(dir).is_some() {
+            LiveProject::new_growing(session, &name, project.config, project.files, &skip)
         } else {
             LiveProject::new_except(session, &name, project.config, project.files, &skip)
         };
@@ -5878,7 +6154,7 @@ impl Checker {
         live.caller_clears_cancel();
         // Stored after the project's first answers (`Checker::library`).
         live.skip_library_answers();
-        Some(ProjectWork {
+        let mut work = ProjectWork {
             live,
             sources: project
                 .sources
@@ -5888,7 +6164,13 @@ impl Checker {
             disk: BTreeMap::new(),
             writable,
             carried_logged: 0,
-        })
+            library: progress,
+            growing: None,
+        };
+        if !work.live.growing() {
+            work.library_grown();
+        }
+        Some(work)
     }
 }
 
@@ -6383,17 +6665,13 @@ fn watch_cancel(session: &mut Session, cancel: Arc<AtomicBool>) {
     session.elab.kernel.machine.budget.watch_cancel(true);
 }
 
-/// A session for a proof search. With the library's check cache loaded
-/// ([`Options::library`]) it is made as the server's own sessions are, so
-/// that the cache's keys match and the search doesn't check the library
-/// again (seconds); otherwise it is a plain session. Navigation recording
+/// A session for a search, made as the checker's are, so that its keys are
+/// those of the library's entries that the checker wrote to the project's
+/// cache and of the ones that an installed binary has: with others, the first
+/// search checks the whole library again, for minutes. Navigation recording
 /// only adds to what a session keeps; it doesn't change what it elaborates.
 fn search_session(server: &Options) -> Session {
-    if server.library.get().is_some() {
-        library_session(server)
-    } else {
-        Session::for_stack(server.stack)
-    }
+    library_session(server)
 }
 
 /// A session with the library loaded that a search thread keeps between the

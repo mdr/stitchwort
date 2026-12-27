@@ -183,6 +183,7 @@ mod ring;
 mod row_joins;
 mod rows;
 mod run_lets;
+mod said_where;
 mod saturate;
 #[cfg(test)]
 mod scan_tests;
@@ -2427,6 +2428,7 @@ impl Elaborator {
         self.flush_navigation();
         self.flush_goals();
         self.drop_lint_map_elements();
+        self.drop_lint_moved_lambdas();
         self.attempt.reset();
     }
 
@@ -2447,6 +2449,7 @@ impl Elaborator {
             None => self.zonk(term, level)?,
         };
         self.settle_lint_map_elements();
+        self.settle_lint_moved_lambdas();
         // The zonk can solve an unknown with its fallback
         // (`zonk_reporting`), settling a motive the check above skipped.
         self.check_kept_motives()?;
@@ -5744,7 +5747,12 @@ impl Elaborator {
             }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
-                self.cases_followed(first, &before, start, |e| {
+                self.cases_followed(first, &before, start.clone(), |e| {
+                    e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
+                })
+            });
+            let checked = checked.map_err(|first| {
+                self.said_where(first, &before, start, |e| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
                 })
             });

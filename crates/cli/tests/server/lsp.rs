@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use lsp_server::{Connection, Message, Notification, Request, RequestId};
 use serde_json::{Value, json};
 use stitchwort_cli::lsp::{Disk, Options, serve_from};
-use stitchwort_driver::driver::{FINGERPRINT, Session, TestCacheTurn, with_stack};
+use stitchwort_driver::driver::{FINGERPRINT, LibraryReader, fill_library_cache};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -37,7 +37,8 @@ const WAIT: Duration = Duration::from_secs(30 * 60);
 /// stops the test at its limit (600 s, `.config/nextest.toml`) shows it.
 const SAY_AFTER: Duration = Duration::from_secs(120);
 
-/// The check cache that the tests share ([`use_shared_cache`]).
+/// The library's check cache that the tests share: `dev/warm-server-tests`
+/// fills it before nextest runs a test that needs it, else [`full_cache`].
 fn shared_cache() -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache")
 }
@@ -88,7 +89,9 @@ impl Client {
     }
 
     fn start_with_capabilities(options: Options, capabilities: Value) -> Client {
-        Client::start_on(options, capabilities, Disk::default())
+        // Not the user's cache for files on their own, which is outside the
+        // build's folder and may be cold.
+        Client::start_on(options, capabilities, Disk::with_lone_cache(shared_cache()))
     }
 
     /// A server reading the disk as `disk` says.
@@ -298,17 +301,73 @@ fn temp_dir(name: &str) -> PathBuf {
     dir.canonicalize().unwrap()
 }
 
-/// Gives `dir` the check cache that the tests share (`.stitchwort/cache`,
-/// where the server looks), so that a proof search replays the standard
-/// library from it rather than elaborating all of it: seconds saved, and
-/// not dependent on the load. The first run of the tests on a build fills it.
+/// [`shared_cache`], full. A test that calls this, [`use_shared_cache`] or
+/// [`fill_project`] is named in `.config/nextest.toml`'s setup step, so that
+/// it doesn't spend its own time filling the cache
+/// ([`the_tests_that_need_the_library_are_in_the_setup_step`]).
+fn full_cache() -> PathBuf {
+    let cache = shared_cache();
+    // Shown if the test is stopped at its time limit.
+    eprintln!(
+        "filling the library cache {} unless it is full, or waiting for the process that does: \
+         minutes on a busy machine. Stopped before \"the library cache is full\", this is no \
+         hang: run the test again, which goes on from there (docs/testing.md)",
+        cache.display()
+    );
+    fill_library_cache(&cache, STACK, LibraryReader::Editor).unwrap();
+    eprintln!("the library cache is full");
+    cache
+}
+
+/// Gives `dir` a check cache (`.stitchwort/cache`, where the server looks)
+/// with the library's entries and no other: a project there opens without
+/// checking the whole library, and its own namespaces are checked, whatever
+/// ran before.
 fn use_shared_cache(dir: &Path) {
-    let shared = shared_cache();
-    std::fs::create_dir_all(&shared).unwrap();
-    let stitchwort = dir.join(".stitchwort");
-    std::fs::create_dir_all(&stitchwort).unwrap();
-    std::fs::write(stitchwort.join(".gitignore"), "*\n").unwrap();
-    std::os::unix::fs::symlink(&shared, stitchwort.join("cache")).unwrap();
+    let shared = full_cache().join("check");
+    let check = dir.join(".stitchwort/cache/check");
+    std::fs::create_dir_all(&check).unwrap();
+    std::fs::write(dir.join(".stitchwort/.gitignore"), "*\n").unwrap();
+    let ours = format!("{FINGERPRINT}-");
+    for entry in std::fs::read_dir(&shared).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // The header has the salt the entries are sealed with.
+        if name == "header" || name.starts_with(&ours) {
+            let to = check.join(&name);
+            // A copy where the temporary folder is on another volume.
+            if std::fs::hard_link(entry.path(), &to).is_err() {
+                std::fs::copy(entry.path(), &to).unwrap();
+            }
+        }
+    }
+}
+
+/// A test that needs the library and isn't in the setup step's filter still
+/// passes, but may fill the cache on its own time, and be stopped for it.
+#[test]
+fn the_tests_that_need_the_library_are_in_the_setup_step() {
+    let settings = std::fs::read_to_string(repo().join(".config/nextest.toml")).unwrap();
+    let step = (settings.split("[[profile.default.scripts]]").nth(1)).expect("the setup step");
+    let source = include_str!("lsp.rs");
+    let mut missing = Vec::new();
+    for test in source.split("\n#[test]\n").skip(1) {
+        let test = test.split("\n}\n").next().unwrap();
+        let name = test.split(['(', ' ']).nth(1).unwrap();
+        let needs = ["use_shared_cache(&dir)", "full_cache()", " fill_project("]
+            .iter()
+            .any(|call| test.contains(call));
+        if needs
+            && !step.contains(name)
+            && name != "the_tests_that_need_the_library_are_in_the_setup_step"
+        {
+            missing.push(name);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "not in .config/nextest.toml's setup step: {missing:?}"
+    );
 }
 
 #[test]
@@ -467,6 +526,7 @@ fn a_file_on_its_own_as_you_type() {
 #[test]
 fn an_include_goes_to_its_file_and_is_a_link() {
     let dir = temp_dir("include");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -516,6 +576,7 @@ fn an_include_goes_to_its_file_and_is_a_link() {
 #[test]
 fn a_missing_include_has_no_link_or_definition() {
     let dir = temp_dir("include-missing");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -590,6 +651,7 @@ fn navigation_works_inside_a_library_document() {
 #[test]
 fn a_project_s_library_navigation_is_right_as_soon_as_it_is_checked() {
     let dir = temp_dir("late_library");
+    use_shared_cache(&dir);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     let file = dir.join("src/Uses.sw");
@@ -683,6 +745,7 @@ theorem back (a b: Nat) (p: a = b): b = a := J (y q => y = a) byComputing p
 #[test]
 fn library_navigation_survives_later_namespace_answers() {
     let dir = temp_dir("later_std");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3344,19 +3407,6 @@ fn swap_search(client: &mut Client, uri: &str) -> RequestId {
     )
 }
 
-/// Runs one search to its end in a server of its own, so that the library's
-/// check cache for lone files is filled (a cold one makes a server's first
-/// search spend about 40 s loading, and a timing assertion would count
-/// it). The caller's server then loads the library from the cache.
-fn warm_library_cache(uri: &str, text: &str) {
-    let mut client = Client::start_with(first_proof_only());
-    client.open(uri, text);
-    client.diagnostics(uri, 1);
-    let search = swap_search(&mut client, uri);
-    let _ = client.response(&search);
-    client.shutdown();
-}
-
 /// Options for a test that reads one closing proof: the search stops at
 /// the first, rather than trying every candidate within a wall-clock budget
 /// (one candidate takes seconds to check, more under load).
@@ -3449,7 +3499,8 @@ fn a_cancelled_proof_search_frees_its_worker() {
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
     let uri = uri(&file);
-    warm_library_cache(&uri, SWAP);
+    // A cold library would count in the times below.
+    full_cache();
     let mut options = options();
     options.search_workers = 1;
     options.search_wanted = 1000;
@@ -3490,7 +3541,8 @@ fn shutdown_during_a_proof_search_is_prompt() {
     let file = dir.join("swap.sw");
     std::fs::write(&file, SWAP).unwrap();
     let uri = uri(&file);
-    warm_library_cache(&uri, SWAP);
+    // A cold library would count in the times below.
+    full_cache();
     let mut options = options();
     options.search_workers = 1;
     options.search_wanted = 1000;
@@ -3939,6 +3991,7 @@ fn lint_actions(client: &mut Client, uri: &str, d: &Value) -> Vec<(String, Strin
 #[test]
 fn lints_are_warnings_or_hints_with_their_fixes() {
     let dir = temp_dir("lints");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -4013,6 +4066,7 @@ fn lints_are_warnings_or_hints_with_their_fixes() {
 #[test]
 fn convertible_and_proved_equal_lint_fixes_are_commands() {
     let dir = temp_dir("value-lints");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -4083,6 +4137,7 @@ fn convertible_and_proved_equal_lint_fixes_are_commands() {
 #[test]
 fn an_unused_pattern_hint_offers_underscore_as_a_command() {
     let dir = temp_dir("unused-pattern");
+    use_shared_cache(&dir);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -4241,14 +4296,8 @@ fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
 /// none of the project's, so that the fill has something to do, without
 /// elaborating the library.
 fn fill_project(name: &str, slowness: Slowness) -> PathBuf {
-    let shared = fill_library_cache();
     let dir = cold_fill_project(name, slowness);
-    let check = dir.join(".stitchwort/cache/check");
-    for entry in library_entries(shared) {
-        std::fs::copy(shared.join(&entry), check.join(&entry)).unwrap();
-    }
-    // The salt the entries are sealed with.
-    std::fs::copy(shared.join("header"), check.join("header")).unwrap();
+    use_shared_cache(&dir);
     dir
 }
 
@@ -4311,42 +4360,6 @@ fn cold_fill_project(name: &str, slowness: Slowness) -> PathBuf {
 enum Slowness {
     Theorems(usize),
     Endless,
-}
-
-/// The folder of the library's entries that the start-up fill's tests copy
-/// into their projects. The first test after a change to the compiler or
-/// the library fills it, checking the library in a session like the
-/// server's, while the others wait ([`TestCacheTurn`]). Each file's entry
-/// is written as soon as it is checked, so a run stopped at nextest's time
-/// limit leaves the next one only the rest to check (SW-8242).
-fn fill_library_cache() -> &'static Path {
-    static CHECK: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    CHECK.get_or_init(|| {
-        // The turn's lock and marker go beside the cache, so in the folder:
-        // deleting it deletes the marker that says it is full.
-        let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-fill-library/library");
-        // Shown if the test is stopped at its time limit.
-        eprintln!(
-            "filling the library cache {}, or waiting for the test that does: 40 s on a quiet \
-             machine, over 10 minutes on a busy one. Stopped before \"the library cache is \
-             full\", this is no hang: run the test again, which goes on from there \
-             (docs/testing.md)",
-            cache.display()
-        );
-        let turn = TestCacheTurn::take(&cache);
-        if turn.is_filling() {
-            with_stack(STACK, || {
-                let mut session = Session::editor_for_stack(STACK);
-                session.use_library_check_cache(&cache);
-                if let Err(errors) = session.elab.load_all_libraries() {
-                    panic!("the library doesn't check: {errors:#?}");
-                }
-            });
-            turn.finish();
-        }
-        eprintln!("the library cache is full");
-        cache.join("check")
-    })
 }
 
 /// The names of this build's library entries in the check cache folder
@@ -4431,11 +4444,11 @@ fn diagnostics_with_fill(
     }
     client.shutdown();
     // An entry the server couldn't use it would have written again, under
-    // another key: then `fill_library_cache` no longer checks the library
+    // another key: then [`full_cache`] no longer checks the library
     // as the server does, and saves these tests nothing.
     assert_eq!(
         library_entries(&dir.join(".stitchwort/cache/check")),
-        library_entries(fill_library_cache()),
+        library_entries(&shared_cache().join("check")),
         "the server checked library files that were in its cache"
     );
     let fills = fills

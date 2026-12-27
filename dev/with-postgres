@@ -11,7 +11,8 @@ COMMAND finds the server by its environment: PGHOST, PGPORT, PGUSER and
 PGDATABASE, which psql and PostgreSQL's other programs read, and for each
 --prefix NAME_HOST, NAME_PORT, NAME_USER and NAME_NAME, which
 `Postgres.Settings.fromEnv "NAME"` reads. PostgreSQL's programs are on its
-PATH. Any other PG* variable, and NAME_PASSWORD, is taken out, so that
+PATH. WITH_POSTGRES_LOG is the server's log, a file to read while COMMAND
+runs. Any other PG* variable, and NAME_PASSWORD, is taken out, so that
 nothing leads it to another server. It may make more databases (`createdb`):
 its user is the superuser.
 
@@ -200,6 +201,7 @@ def environment(server, prefixes):
     env = without_postgres(os.environ)
     place = {"HOST": "127.0.0.1", "PORT": str(server.port), "USER": USER}
     env.update({f"PG{name}": value for name, value in place.items()}, PGDATABASE=DATABASE)
+    env["WITH_POSTGRES_LOG"] = str(server.log)
     for prefix in prefixes:
         env.pop(f"{prefix}_PASSWORD", None)
         env.update({f"{prefix}_{name}": value for name, value in place.items()})
