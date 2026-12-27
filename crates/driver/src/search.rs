@@ -394,7 +394,10 @@ pub fn check_query(text: &str, stack: usize, sources: &mut SourceMap) -> Result<
     let Some(pattern) = &query.pattern else {
         return Ok(());
     };
-    let expr = parse_result_type_within(sources.add("<pattern>", pattern), pattern, stack)?;
+    let expr = match parse_result_type_within(sources.add("<pattern>", pattern), pattern, stack) {
+        Err(_) if sentence(text).is_some() => return Ok(()),
+        read => read?,
+    };
     match dots_on_unknowns(&expr, pattern)
         .iter()
         .find(|dot| dot.untyped(pattern, &query.holes))
@@ -426,11 +429,10 @@ pub fn check_library_names(
         )?);
     }
     if let Some(pattern) = &query.pattern {
-        exprs.push(parse_result_type_within(
-            sources.add("<pattern>", pattern),
-            pattern,
-            stack,
-        )?);
+        match parse_result_type_within(sources.add("<pattern>", pattern), pattern, stack) {
+            Err(_) if sentence(text).is_some() => return Ok(()),
+            read => exprs.push(read?),
+        }
     }
     let mut left: Vec<&Expr> = exprs.iter().rev().collect();
     let mut names = Vec::new();
@@ -645,6 +647,32 @@ fn plain_words(text: &str) -> Option<Vec<String>> {
     (!words.is_empty() && words.iter().all(|w| is_name(w) && is_hole_name(w)))
         .then(|| words.iter().map(|w| w.to_lowercase()).collect())
 }
+
+/// The words of `text`, in lower case, if it reads as a sentence (`add days to
+/// a Date`): two or more words, or numbers, and nothing else, at least two of
+/// them lowercase words of more than one letter, and the first not one that
+/// begins an expression. `List Natt`, `Option a b` and `if x then y` are
+/// expressions, as is anything with an operator, a bracket or a dot. Only for a
+/// query that is refused as a pattern: `List.length xs` and `Option item` have
+/// a meaning.
+fn sentence(text: &str) -> Option<Vec<String>> {
+    let text = text.trim();
+    // A question.
+    let text = text.strip_suffix('?').unwrap_or(text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let is_word = |w: &&str| w.chars().all(char::is_alphanumeric);
+    let prose = |w: &&&str| w.chars().count() > 1 && w.starts_with(char::is_lowercase);
+    (words.iter().all(is_word)
+        && words.iter().filter(prose).count() >= 2
+        && !matches!(words[0], "if" | "match" | "let" | "do" | "handle"))
+    .then(|| words.iter().map(|w| w.to_lowercase()).collect())
+}
+
+/// Words of a question that a name or a doc seldom has.
+const LITTLE_WORDS: &[&str] = &[
+    "a", "an", "and", "are", "by", "can", "do", "does", "for", "from", "how", "i", "in", "into",
+    "is", "it", "of", "on", "or", "that", "the", "to", "what", "when", "which", "with",
+];
 
 /// Something looked for in names and docs: a `"text"` part, or a plain word.
 struct Sought {
@@ -1095,10 +1123,19 @@ impl Session {
         let mut holes = Vec::new();
         let mut readings: Vec<(String, String, Found)> = Vec::new();
         let mut words: Option<Vec<String>> = None;
+        // Why a sentence can't be read as a pattern.
+        let mut not_a_pattern = None;
         if let Some(text) = &query.pattern {
-            let expr = self.parse_pattern("<pattern>", text)?;
             let mut first_error = None;
-            for reading in resolutions(&expr, text) {
+            let expr = match self.parse_pattern("<pattern>", text) {
+                Ok(expr) => Some(expr),
+                Err(error) => {
+                    first_error = Some(error);
+                    None
+                }
+            };
+            let read = expr.as_ref().map(|expr| resolutions(expr, text));
+            for reading in read.into_iter().flatten() {
                 match self.search_patterns(&reading, &query.holes) {
                     // Words that mean nothing in scope (`insert change`) read
                     // as a hole applied to holes, which is everything.
@@ -1147,14 +1184,19 @@ impl Session {
             }
             if readings.is_empty() && query.names.is_empty() && query.mentions.is_empty() {
                 words = plain_words(text).filter(|_| query.holes.is_empty());
+                if let Some(error) = &first_error {
+                    words = words.or_else(|| sentence(text));
+                    not_a_pattern = words.is_some().then(|| error.message.clone());
+                }
             }
             if readings.is_empty() && words.is_none() {
                 let error = first_error.expect("the pattern as written was tried");
                 // Also a hole that only elaborating found to be one (a
                 // lowercase name that means nothing here).
-                if error.kind == stitchwort_syntax::Kind::CannotInfer
+                if let Some(expr) = &expr
+                    && error.kind == stitchwort_syntax::Kind::CannotInfer
                     && let Some(at) = error.primary_span()
-                    && let Some(dot) = (dots_on_unknowns(&expr, text).iter()).find(|dot| {
+                    && let Some(dot) = (dots_on_unknowns(expr, text).iter()).find(|dot| {
                         // The error is at the call, its arguments included.
                         dot.span.start == at.start && dot.span.end <= at.end
                     })
@@ -1173,7 +1215,7 @@ impl Session {
         };
         let pattern = !readings.is_empty();
         let mut docs = DocCache::default();
-        let sought: Vec<Sought> = match &words {
+        let mut sought: Vec<Sought> = match &words {
             Some(words) => words.iter().map(|w| Sought::new(w, true)).collect(),
             None if texts_only => (query.names.iter())
                 .map(|text| Sought::new(text, false))
@@ -1188,22 +1230,44 @@ impl Session {
                 // A name that is the text itself first (D2154).
                 exact_name_first(g, &mut hits, &query.names);
             }
-            let mut fitting: Vec<((FoundIn, usize), Hit)> = hits
-                .into_iter()
-                .filter_map(|hit| {
-                    let path = hit.item.path(g);
-                    let place = found_in(&sought, &path, || {
-                        docs.item_doc(&self.sources, g, hit.item, stack)
-                    })?;
-                    // Of names that hold every word the one with least else in
-                    // it first: `insertOrChange`, then the theorems about it.
-                    let name = path.rsplit('.').next().unwrap_or(&path);
-                    let length = match place {
-                        FoundIn::Name if words.is_some() => name.len(),
-                        _ => 0,
-                    };
-                    Some(((place, length), hit))
-                })
+            let mut ranked = |sought: &[Sought], hit: &Hit| {
+                let path = hit.item.path(g);
+                let place = found_in(sought, &path, || {
+                    docs.item_doc(&self.sources, g, hit.item, stack)
+                })?;
+                // Of names that hold every word the one with least else in
+                // it first: `insertOrChange`, then the theorems about it.
+                let name = path.rsplit('.').next().unwrap_or(&path);
+                let length = match place {
+                    FoundIn::Name if words.is_some() => name.len(),
+                    _ => 0,
+                };
+                Some((place, length))
+            };
+            let mut ranks: Vec<_> = hits.iter().map(|hit| ranked(&sought, hit)).collect();
+            // `to` and `a` say little: where nothing has every word, they are
+            // left out.
+            let little = |s: &Sought| LITTLE_WORDS.contains(&s.text.as_str());
+            if words.is_some()
+                && ranks.iter().all(Option::is_none)
+                && sought.iter().any(little)
+                && !sought.iter().all(little)
+            {
+                let (left_out, rest): (Vec<_>, Vec<_>) = sought.into_iter().partition(little);
+                sought = rest;
+                ranks = hits.iter().map(|hit| ranked(&sought, hit)).collect();
+                let left_out: Vec<String> =
+                    left_out.iter().map(|s| format!("`{}`", s.text)).collect();
+                warnings.push(format!(
+                    "nothing has every word, so {} left out",
+                    match &left_out[..] {
+                        [one] => format!("{one} was"),
+                        several => format!("{} were", several.join(", ")),
+                    }
+                ));
+            }
+            let mut fitting: Vec<((FoundIn, usize), Hit)> = (ranks.into_iter().zip(hits))
+                .filter_map(|(rank, hit)| Some((rank?, hit)))
                 .collect();
             fitting.sort_by_key(|(rank, _)| *rank);
             if let Some(words) = &words {
@@ -1212,6 +1276,9 @@ impl Session {
                      type's or a definition's name in it",
                     words.join(" ")
                 ));
+                if let Some(why) = &not_a_pattern {
+                    warnings.push(format!("as a pattern it is refused: {why}"));
+                }
             }
             Found {
                 hits: fitting.into_iter().map(|(_, hit)| hit).collect(),
@@ -1889,6 +1956,36 @@ mod tests {
         assert_eq!(parse("xs").unwrap().pattern.as_deref(), Some("xs"));
         assert!(parse("List _, Nat → Nat").is_err());
         assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn a_sentence_is_words_and_an_expression_with_a_slip_is_not() {
+        for text in [
+            "json number with decimals",
+            "add days to a Date",
+            "how do I add days?",
+            "round to 2 decimals",
+        ] {
+            assert!(sentence(text).is_some(), "{text}");
+            assert!(check_query(text, DEFAULT_STACK, &mut SourceMap::default()).is_ok());
+        }
+        for text in [
+            "List Natt",
+            "Option a b",
+            "if x then y",
+            "match xs with",
+            "xs.map with f",
+            "take two (List Nat",
+            "xs ++ with ys",
+        ] {
+            assert_eq!(sentence(text), None, "{text}");
+        }
+        for text in ["if x then y", "take two (List Nat", "xs ++ with ys"] {
+            assert!(
+                check_query(text, DEFAULT_STACK, &mut SourceMap::default()).is_err(),
+                "{text}"
+            );
+        }
     }
 
     /// What [`check_query`] says of `text`: the error's kind and its note.

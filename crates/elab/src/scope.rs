@@ -2870,13 +2870,19 @@ impl Elaborator {
             && self.session.project.is_namespace(&namespace)
             && namespace != key
         {
-            let item = name.text[namespace.len() + 1..].split('.').next();
+            let written = &name.text[namespace.len() + 1..];
+            let item = written.split('.').next().unwrap_or(written);
+            // By another name where this file has one of that name.
+            let taken = !matches!(self.resolve_short(item, true), Resolved::Missing);
+            let (import, written) = match self.import_renamed(&format!("{namespace}.{item}")) {
+                Some((import, renamed)) if taken => {
+                    (import, format!("{renamed}{}", &written[item.len()..]))
+                }
+                _ => (format!("import {namespace} ({item})"), written.to_string()),
+            };
             return d.with_note(format!(
                 "`{namespace}` is a namespace of this project, but `{first}` is the type \
-                 `{key}` in this file, which comes first: add `import {namespace} ({0})` and \
-                 write `{1}`",
-                item.unwrap_or_default(),
-                &name.text[namespace.len() + 1..],
+                 `{key}` in this file, which comes first: add `{import}` and write `{written}`",
             ));
         }
         let near = near_members(self.scope.keys().map(String::as_str), key, member);
@@ -3403,6 +3409,43 @@ impl Elaborator {
         self.written(key)
     }
 
+    /// Whether this file can write a name of the project in full, one that
+    /// begins with `path`'s first part: not where that means something else
+    /// here, as `Shop.Reminders.ask` in a file that has a type `Shop`.
+    pub(crate) fn full_names_reach(&self, path: &str) -> bool {
+        let first = path.split('.').next().unwrap_or(path);
+        self.scope.while_printing(|| {
+            matches!(
+                qualifier(&CheckingLevels(self, true), first),
+                Qualifier::Project | Qualifier::Std
+            )
+        })
+    }
+
+    /// The import that brings the project's `key` under a name of its own, and
+    /// that name, for a file that already has another `ask`: `import
+    /// Shop.Reminders (ask as remindersAsk)`. `None` for one inside a type.
+    pub(crate) fn import_renamed(&self, key: &str) -> Option<(String, String)> {
+        let (namespace, name) = key.rsplit_once('.')?;
+        if !self.session.project.is_namespace(namespace) {
+            return None;
+        }
+        let capital = |word: &str| {
+            let mut letters = word.chars();
+            (letters.next()).map(|c| c.to_uppercase().chain(letters).collect::<String>())
+        };
+        let last = short(namespace);
+        let renamed = match name.starts_with(char::is_uppercase) {
+            true => format!("{last}{name}"),
+            false => {
+                let mut letters = last.chars();
+                let last: String = letters.next()?.to_lowercase().chain(letters).collect();
+                format!("{last}{}", capital(name)?)
+            }
+        };
+        Some((format!("import {namespace} ({name} as {renamed})"), renamed))
+    }
+
     /// [`Self::written`], ignoring the names this file gives imports: for
     /// saying where a declaration is.
     fn written_in_full(&self, key: &str) -> String {
@@ -3650,6 +3693,19 @@ impl Elaborator {
                     &declared
                 };
                 d.with_label(name.span, format!("write {} in full", or_list(full)))
+            }
+            // A full name wouldn't be read as one.
+            None if let Some(key) = keys
+                .iter()
+                .find(|k| self.session.project.owner(k).is_some() && !self.full_names_reach(k)) =>
+            {
+                let d = d.with_label(name.span, "two imports bring this name");
+                match self.import_renamed(key) {
+                    Some((import, renamed)) => d.with_note(format!(
+                        "import one of them under another name, `{import}`, and write `{renamed}`"
+                    )),
+                    None => d,
+                }
             }
             None => d.with_label(name.span, format!("write {} in full", or_list(&shown))),
         };
@@ -4094,10 +4150,11 @@ impl Elaborator {
             }) && self.declared_elsewhere_note(&name.text).is_some();
             if !elsewhere && let Some((_, q)) = found.first() {
                 let parent = &q[..q.len() - suffix.len()];
-                let mut note = format!(
-                    "`{first}` is the namespace `{q}`: add `import {parent} ({first})`, or write `{q}.{}`",
-                    &name.text[first.len() + 1..]
-                );
+                let mut note =
+                    format!("`{first}` is the namespace `{q}`: add `import {parent} ({first})`");
+                if self.full_names_reach(q) {
+                    note.push_str(&format!(", or write `{q}.{member}`"));
+                }
                 if found.len() > 1 {
                     let others: Vec<String> = found[1..]
                         .iter()

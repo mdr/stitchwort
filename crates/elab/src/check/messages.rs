@@ -2142,16 +2142,35 @@ fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
         from,
         to,
         in_first,
+        function,
     } = moved;
     let (moves, other) = match in_first {
         true => ("expected", "found"),
         false => ("found", "expected"),
     };
+    let way = match function {
+        // Its type may name `to` already: the call has the function's row.
+        Some(pretty::FunctionByName {
+            written,
+            lambda,
+            in_call: true,
+        }) => format!(
+            "It has the abilities of `{written}`, which is given by its name: write the lambda \
+             `{lambda}` in its place,"
+        ),
+        Some(pretty::FunctionByName {
+            written, lambda, ..
+        }) => format!(
+            "Name `{to}` in the program's own type, and in its body write the lambda `{lambda}` \
+             in place of `{written}`,"
+        ),
+        None => format!("Name `{to}` in the program's own type"),
+    };
     format!(
         "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
-         isn't printed; the {other} type is about a program that isn't moved. Name `{to}` in the \
-         program's own type and nothing is moved, or prove the fact at `{from}`, where such a \
-         law fits it, and carry it over to `{to}`"
+         isn't printed; the {other} type is about a program that isn't moved. {way} and nothing \
+         is moved, or prove the fact at `{from}`, where such a law fits it, and carry it over to \
+         `{to}`"
     )
 }
 

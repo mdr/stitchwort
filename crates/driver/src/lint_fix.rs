@@ -1212,9 +1212,11 @@ pub fn named_list(list: &str) -> Result<Vec<&'static Lint>, String> {
     Ok(out)
 }
 
-/// The lint `name` names, for `--fix=NAME`, or what's wrong with it.
+/// The lint `name` names, for `--fix=NAME`, or what's wrong with it. The code
+/// that `lint` prints (`L-UNUSED-IMPORT`) names its lint too.
 pub fn named(name: &str) -> Result<&'static Lint, String> {
-    match stitchwort_elab::lint::by_name(name) {
+    use stitchwort_elab::lint::{by_code, by_name};
+    match by_name(name).or_else(|| by_code(name)) {
         Some(lint) if lint.class != FixClass::None => Ok(lint),
         Some(_) => Err(format!("`{name}` has no fix")),
         None => Err(match stitchwort_elab::lint::nearest(name) {
