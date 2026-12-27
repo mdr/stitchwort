@@ -58,6 +58,7 @@ mod build;
 mod check_fix;
 mod doc_cmd;
 mod explain_cmd;
+mod hashes_cmd;
 mod lint_cmd;
 mod lint_std;
 mod oracle_cmd;
@@ -536,6 +537,32 @@ enum DevCommand {
         targets: Vec<String>,
         /// Where the library's checked parts are kept (default:
         /// `.stitchwort/cache` in this folder)
+        #[arg(long)]
+        cache_dir: Option<PathBuf>,
+    },
+    /// Print what the hash snapshots hold for a program: the content hash of
+    /// each declaration it adds, as the `hash_stability` tests make them, with
+    /// no test binary to build. With `--compare` or `--write`, compare them
+    /// with the snapshot in the program's checkout, or record them in it. Exit
+    /// status 1 if a program doesn't check, or isn't as recorded
+    #[command(after_help = "\
+Whether a snapshot was stale before your change: compare it with a compiler
+from before, with that compiler's own library:
+  ver-batchN/stitchwort --std-dir ver-batchN/std dev hashes --compare FILE
+`task test:hashes NAME=… BASE=ver-batchN/stitchwort` asks both at once.")]
+    Hashes {
+        /// Files, project folders, or `prelude` for the whole library
+        /// (checked from source, which takes minutes)
+        #[arg(required = true)]
+        targets: Vec<String>,
+        /// Compare with the snapshots, and say what differs
+        #[arg(long, conflicts_with = "write")]
+        compare: bool,
+        /// Record the snapshots that differ or are missing
+        #[arg(long)]
+        write: bool,
+        /// Where the library's checked parts are kept, in a folder `hashes`
+        /// of their own (default: `.stitchwort/cache` in this folder)
         #[arg(long)]
         cache_dir: Option<PathBuf>,
     },
@@ -1480,10 +1507,13 @@ enum Command {
     },
     /// Developer tool: print the content hashes of declarations (their
     /// names, or all of them): the hash, the hash of the statement alone,
-    /// the kind and the full name
+    /// the kind and the full name. Given names, it checks only the namespaces
+    /// (with `--std`, the library files) they are in and what those use
     #[command(hide = true)]
     Hash {
-        /// Full names; a name includes what is declared under it
+        /// Full names, of declarations or namespaces; a name includes what is
+        /// declared under it. With `--std`, library files too (`Nat/Arith.sw`,
+        /// `Std.Nat.Arith`)
         names: Vec<String>,
         /// Hash the standard library instead of the project
         #[arg(long)]
@@ -2156,6 +2186,10 @@ fn resolve_std_path_targets(cli: &mut Cli) -> Result<(), String> {
         | Command::Lint {
             targets, std: true, ..
         } => targets,
+        // Paths among them; a declaration's name is no path, and is left.
+        Command::Hash {
+            names, std: true, ..
+        } => names,
         // Its other targets, a chapter, aren't in the library.
         Command::Dev(DevCommand::Examples { targets, .. })
             if targets.iter().all(|t| !t.ends_with(".md")) =>
@@ -2986,6 +3020,21 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Dev(DevCommand::Doc { paths }) => doc_command(&paths),
         Command::Dev(DevCommand::Examples { targets, cache_dir }) => {
             examples_command(&targets, cache_dir)
+        }
+        Command::Dev(DevCommand::Hashes {
+            targets,
+            compare,
+            write,
+            cache_dir,
+        }) => {
+            let with = if write {
+                hashes_cmd::With::Write
+            } else if compare {
+                hashes_cmd::With::Compare
+            } else {
+                hashes_cmd::With::Print
+            };
+            hashes_cmd::hashes(&targets, with, cache_dir)
         }
         Command::Dev(DevCommand::Keys { project, cache }) => {
             keys_command(project.as_deref(), &cache)

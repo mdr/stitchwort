@@ -15,13 +15,14 @@
 //! Exit status: 0 nothing found; 1 problems found; 2 refused or not
 //! understood.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use serde_json::{Value, json};
 use stitchwort_cli::project::{Load, Target, project_sources};
 use stitchwort_driver::declhash::{self, DeclHash, DeclKind, HashDiff};
+use stitchwort_driver::driver::Session;
 use stitchwort_driver::live::{Edit, LiveProject, Place, Progress, Promise, TrialOutcome};
 use stitchwort_syntax::{Severity, SourceMap};
 
@@ -586,87 +587,212 @@ fn std_report(
     ExitCode::from(if clean { CLEAN } else { PROBLEMS })
 }
 
+/// Whether `name` is `under` or is declared under it.
+fn is_under(name: &str, under: &str) -> bool {
+    name.strip_prefix(under)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// Whether one of `names` asks for the declaration `name`. A name asks for
+/// what is declared under it too, and may be a namespace, which has no
+/// declaration of its own.
+fn is_asked_for(names: &[String], name: &str) -> bool {
+    names.iter().any(|asked| is_under(name, asked))
+}
+
+/// The declarations [`hash`] prints, and the names that nothing goes by.
+struct Asked {
+    declarations: Vec<DeclHash>,
+    missing: Vec<String>,
+}
+
+impl Asked {
+    /// What `names` ask for among `all`: everything, if there are none.
+    fn among(mut all: Vec<DeclHash>, names: &[String]) -> Asked {
+        let missing = (names.iter())
+            .filter(|n| !all.iter().any(|d| is_under(&d.name, n)))
+            .cloned()
+            .collect();
+        all.retain(|d| names.is_empty() || is_asked_for(names, &d.name));
+        Asked {
+            declarations: all,
+            missing,
+        }
+    }
+}
+
+/// `hash --std NAME…`: loads the library files that declare something a name
+/// asks for, and those they use. A name nothing goes by may be a file, as
+/// `check --std` takes it (`Nat/Arith.sw`, `Std.Nat.Arith`): it asks for what
+/// the file declares. A definition's equations are made when some file needs
+/// them, so there may be fewer than with the whole library loaded.
+fn library_hashes_of(names: &[String], cache: &CacheArgs) -> Result<Asked, ExitCode> {
+    let mut session = new_session(false);
+    use_cache(&mut session, cache, Path::new("."));
+    let stack = session.elab.options.limits.stack;
+    let index = stitchwort_elab::LibraryIndex::standard(stack).map_err(|e| {
+        eprintln!("error: {e}");
+        ExitCode::from(REFUSED)
+    })?;
+    let (mut under, mut missing) = (Vec::new(), Vec::new());
+    let (mut whole_files, mut needed) = (BTreeSet::new(), BTreeSet::new());
+    for name in names {
+        let mut owners: BTreeSet<usize> = (index.names())
+            .filter(|(key, _)| is_under(key, name))
+            .map(|(_, file)| file)
+            .collect();
+        if owners.is_empty()
+            && let Ok(files) = session.elab.library_files_named(name)
+        {
+            needed.extend(files.iter().copied());
+            whole_files.extend(files);
+            continue;
+        }
+        // Something generated for a declaration (`Std.f.%match1`), perhaps.
+        owners.extend(index.owner_of_path(name));
+        if owners.is_empty() {
+            missing.push(name.clone());
+        } else {
+            under.push(name.clone());
+            needed.extend(owners);
+        }
+    }
+    // File 0 is the core, which every session has loaded.
+    let paths: Vec<String> = (needed.into_iter().filter(|file| *file != 0))
+        .map(|file| index.files[file].path.clone())
+        .collect();
+    if let Err(diagnostics) = session.elab.check_library_targets(&paths) {
+        super::report(&session.sources, &diagnostics);
+        super::discard(session);
+        return Err(ExitCode::from(REFUSED));
+    }
+    let declarations = declhash::session_hashes_where(&session, (0, 0), |name| {
+        is_asked_for(&under, name)
+            || (!whole_files.is_empty()
+                && (index.owner_of_path(name)).is_some_and(|file| whole_files.contains(&file)))
+    });
+    super::discard(session);
+    let nothing_under = |name: &String| !declarations.iter().any(|d| is_under(&d.name, name));
+    missing.extend(under.into_iter().filter(nothing_under));
+    Ok(Asked {
+        declarations,
+        missing,
+    })
+}
+
+/// The namespaces with everything `names` ask for: those a name is or is
+/// above, else the one it is in. `None` for no names, or a project whose
+/// namespaces can't be told: then all of it is checked, which says why. A
+/// name in no namespace is left out: nothing in the project goes by it.
+fn namespaces_asked_for(
+    session: &mut Session,
+    project: &super::Project,
+    names: &[String],
+) -> Option<Vec<String>> {
+    if names.is_empty() {
+        return None;
+    }
+    let files = project_sources(&project.files, &project.name, &mut session.sources).ok()?;
+    let analysis = session.analyse_cached(&project.name, files);
+    if !analysis.diagnostics.is_empty() {
+        return None;
+    }
+    let all: Vec<&String> = analysis.namespaces.iter().map(|n| &n.name).collect();
+    let mut asked = BTreeSet::new();
+    for name in names {
+        // What is declared under `A.B` is in `A.B` where that is a namespace,
+        // never in `A` (`E-NAMESPACE-CLASH`).
+        let own = (all.iter().filter(|n| is_under(name, n))).max_by_key(|n| n.len());
+        let below = all.iter().filter(|n| is_under(n, name));
+        asked.extend(below.chain(own).map(|n| n.to_string()));
+    }
+    Some(asked.into_iter().collect())
+}
+
+/// `hash NAME…` in a project, or all of it. Names are answered from their own
+/// namespaces and what those use: a declaration's hash is the same however
+/// much else is checked (`a_namespace_checked_alone_has_the_same_hashes`).
+fn project_hashes(args: &HashArgs) -> Result<Asked, ExitCode> {
+    // A project that doesn't check has no hashes to give: report its
+    // errors as `check` does, and fail with its status. Checking first
+    // also keeps the hash load (which loads the whole library) out of
+    // the way of a project that won't get that far.
+    let Some(project) = locate_project(args.project, "hash in", "hash Foo.bar") else {
+        return Err(ExitCode::FAILURE);
+    };
+    let mut session = new_session(false);
+    use_cache(&mut session, args.cache, &project.dir);
+    let asked = namespaces_asked_for(&mut session, &project, args.names);
+    let (target, load_as) = match &asked {
+        Some(namespaces) => (Target::Namespaces(namespaces.clone()), Load::Everything),
+        None => (Target::Everything, Load::Diagnostics),
+    };
+    let loaded = session.load_project_for(&project.files, &project.name, &target, load_as);
+    let (diagnostics, checked) = match loaded {
+        Ok(loaded) => (std::mem::take(&mut session.warnings), Some(loaded.checked)),
+        Err(diagnostics) => (diagnostics, None),
+    };
+    let goals = diagnostics.iter().any(|d| d.severity == Severity::Goal);
+    let Some(checked) = checked.filter(|_| !goals) else {
+        super::report(&session.sources, &diagnostics);
+        super::report_goals(&session, &diagnostics);
+        super::discard(session);
+        return Err(super::exit(false));
+    };
+    if asked.is_some() {
+        // The library is in the session too, and isn't the project's.
+        let wanted = |name: &str| {
+            is_asked_for(args.names, name) && checked.iter().any(|n| is_under(name, n))
+        };
+        let mut found = declhash::session_hashes_where(&session, (0, 0), wanted);
+        super::discard(session);
+        // Namespace by namespace, as for the whole project.
+        found.sort_by_key(|d| {
+            (checked.iter().enumerate())
+                .filter(|(_, namespace)| is_under(&d.name, namespace))
+                .max_by_key(|(_, namespace)| namespace.len())
+                .map(|(place, _)| place)
+        });
+        return Ok(Asked::among(found, args.names));
+    }
+    super::discard(session);
+    match load(Some(&project.dir), args.cache, "hash in", "hash Foo.bar") {
+        Ok((_, live)) => Ok(Asked::among(live.declaration_hashes(), args.names)),
+        Err(messages) => {
+            for m in &messages {
+                eprintln!("error: {m}");
+            }
+            Err(ExitCode::from(REFUSED))
+        }
+    }
+}
+
 /// `stitchwort hash`: the content hashes of declarations.
 pub(super) fn hash(args: &HashArgs) -> ExitCode {
     let mut warnings: Option<Vec<declhash::LocatedWarning>> = None;
-    let all = if args.std {
-        if args.warnings {
-            match declhash::library_hashes_and_warnings(STACK) {
-                Ok((all, found)) => {
-                    warnings = Some(found);
-                    all
-                }
-                Err(report) => {
-                    eprintln!("error: the library doesn't load:\n{report}");
-                    return ExitCode::from(REFUSED);
-                }
-            }
-        } else {
-            match declhash::library_hashes(STACK) {
-                Ok(all) => all,
-                Err(report) => {
-                    eprintln!("error: the library doesn't load:\n{report}");
-                    return ExitCode::from(REFUSED);
-                }
-            }
-        }
+    let broken = |report: String| {
+        eprintln!("error: the library doesn't load:\n{report}");
+        ExitCode::from(REFUSED)
+    };
+    let asked = if !args.std {
+        project_hashes(args)
+    } else if args.warnings {
+        (declhash::library_hashes_and_warnings(STACK).map_err(broken)).map(|(all, found)| {
+            warnings = Some(found);
+            Asked::among(all, args.names)
+        })
+    } else if args.names.is_empty() {
+        (declhash::library_hashes(STACK).map_err(broken)).map(|all| Asked::among(all, &[]))
     } else {
-        // A project that doesn't check has no hashes to give: report its
-        // errors as `check` does, and fail with its status. Checking first
-        // also keeps the hash load (which loads the whole library) out of
-        // the way of a project that won't get that far.
-        let Some(project) = locate_project(args.project, "hash in", "hash Foo.bar") else {
-            return ExitCode::FAILURE;
-        };
-        let mut session = new_session(false);
-        use_cache(&mut session, args.cache, &project.dir);
-        let loaded = session.load_project_for(
-            &project.files,
-            &project.name,
-            &Target::Everything,
-            Load::Diagnostics,
-        );
-        let (diagnostics, load_failed) = match loaded {
-            Ok(_) => (std::mem::take(&mut session.warnings), false),
-            Err(diagnostics) => (diagnostics, true),
-        };
-        let goals = diagnostics
-            .iter()
-            .filter(|d| d.severity == Severity::Goal)
-            .count();
-        let failed = load_failed || goals > 0;
-        if failed {
-            super::report(&session.sources, &diagnostics);
-            super::report_goals(&session, &diagnostics);
-        }
-        super::discard(session);
-        if failed {
-            return super::exit(false);
-        }
-        match load(Some(&project.dir), args.cache, "hash in", "hash Foo.bar") {
-            Ok((_, live)) => live.declaration_hashes(),
-            Err(messages) => {
-                for m in &messages {
-                    eprintln!("error: {m}");
-                }
-                return ExitCode::from(REFUSED);
-            }
-        }
+        library_hashes_of(args.names, args.cache)
     };
-    // A name asks for what is declared under it too, and may be a namespace,
-    // which has no declaration of its own.
-    let asks_for = |name: &str, d: &DeclHash| {
-        d.name
-            .strip_prefix(name)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    let Asked {
+        declarations: shown,
+        missing,
+    } = match asked {
+        Ok(asked) => asked,
+        Err(code) => return code,
     };
-    let wanted = |d: &DeclHash| args.names.is_empty() || args.names.iter().any(|n| asks_for(n, d));
-    let shown: Vec<&DeclHash> = all.iter().filter(|d| wanted(d)).collect();
-    let missing: Vec<&String> = args
-        .names
-        .iter()
-        .filter(|n| !all.iter().any(|d| asks_for(n, d)))
-        .collect();
     if args.json {
         let mut out = json!({
             "ok": missing.is_empty(),

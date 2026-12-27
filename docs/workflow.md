@@ -542,11 +542,34 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   example:run NAME=a,b` checks them with this checkout's compiler, or
   `COMPILER=PATH`, against their snapshots, about 2 s each; `UPDATE=1`
   records. The few things only `task test:example` checks are at the top of
-  `dev/example-run`. For hashes, `task snap:hashes NAME=a,b` (or
-  `test:hashes`) runs the `library` test binary directly if it is as new as
-  its sources, else builds it; a lane without a Rust build gives
-  `TEST_BINARY=PATH`, one built elsewhere from the same Rust sources, kept in
-  a folder called `target` so that its library cache is kept too.
+  `dev/example-run`.
+- **An example's hashes, with no test binary.** `task snap:hashes NAME=a,b`
+  records them and `task test:hashes NAME=a,b` compares them, naming the lines
+  that moved, with this checkout's compiler if it is up to date or with
+  `COMPILER=PATH` (and `STD_DIR=DIR`); only if neither can be used is the
+  `library` test built. Under them is `stitchwort dev hashes FILE…`, which
+  prints the lines of any file or project folder, an example or not, and with
+  `--compare` or `--write` reads or records its snapshot. `prelude` in place of
+  a file is the whole library, checked from source (minutes). The test and
+  the command make the lines in one place, `stitchwort_driver::hash_snapshot`
+  (SW-8743).
+- **Was this hash snapshot stale before my change?** Give a compiler from
+  before it, one that has `dev hashes`, with its own library beside it:
+  `task test:hashes NAME=a,b BASE=…/ver-batchN/stitchwort`. Each snapshot that
+  isn't as recorded is said to be moved by your change, or stale before it. By
+  hand, the same two questions (the example is read as it is now in both, so
+  this says nothing of an edit to the example itself):
+
+  ```sh
+  ver-batchN/stitchwort --std-dir ver-batchN/std dev hashes --compare examples/accept/a.sw
+  target/release/stitchwort dev hashes --compare examples/accept/a.sw
+  ```
+- **The hashes of one namespace, or of one library file.** `stitchwort hash
+  Shop.Spec` (or a declaration's name) checks that namespace and what it
+  imports, not the rest of the project; `stitchwort hash --std Nat/Arith.sw`
+  (or `Std.Nat.Arith`, or `Std.Nat.addComm`) loads that library file and what
+  it uses. To see what a change moved, run it with both compilers, each with
+  its own library, and compare (SW-8640).
 - **A test whose binary is built** runs without cargo's queue: `task
   test:ready BIN=library TEST=NAME`. It refuses a binary older than its
   sources. What a compiler was built from: `stitchwort version`.
@@ -954,11 +977,10 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
     debug-only assertions.
 14. **A foreground wait stays under 110 s** (the Bash tool moves longer ones to the background): `timeout 105` in the command (about
     110000 ms as the tool's `timeout` parameter).
-15. **Say that `task snap:hashes` builds a release profile** (`cargo nextest
-    run --release`, the `library` test binary) if that is out of date, so a
-    first run after a compiler change takes the build and up to a few minutes: start it in the
-    background. After that a named example takes seconds
-    (`docs/testing.md`, "A named example's hash").
+15. **Say that `task snap:hashes NAME=…` wants an up-to-date compiler**
+    (`task build`, or `COMPILER=PATH`): then a named example takes seconds.
+    Without one it builds the `library` test binary, which takes minutes:
+    start that in the background. Without `NAME` it always runs the tests.
 16. **A bug fix's test is written and run failing before the fix**, and no
     source is edited while that test builds, or the "before" run includes
     the fix.

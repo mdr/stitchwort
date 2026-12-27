@@ -27,6 +27,9 @@ def respond (request: Http.Request): {Throw ApiError} Http.Response := match req
 
 def settings: Http.Serve.Settings := { stopTime = Duration.ofSeconds 3 }
 
+-- For what shouldn't depend on how fast the machine is.
+def patient: Http.Serve.Settings := { stopTime = Duration.ofSeconds 60, sendTime = Duration.ofSeconds 60 }
+
 -- Connects to `port` of this machine, where a test listens and never answers.
 def connecting (port millis: Nat): {Net, IO} () :=
   IO.print "connecting to ${port}"
@@ -39,6 +42,7 @@ def number (text: Text): Nat := text.toNat.getOr 0
 
 def main(): {IO, Fail, Partial} () := match IO.args() with
   | ["routes"] => Http.serve (port := 0) routes (settings := settings)
+  | ["patient"] => Http.serve (port := 0) routes (settings := patient)
   | ["function"] => Http.serveWith (port := 0) respond (settings := settings)
   | ["connect", port, millis] => Net.real (() => connecting (number port) (number millis))
   | ["connect", port, millis, "heeding"] =>
