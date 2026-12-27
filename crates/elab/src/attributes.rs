@@ -104,6 +104,13 @@ pub(crate) const SHARED_WRITE: &str = "shared.write";
 /// is given as one step, with nobody else in between.
 pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 
+/// `@[shared.apart]`, in the standard library only: the definition runs the
+/// functions it is given for others, later and each by itself, as a server
+/// runs its handler. So a check made before it, which only decides whether it
+/// starts, is not a read that their writes rest on (`lint_split.rs`). The name
+/// is provisional.
+pub(crate) const SHARED_APART: &str = "shared.apart";
+
 /// `@[audit.byWord]`, in the standard library only: a value of the type, or
 /// a call of the definition, pairs a text sent to something outside with
 /// what the author says it means; an instance of the interface says how
@@ -112,12 +119,21 @@ pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 /// of a program that make or perform one ([`crate::library::ByWord`]).
 pub(crate) const BY_WORD: &str = "audit.byWord";
 
+/// `@[audit.given]`, in the standard library only: of two instances of the
+/// interface for one type, what is outside is treated by the one the compiler
+/// finds, so a call given another is its author's word
+/// ([`crate::given_instances`]).
+pub(crate) const GIVEN: &str = "audit.given";
+
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
 /// others ([`Elaborator::auto_help`]), or that `cases`, written as an argument
 /// of the call, doesn't prove it. Not for one that is false or that there
-/// is no instance for, which the error says itself.
+/// is no instance for, which the error says itself. Also for an ability that
+/// an argument performs and its parameter's type hasn't, and for a proof that
+/// doesn't fit, where a call of the definition is one of the two types and its
+/// own implicit row has been given abilities.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 
 /// One attribute the compiler knows.
@@ -354,6 +370,15 @@ pub(crate) const REGISTRY: &[Spec] = &[
               names: nobody else comes in between",
     },
     Spec {
+        name: SHARED_APART,
+        targets: &[Target::Definition],
+        argument: "",
+        doc: "in the standard library only: the definition runs the functions it is given for \
+              others, later and each by itself, as a server does, so for \
+              `L-SPLIT-TRANSACTION` a check that only decides whether it starts is not a read \
+              that their writes rest on",
+    },
+    Spec {
         name: BY_WORD,
         targets: &[
             Target::DataType,
@@ -366,6 +391,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
               interface, or a call of the definition says of something outside the program is \
               its author's word, so `stitchwort audit` lists the definitions of a program that \
               make one",
+    },
+    Spec {
+        name: GIVEN,
+        targets: &[Target::Interface],
+        argument: "",
+        doc: "in the standard library only: something outside the program is treated by the \
+              instance the compiler finds for a type, so `stitchwort audit` lists the \
+              definitions of a program that pass a call another one by name",
     },
     Spec {
         name: AUTO_HELP,
@@ -409,8 +442,8 @@ pub(crate) struct DefinitionAttributes {
     /// A walk attribute (`@[walk]`, `@[walk.bind]`, …) and where it is
     /// written, if there is one (`walk.rs`).
     pub(crate) walk: Option<(&'static str, Span)>,
-    /// `@[shared.read "…"]`, `@[shared.write "…"]` or `@[shared.whole "…"]`:
-    /// which, and the string.
+    /// `@[shared.read "…"]`, `@[shared.write "…"]`, `@[shared.whole "…"]` or
+    /// `@[shared.apart]`: which, and the string, empty for the last.
     pub(crate) shared: Option<(&'static str, String)>,
     /// `@[auto.help "…"]`: the string.
     pub(crate) auto_help: Option<String>,
@@ -912,6 +945,9 @@ impl Elaborator {
         if let Some((a, _)) = checked.get(AUTO_HELP) {
             self.library_only(a)?;
         }
+        if let Some((a, _)) = checked.get(SHARED_APART) {
+            self.library_only(a)?;
+        }
         Ok(DefinitionAttributes {
             no_receiver: checked.get(NO_RECEIVER).is_some(),
             tailrec: checked.get(TAILREC).map(|(a, _)| a.span),
@@ -926,7 +962,7 @@ impl Elaborator {
             ]
             .into_iter()
             .find_map(|tag| checked.get(tag).map(|(a, _)| (tag, a.span))),
-            shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE]
+            shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE, SHARED_APART]
                 .into_iter()
                 .find_map(|tag| checked.get(tag).map(|(_, arg)| (tag, arg.to_string()))),
             auto_help: checked.get(AUTO_HELP).map(|(_, arg)| arg.to_string()),
@@ -994,7 +1030,7 @@ impl Elaborator {
         }
         // Read from the library's source when an audit asks; like a mark, it
         // says nothing about JavaScript.
-        let is_word = |a: &Attribute| a.name.text == BY_WORD;
+        let is_word = |a: &Attribute| [BY_WORD, GIVEN].contains(&a.name.text.as_str());
         if let Some(a) = attrs.iter().find(|a| is_word(a)) {
             let place = if *interface {
                 Place::Target(Target::Interface)

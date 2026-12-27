@@ -211,7 +211,8 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
-    Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
+    Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most,
+    quote_folded_at_most, unfold_folded,
 };
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
@@ -534,6 +535,9 @@ pub(crate) struct Run {
     /// didn't say they are false ([`decided_false`]): a fact with no
     /// variables is the same in every case, so it is decided once a try.
     undecided: RefCell<Vec<Value>>,
+    /// How many nodes each large fact's type reads back to, by level
+    /// ([`fact_nodes`]).
+    fact_nodes: RefCell<HashMap<usize, FactNodes>>,
     /// The names of the `∃` hypotheses opened on the way to this case (a
     /// copy keeps the name), and the [`part_key`]s of the `∃` parts, each
     /// opened once ([`open_exists`]). `E-CASES` doesn't show an opened
@@ -1797,6 +1801,7 @@ fn new_run(
         targets: targets.to_vec(),
         named_facts: RefCell::new(Vec::new()),
         undecided: RefCell::new(Vec::new()),
+        fact_nodes: RefCell::new(HashMap::default()),
         opened: RefCell::new(Vec::new()),
         origins: RefCell::new(Vec::new()),
         direction: Cell::new(None),
@@ -3344,7 +3349,7 @@ fn too_large_here(cx: &Ctx, run: &Run) -> Diagnostic {
 /// decide in such a case, may go on.
 #[inline(never)]
 fn decide_case(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Decided> {
-    if run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)? {
+    if run.manner.large && too_large_to_split(cx, run, goal, LARGE_NODES)? {
         return Ok(Decided::Unknown);
     }
     run.deciding.set(true);
@@ -7589,7 +7594,7 @@ fn split_match(
     let split = case_phase(&cx.g(), "the split's match", || {
         match_on(cx, run, &atom, goal, fallback)
     })?;
-    let large = run.manner.large && too_large_to_split(cx, goal, LARGE_NODES)?;
+    let large = run.manner.large && too_large_to_split(cx, run, goal, LARGE_NODES)?;
     Ok((split, brief, large))
 }
 
@@ -7648,7 +7653,7 @@ fn match_on(
     };
     run.cases.set(run.cases.get() + count - 1);
     let too_many = run.cases.get() > run.limit();
-    let too_large = || too_large_to_split(cx, goal, SPLIT_READ_BACK_NODES);
+    let too_large = || too_large_to_split(cx, run, goal, SPLIT_READ_BACK_NODES);
     if too_many || !run.manner.large && case_phase(&g, "too large to split", too_large)? {
         run.over.set(true);
         run.over_size.set(!too_many);
@@ -8174,25 +8179,77 @@ const LARGE_NODES: u64 = 100_000;
 
 /// Whether the goal and the hypotheses a split would read back in this case
 /// have more than `most` nodes between them.
-fn too_large_to_split(cx: &Ctx, goal: &Value, most: u64) -> Result<bool> {
-    let g = cx.g();
-    let level = cx.level();
+///
+/// They all count, those that the split leaves unread
+/// ([`crate::matching::generalised_split`]) too: that a case is too large
+/// is what [`large_try`] goes by, and a proof it finds would be lost if the
+/// case no longer were.
+fn too_large_to_split(cx: &Ctx, run: &Run, goal: &Value, most: u64) -> Result<bool> {
     let mut left = most;
-    let read = (0..level)
-        .filter(|&l| !stale(cx, l))
-        .map(|l| &cx.types[l])
-        .chain([goal]);
-    // The goal is read last.
-    let mut last = 0;
-    for value in read {
-        let Some(term) = quote_at_most(&g, level, value, left)? else {
-            return Ok(true);
-        };
-        last = term.subterms().count() as u64;
-        left = left.saturating_sub(last);
+    for l in (0..cx.level()).filter(|&l| !stale(cx, l)) {
+        match fact_nodes(cx, run, l, left)? {
+            Some(nodes) => left -= nodes,
+            None => return Ok(true),
+        }
     }
-    crate::trace::case_size(last, most - left);
+    let Some(goal) = quote_at_most(&cx.g(), cx.level(), goal, left)? else {
+        return Ok(true);
+    };
+    let nodes = goal.subterms().count() as u64;
+    crate::trace::case_size(nodes, most - left + nodes);
     Ok(false)
+}
+
+/// The fewest nodes of a fact that [`fact_nodes`] keeps the count of, and the
+/// most of what it knows the fact by: a smaller one is as soon read again.
+const FACT_KEPT_NODES: u64 = 10_000;
+
+/// What [`fact_nodes`] found: a fact's type with its calls kept as calls, the
+/// level it was read at, and how many nodes it has with them unfolded.
+struct FactNodes {
+    written: Term,
+    level: usize,
+    nodes: u64,
+}
+
+/// How many nodes the type of the variable at `l` reads back to, or `None`
+/// for more than `most`. A large one is read once a try, not in every case:
+/// most splits change nothing in it. That is told by its type as written,
+/// since a split makes every type anew; a solution of an unknown in it shows
+/// there too. What doesn't show is what a case knows of a variable that stays
+/// one (that it isn't 0), which may make the type compute further. The count
+/// is then the earlier one, and decides only whether the case is too large.
+fn fact_nodes(cx: &Ctx, run: &Run, l: usize, most: u64) -> Result<Option<u64>> {
+    let g = cx.g();
+    let (level, ty) = (cx.level(), &cx.types[l]);
+    let written = || quote_folded_at_most(&g, level, ty, FACT_KEPT_NODES);
+    let known = run.fact_nodes.borrow().contains_key(&l);
+    let now = if known { written()? } else { None };
+    if let Some(now) = &now
+        && let Some(read) = run.fact_nodes.borrow().get(&l)
+        && match level.checked_sub(read.level) {
+            Some(more) => crate::matching::same_shifted(&read.written, now, more, 0),
+            None => crate::matching::same_shifted(now, &read.written, read.level - level, 0),
+        }
+    {
+        return Ok((read.nodes <= most).then_some(read.nodes));
+    }
+    let Some(term) = quote_at_most(&g, level, ty, most)? else {
+        return Ok(None);
+    };
+    let nodes = term.subterms().count() as u64;
+    if nodes >= FACT_KEPT_NODES {
+        let written = if known { now } else { written()? };
+        if let Some(written) = written {
+            let read = FactNodes {
+                written,
+                level,
+                nodes,
+            };
+            run.fact_nodes.borrow_mut().insert(l, read);
+        }
+    }
+    Ok((nodes <= most).then_some(nodes))
 }
 
 /// The variables split so far, `x : T`, if every atom split is a variable

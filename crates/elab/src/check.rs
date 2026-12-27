@@ -825,6 +825,7 @@ mod compare;
 mod ctx;
 pub(crate) use ctx::KeptCtx;
 mod infer;
+pub(crate) mod made_up;
 mod messages;
 mod sibling_law;
 mod transport;

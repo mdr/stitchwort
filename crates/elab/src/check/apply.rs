@@ -1625,7 +1625,7 @@ pub(super) fn finish_application(
 ) -> Result<(Term, Value)> {
     let Held {
         searches,
-        after_expected,
+        mut after_expected,
         failed_in_place,
         deferred,
         expecting,
@@ -1734,7 +1734,8 @@ pub(super) fn finish_application(
                 || match &expecting_named {
                     Some(named) => crate::undo::unify_abstracting(cx, &ty, named)?,
                     None => false,
-                })
+                }
+                || proofs_first(cx, &mut term, &ty, expected, &mut after_expected)?)
         {
             return Err(match first_error.take() {
                 // The earlier error is the lambda's, found in place; the
@@ -1795,6 +1796,73 @@ pub(super) fn finish_application(
     }
     let own = own_dictionaries(&term);
     Ok((term, found_dictionaries(cx, &own, ty)?))
+}
+
+/// Whether `ty`, an application's own type, is `expected` once the proofs
+/// about a program among its `held` arguments are checked, for where the two
+/// weren't equal before. `Sql.Steps.keeps (countedSteps id)` says in its own
+/// type what the unknown `service` does, which can't be compared with a
+/// handler that is known, and its argument says which one it is; but the
+/// argument waits for that comparison (SW-8812). Those checked leave `held`
+/// and are put in `term`; if it fails, or takes more than the steps of its own
+/// that it has, nothing is changed.
+///
+/// Not inside an argument that is checked again if it fails: it is put off
+/// with that one, so that nested applications aren't each checked twice at
+/// every level, and with nothing put off the argument was compared so in
+/// place.
+#[inline(never)]
+fn proofs_first(
+    cx: &mut Ctx,
+    term: &mut Term,
+    ty: &Value,
+    expected: &Value,
+    held: &mut Vec<(&Expr, Value, Value, usize)>,
+) -> Result<bool> {
+    let g = cx.g();
+    let waits = |(value, dom, ..): &(&Expr, Value, Value, usize)| {
+        !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) && crate::goals::is_prop_call(&g, dom)
+    };
+    if !held.iter().any(waits) {
+        return Ok(false);
+    }
+    match cx.e.decl.holes_retry.get() {
+        HolesRetry::Now => {}
+        HolesRetry::Deferred => {
+            cx.e.decl.holes_retry_skipped.set(true);
+            return Ok(false);
+        }
+        HolesRetry::Always => return Ok(false),
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut filled = term.clone();
+    let fits = super::compare::compared_aside(cx, |cx| {
+        for (value, dom, placeholder, id) in held.iter().filter(|a| waits(a)) {
+            let head = head_before_placeholder(&filled, *id).unwrap_or_else(|| filled.clone());
+            let checked = holes_retry_as(cx, HolesRetry::Always, |cx| {
+                check_arg(cx, &head, value, dom)
+            })
+            .0?;
+            let evaluated = cx.eval(&checked)?;
+            if !cx.unify(&evaluated, placeholder)? {
+                return Ok(false);
+            }
+            filled = fill_placeholder(&filled, *id, &checked).unwrap_or_else(|| filled.clone());
+        }
+        cx.unify(ty, expected)
+    });
+    match fits {
+        Ok(true) => {
+            super::compare::note_rescued(cx);
+            *term = filled;
+            held.retain(|a| !waits(a));
+            return Ok(true);
+        }
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Ok(false) | Err(_) => {}
+    }
+    snapshot.restore(cx);
+    Ok(false)
 }
 
 /// Whether `value`, an argument, is a proof search that rule 1 of stage 7
@@ -2064,6 +2132,55 @@ pub(super) struct ArgFrame {
     dom: Value,
 }
 
+/// `e`, an ability that an argument of a call of `head` performs and the
+/// argument's row hasn't, with the definition's `@[auto.help]`, if it has one,
+/// in place of the advice for any function: that says to add the ability to a
+/// type, and the row is the parameter's (SW-8812).
+fn ability_help(cx: &Ctx, head: &Term, mut e: Diagnostic) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    let Some(refused) = e.refused_ability() else {
+        return e;
+    };
+    if !cx.has_help(*id) {
+        return e;
+    }
+    let advice = refused.advice.min(e.notes.len());
+    e.notes.drain(..advice);
+    e.detail_mut().refused_ability = None;
+    cx.help_of(*id, e)
+}
+
+/// [`ability_help`] for a function given by its name, `Sql.outcome read`,
+/// where `e` is that its type performs an ability the parameter's hasn't: the
+/// help after what `e` says of it.
+fn function_ability_help(
+    cx: &mut Ctx,
+    head: &Term,
+    value: &Expr,
+    dom: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    if !cx.has_help(*id) || e.primary_span() != Some(value.span()) {
+        return e;
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let marks = crate::auto::Marks::of(cx.e);
+    let performs = infer(cx, value)
+        .and_then(|(term, ty)| insert(cx, term, ty))
+        .and_then(|(_, found)| effects::abilities_not_allowed(cx, dom, &found));
+    snapshot.restore(cx);
+    marks.put_back(cx.e);
+    match performs {
+        Ok(Some(_)) => cx.help_of(*id, e),
+        _ => e,
+    }
+}
+
 impl crate::queue::ErrorFrame for ArgFrame {
     fn map(&self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
         let (head, value, dom) = (&self.head, &self.value, &self.dom);
@@ -2080,11 +2197,15 @@ impl crate::queue::ErrorFrame for ArgFrame {
         {
             return cx.help_of(*id, e);
         }
+        if e.kind == Kind::Ability {
+            return ability_help(cx, head, e);
+        }
         match e.code {
             "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {
                 let e = local_signature(cx, head, e);
                 let e = total_callback_note(cx, head, value, dom, e);
+                let e = function_ability_help(cx, head, value, dom, e);
                 sibling_note(cx, head, value, dom, e)
             }
             "E-PARTIAL" => {

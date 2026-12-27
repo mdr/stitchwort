@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/law-nearest-first.sw:8:36 ]
+   │
+ 8 │ theorem least ∀ (n: Nat): 0 ≤ n := Nat.leRefl n
+   │                                    ──────┬─────  
+   │                                          ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+   │ 
+   │ Note: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
+───╯
+[L-CONJUNCTION-RECORD] Hint: this theorem concludes 4 facts joined by `∧`
+    ╭─[ reject/law-nearest-first.sw:12:28 ]
+    │
+ 12 │ theorem others ∀ (n: Nat): 0 < Nat.digitCount n ∧ 1 ≤ Nat.factorial n ∧ n ≤ Nat.nextPowerOfTwo n ∧ n ≤ n * n :=
+    │                            ────────────────────────────────────────┬────────────────────────────────────────  
+    │                                                                    ╰────────────────────────────────────────── conclude a proposition record with a name for each fact
+    │ 
+    │ Note: past three facts, a proposition record names each one, and its users write `found.bounded` for `found.right.right.left` (docs/proving-guide.md, "Writing statements")
+────╯

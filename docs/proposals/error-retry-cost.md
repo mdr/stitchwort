@@ -1328,6 +1328,8 @@ each level reads its arms' goal, where what the unknown is applied to does show.
 **What is left.** In a function that performs nothing, the same nesting makes `pure_first`
 run 3ⁿ⁻¹ times: 9 at 3 levels, 243 at 6. That is another retry, in the second check.
 
+(Mended since: section 20.)
+
 ## 19. A `match` on a test that the program no longer makes (27 December 2026)
 
 SW-8809, from trial 16. Somebody changes an `if` in a service that has proofs,
@@ -1386,13 +1388,69 @@ load 25, where the right proof takes 3.3 s.
 - **The first check itself.** `takeThen` is checked four times over in it, 260 M steps for each
   reading of its propositions, and a failing comparison costs 10 M to 43 M. `propositions_body` can't
   be left out by the argument above: it reads the hypotheses differently.
-- **The project's message** doesn't name the changed test. The test there reads the database,
-  `(reservedOn shelf product).fetch + … > …`. The error's note shows the comparison in the goal, but
-  `near.rs` finds none in the folded goal that it searches, probably since the read isn't computed
-  there. The same in a small
-  program with one `.total(…).fetch` in the test. A larger limit of steps or size doesn't help.
 - **A project's namespace that fails is checked twice** with more than one job, once by a
   worker and once for the report (`parallel.rs`).
+
+**The project's message** (SW-8824). It didn't name the changed test, `(reservedOn shelf
+product).fetch + … > …`, though the comparison was in the goal [measured, by printing what `near.rs`
+is given]. Three things hid it, none of them the read itself:
+
+- `a > b` with an `a` that is computed is elaborated as `(x => b < x) a`, which has no argument
+  to open. It is reduced first now. With plain operands there is no such lambda, so a plain test was
+  named.
+- The scrutinee is the proposition `Int.LessThan b a`, and a goal computed past an earlier step has
+  the `Bool` that decides it, `Int.less b a`. Both are looked for.
+- The project's goal is over 50,000 parts, more than a search for a message may read back. The
+  goal is then not read; what it waits for still is, which takes one small part of it. The
+  note says no more than that: "the goal's next test is …, not this one".
+
+Where the test is the program's first step, the goal isn't computed yet and the read is still to come
+in it. There too the test is found as what the goal waits for.
+
+## 20. A mistake in the function a block starts with (27 December 2026)
+
+SW-8796. In a function that performs nothing, `let f0 := () => …; f0 ()` nested *n* deep found
+the innermost mistake 3ⁿ⁻¹ times, in the second check, where `f0 ()` can't be judged before it
+is elaborated.
+
+**Why three.** The body of a lambda that may perform is elaborated
+
+1. as plain code, to see whether it is to be run,
+2. in the empty row, where that failed (`pure_first`), and
+3. as a computation in a row of its own, where both failed.
+
+None can be left out as such: a call in the block may lack nothing but a row. But the block
+starts with `let f1 := () => …`, and a lambda performs nothing by itself. All three elaborate it
+as written, with the same expected of it, after the same things. An error in it is the same in
+each, whatever it is about.
+
+**What is built.** Such an error gets the mark of SW-8704 (`unavoidable.rs`, "In a block", has
+the argument, and what else could differ between the three), so what is around it is neither run
+nor tried again. The errors of other wrong arms, which the run used to find again, are kept.
+
+Fires of `pure_first` [measured]:
+
+| the nest | 3 levels, before | after | 5 levels, before | after |
+|---|---|---|---|---|
+| `let f := () => …` | 9 | 0 | 81 | 0 |
+| `let f: () → Nat := () => …` | 31 | 0 | 511 | 0 |
+| `(a, b) => …`, or `match \| None => … \| Some x => …` | 9 | 4 | 81 | 40 |
+| two plain `let`s before each | 75 | 32 | 1,875 | 512 |
+| another `() => …` before each | 75 | 55 | 1,875 | 1,375 |
+
+At 6 levels the first went from 243 to 0.
+
+**What is left** are the last three rows, which still grow fast:
+
+- *A `let` before it in the block.* An error isn't carried past one, even `let one := 1`, whose
+  variable is the same in every way. A rule for those that are mended this row (0 at both depths),
+  but it was left out: it needed a longer list of conditions, and no right program was found
+  that a wrong one would refuse, nor a proof that there is none.
+- *A parameter with no type.* While a body is only asked about, its parameters aren't known to be
+  a lambda's, and a `match` can fail for that alone. So nothing is marked while such a type isn't
+  worked out.
+- *A helper to come.* `() => …` drafts one, which computes only in the next attempt. An error
+  after it might be mended by that, so it isn't carried past that `let`.
 
 ## 22. What a signature rules out in every way (27 December 2026)
 

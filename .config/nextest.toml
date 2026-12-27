@@ -34,6 +34,8 @@
 # shared between tests; state shared through the file system is, so a test
 # group below serialises the tests that need it.
 
+experimental = ["setup-scripts"]
+
 [profile.default]
 # The lanes (and `task test:one`): mostly tests of under a second, where
 # starting a process per test is much of the cost, so one per core.
@@ -315,6 +317,26 @@ default-filter = "package(stitchwort-web) & !test(/(effectful_maps_run_at_a_mill
 [profile.lane-search]
 default-filter = "(package(stitchwort-driver) & binary(library) & test(/^search_match::/)) | (package(stitchwort-driver) & binary(library) & test(/^search_bench::/)) | (package(stitchwort-driver) & binary(library) & test(/^search_at::/)) | (package(stitchwort-cli) & ((binary(server) & test(/^search::/)) | (binary(tools) & test(/^doc::/))))"
 
+# ------------------------------------------------------------ setup steps
+#
+# The tests of the language server and of `goal` that need the whole library
+# share caches of it (`shared_cache` in crates/cli/tests/server/lsp.rs,
+# `goal` in goal_at.rs). When a run has one of these tests, the step fills
+# them first, or finds them full in under a second: after a change to the
+# compiler or the library it takes minutes, which were charged to whichever
+# test came first (450 to over 600 s in batches 88 to 91, SW-8835). A test of
+# lsp.rs that needs the library and isn't named here fails
+# `the_tests_that_need_the_library_are_in_the_setup_step`.
+[scripts.setup.warm-server-tests]
+command = "bash dev/warm-server-tests"
+slow-timeout = { period = "60s", terminate-after = 40 }
+
+[[profile.default.scripts]]
+filter = """
+package(stitchwort-cli) & binary(server) & (test(/^goal_at::/) | test(/^lsp::(an_include_goes_to_its_file_and_is_a_link|a_missing_include_has_no_link_or_definition|a_project_s_library_navigation_is_right_as_soon_as_it_is_checked|library_navigation_survives_later_namespace_answers|context_at_in_a_projects_file_reads_the_editors_text|type_search_from_a_file_gives_the_name_and_its_import|type_search_in_a_projects_file_reads_the_editors_text|a_code_action_at_a_goal_offers_what_closes_it|a_code_action_at_a_goal_in_a_project_offers_what_closes_it|a_code_action_edit_names_its_document_version_when_the_client_can_use_it|a_cancelled_proof_search_frees_its_worker|shutdown_during_a_proof_search_is_prompt|lints_are_warnings_or_hints_with_their_fixes|convertible_and_proved_equal_lint_fixes_are_commands|an_unused_pattern_hint_offers_underscore_as_a_command|an_edit_during_a_cold_library_load_leaves_the_project_working|a_startup_fill_gives_the_same_diagnostics|shutdown_during_a_startup_fill_writes_nothing_partial|an_error_held_back_is_shown_until_an_edit_or_the_answer)$/))
+"""
+setup = "warm-server-tests"
+
 [test-groups]
 # crates/cli/tests/lsp.rs keeps one warm copy of the AoC project under
 # CARGO_TARGET_TMPDIR, deleted and rebuilt by whichever test gets there first
@@ -498,12 +520,10 @@ slow-timeout = { period = "60s", terminate-after = 30 }
 filter = "package(stitchwort-driver) & ((binary(library) & test(/^hash_stability::/)) | (binary(projects) & test(/^check_cache::/) - test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache)))"
 slow-timeout = { period = "60s", terminate-after = 30 }
 
-# The language server's tests that check the whole library, on one thread: the
-# first of the two start-up fill tests to run after a compiler or library
-# change fills the cache they share while the other waits
-# (`fill_library_cache`), and the edit during a cold load waits for the
-# server to load the library from an empty cache, every time. The same check
-# as `hash_stability`'s, so the same thirty minutes (SW-8242).
+# The language server's tests that copy the whole library's entries. The setup
+# step above has filled the cache; where it couldn't, the first of them checks
+# the library on one thread while the others wait. The same check as
+# `hash_stability`'s, so the same thirty minutes (SW-8242).
 [[profile.default.overrides]]
 filter = "package(stitchwort-cli) & binary(server) & test(/^lsp::(a_startup_fill_gives_the_same_diagnostics|shutdown_during_a_startup_fill_writes_nothing_partial|an_edit_during_a_cold_library_load_leaves_the_project_working)$/)"
 slow-timeout = { period = "60s", terminate-after = 30 }

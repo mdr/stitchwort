@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: only the standard library can use `audit.given`
+   ╭─[ reject/attribute-given-outside-std.sw:8:3 ]
+   │
+ 8 │ @[audit.given]
+   │   ─────┬─────  
+   │        ╰─────── here
+───╯

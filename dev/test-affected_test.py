@@ -446,13 +446,18 @@ def real_inventory_path():
 @unittest.skipUnless(real_inventory_path(), "no built inventory")
 class RealInventory(unittest.TestCase):
     def test_every_rule_with_a_table_entry_selects_something(self):
-        inv = json.load(open(real_inventory_path()))["tests"]
+        path = real_inventory_path()
+        built = json.load(open(path))
         for rule in CFG["rule"]:
             if not rule.get("select"):
                 continue
             r = ta.Rule(rule, [])
+            # A tier or lane renamed since the inventory was built, as SW-3080 did.
+            unknown = {s["profile"] for s in rule["select"] if "profile" in s} - set(built["profiles"])
+            why = ": %s is older than the profile %s; rebuild it (task test:inventory)" % (
+                path, ", ".join(sorted(unknown))) if unknown else ""
             with self.subTest(rule=rule["id"]):
-                self.assertTrue(ta.tests_of(r, inv), "%s selects no test" % rule["id"])
+                self.assertTrue(ta.tests_of(r, built["tests"]), "%s selects no test%s" % (rule["id"], why))
 
 
 # Test binaries that no rule and no lane area reaches, with why. Everything

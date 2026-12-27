@@ -662,6 +662,10 @@ pub struct LiveProject {
     /// Only part of the library is loaded, and the session only replays
     /// ([`LiveProject::new_partial`]).
     partial: bool,
+    /// The library files still to load into the base, in order
+    /// ([`LiveProject::new_growing`], [`LiveProject::grow_library`]).
+    /// Meanwhile a namespace loads those it needs itself.
+    left: VecDeque<usize>,
     /// A step was held while `partial`: nothing is checked until the
     /// texts change or the rest of the library arrives.
     waiting: bool,
@@ -993,6 +997,43 @@ impl LiveProject {
         live
     }
 
+    /// [`LiveProject::new_except`] for a host that shows the project's
+    /// first answers as soon as it can: when the session's check cache lacks
+    /// a library file, that file and those after it aren't loaded yet, as
+    /// checking them takes minutes. The focus is then checked as `check`
+    /// checks it, loading what it needs, and the host has the rest loaded by
+    /// calling [`LiveProject::grow_library`] until
+    /// [`LiveProject::growing`] is false. The project's answers are the
+    /// same before and after: what a program loads of the library changes
+    /// nothing that is reported about it (`lazy_loading_changes_nothing_*`
+    /// in `tests/library/std_library.rs`). With every entry there, it is
+    /// `new_except`.
+    pub fn new_growing(
+        mut session: Session,
+        project: &str,
+        config: Option<String>,
+        files: BTreeMap<String, String>,
+        skip: &BTreeSet<String>,
+    ) -> Self {
+        let began = Instant::now();
+        let held = session.elab.check_cache_stats().held;
+        session.elab.set_replay_only(true);
+        let library = session.elab.load_libraries_except(skip);
+        session.elab.set_replay_only(false);
+        phases::add("load library", began.elapsed());
+        let left = if session.elab.check_cache_stats().held > held {
+            session.elab.library_files_left(skip)
+        } else {
+            Vec::new()
+        };
+        let mut live = Self::over(session, project, config, files, skip);
+        if left.is_empty() {
+            live.fatal = library.err().unwrap_or_default();
+        }
+        live.left = left.into();
+        live
+    }
+
     /// The project over `session` as it is now, its base.
     fn over(
         mut session: Session,
@@ -1012,6 +1053,7 @@ impl LiveProject {
             base: Some(base),
             skip: skip.clone(),
             partial: false,
+            left: VecDeque::new(),
             waiting: false,
             rest_above: None,
             steps: Vec::new(),
@@ -1228,6 +1270,8 @@ impl LiveProject {
         if self.focus.as_deref() != Some(path) {
             self.focus = Some(path.to_string());
             self.cone = None;
+            // Without a plan, there is none to find the new focus in.
+            self.dirty |= self.growing();
         }
     }
 
@@ -1242,6 +1286,7 @@ impl LiveProject {
         }
         self.also = paths;
         self.cone = None;
+        self.dirty |= self.growing();
         if self.dirty || self.plan.is_empty() {
             return;
         }
@@ -1294,8 +1339,74 @@ impl LiveProject {
     /// Whether [`LiveProject::step`] has work to do: not while it waits
     /// for the rest of the library ([`Progress::Waiting`]) and the texts
     /// are as they were.
+    ///
+    /// While the library is growing ([`LiveProject::growing`]) only the
+    /// focus and the `also` files are checked: the rest of the project
+    /// waits, as each file added to the base takes the steps above it away.
     pub fn pending(&self) -> bool {
+        if self.growing() {
+            return self.focus_pending();
+        }
         self.dirty || (!self.plan.is_empty() && !self.waiting)
+    }
+
+    /// Whether library files are still to be loaded into the base
+    /// ([`LiveProject::new_growing`]).
+    pub fn growing(&self) -> bool {
+        !self.left.is_empty()
+    }
+
+    /// Whether everything is checked, with the whole library loaded: what a
+    /// request that reads the steps themselves needs (a rename), as while
+    /// the library grows there may be none.
+    pub fn settled(&self) -> bool {
+        !self.pending() && !self.growing()
+    }
+
+    /// Loads the next library file into the base, for a project made with
+    /// [`LiveProject::new_growing`]. It is cancelled as a step is, and then
+    /// nothing is lost but that file. The steps go, as they are above the
+    /// base: those answered already stay answered, an edit has the focus
+    /// checked again on the library as far as it has come, and once the last
+    /// file is loaded the whole project is planned again. A library file
+    /// that doesn't check is the project's error, as it is for
+    /// [`LiveProject::new_except`].
+    pub fn grow_library(&mut self) -> Result<(), Cancelled> {
+        let Some(&next) = self.left.front() else {
+            return Ok(());
+        };
+        let began = Instant::now();
+        self.drop_steps();
+        let base = self.base.take().expect("a base");
+        self.session.rewind(&base);
+        let load = |s: &mut Session| s.elab.load_library_number(next);
+        let loaded = if self.caller_clears_cancel {
+            self.session.watching_at(&base, load)
+        } else {
+            self.session.cancellable_at(&base, load)
+        };
+        let loaded = match loaded {
+            Ok(loaded) => loaded,
+            Err(Cancelled) => {
+                self.base = Some(base);
+                // The rewind leaves the logs of what failed: the half-made
+                // file's go here.
+                (self.session.elab).retain_broken_tests(|_| false);
+                return Err(Cancelled);
+            }
+        };
+        self.session.release(base);
+        self.base = Some(self.session.mark());
+        self.left.pop_front();
+        if let Err(errors) = loaded {
+            self.left.clear();
+            self.fatal = errors;
+        }
+        if self.left.is_empty() {
+            self.dirty = true;
+        }
+        phases::add("grow library", began.elapsed());
+        Ok(())
     }
 
     /// Whether the project has only part of the library
@@ -1359,16 +1470,21 @@ impl LiveProject {
         let base = self.base.take().expect("a base");
         self.session.rewind(&base);
         self.session.release(base);
+        self.drop_steps();
+        self.session.elab.set_replay_only(false);
+        let library = self.session.elab.load_libraries_except(&self.skip);
+        self.fatal = library.err().unwrap_or_default();
+        self.base = Some(self.session.mark());
+    }
+
+    /// Forgets the steps and the plan; the caller rewinds the session.
+    fn drop_steps(&mut self) {
         self.steps.clear();
         self.answered = 0;
         self.plan.clear();
         self.lifted.clear();
         self.rest_above = None;
         self.analysis = None;
-        self.session.elab.set_replay_only(false);
-        let library = self.session.elab.load_libraries_except(&self.skip);
-        self.fatal = library.err().unwrap_or_default();
-        self.base = Some(self.session.mark());
         (self.session.elab).retain_broken_tests(|_| false);
     }
 

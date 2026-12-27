@@ -3145,6 +3145,7 @@ pub(super) fn explicit_lambda(
     cx.bind(&first.text, dom.clone());
     cx.statement = under.map(Rc::new);
     let cod = cod.apply(&cx.g(), var)?;
+    let row = crate::lint::row_of_named_calls(cx, expr, &cod)?;
     note_binder_step(cx, StepForm::Lambda, first.span, None, expected, &cod);
     let check_body = |cx: &mut Ctx| {
         let result = if rest.is_empty() {
@@ -3152,6 +3153,9 @@ pub(super) fn explicit_lambda(
                 .and_then(|()| check(cx, body, &cod))
                 .and_then(|term| {
                     crate::lint::note_composition(cx, expr, dom, &cod)?;
+                    if let Some(row) = &row {
+                        crate::lint::note_moved_lambda(cx, expr, dom, row)?;
+                    }
                     Ok(term)
                 })
         } else {

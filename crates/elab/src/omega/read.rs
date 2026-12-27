@@ -87,10 +87,14 @@ pub(super) fn bool_is(cx: &Ctx, lib: &Lib, b: &Value, truth: bool) -> Result<Val
     ))
 }
 
-/// `Ord.lessThan [a] d x y` or `Ord.lessEq [a] d x y` at `Nat` or `Int`,
-/// where `d` is a global instance, as the relation the instance's field
-/// holds applied to `x` and `y` (`Nat.LessEq x y`). The kernel sees the two
-/// as convertible, so a proof of one is a proof of the other as it stands.
+/// `Ord.lessThan [a] d x y` or `Ord.lessEq [a] d x y`, where `d` is a global
+/// instance, as the relation the instance's field holds applied to `x` and
+/// `y` (`Nat.LessEq x y`). The kernel sees the two as convertible, so a proof
+/// of one is a proof of the other as it stands. A law about any `Ord` states
+/// its result in this form (`Ord.lessOrLe a b`).
+///
+/// At a type other than `Nat` and `Int` only a second try unfolds it
+/// ([`Further`]), and only to a comparison of numbers.
 pub(super) fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<Value>> {
     let Value::Neutral(Head::Def(p), _) = value else {
         return Ok(None);
@@ -112,9 +116,7 @@ pub(super) fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Opti
     let Some([ty, dict, x, y]) = args.as_deref() else {
         return Ok(None);
     };
-    if !is_data(cx, ty, lib.nat)? && !is_data(cx, ty, lib.int)? {
-        return Ok(None);
-    }
+    let numbers = is_data(cx, ty, lib.nat)? || is_data(cx, ty, lib.int)?;
     let g = cx.g();
     let dict = force(&g, dict.clone())?;
     let dict = unfold_folded(&g, &dict)?.unwrap_or(dict);
@@ -122,7 +124,18 @@ pub(super) fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Opti
         return Ok(None);
     };
     let relation = apply(&g, fields[field].clone(), x.clone())?;
-    Ok(Some(force(&g, apply(&g, relation, y.clone())?)?))
+    let relation = force(&g, apply(&g, relation, y.clone())?)?;
+    if numbers {
+        return Ok(Some(relation));
+    }
+    if !all_read(cx, lib, &relation)? {
+        return Ok(None);
+    }
+    if lib.further.get() != Further::Read {
+        lib.further.set(Further::Met);
+        return Ok(None);
+    }
+    Ok(Some(relation))
 }
 
 /// The data type of `ty` and its field's type, when `ty` is a `new` type

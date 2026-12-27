@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-other-question.sw:42:25 ]
+    │
+ 37 │     match none: (othersOn id shelf 5).any.value store with
+    │                  ──────────────────┬─────────────────  
+    │                                    ╰─────────────────── in `moves`, but the goal's next decision is on `(smallOn shelf 5).any.value store`, which this `match` leaves open
+    │ 
+ 42 │           | Ok after => moves after none saved
+    │                         ───────────┬──────────  
+    │                                    ╰──────────── this has the `found` type below
+    │ 
+    │ Note: expected: (Std.Effect.runPure (handle (handle (handle let scrutinee := …; … with …) with …) with …) { world = { now = store, kept = [store], way = { way | orders = way.orders.drop 1 } }, used = True }).Keeps rule (left _ => rule left)
+    │          found: rule after
+────╯

@@ -142,6 +142,10 @@ pub(crate) struct Decl {
     /// While a `match`'s cases are checked: the arms whose body has failed
     /// in one of them (`FailedArms` in `lib.rs`).
     pub(crate) failed_arms: RefCell<crate::FailedArms>,
+    /// The types expected inside a `match` or an `if` of which none was
+    /// expected: one of its own branches gives it, and the others are then
+    /// checked against that (`check::made_up`). The innermost last.
+    pub(crate) made_up_types: RefCell<Vec<Value>>,
     /// The literals in the declaration's own type that took their default
     /// (`Nat`, `Rat`) when the header was finished, before the body was
     /// checked: a mismatch in the body that shows one says so
@@ -642,6 +646,9 @@ pub(crate) struct Decl {
     /// Which `cases` ran out, and whether the body is being checked again for
     /// them ([`crate::cases_followed`]).
     pub(crate) cases_followed: crate::cases_followed::Followed,
+    /// The failed `match`es that may be on the wrong expression, and the look
+    /// at them for the message ([`crate::said_where`]).
+    pub(crate) said_where: crate::said_where::SaidWhere,
     /// The messages that say the way to a case, with the cases, for the
     /// declaration's errors (`case_path.rs`). Kept across the attempts at one
     /// body, less those that mention a definition since forgotten.
@@ -757,6 +764,7 @@ impl Decl {
             sides_capture,
             arm_reach,
             failed_arms,
+            made_up_types,
             header_literals,
             bool_statement,
             bool_result_hints,
@@ -861,6 +869,7 @@ impl Decl {
             search_rows,
             failed_cases,
             cases_followed,
+            said_where,
             case_lines,
             failed_part,
             known_arms,
@@ -869,6 +878,7 @@ impl Decl {
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
+            ("made_up_types", made_up_types.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
             ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
@@ -981,6 +991,7 @@ impl Decl {
             ("search_rows", search_rows.borrow().is_none()),
             ("failed_cases", failed_cases.borrow().is_empty()),
             ("cases_followed", cases_followed.is_empty()),
+            ("said_where", said_where.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
             ("known_arms", known_arms.is_empty()),

@@ -84,6 +84,9 @@ pub enum Kind {
     /// `arithmetic` or `algebra` made a proof that doesn't check: a bug in
     /// the compiler, never a "no".
     WrongProof,
+    /// Not an error of the program: a check made only to look at one `match`
+    /// of it has done so, and stops. Never shown (SW-8872).
+    Looked,
 }
 
 impl Kind {

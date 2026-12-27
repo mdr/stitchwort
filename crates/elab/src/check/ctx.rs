@@ -1586,6 +1586,11 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// Whether the definition `id` has an `@[auto.help]`.
+    pub(crate) fn has_help(&self, id: stitchwort_core::DefId) -> bool {
+        self.e.tables.auto_helps.get(&id).is_some()
+    }
+
     /// `d`, an error about an argument of a call of `id`, with the note that
     /// the definition's `@[auto.help]` gives, if it has one.
     pub(crate) fn help_of(&self, id: stitchwort_core::DefId, d: Diagnostic) -> Diagnostic {

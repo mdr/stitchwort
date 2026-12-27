@@ -1849,6 +1849,57 @@ pub(crate) fn section_partial(
     dom: &Value,
     expected: &Value,
 ) -> Result<Option<Term>> {
+    let Some((field, f, args)) = section_call(cx, section, dom)? else {
+        return Ok(None);
+    };
+    let head = (Term::Def(f), crate::kernel::def_ty(&cx.g(), f)?);
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let attempt = (|| -> Result<Option<Term>> {
+        let (term, ty) = apply_args(cx, head, &args)?;
+        let (term, ty) = insert(cx, term, ty)?;
+        Ok(cx.unify(&ty, expected)?.then_some(term))
+    })();
+    match attempt {
+        Ok(Some(term)) => {
+            cx.e.note_dot(field, f);
+            Ok(Some(term))
+        }
+        Ok(None) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => {
+            snapshot.restore(cx);
+            Ok(None)
+        }
+    }
+}
+
+/// The type of the function [`section_partial`] makes of `section`, as it is
+/// before it is compared with an expected type; `None` where the section
+/// stays a lambda. To be undone by the caller.
+pub(crate) fn section_function_type(
+    cx: &mut Ctx,
+    section: &Expr,
+    dom: &Value,
+) -> Result<Option<Value>> {
+    let Some((_, f, args)) = section_call(cx, section, dom)? else {
+        return Ok(None);
+    };
+    let head = (Term::Def(f), crate::kernel::def_ty(&cx.g(), f)?);
+    let (term, ty) = apply_args(cx, head, &args)?;
+    Ok(Some(insert(cx, term, ty)?.1))
+}
+
+/// The partial application a method section on a `dom` is, if it is one: its
+/// field, the function and the arguments before the receiver.
+#[allow(clippy::type_complexity)]
+fn section_call<'a>(
+    cx: &mut Ctx,
+    section: &'a Expr,
+    dom: &Value,
+) -> Result<Option<(&'a AstName, DefId, Vec<Arg<'a>>)>> {
     let Expr::Lam(names, body, _) = section else {
         return Ok(None);
     };
@@ -1892,28 +1943,7 @@ pub(crate) fn section_partial(
             _ => return Ok(None),
         }
     }
-    let head = (Term::Def(f), crate::kernel::def_ty(&g, f)?);
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let attempt = (|| -> Result<Option<Term>> {
-        let (term, ty) = apply_args(cx, head, &args)?;
-        let (term, ty) = insert(cx, term, ty)?;
-        Ok(cx.unify(&ty, expected)?.then_some(term))
-    })();
-    match attempt {
-        Ok(Some(term)) => {
-            cx.e.note_dot(field, f);
-            Ok(Some(term))
-        }
-        Ok(None) => {
-            snapshot.restore(cx);
-            Ok(None)
-        }
-        Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => {
-            snapshot.restore(cx);
-            Ok(None)
-        }
-    }
+    Ok(Some((field, f, args)))
 }
 
 /// K3 (docs/proposals/postponement.md §5.2, §5.4): a method section `.f …`
@@ -3303,7 +3333,7 @@ fn call(
         }
         if !cx.unify(&rty, &dom)? {
             let span = recv.span();
-            return Err(Diagnostic::error(
+            let e = Diagnostic::error(
                 "E-TYPE-MISMATCH",
                 format!("{} doesn't fit `{key}`'s parameter", shown(recv)),
             )
@@ -3314,7 +3344,8 @@ fn call(
                     cx.show(&dom),
                     cx.show(&rty)
                 ),
-            ));
+            );
+            return Err(cx.with_other_abilities_help(e, &[&rty]));
         }
         // The receiver's value is computed only if the result type needs it
         // (docs/proposals/checker-evaluation.md).

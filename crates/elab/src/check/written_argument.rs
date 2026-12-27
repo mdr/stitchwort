@@ -59,6 +59,7 @@ pub(super) fn mistaken(
     };
     let e = cx.e;
     let snapshot = crate::undo::Snapshot::take(cx);
+    let left = crate::undo::LeftForRetries::note(cx);
     let found = crate::known_arms::uncounted(cx, |cx| {
         only_tested(cx, |cx| {
             let budget = &e.kernel.machine.budget;
@@ -66,6 +67,7 @@ pub(super) fn mistaken(
         })
     });
     snapshot.restore(cx);
+    left.put_back(cx);
     crate::undo::recovered(cx);
     let (value, wanted) = found.ok()??;
     let written = crate::queue::syntax(value);

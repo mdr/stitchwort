@@ -602,7 +602,6 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
-@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
@@ -615,7 +614,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 `Sql.overPostgres settings schema (tables := …) body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server. That is why the server is `Http.serveWith`, which takes a function from a request. `Http.serve` takes a list of routes, and can't be used when the handlers perform an ability handled round the server.
 
-The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. The line with `@[allow …]` answers a lint that warns of a read and a later write with no transaction round them. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
+The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
 
 **Settings.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads five variables:
 
@@ -936,7 +935,9 @@ The wrong order is now an error where it is written, in a route or in a proof:
 Do this from the start if your handlers take numbers of two things or more: later it means changing nearly every signature that has one. In a service with one kind of number there is nothing to exchange, and a `Nat` is simpler. (The workshop's other programs keep to `Nat`, to stay short.) Some things to know:
 
 - **A key that the database numbers stays a `Nat`**, because `.withMade` takes no other column. A link from a `JobId` to it is allowed. Where the program goes from one to the other you say so: `JobId job.id` for a job you have read, and `.whereIs .id task.job.value` to find a task's job.
-- **To sort by such a column** takes one more line, `instance JobId.ranked: Sql.Ranked JobId := { rank = id => Sql.Ranked.nat.rank id.value }`. Nothing checks that this is the database's order, so `stitchwort audit` names it under the theorems that rest on it. A column that may be null takes [an instance of `Sql.Plain`](../../examples/accept/sql-own-types.sw).
+- **To sort by such a column, or compare it with `Sql.atLeast` and its like,** takes one more line, `instance JobId.ranked: Sql.Ranked JobId := Sql.Ranked.through .value (id => byComputing)`. The proof in it says that a `JobId` is written in its column as its number is, so the database sorts the two alike.
+- **In a proof**, `Sql.isHolds .job job task (_ => byComputing)` says that a query for one job finds a task just when `task.job == job`, as `Sql.isHoldsNat` says it of a plain number.
+- **A column that may be null** takes [an instance of `Sql.Plain`](../../examples/accept/sql-own-types.sw).
 - **Two numbers of one kind can still change places**, such as the two shelves of a move. For those there is only a test, with [numbers that differ](15-a-rule-about-every-request.md#a-service-that-somebody-else-proved).
 
 ### A rule about one row

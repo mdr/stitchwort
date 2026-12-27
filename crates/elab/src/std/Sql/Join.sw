@@ -690,6 +690,7 @@ def Sql.descending [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (of: 
 --| serve these orders and comparisons. One made for them can: `create
 --| index … on parcels (owner collate "C")`, or the column itself declared
 --| `text collate "C"`.
+@[audit.byWord]
 type Sql.ByCodePoint (row: Type) (a: Type) = {
   expr: Sql.Expr row a,
   worded: Sql.Worded a,

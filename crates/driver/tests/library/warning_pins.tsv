@@ -104,7 +104,7 @@ examples	extract/patterns.sw	L-MATCHES	1
 examples	projects/accept/instance-owners	L-MATCH-LAMBDA	1
 examples	projects/accept/lint-import-shadow	L-IMPORT-SHADOW	1
 examples	projects/accept/lint-levels	L-MATCH-SOME	1
-examples	projects/accept/lint-split-callers	L-SPLIT-TRANSACTION	3
+examples	projects/accept/lint-split-callers	L-SPLIT-TRANSACTION	4
 examples	projects/accept/trip-journal	W-UNREACHABLE	9
 examples	projects/accept/wildcard-precedence	L-IMPORT-SHADOW	1
 examples	projects/accept/wildcard-sibling-wins	L-IMPORT-SHADOW	1
