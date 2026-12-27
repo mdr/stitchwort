@@ -1,5 +1,5 @@
 {
-  "next": 8842,
+  "next": 8843,
   "tickets": [
     {
       "id": 47,
@@ -92179,11 +92179,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.\n\nBuilt (8c32b48a56, lane/SW-8814): a law whose arguments fit and whose conclusion is about another program names the law that fits (up to 8 tried, 3 M steps each, only after an error); five laws' docs begin with what they are for, and five searches that found little now find them (the docs were worded with those phrasings in view). Not built: jobs.forEach note, which would move the terms of such calls; .part of the one-law design covers it (D4255). Not done: hiredAtKeeps's 180 M steps; a law from Sql.outcome to Sql.workerOutcome.\n\nSuite on 8c32b48a56: one rejected example of all failed, piped-match-no-refine: the new note recommends Nat.zeroLe for a type that only another arm gave the match. Back with the lane at 12:57 on 27 Dec: no such note where the expected type was made up from another arm. SW-8814 waits with it.",
+      "body": "From SW-8788, 27 Dec (docs/proposals/laws-across-abilities.md section 9). A search in plain words finds none of the laws either.\n\nBuilt (8c32b48a56, lane/SW-8814): a law whose arguments fit and whose conclusion is about another program names the law that fits (up to 8 tried, 3 M steps each, only after an error); five laws' docs begin with what they are for, and five searches that found little now find them (the docs were worded with those phrasings in view). Not built: jobs.forEach note, which would move the terms of such calls; .part of the one-law design covers it (D4255). Not done: hiredAtKeeps's 180 M steps; a law from Sql.outcome to Sql.workerOutcome.\n\nSuite on 8c32b48a56: one rejected example of all failed, piped-match-no-refine: the new note recommends Nat.zeroLe for a type that only another arm gave the match. Back with the lane at 12:57 on 27 Dec: no such note where the expected type was made up from another arm. SW-8814 waits with it.\n\nMended (d5d1364bdd): no law is named for a type that another branch made up; the match or if keeps that type on record while its arms are checked, and the types are compared. The older 'carries it over' had the same fault. The suite runs again. Model result for both: Opus, needed one fix, 84 min in all (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
-        "8c32b48a56"
+        "8c32b48a56",
+        "d5d1364bdd"
       ]
     },
     {
@@ -92687,7 +92688,7 @@
     {
       "id": 8824,
       "title": "A changed test that reads the database, (reservedOn ..).fetch + .. > .., isn't named as the stale match: the search finds no such comparison in the folded goal",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92695,7 +92696,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8809, 27 Dec: keep-8809/q/int.sw. More steps, a larger limit and simplifying lambdas didn't help. What is left of trial 16's obstacle 2: the project's error doesn't lead to the cause.",
+      "body": "From SW-8809, 27 Dec: keep-8809/q/int.sw. More steps, a larger limit and simplifying lambdas didn't help. What is left of trial 16's obstacle 2: the project's error doesn't lead to the cause.\n\nStarted 13:22 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8824 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92972,6 +92973,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8780, 27 Dec: other retries fire there, lambda_late and propagate_failed.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8842,
+      "title": "The notes that name a law: 'carries it over' depends on what was checked before it (all its tries share 3 M steps), and the new one tries only the first 8 by name, so with Sql imported Nat.leRefl no longer leads to Nat.zeroLe",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8794, 27 Dec: byAName of law-that-carries-over.sw loses its note in a file without the theorem before it. Steps of its own for each law, as the new note has; try the nearest by shape first.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
