@@ -92164,7 +92164,7 @@
     {
       "id": 8794,
       "title": "Findings of SW-8788: the note 'X is the law that fits here' appears only when an argument doesn't fit, not when the conclusion doesn't; jobs.forEach note could be elaborated in the program's own row, so that the loop laws fit; hiredAtKeeps (trial 15) takes 180 M steps for two tests around a transaction; no law carries a Sql.outcome proof into Sql.workerOutcome for a worker that calls nobody",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92381,7 +92381,7 @@
     {
       "id": 8807,
       "title": "When a retry runs out of steps, the user gets E-RESOURCE and the real error already found is lost",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92389,7 +92389,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.\n\nDone (24e9b0683a, 41029d99dd, 19e5e90f4c), read by the orchestrator: a resource error of a later way still stops the elaborator, but carries the first way's error, which is reported with a note that the check isn't finished. Seven retries whose first way fails for right programs too keep E-RESOURCE. The suite is running. Model result: Opus, worked, 83 min (est. 50; 25 of them queueing).",
+      "body": "From SW-8800, 27 Dec: 3 nested laws, wrong, and SW-8789's onePart at a limit of 1,000 M. Also: checking.rs:3237 gives each comparison of two closed terms the declaration's full limit; a small fixed one may do.\n\nLane started 10:11 on 27 Dec with SW-8806, Opus, est. 50 min, stop at 75; lane/SW-8807 from batch 90.\n\nDone (24e9b0683a, 41029d99dd, 19e5e90f4c), read by the orchestrator: a resource error of a later way still stops the elaborator, but carries the first way's error, which is reported with a note that the check isn't finished. Seven retries whose first way fails for right programs too keep E-RESOURCE. The suite is running. Model result: Opus, worked, 83 min (est. 50; 25 of them queueing).\n\nThe example suite passes on 19e5e90f4c (11:39); in batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92502,7 +92502,7 @@
     {
       "id": 8814,
       "title": "L-SPLIT-TRANSACTION fires on a main that asks a question before it serves, which the guide now recommends: stay quiet when the read only decides whether to stop?",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92510,7 +92510,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.",
+      "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.\n\nLane started 11:40 on 27 Dec with SW-8794, Opus, est. 50 min, stop at 75; lane/SW-8814 from batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
