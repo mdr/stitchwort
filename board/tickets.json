@@ -1,5 +1,5 @@
 {
-  "next": 8859,
+  "next": 8862,
   "tickets": [
     {
       "id": 47,
@@ -92960,7 +92960,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.\n\nDone (514628a326), read and its four tests run by the orchestrator, in batch 92: docs/guide/examples/on-call.sw and chapter 15's 'Two doctors on call'. alwaysCovered holds for any list of turns; leavingDoesNot proves that the version without a transaction doesn't keep the rule. On PostgreSQL 18.6: both commit at Read Committed and Repeatable Read, one is refused with 40001 at Serializable; the service at two requests a moment, 300 rounds: never nobody on call, against 248 rounds without the transaction. For batch 92's check: guide:: and warning_pins::guide_example_warnings_stay_within_their_pins. Model result: Opus, worked, 10 min (est. 35).",
+      "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.\n\nDone (514628a326), read and its four tests run by the orchestrator, in batch 92: docs/guide/examples/on-call.sw and chapter 15's 'Two doctors on call'. alwaysCovered holds for any list of turns; leavingDoesNot proves that the version without a transaction doesn't keep the rule. On PostgreSQL 18.6: both commit at Read Committed and Repeatable Read, one is refused with 40001 at Serializable; the service at two requests a moment, 300 rounds: never nobody on call, against 248 rounds without the transaction. For batch 92's check: guide:: and warning_pins::guide_example_warnings_stay_within_their_pins. Model result: Opus, worked, 10 min (est. 35).\n\nOn a real database (SW-8844), two copies of the service, 50 rounds of two requests at once: with the transaction nobody on call in 0 rounds, always one 204 and one 409; without it in 46 of 50 (49 in another run). Scratch: keep-8844/q2/rounds.py.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -93038,7 +93038,7 @@
     {
       "id": 8844,
       "title": "A throwaway PostgreSQL for lanes: a script that starts one on a free port and always stops it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93046,10 +93046,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.\n\nStarted 14:40 on 27 Dec, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8844 from batch 92.",
+      "body": "From SW-8839, 27 Dec: keep-8839/pg.py is a start. Several lanes and trials have each written their own.\n\nStarted 14:40 on 27 Dec, Opus, est. 35 min, stop at 55, no compiler build; lane/SW-8844 from batch 92.\n\nDone (bcd9bfe53e), read by the orchestrator, in batch 92. 9 of 9 tests. Model result: Opus, worked, 18 min (est. 35).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "bcd9bfe53e"
+      ]
     },
     {
       "id": 8845,
@@ -93062,7 +93064,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.\n\nStarted 13:52 on 27 Dec with SW-8843 and SW-8846, Opus, est. 45 min, stop at 65; lane/SW-8845 from batch 92.\n\nDone (e3db78affe), read by the orchestrator, in batch 92. Marked @[audit.byWord]: Sql.Worded.ranked, Sql.Addend.of, Sql.ByCodePoint. Same audit output on the guide's 22 programs with Sql. False under en_US by argument; no database was run. Model result: Opus, worked, 32 min with SW-8843 and SW-8846 (est. 45).",
+      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.\n\nStarted 13:52 on 27 Dec with SW-8843 and SW-8846, Opus, est. 45 min, stop at 65; lane/SW-8845 from batch 92.\n\nDone (e3db78affe), read by the orchestrator, in batch 92. Marked @[audit.byWord]: Sql.Worded.ranked, Sql.Addend.of, Sql.ByCodePoint. Same audit output on the guide's 22 programs with Sql. False under en_US by argument; no database was run. Model result: Opus, worked, 32 min with SW-8843 and SW-8846 (est. 45).\n\nSeen on PostgreSQL 18.6 with icu:en-US (SW-8844): order by \"name\" gives apple, mole, Zebra; the model says Zebra, apple, mole; with collate \"C\", as Sql.byCodePoint sends, they agree. macOS's en_US.UTF-8 sorts as C, so it hides the mistake.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -93275,6 +93277,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8848, 27 Dec: pretty.rs writes ? for a call of anything assumed (is_assumed), and a failed definition's stand-in is one. Print its name as written. On lane/SW-8848.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8859,
+      "title": "Move postgres-conformance/agree.sh and sql-over-postgres/race.sh to dev/with-postgres: fixed ports, so two runs clash",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8844, 27 Dec. The scripts under SW-8142, 8231, 8261, 8279, 8306, 8307, 8317, 8330, 8342 and 8441 could follow.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8860,
+      "title": "Say in Sql.Worded.ranked's doc or the guide that macOS's en_US.UTF-8 sorts as C, so a wrong text order shows only on another database",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-8844, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8861,
+      "title": "dev/test-affected_test.py fails on main: build-config selects no test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8844, 27 Dec: 1 of 46, seen on main as well. The batch check doesn't run this file: add it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
