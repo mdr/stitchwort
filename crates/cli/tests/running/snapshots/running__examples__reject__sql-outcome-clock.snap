@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Sql` is declared but never performed
+   ╭─[ reject/sql-outcome-clock.sw:8:22 ]
+   │
+ 8 │ def read (): {Clock, Sql House, Fail, Throw ApiError} Nat :=
+   │                      ────┬────  
+   │                          ╰────── nothing here performs `Sql`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+   ╭─[ reject/sql-outcome-clock.sw:8:33 ]
+   │
+ 8 │ def read (): {Clock, Sql House, Fail, Throw ApiError} Nat :=
+   │                                 ──┬─  
+   │                                   ╰─── nothing here performs `Fail`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+   ╭─[ reject/sql-outcome-clock.sw:8:39 ]
+   │
+ 8 │ def read (): {Clock, Sql House, Fail, Throw ApiError} Nat :=
+   │                                       ───────┬──────  
+   │                                              ╰──────── nothing here performs `Throw`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[E-ABILITY] Error: this may perform `Clock`, which isn't allowed here
+    ╭─[ reject/sql-outcome-clock.sw:13:50 ]
+    │
+ 13 │     Sql.keeps rule house way (Sql.outcome (() => read ())) :=
+    │                                                  ───┬───  
+    │                                                     ╰───── `Clock` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: a handler that reads the clock is run at a time, `Sql.outcomeAt now (() => …)`; one that asks for random bytes on a source, `Sql.outcomeFrom source`; one that does both, `Sql.outcomeAtFrom now source`; one that calls another service, `Sql.outcomeCalling now answers`, and anything else is handled inside, round the handler
+────╯

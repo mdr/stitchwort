@@ -523,6 +523,12 @@ enum DevCommand {
     /// directory has none. Fails unless every file checks and replays from
     /// the file just made. Prints what it holds
     StdCache { out: PathBuf },
+    /// Fill the caches of the standard library that the tests in
+    /// `crates/cli/tests/server` share, in cargo's folder for tests TMP
+    /// (`target/tmp`), unless they are full: nextest's setup step for those
+    /// tests (`dev/warm-server-tests`). Prints what it filled and how long
+    /// it took
+    WarmServerTests { tmp: PathBuf },
     /// Check the examples of a library file's docs, or of a guide chapter, and
     /// run their tests, printing what failed: what the tests
     /// `doc_examples::` and `guide::` do for all of them, for the ones named
@@ -3063,6 +3069,7 @@ fn run(mut cli: Cli) -> ExitCode {
             project.as_deref(),
         ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
+        Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
         }
@@ -5117,6 +5124,41 @@ fn std_cache_command(out: &Path) -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// `dev warm-server-tests`: the two caches side by side, since they share
+/// nothing and each is one thread's work.
+fn warm_server_tests(tmp: &Path) -> ExitCode {
+    use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
+    let caches = [
+        ("lsp-check-cache", LibraryReader::Editor),
+        ("goal-cache", LibraryReader::Goal),
+    ];
+    let filled = std::thread::scope(|threads| {
+        caches
+            .map(|(name, reader)| {
+                threads.spawn(move || {
+                    let started = std::time::Instant::now();
+                    match fill_library_cache(&tmp.join(name), STACK, reader) {
+                        Ok(true) => {
+                            println!("{name}: filled in {} s", started.elapsed().as_secs());
+                            true
+                        }
+                        Ok(false) => true,
+                        Err(e) => {
+                            eprintln!("{name}: {e}");
+                            false
+                        }
+                    }
+                })
+            })
+            .map(|thread| thread.join().unwrap_or(false))
+    });
+    if filled.iter().all(|ok| *ok) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

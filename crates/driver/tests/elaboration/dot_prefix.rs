@@ -118,7 +118,8 @@ fn a_misspelt_name_deep_inside_calls_is_cheap() {
 #[test]
 fn an_error_deep_inside_an_argument_or_a_lambda_is_cheap() {
     let mut session = Session::new();
-    let names = "def xs: List Nat := [1, 2, 3]\ndef idl (ys: List Nat): List Nat := ys\n";
+    let names = "def xs: List Nat := [1, 2, 3]\ndef xss: List (List Nat) := [xs]\n\
+        def idl (ys: List Nat): List Nat := ys\n";
     assert!(session.load("names.sw", names).is_ok());
     let mut programs = 0;
     let mut steps = |n: usize, (before, after): (&str, &str), (inside, code): (&str, &str)| {
@@ -137,6 +138,11 @@ fn an_error_deep_inside_an_argument_or_a_lambda_is_cheap() {
     let computed = ("(if xs.isEmpty then idl else idl) (", ")");
     let applied = ("((q: Nat) => ", ") 1");
     let branch = ("idl (if xs.isEmpty then xs else ", ")");
+    // A name whose type only the receivers of what is matched tell.
+    let bound = (
+        "match xss.reverse.head with | None => [] | Some ys => (ys.map (x => x.nope)).reverse",
+        "E-UNKNOWN-FIELD",
+    );
     for (around, inside) in [
         (computed, argument),
         (applied, argument),
@@ -146,6 +152,7 @@ fn an_error_deep_inside_an_argument_or_a_lambda_is_cheap() {
         (branch, field),
         (("idl (", ")"), field),
         (("", ".reverse"), field),
+        (("", ".reverse"), bound),
     ] {
         // The first checks what the shape uses of the library.
         let [_, four, eight, sixteen] = [1, 4, 8, 16].map(|n| steps(n, around, inside));

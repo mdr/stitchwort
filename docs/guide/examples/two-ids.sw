@@ -1,6 +1,6 @@
 -- Chapter 14: numbers of two things that travel together, each with a type of
 -- its own, in a table, a link, a query, a body and an address.
-import Std (DecEq, Fail, Http, List, Nat, Sql, Text, Throw)
+import Std (DecEq, Fail, Http, List, Nat, Sql, Text, Throw, byComputing)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 import Std.Sql.Way (Kept)
@@ -64,6 +64,11 @@ def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
     request
 -- end handlers
 
+instance JobId.ranked: Sql.Ranked JobId := Sql.Ranked.through .value (id => byComputing)
+
+--| Every task, those of a job together.
+def byJob: Sql.Ordered Shop Task Task := Tasks.table.all |> .orderBy .job |> .thenBy (Sql.ascending .id)
+
 def shop: Shop := {
   jobs = [{ id = 1, bike = "tandem" }, { id = 2, bike = "trike" }, { id = 3, bike = "red tourer" }],
   mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
@@ -75,6 +80,19 @@ test "a task by its two numbers, in JSON and in an address as plain numbers are"
     [Http.Test.postText "/tasks" "{\"job\":3,\"mechanic\":2}", Http.Test.get "/mechanics/2/jobs"].map (request =>
       (Http.answer respond request).body.toText.getOr ""))
   after.tasks == [{ id = 1, job = JobId 3, mechanic = MechanicId 2 }] ∧ answers == ["", "[3]"]
+
+test "the tasks are sorted by the number of the job" :=
+  let tasks := [
+    { id = 1, job = JobId 3, mechanic = MechanicId 1 },
+    { id = 2, job = JobId 1, mechanic = MechanicId 2 },
+    { id = 3, job = JobId 3, mechanic = MechanicId 2 }
+  ]
+  let (_, found) := Sql.onModel { shop | tasks } Kept (() => Fail.toResult (() => byJob.fetch.map .id))
+  found == Ok [2, 1, 3]
+
+--| Which tasks a query for one job finds.
+theorem ofJob ∀ (job: JobId) (task: Task): ((Sql.is job).on .job).holds task = (task.job == job) :=
+  Sql.isHolds .job job task (_ => byComputing)
 
 -- begin proof
 theorem goesWith ∀ (task: Task) (job: Job): Shop.taskJob.toTarget.matches task job = (JobId job.id == task.job) := cases

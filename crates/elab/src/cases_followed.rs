@@ -71,14 +71,15 @@ impl Followed {
 
 /// What there was before a body's first check ([`Elaborator::before_body`]).
 pub(crate) struct BodyBefore {
-    before: Before,
-    local_helpers: Vec<(String, stitchwort_core::DefId, Span)>,
-    work: u64,
+    pub(crate) before: Before,
+    pub(crate) local_helpers: Vec<(String, stitchwort_core::DefId, Span)>,
+    pub(crate) work: u64,
 }
 
 impl Elaborator {
     pub(crate) fn before_body(&self) -> BodyBefore {
         self.decl.cases_followed.ran_out.borrow_mut().clear();
+        self.decl.said_where.forget();
         BodyBefore {
             before: self.before_check(),
             local_helpers: self.decl.local_helpers.clone(),

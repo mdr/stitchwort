@@ -181,6 +181,26 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### `cases` reads a large fact once, not at every split (SW-8818)
+
+Steps of the checker, measured (`STITCHWORT_TRACE_CASES`, `check --timings=all`).
+
+- **Problem:** a fact in scope that no split could touch was written out twice at each split: to
+  count the nodes of the case, and to look for the value being split. In
+  `laws-across-abilities/one-law-moved.sw.txt` with `cases` for its `match`, the fact `kept` has
+  522,000 nodes. Each split took about 4.9 M steps, 4.4 M of them on that, so 20 M steps ran out
+  after four or five splits and the proof was refused.
+- **Change:** a split leaves unread the facts that can't mention what it splits, as a written
+  `match` has since SW-4635. The nodes of a fact of 10,000 or more are counted once a try. They
+  still count, so the same cases are too large to split as before.
+- **Measured:** a split there takes 0.7 M steps, and the proof is accepted, for 61.2 M in all (3
+  tries; it was refused after 79.1 M). std: no hash moved. The guide's services and 15 `cases`
+  examples: 0 to 4.5% fewer steps, `everyRequest` of the bakery 6.16 M to 4.95 M.
+- **Not mended:** the search for a split reads what `kept` waits for, 11.6 M steps in the first
+  case. And `pottery.sw`'s `shownReads := rule => cases` stays at 63 M, which isn't about facts:
+  three tries of 20 M each take a program apart that has no end, `rest y = Call o rest`, before
+  the one that looks inside the call closes the goal in 1.7 M.
+
 ### A solution with a literal in it is written with its calls as calls (SW-8757)
 
 Steps of the checker, measured; the account is in
@@ -203,13 +223,26 @@ Steps of the checker, measured; the account is in
 - **Tried and dropped:** more steps and size for the search that names the changed test. The
   project's message stayed as it was, for 28 M steps more.
 
+### A mistake in the function a block starts with isn't run for (SW-8796)
+
+- **Problem:** in a function that performs nothing, a mistake under *n* nested
+  `let f := () => …` was found 3ⁿ⁻¹ times (`pure_first`): 9, 81 and 243 at 3, 5 and 6 levels.
+- **Change:** such a lambda is elaborated alike whether its block is taken as plain code or run,
+  so its error is marked as unavoidable, as SW-8704 does for a receiver's
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 20).
+- **Measured:** no fires at those depths; with the type written, 511 to 0 at 5 levels.
+- **Not mended:** lambdas that take their parameter apart (81 to 40 at 5 levels), and levels with a
+  `let` before the nested one: two plain ones (1,875 to 512) or another `() => …` (1,875 to 1,375).
+- **Tried and mended on the way:** the first version lost the errors of a function's other wrong
+  arms, which only the run had reported.
+
 ### A mistake in nested local functions is found once (SW-8761)
 
 - **Problem:** in a function that performs, each `let level := () => …` around a mistake had
   its body checked twice (`match_apart`): 7, 63 and 511 more checks at 3, 6 and 9 levels.
 - **Change:** the second check is made only if the first looked at an unknown of the
   result's type. Otherwise nothing that differs between them was used
-  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 17).
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 18).
 - **Not mended:** `x => match x with …` nested so, still 63 at 6 levels. Each level reads its
   arms' goal, where what the unknown is applied to does show.
 - **Measured:** none fire at 3, 6 and 9 levels. A mistake under nine levels takes 97,000 steps

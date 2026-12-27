@@ -306,6 +306,36 @@ theorem Sql.Table.addedEach ∀ [xs: List x] [state after: db] [keys: List Nat] 
     keys
     allowed
 
+--| **The number that an add makes is a new number**: no row of the table had
+--| it. `of` is the column that the database numbers, and `saved` what a proof
+--| about an add has, as `ran` or `done`, once it is known that it was saved:
+--|
+--|   import Std (List, Nat, Result, Sql, Text)
+--|
+--|   @[sql]
+--|   type Shelf = { id: Nat, name: Text }
+--|
+--|   type House = { shelves: List Shelf }
+--|
+--|   def Shelves.table: Sql.Table House Shelf := Sql.table .shelves (key := .id) |> .withMade .id
+--|
+--|   def newShelf (name: Text): Sql.Add House := Shelves.table.add (id => { id, name })
+--|
+--|   theorem shelfIsNew ∀ (house after: House) (name: Text) (id: Nat)
+--|       (done: (newShelf name).Allows house (Ok (id, after))):
+--|       ∀ (shelf ∈ house.shelves) => shelf.id ≠ id :=
+--|     Shelves.table.addNewNumber .id done
+--|
+--| With the table's references ([`Sql.Table.pointsAt`]) nothing refers to the
+--| new row yet: a shelf that was just added is empty.
+theorem Sql.Table.addNewNumber ∀ [state after: db] [make: Nat → row] [key: Nat]
+    (table: Sql.Table db row) (of: FieldOf row Nat)
+    [auto facts: Sql.Table.Numbered table of] (saved: (table.add make).Allows state (Ok (key, after))):
+    ∀ (r ∈ table.rows state) => of.get r ≠ key :=
+  let made: Sql.Made db row := { table, column = Sql.column of }
+  let allowed: (made.insert make).Allows state (Ok (key, after)) := rewrite facts.declared at saved then saved
+  made.insertNew make state after key allowed
+
 --| **A loop that adds a row to a table for each element, inside a
 --| transaction**, and what it then did to the table. It is
 --| [`Sql.Within.forEachAdds`] and [`Sql.Table.addEachSaved`] in one, for a

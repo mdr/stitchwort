@@ -1429,7 +1429,8 @@ fn a_main_that_can_t_be_run_is_said_to_have_no_list() {
 /// An instance of the program's own that says how the database treats a
 /// type, and a definition that asks the database itself, are named under the
 /// theorems that rest on them and for `main`; the library's own instances
-/// and reads aren't (SW-8411, SW-8412).
+/// and reads aren't (SW-8411, SW-8412). Of how a column holds a type, only an
+/// instance other than the one that is found is (SW-8847).
 #[test]
 fn instances_about_the_database_and_direct_asks_are_listed() {
     let program = include_str!("audit/by-instance.sw");
@@ -1447,13 +1448,22 @@ dated: Local.dated by Sql.Dated
 worded: Name.worded by Sql.Worded
 byName: backwards by Sql.Ranked
 inStatement: inStatement by Sql.Ranked
+borrowed: borrowed by Sql.Ranked
+borrowedByName: codePoints by Sql.Ranked
+added: Minutes.addend by Sql.Addend
+updated: notes by Sql.ByCodePoint
 asked: count by Sql.ask
+compared: compared by Sql.Stored
+rankedThrough: shortFirst by Sql.Stored
+byLet: tookTwo by Sql.Stored
+byPlain: restTwo by Sql.Stored
+byGeneric: byGeneric by Sql.Stored
 "
     );
     let (_, out) = audit_file("trust-by-instance-text", program, &["--no-search"]);
     for line in [
-        "    rests on what `Minutes.ranked` (a.sw:42) says of the database as the program's own `Sql.Ranked`, which nothing checks\n",
-        "    rests on `count` (a.sw:75), which performs `Sql.ask` itself: what it does with a real database's answer, nothing checks\n",
+        "    rests on what `Minutes.ranked` (a.sw:59) says of the database as the program's own `Sql.Ranked`, which nothing checks\n",
+        "    rests on `count` (a.sw:111), which performs `Sql.ask` itself: what it does with a real database's answer, nothing checks\n",
         "  2 instances that say how the database treats a type, which nothing checks:\n    Minutes.ranked, Minutes.extremal\n",
         "  1 definition that asks the database itself, and may tell it from the model:\n    count\n",
     ] {

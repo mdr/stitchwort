@@ -13,6 +13,8 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
+use crate::library::RunCache;
+
 /// The deadline the `search --at` tests pass with `--time`: much longer than
 /// the 10 s default, so a busy machine's slowness can't empty or truncate a
 /// report. What these tests check is which answers a search finds, not how
@@ -1168,7 +1170,9 @@ fn a_query_that_cant_be_read_is_refused_before_the_library_is_checked() {
 #[test]
 fn a_project_search_writes_the_scan_entry() {
     let dir = project("scan");
-    let cache = dir.join("cache");
+    // With the library's entries and no scan entry.
+    let library = RunCache::new();
+    let cache = PathBuf::from(library.flags()[1]);
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
     let run = |args: &[&str]| {

@@ -257,22 +257,14 @@ fn fits<T>(
     call: &Expr,
     elaborate: impl FnOnce(&mut Ctx, &Expr) -> Result<T>,
 ) -> bool {
-    let decl = &cx.e.decl;
-    let settled = decl.settled.borrow().len();
-    let skipped = decl.holes_retry_skipped.get();
-    let plans = decl.variable_plans.get();
-    let waited = decl.proposition_waited.get();
-    decl.in_left_out_trial.set(true);
+    let left = crate::undo::LeftForRetries::note(cx);
+    cx.e.decl.in_left_out_trial.set(true);
     let limits = cx.g().machine.budget.limits();
     let saved = cx.g().machine.budget.start_attempt(limits);
     let result = elaborate(cx, call);
     let stopped = cx.g().machine.budget.restore_attempt(saved);
-    let decl = &cx.e.decl;
-    decl.in_left_out_trial.set(false);
-    decl.settled.borrow_mut().truncate(settled);
-    decl.holes_retry_skipped.set(skipped);
-    decl.variable_plans.set(plans);
-    decl.proposition_waited.set(waited);
+    cx.e.decl.in_left_out_trial.set(false);
+    left.put_back(cx);
     result.is_ok() && !stopped
 }
 

@@ -26,20 +26,13 @@ pub fn cached_memory(stack: usize) -> Arc<Memory> {
                 sources: vec!["src".into()],
                 files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
             });
-            // The two fills write different units of the cache and share
-            // nothing else, so they run side by side: a cold run waits for
-            // the slower, not for both.
-            let searches = dir.clone();
-            let spawn = |body: Box<dyn FnOnce() + Send>| {
-                std::thread::Builder::new()
-                    .stack_size(stack)
-                    .spawn(body)
-                    .unwrap()
-            };
-            let checker = spawn(Box::new(move || fill(text, memory, stack)));
-            let searcher = spawn(Box::new(move || fill_for_searches(&searches, stack)));
-            checker.join().unwrap();
-            searcher.join().unwrap();
+            // On a thread with the stack that the session is for. A search
+            // reads the same entries as the check.
+            (std::thread::Builder::new().stack_size(stack))
+                .spawn(move || fill(text, memory, stack))
+                .unwrap()
+                .join()
+                .unwrap();
             turn.finish();
         }
     });
@@ -68,18 +61,6 @@ pub fn cached_bundle(options: &Options, stack: usize) -> Vec<u8> {
         turn.finish();
     }
     bytes
-}
-
-/// Fills the cache with the entries a proof search reads. They are kept
-/// apart from the checker's (the unit's name has `+nav`, where the checker
-/// records the types of expressions as well), so without this the first
-/// search of a test run checks the whole library from source: over a minute
-/// in the release profile, and several in the debug one, with every other
-/// test that searches waiting for it.
-fn fill_for_searches(dir: &std::path::Path, stack: usize) {
-    let mut session = stitchwort_driver::driver::Session::for_stack(stack);
-    session.use_check_cache(dir);
-    assert!(session.load_libraries_for_probes());
 }
 
 fn fill(text: &str, memory: Arc<Memory>, stack: usize) {

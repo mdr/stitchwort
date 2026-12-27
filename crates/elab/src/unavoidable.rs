@@ -77,6 +77,72 @@
 //! report. If the declaration has a call that can't be judged there is a
 //! second check all the same ([`needs_no_run`]).
 //!
+//! **In a block** (SW-8796). Each function here was elaborated three times by
+//! the block it starts, so a mistake under `n` of them was found 3ⁿ⁻¹ times:
+//!
+//! ```text
+//! let f0 := () =>
+//!   let f1 := () => 1 + "text"
+//!   f1 ()
+//! f0 ()
+//! ```
+//!
+//! A lambda's body that may perform is elaborated as plain code to see whether
+//! it is to be run, which tries it plainly and then in the empty row, and then
+//! as a computation in a row of its own. The first can't be left out, since it
+//! says whether the function performs, nor can the others where only the call
+//! after the `let` failed: a row may be all it lacked. But the value of the
+//! `let` comes before that call. A lambda performs nothing, so in all three it
+//! is elaborated by itself, as written, with what is expected of it (nothing,
+//! or the type written), after the same things. So an error in it, whatever it
+//! is about, is the same in the other two ([`BeforeLet::value_failed`]).
+//!
+//! It depends on the whole context, as any proof in the lambda may use what is
+//! there, with two differences between the ways:
+//!
+//! - The type of an untyped parameter around it. While a body is only asked
+//!   about, its parameters aren't known to be a lambda's (`parameter_metas`),
+//!   and a `match` can fail for that. So with such a type not worked out the
+//!   error isn't marked. One worked out since the way began is a later
+//!   solution, which makes it avoidable there.
+//! - The parameter of `() => …`, whose type is worked out as `()` in each, and
+//!   of which there is only one value. It doesn't count.
+//!
+//! What else a lambda could see of the way its block is taken:
+//!
+//! - *A computation around it, and its row.* A lambda's body is run in a row
+//!   of its own, made for it (`check::with_own_row`), or in the one its written
+//!   type says, never in the one around: an ability that only the code around
+//!   may perform is refused in all three, or makes the lambda one that performs
+//!   it. How deep in a computation it is (`Ctx::fn_depth`) is for a lint, and
+//!   for whether an arm kept from another try is taken again.
+//! - *A row not known yet* of a function in scope: it is in the type of an
+//!   untyped parameter, as above. One of a `let` before it is a solution or an
+//!   unknown that the same `let` made in each.
+//! - *The rows of an earlier attempt* (`Decl::row_seeds`, `OuterRows::Run`):
+//!   these are given out by counting the rows made, and the third way has made
+//!   one more. Nothing is marked in such an attempt.
+//! - *The goal.* The block's is another in each, but the lambda is given its
+//!   own type or none. The declaration's (`Ctx::goal`) is one for all three, and
+//!   `Ctx::written_goal` is set only for a proof that is a `rewrite` itself, so
+//!   never for a block.
+//! - *A pipe* whose `let` this is (`Ctx::pipe_began`), which only a run takes
+//!   away before the value: not marked.
+//! - *What a retry around it forbids or puts off* (`Decl::no_propagation`,
+//!   `Decl::checked_again` and the like): set by calls around the block, for as
+//!   long as all three.
+//! - *How deep the checker is, and the steps left*: an error for want of these
+//!   isn't marked.
+//! - *Which check it is*: the three are made in one, and a mark is only heeded
+//!   by what began before it.
+//!
+//! The errors of other arms in the lambda are the same in each too, so they
+//! are marked with it, and kept where it isn't run. Those of arms elsewhere in
+//! the block aren't: a run might have mended them.
+//!
+//! A `let` before the lambda in the same block isn't looked through: the
+//! variable counts as something that may be another in the run.
+//!
 //! **Which of two mistakes is named.** What is refused is refused with or
 //! without the run, and the error named is one the program has. But where an
 //! expression has two mistakes it may be the other one, even the later one in
@@ -86,10 +152,11 @@
 
 use std::cell::RefCell;
 
-use stitchwort_core::value::force;
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::ast::Expr;
-use stitchwort_syntax::{Diagnostic, Unavoidable};
+use stitchwort_syntax::{Diagnostic, Kind, Unavoidable};
 
 use crate::check::{Ctx, Result};
 use crate::effects;
@@ -187,6 +254,137 @@ impl Receiver {
             of_values,
         }))
     }
+}
+
+/// What there was before a `let` ("In a block" in the module's docs).
+pub(crate) struct BeforeLet {
+    drafts: usize,
+    /// How many errors of other arms there were.
+    reported: usize,
+    all: Unavoidable,
+}
+
+/// Looks at a `let` before it is elaborated. `None` where nothing is to be
+/// marked.
+pub(crate) fn before_let(cx: &Ctx) -> Option<BeforeLet> {
+    if cx.e.decl.further.check() == Check::Outside
+        || cx.pipe_began.is_some()
+        || effects::rows_given(cx.e)
+    {
+        return None;
+    }
+    let mark = cx.e.attempt.mark();
+    let number = &cx.e.decl.further.receivers;
+    number.set(number.get() + 1);
+    Some(BeforeLet {
+        drafts: mark.drafts(),
+        reported: mark.branch_errors(),
+        all: Unavoidable {
+            levels: cx.level(),
+            solutions: mark.trail(),
+            receiver: number.get(),
+            of_values: false,
+        },
+    })
+}
+
+impl BeforeLet {
+    fn drafted(&self, cx: &Ctx) -> bool {
+        cx.e.attempt.drafts.borrow().len() != self.drafts
+    }
+
+    /// How many solutions there were, but for the last ones where they say
+    /// that a parameter in scope is of type `()`: it is in every way.
+    fn solutions(&self, cx: &Ctx) -> Result<usize> {
+        let mut units = Vec::new();
+        for level in 0..self.all.levels {
+            if is_parameter(cx, level) && is_unit(cx, level)? {
+                let unknowns = crate::check::unknowns_in(cx, &cx.types[level]);
+                units.extend(unknowns.into_iter().flatten().map(|(m, _)| m));
+            }
+        }
+        let trail = cx.metas().meta_trail.borrow();
+        let before = trail.get(..self.all.solutions).unwrap_or_default();
+        let last = before.iter().rposition(|(m, _)| !units.contains(m));
+        Ok(last.map_or(0, |at| at + 1))
+    }
+
+    /// `e`, the error that the `let`'s value, `value`, failed with. In the
+    /// context it was elaborated in.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn value_failed(&self, cx: &Ctx, value: &Expr, e: Diagnostic) -> Result<Diagnostic> {
+        if crate::undo::fatal(&e)
+            || matches!(e.kind, Kind::Resource(_))
+            || !matches!(value, Expr::Lam(..) | Expr::TypedLam(..))
+        {
+            return Ok(e);
+        }
+        if let Some(needs) = e.unavoidable() {
+            // Of another context, or found to depend on nothing in the value.
+            let before = needs.receiver > self.all.receiver
+                && needs.levels <= self.all.levels
+                && needs.solutions <= self.all.solutions;
+            if needs.levels == usize::MAX || before {
+                return Ok(e);
+            }
+        }
+        if self.drafted(cx) {
+            return Ok(e);
+        }
+        let mut on = Vec::new();
+        for level in 0..self.all.levels {
+            if !is_parameter(cx, level) {
+                on.push(level);
+            } else if !solved(cx, &cx.types[level]) {
+                return Ok(e);
+            } else if !is_unit(cx, level)? {
+                on.push(level);
+            }
+        }
+        // A variable of a `let` may have a type not known yet, which any of
+        // the solutions up to here could have said.
+        let (levels, solutions) = match rests_on(cx, on) {
+            Some(found) => found,
+            None => (self.all.levels, self.solutions(cx)?),
+        };
+        let needs = Unavoidable {
+            levels,
+            solutions,
+            ..self.all
+        };
+        for other in (cx.e.attempt.branch_errors.borrow_mut().iter_mut()).skip(self.reported) {
+            let nowhere = (other.unavoidable()).is_some_and(|n| n.levels == usize::MAX);
+            if !nowhere && !matches!(other.kind, Kind::Resource(_)) {
+                *other = other.clone().with_unavoidable(needs);
+            }
+        }
+        Ok(e.with_unavoidable(needs))
+    }
+}
+
+/// Whether the variable at `level` has no value: a parameter or a part of
+/// what was matched.
+fn is_parameter(cx: &Ctx, level: usize) -> bool {
+    matches!(
+        &cx.env[level],
+        Value::Neutral(Head::Var(at, ..), spine) if *at == level && spine.is_empty()
+    )
+}
+
+/// Whether every unknown that `ty` holds has a solution.
+fn solved(cx: &Ctx, ty: &Value) -> bool {
+    crate::check::unknowns_in(cx, ty)
+        .is_some_and(|unknowns| unknowns.iter().all(|(_, solution)| solution.is_some()))
+}
+
+/// Whether the variable at `level` is of type `()`.
+fn is_unit(cx: &Ctx, level: usize) -> Result<bool> {
+    let g = cx.g();
+    Ok(matches!(
+        force(&g, cx.types[level].clone())?,
+        Value::Data(d, _) if g.env.registry().is_data(Builtin::UnitType, d)
+    ))
 }
 
 /// Notes whether `expr`, whose type `found` isn't the one wanted, `expected`,

@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.seen`
+    ╭─[ accept/lint-section-same-row.sw:13:62 ]
+    │
+ 13 │ def listed (rooms: List Room): {Fail} List Nat := rooms.map (room => room.seen)
+    │                                                              ────────┬────────  
+    │                                                                      ╰────────── write `.seen`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out, except that `.f` alone is the function `T.f` itself, a convertible but different term, so the declaration's hash may change; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-COMPOSE] Hint: write this lambda as a composition: `double ∘ Room.seen`
+    ╭─[ accept/lint-section-same-row.sw:15:63 ]
+    │
+ 15 │ def doubled (rooms: List Room): {Fail} List Nat := rooms.map (room => double (Room.seen room))
+    │                                                               ───────────────┬───────────────  
+    │                                                                              ╰───────────────── write `double ∘ Room.seen`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.seats`
+    ╭─[ accept/lint-section-same-row.sw:19:40 ]
+    │
+ 19 │   if rooms.length < 10 then rooms.map (room => room.seats) else Fail.fail "too many rooms"
+    │                                        ─────────┬────────  
+    │                                                 ╰────────── write `.seats`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out, except that `.f` alone is the function `T.f` itself, a convertible but different term, so the declaration's hash may change; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section

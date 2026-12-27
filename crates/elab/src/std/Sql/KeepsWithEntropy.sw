@@ -24,6 +24,9 @@ namespace Sql
 -- The rows here are written out, as `Sql.outcome`'s is, and each is the row of
 -- the service itself: a handler moved from row to row in two steps isn't, by
 -- computing, the one moved in one step.
+@[
+  auto.help "for a handler that reads the clock as well, `Sql.outcomeAtFrom now source (() => …)`, and anything else is handled inside, round the handler"
+]
 def Sql.outcomeFrom (source: Entropy.Source) (service: () → {Throw r, Fail, Entropy, Sql db} a):
     () → {Sql db} Result (Result a r) Text :=
   Sql.outcome (() => Entropy.given source service)
@@ -95,8 +98,9 @@ theorem Sql.piecesWithClockAndEntropy ∀ (way: Sql.Way) (now: Instant) (source:
       = Sql.pieces way (Sql.outcome service) start :=
   rewrite Sql.Stepping.drawnUntimedSame source service then Sql.piecesWithClock way now service start
 
---| What was proved of a handler that asks for no random bytes serves in a
---| service where another handler does. There every handler is run on a source,
+--| The law to carry a proof that a handler keeps the rule over to a service that
+--| also asks for random bytes. The handler itself asks for none, and the proof still
+--| holds: in such a service every handler is run on a source,
 --| [`Sql.outcomeFrom`], and for this one the source makes no difference:
 --|
 --|     Http.Route.onKeeps _ _ _ _ _

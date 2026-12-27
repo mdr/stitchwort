@@ -2414,6 +2414,12 @@ pub(crate) fn rows_moved_open(e: &crate::Elaborator) -> Vec<RowSeed> {
     }
 }
 
+/// Whether the body is checked with something known of its rows from an
+/// earlier attempt.
+pub(crate) fn rows_given(e: &crate::Elaborator) -> bool {
+    !e.decl.row_seeds.borrow().is_empty() || e.decl.outer_rows.get() == OuterRows::Run
+}
+
 /// Whether [`rows_moved_open`] would find any, taking none.
 pub(crate) fn some_row_moved_open(e: &crate::Elaborator) -> bool {
     keep_moved_open(e, 0);
@@ -2877,6 +2883,65 @@ fn refresh(cx: &Ctx, row: &Row) -> Result<Row> {
         },
         None => row,
     })
+}
+
+/// The row of `ty`, a computation type, if it still ends in an unknown: what
+/// it comes to is read later, with [`has_more_than`].
+pub(crate) fn row_to_come(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
+    match comp_parts(cx, ty)? {
+        Some((row, _)) if !row.partial => match &row.tail {
+            Some(tail) if is_unknown(cx, tail)? => Ok(Some(row_value(cx, &row)?)),
+            _ => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// The abilities a call of a function of type `ty` performs, given its first
+/// explicit argument. An unknown after them is left out: it comes to what the
+/// function is used with. `None` if a row variable is among them.
+pub(crate) fn abilities_of_call(cx: &Ctx, ty: &Value) -> Result<Option<Vec<usize>>> {
+    let g = cx.g();
+    let mut ty = force(&g, ty.clone())?;
+    while let Value::Pi(_, icit, dom, cod, _) = &ty {
+        let explicit = *icit == Icit::Explicit;
+        let arg = match explicit {
+            true => cx.fresh_var(dom),
+            false => cx.eval(&cx.fresh_meta_of(dom))?,
+        };
+        ty = force(&g, cod.apply(&g, arg)?)?;
+        if explicit {
+            break;
+        }
+    }
+    let Some((row, _)) = comp_parts(cx, &ty)? else {
+        return Ok(Some(Vec::new()));
+    };
+    if let Some(tail) = &row.tail
+        && !is_unknown(cx, tail)?
+    {
+        return Ok(None);
+    }
+    Ok(Some(row.labels.iter().map(|l| l.ability).collect()))
+}
+
+/// Whether `row` ([`row_to_come`]), now that it is known, has more in it than
+/// `abilities`: another ability, or a row variable.
+pub(crate) fn has_more_than(
+    e: &crate::Elaborator,
+    at: Span,
+    row: &Value,
+    abilities: &[usize],
+) -> bool {
+    let cx = Ctx::new(e, at);
+    let Ok(Some(row)) = decode_row_value(&cx, row) else {
+        return false;
+    };
+    let variable = match &row.tail {
+        Some(tail) => is_unknown(&cx, tail).is_ok_and(|unknown| !unknown),
+        None => false,
+    };
+    variable || row.labels.iter().any(|l| !abilities.contains(&l.ability))
 }
 
 fn is_unknown(cx: &Ctx, value: &Value) -> Result<bool> {
@@ -7048,7 +7113,8 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             let snapshot = crate::undo::Snapshot::take(cx);
             let began = crate::unavoidable::Began::now(cx);
             let found = check(cx, expr, t);
-            let said = snapshot.restore_saying(cx);
+            let said = snapshot
+                .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -7356,7 +7422,8 @@ fn comp_app_at(
         && let Some((Global::Op(a, i), _)) = cx.e.named(&name.text).copied()
     {
         cx.e.note_name(name);
-        let (term, ty) = op_call(cx, name, a, i, &args, row)?;
+        let (term, ty) = op_call(cx, name, a, i, &args, row)
+            .map_err(|e| hidden_by_operation(cx, name, &args, e))?;
         return Ok((term, ty, None));
     }
 
@@ -8930,6 +8997,23 @@ fn nested_effects(cx: &Ctx, a: &Expr, b: &Expr) -> Result<bool> {
     Ok(false)
 }
 
+/// `e`, the error of a call of the operation `name`, with a note if the name
+/// also means a function that the operation hides: `import Std (Sql)` brings
+/// `ask`, and an `ask` that an `import N (..)` brings comes after it
+/// (SW-8812). Not where `e` is about something inside an argument.
+fn hidden_by_operation(cx: &Ctx, name: &AstName, args: &[&Expr], e: Diagnostic) -> Diagnostic {
+    let inside = e.primary_span().is_some_and(|at| {
+        args.iter().any(|arg| {
+            let arg = arg.span();
+            at != arg && at.file == arg.file && arg.start <= at.start && at.end <= arg.end
+        })
+    });
+    if inside || crate::undo::fatal(&e) {
+        return e;
+    }
+    cx.e.with_hidden_note(e, &name.text)
+}
+
 /// `op arg`: a `Call` of the operation, injected into `row`.
 fn op_call(
     cx: &mut Ctx,
@@ -9176,15 +9260,24 @@ fn let_binds(
     let rows = rows_before_let(cx, ann, value)?;
     // The variable's type as written, for dot notation: the annotation, or
     // the value's.
+    let looked = crate::unavoidable::before_let(cx);
+    let before = cx.mark();
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
             let ty_term = crate::Elaborator::settled_annotation(cx, ann)?;
             let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
             let ty = cx.eval(&ty_term)?;
-            (check(cx, value, &ty)?, ty, ty_term, Some(written))
+            let term = match check(cx, value, &ty) {
+                Ok(term) => term,
+                Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
+            };
+            (term, ty, ty_term, Some(written))
         }
         None => {
-            let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
+            let (term, ty) = match crate::Elaborator::settled_let(cx, value) {
+                Ok(found) => found,
+                Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
+            };
             let ty = settle_let_lambda(cx, value, ty)?;
             let written = crate::dot::written_of(cx, &term)?;
             let ty_term = cx.quote_folded(&ty)?;
@@ -9228,6 +9321,24 @@ fn let_binds(
         ty: ty_term,
         value: term,
     }))
+}
+
+/// `e`, the error of a `let`'s value, `value`, with what it can't be avoided
+/// at (`unavoidable.rs`), in the context `before` it.
+#[cold]
+#[inline(never)]
+fn let_value_failed(
+    cx: &mut Ctx,
+    before: crate::check::Mark,
+    looked: Option<crate::unavoidable::BeforeLet>,
+    value: &Expr,
+    e: Diagnostic,
+) -> Result<Diagnostic> {
+    cx.reset(before);
+    match looked {
+        Some(looked) => looked.value_failed(cx, value, e),
+        None => Ok(e),
+    }
 }
 
 /// [`pure_let`]'s end, with its `block` elaborated. The block's type is
