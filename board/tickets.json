@@ -1,5 +1,5 @@
 {
-  "next": 8854,
+  "next": 8856,
   "tickets": [
     {
       "id": 47,
@@ -92880,7 +92880,7 @@
     {
       "id": 8835,
       "title": "An editor test fills the library cache from nothing and takes 450 to 560 s of its 600: type_search_in_a_projects_file_reads_the_editors_text timed out in batch 91 at load 100",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92888,7 +92888,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.\n\nBy itself the test passed in 132 s on batch 91 (27 Dec, load under 10).",
+      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.\n\nBy itself the test passed in 132 s on batch 91 (27 Dec, load under 10).\n\nStarted 14:27 on 27 Dec with SW-8850, Opus, est. 50 min, stop at 75; lane/SW-8835 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93130,7 +93130,7 @@
     {
       "id": 8850,
       "title": "The language server gave no diagnostics in over 10 minutes on a project with an empty cache",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93187,6 +93187,38 @@
       ],
       "epic": "std-library",
       "body": "From SW-8843, 27 Dec, once batch 92 is in main; the arguments are in the other order.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8854,
+      "title": "The notes that name a law can't name one whose library file isn't loaded: byAName loses its note unless something in the file uses that law",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8842, 27 Dec. library.rs says a program elaborates as if every file were loaded; these notes don't follow it. Either load a file while reporting an error (the Sql proof files took about 40 s cold), or keep statements in the name index.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8855,
+      "title": "Small finds of SW-8829's lane: the search for a law runs twice for one error (law-by-its-conclusion.sw); steps.withClock says it doesn't take a Sql.Steps first; writesAfter is told to use one transaction round the server",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "27 Dec. Sql.Steps.withClock steps is how that law is used. writesAfter is in examples/accept/lint-split-serves.sw (check, serve, then write). Also: task example:run counts 'still checking' progress lines as a difference.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
