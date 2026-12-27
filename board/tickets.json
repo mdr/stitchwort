@@ -1,5 +1,5 @@
 {
-  "next": 8814,
+  "next": 8815,
   "tickets": [
     {
       "id": 47,
@@ -91962,7 +91962,7 @@
     {
       "id": 8783,
       "title": "The laws about handlers multiply with their rows: SW-8776 added eight names for 'no Clock' alone. Look at docs/proposals/laws-across-abilities.md again for a way that needs one law; and a law for a loop whose items each decide in a transaction (needs 'leaves no transaction open')",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91970,7 +91970,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.",
+      "body": "From SW-8776 and SW-8769, 27 Dec. The names are provisional. The gym trial's priced and chased have the shape callThenSql is for.\n\nPaper lane started 10:32 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8783 from batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92423,7 +92423,7 @@
     {
       "id": 8810,
       "title": "Guide: a new rule and the rows that are there already; now way kept or now kept; name a small handler instead of writing it in the route list; Sql.outcomeAt when a handler begins to read the clock",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92431,10 +92431,13 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacles 1, 4, 5, 7.\n\nLane started 10:15 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8810 from batch 90.",
+      "body": "Trial 16 (SW-8802), obstacles 1, 4, 5, 7.\n\nLane started 10:15 on 27 Dec, Opus, est. 40 min, stop at 60; lane/SW-8810 from batch 90.\n\nDone (3ef843b8d2, c89adb31fc), read by the orchestrator, in batch 91: chapter 15 'The rows that are there' (make the rule true in the migration; ask in main before serving, with the theorem chargedAtStart that the question is right; tried on PostgreSQL), state a new rule first, the table of now way kept / now kept, a name for each handler. Model result: Opus, worked, 16 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3ef843b8d2",
+        "c89adb31fc"
+      ]
     },
     {
       "id": 8811,
@@ -92480,6 +92483,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8740, 27 Dec; the second is inferred from one probe.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8814,
+      "title": "L-SPLIT-TRANSACTION fires on a main that asks a question before it serves, which the guide now recommends: stay quiet when the read only decides whether to stop?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8810, 27 Dec: chapter 14's workshop carries @[allow \"split-transaction\"] for it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
