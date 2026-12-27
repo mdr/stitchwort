@@ -99,3 +99,33 @@ fn a_wrong_proof_of_one_route_costs_about_what_the_right_one_does() {
         "the mistake adds {added} steps to {right}, over {ROUTES_LIMIT} (7.9 M before SW-8749)"
     );
 }
+
+/// A rule about every request to a service, with its routes found (`_`).
+const RULE: &str = include_str!("../../../../examples/accept/http-endpoint-rule.sw");
+
+const FOUND: &str = "Http.Routes.everyHandler _ request";
+
+/// The same with the routes written out, as the service has them.
+const WRITTEN: &str = "Http.Routes.everyHandler
+    [
+      Route.serving Desk.place placed,
+      Route.serving Desk.look (id => looked carrier id),
+      Route.serving Desk.note ((parcel, new) => noted parcel new)
+    ]
+    request";
+
+/// The most steps that writing them may add: 638 M before SW-8766, when a
+/// body that failed with its rows unknown was checked five times more before
+/// it was checked with them known.
+const WRITTEN_LIMIT: u64 = 200_000_000;
+
+#[test]
+fn routes_written_out_are_not_compared_again_with_their_rows_unknown() {
+    let written = RULE.replace(FOUND, WRITTEN);
+    let (found, added, errors) = cost(&written, [WRITTEN, FOUND]);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(
+        added < WRITTEN_LIMIT,
+        "the routes written out add {added} steps to {found}, over {WRITTEN_LIMIT}"
+    );
+}

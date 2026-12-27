@@ -179,6 +179,24 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 27 Dec 2026
+
+### A failed proof under matches, and a service's routes written out (SW-8766)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), sections 14 and 15.
+
+- **A second check for nothing.** SW-8527 checks a failed declaration once more if a call in
+  it can't be judged. A name bound by an arm under a generic field counted as one, though its
+  type can be read. The guard's mistake: 63.6 M to 18.8 M (18.5 M in batch 71). The right proof:
+  1.772 M to 1.773 M.
+- **Known rows first.** A body that fails with its rows unknown is checked with them known
+  before the other retries. The trial's routes written out: 238 M to 124 M; the example's:
+  659 M to 103 M; with `_`: 34.5 M to 29.3 M and 21.3 M to 15.3 M.
+- **Tried and mended on the way.** The first version checked a wrong proof with its rows known
+  twice, 382 M to 544 M; keeping that failure brings it back to 382 M.
+- **Not enough by itself:** SW-8725's marks for unavoidable errors leave the guard at 63.6 M.
+
 ## 26 Dec 2026
 
 ### SW-8621: a call that fails isn't elaborated again where the second attempt is the first

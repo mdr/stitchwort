@@ -2154,6 +2154,7 @@ pub(crate) struct RowBirth {
 /// abilities it ended with the first time, in a written row's order. The
 /// row is found again by where it is made, as the `nth` made there of those
 /// not undone, since the second check numbers its unknowns afresh.
+#[derive(Clone, PartialEq)]
 pub(crate) struct RowSeed {
     pub(crate) span: Span,
     /// Whether the row is a lambda's own, not a call's row argument.
@@ -2411,6 +2412,13 @@ pub(crate) fn rows_moved_open(e: &crate::Elaborator) -> Vec<RowSeed> {
         true => seeds,
         false => Vec::new(),
     }
+}
+
+/// Whether [`rows_moved_open`] would find any, taking none.
+pub(crate) fn some_row_moved_open(e: &crate::Elaborator) -> bool {
+    keep_moved_open(e, 0);
+    let kept = e.decl.moved_open.borrow();
+    (kept.iter().flatten()).any(|seed| seed.moved_open)
 }
 
 /// Before a lambda's body is checked: what is noted from here on is its own.

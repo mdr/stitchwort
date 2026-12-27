@@ -1046,3 +1046,36 @@ arguments, and this error is a proof's.
 
 **What is left.** A method of such a name (`hold.id.max 1`) still can't be judged, since the
 type is kept only for the *no* above.
+
+## 15. Known rows first (27 December 2026)
+
+SW-8766, the end of §13: the routes of a service written out, not found with `_`. The body
+fails while its handlers' row is unknown, whatever the proofs are, and `rows_known` then
+checks it with the row. Before that, `settle_body` checked it once more with the row still
+unknown, and where the row's abilities came out of order, `row_order` checked it twice more
+in each of those two passes: up to six passes that couldn't succeed.
+
+**What is built.** If the body failed with a computation moved between rows partly unknown,
+`settle_retried` and `rows_in_order` leave their further ways for later, and `rows_known`
+tries first (`state::SettleOff`, `lib.rs`). If that checks, it is the answer. If not, the
+ways left are made after all, and it goes on as it did before, so nothing is refused that
+was accepted. A failure with the rows known is kept meanwhile (`FailedEarly`), so that a
+wrong proof doesn't pay for that pass twice.
+
+A body that both ways could save now has the term of the known rows. The terms of the
+programs below kept their sizes.
+
+Steps of `everyRequest`, in M [measured]:
+
+| program | before | after |
+|---|---|---|
+| the trial's four routes, written out | 238.4 | 124.5 |
+| the same, with `_` | 34.5 | 29.3 |
+| the same, written out, route 4 with another handler's proof | 382.1 | 381.7 |
+| `http-endpoint-rule.sw`, its three routes written out | 658.9 | 102.6 |
+| the same, with `_`, as it stands | 21.3 | 15.3 |
+
+**What is left.** Written out still costs four to seven times what `_` does. The one pass
+with the row unknown compares the handlers twice, for `propagate_failed`'s argument and the
+plain one, about 12 s each for the trial's under load. A wrong proof pays for all the ways,
+as before.
