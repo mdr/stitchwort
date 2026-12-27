@@ -305,6 +305,11 @@ impl Mark {
     pub(crate) fn warnings(&self) -> usize {
         self.lambda_warnings
     }
+
+    /// How many errors of arms beside the first there were.
+    pub(crate) fn branch_errors(&self) -> usize {
+        self.branch_errors
+    }
 }
 
 impl Attempt {
