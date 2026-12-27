@@ -76,6 +76,13 @@
 //! receiver's own is reported as it is, where the run's may be the one to
 //! report. If the declaration has a call that can't be judged there is a
 //! second check all the same ([`needs_no_run`]).
+//!
+//! **Which of two mistakes is named.** What is refused is refused with or
+//! without the run, and the error named is one the program has. But where an
+//! expression has two mistakes it may be the other one, even the later one in
+//! the line, since the run could stop at another first: `(idl
+//! (xs.nope)).foldLeft … + (w.nope).grown …` names `w.nope`. That isn't a fault
+//! of a mark.
 
 use std::cell::RefCell;
 
