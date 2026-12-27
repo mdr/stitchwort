@@ -119,6 +119,12 @@ pub(crate) const SHARED_APART: &str = "shared.apart";
 /// of a program that make or perform one ([`crate::library::ByWord`]).
 pub(crate) const BY_WORD: &str = "audit.byWord";
 
+/// `@[audit.given]`, in the standard library only: of two instances of the
+/// interface for one type, what is outside is treated by the one the compiler
+/// finds, so a call given another is its author's word
+/// ([`crate::given_instances`]).
+pub(crate) const GIVEN: &str = "audit.given";
+
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
@@ -383,6 +389,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
               interface, or a call of the definition says of something outside the program is \
               its author's word, so `stitchwort audit` lists the definitions of a program that \
               make one",
+    },
+    Spec {
+        name: GIVEN,
+        targets: &[Target::Interface],
+        argument: "",
+        doc: "in the standard library only: something outside the program is treated by the \
+              instance the compiler finds for a type, so `stitchwort audit` lists the \
+              definitions of a program that pass a call another one by name",
     },
     Spec {
         name: AUTO_HELP,
@@ -1014,7 +1028,7 @@ impl Elaborator {
         }
         // Read from the library's source when an audit asks; like a mark, it
         // says nothing about JavaScript.
-        let is_word = |a: &Attribute| a.name.text == BY_WORD;
+        let is_word = |a: &Attribute| [BY_WORD, GIVEN].contains(&a.name.text.as_str());
         if let Some(a) = attrs.iter().find(|a| is_word(a)) {
             let place = if *interface {
                 Place::Target(Target::Interface)

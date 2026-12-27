@@ -1429,7 +1429,8 @@ fn a_main_that_can_t_be_run_is_said_to_have_no_list() {
 /// An instance of the program's own that says how the database treats a
 /// type, and a definition that asks the database itself, are named under the
 /// theorems that rest on them and for `main`; the library's own instances
-/// and reads aren't (SW-8411, SW-8412).
+/// and reads aren't (SW-8411, SW-8412). Of how a column holds a type, only an
+/// instance other than the one that is found is (SW-8847).
 #[test]
 fn instances_about_the_database_and_direct_asks_are_listed() {
     let program = include_str!("audit/by-instance.sw");
@@ -1452,6 +1453,11 @@ borrowedByName: codePoints by Sql.Ranked
 added: Minutes.addend by Sql.Addend
 updated: notes by Sql.ByCodePoint
 asked: count by Sql.ask
+compared: compared by Sql.Stored
+rankedThrough: shortFirst by Sql.Stored
+byLet: tookTwo by Sql.Stored
+byPlain: restTwo by Sql.Stored
+byGeneric: byGeneric by Sql.Stored
 "
     );
     let (_, out) = audit_file("trust-by-instance-text", program, &["--no-search"]);

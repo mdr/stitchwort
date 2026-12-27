@@ -170,6 +170,10 @@ pub struct ByWord {
     /// makes an answer tells nobody anything, and one that got it from the
     /// database performs the operation.
     pub operations: Vec<(DataId, usize)>,
+    /// The interfaces marked `@[audit.given]`: of these, an instance other
+    /// than the one the compiler finds is its author's word
+    /// ([`Elaborator::given_instances`]).
+    pub given: Vec<DataId>,
 }
 
 /// Every name the core and the library files declare, with the file that
@@ -286,9 +290,8 @@ impl LibraryIndex {
     }
 
     /// The full names of the types, interfaces and definitions the library
-    /// marks `@[audit.byWord]`, and whether each is an interface. Only a file that writes it is parsed for it.
-    fn by_word(&self) -> Vec<(String, bool)> {
-        let marked = crate::attributes::BY_WORD;
+    /// marks `marked`, and whether each is an interface. Only a file that writes it is parsed for it.
+    fn marked(&self, marked: &str) -> Vec<(String, bool)> {
         (self.files.iter())
             .filter(|file| file.text.contains(marked))
             .flat_map(|file| &file.module().decls)
@@ -1717,10 +1720,17 @@ impl Elaborator {
         }
     }
 
-    /// What the library marks `@[audit.byWord]` and has loaded.
+    /// What the library marks `@[audit.byWord]` or `@[audit.given]` and has
+    /// loaded.
     pub fn by_word(&self) -> ByWord {
         let mut found = ByWord::default();
-        for (name, interface) in self.library_index().map_or(Vec::new(), |i| i.by_word()) {
+        let marked = |mark| (self.library_index()).map_or(Vec::new(), |i| i.marked(mark));
+        for (name, _) in marked(crate::attributes::GIVEN) {
+            if let Some((Global::Data(d), _)) = self.scope.get(&name) {
+                found.given.push(d);
+            }
+        }
+        for (name, interface) in marked(crate::attributes::BY_WORD) {
             match self.scope.get(&name) {
                 Some((Global::Data(d), _)) if interface => found.interfaces.push(d),
                 Some((Global::Data(d), _)) => found.types.push(d),

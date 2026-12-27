@@ -149,6 +149,7 @@ mod facts;
 mod failed_part;
 pub mod false_part;
 mod further;
+mod given_instances;
 mod numbers;
 mod omega;
 mod omega_search;

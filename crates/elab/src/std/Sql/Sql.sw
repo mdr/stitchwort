@@ -254,6 +254,8 @@ def Sql.Kind.takes: (kind: Sql.Kind) → (number: Nat) → Bool
 --| back for it; `read` reads such a text; `unheld` says why a database
 --| can't hold the value, and is `None` for one that it can. The laws: what
 --| is written comes back as `text`, and reading that gives the value again.
+--| Leave the instance to be found, as [`Sql.Stored`] says.
+@[audit.given]
 interface Sql.Plain (a: Type) = {
   kind: Sql.Kind,
   write: a → Sql.Value,
@@ -420,6 +422,15 @@ def Sql.Plain.through [auto plain: Sql.Plain b] (to: a → b) (from: b → a)
 --| for a column that may be null (so there is no column of an `Option`
 --| of an `Option`). `read` reads what a database sends back, a text or
 --| null, and `back` is the law that what is written is read back.
+--|
+--| A table's column is written and read by the instance that is found for its
+--| type. Leave `stored` to be found in a query too: `.whereIs [stored :=
+--| otherWay] .count 1` sends what `otherWay` writes, which is not what the
+--| column holds, while the model still finds the rows with 1. `stitchwort
+--| audit` names a definition that gives another than the one found, under the
+--| theorems that rest on it. It doesn't list an instance that is found, whose
+--| `kind` and `unheld` are your word.
+@[audit.given]
 interface Sql.Stored (a: Type) = {
   kind: Sql.Kind,
   nullable: Bool,
@@ -571,7 +582,8 @@ instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) :=
 --| a column of the other type, so the database puts the two in the same
 --| order. An instance made this way is no word of yours that `stitchwort
 --| audit` has to name. If the other type's order is such a word, it is named.
---| Leave `ranked` to be found. [`Sql.Worded.ranked`] given by hand is not the
+--| Leave `stored`, `held` and `ranked` to be found: `audit` names a `stored` or
+--| `held` that is another. [`Sql.Worded.ranked`] given by hand is not the
 --| order that the database sorts a text column in, and `audit` names it.
 def Sql.Ranked.through [auto stored: Sql.Stored a] [auto held: Sql.Stored b] [auto ranked: Sql.Ranked b] (to: a → b)
     (same: ∀ (x: a) => (stored.kind, stored.write x) = (held.kind, held.write (to x))):
