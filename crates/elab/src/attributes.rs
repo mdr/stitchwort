@@ -104,6 +104,13 @@ pub(crate) const SHARED_WRITE: &str = "shared.write";
 /// is given as one step, with nobody else in between.
 pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 
+/// `@[shared.apart]`, in the standard library only: the definition runs the
+/// functions it is given for others, later and each by itself, as a server
+/// runs its handler. So a check made before it, which only decides whether it
+/// starts, is not a read that their writes rest on (`lint_split.rs`). The name
+/// is provisional.
+pub(crate) const SHARED_APART: &str = "shared.apart";
+
 /// `@[audit.byWord]`, in the standard library only: a value of the type, or
 /// a call of the definition, pairs a text sent to something outside with
 /// what the author says it means; an instance of the interface says how
@@ -354,6 +361,15 @@ pub(crate) const REGISTRY: &[Spec] = &[
               names: nobody else comes in between",
     },
     Spec {
+        name: SHARED_APART,
+        targets: &[Target::Definition],
+        argument: "",
+        doc: "in the standard library only: the definition runs the functions it is given for \
+              others, later and each by itself, as a server does, so for \
+              `L-SPLIT-TRANSACTION` a check that only decides whether it starts is not a read \
+              that their writes rest on",
+    },
+    Spec {
         name: BY_WORD,
         targets: &[
             Target::DataType,
@@ -409,8 +425,8 @@ pub(crate) struct DefinitionAttributes {
     /// A walk attribute (`@[walk]`, `@[walk.bind]`, …) and where it is
     /// written, if there is one (`walk.rs`).
     pub(crate) walk: Option<(&'static str, Span)>,
-    /// `@[shared.read "…"]`, `@[shared.write "…"]` or `@[shared.whole "…"]`:
-    /// which, and the string.
+    /// `@[shared.read "…"]`, `@[shared.write "…"]`, `@[shared.whole "…"]` or
+    /// `@[shared.apart]`: which, and the string, empty for the last.
     pub(crate) shared: Option<(&'static str, String)>,
     /// `@[auto.help "…"]`: the string.
     pub(crate) auto_help: Option<String>,
@@ -912,6 +928,9 @@ impl Elaborator {
         if let Some((a, _)) = checked.get(AUTO_HELP) {
             self.library_only(a)?;
         }
+        if let Some((a, _)) = checked.get(SHARED_APART) {
+            self.library_only(a)?;
+        }
         Ok(DefinitionAttributes {
             no_receiver: checked.get(NO_RECEIVER).is_some(),
             tailrec: checked.get(TAILREC).map(|(a, _)| a.span),
@@ -926,7 +945,7 @@ impl Elaborator {
             ]
             .into_iter()
             .find_map(|tag| checked.get(tag).map(|(a, _)| (tag, a.span))),
-            shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE]
+            shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE, SHARED_APART]
                 .into_iter()
                 .find_map(|tag| checked.get(tag).map(|(_, arg)| (tag, arg.to_string()))),
             auto_help: checked.get(AUTO_HELP).map(|(_, arg)| arg.to_string()),

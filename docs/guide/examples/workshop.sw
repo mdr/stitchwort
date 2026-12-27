@@ -538,7 +538,6 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
-@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
