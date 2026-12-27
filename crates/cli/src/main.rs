@@ -5287,7 +5287,7 @@ fn use_cache_for_library(
         stitchwort_driver::library_fill::Help {
             workers: jobs_asked(None),
             stack: STACK,
-            make_session: || new_session(false),
+            make_session: std::sync::Arc::new(|| new_session(false)),
             make_store: std::sync::Arc::new(move || -> std::rc::Rc<dyn Store> {
                 let store = CheckCache::at(&dir);
                 if library_only {

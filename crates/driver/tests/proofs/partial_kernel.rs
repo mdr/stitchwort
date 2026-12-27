@@ -240,6 +240,7 @@ fn a_constant_with_another_type_is_refused() {
             sources: SourceMap::new(),
             elab: Box::new(Elaborator::new()),
             warnings: Vec::new(),
+            probes_on_demand: false,
         };
         session.elab.set_loading_prelude(true);
         let errors = session.load("<prelude>", &prelude).unwrap_err();

@@ -4069,16 +4069,19 @@ fn members_after(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeName>
             let found: Vec<crate::nav::ScopeName> = (cx.e.namespace_members(&written).into_iter())
                 .filter(|(_, key, _)| !cx.e.tables.helper_keys.contains_key(key))
                 .filter(|(_, key, _)| !crate::equations::is_generated_name(&cx.g(), key))
-                .map(|(name, key, global)| match global {
-                    Some(global) => cx.e.scope_name(name, &key, global, false),
-                    None => crate::nav::ScopeName {
+                .filter_map(|(name, key, global)| match global {
+                    Some(Global::Pending(at, crate::library::PendingKind::Def)) => {
+                        pending_member(cx, name, &key, at, None)
+                    }
+                    Some(global) => Some(cx.e.scope_name(name, &key, global, false)),
+                    None => Some(crate::nav::ScopeName {
                         name,
                         key: scope::display(&key).to_string(),
                         kind: "namespace",
                         ty: None,
                         own: false,
                         import: None,
-                    },
+                    }),
                 })
                 .collect();
             if !found.is_empty() {
@@ -4090,6 +4093,32 @@ fn members_after(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeName>
     let found = receiver_members(cx, recv);
     before.restore(cx);
     found
+}
+
+/// The member `name` of a library file that isn't loaded, for completion:
+/// only what the file's source says for certain, as loading may find a name
+/// the compiler makes not to exist, or, with `receiver` (the key of the
+/// receiver's type), the function not to take it first.
+fn pending_member(
+    cx: &Ctx,
+    name: String,
+    key: &str,
+    at: crate::library::PendingAt,
+    receiver: Option<&str>,
+) -> Option<crate::nav::ScopeName> {
+    let library = cx.e.session.library.as_ref()?;
+    let signature = library.index.pending_signature(at)?;
+    if receiver.is_some_and(|owner| !signature.takes_first(owner)) {
+        return None;
+    }
+    Some(crate::nav::ScopeName {
+        name,
+        kind: signature.kind,
+        ty: None,
+        own: false,
+        key: scope::display(key).to_string(),
+        import: None,
+    })
 }
 
 /// The members `recv.` reaches, by its type.
@@ -4131,12 +4160,16 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
             let Some((global, _)) = cx.e.scope.get(&key) else {
                 continue;
             };
+            if let Global::Pending(at, crate::library::PendingKind::Def) = global {
+                let owner = prefix.trim_end_matches('.');
+                out.extend(pending_member(cx, name, &key, at, Some(owner)));
+                continue;
+            }
             let fits = match global {
                 Global::Def(id) => {
                     !crate::equations::is_generated_name(&g, &key)
                         && receiver_place(cx, &params(&g, id), h)?.is_some()
                 }
-                Global::Pending(_, crate::library::PendingKind::Def) => true,
                 _ => false,
             };
             if fits {

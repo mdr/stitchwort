@@ -23,7 +23,7 @@
 use stitchwort_test_alloc as _;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -49,6 +49,7 @@ use stitchwort_driver::check_cache::{
 };
 use stitchwort_driver::driver::{Session, StartFault};
 use stitchwort_driver::fixes::{self, FixKind};
+use stitchwort_driver::library_fill::{BackgroundFill, Help};
 use stitchwort_driver::live::{
     Answers, FileAnswers, LiveFile, LiveProject, LiveRef, Loc, OutlineItem, Place, Progress,
     outline_of_text,
@@ -210,26 +211,76 @@ pub struct Options {
     pub faults: Arc<Faults>,
     /// The projects' start-up fills ([`Settings::startup_workers`]).
     pub fills: Arc<Fills>,
-    /// The projects whose library is still being checked, after their first
-    /// answers ([`Growing`]).
-    growing: Arc<Mutex<BTreeSet<PathBuf>>>,
+    /// The projects whose library is still being checked, and whether their
+    /// first answers have been published ([`Growing`]).
+    growing: Arc<Mutex<BTreeMap<PathBuf, bool>>>,
     /// Set when the server stops for good: a library load in progress ends.
     stop: Arc<AtomicBool>,
 }
 
+/// The most threads that check the rest of the library for a project
+/// ([`Growing::share`]): each comes to hold all of it.
+const LIBRARY_WORKERS: usize = 3;
+
 /// While it lives, the project at this folder is in [`Options::growing`].
 struct Growing {
-    projects: Arc<Mutex<BTreeSet<PathBuf>>>,
+    projects: Arc<Mutex<BTreeMap<PathBuf, bool>>>,
     root: PathBuf,
+    /// The threads checking the library's files, once started.
+    fill: Option<BackgroundFill>,
+    /// They have been, and the rest is the checker's own to check.
+    filled: bool,
 }
 
 impl Growing {
     fn new(options: &Options, root: &Path) -> Self {
-        lock(&options.growing).insert(root.to_path_buf());
+        lock(&options.growing).insert(root.to_path_buf(), false);
         Growing {
             projects: options.growing.clone(),
             root: root.to_path_buf(),
+            fill: None,
+            filled: false,
         }
+    }
+
+    /// The project's first answers have been published: what the open file
+    /// uses of the library is in the check cache.
+    fn answered(&self) {
+        if let Some(answered) = lock(&self.projects).get_mut(&self.root) {
+            *answered = true;
+        }
+    }
+
+    /// Has the library's `files` files checked on threads of their own into
+    /// the check cache at `cache`, once, so that the checker, which goes on
+    /// answering edits, only has to replay them: how many are ready while
+    /// that goes on, `None` when it is over or not to be done.
+    fn share(&mut self, options: &Options, cache: Option<PathBuf>, files: usize) -> Option<usize> {
+        if self.fill.is_none() && !self.filled {
+            let workers = options.settings.startup_workers().min(LIBRARY_WORKERS);
+            // Another fill has the threads for now.
+            if workers < 2 || options.fills.running(&self.root).is_some() {
+                return None;
+            }
+            let cache = cache?;
+            let server = options.clone();
+            let help = Help {
+                workers,
+                stack: options.stack,
+                make_session: Arc::new(move || library_session(&server)),
+                make_store: Arc::new(move || Rc::new(CheckCache::at(&cache))),
+                tell: |_, _| {},
+            };
+            self.fill = Some(BackgroundFill::start(files, &help));
+        }
+        let ready = (self.fill.as_ref())
+            .filter(|fill| !fill.over())
+            .map(BackgroundFill::ready);
+        if ready.is_none() {
+            self.fill = None;
+            self.filled = true;
+        }
+        ready
     }
 }
 
@@ -597,6 +648,12 @@ pub type FoundMembers = (String, Vec<stitchwort_driver::live::ScopeName>);
 pub type RestoredEntries = BTreeMap<PathBuf, Vec<(String, Key, Vec<u8>)>>;
 
 impl Options {
+    /// Whether the project at `root` has published its first answers, while
+    /// its library is still being checked; `None` when it isn't.
+    fn growing(&self, root: &Path) -> Option<bool> {
+        lock(&self.growing).get(root).copied()
+    }
+
     pub fn new(stack: usize) -> Self {
         Options {
             debounce: Duration::from_millis(100),
@@ -1108,6 +1165,25 @@ impl Search {
         serde_json::to_string(&self.kind).unwrap_or_default()
     }
 
+    /// Whether it has to wait while the library of its project is still
+    /// being checked: until all of it is, for a search among the library's
+    /// declarations, which this thread would otherwise check from source
+    /// too, at the same time, in a second session. What is asked of a place
+    /// in the file needs only what the file uses, and that is ready once the
+    /// project's first answers are.
+    fn waits(&self, options: &Options) -> bool {
+        let growing = (self.target.project.as_ref()).and_then(|(root, ..)| options.growing(root));
+        match self.kind {
+            SearchKind::ContextAt { .. }
+            | SearchKind::Members { .. }
+            | SearchKind::Split { .. }
+            | SearchKind::SplitHole { .. } => growing == Some(false),
+            SearchKind::Proofs { .. } | SearchKind::Expand { .. } | SearchKind::Types { .. } => {
+                growing.is_some()
+            }
+        }
+    }
+
     /// The answer: the code actions, or the context, or null, with the
     /// stack and the check cache of `server`, and as many closing proofs as
     /// it wants.
@@ -1427,6 +1503,9 @@ fn progress_message(token: &str, value: serde_json::Value) -> Message {
 #[derive(Default)]
 struct Searches {
     pending: Mutex<HashMap<lsp_server::RequestId, Arc<PendingSearch>>>,
+    /// The searches a worker took that have to wait ([`Search::waits`]),
+    /// oldest first, so that those behind them don't.
+    aside: Mutex<VecDeque<SearchJob>>,
     state: Mutex<SearchState>,
     running: std::sync::atomic::AtomicUsize,
     /// The restarts the search workers share ([`Budget`]).
@@ -1570,7 +1649,8 @@ fn stop_searches(
              Restart the server to get them back.",
         );
     }
-    for job in jobs {
+    let aside = std::mem::take(&mut *lock(&searches.aside));
+    for job in aside.into_iter().chain(jobs) {
         searched(
             &job.id,
             &job.pending,
@@ -1717,8 +1797,7 @@ fn search_worker(
     options: Options,
     source: Arc<dyn Source>,
 ) -> bool {
-    for job in jobs {
-        await_grown(&job, &options);
+    while let Some(job) = next_search(&jobs, &searches, &options) {
         if !run_search(job, &sender, &searches, &options, &*source) {
             return true;
         }
@@ -1730,19 +1809,45 @@ fn search_worker(
     false
 }
 
-/// Before a search of a project's file: waits for the checker to have the
-/// whole library checked, or for the search to be cancelled. The search
-/// reads all of the library, which this thread would otherwise check from
-/// source too, at the same time, in a second session.
-fn await_grown(job: &SearchJob, options: &Options) {
-    let Some((root, ..)) = &job.search.target.project else {
-        return;
-    };
-    while !job.pending.cancel.load(Ordering::Relaxed)
-        && !options.stop.load(Ordering::Relaxed)
-        && lock(&options.growing).contains(root)
-    {
-        std::thread::sleep(FILL_POLL);
+/// The oldest search set aside that needn't wait any more
+/// ([`Search::waits`]); one that was cancelled needn't either.
+fn no_longer_waiting(searches: &Searches, options: &Options) -> Option<SearchJob> {
+    let mut aside = lock(&searches.aside);
+    let ready = aside.iter().position(|job| {
+        job.pending.cancel.load(Ordering::Relaxed)
+            || options.stop.load(Ordering::Relaxed)
+            || !job.search.waits(options)
+    })?;
+    aside.remove(ready)
+}
+
+/// The next search to run, once there is one: those that have to wait are
+/// set aside, so that they don't hold up the others. `None` when no more
+/// will come.
+fn next_search(
+    jobs: &Receiver<SearchJob>,
+    searches: &Searches,
+    options: &Options,
+) -> Option<SearchJob> {
+    loop {
+        if let Some(job) = no_longer_waiting(searches, options) {
+            return Some(job);
+        }
+        let job = if lock(&searches.aside).is_empty() {
+            jobs.recv().ok()?
+        } else {
+            match jobs.recv_timeout(FILL_POLL) {
+                Ok(job) => job,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => {
+                    // The wait of those set aside ends, or they are
+                    // cancelled.
+                    std::thread::sleep(FILL_POLL);
+                    continue;
+                }
+            }
+        };
+        lock(&searches.aside).push_back(job);
     }
 }
 
@@ -4194,6 +4299,14 @@ impl LibraryProgress {
         }));
     }
 
+    /// The threads that check the library have `ready` files.
+    fn filled(&self, ready: usize) {
+        if ready.min(self.files) > self.ready.get() {
+            self.ready.set(ready.min(self.files));
+            self.report();
+        }
+    }
+
     /// The open file has to be checked (again): the library files looked up
     /// next are those it uses.
     fn unanswered(&self) {
@@ -5063,10 +5176,18 @@ impl Checker {
             if idle && let Some(key) = self.growing_key() {
                 // An edit before typing has paused needs the steps that
                 // growing the library takes away.
-                let quiet = (self.last_edit).map_or(Duration::ZERO, |t| {
-                    self.options.sweep_quiet.saturating_sub(t.elapsed())
-                });
+                let filling = self.caught(Some(&key), |c| c.share_growth(&key))?;
+                let quiet = if filling {
+                    FILL_POLL
+                } else {
+                    (self.last_edit).map_or(Duration::ZERO, |t| {
+                        self.options.sweep_quiet.saturating_sub(t.elapsed())
+                    })
+                };
                 let mut waiting = edits.recv_timeout(quiet);
+                if filling && matches!(waiting, Err(RecvTimeoutError::Timeout)) {
+                    continue;
+                }
                 if let Err(RecvTimeoutError::Timeout) = waiting {
                     // Cleared before the last look, as for a step below.
                     self.cancel.store(false, Ordering::Relaxed);
@@ -5175,6 +5296,25 @@ impl Checker {
     fn growing_key(&self) -> Option<PathBuf> {
         let grows = |k: &PathBuf| self.work.get(k).is_some_and(Work::growing);
         (self.last.clone().filter(grows)).or_else(|| self.work.keys().find(|k| grows(k)).cloned())
+    }
+
+    /// Has threads of their own check the library for the project at `key`,
+    /// whose first answers are published: whether they still are.
+    fn share_growth(&mut self, key: &Path) -> bool {
+        let cache = self.source.project_cache(key);
+        let Some(Work::Project(p)) = self.work.get_mut(key) else {
+            return false;
+        };
+        let files = p.live.session.elab.library_file_count();
+        let Some(ready) = (p.growing.as_mut()).and_then(|g| g.share(&self.options, cache, files))
+        else {
+            return false;
+        };
+        if let Some(library) = &p.library {
+            library.answered();
+            library.filled(ready);
+        }
+        true
     }
 
     /// Checks the next library file for the project at `key`, whose first
@@ -5452,6 +5592,11 @@ impl Checker {
         let published = Instant::now();
         self.publish(key, project, answers);
         stitchwort_driver::live::phases::add("publish", published.elapsed());
+        if let Some(Work::Project(p)) = self.work.get(key)
+            && let Some(growing) = &p.growing
+        {
+            growing.answered();
+        }
         self.unanswered = false;
         // The quiet is counted from the answer: a check slower than it
         // mustn't let the sweep start the moment it ends.
@@ -6301,7 +6446,8 @@ impl Inline {
     /// `{"id": …, "search": …}` each, the search for [`Searcher::run`].
     pub fn take_searches(&mut self) -> Vec<String> {
         let mut out = Vec::new();
-        for job in self.jobs.try_iter() {
+        let aside = std::mem::take(&mut *lock(&self.main.searches.aside));
+        for job in aside.into_iter().chain(self.jobs.try_iter()) {
             if job.pending.cancel.load(Ordering::Relaxed) {
                 lock(&self.main.searches.pending).remove(&job.id);
                 continue;
@@ -6376,8 +6522,9 @@ impl Inline {
     /// Does the next piece of background work, and returns what the server
     /// sent, and whether there is more to do.
     pub fn tick(&mut self) -> (Vec<String>, bool) {
-        let more = match self.jobs.try_recv() {
-            Ok(job) => {
+        lock(&self.main.searches.aside).extend(self.jobs.try_iter());
+        let more = match no_longer_waiting(&self.main.searches, &self.options) {
+            Some(job) => {
                 run_search(
                     job,
                     &self.main.connection.sender,
@@ -6387,11 +6534,11 @@ impl Inline {
                 );
                 true
             }
-            Err(_) => self.checker.pump(&self.edits),
+            None => self.checker.pump(&self.edits),
         };
         (
             self.sent(),
-            more || !self.jobs.is_empty() || !self.edits.is_empty(),
+            more || !lock(&self.main.searches.aside).is_empty() || !self.edits.is_empty(),
         )
     }
 
@@ -6625,7 +6772,7 @@ fn with_context<R>(
                 .file_name()
                 .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
             let cache = source.project_cache(&root);
-            with_project_session(server, cache.as_deref(), false, cancel, |session| {
+            with_probe_session(server, &root, cache.as_deref(), cancel, |session| {
                 let found = session.context_at_project(
                     &name,
                     &files,
@@ -6636,6 +6783,7 @@ fn with_context<R>(
                 );
                 then(session, found)
             })
+            .map(|(found, _)| found)
         }
         None => {
             // A fresh session loads only the library files the file uses
@@ -6808,6 +6956,96 @@ fn with_project_session<T>(
     with_cached_session(server, cache, false, equations, cancel, f)
 }
 
+/// [`with_project_session`] for a question about a place in a file of the
+/// project at `root`, which needs only what the file uses of the library.
+/// While the check cache lacks some of the library, `f` gets a new session
+/// that loads library files as the file needs them
+/// ([`Session::probe_on_demand`]), once the project's first answers have come,
+/// for which the checker is checking the same files. Also whether `f` had
+/// the whole library.
+fn with_probe_session<T>(
+    server: &Options,
+    root: &Path,
+    cache: Option<&Path>,
+    cancel: Arc<AtomicBool>,
+    f: impl FnOnce(&mut Session) -> T,
+) -> Option<(T, bool)> {
+    if let Some(dir) = cache {
+        let kept = WARM.with(|w| (w.borrow().as_ref()).is_some_and(|w| w.key == warm_key(server)));
+        // The checker may not have come to the project yet: then the cache
+        // itself says whether the library is there.
+        let whole = kept
+            || server.growing(root).is_none()
+                && match new_warm(server, cache, false, true, &cancel) {
+                    Some(warm) => {
+                        WARM.with(|w| *w.borrow_mut() = Some(warm));
+                        true
+                    }
+                    None => false,
+                };
+        if !whole {
+            while server.growing(root) == Some(false)
+                && !cancel.load(Ordering::Relaxed)
+                && !server.stop.load(Ordering::Relaxed)
+            {
+                std::thread::sleep(FILL_POLL);
+            }
+            let mut session = search_session(server);
+            use_cache(&mut session, dir, false);
+            session.probe_on_demand();
+            watch_cancel(&mut session, cancel);
+            return Some((f(&mut session), false));
+        }
+    }
+    with_project_session(server, cache, false, cancel, f).map(|found| (found, true))
+}
+
+/// What a kept session is made from ([`Warm::key`]).
+fn warm_key(server: &Options) -> (usize, Option<Key>) {
+    (server.stack, server.library.get().map(|b| b.id()))
+}
+
+/// A session to keep ([`Warm`]), with the library loaded through the check
+/// cache in `cache`; `None` if it doesn't load, or `cancel` was set, or with
+/// `replay` if the cache lacks some of it.
+fn new_warm(
+    server: &Options,
+    cache: Option<&Path>,
+    library_only: bool,
+    replay: bool,
+    cancel: &Arc<AtomicBool>,
+) -> Option<Warm> {
+    let mut session = search_session(server);
+    if let Some(dir) = cache {
+        use_cache(&mut session, dir, library_only);
+    }
+    // The request's cancellation (a cancel, a newer request or
+    // the server stopping) ends a cold load between files,
+    // rather than the search waiting it out. The session is
+    // then dropped, not kept: what was loaded is only in it,
+    // and the files' cache entries are each written whole.
+    session.elab.set_stop_flag(cancel.clone());
+    session.elab.set_replay_only(replay);
+    // A failed load isn't repeated by the search in the same request:
+    // its probe or search would load the library again.
+    let loaded = session.load_libraries_for_probes();
+    session.elab.set_replay_only(false);
+    session.elab.clear_stop_flag();
+    if !loaded {
+        return None;
+    }
+    let mark = session.mark();
+    let store =
+        (server.library.get()).map(|bundle| Rc::new(LayeredStore::for_equations(bundle.clone())));
+    Some(Warm {
+        key: warm_key(server),
+        session,
+        mark,
+        store,
+        equations: false,
+    })
+}
+
 /// `session` reading and writing the check cache in `dir`: the library's
 /// entries only when the folder is shared by files from any folder
 /// ([`Source::lone_cache`]), so it doesn't collect their own namespaces'.
@@ -6829,40 +7067,12 @@ fn with_cached_session<T>(
     f: impl FnOnce(&mut Session) -> T,
 ) -> Option<T> {
     {
-        let key = (server.stack, server.library.get().map(|b| b.id()));
+        let key = warm_key(server);
         // Taken out while in use, so that a panic leaves none behind.
         let kept = WARM.with(|w| w.borrow_mut().take());
         let mut warm = match kept.filter(|w| w.key == key) {
             Some(warm) => warm,
-            None => {
-                let mut session = search_session(server);
-                if let Some(dir) = cache {
-                    use_cache(&mut session, dir, library_only);
-                }
-                // The request's cancellation (a cancel, a newer request or
-                // the server stopping) ends a cold load between files,
-                // rather than the search waiting it out. The session is
-                // then dropped, not kept: what was loaded is only in it,
-                // and the files' cache entries are each written whole.
-                session.elab.set_stop_flag(cancel.clone());
-                // A failed load isn't repeated by `f` in the same request:
-                // its probe or search would load the library again.
-                let loaded = session.load_libraries_for_probes();
-                session.elab.clear_stop_flag();
-                if !loaded {
-                    return None;
-                }
-                let mark = session.mark();
-                let store = (server.library.get())
-                    .map(|bundle| Rc::new(LayeredStore::for_equations(bundle.clone())));
-                Warm {
-                    key,
-                    session,
-                    mark,
-                    store,
-                    equations: false,
-                }
-            }
+            None => new_warm(server, cache, library_only, false, &cancel)?,
         };
         // The check cache isn't part of what a rewind restores: back to the
         // bundle's, or none, as in a new session.
@@ -6895,13 +7105,18 @@ fn members_at(
     cancel: Arc<AtomicBool>,
 ) -> serde_json::Value {
     let key = members_key(&target, dot, wanted);
-    let cached = lock(&server.members)
-        .as_ref()
-        .filter(|(k, _)| *k == key)
-        .map(|(_, found)| found.clone());
-    let found = match cached {
-        Some(found) => Some(found),
+    // What was found with part of the library serves as long as there is no
+    // more of it, under a key of its own.
+    let part = |key: &str| format!("part of the library\n{key}");
+    let growing = (target.project.as_ref()).is_some_and(|(r, ..)| server.growing(r).is_some());
+    let cached = lock(&server.members).as_ref().and_then(|(k, found)| {
+        let whole = *k == key;
+        (whole || growing && *k == part(&key)).then(|| (found.clone(), whole))
+    });
+    let (found, whole) = match cached {
+        Some((found, whole)) => (Some(found), whole),
         None => {
+            let mut whole = true;
             let found = match target.project {
                 Some((root, relative, mut open)) => {
                     let base = source.files(&root);
@@ -6915,22 +7130,13 @@ fn members_at(
                         .file_name()
                         .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
                     let cache = source.project_cache(&root);
-                    with_project_session(
-                        server,
-                        cache.as_deref(),
-                        false,
-                        cancel.clone(),
-                        |session| {
-                            session.members_at_project(
-                                &name,
-                                &files,
-                                &relative,
-                                cache.as_deref(),
-                                dot,
-                            )
-                        },
-                    )
-                    .flatten()
+                    with_probe_session(server, &root, cache.as_deref(), cancel.clone(), |session| {
+                        session.members_at_project(&name, &files, &relative, cache.as_deref(), dot)
+                    })
+                    .and_then(|(found, all)| {
+                        whole = all;
+                        found
+                    })
                 }
                 None => {
                     // A fresh session loads only the library files the file
@@ -6955,9 +7161,10 @@ fn members_at(
                 }
             };
             if let Some(found) = found.as_ref().filter(|_| !cancel.load(Ordering::Relaxed)) {
+                let key = if whole { key } else { part(&key) };
                 *lock(&server.members) = Some((key, found.clone()));
             }
-            found
+            (found, whole)
         }
     };
     // Most of a type's members are lemmas (a list has ~450 members): they
@@ -6968,7 +7175,9 @@ fn members_at(
         .into_iter()
         .partition(|n| !(bare && n.kind == "theorem"));
     serde_json::json!({
-        "isIncomplete": !hidden.is_empty(),
+        // The client asks again at each letter typed, and gets the rest once
+        // the library is there; the server can't tell it to ask sooner.
+        "isIncomplete": !hidden.is_empty() || !whole,
         "items": complete::member_items(&found),
     })
 }

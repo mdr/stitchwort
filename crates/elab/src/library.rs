@@ -149,6 +149,62 @@ impl IndexedFile {
     }
 }
 
+/// A definition of a library file that isn't loaded, as its source has it
+/// ([`LibraryIndex::pending_signature`]).
+pub(crate) struct PendingSignature<'i> {
+    index: &'i LibraryIndex,
+    file: &'i IndexedFile,
+    key: &'i str,
+    ty: &'i Expr,
+    /// As `Elaborator::global_kind` would say of it, loaded.
+    pub kind: &'static str,
+}
+
+impl PendingSignature<'_> {
+    /// Whether its first explicit parameter is written as the data type
+    /// `owner` (a key), applied to anything. When this is false it may still
+    /// take one: through a type alias, say, which only loading unfolds.
+    pub fn takes_first(&self, owner: &str) -> bool {
+        let mut ty = self.ty;
+        let head = loop {
+            match ty {
+                Expr::Bracketed(inner, _) => ty = inner,
+                Expr::Pi {
+                    implicit: false,
+                    auto: false,
+                    dom,
+                    ..
+                } => break applied(dom).map(|(head, _)| head),
+                Expr::Pi { cod, .. } => ty = cod,
+                _ => break None,
+            }
+        };
+        let Some(head) = head.filter(|head| *head == last_part(owner)) else {
+            return false;
+        };
+        // An import could give the name another meaning in that file.
+        let module = self.file.module();
+        if (module.imports.iter())
+            .any(|i| i.everything.is_some() || i.items.iter().any(|x| x.local().text == head))
+        {
+            return false;
+        }
+        // The nearest namespace round the declaration that has the name.
+        let mut around = self.key;
+        while let Some((parent, _)) = around.rsplit_once('.') {
+            let found = format!("{parent}.{head}");
+            if found == owner {
+                return true;
+            }
+            if self.index.owner(&found).is_some() {
+                return false;
+            }
+            around = parent;
+        }
+        false
+    }
+}
+
 /// What the library marks `@[audit.byWord]`: what a program that makes or
 /// performs one of these says of something outside itself is its author's
 /// word ([`Elaborator::by_word`]).
@@ -672,6 +728,38 @@ impl LibraryIndex {
             Some((true, _)) => BodyRole::Theorem,
             Some((_, true)) => BodyRole::Other,
             _ => BodyRole::Definition,
+        })
+    }
+
+    /// What the source of a file that isn't loaded says of the name `at`,
+    /// for completion. `None` for a name that has no declaration of its own
+    /// there: one the compiler makes may turn out not to exist
+    /// ([`IndexedName::candidate`]).
+    pub(crate) fn pending_signature(&self, at: PendingAt) -> Option<PendingSignature<'_>> {
+        let file = &self.files[at.file];
+        let name = file.names.get(at.name as usize)?;
+        if name.candidate {
+            return None;
+        }
+        file.module().decls.iter().find_map(|decl| match decl {
+            Decl::Signature {
+                name: n,
+                ty,
+                theorem,
+                instance,
+                ..
+            } if n.span == name.span => Some(PendingSignature {
+                index: self,
+                file,
+                key: &name.key,
+                ty,
+                kind: match (theorem, instance) {
+                    (true, _) => "theorem",
+                    (_, true) => "instance",
+                    _ => "def",
+                },
+            }),
+            _ => None,
         })
     }
 

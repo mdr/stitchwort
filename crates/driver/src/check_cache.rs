@@ -880,6 +880,16 @@ static TEMP_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// Writes `bytes` to `path` in `dir` by way of a temporary file there.
 fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_and_place(dir, bytes, |temp| std::fs::rename(temp, path))
+}
+
+/// Writes `bytes` to a temporary file in `dir`, which `place` then puts
+/// where it belongs.
+fn write_and_place(
+    dir: &Path,
+    bytes: &[u8],
+    place: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -890,7 +900,7 @@ fn write_atomically(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()
         std::process::id(),
         std::thread::current().id()
     ));
-    let result = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    let result = std::fs::write(&temp, bytes).and_then(|()| place(&temp));
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
@@ -959,11 +969,23 @@ fn salt(dir: &Path) -> [u8; 16] {
     }
     let fresh = random_salt();
     let text = format!("{HEADER}{}\n", hex(&fresh));
+    // Another store may make the header at the same time (the editor's
+    // checker and its start-up fill do, in a new folder). The first one to
+    // make it wins, whoever reads it when: one replaced after it was read
+    // would leave a store whose entries no other can read. A link fails where
+    // there is a header, as a rename doesn't.
+    let _ = write_and_place(dir, text.as_bytes(), |temp| {
+        let linked = std::fs::hard_link(temp, &header);
+        let _ = std::fs::remove_file(temp);
+        linked
+    });
+    if let Some(salt) = read() {
+        return salt;
+    }
+    // A header that can't be read, or no links on this file system.
     if write_atomically(dir, &header, text.as_bytes()).is_err() {
         return fresh;
     }
-    // Another run may have written its header at the same time: the one on
-    // disk wins.
     read().unwrap_or(fresh)
 }
 
@@ -1935,6 +1957,28 @@ impl Store for LibraryOnly {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stores opened at the same time in a new folder agree on its salt, so
+    /// that each reads the others' entries (SW-8879).
+    #[test]
+    fn stores_opened_at_once_in_a_new_folder_share_its_salt() {
+        let dir = std::env::temp_dir().join(format!("stitchwort-salt-{}", std::process::id()));
+        for _ in 0..200 {
+            let _ = std::fs::remove_dir_all(&dir);
+            let together = std::sync::Barrier::new(4);
+            let salts: Vec<_> = std::thread::scope(|s| {
+                let open = || {
+                    together.wait();
+                    CheckCache::at(&dir).salt()
+                };
+                let threads: Vec<_> = (0..4).map(|_| s.spawn(open)).collect();
+                threads.into_iter().map(|t| t.join().unwrap()).collect()
+            });
+            let kept = CheckCache::at(&dir).salt();
+            assert!(salts.iter().all(|s| *s == kept), "{salts:?}, then {kept:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_library_bundle_reads_back_and_only_in_its_own_build() {

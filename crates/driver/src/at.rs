@@ -1296,6 +1296,16 @@ impl Session {
         self.elab.load_all_libraries().is_ok()
     }
 
+    /// Has the probes of a project's file ([`Session::context_at_project`],
+    /// [`Session::members_at_project`]) load the library files that the file
+    /// uses, as those of a file on its own do, for a host whose check cache
+    /// hasn't got the whole library yet. The context is the same; members
+    /// that files not loaded add have no type, and are left out where only
+    /// loading would tell whether they are members.
+    pub fn probe_on_demand(&mut self) {
+        self.probes_on_demand = true;
+    }
+
     /// Loads what the namespace of the project's file `path` uses, and that
     /// namespace with the probe `probe` sets (given the file's id and
     /// text): its text, if it got that far.
@@ -1313,7 +1323,11 @@ impl Session {
         if let Some(include) = files.include_files() {
             self.include_from(include);
         }
-        self.load_libraries_for_probes().then_some(())?;
+        if self.probes_on_demand {
+            self.ensure_navigation();
+        } else {
+            self.load_libraries_for_probes().then_some(())?;
+        }
         let sources = crate::project::project_sources(files, project, &mut self.sources).ok()?;
         if !sources.iter().any(|(p, _)| p == path) {
             return None;
