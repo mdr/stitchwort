@@ -1,5 +1,5 @@
 {
-  "next": 8867,
+  "next": 8870,
   "tickets": [
     {
       "id": 47,
@@ -92884,7 +92884,7 @@
     {
       "id": 8835,
       "title": "An editor test fills the library cache from nothing and takes 450 to 560 s of its 600: type_search_in_a_projects_file_reads_the_editors_text timed out in batch 91 at load 100",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92892,10 +92892,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.\n\nBy itself the test passed in 132 s on batch 91 (27 Dec, load under 10).\n\nStarted 14:27 on 27 Dec with SW-8850, Opus, est. 50 min, stop at 75; lane/SW-8835 from batch 92.",
+      "body": "27 Dec: 558, 449 and 500 s in batches 88 to 90, over 600 in 91. It waited twice for lsp-check-cache to be filled. Warm that cache once before the server tests, as the drivers' and tools' caches are (warm-driver, warm-cli), or share theirs.\n\nBy itself the test passed in 132 s on batch 91 (27 Dec, load under 10).\n\nStarted 14:27 on 27 Dec with SW-8850, Opus, est. 50 min, stop at 75; lane/SW-8835 from batch 92.\n\nDone (bff68b09d6, 49a4d10c92), read by the orchestrator, in batch 93. The test 530 s to 16 s, with a setup step of 4 min once per compiler; in the editor a project's first search no longer checks the library a second time, and a lone file's type search reads the cache. 92 of 92 server tests; the whole binary wasn't run after the change. Batch 93 runs server goal_at::, lsp::, search:: and stitchwort-lsp's replays_the_library, checking_the_library_before. Model result: Opus, worked, 79 min with SW-8850 (est. 50, raised to 95 stop).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "bff68b09d6",
+        "49a4d10c92"
+      ]
     },
     {
       "id": 8836,
@@ -93143,7 +93146,7 @@
     {
       "id": 8850,
       "title": "The language server gave no diagnostics in over 10 minutes on a project with an empty cache",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93151,10 +93154,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8831, 27 Dec, on Overmind: 2 jobs, a busy machine, start-up workers off. Reproduce in a user's conditions first.",
+      "body": "From SW-8831, 27 Dec, on Overmind: 2 jobs, a busy machine, start-up workers off. Reproduce in a user's conditions first.\n\nReproduced in part: 231 s of silence at load 19 to 24 with an empty cache, not 10 min. It is the library's first check. The editor now says 'Checking the standard library', files done of 327; the wait is unchanged. 8944a5be2a, in batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "8944a5be2a"
+      ]
     },
     {
       "id": 8851,
@@ -93414,6 +93419,54 @@
       ],
       "epic": "diagnostics",
       "body": "27 Dec. sibling_law.rs (SW-8790, SW-8842) stops at only_tested and failure_undone, but a first try's error isn't known to be undone yet. Batch 92 against 91 on Overmind: AoC +0.3 %, part2Bound (2026 day 4) 2.04 to 5.61 M steps, runsPass 2.3x, runsRange 2.1x; tools/fmt +0.5 %, and 4.6 % above batch 89. Suspected, being logged. Idea: keep the law, the argument and the expected type with the error, and search once at the end, outside every retry.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8867,
+      "title": "Three lsp:: tests check a whole copy of the AoC project: a_newer_edit_cancels took 556 s of its 600 under load",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8868,
+      "title": "The editor's first diagnostics wait for the whole library, 200 s and more on an empty cache, even when the file uses little of it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8850, 27 Dec. An installed binary has the library file, so this is for builds from source and for a new version. check loads on demand; LiveProject::new_loading_on_demand is the editor's test form of it.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8869,
+      "title": "Small finds of SW-8835: Expand rewrite repeatedly in a project passes no cache (expansion_at_project); a project's searches may store entries for unsaved text under the checker's names",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "27 Dec. The second by reading only: it could push out the saved text's entry, costing one recheck and never a wrong answer.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
