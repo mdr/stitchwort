@@ -1,5 +1,5 @@
 {
-  "next": 8759,
+  "next": 8760,
   "tickets": [
     {
       "id": 47,
@@ -89771,9 +89771,9 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.",
+      "body": "docs/reviews/SW-8661-trial-10-client-and-database.md, findings 5 and 6 (faults/02, faults/04-project). With them finding 8: a missing import inside a proof took 60 s to report against 3.6 s for the right theorem (faults/07), since other ways of proving are tried first; an unknown name should end that.\n\nDone on lane/SW-8667 (fbfb18cc97, bb00cff413, 5f2dba46a3), read by the orchestrator; in batch 79. A record literal whose type isn't imported says so and offers the import (the proof search took the literal's unknown type for the proof's); a name the compiler makes (Taking.after) is said to be made; a missing import inside a proof is told in 1.6 s, not 53 s (an unknown name that nothing could give a meaning ends the tries). Model result: Opus, worked, 102 min (est. 80), with SW-8670; about 25 min was waiting for the load.\n\nJoint check of batches 84 and 85, 27 Dec: driver 277 of 278; the one failure is held_lambdas::a_slip_inside_a_held_lambda..., on batch 81 too, mended on lane/SW-8725.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": [
         "6feeeaa846",
         "5f2dba46a3",
@@ -91369,6 +91369,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8748's lane, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8759,
+      "title": "Trial 14: a newcomer's service with sign-in, a payment provider's API and a rule about every request, from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Follows trial 13 (SW-8739) on batch 86's compiler: do the gaps mended since then (rules about every request, narrow rows, search in docs) show? Expected 40 min, stop at 75. Opus.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
