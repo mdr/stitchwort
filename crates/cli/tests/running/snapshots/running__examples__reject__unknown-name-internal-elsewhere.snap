@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Empty`
+   ╭─[ reject/unknown-name-internal-elsewhere.sw:6:17 ]
+   │
+ 6 │ def nothing (x: Empty): Nat := 0
+   │                 ──┬──  
+   │                   ╰──── not in scope
+   │ 
+   │ Note: `Empty` is `Std.Empty`, which isn't in the prelude; add `import Std (Empty)`, or write `Std.Empty`
+───╯
+try: add `import Std (Empty)`

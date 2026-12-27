@@ -37,6 +37,19 @@ pub(crate) enum HolesRetry {
     Always,
 }
 
+/// An argument written `_` ([`Decl::holes_watched`]).
+pub(crate) struct WatchedHole {
+    /// Its address.
+    pub(crate) at: usize,
+    /// Whether a later argument as written has a parameter type that
+    /// mentions it, found when the `_` is reached.
+    pub(crate) fixed_later: bool,
+    /// Whether its application had an argument that
+    /// `check::holes_by_arguments` would compare in another way: noted on
+    /// the last `_` of the application.
+    pub(crate) compared: bool,
+}
+
 /// Whether a lambda that fails where it is, inside another tried so, waits
 /// for that one to be checked again (`check::waiting_for_the_outermost`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -180,11 +193,13 @@ pub(crate) struct Decl {
     pub(crate) holes_by_arguments: Cell<usize>,
     /// The arguments written `_` of the applications `check::fallback_named`
     /// is elaborating, which `check::holes_by_arguments` would elaborate
-    /// again after a failure: each one's address, and whether a later
-    /// argument as written has a parameter type that mentions it (found
-    /// when the `_` is reached). The retry can only change what such an
+    /// again after a failure. The retry can only change what a later
     /// argument makes of a `_`.
-    pub(crate) holes_watched: RefCell<Vec<(usize, bool)>>,
+    pub(crate) holes_watched: RefCell<Vec<WatchedHole>>,
+    /// How many times something `check::holes_by_arguments` elaborated
+    /// again, or an argument checked once more with nothing put off, was
+    /// accepted. Only grows: read before and after.
+    pub(crate) holes_rescued: Cell<u64>,
     /// Whether `check::holes_by_arguments` elaborates a failed application
     /// again now: not while an argument is checked in place that is checked
     /// again after its application's expected type if it fails
@@ -726,6 +741,7 @@ impl Decl {
             no_holding,
             holes_by_arguments,
             holes_watched,
+            holes_rescued: _,
             holes_retry,
             holes_retry_skipped,
             holds_put_off,

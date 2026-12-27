@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-STD-INTERNAL] Error: `Effect.Effects.Empty` is internal to the standard library
+   ╭─[ reject/import-effects-empty.sw:7:17 ]
+   │
+ 7 │ def nothing (x: Empty): Nat := 0
+   │                 ──┬──  
+   │                   ╰──── only the standard library can name this
+   │ 
+   │ Note 1: effect rows are made by the compiler from `{e}` and `{A | e}` in types; a program can pass an effect-row parameter on, but not build or inspect one
+   │ 
+   │ Note 2: if you meant `Std.Empty`, add `import Std (Empty)`, or write `Std.Empty`
+───╯

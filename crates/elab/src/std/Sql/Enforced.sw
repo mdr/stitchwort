@@ -39,6 +39,7 @@ def Sql.Table.Linked (table: Sql.Table db row) (state: db): Prop :=
 --| ([`Sql.Table.Checked`]), and each reference points at a row
 --| ([`Sql.Table.Linked`]). Written once for each table in a rule on the model,
 --|
+--|     -- … the program's own `Shop`, and its tables
 --|     def Shop.Sound (shop: Shop): Prop := Orders.table.Enforced shop ∧ Lines.table.Enforced shop
 --|
 --| it is all that the database enforces by itself, and every saved write keeps
@@ -149,7 +150,7 @@ theorem Sql.Table.Keeps.add ∀ [table: Sql.Table db row] [rule: db → Prop] [m
         | True =>
           match ever: made.broken make with
             | None =>
-              match fit: table.columns.find (field => !(field.fits (made.row make key))) with
+              match fit: table.unheld (made.row make key) with
                 | None =>
                   match kept: table.broken (made.row make key) with
                     | None => Sql.Table.Keeps.settle keeps before does checks

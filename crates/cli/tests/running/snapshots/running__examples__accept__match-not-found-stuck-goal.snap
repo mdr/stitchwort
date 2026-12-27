@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-not-found-stuck-goal.sw:10:93 ]
+    │
+ 10 │ theorem named ∀ (rule: Rule Nat) (h: rule.holds Succ) (n: Nat): rule.holds Succ := match e: n + n with
+    │                                                                                             ──┬──  
+    │                                                                                               ╰──── looked for `n + n`
+    │ 
+    │ Note 1: in the goal `rule.holds (n => Succ n)`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯

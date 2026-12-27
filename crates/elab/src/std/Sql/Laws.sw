@@ -259,6 +259,15 @@ theorem Sql.Write.thenRefused ∀ (first second: Sql.Write db) (state: db) (clas
 def Sql.Write.Honest (write: Sql.Write db): Prop :=
   ∀ (state: db) (clash: Sql.Clash) (known: write.refused = Some clash) => write.apply state = Err clash
 
+--| An honest write either refuses nothing before sending, or leaves every state
+--| as it was: the two cases of a proof about a loop that passes over what is
+--| refused.
+theorem Sql.Write.refusedOrNot ∀ (write: Sql.Write db) (honest: write.Honest):
+    write.refused = None ∨ (write.refused.isNone = False ∧ ∀ (state: db) => write.leaves state = state) :=
+  match known: write.refused with
+    | None => Inl byComputing
+    | Some clash => Inr (byComputing, (state => write.refusedLeaves state clash (honest state clash known)))
+
 --| A write that refuses nothing before sending is honest.
 theorem Sql.Write.plainHonest ∀ (write: Sql.Write db) (plain: write.refused = None): write.Honest :=
   state clash known => Void.impossible (Option.someNotNone clash (Eq.trans known.flipped plain))
@@ -463,7 +472,7 @@ theorem Sql.Table.insertSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     | None =>
       match kept: table.checks.find (check => !(check.holds new)) with
         | None =>
-          match fit: table.columns.find (field => !(field.fits new)) with
+          match fit: table.unheld new with
             | None => refused
 
 --| A change refused as `Taken` was refused by the table's constraints on
@@ -475,14 +484,14 @@ theorem Sql.Table.changeSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     | None =>
       (match kept: table.checks.find (check => !(check.holds new)) with
         | None =>
-          match fit: table.columns.find (field => !(field.fits new)) with
+          match fit: table.unheld new with
             | None => refused)
     | Some column =>
       match inKey: table.key.columns.contains column.name with
         | True =>
           match kept: table.checks.find (check => !(check.holds new)) with
             | None =>
-              match fit: table.columns.find (field => !(field.fits new)) with
+              match fit: table.unheld new with
                 | None => refused
 
 --| An insert into a table whose keys were distinct is refused as `Taken`

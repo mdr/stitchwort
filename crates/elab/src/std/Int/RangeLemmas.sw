@@ -35,6 +35,16 @@ theorem Int.memRangeOf ∀ (x a b: Int) (h: a ≤ x < b): x ∈ Int.range a b :=
   let width := Int.toIntToNat (b - a) (arithmetic [h.left, h.right])
   Int.memRangeFromOf x (b - a).toNat a (arithmetic [h.left, h.right])
 
+--| `x ∉ a ..< b` gives `x < a ∨ b ≤ x`; `arithmetic` reads such a hypothesis with it.
+theorem Int.notMemRange ∀ (x a b: Int) (h: x ∉ Int.range a b): x < a ∨ b ≤ x :=
+  if a ≤ x then (if x < b then Void.impossible (h (Int.memRangeOf x a b arithmetic)) else Inr arithmetic)
+  else Inl arithmetic
+
+--| A number that isn't in the run `Int.rangeFrom c s` is below `s`, or `s + c` or more.
+theorem Int.notMemRangeFrom ∀ (x: Int) (c: Nat) (s: Int) (h: x ∉ Int.rangeFrom c s): x < s ∨ s + c.toInt ≤ x :=
+  if s ≤ x then (if x < s + c.toInt then Void.impossible (h (Int.memRangeFromOf x c s arithmetic)) else Inr arithmetic)
+  else Inl arithmetic
+
 --| `x` is in `a ..< b` exactly when `a ≤ x < b`.
 theorem Int.memRange ∀ (x a b: Int): x ∈ Int.range a b ↔ (a ≤ x < b) :=
   { forward = Int.memRangeBounds x a b, backward = Int.memRangeOf x a b }

@@ -185,6 +185,9 @@ fn a_file_beside_the_one_it_imports_is_file_mode() {
     assert!(message.contains("an empty `stitchwort.yaml`"), "{message}");
     let here = fails(&bare.join("src"), &["check", "A.sw"], "E-FILE-MODE");
     assert!(here.contains("`sources: [.]` in this folder"), "{here}");
+    // The namespace is the file's own name (SW-8708).
+    assert!(here.contains("(`namespace A`)"), "{here}");
+    assert!(here.contains("`stitchwort check A`"), "{here}");
 
     let (uses, two) = (
         format!("namespace A\n\n{USES}"),
@@ -248,6 +251,27 @@ fn a_project_file_importing_the_project_is_file_mode() {
     let message = fails(&dir, &["check", "src/day.sw"], "E-FILE-MODE");
     assert!(message.contains("is checked as a single file"), "{message}");
     assert!(message.contains("`stitchwort check Day`"), "{message}");
+}
+
+/// A project's file with no namespace is told the one its name gives, unless
+/// the project has that already.
+#[test]
+fn a_project_file_without_a_namespace_is_told_its_own() {
+    let uses = "import Lib (one)\n\ndef two: Nat := one + one\n";
+    let dir = project(
+        "file_mode_unnamed",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/Lib.sw", "namespace Lib\n\ndef one: Nat := 1\n"),
+            ("src/shop.sw", uses),
+            ("src/old/Lib.sw", uses),
+        ],
+    );
+    let message = fails(&dir, &["check", "src/shop.sw"], "E-FILE-MODE");
+    assert!(message.contains("`namespace Shop`"), "{message}");
+    assert!(message.contains("`stitchwort run Shop.main`"), "{message}");
+    let message = fails(&dir, &["check", "src/old/Lib.sw"], "E-FILE-MODE");
+    assert!(message.contains("`namespace Name`"), "{message}");
 }
 
 #[test]

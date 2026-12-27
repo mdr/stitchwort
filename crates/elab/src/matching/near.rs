@@ -21,7 +21,7 @@
 use stitchwort_core::value::{Head, eval, force};
 use stitchwort_core::{DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use super::{free_levels, parts, same};
 use crate::check::{Ctx, Mark, Result, infer, insert};
@@ -761,7 +761,10 @@ fn noted(
     });
     before.restore(cx);
     let mut e = e;
+    // An error that lists the `match`'s missing cases points at the warning.
+    let warned_of = e.missing_data().is_some() && alternative(alts, &e).is_none();
     for (at, place) in found {
+        let mut said = false;
         // The errors of the other alternatives are reported beside `e`, in
         // the source's order.
         let mut others = cx.e.attempt.branch_errors.borrow_mut();
@@ -770,8 +773,13 @@ fn noted(
             match &place {
                 InPlace::Other(text) => label(e, at, text),
                 InPlace::Next(text) if unused(on, alts, e) => label(e, at, text),
-                InPlace::Next(_) => {}
+                InPlace::Next(_) => continue,
             }
+            said = true;
+        }
+        if said && !warned_of {
+            let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
+            warnings.retain(|w| w.kind != Kind::MatchNotFound || w.primary_span() != Some(at));
         }
     }
     e

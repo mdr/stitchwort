@@ -62,5 +62,5 @@ expression: output
     │                                                                  ──┬─  
     │                                                                    ╰─── `Tree.sum` takes 1 argument; it's given none here
     │ 
-    │ Note: `Tree.sum` calls itself on the elements of a list inside a `Tree`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Tree.size tree` after the result type; then name the list in a pattern and take its elements with `attach`, which gives each with the proof that it is in the list: `match tree with | { others, .. } => … others.attach.map (part => Tree.sum part.value)`
+    │ Note: `Tree.sum` calls itself on the elements of a list inside a `Tree`, and nothing there says that they are smaller. To write it, give the size as the measure, `decreasing Tree.size tree` after the result type; then take the list's elements with `attach`, which gives each with the proof that it is in the list: `tree.others.attach.map (part => Tree.sum part.value)`
 ────╯

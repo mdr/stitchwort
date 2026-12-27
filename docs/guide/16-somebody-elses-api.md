@@ -460,7 +460,9 @@ test "an answer that can't be saved is logged, and the next order still gets its
   let (bakery, lines) := Sql.onModel { orders = [order 1, order 2] } Kept (() =>
     Clock.fixed noon (() => Fail.toResult (() => Client.given answers (() => round api))))
   bakery.orders.map .standing == [Waiting, Paid]
-    ∧ lines == Ok ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\""]
+    ∧ lines
+      == Ok
+        ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\": a text with the character U+0000, which no database's text can hold"]
 
 test "402 is an answer: the card is declined" :=
   (after (Asking (_ _ => Ok (Response.empty (Status.of 402))))).orders.map .standing == [Declined]
@@ -680,7 +682,7 @@ The answers of the two are of different types, and the rule isn't about them, so
 ## What a real API needs
 
 - **Times as a number of seconds**: `@[json.as Json.seconds]` on the field, as `created` has here ([syntax.md](../syntax.md), "Marks: `@[json]`").
-- **Words that they may add to**: `@[json.other] Other (word: Text)`, as in `Outcome` ([chapter 6](06-namespaces-and-library.md)). Without it, the day they add a word, every answer with it fails to read.
+- **Words that they may add to**: `@[json.other] Other (word: Text)`, as in `Outcome` ([chapter 6](06-namespaces-and-library.md)). Without it, the day they add a word, every answer with it fails to read. One line more makes the type a column of yours ([chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words)), so you needn't store a bare `Text`.
 - **`snake_case` names**: `@[json, json.names "snake_case"]` before the type ([chapter 6](06-namespaces-and-library.md)).
 - **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)). A program that may stand still meanwhile puts `Client.waiting` round its calls ([chapter 12](12-write-a-service.md#waiting-for-a-rate-limit)).
 - **A form for a body**, as many payment APIs want: `.form` on the path, in place of `.body T` ([chapter 12](12-write-a-service.md#calling-an-http-api)).

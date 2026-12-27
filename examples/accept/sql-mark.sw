@@ -23,7 +23,7 @@ instance Status.stored: Sql.Stored Status := {
   nullable = False,
   write = status => Sql.Value.Words status.name,
   read = Status.read,
-  fits = status => True,
+  unheld = status => None,
   back = cases
 }
 

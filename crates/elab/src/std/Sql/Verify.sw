@@ -832,6 +832,7 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet beside: List Text) (sch
 --| migrations only when there is no other stop. They are still in the
 --| report.
 --|
+--|     -- … with the imports it needs
 --|     def ready (connection: Postgres.Connection) (schema: Sql.Schema):
 --|         {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
 --|       match Sql.verify connection schema with

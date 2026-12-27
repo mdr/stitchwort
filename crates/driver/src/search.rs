@@ -72,15 +72,37 @@ pub fn in_namespaces(path: &str, within: &[String]) -> bool {
         })
 }
 
-/// The warning when `--in` leaves nothing to search: a namespace not
-/// written in full, or not loaded.
-pub(crate) fn within_warning(within: &[String], candidates: usize) -> Option<String> {
-    (!within.is_empty() && candidates == 0).then(|| {
+/// The namespaces of `--in`, as they are in full: one that holds nothing,
+/// where the library has one of that name, is the library's (`Sql` for
+/// `Std.Sql`). And the warning if some still hold nothing, being misspelt or
+/// not loaded.
+pub(crate) fn resolve_within(g: &Ev, within: &[String]) -> (Vec<String>, Option<String>) {
+    let holds = |ns: &str| {
+        let ns = [ns.to_string()];
+        (g.env.def_ids()).any(|d| in_namespaces(g.def(d).path(), &ns))
+            || (g.env.data_ids()).any(|d| in_namespaces(g.data(d).path(), &ns))
+    };
+    let mut empty = Vec::new();
+    let resolved = (within.iter())
+        .map(|ns| {
+            let library = format!("Std.{ns}");
+            if holds(ns) {
+                ns.clone()
+            } else if holds(&library) {
+                library
+            } else {
+                empty.push(ns.as_str());
+                ns.clone()
+            }
+        })
+        .collect();
+    let warning = (!empty.is_empty()).then(|| {
         format!(
             "no declaration is in {}: --in takes a namespace in full (`Std.List`, `Aoc.Year2021.Day16`)",
-            within.join(" or ")
+            empty.join(" or ")
         )
-    })
+    });
+    (resolved, warning)
 }
 
 /// Which kinds of declaration are searched.
@@ -615,18 +637,44 @@ fn is_name(text: &str) -> bool {
         })
 }
 
-/// `error`, the pattern `text` not elaborating, reworded where `text` is a
-/// word on its own: it was read as a hole, and the word was probably meant
-/// to be looked for in names.
-fn bare_word(mut error: Diagnostic, text: &str, holes: &[String]) -> Diagnostic {
-    let word = is_name(text) && is_hole_name(text) && holes.is_empty();
-    if word && error.kind == stitchwort_syntax::Kind::HoleAlone {
-        error.message = format!("`{text}` on its own is a hole, which would match everything");
-        error.notes = vec![format!(
-            "to search for `{text}` in names, quote it: `search '\"{text}\"'`"
-        )];
+/// The words of `text`, in lower case, if it is lowercase words and nothing
+/// else (`insert or change`): as a pattern such a query is holes alone.
+fn plain_words(text: &str) -> Option<Vec<String>> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (!words.is_empty() && words.iter().all(|w| is_name(w) && is_hole_name(w)))
+        .then(|| words.iter().map(|w| w.to_lowercase()).collect())
+}
+
+/// How well a declaration fits all of `words`, less being better: each is a
+/// part of its name; or begins a word of its name or of its doc's summary;
+/// or of its doc at all. `None` if one is in none of them.
+fn words_fit(
+    words: &[String],
+    path: &str,
+    doc: Option<&stitchwort_syntax::docs::Doc>,
+) -> Option<u8> {
+    let path = path.to_lowercase();
+    let left: Vec<&String> = words
+        .iter()
+        .filter(|w| !path.contains(w.as_str()))
+        .collect();
+    if left.is_empty() {
+        return Some(0);
     }
-    error
+    let doc = doc?;
+    let all_in = |text: &str| {
+        let text = text.to_lowercase();
+        let begins = |word: &str| {
+            text.split(|c: char| !c.is_alphanumeric())
+                .any(|t| t.starts_with(word))
+        };
+        left.iter().all(|w| begins(w))
+    };
+    if all_in(&doc.summary) {
+        Some(1)
+    } else {
+        all_in(&doc.text).then_some(2)
+    }
 }
 
 /// A name that would be a named hole if nothing else means it: one
@@ -949,6 +997,7 @@ impl Session {
         let g = &self.elab.ev();
         let all = options.all;
         let helpers = partial_helpers(g);
+        let (within, within_warning) = resolve_within(g, &options.within);
         let candidates = self.elab.search_candidates(&|item, path| {
             options.kinds.allows(item.kind(g))
                 && (all
@@ -956,7 +1005,7 @@ impl Session {
                         || helpers.contains(path)
                         || matches!(item, Item::Def(id) if self.elab.is_local_helper(id))))
                 && query.names.iter().all(|n| path.contains(n.as_str()))
-                && in_namespaces(path, &options.within)
+                && in_namespaces(path, &within)
         });
         let keep = |c: &Candidate| {
             mentions_defs.is_subset(&c.index.ty)
@@ -977,18 +1026,26 @@ impl Session {
             filter: true,
             deadline: None,
         };
-        let mut warnings: Vec<String> = within_warning(&options.within, candidates.len())
-            .into_iter()
-            .collect();
+        let mut warnings: Vec<String> = within_warning.into_iter().collect();
         // Each reading of the pattern's overloaded operators that
         // elaborates is searched, and the results merged (SW-927).
         let mut holes = Vec::new();
         let mut readings: Vec<(String, String, Found)> = Vec::new();
+        let mut words: Option<Vec<String>> = None;
         if let Some(text) = &query.pattern {
             let expr = self.parse_pattern("<pattern>", text)?;
             let mut first_error = None;
             for reading in resolutions(&expr, text) {
                 match self.search_patterns(&reading, &query.holes) {
+                    // Words that mean nothing in scope (`insert change`) read
+                    // as a hole applied to holes, which is everything.
+                    Ok((_, named))
+                        if plain_words(text).is_some_and(|words| {
+                            (words.iter()).all(|w| named.iter().any(|h| h.to_lowercase() == *w))
+                        }) =>
+                    {
+                        break;
+                    }
                     Ok((patterns, named)) => {
                         let g = &self.elab.ev();
                         let shown = patterns[0].show(g);
@@ -1025,7 +1082,10 @@ impl Session {
                     }
                 }
             }
-            if readings.is_empty() {
+            if readings.is_empty() && query.names.is_empty() && query.mentions.is_empty() {
+                words = plain_words(text).filter(|_| query.holes.is_empty());
+            }
+            if readings.is_empty() && words.is_none() {
                 let error = first_error.expect("the pattern as written was tried");
                 // Also a hole that only elaborating found to be one (a
                 // lowercase name that means nothing here).
@@ -1038,7 +1098,7 @@ impl Session {
                 {
                     return Err(dot.refusal(self.elab.options.limits.stack));
                 }
-                return Err(bare_word(error, text, &query.holes));
+                return Err(error);
             }
         }
         let g = &self.elab.ev();
@@ -1049,7 +1109,39 @@ impl Session {
             Vec::new()
         };
         let pattern = !readings.is_empty();
-        let mut found = if pattern {
+        let mut docs = DocCache::default();
+        let mut found = if let Some(words) = &words {
+            let mut stats = Stats::default();
+            let hits = list(g, &candidates, &keep, &mut stats);
+            let stack = self.elab.options.limits.stack;
+            let mut fitting: Vec<((u8, usize), Hit)> = hits
+                .into_iter()
+                .filter_map(|hit| {
+                    let path = hit.item.path(g);
+                    // A constructor's span is its type's, as in `result`.
+                    let doc = match hit.item {
+                        Item::Ctor(..) => None,
+                        item => docs.doc(&self.sources, item.span(g), &path, stack),
+                    };
+                    let fit = words_fit(words, &path, doc)?;
+                    // Of names that hold every word the one with least else in
+                    // it first: `insertOrChange`, then the theorems about it.
+                    let name = path.rsplit('.').next().unwrap_or(&path);
+                    Some(((fit, if fit == 0 { name.len() } else { 0 }), hit))
+                })
+                .collect();
+            fitting.sort_by_key(|(rank, _)| *rank);
+            warnings.push(format!(
+                "`{}` was searched for as words, in names and their docs; a pattern has a type's \
+                 or a definition's name in it",
+                words.join(" ")
+            ));
+            Found {
+                hits: fitting.into_iter().map(|(_, hit)| hit).collect(),
+                tier: SearchTier::Unfiltered,
+                stats,
+            }
+        } else if pattern {
             merge(g, readings.into_iter().map(|(_, _, f)| f).collect())
         } else {
             let mut stats = Stats::default();
@@ -1111,7 +1203,6 @@ impl Session {
                 }
             ));
         }
-        let mut docs = DocCache::default();
         let results = (found.hits.iter())
             .take(options.limit)
             .map(|hit| self.result(hit, pattern, options.rewrite, scope, &mut docs))
@@ -1122,7 +1213,7 @@ impl Session {
                 text: text.to_string(),
                 elaborated,
                 resolutions,
-                names: query.names.clone(),
+                names: words.unwrap_or_else(|| query.names.clone()),
                 mentions: query.mentions.clone(),
                 holes,
                 rewrite: options.rewrite,
@@ -1441,6 +1532,17 @@ impl DocCache {
         path: &str,
         stack: usize,
     ) -> Option<String> {
+        (self.doc(sources, span, path, stack)).map(|doc| doc.summary.clone())
+    }
+
+    /// The doc of the declaration whose name starts at `span`.
+    fn doc(
+        &mut self,
+        sources: &SourceMap,
+        span: Span,
+        path: &str,
+        stack: usize,
+    ) -> Option<&stitchwort_syntax::docs::Doc> {
         let text = &sources.get(span.file).text;
         let docs = self
             .0
@@ -1454,7 +1556,7 @@ impl DocCache {
             .split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '\'' | '.')))
             .next()?;
         let last = |name: &str| name.rsplit('.').next().unwrap_or_default().to_string();
-        (last(written) == last(path)).then(|| doc.summary.clone())
+        (last(written) == last(path)).then_some(doc)
     }
 }
 

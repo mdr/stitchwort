@@ -7,10 +7,10 @@
 //!
 //! An answer depends on the expression, the context ([`Ctx::identity`]),
 //! the abilities declared so far, whether a description's recursion is in
-//! scope, `bare_rows_pure`, `unjudged_pure`, and what the metavariables are
-//! solved to; for a list, tuple or record literal, also on the type
-//! expected, so a literal asked about against a type is neither looked up
-//! nor recorded. The first six are the key. (Which check of the declaration
+//! scope, `bare_rows_pure`, `unjudged_pure`, `unjudged_counted`, and what the
+//! metavariables are solved to; for a list, tuple or record literal, also on
+//! the type expected, so a literal asked about against a type is neither
+//! looked up nor recorded. The first seven are the key. (Which check of the declaration
 //! it is, [`crate::further`], counts too, and changes only while no scope is
 //! open.) The solutions are covered by a stamp: an answer is
 //! reused only while nothing has been taken back (the store's
@@ -42,7 +42,9 @@
 //! become a function or a computation type
 //! ([`crate::effects::inert_binding_type`]). Then `x` as a head is a
 //! variable whose type reaches no computation type and has no parameters,
-//! which decides every question as the nothing found did. A binding whose
+//! which decides every question as the nothing found did. A read of a name
+//! bound inside `e` whose type was worked out through `x` is a read of `x`
+//! too ([`crate::bound_names`], "What a type was read through"). A binding whose
 //! type is still an unsolved metavariable (`let n := 3`, until the numeral
 //! defaults) is let through the same way on a condition, kept in `pending`:
 //! each reuse checks that every such type is still unsolved or has been
@@ -70,9 +72,10 @@ use crate::Elaborator;
 use crate::check::Ctx;
 
 /// The expression's address, the context's identity, and the number of
-/// abilities declared with whether a description's recursion is in scope
-/// `bare_rows_pure` and `unjudged_pure` in its low three bits. (The memo holds an entry per
-/// expression walked, so the key and entry are kept small.)
+/// abilities declared with `unjudged_counted`, whether a description's
+/// recursion is in scope, `bare_rows_pure` and `unjudged_pure` in its low four
+/// bits. (The memo holds an entry per expression walked, so the key and entry
+/// are kept small.)
 type Key = (usize, u64, u32);
 
 /// The answers of one declaration (see the module doc).
@@ -237,6 +240,7 @@ impl Memo {
             self.clock += 1;
             reads.last_hit = self.clock;
         }
+        crate::bound_names::note_hit();
     }
 
     fn finished(&self, walk: u32) -> Option<&Reads> {
@@ -348,12 +352,13 @@ pub(crate) struct Walk {
 }
 
 fn key(cx: &Ctx, expr: &Expr) -> Key {
-    // A declaration can't have 2^29 abilities: each is a table entry.
-    let abilities = u32::try_from(cx.e.tables.abilities.count()).unwrap_or(u32::MAX >> 3);
+    // A declaration can't have 2^28 abilities: each is a table entry.
+    let abilities = u32::try_from(cx.e.tables.abilities.count()).unwrap_or(u32::MAX >> 4);
     (
         std::ptr::from_ref(expr) as usize,
         cx.identity(),
-        abilities << 3
+        abilities << 4
+            | u32::from(cx.e.decl.further.unjudged_counted.get()) << 3
             | u32::from(cx.e.decl.recursion.is_some()) << 2
             | u32::from(cx.e.decl.bare_rows_pure.get()) << 1
             | u32::from(cx.e.decl.unjudged_pure.get()),
@@ -657,6 +662,12 @@ pub(crate) fn read(cx: &Ctx, name: &str, found: bool) {
     if memo.current.is_some() && (found || !memo.head) {
         memo.sensitive(crate::check::name_hash(name));
     }
+}
+
+/// Notes a read of the name with hash `name`, bound inside the expression
+/// walked ([`crate::bound_names::note_read`]).
+pub(crate) fn read_bound(cx: &Ctx, name: u64) {
+    cx.e.decl.performs_memo.borrow_mut().sensitive(name);
 }
 
 /// Notes that `name`, as a call's head, is a global.

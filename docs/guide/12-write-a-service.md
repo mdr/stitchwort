@@ -65,7 +65,7 @@ type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 
 `@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field. A `PATCH`, whose fields may each be left out, `null` or a value, has types of its own: see [A change to some of the fields](14-a-service-with-a-database.md#a-change-to-some-of-the-fields).
 
-Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small). The mark is the same on an `Int`. A number that isn't a field has no mark, so there you name the codec: `Http.ok [codec := Json.digits] n` for a `Nat`, `Json.intDigits` for an `Int`.
+Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small). The mark is the same on an `Int`. For how many there are of something, `SafeNat.capped rows.length` is a `SafeNat` with nothing to prove. A number that isn't a field has no mark, so there you name the codec: `Http.ok [codec := Json.digits] n` for a `Nat`, `Json.intDigits` for an `Int`.
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
@@ -101,7 +101,7 @@ test "a role is its word in JSON, and another word is refused" :=
 
 A map by role, `Map Role SafeNat`, needs one more line here, since the mark isn't there to give it: `instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey`. An OpenAPI document then lists the words as the map's `propertyNames`.
 
-The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
+The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. (For words that somebody else may add to there is `Hole.openSpelled`: [chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words).) `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
 
 <!-- snippet: crew.sw#query -->
 ```stitchwort
@@ -802,6 +802,31 @@ def commentsTried (name: Text): {Client} Result (Json.Sifted Comment) (Unfinishe
 
 `item.describe` is a line for a log, `[1]: missing field "body"`, without the values. This also does for a field of your own page type: `items: List (Json.Tried Issue)`.
 
+**A value written in a way of its own**, such as money as text, needs a type of yours with a codec by hand. `Json.Codec.via` takes two functions, one to a type that has a codec, here `Text`, and one back, which gives `Err` and the reason for what it can't read. A field of the type then needs no mark:
+
+<!-- snippet: issue-tracker.sw#by-hand -->
+```stitchwort
+--| What an issue is worth to whoever closes it. The tracker writes pounds, as text: `"24.50"`.
+type Bounty = { pence: Nat }
+
+instance Bounty.json: Json.Codec Bounty :=
+  Json.Codec.via (bounty => (bounty.pence.toRat / 100).toDecimalText 2) (text =>
+    match (Rat.ofText text).map (pounds => pounds * 100) with
+      | Some pence if pence.isInteger ∧ 0 ≤ pence => Ok { pence = pence.num.natAbs }
+      | _ => Err "expected an amount such as \"24.50\"")
+
+@[json]
+type Reward = { issue: SafeNat, bounty: Bounty }
+
+test "an amount in pounds, as pence" :=
+  let reward: Reward := { issue = 7, bounty = { pence = 2450 } }
+  Json.encodeText reward == "{\"issue\":7,\"bounty\":\"24.50\"}"
+    ∧ (Json.decodeText "{\"issue\":7,\"bounty\":\"24.5\"}").toOption == Some reward
+    ∧ (Json.decodeText "{\"issue\":7,\"bounty\":\"lots\"}": Result Reward Json.Error).toOption == None
+```
+
+When the value may be one of two shapes, an id or the whole object, `Json.Codec.viaExplained` is given the `Json` to `match` on: [`json-by-hand.sw`](../../examples/accept/json-by-hand.sw) has that one, and [chapter 6](06-namespaces-and-library.md) says what a log shows of the reason.
+
 In a change that you send, a field left out and a field that is `null` often mean two things: leave the due date, or clear it. `Json.Patch Date` as the field's type has both, `LeftOut` and `Null`, beside `Value day`, and tells them apart in an answer too. An `Option` can't.
 
 A token goes round the calls and not into each: `Client.signedIn tracker token (() => …)` adds it to every call inside that goes to `tracker`, and to no other. `token` is a `Secret`, from `Secret.fromEnv` say. A token that you have to ask for, or that runs out, is [below](#signing-in-for-a-token). The token goes as `authorization: Bearer …`. For an API that wants a key in a header of its own, name the header: `Client.signedIn tracker key (header := "x-api-key") (() => …)`.
@@ -1038,7 +1063,7 @@ test "a wrong answer says where" :=
     | _ => False
 ```
 
-Such a fake can't find a name you have misspelt. It writes its answers from your types, so a wrong name in `Repo` is wrong on both sides and the test passes. If the field is an `Option` the program doesn't notice either: it reads a missing key as `None`, for ever. So test each type once on an answer that isn't made from it, copied from the API's manual or from a real call. `Json.unread` lists the keys in it that your type has no field for (and where a `Json.Codec` by hand reads free-form `Json`, it says that it can't tell, `owner (read by hand)`):
+Such a fake can't find a name you have misspelt. It writes its answers from your types, so a wrong name in `Repo` is wrong on both sides and the test passes. If the field is an `Option` the program doesn't notice either: it reads a missing key as `None`, for ever. So test each type once on an answer that isn't made from it, copied from the API's manual or from a real call. `Json.unread` lists the keys in it that your type has no field for (and where a `Json.Codec` by hand reads free-form `Json`, it says that it can't tell, `owner (read by hand)`; a `Json.Tried` is one of these, and its doc shows how to ask of the items):
 
 <!-- snippet: issue-tracker.sw#manual -->
 ```stitchwort

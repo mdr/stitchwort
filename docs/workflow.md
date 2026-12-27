@@ -538,11 +538,18 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   parts, which `task test:example NAME=...` sets) choosing which. Widening
   that filter, or leaving it out, runs the whole suite; nextest's `test(...)`
   can't pick one example. Name the examples you touched.
-- **Recording snapshots for named examples only.** `INSTA_UPDATE=always task
-  test:example NAME=a,b` records the snapshots of those examples and no
-  others. Set the variable in front of the command (`INSTA_UPDATE=always nice
-  -n 19 task ...`, or `export` it first): written after `nice`, it is taken
-  for the program to run.
+- **Checking or recording a few examples, with nothing to build.** `task
+  example:run NAME=a,b` checks them with this checkout's compiler, or
+  `COMPILER=PATH`, against their snapshots, about 2 s each; `UPDATE=1`
+  records. The few things only `task test:example` checks are at the top of
+  `dev/example-run`. For hashes, `task snap:hashes NAME=a,b` (or
+  `test:hashes`) runs the `library` test binary directly if it is as new as
+  its sources, else builds it; a lane without a Rust build gives
+  `TEST_BINARY=PATH`, one built elsewhere from the same Rust sources, kept in
+  a folder called `target` so that its library cache is kept too.
+- **A test whose binary is built** runs without cargo's queue: `task
+  test:ready BIN=library TEST=NAME`. It refuses a binary older than its
+  sources. What a compiler was built from: `stitchwort version`.
 - **Hash snapshots exist only for `accept/` and `extract/` examples**
   (`hash_stability::examples`); rejected, goal and soundness examples have
   none, so adding one there needs no `snap:hashes`.
@@ -566,6 +573,15 @@ times. A clean rebuild with `RUSTC_WRAPPER=` empty is the test of one run.
   `--cache-dir /tmp/keys-lane` with the lane's, from one project folder, then
   `task cache:compare -- /tmp/keys-main /tmp/keys-lane` (exit 0: same keys).
 - **Whether the kernel or the elaborator refused.** `STITCHWORT_KERNEL_DEBUG=1 stitchwort check FILE` prints each kernel refusal to stderr as it happens (name, code, message, span), so a diagnostic with no such line before it is the elaborator's. See "Kernel debug switch" in `docs/testing.md` (SW-4982).
+- **The examples in one library file's docs, or of one guide chapter.**
+  `check --std` says nothing of an example that doesn't compile. With a
+  compiler that is already built, `stitchwort dev examples Sql/Laws.sw` (or
+  the file's path) checks that file's and runs their tests, and `stitchwort
+  dev examples docs/guide/12-write-a-service.md` does the same for the files
+  in `docs/guide/examples` that the chapter quotes. Run it in a folder that
+  has a filled `.stitchwort/cache`, or give one with `--cache-dir`: else it
+  checks the library first. That the chapter's quoted blocks are up to date is
+  `task guide:refill CHAPTER=…` (SW-8637).
 - **Comparing a std declaration's kernel term between main and a lane.**
   `STITCHWORT_DUMP_KERNEL` prints nothing for a declaration the check cache
   answers for, which is every library declaration in an ordinary `check`. Use
@@ -746,7 +762,8 @@ one cached read per extension (SW-4641). Set `STITCHWORT_RETRY_METRICS=1` and
 fires=N rescues=N fails=N; …` to stderr, and `retries total: …` at the end,
 for the retries of docs/proposals/error-retry-cost.md §2 (`pure_first`,
 `match_named`, `unfold_path`, `lambda_late`, `late_literals`), the last try of a
-call whose lambdas were put off to the outermost (`lambdas_held`), and the three
+call whose lambdas were put off to the outermost (`lambdas_held`), a call with a
+`_` that a later argument may fix (`holes_by_arguments`), and the three
 that redo a whole body (`variables_body`, `settle_body`, `local_retries`;
 only results not read from the cache count, so a sweep uses `check
 --no-cache`): a fire is a
@@ -938,8 +955,8 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
 14. **A foreground wait stays under 110 s** (the Bash tool moves longer ones to the background): `timeout 105` in the command (about
     110000 ms as the tool's `timeout` parameter).
 15. **Say that `task snap:hashes` builds a release profile** (`cargo nextest
-    run --release`, the `library` test binary), so a first run after a
-    compiler change takes the build and up to a few minutes: start it in the
+    run --release`, the `library` test binary) if that is out of date, so a
+    first run after a compiler change takes the build and up to a few minutes: start it in the
     background. After that a named example takes seconds
     (`docs/testing.md`, "A named example's hash").
 16. **A bug fix's test is written and run failing before the fix**, and no

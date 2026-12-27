@@ -1915,10 +1915,15 @@ impl Elaborator {
 
     /// [`resolve_short`](Self::resolve_short), with or without this file's
     /// imports: an import's own path is read without them.
+    ///
+    /// Something internal to the library ([`Self::is_internal`]) is what `x`
+    /// means only where nothing else is called that: `import Std.Effect
+    /// (Effects)` brings an `Empty` no program can use.
     fn resolve_short_in(&self, x: &str, followers: bool, imports: bool) -> Resolved<'_> {
         if x.starts_with('%') {
             return Resolved::Missing;
         }
+        let mut internal: Option<(&str, Global, Span, Level)> = None;
         for level in [
             Level::Module,
             Level::Import,
@@ -1936,6 +1941,10 @@ impl Elaborator {
                 let Some((key, global, span)) = self.scope.entry(key) else {
                     return;
                 };
+                if !self.unit.loading_prelude && self.is_internal(global) {
+                    internal.get_or_insert((key, global, span, level));
+                    return;
+                }
                 match first {
                     None => first = Some((key, global, span)),
                     Some((_, g, _)) if g == global => {}
@@ -1970,7 +1979,16 @@ impl Elaborator {
                 }
             }
         }
-        Resolved::Missing
+        match internal {
+            Some((key, global, span, level)) => Resolved::Found {
+                global,
+                span,
+                key,
+                level,
+                rest: Vec::new(),
+            },
+            None => Resolved::Missing,
+        }
     }
 
     /// The constructors of the short name `x` that this file's imports or
@@ -2017,7 +2035,11 @@ impl Elaborator {
         let mut hidden: Vec<(String, Level)> = Vec::new();
         for later in &order[at + 1..] {
             self.candidates(*later, x, true, &mut |k| {
-                if k != key && !hidden.iter().any(|(h, _)| h == k) {
+                let internal = || {
+                    let named = self.scope.get(k);
+                    named.is_some_and(|(global, _)| self.is_internal(global))
+                };
+                if k != key && !hidden.iter().any(|(h, _)| h == k) && !internal() {
                     hidden.push((k.to_string(), *later));
                 }
             });
@@ -3662,7 +3684,7 @@ impl Elaborator {
             && !self.unit.loading_prelude
             && self.is_internal(global)
         {
-            return Diagnostic::error(
+            let d = Diagnostic::error(
                 "E-STD-INTERNAL",
                 format!("`{}` is internal to the standard library", display(key)),
             )
@@ -3671,6 +3693,14 @@ impl Elaborator {
                 "effect rows are made by the compiler from `{e}` and `{A | e}` in types; a program \
                  can pass an effect-row parameter on, but not build or inspect one",
             );
+            // `Empty`, meant as the library's empty type, which isn't imported.
+            return match self.scope.is_std_root(&name.text) {
+                true => d.with_note(format!(
+                    "if you meant `Std.{0}`, add `import Std ({0})`, or write `Std.{0}`",
+                    name.text
+                )),
+                false => d,
+            };
         }
         if let Resolved::Found { global, key, .. } = self.resolve_any(&name.text)
             && !self.unit.loading_prelude
@@ -3882,6 +3912,10 @@ impl Elaborator {
                 ));
             }
         }
+        // The project's own comes before the library's: only it can be the
+        // line `try:` offers. A library import beside the project's namespace
+        // of the same name would clash with it.
+        let mut in_project = false;
         // A namespace imported as a qualifier names nothing on its own.
         if !name.text.contains('.') && !self.unit.loading_prelude {
             let imported = self.imported_namespaces(&name.text);
@@ -3892,6 +3926,9 @@ impl Elaborator {
                     key,
                     name.text
                 ));
+                in_project = imported
+                    .iter()
+                    .any(|key| self.session.project.is_namespace(key));
             }
         }
         // A function another namespace adds to a type, which this file sees,
@@ -3990,9 +4027,6 @@ impl Elaborator {
                 d = d.with_import(namespace, first);
             }
         }
-        // A name of the project's own comes before the library's: only it
-        // can be the line `try:` offers.
-        let mut in_project = false;
         if !has_other_name && let Some((note, import)) = self.declared_in_project_note(&name.text) {
             in_project = true;
             d = d.with_note(note);
@@ -4014,7 +4048,10 @@ impl Elaborator {
                 d = d.with_import(STD, name.text.clone());
             }
         }
-        if !name.text.contains('.') {
+        // A letter that nothing binds is a type variable or a parameter that
+        // was left out, never a library name of one letter.
+        let letter = matches!(name.text.as_bytes(), [b'a'..=b'z']);
+        if !name.text.contains('.') && !letter {
             let mut keys: Vec<&String> = self
                 .scope
                 .keys()
@@ -4026,11 +4063,17 @@ impl Elaborator {
                         // once its file has loaded, and no import brings it.
                         && !self.tables.helper_keys.contains_key(k.as_str())
                         && self.suggests_bare(k)
+                        && !self.scope.get(k).is_some_and(|(global, _)| self.is_internal(global))
                 })
                 .collect();
             keys.sort_by_key(|k| self.written_in_full(k));
             if value && let Some(index) = self.library_index() {
-                keys.retain(|k| index.explicit_arity(k).is_none_or(|arity| arity == 0));
+                // A type isn't meant as a value with or without its
+                // arguments, so they say nothing of it.
+                keys.retain(|k| {
+                    index.explicit_arity(k).is_none_or(|arity| arity == 0)
+                        || index.body_role(k) == Some(BodyRole::Other)
+                });
             }
             // Where the call stands tells a definition from a theorem: a
             // proof is wanted in a theorem's body, a value in a definition's

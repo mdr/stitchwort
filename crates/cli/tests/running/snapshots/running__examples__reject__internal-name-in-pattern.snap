@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-STD-INTERNAL] Error: `Effect.Effects.Empty` is internal to the standard library
+   ╭─[ reject/internal-name-in-pattern.sw:8:5 ]
+   │
+ 8 │   | Empty => 0
+   │     ──┬──  
+   │       ╰──── only the standard library can name this
+   │ 
+   │ Note: the value matched is a `List`: its patterns are `[]`, for the empty list, and `[x, ..rest]`
+───╯
+[E-STD-INTERNAL] Error: `Effect.Effects.Empty` is internal to the standard library
+    ╭─[ reject/internal-name-in-pattern.sw:13:5 ]
+    │
+ 13 │   | Empty => 0
+    │     ──┬──  
+    │       ╰──── only the standard library can name this
+    │ 
+    │ Note: the value matched is of type `Option`, whose patterns begin with `None` or `Some`
+────╯

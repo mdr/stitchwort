@@ -61,6 +61,39 @@ pub(super) fn is_interface_type(cx: &Ctx, ty: &Value) -> bool {
     matches!(force(&cx.g(), ty.clone()), Ok(Value::Data(i, _)) if cx.e.is_interface(i))
 }
 
+/// How a parameter that isn't given is filled in.
+#[derive(Clone, Copy)]
+enum Filled {
+    /// By unification, or an `auto` parameter's search.
+    Implicit,
+    /// By unification alone, though its type is an interface: a dictionary
+    /// that nothing in the call fixes needs `auto` to be searched for.
+    Dictionary,
+}
+
+/// What an unknown is, for a message: parameter `param` of the call that
+/// `owner` names (`` `f`'s ``), written `_` where `implicit` is `None`.
+fn origin_text(owner: &str, param: &str, implicit: Option<Filled>) -> String {
+    // One the compiler adds has a name no program can write.
+    if let Some(row) = param.strip_prefix("%div.") {
+        return format!(
+            "{owner} implicit argument for whether its abilities `{row}` have `Partial` among them, not worked out"
+        );
+    }
+    if param.starts_with('%') {
+        return format!("{owner} argument that the compiler adds, not worked out");
+    }
+    match implicit {
+        None => format!("{owner} `_` for `{param}`, not worked out"),
+        Some(Filled::Dictionary) => format!(
+            "{owner} implicit `{param}`, not worked out. Its type is an interface, but a plain implicit parameter is never searched for an instance: declare it `[auto {param}: …]` to have the instance found, or give it with `[{param} := …]`"
+        ),
+        Some(Filled::Implicit) => {
+            format!("{owner} implicit `{param}`, not worked out; give it with `[{param} := …]`")
+        }
+    }
+}
+
 /// Records that unknown `meta` is parameter `param` of the call `callee`
 /// (a call, or a name applied to arguments so far), for messages that
 /// print it as `?N` ([`stitchwort_core::globals::Meta::origin`]). The first
@@ -78,18 +111,11 @@ pub(crate) fn note_origin(
     if cx.metas().meta_origin(*m).is_some() {
         return;
     }
-    let owner = call_owner(cx, callee);
-    let origin = match implicit_ty {
-        None => format!("{owner} `_` for `{param}`, not worked out"),
-        // A plain implicit is solved only by unification; a dictionary
-        // that nothing in the call fixes needs `auto` to be searched for.
-        Some((Icit::Implicit, dom)) if is_interface_type(cx, dom) => format!(
-            "{owner} implicit `{param}`, not worked out. Its type is an interface, but a plain implicit parameter is never searched for an instance: declare it `[auto {param}: …]` to have the instance found, or give it with `[{param} := …]`"
-        ),
-        Some(_) => {
-            format!("{owner} implicit `{param}`, not worked out; give it with `[{param} := …]`")
-        }
-    };
+    let implicit = implicit_ty.map(|(icit, dom)| match icit {
+        Icit::Implicit if is_interface_type(cx, dom) => Filled::Dictionary,
+        _ => Filled::Implicit,
+    });
+    let origin = origin_text(&call_owner(cx, callee), param, implicit);
     if let Some((_, dom)) = implicit_ty
         && is_interface_type(cx, dom)
     {
@@ -1611,9 +1637,11 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
     name_unknown_type(cx, expr, named)?;
     // `byDecision` for a membership in a written list: its `p` is solved
     // with the membership, which `auto` decides far faster than the chain of
-    // equations it computes to (`auto.rs`, `decide_listed_membership`).
-    if let Expr::Var(name) = expr
-        && !name.text.starts_with(char::is_uppercase)
+    // equations it computes to (`auto.rs`, `decide_listed_membership`). And
+    // `arithmetic` for one in a range with numbers for ends, `x ∈ 1 ..= 31`,
+    // which it proves from the two bounds, not from that chain.
+    if (matches!(expr, Expr::Var(name) if !name.text.starts_with(char::is_uppercase))
+        || matches!(expr, Expr::Omega { .. }))
         && let written @ Value::Call(id, ..) =
             stitchwort_core::value::force_solved(&g, named.clone())?
         && g.env.registry().is_def(Builtin::ListMem, id)
@@ -4992,4 +5020,23 @@ pub(super) fn returns_computation(cx: &mut Ctx, ty: &Value) -> Result<bool> {
     })();
     cx.reset(mark);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Filled, origin_text};
+
+    /// A parameter that the compiler adds is described, and never offered as
+    /// something to write (SW-8708).
+    #[test]
+    fn a_generated_parameter_is_not_one_to_give() {
+        let written = origin_text("`f`'s", "a", Some(Filled::Implicit));
+        assert!(written.ends_with("give it with `[a := …]`"), "{written}");
+        for param in ["%div.e", "%hyp"] {
+            for implicit in [None, Some(Filled::Implicit), Some(Filled::Dictionary)] {
+                let text = origin_text("`f`'s", param, implicit);
+                assert!(!text.contains('%') && !text.contains(":="), "{text}");
+            }
+        }
+    }
 }

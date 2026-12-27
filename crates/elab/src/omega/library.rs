@@ -38,9 +38,10 @@ pub(super) struct Lib {
     /// Whether what the arms above a catch-all say may be used
     /// (`linear::arm_facts`).
     pub(super) arms: bool,
-    /// Whether types that hold one number are read as it. `auto`, `cases` and
-    /// `byFacts` leave it as it starts, not read.
-    pub(super) one_field: std::cell::Cell<OneField>,
+    /// Whether what only a second try reads is read: types that hold one
+    /// number, and what a range refutes ([`Reader::read_range_further`]).
+    /// `auto`, `cases` and `byFacts` leave it as it starts, not read.
+    pub(super) further: std::cell::Cell<Further>,
     /// Whether a side of a goal `p ∨ q` is taken apart. `auto`, `cases` and
     /// `byFacts` leave it as it starts, not.
     pub(super) either: std::cell::Cell<Either>,
@@ -253,7 +254,11 @@ pub(super) struct Ranges {
     pub(super) from_bounds: DefId,
     /// `List.memRangeFromOf x c s (h: s ≤ x < s + c): x ∈ List.rangeFrom c s`.
     pub(super) from_of: DefId,
-    /// The `Int` range's three, when its file is loaded.
+    /// `List.notMemRange x a b (h: x ∉ a ..< b): x < a ∨ b ≤ x`.
+    pub(super) outside: DefId,
+    /// `List.notMemRangeFrom x c s (h: x ∉ List.rangeFrom c s): x < s ∨ s + c ≤ x`.
+    pub(super) from_outside: DefId,
+    /// The `Int` range's, when its file is loaded.
     pub(super) int: Option<IntRanges>,
     /// The stepped range's bounds lemma, when `List/Stride.sw` is loaded.
     pub(super) step: Option<StepRanges>,
@@ -280,6 +285,10 @@ pub(super) struct IntRanges {
     pub(super) from_bounds: DefId,
     /// `Int.memRangeFromOf x c s (h: s ≤ x < s + c.toInt): x ∈ Int.rangeFrom c s`.
     pub(super) from_of: DefId,
+    /// `Int.notMemRange x a b (h: x ∉ Int.range a b): x < a ∨ b ≤ x`.
+    pub(super) outside: DefId,
+    /// `Int.notMemRangeFrom x c s (h: x ∉ Int.rangeFrom c s): x < s ∨ s + c.toInt ≤ x`.
+    pub(super) from_outside: DefId,
 }
 
 impl Ranges {
@@ -297,6 +306,8 @@ impl Ranges {
             of: def("Std.List.memRangeOf")?,
             from_bounds: def("Std.List.memRangeFrom")?,
             from_of: def("Std.List.memRangeFromOf")?,
+            outside: def("Std.List.notMemRange")?,
+            from_outside: def("Std.List.notMemRangeFrom")?,
             int: (|| {
                 Some(IntRanges {
                     range: def("Std.Int.range")?,
@@ -305,6 +316,8 @@ impl Ranges {
                     range_from: def("Std.Int.rangeFrom")?,
                     from_bounds: def("Std.Int.memRangeFrom")?,
                     from_of: def("Std.Int.memRangeFromOf")?,
+                    outside: def("Std.Int.notMemRange")?,
+                    from_outside: def("Std.Int.notMemRangeFrom")?,
                 })
             })(),
             step: (|| {
@@ -320,6 +333,36 @@ impl Ranges {
     /// unfolds to, `List.rangeFrom c s`), the lemma that takes it apart
     /// or builds it, and its three arguments: `x` and the range's.
     pub(super) fn parts(&self, cx: &Ctx, prop: &Value) -> Result<Option<RangeParts>> {
+        match self.membership(cx, prop)? {
+            Some((x, xs)) => self.range_parts(cx, &x, &xs),
+            None => Ok(None),
+        }
+    }
+
+    /// [`Ranges::parts`] where `xs` is a name for a range with numbers for
+    /// ends, `def digits: List Int := 0 ..< 10`: it computes to a list written
+    /// out, so the range is seen only a step at a time.
+    pub(super) fn named_parts(&self, cx: &Ctx, prop: &Value) -> Result<Option<RangeParts>> {
+        let Some((x, mut xs)) = self.membership(cx, prop)? else {
+            return Ok(None);
+        };
+        for _ in 0..RANGE_NAMES {
+            let Value::Call(id, spine, _) = &xs else {
+                return Ok(None);
+            };
+            if stitchwort_core::value::is_call_field(spine) {
+                return Ok(None);
+            }
+            xs = stitchwort_core::value::unfold_once(&cx.g(), *id, spine.clone())?;
+            if let Some(parts) = self.range_parts(cx, &x, &xs)? {
+                return Ok(Some(parts));
+            }
+        }
+        Ok(None)
+    }
+
+    /// `x` and `xs` where `prop` is `x ∈ xs` in a list.
+    fn membership(&self, cx: &Ctx, prop: &Value) -> Result<Option<(Value, Value)>> {
         let args = match prop {
             Value::Call(id, spine, _)
                 if *id == self.mem && !stitchwort_core::value::is_call_field(spine) =>
@@ -368,9 +411,14 @@ impl Ranges {
             }
             _ => return Ok(None),
         };
-        let [_, (x, _), (xs, _)] = args.as_slice() else {
-            return Ok(None);
-        };
+        Ok(match args.as_slice() {
+            [_, (x, _), (xs, _)] => Some((x.clone(), xs.clone())),
+            _ => None,
+        })
+    }
+
+    /// [`Ranges::parts`] of `x ∈ xs`.
+    fn range_parts(&self, cx: &Ctx, x: &Value, xs: &Value) -> Result<Option<RangeParts>> {
         let found = match xs {
             Value::Call(id, spine, _)
                 if *id == self.range && !stitchwort_core::value::is_call_field(spine) =>
@@ -436,6 +484,9 @@ impl Ranges {
     }
 }
 
+/// How many names, one for the next, [`Ranges::named_parts`] looks behind.
+const RANGE_NAMES: usize = 4;
+
 /// A range membership's kind and the lemma's first three arguments.
 pub(super) type RangeParts = (RangeKind, Vec<(Term, Value)>);
 
@@ -470,6 +521,21 @@ impl Ranges {
             (RangeKind::Int | RangeKind::IntFrom, None) => {
                 unreachable!("an `Int` range is found only when its lemmas are loaded")
             }
+        }
+    }
+
+    /// The lemma reading `x ∉ xs`, for a range of `kind`, as `x` being before it or
+    /// past it.
+    pub(super) fn outside(&self, kind: RangeKind) -> DefId {
+        match (kind, &self.int) {
+            (RangeKind::Range, _) => self.outside,
+            (RangeKind::From, _) => self.from_outside,
+            (RangeKind::Int, Some(int)) => int.outside,
+            (RangeKind::IntFrom, Some(int)) => int.from_outside,
+            (RangeKind::Int | RangeKind::IntFrom, None) => {
+                unreachable!("an `Int` range is found only when its lemmas are loaded")
+            }
+            (RangeKind::Step, _) => unreachable!("a number between a stepped range's is outside"),
         }
     }
 
@@ -508,7 +574,7 @@ impl Lib {
             cut_short: std::cell::Cell::new(false),
             auto_goal: None,
             arms: true,
-            one_field: std::cell::Cell::new(OneField::Unmet),
+            further: std::cell::Cell::new(Further::Unmet),
             either: std::cell::Cell::new(Either::Unmet),
             goal_splits: std::cell::Cell::new(0),
             alone: std::cell::Cell::new(Alone::No),

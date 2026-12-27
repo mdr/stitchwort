@@ -280,7 +280,7 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
         taking_apart(cx, &lib, *span, |cx| {
-            reading_one_field(cx, &lib, *span, |cx| {
+            reading_further(cx, &lib, *span, |cx| {
                 prove_with_chains(cx, &lib, expected, &extra, *span)
             })
         })

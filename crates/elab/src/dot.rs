@@ -632,19 +632,45 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
         return Err(d);
     }
     let before = crate::undo::Snapshot::take(cx);
-    let (rterm, rty) = infer_receiver(cx, recv, field)?;
+    let receiver = crate::unavoidable::receiver(cx, recv)?;
+    let (rterm, rty) = infer_receiver(cx, recv, field).map_err(|e| match &receiver {
+        Some(receiver) => receiver.failed(cx, recv, e),
+        None => e,
+    })?;
     let (rterm, rty) = insert(cx, rterm, rty)?;
-    Ok(
-        match dot_on(cx, recv, field, args, rterm.clone(), rty.clone())? {
-            Ok((term, ty)) => Dotted::Done(term, ty),
-            Err((blocker, error)) => Dotted::Blocked(Box::new(Blocked {
-                before,
-                blocker,
-                receiver: (rterm, rty),
-                error,
-            })),
-        },
-    )
+    let done = match dot_on(cx, recv, field, args, rterm.clone(), rty.clone()) {
+        Err(e)
+            if let Some(receiver) = &receiver
+                && !crate::undo::fatal(&e)
+                && lacks_member(cx, recv, field, &rterm, &rty)? =>
+        {
+            return Err(receiver.lacks_member(cx, recv, &rterm, &rty, e)?);
+        }
+        done => done?,
+    };
+    Ok(match done {
+        Ok((term, ty)) => Dotted::Done(term, ty),
+        Err((blocker, error)) => Dotted::Blocked(Box::new(Blocked {
+            before,
+            blocker,
+            receiver: (rterm, rty),
+            error,
+        })),
+    })
+}
+
+/// Whether `recv.field`, whose receiver is `rterm` of type `rty`, fails
+/// because no function is found for it, and not in what is done with one. Only
+/// for a data type: a test fact is looked at as what it reads as too
+/// ([`dot_on_reading`]).
+fn lacks_member(cx: &Ctx, recv: &Expr, field: &AstName, rterm: &Term, rty: &Value) -> Result<bool> {
+    if generator_method(&field.text).is_some()
+        || !matches!(force(&cx.g(), rty.clone())?, Value::Data(..))
+    {
+        return Ok(false);
+    }
+    let start = view_start(cx, rterm, rty)?;
+    Ok(find_or_block_with(cx, recv, field, start, true, true).is_err())
 }
 
 /// The dot call once its receiver is elaborated: its term and type, or the
@@ -2603,7 +2629,11 @@ fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<
              `{call}.time`"
         )));
     }
-    let what = if crate::cases::is_proposition(cx, &value)? {
+    // Not `cases::is_proposition`, which says yes where it can't tell, as of
+    // `x => []`, whose type isn't all known.
+    let proof = crate::patlet::proposition(cx, &value)?
+        || crate::patlet::stuck(cx, &value)? && crate::patlet::stuck_proposition(cx, &value)?;
+    let what = if proof {
         format!("{whole} is a proof for every `{argument}`")
     } else {
         format!("{whole} is a function")
@@ -3312,8 +3342,14 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             return Ok(data(crate::check::builtin_data(cx, Builtin::Text)?));
         }
         Expr::Char(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::Char)?)),
-        Expr::Num(..) => return Ok(data(crate::check::nat(cx)?)),
-        Expr::Float(..) => return Ok(crate::numbers::decimal_receiver(cx).ok().and_then(data)),
+        Expr::Num(..) => {
+            bound_names::note_numeral();
+            return Ok(data(crate::check::nat(cx)?));
+        }
+        Expr::Float(..) => {
+            bound_names::note_numeral();
+            return Ok(crate::numbers::decimal_receiver(cx).ok().and_then(data));
+        }
         // A list literal is a `List` (its element type doesn't matter for
         // finding the namespace), as `infer` makes it.
         Expr::List(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
@@ -3434,6 +3470,15 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
             _ => return Ok(None),
         }
     }))
+}
+
+/// The type that [`annotation_type`] reads off `ty`, evaluated.
+pub(crate) fn written_type_value(cx: &Ctx, ty: &Expr) -> Result<Option<Value>> {
+    Ok(match annotation_type(cx, ty)? {
+        Some(Ty::Value(ty)) => Some(ty),
+        Some(Ty::Term(term, env)) => Some(eval(&cx.g(), &env, &term)?),
+        None => None,
+    })
 }
 
 /// The type written in the annotation `(e: T)`, when its head is a global

@@ -1244,6 +1244,11 @@ const DECISION_PROCEDURES: &[(&str, &str, &str)] = &[
         "import Std (Http)\ndef p (again: Nat → Nat): Prop := Http.RecordPath.Whole Nat again\n",
     ),
     (
+        "Std.Spelling.Open.decKeeps",
+        "Spelling/Open.sw",
+        "import Std (Spelling)\ndef p (told: Text → Text): Prop := Spelling.Open.Keeps told\n",
+    ),
+    (
         "Std.Sql.Table.decAlikeBefore",
         "Sql/FindsOne.sw",
         "import Std (Sql)\ndef p (rows: List Nat) (field: Sql.Field Nat): Prop := Sql.Table.Alike Nat rows field\n",
@@ -1519,8 +1524,9 @@ fn no_library_file_declares_a_decision_procedure() {
         // List.Mem x ys`, declared beside `List.Mem` in std/List/Toolkit.sw
         // as `List.decMem` is; `Set.decSubset` (std/Set/Spec.sw),
         // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), and
-        // `Sql.Shape.decWhole` (SW-8113) and `Http.RecordPath.decWhole`
-        // (SW-8451), each deciding a proposition about its own file's type. So
+        // `Sql.Shape.decWhole` (SW-8113), `Http.RecordPath.decWhole` (SW-8451)
+        // and `Spelling.Open.decKeeps` (SW-8717), each deciding a
+        // proposition about its own file's type. So
         // do the `Sql.Table` ones and `Sql.decNarrows`, for the facts a table's
         // declaration is to give (Enforced.sw, AddsLaws.sw, Laws.sw) or a
         // read finds (FindsOne.sw), and those of PagingKeys.sw and PagingLaws.sw,

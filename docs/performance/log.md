@@ -181,6 +181,59 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 26 Dec 2026
 
+### SW-8621: a call that fails isn't elaborated again where the second attempt is the first
+
+- **Problem:** a call with a `_` that fails is elaborated again to learn the `_`
+  from a later argument as written (`holes_by_arguments`). A lambda counted as such
+  an argument, though lambdas are never compared that way, so every law about a
+  handler was elaborated twice. No metric counted it.
+- **Change:** the second attempt is left out where nothing in it could differ from
+  the first (`fallback_with_holes` in `crates/elab/src/check/compare.rs`);
+  `STITCHWORT_RETRY_METRICS` counts the ones made.
+- **Steps:** a trial's `settledByKeeps` 343.5 M to 138.6 M; three laws around a
+  false claim 7.6 M to 4.9 M; `handler-rule-false.sw` with three tests 200.9 M to
+  200.1 M; the guide's bakery with a wrong write 313.4 M, unchanged; the trial's
+  `paidKeeps` has no verdict, before or after. The errors shown and the library's
+  hashes are the same.
+- **Rejected:** remembering a lambda that failed in a check to be undone: a
+  throwaway build took `settledByKeeps` to 292 M, and `paidKeeps` to a verdict in
+  4,646 M steps, six minutes.
+- **Why it's safe, and what is left:**
+  [error-retry-cost.md](../proposals/error-retry-cost.md) §12.
+### SW-8704: a misspelt name under nested calls is found once (26 Dec 2026)
+
+**Why.** Since SW-8531, a call that can't be judged before it is elaborated
+is tried, in a declaration's second check, as plain code and then run. Its
+parts are tried both ways too, so an error under n such calls was found
+about 2ⁿ times: `xs.nope.reverse…` with 8 calls took 15 s, and
+`dot_prefix::long_dot_chains_are_cheap` timed out.
+
+**What.** An error about the receiver of a dot call that performs nothing is
+the same in the run, so it is marked with what it depends on, and an
+expression that has all that before it doesn't run for it
+(`crates/elab/src/unavoidable.rs`).
+
+**Measured.** Evaluation steps of the declaration, one misspelt name (before:
+batch 78's compiler; `–`: this size or a smaller one not finished in 6 to 8 s):
+
+| Shape | Before, 4 / 8 | After, 4 / 8 |
+|---|---|---|
+| a chain of `.reverse` | 1,702 / 16,894 | 702 / 758 (1,094 for 32) |
+| nested calls | – / – | 926 / 1,242 |
+| an `if` in an argument | – / – | 2,221 / 6,528 |
+| a `match` in an argument | – / – | 4,590 / 16,618 |
+
+**Still doubling with each level (SW-8725).** A wrongly typed argument under
+computed calls (`(if c then f else f) (… (xs.take "a"))`), and an unknown field
+in a lambda under lambdas applied in place or under `if`s in arguments.
+
+### SW-8701: the effects memo rereads what a type was read through (26 Dec 2026)
+
+A mend of a wrong answer, not an optimisation: the memo is asked as often, but
+answers less. Over the whole library the pre-pass takes 2,765,796 walk steps,
+10 more than before, and the 1,611 declarations of `Http` and `Json` take
+138,137,360 evaluation steps, each as many as before.
+
 ### SW-8596: a wrong rule about a handler is refused in steps that don't double with each test
 
 - **Problem:** two calls whose arguments differ were compared again by their

@@ -19,6 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use stitchwort_cli::doc_examples::{Block, blocks, module, namespace_of, write_module};
+
 fn library() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std")
 }
@@ -37,139 +39,6 @@ fn sw_files(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(path);
         }
     }
-}
-
-/// One code block of a doc comment: each line's number in its file (from
-/// 1) and its text, without the comment marker and the block's indent.
-struct Block {
-    lines: Vec<(usize, String)>,
-}
-
-impl Block {
-    fn first_line(&self) -> usize {
-        self.lines[0].0
-    }
-
-    /// Whether the block is meant to compile as written: see the module doc.
-    fn is_checked(&self) -> bool {
-        const DECLARATIONS: [&str; 9] = [
-            "def ",
-            "type ",
-            "test ",
-            "theorem ",
-            "instance ",
-            "ability ",
-            "interface ",
-            "opaque ",
-            "@[",
-        ];
-        // The first line that is code and not an import; a block of imports
-        // alone has none, and is checked.
-        let first_code = self
-            .lines
-            .iter()
-            .map(|(_, text)| text.as_str())
-            .filter(|text| !text.trim().is_empty() && !text.trim_start().starts_with("--"))
-            .find(|text| !text.starts_with("import "));
-        let declares =
-            first_code.is_none_or(|text| DECLARATIONS.iter().any(|k| text.starts_with(k)));
-        declares && !self.lines.iter().any(|(_, text)| text.contains('…'))
-    }
-}
-
-/// The code blocks in the doc comments of `source`.
-fn blocks(source: &str) -> Vec<Block> {
-    let mut found = Vec::new();
-    let mut open: Option<Block> = None;
-    let mut fenced = false;
-    // Whether an indented line here would start a block: only after a blank
-    // doc line, so the continuation of a list item is not one.
-    let mut after_blank = false;
-    let mut close = |open: &mut Option<Block>| {
-        if let Some(block) = open.take().filter(|b| !b.lines.is_empty()) {
-            found.push(block);
-        }
-    };
-    for (index, line) in source.lines().enumerate() {
-        let Some(doc) = line.trim_start().strip_prefix("--|") else {
-            close(&mut open);
-            fenced = false;
-            after_blank = false;
-            continue;
-        };
-        let doc = doc.strip_prefix(' ').unwrap_or(doc);
-        if doc.trim_start().starts_with("```") {
-            close(&mut open);
-            fenced = !fenced;
-            if fenced {
-                open = Some(Block { lines: Vec::new() });
-            }
-            after_blank = false;
-        } else if fenced {
-            let block = open.as_mut().expect("an open fence");
-            block.lines.push((index + 1, doc.to_string()));
-        } else if doc.trim().is_empty() {
-            after_blank = true;
-        } else if let Some(code) = doc
-            .strip_prefix("  ")
-            .filter(|_| open.is_some() || after_blank)
-        {
-            let block = open.get_or_insert(Block { lines: Vec::new() });
-            block.lines.push((index + 1, code.to_string()));
-            after_blank = false;
-        } else {
-            close(&mut open);
-            after_blank = false;
-        }
-    }
-    close(&mut open);
-    found
-}
-
-/// The module for one library file's checked blocks: as many lines as the
-/// file, each block's lines where the file has them and the rest blank,
-/// under `namespace`. An `import` after the module's first declaration
-/// (a later block's) moves to the blank lines at the top, where imports
-/// must be; the error says so if there is no room.
-fn module(namespace: &str, source: &str, checked: &[&Block]) -> Result<String, String> {
-    let mut lines = vec![String::new(); source.lines().count()];
-    lines[0] = format!("namespace {namespace}");
-    let mut moved = Vec::new();
-    let mut declared = false;
-    for (number, text) in checked.iter().flat_map(|block| &block.lines) {
-        if text.starts_with("import ") && declared {
-            moved.push(text.clone());
-            continue;
-        }
-        declared |=
-            !text.trim().is_empty() && !text.starts_with("import ") && !text.starts_with("--");
-        lines[number - 1] = text.clone();
-    }
-    let first = checked[0].first_line();
-    if 1 + moved.len() >= first {
-        return Err(format!(
-            "line {first}: no room above the first example for the imports of the later ones; put them in the first"
-        ));
-    }
-    for (offset, import) in moved.into_iter().enumerate() {
-        lines[1 + offset] = import;
-    }
-    Ok(lines.join("\n") + "\n")
-}
-
-/// `Env/Env.sw` as `DocExamples.EnvEnv`: a namespace no library name starts.
-fn namespace_of(relative: &str) -> String {
-    let mut name = String::from("DocExamples.");
-    let mut start = true;
-    for c in relative.trim_end_matches(".sw").chars() {
-        if c.is_ascii_alphanumeric() {
-            name.push(if start { c.to_ascii_uppercase() } else { c });
-            start = false;
-        } else {
-            start = true;
-        }
-    }
-    name
 }
 
 /// A doc comment with every kind of block: which are found, and which of
@@ -191,6 +60,12 @@ fn doc_comment_blocks_are_found_and_sorted_into_checked_and_sketches() {
 --| ```
 --| def again: Text := greet …
 --| ```
+--|
+--|     def deeper: Text := greet
+--|
+--|     test \"further in\" := deeper == greet
+--|
+--| And with nothing declared:
 --|
 --|   import Std (Env)
 --|
@@ -215,8 +90,9 @@ type Pair = {
             (3, 2, true),
             (10, 1, false),
             (13, 1, false),
-            (16, 2, false),
-            (24, 1, true)
+            (16, 2, true),
+            (22, 2, false),
+            (30, 1, true)
         ]
     );
     let checked: Vec<&Block> = found.iter().filter(|b| b.is_checked()).collect();
@@ -259,21 +135,13 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
             .replace('\\', "/");
         let source = std::fs::read_to_string(file).unwrap();
         let found = blocks(&source);
-        let checked: Vec<&Block> = found.iter().filter(|b| b.is_checked()).collect();
-        sketch_count += found.len() - checked.len();
-        if checked.is_empty() {
-            continue;
-        }
-        checked_count += checked.len();
-        let namespace = namespace_of(&relative);
-        match module(&namespace, &source, &checked) {
-            Ok(text) => {
-                let path = project.join("std").join(&relative);
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, text).unwrap();
-                modules.push(format!("  {namespace} is std/{relative}"));
-            }
-            Err(problem) => problems.push(format!("std/{relative}: {problem}")),
+        let checked = found.iter().filter(|b| b.is_checked()).count();
+        sketch_count += found.len() - checked;
+        checked_count += checked;
+        match write_module(&project, &relative, &source) {
+            Ok(Some(namespace)) => modules.push(format!("  {namespace} is std/{relative}")),
+            Ok(None) => {}
+            Err(problem) => problems.push(problem),
         }
     }
     println!("{checked_count} examples checked, {sketch_count} sketches not read");

@@ -54,8 +54,8 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 | `Sql.Link db from to` | One foreign key, written once; `.out` goes in the holder's `references`, `.back` in the target's `referredBy`. |
 | `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy order`, `.thenBy order`, `.limit` (an order is `column.ascending` or `column.descending`; `Sql.Ordered` is in `Join.sw` since SW-7991, one type with step 2's). Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
 | `Sql.Write db` | `table.insert row`, `table.change row` (by key), `table.set [column.to x] condition`, `table.delete condition`, and `first.then second` (one transaction). `.apply: db → Result db Sql.Clash`; `.leaves` is the state afterwards, unchanged if refused. `.steps` is what is sent: each a statement, and for an insert the clash that "no row came back" means. |
-| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`; since SW-8279 `CheckFails table check`, for a rule of one row given by `.withCheck`, which the program runs before it writes (Sql/Sql.sw, Sql/Checked.sw). |
-| `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `fits` and its two laws; also `SafeNat` and `SafeInt`, whose `read` refuses a number outside their range (`OutOfRange`), and a type of the author's own, by `Sql.Plain.through` or `Sql.Stored.through`. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
+| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column why`; since SW-8279 `CheckFails table check`, for a rule of one row given by `.withCheck`, which the program runs before it writes (Sql/Sql.sw, Sql/Checked.sw). |
+| `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `unheld` (why a database can't hold a value, if it can't) and its two laws; also `SafeNat` and `SafeInt`, whose `read` refuses a number outside their range (`OutOfRange`), and a type of the author's own, by `Sql.Plain.through` or `Sql.Stored.through`. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
 | `Sql.Shape row f`, `Sql.Shape.of`, `.with` | How a record is made from its columns, with no blank record: a constructor function, then each column in order. |
 | `Sql.Cell`, `Sql.Cell.zip` | One column of a row a database sent: name, type number, text or null. `zip` pairs a heading with a row of optional texts (the wire's rows). |
 | `table.read cells`, `query.answer heading rows` | A row, or a whole answer, into records; or a `Sql.Unread` (`table`, `column`, `wrong`), whose `.words` never holds the value. |
@@ -112,7 +112,8 @@ would both be a null and the law would be false.
 
 A `Text` with the character U+0000, and a `Nat` or `Int` outside
 `bigint`, are refused by the library before anything is sent: `insert`,
-`change` and `set` answer `CantHold table column` with no steps. The
+`change` and `set` answer `CantHold table column why` with no steps
+([why](#why-a-value-cant-be-held-sqlunheld-sw-8731)). The
 model says the same, so the theorems are unchanged in form
 (`insertSaved` holds as before; `insertSucceeds` asks that the row fits).
 A value in a condition (`column.is x`) is not checked: there the server
@@ -1855,3 +1856,44 @@ them.
 **Trial 12 with it:** its `put` is `Refunds.table.insertOrChange row`, and
 its proof that a second sync changes nothing went from 115 lines to 31, with
 the statement as it was.
+
+## Why a value can't be held (`Sql.Unheld`, SW-8731)
+
+A log said `CantHold "refunds" "status"`, and nobody could tell what was wrong
+with the row. The clash arises in one place, the library, before anything is
+sent: a server that refuses a value itself (22003, 22021) is a failure, not a
+clash. These are the values:
+
+| Reason | The value | Where it is found |
+|---|---|---|
+| `OutsideBigint` | a `Nat` or `Int` outside `bigint` | `Sql.Plain.ofNat`, `.ofInt` |
+| `HasU0000` | a text with U+0000, or a word with it | `Sql.Plain.ofText`, `Spelling.plain`, `Spelling.Open.plain` |
+| `OutsideYears` | a moment or a day outside the years 1 to 9999 | `Sql.Plain.ofInstant`, `.ofDate` |
+| `WordOfAnother word` | `Other "pending"` | `Spelling.Open.plain` |
+| `OwnRule rule` | what a type of the program's own refuses | its `Sql.Plain` or `Sql.Stored` |
+
+**The type says it.** `Sql.Plain` and `Sql.Stored` had `fits: a → Bool`. They
+have `unheld: a → Option Sql.Unheld` in its place, `fits` is worked out from it,
+and `CantHold` has the reason as a third field. So a value is refused exactly
+when there is a reason. The model, an add whose number is known late, and the
+connection read the one function, and give the same clash.
+
+Weighed against it:
+
+- **Worked out when the clash is shown.** The clash would have to hold the
+  value, which may be private, and which a program could then log by accident.
+- **Worked out from the value that would be sent.** `Other "pending"` is sent
+  as a text with U+0000 in front, and so is a plain text that begins so: the
+  first would be taken for the second, or somebody's text shown as a word.
+- **A `Text`.** A program can't match on it, and a test would repeat a sentence.
+- **`fits` kept, and a reason beside it.** The two could disagree.
+
+**What is shown.** The value never is, as with `Sql.Wrong`. `WordOfAnother` has
+the word, which is one the program lists. `"${clash}"` has the reason in words;
+inside another value, and in a test that fails, the clash is shown as source,
+`CantHold "refunds" "status" (WordOfAnother "pending")`.
+
+**Not reached:** the name of the constructor whose word it is (`Pending`) and of
+the spelling (`Status.spelling`). A `Spelling.Open` knows its values and
+their words, and no names. The line says "the word of another value" and "the
+spelling's `read`".

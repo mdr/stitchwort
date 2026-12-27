@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-DECREASING] Error: can't show that `(a, b + 1, k)` comes before `(a, b, Succ k)` here, which `decreasing (a, b, Succ k)` needs for this call
+[E-DECREASING] Error: can't show that `(a, b + 1, k)` comes before `(a, b, Succ k)` here, which `decreasing (a, b, c)` needs for this call
     ╭─[ reject/decreasing-lex-triple.sw:13:17 ]
     │
  13 │     | Succ k => countDown a (b + 1) k

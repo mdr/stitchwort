@@ -1370,6 +1370,7 @@ pub(super) fn explicit_arg_failed<'a>(
             .0
             {
                 Ok(checked) => {
+                    super::compare::note_rescued(cx);
                     let ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &checked))?;
                     return Ok((Term::app(term, checked), ty));
                 }
@@ -1427,7 +1428,7 @@ pub(super) fn by_arguments_first(
     held: &Held<'_>,
 ) -> Result<Option<(Term, Value)>> {
     let waiting = held.hold_lambdas && ready.snapshot.is_some();
-    let after_holes = held.holes_by_arguments && ready.hole_of.is_none();
+    let after_holes = (held.holes_by_arguments || held.holes_watched) && ready.hole_of.is_none();
     // A `_` inferred has an unknown type, which the comparison just sets
     // to `dom`: what checking it against `dom` makes, without the notes
     // [`hole_against`] keeps for its report (a proof left as `_`).
@@ -1435,6 +1436,10 @@ pub(super) fn by_arguments_first(
         || !(waiting || after_holes)
         || !crate::interfaces::has_unsolved(cx, &ready.dom)?
     {
+        return Ok(None);
+    }
+    if !waiting && !held.holes_by_arguments {
+        super::compare::note_compared(cx);
         return Ok(None);
     }
     by_arguments_in_place(cx, &ready.term, &ready.cod, value, &ready.dom)
@@ -1527,6 +1532,8 @@ pub(super) struct Held<'a> {
     /// Whether this is the application [`holes_by_arguments`] elaborates
     /// again.
     holes_by_arguments: bool,
+    /// Whether it is one that would be elaborated so if it failed.
+    holes_watched: bool,
     queued_from: usize,
     metas_from: usize,
 }
@@ -1571,6 +1578,7 @@ impl<'a> Held<'a> {
             expecting_named,
             hold_lambdas,
             holes_by_arguments,
+            holes_watched: super::compare::holes_watched(cx, args),
             queued_from,
             metas_from,
         }
@@ -1719,14 +1727,18 @@ pub(super) fn finish_application(
                 // continuation cases it is for print types of 140 and 250
                 // characters, longer than the `decEq` type of the case it
                 // is noise in, so length cannot tell them apart.
+                // Not when the program was moved to more abilities: then no
+                // lambda could have fitted, and `mismatch` says why.
+                Some(_) if cx.moved_on_one_side(expected, &ty).is_some() => {
+                    cx.mismatch(expected, &ty)
+                }
                 Some(first) => {
                     if first.code == "E-TYPE-MISMATCH" && !crate::numbers::all_unknown(cx, &ty)? {
-                        let first = (*first).with_note(format!(
+                        (*first).with_note(format!(
                             "the call's own type `{}` also does not match the expected type `{}`",
                             cx.show(&ty),
                             cx.show_expected(expected)
-                        ));
-                        cx.with_moved_note(first, expected, &ty)
+                        ))
                     } else {
                         *first
                     }
@@ -2035,6 +2047,19 @@ pub(super) struct ArgFrame {
 impl crate::queue::ErrorFrame for ArgFrame {
     fn map(&self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
         let (head, value, dom) = (&self.head, &self.value, &self.dom);
+        // A proof left to `cases` is found by the compiler or not, as an
+        // automatic argument is, so the definition's help is for it too.
+        if let Expr::Cases {
+            targets,
+            body: None,
+            span,
+        } = value
+            && targets.is_empty()
+            && e.primary_span() == Some(*span)
+            && let Term::Def(id) = head.spine().0.strip_loc()
+        {
+            return cx.help_of(*id, e);
+        }
         match e.code {
             "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {

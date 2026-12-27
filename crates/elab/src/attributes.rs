@@ -115,7 +115,8 @@ pub(crate) const BY_WORD: &str = "audit.byWord";
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
-/// others ([`Elaborator::auto_help`]). Not for one that is false or that there
+/// others ([`Elaborator::auto_help`]), or that `cases`, written as an argument
+/// of the call, doesn't prove it. Not for one that is false or that there
 /// is no instance for, which the error says itself.
 pub(crate) const AUTO_HELP: &str = "auto.help";
 
@@ -235,8 +236,9 @@ pub(crate) const REGISTRY: &[Spec] = &[
         targets: &[Target::Interface],
         argument: "TEXT",
         doc: "beside `@[mark]`: for each interface that the type of a marked record's field may \
-              need, the library function that gives its instance from a `Spelling`, for the error \
-              about a field whose type's constructors have no fields",
+              need, the library function that gives its instance from a `Spelling`, and the one \
+              that gives it from a `Spelling.Open`, for the error about a field whose type's \
+              constructors have no fields, or one of them a text for any other word",
     },
     Spec {
         name: "json",

@@ -396,7 +396,7 @@ A `set`, `change` or `delete` that matches no row is saved all the same, having 
 |---|---|---|
 | `Taken table` | a row there has that key, or that value in a unique column | an insert, an add, a `set`, a `change`; an `insertOrChange` only for another unique column |
 | `Missing table column target` | the column refers to a row of `target` that isn't there | an insert, an add, a `set`, a `change` |
-| `CantHold table column` | the database can't hold the value, such as a number too big for a `bigint` | an insert, an add, a `set`, a `change` |
+| `CantHold table column why` | the database can't hold the value, and `why` says what is wrong with it, such as `OutsideBigint` | an insert, an add, a `set`, a `change` |
 | `StillUsed table by column` | the table `by` still refers to the row | a delete, or a change of the column referred to |
 | `CheckFails table check` | the row would break a rule of the table's ([below](#a-rule-about-one-row)) | an insert, an add, a `set`, a `change` |
 | `NoSuchRow table` | no row matched | `setExisting`, `deleteExisting`, `changeExisting` |
@@ -404,6 +404,8 @@ A `set`, `change` or `delete` that matches no row is saved all the same, having 
 An `insertOrChange` is refused with `Missing`, `CantHold` and `CheckFails` as an insert is. Two more are mistakes in the program: `IsMade` (the write gives a number that the database makes, so use `add`) and `NotMade` (the table has no `.withMade`, so use `insert`).
 
 Import the ones you match on: `import Std.Sql.Clash (Taken)`.
+
+Written into a log, `"${clash}"`, a `CantHold` gives its reason in words, and never the value, which may be private: ``CantHold "orders" "pence": a number outside `bigint`, which goes from -2^63 to 2^63 - 1``. A `match` that doesn't care about the reason is `CantHold _ _ _`. The reasons are the constructors of `Sql.Unheld`.
 
 **What isn't a clash.** The model knows a `check` constraint only if the table declares it. A write that breaks another one saves nothing, and the caller gets a 500; the log names the constraint. An insert is `Taken` only when a row shares a key that the table declares. One that PostgreSQL refuses by any other rule is a 500 too, and the log names the table's constraints.
 
@@ -933,6 +935,42 @@ def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
 ```
 
 `.where .role (Sql.is Mechanic)` then works as for any column. For a column that may be null, an `Option Role`, add `instance Role.plain: Sql.Plain Role := Role.spelling.plain`.
+
+**Words that somebody else may add to.** The words of another company's API may grow, so their type has a constructor for the rest, `@[json.other]` ([chapter 6](06-namespaces-and-library.md)). Its spelling is one line, a `Spelling.Open`, with the words that `@[json]` gives it ([examples/words-that-grow.sw](examples/words-that-grow.sw)):
+
+<!-- snippet: words-that-grow.sw#column -->
+```stitchwort
+--| What became of a refund. The payment company may add words to these.
+@[json, json.names "snake_case"]
+type Status = | Pending | Succeeded | @[json.other] Other (word: Text)
+
+def Status.spelling: Spelling.Open Status := Json.openSpelling Other cases
+
+instance Status.stored: Sql.Stored Status := Status.spelling.stored
+
+--| In the migration: `status text not null`, with no check that lists the words.
+@[sql]
+type Refund = { id: Text, status: Status }
+
+type Desk = { refunds: List Refund }
+
+def Refunds.table: Sql.Table Desk Refund := Sql.table .refunds (key := .id)
+
+def Paths.refunds: Path (Option Status) := Path.from "refunds" |> .query (Hole.openSpelled "status" Status.spelling)
+```
+
+Write the line as it is here: your constructor's name, then `cases`, which proves that every other constructor is one of the known words. Conditions are those of any column: `.whereIs .status Pending`. `Hole.openSpelled` takes any word, so a misspelt `?status=pendign` is a search that finds nothing, and not a 400.
+
+One value has no word of its own: `Other "pending"`. Stored as `pending` it would come back as `Pending`, so a column refuses it, as it does a number that is too large, and the log says which word it was. To make a value from a text, use `Status.spelling.read`, which never gives one:
+
+<!-- snippet: words-that-grow.sw#refused -->
+```stitchwort
+test "any word is stored, but `Pending` isn't written as another word" :=
+  ["pending", "under_review"].map Status.spelling.read == [Pending, Other "under_review"]
+    ∧ (Refunds.table.insert { id = "rf_1", status = Other "under_review" }).refused == None
+    ∧ (Refunds.table.insert { id = "rf_1", status = Other "pending" }).refused
+      == Some (CantHold "refunds" "status" (WordOfAnother "pending"))
+```
 
 **Some of the words.** For a query about a few of the roles, don't list them in the query. `Sql.isIn [Owner, Mechanic]` is right today, and says nothing on the day a role is added: the new one is left out, and no check, theorem or test need notice. Write a function that answers for each role, and filter the type's own values with it:
 

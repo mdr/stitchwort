@@ -464,13 +464,30 @@ fn exit_codes_say_found_none_or_refused() {
         (report["error"]["message"].as_str().unwrap()).contains("is a hole on its own"),
         "{report}"
     );
-    // A word on its own is a hole too: the message says to quote it.
+    // Plain words would be holes too: they are looked for in names, and then
+    // in docs (SW-8724).
     let (code, report) = json(&dir, &["header"]);
-    assert_eq!(code, 2, "{report}");
-    assert_eq!(
-        report["error"]["message"],
-        "`header` on its own is a hole, which would match everything"
+    assert_eq!(code, 0, "{report}");
+    let first = report["results"][0]["name"].as_str().unwrap();
+    assert!(first.to_lowercase().contains("header"), "{report}");
+    assert!(
+        (report["warnings"].to_string()).contains("was searched for as words"),
+        "{report}"
     );
+    let (code, report) = json(&dir, &["upsert"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(
+        report["results"][0]["name"], "Std.Sql.Table.insertOrChange",
+        "{report}"
+    );
+    let (code, report) = json(&dir, &["change or insert"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(
+        report["results"][0]["name"], "Std.Sql.Table.insertOrChange",
+        "{report}"
+    );
+    let (code, report) = json(&dir, &["nosuchword anywhere"]);
+    assert_eq!(code, 1, "{report}");
     // A dotted name that no type mentions says how it was searched.
     let (code, report) = json(&dir, &["Http.serve"]);
     assert_eq!(code, 1, "{report}");

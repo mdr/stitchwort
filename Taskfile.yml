@@ -325,6 +325,41 @@ tasks:
         fi
         INSTA_UPDATE={{if eq .UPDATE "1"}}always{{else}}no{{end}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E 'binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'
 
+  example:run:
+    desc: 'Check named examples and their snapshots with a compiler that is already built, in seconds (task example:run NAME=test-hole; UPDATE=1 records; COMPILER=PATH)'
+    summary: |
+      What `test:example` checks, without building the test binary
+      (dev/example-run): each example or project of examples/ whose name
+      contains NAME (or a part of a comma-separated list) is checked, its
+      tests are run, and what the compiler prints is compared with its
+      snapshot, showing the difference. UPDATE=1 records a changed or missing
+      snapshot as the test would.
+
+      COMPILER is the compiler to use (default: this checkout's, refused if
+      it is older than its sources), STD_DIR the library (default: this
+      checkout's). What only the test checks is listed at the top of the
+      script. Hashes are `task test:hashes NAME=…`.
+    requires:
+      vars: [NAME]
+    cmds:
+      - |
+        python3 dev/example-run {{if eq .UPDATE "1"}}--update{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}} {{if .STD_DIR}}--std-dir '{{.STD_DIR}}'{{end}} '{{.NAME}}'
+
+  test:ready:
+    desc: 'Run tests of a test binary that is already built, without cargo (task test:ready BIN=library TEST=hash_stability::projects; PACKAGE=… for `it`; UPDATE=1 records snapshots)'
+    summary: |
+      Runs the tests of target/release/deps/BIN-… whose names contain TEST
+      (or, given whole, that one test) with the variables nextest gives them
+      here, two at a time and at low priority (dev/run-test). It refuses if a
+      source is newer than the binary, or if no test matches. BIN is a test
+      binary's name (`library`, `running`) or a crate's own for its unit
+      tests (`stitchwort_elab`). EXAMPLES and the like pass through.
+    requires:
+      vars: [BIN, TEST]
+    cmds:
+      - |
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- python3 dev/run-test {{if .PACKAGE}}--package '{{.PACKAGE}}'{{end}} {{if eq .UPDATE "1"}}--update{{end}} '{{.BIN}}' '{{.TEST}}'
+
   test:goal-index:
     deps: [quiet:gate]
     desc: 'Check the goal-index snapshots of examples/goals files: NAME is part of a file name, or a comma-separated list (task test:goal-index NAME=match-branches); UPDATE=1 records them'
@@ -967,6 +1002,10 @@ tasks:
       library__hash_stability__prelude.snap`: a std change usually adds to
       the prelude and should leave the rest of the snapshot alone.
       To check without recording, run `task test:hashes` instead.
+
+      With NAME nothing is built if this checkout's `library` test binary is
+      as new as its sources, or if TEST_BINARY=PATH names one built in
+      another checkout from the same Rust sources.
     env:
       STITCHWORT_TIER: all
       EXAMPLES: '{{.NAME}}'
@@ -982,7 +1021,14 @@ tasks:
           if [ -z "${NAME}" ]; then
             filter='test(/^hash_stability::/)'
           else
-            if [ '{{.SOURCE}}' != 1 ]; then export STITCHWORT_TIER=broad; fi
+            if [ '{{.SOURCE}}' != 1 ]; then
+              export STITCHWORT_TIER=broad
+              # Without cargo when the test binary is up to date, or is given
+              # (exit 2: there is none to use).
+              code=0
+              {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/run-test --update {{if .TEST_BINARY}}--package stitchwort-driver --binary '{{.TEST_BINARY}}' {{end}}library hash_stability::examples hash_stability::projects || code=$?
+              if [ -n '{{.TEST_BINARY}}' ] || [ "$code" != 2 ]; then git status --short -- '*.snap'; exit $code; fi
+            fi
             filter='test(/^hash_stability::(examples|projects)$/)'
           fi
           {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"
@@ -1026,7 +1072,14 @@ tasks:
         if [ -z "${NAME}" ]; then
           filter='test(/^hash_stability::/)'
         else
-          if [ '{{.SOURCE}}' != 1 ]; then export STITCHWORT_TIER=broad; fi
+          if [ '{{.SOURCE}}' != 1 ]; then
+            export STITCHWORT_TIER=broad
+            # Without cargo when the test binary is up to date, or is given
+            # (exit 2: there is none to use).
+            code=0
+            {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/run-test {{if .TEST_BINARY}}--package stitchwort-driver --binary '{{.TEST_BINARY}}' {{end}}library hash_stability::examples hash_stability::projects || code=$?
+            if [ -n '{{.TEST_BINARY}}' ] || [ "$code" != 2 ]; then exit $code; fi
+          fi
           filter='test(/^hash_stability::(examples|projects)$/)'
         fi
         INSTA_UPDATE=no {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"

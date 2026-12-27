@@ -3117,7 +3117,7 @@ pub(crate) fn has_lambda(expr: &Expr) -> bool {
 }
 
 /// Whether `wanted` holds of `expr` or of an expression inside it.
-fn contains(expr: &Expr, wanted: impl Fn(&Expr) -> bool) -> bool {
+pub(crate) fn contains(expr: &Expr, wanted: impl Fn(&Expr) -> bool) -> bool {
     let mut stack = vec![expr];
     while let Some(e) = stack.pop() {
         if wanted(e) {

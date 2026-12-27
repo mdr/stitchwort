@@ -13,4 +13,4 @@ def twice (f: Nat → Nat) (n: Nat): Nat := f (f n)
 def doubled (n: Nat): {Fail} Nat := twice (m => checked m) n
 
 -- Here `map` would give a list of options, not an option of a list.
-def optional (ns: List Nat): {Fail} (Option (List Nat)) := ns.traverse (n => some (checked n))
+def optional (ns: List Nat): {Fail} (Option (List Nat)) := ns.traverse (n => Some (checked n))

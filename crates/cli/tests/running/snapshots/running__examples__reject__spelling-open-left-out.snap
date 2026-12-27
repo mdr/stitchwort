@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits x = Green
+    ╭─[ reject/spelling-open-left-out.sw:16:5 ]
+    │
+ 16 │     cases
+    │     ──┬──  
+    │       ╰──── this `cases`
+    │ 
+    │ Note 1: goal: Green = Named "green"
+    │ 
+    │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 3: 3 other cases were closed (1 by computation, 2 by contradiction)
+    │ 
+    │ Note 4: each value with a word of its own belongs in the list, the first argument, and only the others are made by the third: if this is about a value left out of the list, add it there
+────╯

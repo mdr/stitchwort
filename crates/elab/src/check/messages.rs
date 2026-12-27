@@ -359,7 +359,33 @@ impl<'e> Ctx<'e> {
         let before = store.label_subscripts.replace(true);
         let d = self.mismatch_worded(term, expected, found);
         store.label_subscripts.set(before);
-        d
+        match self.safe_number_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        }
+    }
+
+    /// For a `Nat` where a `SafeNat` is expected, or an `Int` where a
+    /// `SafeInt` is: how to make the one of the other.
+    fn safe_number_note(&self, expected: &Value, found: &Value) -> Option<&'static str> {
+        let g = self.g();
+        let is = |value: &Value, which| {
+            matches!(force(&g, value.clone()), Ok(Value::Data(d, _))
+                if g.env.registry().loaded_data(which) == Some(d))
+        };
+        if is(expected, Builtin::SafeNat) && is(found, Builtin::Nat) {
+            Some(
+                "a `Nat` becomes a `SafeNat` with `SafeNat.ofNat`, whose answer is `None` over \
+                 2^53 - 1; for a count, `SafeNat.capped xs.length` stops at that and is no `Option`",
+            )
+        } else if is(expected, Builtin::SafeInt) && is(found, Builtin::Int) {
+            Some(
+                "an `Int` becomes a `SafeInt` with `SafeInt.ofInt`, whose answer is `None` \
+                 further from 0 than 2^53 - 1",
+            )
+        } else {
+            None
+        }
     }
 
     /// Whether `value` is a `Bool` fact `e = True` at the top level: `Some(true)`
@@ -1924,9 +1950,9 @@ fn moved_note(moved: &pretty::MovedOnOneSide) -> String {
     };
     format!(
         "`{call}` is written for `{from}`, and the {moves} type has it moved to `{to}`, which \
-         isn't printed; the {other} type is about a program that isn't moved. A law like that \
-         fits this program at `{from}`, its own abilities: prove the fact there, then carry it \
-         over to `{to}`"
+         isn't printed; the {other} type is about a program that isn't moved. Name `{to}` in the \
+         program's own type and nothing is moved, or prove the fact at `{from}`, where such a \
+         law fits it, and carry it over to `{to}`"
     )
 }
 

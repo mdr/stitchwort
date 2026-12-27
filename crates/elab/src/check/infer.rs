@@ -385,6 +385,7 @@ pub(crate) fn pure_first(
         return Ok(PureFirst::Run(None));
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
     let first_new = cx.e.attempt.row_constraints.borrow().len();
     let queued = crate::queue::queued(cx);
     // The row comparisons the expression put aside are retried before the
@@ -446,7 +447,12 @@ pub(crate) fn pure_first(
             Err(e)
         }
         Err(e) => {
-            snapshot.restore(cx);
+            let said = snapshot.restore_saying(cx);
+            // Nor is it run where that gives the same error (SW-8704).
+            if crate::unavoidable::unavoidable(cx, began, &e) {
+                said.again(cx);
+                return Err(e);
+            }
             Ok(PureFirst::Run(Some(e)))
         }
     }

@@ -868,7 +868,7 @@ def Sql.Tests.adding: Sql.Add () := {
   saves = key => Sql.Tests.kept,
   above = state => 0,
   aboveFresh = state gap => byComputing,
-  unfit = key => if 99 < key then Some (CantHold "statuses" "parcel") else None
+  unfit = key => if 99 < key then Some (CantHold "statuses" "parcel" Sql.Unheld.OutsideBigint) else None
 }
 
 def Sql.Tests.unread: Sql.Unread := { table = "parcels", column = "id", wrong = Unreadable }
@@ -912,7 +912,7 @@ test "Sql.overPostgres: an add whose insert returns no row is refused, and what 
 test "Sql.overPostgres: a number the rest can't hold is refused once it is read, the rest is not sent, and the insert is taken back" :=
   Sql.Tests.talk 3 [Sql.Tests.addBegun, Sql.Tests.addInsert ["100"], Sql.Tests.declined, Postgres.Tests.goodbye] (() =>
     Sql.Tests.made Sql.Tests.adding.save)
-    == ("refused: CantHold \"statuses\" \"parcel\"", [])
+    == ("refused: CantHold \"statuses\" \"parcel\": a number outside `bigint`, which goes from -2^63 to 2^63 - 1", [])
 
 test "Sql.overPostgres: an add refused before sending sends nothing" :=
   Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>

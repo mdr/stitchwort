@@ -40,6 +40,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use stitchwort_cli::doc_examples;
+
 use crate::library::{FRESH, Fresh as _, RunCache};
 
 fn guide() -> PathBuf {
@@ -598,31 +600,8 @@ fn side_by_side<T: Sync, R: Send>(count: usize, items: &[T], f: impl Fn(&T) -> R
 
 /// What is wrong with one example file, if anything.
 fn example_problem(file: &str) -> Option<String> {
-    // An error example may be a `?`, which is an error only under `--strict`
-    // (D3817).
-    let strict = file.starts_with("errors/");
-    let args: &[&str] = if strict {
-        &["check", "--strict", file]
-    } else {
-        &["check", file]
-    };
-    let (checked, printed) = stitchwort(args, None);
-    if strict {
-        return checked.then(|| format!("{file} should fail to check, but checks"));
-    }
-    if !checked {
-        return Some(format!("{file} should check:\n{printed}"));
-    }
     let text = std::fs::read_to_string(examples().join(file)).unwrap();
-    if !text.lines().any(|l| l.starts_with("test ")) {
-        return None;
-    }
-    let (passed, printed) = stitchwort(&["test", file], None);
-    match (file.starts_with("failing/"), passed) {
-        (false, false) => Some(format!("{file}: its tests should pass:\n{printed}")),
-        (true, true) => Some(format!("{file}: a test should fail, but all pass")),
-        _ => None,
-    }
+    doc_examples::example_problem(file, &text, &|args| stitchwort(args, None))
 }
 
 /// The example files to check, but for the project's: all of them, or those
@@ -635,11 +614,7 @@ fn chosen_examples(chapter: Option<&str>, example: Option<&str>) -> Vec<String> 
     if chapter.is_some() {
         let quoted: BTreeSet<String> = (chapters(chapter).iter())
             .flat_map(|path| {
-                let text = std::fs::read_to_string(path).expect("a chapter");
-                let specs = text.lines().filter_map(marker);
-                // `FILE#NAME`, `FILE@NAME`, or a command's arguments.
-                let words = specs.flat_map(|(_, spec)| spec.split([' ', '#', '@']));
-                words.map(str::to_string).collect::<Vec<_>>()
+                doc_examples::quoted(&std::fs::read_to_string(path).expect("a chapter"))
             })
             .collect();
         files.retain(|f| quoted.contains(f));
