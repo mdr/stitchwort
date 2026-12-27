@@ -317,6 +317,13 @@ pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
     beside
 }
 
+/// The error that is reported for `d`, unless it is that an arm ran out, which
+/// says nothing of the others.
+pub(crate) fn told(d: &Diagnostic) -> Option<&Diagnostic> {
+    let first = d.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+    first.or_else(|| (!d.is_resource()).then_some(d))
+}
+
 /// [`ran_out_after`] for a retry whose [`Fired::outcome`] was called in what
 /// gave `again`, just before it returned.
 pub(crate) fn after_first<T>(again: Result<T>) -> Result<T> {

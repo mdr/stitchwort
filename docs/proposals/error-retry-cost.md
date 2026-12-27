@@ -1474,6 +1474,8 @@ they. They are put in the report once the declaration has failed for good.
   first error is the one reported, only those of its others stay that are where the second found
   one (`undo::wrong_too`). An arm that is right once it is run fails in the first check, which
   leaves its calls as written, and must not be reported.
+- *Each once.* Two tries around an arm may both have noted its error. The list is flat and has each
+  error once, so it is as long as the arms that are wrong, not doubled at each level.
 - *Not in other words.* One at a place that is reported already isn't added.
 - *One for each `match` on the wrong thing.* Where a `match` in a proof is on something its goal
   hasn't got, every arm fails for that. The search for a near miss notes such a `match`

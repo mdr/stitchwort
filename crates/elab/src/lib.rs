@@ -5237,16 +5237,21 @@ impl Elaborator {
         let Err(mut d) = checked else {
             return Vec::new();
         };
-        let beside = d.take_beside();
-        let told: Vec<&Diagnostic> = branches.iter().chain([&d]).collect();
-        let beside = (self.decl.said_where).without_follow_ups(&told, beside);
-        branches.extend(beside);
-        if undo::fatal(&d) {
-            return vec![d];
+        let fatal = undo::fatal(&d);
+        if shown {
+            // The others may be about the gap too.
+            d.take_beside();
         }
-        if shown || d.code == goals::UNFINISHED {
+        if !fatal && (shown || d.code == goals::UNFINISHED) {
             return Vec::new();
         }
+        if fatal {
+            branches.clear();
+        }
+        let beside = retries::take_beside(&mut d);
+        let told: Vec<&Diagnostic> = branches.iter().chain(retries::told(&d)).collect();
+        let beside = (self.decl.said_where).without_follow_ups(&told, beside);
+        branches.extend(beside);
         let mut out = vec![d];
         for b in branches {
             let at = b.labels.first().map(|l| l.span);
@@ -5775,11 +5780,7 @@ impl Elaborator {
                     let mut others = self.attempt.branch_errors.take();
                     let mut beside = retries::take_beside(&mut d);
                     beside.extend(others.iter_mut().flat_map(Diagnostic::take_beside));
-                    let first = d.detail.as_ref().and_then(|d| d.failed_first.as_ref());
-                    // That an arm ran out says nothing of the others.
-                    let told: Vec<&Diagnostic> = (others.iter())
-                        .chain(first.or_else(|| (!undo::fatal(&d)).then_some(&d)))
-                        .collect();
+                    let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
                     let beside = (self.decl.said_where).without_follow_ups(&told, beside);
                     out.push((item, d));
                     // The other bad branches of the case it failed in.

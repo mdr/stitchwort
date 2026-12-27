@@ -18,3 +18,22 @@ def size (n: Nat): Nat :=
     | _ =>
       let big: isEven 3000000 = True := byComputing
       1
+
+-- In a local function.
+def outer (n: Nat): Nat :=
+  def inner (m: Nat): Nat := match m with
+    | 0 => "none"
+    | _ =>
+      let big: isEven 3000000 = True := byComputing
+      1
+  inner n
+
+-- In a body with a syntax error, whose other lines are checked all the same.
+def broken (n: Nat): Nat :=
+  let size: Nat := match n with
+    | 0 => "none"
+    | _ =>
+      let big: isEven 3000000 = True := byComputing
+      1
+  let bad := (1 +
+  size
