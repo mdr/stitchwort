@@ -1,5 +1,5 @@
 {
-  "next": 8775,
+  "next": 8777,
   "tickets": [
     {
       "id": 47,
@@ -91647,7 +91647,7 @@
     {
       "id": 8769,
       "title": "A handler that decides in a transaction, calls a service, then writes has no law for its proof: join Sql.keeps of the transaction to Sql.StepsCalling of the rest, with a page in the guide; and mend what hides the way there (Succ before against before + 1 in Client.given; small in trial 14 refused)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91655,7 +91655,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Trial 14 (SW-8759), obstacles 1 and 2: 18 min and a library source read. goesOnFrom in the report is a start.\n\nLane started 04:31 on 27 Dec, Opus, est. 75 min, stop at 110.",
+      "body": "Trial 14 (SW-8759), obstacles 1 and 2: 18 min and a library source read. goesOnFrom in the report is a start.\n\nLane started 04:31 on 27 Dec, Opus, est. 75 min, stop at 110.\n\nDone (5ca27f0b29, a43fab2d97, 1d4d67349b), statements read by the orchestrator, in batch 88. Sql.keepsThenCalling and its kin (keepsThenCallingAt, keepsThenWorking, keepsThenSteps, keepsWithCalls, keepsMapAnswerCalling), Sql.keepsGiving, Sql.outcomeCalling; chapter 16 'The last place' with pottery.sw. The trial's proof about booked: 134 lines to 78. NOT met as asked: small and onward written with Client.given are still refused; they check with Sql.outcomeCalling. Not run by the lane: the guide's test binary, all users of Sql/StepsCalling.sw (batch 88's check). Model result: Opus, worked, 75 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91736,6 +91736,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8775,
+      "title": "Client.given round an unknown handler of known type doesn't compute: it is moved between two orders of its abilities twice on one side and once on the other",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8769, 27 Dec. Sql.outcomeCalling writes the row out and avoids it; mending Client.given itself changes terms everywhere.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8776,
+      "title": "More laws for a handler that decides, calls, then writes: a worker's round that loops over items, each in its own transaction; a worker or a handler without calls that reads the clock first; Sql.StepsCalling.call for a part that names no Clock (removes an @[allow unused-ability] each)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
