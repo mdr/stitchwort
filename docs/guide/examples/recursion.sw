@@ -167,6 +167,20 @@ def Step.total (step: Step): Nat := match step with
 test "steps" := Step.total { cost = 2, next = Some { cost = 3, next = None } } == 5
 -- end optional
 
+-- begin pairs
+type Json = | Amount (value: Nat) | Object (fields: List (Text, Json))
+
+def Json.total (json: Json): Nat := match json with
+  | Amount value => value
+  | Object fields => Json.totalOf fields
+
+def Json.totalOf (parts: List (Text, Json)): Nat := match parts with
+  | [] => 0
+  | [(_, part), ..rest] => Json.total part + Json.totalOf rest
+
+test "fields" := Json.total (Object [("a", Amount 1), ("b", Object [("c", Amount 2)])]) == 3
+-- end pairs
+
 -- begin trees
 type Tree = | Leaf | Node (left: Tree) (value: Nat) (right: Tree)
 

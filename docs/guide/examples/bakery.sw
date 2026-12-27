@@ -156,10 +156,15 @@ def settle (order: Nat) (standing: Standing) (payment: Option Text): Sql.Write B
     [Sql.to .standing standing, Sql.to .payment payment]
     (((Sql.is order).on .id).and ((Sql.is Paid).not.on .standing))
 
---| Saves it. A refusal would be a mistake of ours, since no constraint is in the way.
+--| Saves it. A refusal would be a mistake of ours: no constraint is in the way, and `Payment.clash` has looked at
+--| what isn't ours.
 def written (write: Sql.Write Bakery): {Sql Bakery, Fail} () := match write.save with
   | Ok _ => ()
   | Err clash => Fail.fail "the database refused a write: ${clash}"
+
+--| Why the database can't hold what the API says of a payment, if it can't: its id may be any text.
+def Payment.clash (payment: Payment): Option Sql.Clash :=
+  payment.reference.toNat.flatMap (order => (settle order Paid (Some payment.id)).refused)
 
 --| Whatever the API says of a payment comes through here, whether we asked or it told us.
 def hear (payment: Payment): {Sql Bakery, Fail} () :=
@@ -177,8 +182,11 @@ def orderBy (id: Nat): Sql.Query Bakery Order := Orders.table.all |> .whereIs .i
 --| Writes down what the API answered. `Some` is a line for the log: the order still waits, and is asked for again.
 def answered (id: Nat) (answer: Result Payment Problem): {Sql Bakery, Fail} Option Text := match answer with
   | Ok payment =>
-    hear payment
-    None
+    match payment.clash with
+      | Some clash => Some "order ${id}: an answer that can't be saved, look at the payment API: ${clash}"
+      | None =>
+        hear payment
+        None
   | Err (Refused response _) if response.status == Status.of 402 =>
     written (settle id Declined None)
     None
@@ -247,8 +255,12 @@ type Event = { payment: Payment }
 
 def told (key: Secret) (request: Request): {Sql Bakery, Fail, Throw ApiError} Response :=
   if !(signedBy key request) then Http.refuse Status.unauthorized "bad_signature" "this isn't signed by the payment API"
-  hear (request.json Event).payment
-  Http.noContent
+  let payment := (request.json Event).payment
+  match payment.clash with
+    | Some clash => Fail.fail "a message about a payment that can't be saved: ${clash}"
+    | None =>
+      hear payment
+      Http.noContent
 -- end webhook
 
 -- begin respond
@@ -361,6 +373,17 @@ def after (what: Happening): Bakery := (Sql.onModel waiting Kept (happen what)).
 
 test "no answer: the order waits, to be asked for again" := after (Asking silent) == waiting
 
+test "an answer that can't be saved is logged, and the next order still gets its own" :=
+  let order := (id: Nat) =>
+    { id, cake = "lemon", card = "card_ada", pence = 2400, placed = noon, standing = Waiting, payment = None }
+  let odd := (shownPayment "succeeded").replace "pay_7" "pay\\u0000"
+  let next := (shownPayment "succeeded").replace "\"reference\":\"1\"" "\"reference\":\"2\""
+  let answers: Client.Answers := made _ => Ok (Http.okText "application/json" (if made == 0 then odd else next))
+  let (bakery, lines) := Sql.onModel { orders = [order 1, order 2] } Kept (() =>
+    Clock.fixed noon (() => Fail.toResult (() => Client.given answers (() => round api))))
+  bakery.orders.map .standing == [Waiting, Paid]
+    ∧ lines == Ok ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\""]
+
 test "402 is an answer: the card is declined" :=
   (after (Asking (_ _ => Ok (Response.empty (Status.of 402))))).orders.map .standing == [Declined]
 
@@ -418,10 +441,13 @@ theorem answeredSteps ∀ [rule: Bakery → Prop]
   answers made =>
     match answer with
       | Ok payment =>
-        let about := payment.reference.toNat
-        let status := payment.status
-        cases about, status then (now kept =>
-          (settles _ _ _).step kept (saved := byComputing) (refused := _ => .impossible))
+        match payment.clash with
+          | Some _ => byComputing
+          | None =>
+            let about := payment.reference.toNat
+            let status := payment.status
+            cases about, status then (now kept =>
+              (settles _ _ _).step kept (saved := byComputing) (refused := _ => .impossible))
       | Err (Refused response _) =>
         match response.status == Status.of 402 with
           | True => now kept =>

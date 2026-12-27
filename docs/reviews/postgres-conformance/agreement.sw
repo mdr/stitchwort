@@ -1034,6 +1034,11 @@ def simpleWriteKinds (depot: Depot): List (Kind (Sql.Write Depot)) :=
       kind = "change a parcel that must be there",
       draw = _ => Parcels.table.changeExisting (genParcel depot (Random.drawChance 2))
     },
+    { kind = "put in a parcel", draw = _ => Parcels.table.insertOrChange (genParcel depot (Random.drawChance 2)) },
+    {
+      kind = "put in a courier",
+      draw = _ => Couriers.table.insertOrChange (newCourier (pick [7, 8, 9, 10] 9) (pick texts ""))
+    },
     { kind = "delete parcels", draw = _ => Parcels.table.deleteThat (some ()) },
     { kind = "delete parcels, one at least", draw = _ => Parcels.table.deleteExistingThat (some ()) },
     { kind = "delete couriers", draw = _ => Couriers.table.deleteThat (courierCondition ()) },
@@ -1160,6 +1165,37 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
     "an event, then a parcel that must be there and isn't: neither",
     Events.table.insert (newEvent 5 4 "delivered")
       |> .then (Parcels.table.setExisting [Sql.to (.delivered) True] (.id) (Sql.is 9))
+  ),
+  ("a new parcel put in", Parcels.table.insertOrChange (newParcel 6 "SW6" "cy" 5 (Some 7) False)),
+  ("a parcel put in as it is", Parcels.table.insertOrChange (newParcel 1 "SW1" "ada" 20 None True)),
+  ("a parcel with events put in over itself", Parcels.table.insertOrChange (newParcel 3 "SW3b" "o'brien" 0 None True)),
+  (
+    "a new parcel put in with a tracking that is taken",
+    Parcels.table.insertOrChange (newParcel 6 "SW1" "cy" 5 None False)
+  ),
+  ("a parcel put in with another's tracking", Parcels.table.insertOrChange (newParcel 2 "SW1" "cy" 5 None False)),
+  (
+    "a parcel put in whose courier isn't there",
+    Parcels.table.insertOrChange (newParcel 2 "SW2" "cy" 5 (Some 99) False)
+  ),
+  (
+    "a parcel put in with another's tracking and a courier that isn't there",
+    Parcels.table.insertOrChange (newParcel 2 "SW1" "cy" 5 (Some 99) False)
+  ),
+  (
+    "a parcel put in heavier than bigint",
+    Parcels.table.insertOrChange (newParcel 2 "SW2" "cy" (largest + 1) None False)
+  ),
+  ("a parcel put in with a zero byte", Parcels.table.insertOrChange (newParcel 2 "SW\u{0}2" "cy" 5 None False)),
+  ("a courier with parcels put in under another name", Couriers.table.insertOrChange (newCourier 7 "Tortoise")),
+  (
+    "a courier put in twice in one transaction",
+    Couriers.table.insertOrChange (newCourier 10 "Tortoise")
+      |> .then (Couriers.table.insertOrChange (newCourier 10 "Swift"))
+  ),
+  (
+    "a courier put in, then an insert that clashes: neither",
+    Couriers.table.insertOrChange (newCourier 7 "Tortoise") |> .then (Couriers.table.insert (newCourier 7 "Swift"))
   ),
   ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] (.id) (Sql.is 1)),
   (
@@ -1968,6 +2004,7 @@ def visitChanges (diary: Diary): List (Kind (Sql.Change Visit)) := [
 def visitWriteKinds (diary: Diary): List (Kind (Text, Sql.Write Diary)) := [
   { kind = "visits, insert", draw = name => (name, Visits.table.insert (genVisit diary)) },
   { kind = "visits, change", draw = name => (name, Visits.table.change (genVisit diary)) },
+  { kind = "visits, put in", draw = name => (name, Visits.table.insertOrChange (genVisit diary)) },
   { kind = "visits, delete", draw = name => (name, Visits.table.deleteThat (visitCondition diary 1)) },
   for one in visitChanges diary => {
     kind = "visits, set ${one.kind}",
@@ -2232,9 +2269,12 @@ def houseWriteKinds: List (Kind (Text, Sql.Write House)) :=
     { kind = "house, insert a place", draw = name => (name, Places.table.insert (genPlace (small 9))) },
     setBooths,
     { kind = "house, change a place", draw = name => (name, Places.table.change (genPlace (small 9))) },
+    { kind = "house, put in a place", draw = name => (name, Places.table.insertOrChange (genPlace (small 9))) },
     setPlaces,
     { kind = "house, insert a booth", draw = name => (name, Booths.table.insert (genBooth ())) },
     { kind = "house, change a booth", draw = name => (name, Booths.table.change (genBooth ())) },
+    { kind = "house, put in a booth", draw = name => (name, Booths.table.insertOrChange (genBooth ())) },
+    { kind = "house, put in a shift", draw = name => (name, Shifts.table.insertOrChange (genShift (small 9))) },
     setBooths,
     setPlaces,
     { kind = "house, insert a shift", draw = name => (name, Shifts.table.insert (genShift (small 9))) },

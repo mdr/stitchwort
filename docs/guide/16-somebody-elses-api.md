@@ -159,10 +159,15 @@ def settle (order: Nat) (standing: Standing) (payment: Option Text): Sql.Write B
     [Sql.to .standing standing, Sql.to .payment payment]
     (((Sql.is order).on .id).and ((Sql.is Paid).not.on .standing))
 
---| Saves it. A refusal would be a mistake of ours, since no constraint is in the way.
+--| Saves it. A refusal would be a mistake of ours: no constraint is in the way, and `Payment.clash` has looked at
+--| what isn't ours.
 def written (write: Sql.Write Bakery): {Sql Bakery, Fail} () := match write.save with
   | Ok _ => ()
   | Err clash => Fail.fail "the database refused a write: ${clash}"
+
+--| Why the database can't hold what the API says of a payment, if it can't: its id may be any text.
+def Payment.clash (payment: Payment): Option Sql.Clash :=
+  payment.reference.toNat.flatMap (order => (settle order Paid (Some payment.id)).refused)
 
 --| Whatever the API says of a payment comes through here, whether we asked or it told us.
 def hear (payment: Payment): {Sql Bakery, Fail} () :=
@@ -176,11 +181,17 @@ def hear (payment: Payment): {Sql Bakery, Fail} () :=
 
 The answer to our call comes through `hear`, and so will the API's own messages. `settle` looks and writes in one statement: it changes the order only if it isn't paid yet. So it doesn't matter how often the news comes, or which news comes first. Without that condition an old "failed" that arrives late would undo a payment.
 
+**What they send may be more than the database can hold.** `written` ends the program at a refused write, which is right for what is ours: that would be a mistake in the program. But `payment.id` is theirs, and could have the character U+0000 in it, which PostgreSQL doesn't store; a number of theirs could be too big for a `bigint`. With `written` alone, one such answer would end every round at that order, and the orders after it would never be asked for. A write knows such a clash before anything is sent, so `Payment.clash` asks it, with `.refused`. Whoever has the payment then logs it and passes it over, as `answered` does below.
+
+Do the same wherever you copy rows of somebody else's into a table: `match write.refused with`, `Some clash` is a line for the log, and `None` is saved. `refused` finds what no database could hold. A clash with the rows that are there, such as a second row with the same key, is found only when the write is saved: where their data can bring that about too, `match` on `write.save` itself, as `placed` does.
+
 Money that was taken wins over everything else here. An order we had given up on, or thought declined, becomes `Paid` when we hear that it was.
 
 ## The worker
 
-Who calls? Not the route: [below](#why-the-route-doesnt-call) is why. A second program does, over the same database:
+Who calls? Not the route: [below](#why-the-route-doesnt-call) is why. A second program does, over the same database.
+
+One thing to settle before you write yours: **a worker that you want to prove something about returns its lines for the log**, as `collect` and `round` do here, and `rounds` prints them. The laws for workers ([below](#the-workers-round)) are for a program that performs `Client`, `Clock`, `Sql` and `Fail` and nothing else. One that performs `Emit` or `IO` as well, to log as it goes, runs just as well, and has no law for its loops. The price is that a round which fails loses its lines.
 
 <!-- snippet: bakery.sw#worker -->
 ```stitchwort
@@ -189,8 +200,11 @@ def orderBy (id: Nat): Sql.Query Bakery Order := Orders.table.all |> .whereIs .i
 --| Writes down what the API answered. `Some` is a line for the log: the order still waits, and is asked for again.
 def answered (id: Nat) (answer: Result Payment Problem): {Sql Bakery, Fail} Option Text := match answer with
   | Ok payment =>
-    hear payment
-    None
+    match payment.clash with
+      | Some clash => Some "order ${id}: an answer that can't be saved, look at the payment API: ${clash}"
+      | None =>
+        hear payment
+        None
   | Err (Refused response _) if response.status == Status.of 402 =>
     written (settle id Declined None)
     None
@@ -234,6 +248,7 @@ What each answer means:
 | a payment still `Processing`, or a word we don't know | waits, and is asked for again |
 | 402, the card was refused | `Declined`: asking again won't help |
 | no answer, a 500, an answer that doesn't read | waits: we can't know, so we ask again with the same key |
+| a payment that the database can't hold | waits, with a line in the log each time, and is `Unsure` in the end |
 
 Two workers at once do no harm. Both may ask for the same order, with the same key.
 
@@ -277,7 +292,7 @@ def main (): {IO, Fail, Partial} () := match IO.args () with
   | _ => Fail.fail "say `serve` or `work`"
 ```
 
-`onHost` is chapter 14's `main` with `Client.overNet` inside. `Client.signedIn` puts our API key on each call.
+`onHost` is chapter 14's `main` with `Client.overNet` inside. `Client.signedIn` puts our API key on each call. An API that wants a sign-in first, for a token that runs out, has [`Client.signedInBy`](12-write-a-service.md#signing-in-for-a-token) there instead.
 
 ```sh
 $ stitchwort run bakery.sw -- serve
@@ -316,14 +331,18 @@ type Event = { payment: Payment }
 
 def told (key: Secret) (request: Request): {Sql Bakery, Fail, Throw ApiError} Response :=
   if !(signedBy key request) then Http.refuse Status.unauthorized "bad_signature" "this isn't signed by the payment API"
-  hear (request.json Event).payment
-  Http.noContent
+  let payment := (request.json Event).payment
+  match payment.clash with
+    | Some clash => Fail.fail "a message about a payment that can't be saved: ${clash}"
+    | None =>
+      hear payment
+      Http.noContent
 ```
 
 - **Check the bytes as they came.** `request.body` is what was signed. The same JSON read and written again may have other spaces, and another signature.
 - **Compare with `Crypto.sameBytes`**, not `==`. `==` stops at the first difference, and its time tells a forger how much of a guess was right.
 - **Look at the signature first**, before reading the JSON. A wrong one is a 401.
-- **Answer 2xx once it is saved.** Any other answer, and the API sends it again. If our database is down, `hear` fails, the answer is a 500, and that is right.
+- **Answer 2xx once it is saved.** Any other answer, and the API sends it again. If our database is down, `hear` fails, the answer is a 500, and that is right. So is a 500 for a payment that the database can't hold: it isn't saved, and the reason is in our log.
 
 Each API has its own form of signature. Stripe's header holds a time too, `t=…,v1=…`. The time and the body are signed together, so that an old message can't be sent again later, and Stripe's libraries refuse one more than five minutes old ([Stripe](https://docs.stripe.com/webhooks)).
 
@@ -432,6 +451,17 @@ def after (what: Happening): Bakery := (Sql.onModel waiting Kept (happen what)).
 
 test "no answer: the order waits, to be asked for again" := after (Asking silent) == waiting
 
+test "an answer that can't be saved is logged, and the next order still gets its own" :=
+  let order := (id: Nat) =>
+    { id, cake = "lemon", card = "card_ada", pence = 2400, placed = noon, standing = Waiting, payment = None }
+  let odd := (shownPayment "succeeded").replace "pay_7" "pay\\u0000"
+  let next := (shownPayment "succeeded").replace "\"reference\":\"1\"" "\"reference\":\"2\""
+  let answers: Client.Answers := made _ => Ok (Http.okText "application/json" (if made == 0 then odd else next))
+  let (bakery, lines) := Sql.onModel { orders = [order 1, order 2] } Kept (() =>
+    Clock.fixed noon (() => Fail.toResult (() => Client.given answers (() => round api))))
+  bakery.orders.map .standing == [Waiting, Paid]
+    ∧ lines == Ok ["order 1: an answer that can't be saved, look at the payment API: CantHold \"orders\" \"payment\""]
+
 test "402 is an answer: the card is declined" :=
   (after (Asking (_ _ => Ok (Response.empty (Status.of 402))))).orders.map .standing == [Declined]
 
@@ -539,7 +569,7 @@ At a write, the fact about it does the work. `(settles order Unsure None).step` 
 
 `roundKeepsPaid` says it with chapter 15's `Sql.keeps`: others may write between any two steps of the round, if what they write keeps the rule too.
 
-For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler.
+For a request's handler, which may refuse, the same laws are `Sql.StepsCalling`'s. The function has to list exactly the abilities that the law does: `{Client, Clock, Sql db, Fail}` for a worker, and `Throw` too for a handler. With `Emit` in the list as well, the statement is refused with `E-ABILITY`; that is why this worker [returns its lines](#the-worker).
 
 ### The service
 
@@ -655,6 +685,7 @@ The answers of the two are of different types, and the rule isn't about them, so
 - **`retry-after`** on a 429 or a 503 says how long to wait. `problem.retryAfter (Clock.now ())` gives it, whether they send seconds or a date. Put a limit to it, since the number is theirs ([chapter 12](12-write-a-service.md#calling-an-http-api)). A program that may stand still meanwhile puts `Client.waiting` round its calls ([chapter 12](12-write-a-service.md#waiting-for-a-rate-limit)).
 - **A form for a body**, as many payment APIs want: `.form` on the path, in place of `.body T` ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 - **A list with one item that doesn't read**: `List (Json.Tried T)` keeps the others ([chapter 12](12-write-a-service.md#calling-an-http-api)).
+- **A copy of their list in a table of yours**: `table.insertOrChange row` for each item, new or not ([chapter 14](14-a-service-with-a-database.md#writes-and-why-one-is-refused)). Don't save it with `written`, which fails. The values are theirs, and one the database can't hold, such as a number past `bigint`, would end every sync at that item. Ask `write.refused` first, or `match` on the answer, then log the item and go on.
 - **Headers of a good answer**, such as a request's number for their support: `Client.callWhole` gives the response too ([chapter 12](12-write-a-service.md#calling-an-http-api)).
 
 ## What isn't there

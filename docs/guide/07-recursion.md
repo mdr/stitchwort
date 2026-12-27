@@ -298,9 +298,28 @@ def Step.total (step: Step): Nat := match step with
 test "steps" := Step.total { cost = 2, next = Some { cost = 3, next = None } } == 5
 ```
 
-With `step.next.map (.total)` in its place the function is refused, and the message gives a `match` to write. What a pair holds, or a container you declare yourself, is named by a pattern in the same way. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
+With `step.next.map (.total)` in its place the function is refused, and the message gives a `match` to write.
 
-For a list, without the measure or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`.
+A list of pairs, such as the fields of a JSON object, has no `attach` that says a pair's value is smaller. A second function takes the list apart by patterns; the two call each other, each on a part of what it was given, so neither needs a measure:
+
+<!-- snippet: recursion.sw#pairs -->
+```stitchwort
+type Json = | Amount (value: Nat) | Object (fields: List (Text, Json))
+
+def Json.total (json: Json): Nat := match json with
+  | Amount value => value
+  | Object fields => Json.totalOf fields
+
+def Json.totalOf (parts: List (Text, Json)): Nat := match parts with
+  | [] => 0
+  | [(_, part), ..rest] => Json.total part + Json.totalOf rest
+
+test "fields" := Json.total (Object [("a", Amount 1), ("b", Object [("c", Amount 2)])]) == 3
+```
+
+The same goes for a list in a type with a field of its own called `size`, as there is no other `size` then. The compiler also generates an induction principle, `Packet.induct`, for proofs ([chapter 10](10-proofs.md)). [syntax.md](../syntax.md#declaration-order) has the rules and their limits.
+
+For a list, without the measure or with a plain `items.map`, the function is refused (`E-TERMINATION`), and the message gives the measure and the `attach` to write. The list has to be one that a pattern names, as `items` is here: with `packet.items` the compiler doesn't see that the list is part of `packet`. An `Array` field does as well, with `items.toList.attach`, and so does a list in an `Option`, once a `match` has named it.
 
 ## Asking for a loop: `@[tailrec]`
 

@@ -1741,3 +1741,117 @@ locale and an ICU one: all 1,512 pairs, and names made of quotes, wildcards,
 emoji, combining accents, right-to-left letters and both cases of seven
 scripts. A library broken on purpose, in the folding and in the array's
 quoting, was found each time.
+
+## A row put in, new or not (`Sql/InsertOrChange.sw`, SW-8716)
+
+A sync writes each item of somebody else's list, whether it met the item
+before or not. `insert` refuses the second time and `change` does nothing the
+first. Trial 12 wrote a delete and an insert in one: two statements for each
+row at every sync, `StillUsed` as soon as another table refers to the row, and
+most of a proof's 115 lines (docs/reviews/SW-8713-trial-12-in-step.md).
+
+```stitchwort
+Refunds.table.insertOrChange refund   -- a Sql.Write, saved, joined and refused as the others are
+```
+
+**The name** is provisional. `insertOrChange` is made of the two writes it is
+one or the other of, and is found by who looks for either. The second choice
+is `upsert`, which people who know SQL search for; its doc has the SQL.
+`put` can't be: it is a field of `Sql.Table`, how the model's rows are
+replaced. `Map.insert` replaces, and `Table.insert` refuses, so `insert` with
+another word beside it was out too.
+
+**Which key.** The table's own, `on conflict (key columns) do update`, of
+however many columns. PostgreSQL
+[infers](https://www.postgresql.org/docs/18/sql-insert.html) from the columns
+the unique index that has exactly those. It must not be deferrable, which
+`Sql.verify` stops on already. A clash on *another* unique column is a 23505
+from the same statement, so it is asked for first, as `change` does
+(`Sql.Table.blocking`: another row with that value), and is `Taken`. A key
+column isn't in the `set`, since it would be set to what it is. A table that
+is all key gets `do nothing`.
+
+**Refused before sending,** by the rules of `insert`:
+
+- *A number the database makes* (`withMade`): `IsMade`, whatever the key is.
+  PostgreSQL refuses to be given one (428C9), and a row that has its number
+  was there before, so `add` and `change` say all there is to say.
+- *Defaults.* Every column of the row is sent, so none is used. A column that
+  the database has and the row type hasn't keeps its value in a row that was
+  there, and gets its default in a new one. (Delete and insert loses it.)
+- *Versions.* The library has none; a table with one would want a refusal
+  here, since the caller hasn't read the row.
+
+**What it returns: nothing.** The command's answer is `INSERT 0 1` in both
+cases ("the number of rows inserted or updated"). PostgreSQL 18 can say it:
+`returning old.id is null`, since old values are null for a new row. 17 has no
+documented way. It would also need a write that answers something, as
+`Sql.Add` does, with a law for the answer. Who needs to know reads first in
+the same transaction.
+
+**Two at once.** The documents promise "an atomic INSERT or UPDATE outcome …
+even under high concurrency", and in Read Committed the update may touch a row
+that the statement can't see. They
+[don't say](https://www.postgresql.org/docs/18/transaction-iso.html) what
+happens above that level, so it was run on 18.6 (table below): serializable
+answers 40001 for a key saved unseen, exactly as for `do nothing`, and the
+handler runs the transaction again (rules 6 to 8 of
+docs/reviews/serializable-rerun.md). An unseen row with the same value in
+another unique column is a 23505, though it was asked for; the handler knows
+that the write asked (`Sql.Live.asksTaken`) and runs it again. So nothing in
+the handler had to change.
+
+**On the model** the new row goes in front and any row with its key goes out:
+`[new, ..rows.filter (table.isOther new)]`. The order of a model's rows means
+nothing. This form, and not a replacement in place, has laws that need nothing
+known of the rows before.
+
+**The laws** (`Sql/InsertOrChangeLaws.sw`):
+
+| Law | In words |
+|---|---|
+| `insertOrChangeSaved`, `Rows`, `Row`, `Keeps` | the row is there, the rows with another key are as they were, and no others; other tables are untouched |
+| `insertOrChangeKeyed`, `Checked`, `Intact`, `Keeps.insertOrChange` | what the table declares stays true, so `Sql.Write.Keeps.step` takes it |
+| `insertOrChangeSucceeds`, `insertOrChangeSaves` | saved, when no other row has its unique values and its references are there; the short one is for a table with only a key |
+| `insertOrChangeStillThere` | rows that point at the table's key don't stand in the way |
+| `insertOrChangeTwice` | saved twice is saved once: the second answers `Ok` with the same state |
+| `putAllInTwice` | the same for the rows that a list leaves, each of them saved, with one key in it twice too |
+
+`Sql.Write.thenSaves`, which the trial missed as well, is beside `thenSaved`:
+two writes joined are saved when each is.
+
+**A list in one statement: not now.** One key twice in it is an error in
+PostgreSQL (21000, "cannot affect row a second time"), so it would need a
+rule for such a list, limits (65,535 parameters), and an answer to one bad
+row among many. A loop costs a round trip for each row.
+Nothing has asked for more yet.
+
+**Not done:** a row that is as it was is written again all the same. `where …
+is distinct from …` on the update would spare the table and its log that, for
+a statement twice as long.
+
+**Run on PostgreSQL 18.6**, two sessions in psql, the second saving between
+the first's snapshot and its write:
+
+| The first writes | Level | Answer |
+|---|---|---|
+| `do update`, the key saved unseen | serializable | 40001 |
+| `do update`, the key saved unseen | read committed | updates the unseen row |
+| `do nothing`, the key saved unseen | serializable | 40001 |
+| `do update`, the row changed unseen | serializable | 40001 |
+| `do update`, another unique value saved unseen | serializable | 23505 |
+| `do update`, a deferrable key | any | 55000 |
+
+**Compared** by the library's own programs, which now draw this write too:
+`postgres-conformance/agreement.sw` (12 fixed cases, among them a row with
+events, another row's tracking and values that can't be held, and six
+generated kinds, keys of two columns and tables with checks) had no
+difference but the one known, in the C locale and an ICU one. With the
+question before the insert taken out on purpose it had four.
+`sql-over-postgres/race.sw`, four sessions after the same keys, had an order
+of the transactions for every one of its 300 rounds, 229 of these writes among
+them.
+
+**Trial 12 with it:** its `put` is `Refunds.table.insertOrChange row`, and
+its proof that a second sync changes nothing went from 115 lines to 31, with
+the statement as it was.
