@@ -1,0 +1,46 @@
+-- SW-8771 rewrote `Crypto.Sha256.asDefined` so that it waits for an unknown
+-- message in one place, and its native was pinned to the new definition. This
+-- proves the new one equal to the old, which the native was reviewed against.
+import Std (Bytes, Crypto, Eq, List, Nat)
+
+--| The definition of SW-8000, word for word.
+def before (message: Bytes): Bytes :=
+  let padded := Crypto.Sha256.pad message.toNats
+  let s := Crypto.Sha256.Chain.initial.blocks (padded.length / 64) padded
+  Bytes.fromNats ([s.a, s.b, s.c, s.d, s.e, s.f, s.g, s.h].concatMap (Crypto.Sha256.bigEndian 4))
+
+theorem bigEndianLength ∀ (width n: Nat): (Crypto.Sha256.bigEndian width n).length = width := match width with
+  | Zero => byComputing
+  | Succ less => rewrite bigEndianLength less n
+
+--| The blocks counted are those of the padded message.
+theorem sameBlocks ∀ (bytes: List Nat):
+    (bytes ++ List.replicate 72 0).length / 64 = (Crypto.Sha256.pad bytes).length / 64 :=
+  let zeros := (119 - bytes.length % 64) % 64
+  let length := Crypto.Sha256.bigEndian 8 (bytes.length * 8)
+  let after: (List.replicate zeros 0 ++ length).length = zeros + 8 :=
+    rewrite List.lengthAppend (List.replicate zeros 0) length, List.lengthReplicate 0 zeros then
+      Eq.cong (n => zeros + n) (bigEndianLength 8 (bytes.length * 8))
+  let padded: (Crypto.Sha256.pad bytes).length = bytes.length + 1 + zeros + 8 :=
+    Eq.trans
+      (List.lengthAppend bytes ([128] ++ List.replicate zeros 0 ++ length))
+      (Eq.trans (Eq.cong (n => bytes.length + Succ n) after) arithmetic)
+  let counted: (bytes ++ List.replicate 72 0).length / 64 = (bytes.length + 1 + zeros + 8) / 64 :=
+    rewrite List.lengthAppend bytes (List.replicate 72 0), List.lengthReplicate 0 72 then arithmetic
+  Eq.trans counted (Eq.cong (n => n / 64) padded).flipped
+
+--| With a block or more, `digest` is the hash value after all of them.
+theorem digestIs ∀ (blocks: Nat) (message: List Nat)
+    (some: 1 ≤ blocks):
+    Crypto.Sha256.digest blocks message
+      = (
+        let s := Crypto.Sha256.Chain.initial.blocks blocks (Crypto.Sha256.pad message)
+        Bytes.fromNats ([s.a, s.b, s.c, s.d, s.e, s.f, s.g, s.h].concatMap (Crypto.Sha256.bigEndian 4))) :=
+  match blocks with
+    | Succ _ => byComputing
+
+theorem same ∀ (message: Bytes): Crypto.sha256 message = before message :=
+  let bytes := message.toNats
+  let some: 1 ≤ (bytes ++ List.replicate 72 0).length / 64 :=
+    rewrite List.lengthAppend bytes (List.replicate 72 0), List.lengthReplicate 0 72 then arithmetic
+  Eq.trans (digestIs ((bytes ++ List.replicate 72 0).length / 64) bytes some) (rewrite sameBlocks bytes)

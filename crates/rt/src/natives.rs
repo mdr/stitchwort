@@ -1135,17 +1135,17 @@ const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
     (
         Builtin::CryptoSha256,
         BytesNative::Sha256,
-        "c6b51e1fb4e37c62af6470f31879b59638f5f0a746e24c492d668ebf4135eecf",
+        "cd91014f05aefc3c3fac719be6a49587e24d19449f10b3f880e680cea743184e",
     ),
     (
         Builtin::CryptoHmacSha256,
         BytesNative::HmacSha256,
-        "0836af6fb439f8956ad4b5c57640bff8e611ff3c3ff3ecb1a5503d397d4bcf6e",
+        "8a0b83fbb24288ebc450c404395b82ab7ee49c3596f16037de759021e262175d",
     ),
     (
         Builtin::CryptoPbkdf2HmacSha256,
         BytesNative::Pbkdf2HmacSha256,
-        "fc47aeb239a416903dddc758b79364decfd73cf581d03b2a2da5dd18c96af8a5",
+        "a315d49dc4f2b7c90bd938c7105ef0fbc0cf12e458e988fc6a0ee4bd8b674546",
     ),
     (
         Builtin::CryptoSameBytes,
