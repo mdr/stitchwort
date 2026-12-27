@@ -411,8 +411,7 @@ pub(super) fn holes_by_arguments(
     cx.e.decl.holes_by_arguments.set(key);
     let again = fallback_inferred(cx, expr, expected, named);
     cx.e.decl.holes_by_arguments.set(0);
-    fired.outcome(&again);
-    match again {
+    match fired.finish(again) {
         Ok(term) => {
             note_rescued(cx);
             Ok(term)
@@ -457,7 +456,8 @@ pub(super) fn fallback_inferred(
     named: &Value,
 ) -> Result<Term> {
     if cx.e.decl.lambda_waits.get() == LambdaWaits::Unasked {
-        return waiting_for_the_outermost(cx, expr, expected, named);
+        let checked = waiting_for_the_outermost(cx, expr, expected, named);
+        return crate::retries::after_first(checked);
     }
     let (term, found) = infer_expecting(cx, expr, expected, named, false)?;
     inferred_against(cx, expr, (term, found), expected, named)
@@ -1726,8 +1726,7 @@ pub(super) fn propagate(
             };
             let off = &cx.e.decl.no_variable_propagation;
             off.set(off.get() - 1);
-            fired.outcome(&result);
-            Ok(Some(result))
+            Ok(Some(fired.finish(result)))
         }
         Err(first) if plan.by_arguments => {
             let Propagation { snapshot, args, .. } = *plan;
@@ -1738,8 +1737,7 @@ pub(super) fn propagate(
                 &first,
             );
             let result = after_arguments_failed(cx, expr, expected, named);
-            fired.outcome(&result);
-            Ok(Some(match result {
+            Ok(Some(match fired.finish(result) {
                 Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => Err(first),
                 result => result,
             }))
@@ -1813,8 +1811,7 @@ pub(super) fn fallback_holding_lambdas(
     };
     let off = &cx.e.decl.no_holding;
     off.set(off.get() - 1);
-    fired.outcome(&ordinary);
-    match ordinary {
+    match fired.finish(ordinary) {
         Err(e) if !crate::undo::fatal(&e) && !about_whole(expr, &held_error) => Err(held_error),
         ordinary => ordinary,
     }
@@ -2001,7 +1998,7 @@ pub(super) fn propagate_failed(
         &cx.e.decl.no_propagation
     };
     off.set(off.get() - 1);
-    fired.outcome(&old);
+    let old = fired.finish(old);
     // Both fail inside the same argument: the first knew what the
     // argument must prove, where the second only had unknowns (a
     // `rewrite` in `Eq.trans (List.filterSkip _ _ _ (rewrite …)) e`

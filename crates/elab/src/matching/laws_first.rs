@@ -105,7 +105,7 @@ pub(super) fn again_or(
             Err(first)
         }
     };
-    fired.outcome(&result);
+    let result = fired.finish(result);
     (cx.e.decl.further).tried(span, result.is_ok(), took);
     result
 }

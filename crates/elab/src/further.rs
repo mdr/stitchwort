@@ -398,13 +398,19 @@ impl Elaborator {
         });
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
-            return second;
+            // Where the tactics that failed have their proofs now, the first
+            // check's error isn't what is wrong.
+            return match elsewhere {
+                true => second,
+                false => retries::ran_out_after(&e, second),
+            };
         }
+        let ran_out = retries::ran_out(&second);
         self.put_back(&before, aside);
         if e.kind == Kind::Resource(Limit::Depth) {
             self.kernel.machine.budget.too_much_pending();
         }
-        Err(e)
+        retries::with_ran_out(Err(e), ran_out)
     }
 
     pub(crate) fn before_check(&self) -> Before {

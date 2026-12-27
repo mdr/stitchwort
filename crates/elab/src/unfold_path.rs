@@ -167,7 +167,8 @@ pub(crate) fn late_retried<'e, T>(
             said.again(cx);
             Err(first)
         }
-        (again, _) => again,
+        (again, Some(first)) => crate::retries::ran_out_after(&first, again),
+        (again, None) => again,
     }
 }
 
@@ -244,8 +245,7 @@ pub(crate) fn retried<T>(
             let _noted = crate::progress::retrying(cx.e, &e);
             let fired = crate::retries::fire(crate::retries::Site::UnfoldPath, None, &e);
             let result = without(|| once(cx));
-            fired.outcome(&result);
-            result
+            fired.finish(result)
         }
         done => done,
     }

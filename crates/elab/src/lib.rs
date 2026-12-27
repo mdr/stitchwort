@@ -4448,7 +4448,7 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
         let again = attempt(self);
         drop(telling);
-        fired.outcome(&again);
+        let again = fired.finish(again);
         self.decl.settle_propositions.set(outer_on);
         self.decl.proposition_waited.set(outer_waited);
         match again {
@@ -4531,7 +4531,7 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::VariablesBody, None, &first_error);
         let again = attempt(self);
         drop(telling);
-        fired.outcome(&again);
+        let again = fired.finish(again);
         self.failed_part_retried(outer_part);
         self.decl.variable_propagation.set(outer_on);
         self.decl.variable_plans.set(outer_plans);
@@ -4628,7 +4628,7 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
         let again = attempt(self);
         drop(telling);
-        fired.outcome(&again);
+        let again = fired.finish(again);
         self.failed_part_retried(outer_part);
         self.decl.settling.set(outer_settling);
         match again {
@@ -4771,9 +4771,10 @@ impl Elaborator {
         });
         fired.outcome(&second);
         self.decl.row_seeds.borrow_mut().clear();
+        let ran_out = retries::ran_out(&second);
         match second {
             Ok(second) => Ok(second),
-            Err(_) => again(self),
+            Err(_) => retries::with_ran_out(again(self), ran_out),
         }
     }
 
@@ -4851,6 +4852,8 @@ impl Elaborator {
             Err(e) => e.kind == Kind::OpenGoal,
         };
         let mut early = None;
+        // What one of the further attempts ran out of.
+        let mut ran_out = None;
         // Another of the body's retries may have saved it since.
         first = match first {
             Err(e) if matches!(waited, SettleOff::Waited | SettleOff::OrderWaited) => {
@@ -4865,6 +4868,7 @@ impl Elaborator {
                 let seeded = again(self);
                 let held = effects::seeded_rows_hold_their_seeds(self);
                 fired.outcome(&seeded);
+                ran_out = retries::ran_out(&seeded);
                 self.decl.row_seeds.borrow_mut().clear();
                 if held && answers(&seeded) {
                     *self.decl.moved_open.borrow_mut() = outer;
@@ -4901,7 +4905,7 @@ impl Elaborator {
                     let fired = retries::fire(retries::Site::SettleBody, None, &e);
                     let alone = again(self);
                     drop(telling);
-                    fired.outcome(&alone);
+                    let alone = fired.finish(alone);
                     self.decl.settle_off.set(SettleOff::AtOnce);
                     match alone {
                         Err(alone) if !undo::fatal(&alone) && settled_error_first(&e, &alone) => {
@@ -4941,6 +4945,7 @@ impl Elaborator {
                 let fired = retries::fire(retries::Site::RowsKnown, None, &first_error);
                 let run = again(self);
                 fired.outcome(&run);
+                ran_out = ran_out.or_else(|| retries::ran_out(&run));
                 seeds = effects::rows_moved_open(self);
                 if answers(&run) {
                     known = Some(run);
@@ -4980,6 +4985,7 @@ impl Elaborator {
             // As in [`Self::rows_in_order`].
             let held = effects::seeded_rows_hold_their_seeds(self);
             fired.outcome(&seeded);
+            ran_out = ran_out.or_else(|| retries::ran_out(&seeded));
             self.decl.row_seeds.borrow_mut().clear();
             let past = matches!(&seeded, Err(e) if !undo::fatal(e) && further_on(e, &first_error));
             if held && (answers(&seeded) || past) {
@@ -4992,7 +4998,7 @@ impl Elaborator {
         self.decl.outer_rows.set(outer_rows);
         let known = known.unwrap_or_else(|| again(self));
         self.decl.settle_off.set(outer_off);
-        known
+        retries::with_ran_out(known, ran_out)
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
@@ -5040,8 +5046,8 @@ impl Elaborator {
         let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
         let literals = noted.on;
-        let mut second = again(self, noted);
-        fired.outcome(&second);
+        let second = again(self, noted);
+        let mut second = fired.finish(second);
         // An item's clash that its literal didn't take, or a named function
         // that a lambda in its place doesn't help: the error is the first
         // attempt's.
@@ -5765,8 +5771,12 @@ impl Elaborator {
                         {
                             continue;
                         }
+                        let first_ways = |(_, o): &(usize, Diagnostic)| {
+                            (o.detail.as_ref()).and_then(|detail| detail.failed_first.clone())
+                        };
+                        let firsts: Vec<Diagnostic> = out.iter().filter_map(first_ways).collect();
                         let repeated = at.is_some_and(|at| seen.contains(&at))
-                            || out.iter().any(|(_, o)| {
+                            || (out.iter().map(|(_, o)| o)).chain(&firsts).any(|o| {
                                 o.code == d.code
                                     && o.message == d.message
                                     && o.labels.first().map(|l| l.span) == at

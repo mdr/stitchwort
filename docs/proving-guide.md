@@ -1732,6 +1732,11 @@ Each was run on the example named; the output is quoted, shortened.
   limit and a backtrace on stderr with file and line numbers
   (`RUST_BACKTRACE` isn't needed; docs/testing.md).
 
+  A declaration is often checked in several ways. Where one found an error
+  and another ran out, the error is reported, with a note that another way ran
+  out: look at the error first, but the proof may be right and only too
+  expensive to check.
+
   A check can take minutes before it runs out (its limit is 10 billion
   evaluation steps, and some of the ways of checking a declaration that are
   tried after one failed have a limit of their own). While it runs, `stitchwort check` says which

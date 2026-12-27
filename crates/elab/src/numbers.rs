@@ -1595,7 +1595,7 @@ pub(crate) fn group(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Resu
                 said.again(cx);
                 Err(first)
             }
-            done => done,
+            done => crate::retries::ran_out_after(&first, done),
         };
     }
     group_literals(cx, expr, expected, false)

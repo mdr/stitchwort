@@ -125,7 +125,7 @@ impl Elaborator {
         let ended = self.kernel.machine.budget.restore_attempt(saved);
         self.decl.cases_followed.again.set(false);
         drop(telling);
-        fired.outcome(&second);
+        let second = fired.finish(second);
         if second.is_ok() || ended {
             return second;
         }
