@@ -3806,7 +3806,7 @@ fn as_dot_notation(
     let all: Vec<Arg> = std::iter::once(Arg::Explicit(recv))
         .chain(args.iter().copied())
         .collect();
-    crate::check::error_past(&all, first, done)
+    crate::check::dot_error(&all, first, done)
 }
 
 /// Which dot call: the identity of its `Expr::Field`, or of the queue's
