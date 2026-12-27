@@ -3720,3 +3720,156 @@ fn searches_of_files_on_their_own_share_no_definitions() {
         closes(proofs(a_edited), "a edited");
     });
 }
+
+/// The names that `stitchwort/search` finds for `query` in the session's
+/// document.
+fn found_names(s: &mut Session, query: &str) -> Vec<String> {
+    let answer = s.request_searched(
+        "stitchwort/search",
+        json!({"textDocument": {"uri": URI}, "query": query}),
+    );
+    (answer["results"].as_array())
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|r| r["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// A new cache folder with links to the entries of the shared one whose names
+/// `keep` accepts.
+fn some_entries(name: &str, keep: impl Fn(&str) -> bool) -> std::path::PathBuf {
+    let _ = common::cached_memory(STACK);
+    let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+    let part = full.with_file_name(format!("lsp-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&part);
+    std::fs::create_dir_all(part.join("check")).unwrap();
+    for entry in std::fs::read_dir(full.join("check")).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "header" || keep(&name) {
+            std::fs::hard_link(entry.path(), part.join("check").join(&name)).unwrap();
+        }
+    }
+    part
+}
+
+/// The first search in a project replays the library from the entries that
+/// the check of the project reads, and checks no library file again
+/// (SW-8835): there are no others in this cache.
+#[test]
+fn the_first_search_of_a_project_replays_the_library_its_check_wrote() {
+    big_stack(|| {
+        let cache = some_entries("checked", |name| {
+            name.contains("-std.") && name.contains("+nav+ty-")
+        });
+        let text = "namespace Demo\n\ndef f (n: Nat): Nat := n\n";
+        let memory = Arc::new(Memory::with_cache(cache.clone()));
+        memory.add(MemoryProject {
+            root: "/memory/proj".into(),
+            sources: vec!["src".into()],
+            files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
+        });
+        let mut s = Session::open_in(text, json!({}), Options::new(STACK), memory);
+        let found = found_names(&mut s, "\"f\"");
+        let counts = stitchwort_lsp::warm_search_file_counts().unwrap();
+        let _ = std::fs::remove_dir_all(&cache);
+        assert_eq!(found[0], "Demo.f");
+        let (hits, misses) = counts;
+        assert!(hits > 0 && misses < 5, "{hits} hits, {misses} misses");
+    });
+}
+
+/// A search by type from a file on its own reads the library from the cache
+/// for such files, as the search for a proof does, and leaves nothing of the
+/// file's text there (SW-8835).
+#[test]
+fn a_type_search_of_a_file_on_its_own_replays_the_library_and_keeps_nothing_of_the_file() {
+    big_stack(|| {
+        let _ = common::cached_memory(STACK);
+        let shared = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let memory = Arc::new(Memory::with_lone_cache(shared.clone()));
+        let options = Options::new(STACK);
+        let text = "namespace OnItsOwn\n\ndef unsavedName: Nat := 1\n";
+        let mut s = Session::open_in(text, json!({}), options.clone(), memory.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, memory));
+        assert_eq!(
+            found_names(&mut s, "\"unsavedName\""),
+            ["OnItsOwn.unsavedName"]
+        );
+        let (hits, misses) = stitchwort_lsp::warm_search_file_counts().unwrap();
+        assert!(hits > 0 && misses < 5, "{hits} hits, {misses} misses");
+        let kept: Vec<String> = (std::fs::read_dir(shared.join("check")).unwrap())
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("OnItsOwn"))
+            .collect();
+        assert!(kept.is_empty(), "{kept:?}");
+    });
+}
+
+/// Opens a project's file with a type error, with the check cache in `cache`:
+/// the kinds of the progress messages before the error came, and their text.
+fn progress_before_the_first_error(cache: std::path::PathBuf) -> (Vec<String>, String) {
+    let text = "namespace Demo\n\ndef wrong: Nat := \"three\"\n";
+    let memory = Arc::new(Memory::with_cache(cache));
+    memory.add(MemoryProject {
+        root: "/memory/proj".into(),
+        sources: vec!["src".into()],
+        files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
+    });
+    let mut server = Inline::new(Options::new(STACK), memory).unwrap();
+    let mut sent = Vec::new();
+    for message in [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+               "params": {"capabilities": {"window": {"workDoneProgress": true}}}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument":
+               {"uri": URI, "languageId": "stitchwort", "version": 1, "text": text}}}),
+    ] {
+        sent.extend(server.receive(&message.to_string()));
+    }
+    loop {
+        let (out, more) = server.tick();
+        sent.extend(out);
+        if !more {
+            break;
+        }
+    }
+    let sent: Vec<Value> = (sent.iter())
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect();
+    let error = (sent.iter())
+        .position(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI)
+        .expect("the error is published");
+    let values: Vec<&Value> = (sent[..error].iter())
+        .filter(|m| m["method"] == "$/progress")
+        .map(|m| &m["params"]["value"])
+        .collect();
+    let kinds = (values.iter())
+        .map(|v| v["kind"].as_str().unwrap().to_string())
+        .collect();
+    (kinds, json!(values).to_string())
+}
+
+/// A project's first errors wait for the library, so while it is checked the
+/// user is told, and how far it is (SW-8850). With every entry in the cache
+/// there is nothing to wait for, and nothing is shown.
+#[test]
+fn checking_the_library_before_a_projects_first_errors_shows_progress() {
+    big_stack(|| {
+        let _ = common::cached_memory(STACK);
+        let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        assert_eq!(progress_before_the_first_error(full).0, [""; 0]);
+
+        // But for one small folder of the library.
+        let part = some_entries("part", |name| {
+            !name.contains("-std.Vec.") && !name.starts_with(".tmp")
+        });
+        let (kinds, text) = progress_before_the_first_error(part.clone());
+        let _ = std::fs::remove_dir_all(&part);
+        assert_eq!(kinds.first().map(String::as_str), Some("begin"), "{text}");
+        assert_eq!(kinds.last().map(String::as_str), Some("end"), "{text}");
+        assert_eq!(kinds.iter().filter(|k| *k == "end").count(), 1, "{text}");
+        assert!(text.contains("Checking the standard library"), "{text}");
+        assert!(text.contains(" files. Errors in your files"), "{text}");
+    });
+}

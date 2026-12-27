@@ -911,6 +911,57 @@ impl Drop for TestCacheTurn {
     }
 }
 
+/// How a session of [`fill_library_cache`] reads the library, which its
+/// entries are keyed by.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum LibraryReader {
+    /// As the language server does ([`Session::editor_for_stack`]), with the
+    /// put-off equations that a search reads.
+    Editor,
+    /// As `stitchwort goal` does.
+    Goal,
+}
+
+/// Fills the check cache folder `cache` with the whole library for the tests
+/// that share it, unless it is full: one process at a time, the others
+/// waiting ([`TestCacheTurn`]), and file by file, so one that is stopped
+/// leaves the next only the rest. Whether this call filled it. The lock and
+/// the marker are in the folder: deleting it deletes the marker that says it
+/// is full.
+///
+/// The marker only saves work. An entry is found by a key of the build, the
+/// library's text and the session's options, so a cache that isn't full, or
+/// is another build's, makes a test slow and nothing else.
+#[doc(hidden)]
+pub fn fill_library_cache(
+    cache: &std::path::Path,
+    stack: usize,
+    reader: LibraryReader,
+) -> std::result::Result<bool, String> {
+    let turn = TestCacheTurn::take(&cache.join("library"));
+    if !turn.is_filling() {
+        return Ok(false);
+    }
+    with_stack(stack, || {
+        let mut session = match reader {
+            LibraryReader::Editor => Session::editor_for_stack(stack),
+            LibraryReader::Goal => Session::for_stack(stack),
+        };
+        session.use_library_check_cache(cache);
+        if !session.load_libraries_for_probes() {
+            return Err("the standard library doesn't check".to_string());
+        }
+        if let LibraryReader::Editor = reader {
+            (session.elab.generate_deferred_equations())
+                .map_err(|d| format!("the library's equations: {d:?}"))?;
+        }
+        Ok(())
+    })?;
+    turn.finish();
+    Ok(true)
+}
+
 impl Session {
     /// A session for a thread with `stack` bytes of stack.
     ///
