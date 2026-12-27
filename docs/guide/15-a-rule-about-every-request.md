@@ -770,12 +770,8 @@ theorem howManyIs ∀ (hospital: Hospital): howMany.value hospital = hospital.do
 theorem somebodyCounted ∀ (doctors: List Doctor)
     (some: doctors.sumBy counts > 0):
     ∃ (doctor ∈ doctors) => doctor.oncall = True :=
-  match found: doctors.any .oncall with
-    | True => (List.anyReads doctors .oncall).forward found
-    | False =>
-      let none := List.sumByZeroIntro doctors counts (doctor there =>
-        rewrite (List.anyReadsFalse doctors .oncall).forward found doctor there)
-      arithmetic
+  let (doctor, there, counted) := List.sumByPositive doctors counts some
+  (doctor, there, cases)
 
 theorem goOffCovered ∀ (hospital after: Hospital) (doctor: Doctor)
     (before: Covered hospital)
@@ -788,7 +784,7 @@ theorem goOffCovered ∀ (hospital after: Hospital) (doctor: Doctor)
   { somebody = somebodyCounted after.doctors (arithmetic [howManyIs hospital]), keyed = Sql.Table.setKeyed done }
 ```
 
-It is a rule [about a sum](#about-a-sum) again. `setSum` says that the sum loses Alice's part and gains her new one. She counted 1 at most, so of two or more at least one is left.
+It is a rule [about a sum](#about-a-sum) again. `setSum` says that the sum loses Alice's part and gains her new one. She counted 1 at most, so of two or more at least one is left, and `List.sumByPositive` finds a doctor whom a count above 0 has counted. Going on call needs no count: `Doctors.table.setExistingSome` says that where some row was as the rule asks, some row still is, if the changes undo it for none.
 
 The proofs for the handlers and the service are of the kind shown before. Then comes what the hospital asked for:
 

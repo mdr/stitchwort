@@ -810,6 +810,32 @@ theorem Sql.Table.setRow ∀ (table: Sql.Table db row) (state after: db)
         | True => (old, member, Inl (Both byComputing same.flipped))
         | False => (old, member, Inr (Both byComputing same.flipped))
 
+--| A row that was there before a saved `set` is there after it, with the changes
+--| made if the condition was true of it. [`Sql.Table.setRow`] is the other way
+--| round: where each row after it came from.
+theorem Sql.Table.setStays ∀ [state after: db] [changes: List (Sql.Change row)] [of: FieldOf row a] [check: Sql.Test a]
+    [r: row] (table: Sql.Table db row)
+    (saved: (table.set changes of check).apply state = Ok after)
+    (there: r ∈ table.rows state):
+    (if (check.on of).holds r then Sql.Change.all changes r else r) ∈ table.rows after :=
+  rewrite (table.setSaved state after changes (check.on of) saved).left, table.stored state _ then
+    List.memMap _ r there (r => if (check.on of).holds r then Sql.Change.all changes r else r)
+
+--| A rule of the kind "at least one row …" after a saved `set`: a row there was,
+--| and there still is one, if the changes undo it for none (`keeps`).
+--|
+--|     Jobs.table.setSome done before.somethingDone (job there isDone => byComputing)
+--|
+--| `done` says that the `set` was saved, and which it was.
+theorem Sql.Table.setSome ∀ [state after: db] [changes: List (Sql.Change row)] [of: FieldOf row a] [check: Sql.Test a]
+    [holds: row → Prop] (table: Sql.Table db row)
+    (saved: (table.set changes of check).apply state = Ok after)
+    (some: ∃ (r ∈ table.rows state) => holds r)
+    (keeps: ∀ (r ∈ table.rows state) => holds r → holds (Sql.Change.all changes r)):
+    ∃ (r ∈ table.rows after) => holds r :=
+  rewrite (table.setSaved state after changes (check.on of) saved).left, table.stored state _ then
+    List.someMapIf (check.on of).holds (Sql.Change.all changes) some keeps
+
 --| A saved `set` leaves the rest of the model as it was: `other` is any
 --| part the table's rows aren't in, which `apart` says (`rows =>
 --| byComputing` for another table of a record of tables).
@@ -836,6 +862,15 @@ theorem Sql.Table.changeRow ∀ (table: Sql.Table db row) (state after: db) (new
       match held: table.key.clash old new with
         | True => (old, member, Inl (Both byComputing same.flipped))
         | False => (old, member, Inr (Both byComputing same.flipped))
+
+--| A row that was there before a saved `change` is there after it, or the new
+--| row is in its place, when it had the new row's key.
+theorem Sql.Table.changeStays ∀ [state after: db] [r new: row] (table: Sql.Table db row)
+    (saved: (table.change new).apply state = Ok after)
+    (there: r ∈ table.rows state):
+    (if table.key.clash r new then new else r) ∈ table.rows after :=
+  rewrite (table.changeSaved state after new saved).left, table.stored state _ then
+    List.memMap _ r there (r => if table.key.clash r new then new else r)
 
 --| A saved `change` leaves the rest of the model as it was: `other` is
 --| any part the table's rows aren't in, which `apart` says (`rows =>

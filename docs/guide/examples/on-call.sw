@@ -114,12 +114,8 @@ theorem howManyIs ∀ (hospital: Hospital): howMany.value hospital = hospital.do
 theorem somebodyCounted ∀ (doctors: List Doctor)
     (some: doctors.sumBy counts > 0):
     ∃ (doctor ∈ doctors) => doctor.oncall = True :=
-  match found: doctors.any .oncall with
-    | True => (List.anyReads doctors .oncall).forward found
-    | False =>
-      let none := List.sumByZeroIntro doctors counts (doctor there =>
-        rewrite (List.anyReadsFalse doctors .oncall).forward found doctor there)
-      arithmetic
+  let (doctor, there, counted) := List.sumByPositive doctors counts some
+  (doctor, there, cases)
 
 --| Where two were on call, one of them going off leaves one.
 theorem goOffCovered ∀ (hospital after: Hospital) (doctor: Doctor)
@@ -137,14 +133,8 @@ theorem goOnCovered ∀ (hospital after: Hospital) (id: Nat)
     (before: Covered hospital)
     (done: (goOn id).apply hospital = Ok after):
     Covered after :=
-  let (doctor, there, isOn) := before.somebody
-  let mark := (each: Doctor) => if ((Sql.is id).on .id).holds each then { each | oncall = True } else each
-  let stillOn: (mark doctor).oncall = True := match ((Sql.is id).on .id).holds doctor with
-    | True => byComputing
-    | False => isOn
   {
-    somebody = rewrite (goOn id).savedIs hospital after done then
-      (mark doctor, List.memMap _ doctor there mark, stillOn),
+    somebody = Doctors.table.setExistingSome done before.somebody (doctor there isOn => byComputing),
     keyed = Sql.Table.setExistingKeyed done
   }
 -- end writes-keep

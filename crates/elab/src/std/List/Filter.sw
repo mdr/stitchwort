@@ -746,6 +746,17 @@ theorem List.sumByZeroIntro ∀ (xs: List a) (f: a → Nat) (h: ∀ (x ∈ xs) =
   | [] => byComputing
   | [y, ..ys] => rewrite List.sumByCons ys y f, h y (Inl byComputing), List.sumByZeroIntro ys f (x m => h x (Inr m))
 
+--| A sum of numbers is above 0 only if one of them is: what was counted is there
+--| to be found.
+theorem List.sumByPositive ∀ (xs: List a) (f: a → Nat) (positive: xs.sumBy f > 0): ∃ (x ∈ xs) => f x > 0 :=
+  match xs with
+    | [x, ..rest] =>
+      match here: f x with
+        | Succ _ => (x, Inl byComputing, rewrite here then arithmetic)
+        | Zero =>
+          let (y, there, its) := List.sumByPositive rest f positive
+          (y, Inr there, its)
+
 --| When every term is at least `least`, the sum is at least that many
 --| times the number of terms.
 theorem List.sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat)
