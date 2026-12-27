@@ -49,11 +49,16 @@
 //!
 //! Unset (and not collecting), a retry pays one cached read of the
 //! variable, and only after it already failed.
+//!
+//! **Where the second attempt runs out** of steps, depth or size, the first's
+//! error is what the user is told, with a note that the check isn't finished
+//! (SW-8807): [`Fired::finish`], [`ran_out_after`] and [`report_first`].
+//! [`Site::first_is_the_programs`] says for which sites.
 
 use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, OnceLock};
 
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
 use crate::check::Result;
 use crate::metrics;
@@ -175,14 +180,180 @@ pub(crate) fn enabled() -> bool {
 pub(crate) struct Fired {
     site: Site,
     live: bool,
+    /// The error that made it retry, if it is to be reported where the retry
+    /// doesn't finish ([`Site::first_is_the_programs`]).
+    first: Option<Diagnostic>,
 }
+
+impl Site {
+    /// Whether what the first way failed with says something about the
+    /// program, so that it is reported, and not `E-RESOURCE`, where the second
+    /// way runs out ([`ran_out_after`]). Not where the first way lacked
+    /// something that the second has: a right program fails so too, and then
+    /// what it runs out of is what there is to say.
+    fn first_is_the_programs(self) -> bool {
+        match self {
+            // The lambda's type, or the literal's, had unknowns.
+            Site::LambdaLate | Site::LateLiterals => false,
+            // The row, or what is in it, wasn't worked out.
+            Site::LambdaRow | Site::RetypeTotal => false,
+            // A helper, or a time function, wasn't there yet.
+            Site::LocalRetries | Site::CostTimes => false,
+            // A refusal of the `match` as written, which the second way isn't
+            // about.
+            Site::MatchCarried => false,
+            // The first way may not have failed (`fire_unfailed`).
+            Site::RowOrder => false,
+            Site::PureFirst
+            | Site::MatchNamed
+            | Site::UnfoldPath
+            | Site::VariablesBody
+            | Site::SettleBody
+            | Site::PropositionsBody
+            | Site::HeldWhole
+            | Site::HeldFirst
+            | Site::HeldLambda
+            | Site::PropagateFailed
+            | Site::AfterArguments
+            | Site::ByVariables
+            | Site::MatchApart
+            | Site::MatchNested
+            | Site::MatchLawsFirst
+            | Site::RowsJoined
+            | Site::RowsKnown
+            | Site::CheckedFurther
+            | Site::LambdasHeld
+            | Site::HolesByArguments
+            | Site::CasesFollowed => true,
+        }
+    }
+}
+
+thread_local! {
+    /// What the first way of the retry that has just run out failed with,
+    /// between [`Fired::outcome`] and [`after_first`].
+    static FAILED_FIRST: RefCell<Option<Diagnostic>> = const { RefCell::new(None) };
+}
+
+/// Whether running out this way is said beside the error another way found:
+/// of steps, of depth, or in a value or a program too large, which are the
+/// same on every run. Not a deadline, which its host asked for and reports in
+/// its own words (`proof_time.rs`), nor a cancelled check, which reports
+/// nothing.
+fn said_beside(e: &Diagnostic) -> bool {
+    matches!(
+        e.kind,
+        Kind::Resource(Limit::Work | Limit::Depth | Limit::Nesting | Limit::Size)
+    )
+}
+
+/// Whether `e` says that something is wrong with the program: not that the
+/// check has to stop, nor that a goal is open.
+fn is_the_programs(e: &Diagnostic) -> bool {
+    !crate::undo::fatal(e) && e.kind != Kind::OpenGoal
+}
+
+/// `again`, what a second way of checking something gave after the first
+/// failed with `first`. If the second ran out, its error goes on, and stops
+/// the elaborator as it did, so no choice is made otherwise; but it takes
+/// `first` with it, to be reported in its place ([`report_first`]). Of retries
+/// inside each other the outermost whose first way failed says it: that way
+/// was tried with all there was inside it.
+pub(crate) fn ran_out_after<T>(first: &Diagnostic, mut again: Result<T>) -> Result<T> {
+    if let Err(e) = &mut again
+        && said_beside(e)
+        && is_the_programs(first)
+    {
+        e.detail_mut().failed_first = Some(first.clone());
+    }
+    again
+}
+
+/// [`ran_out_after`] for a retry whose [`Fired::outcome`] was called in what
+/// gave `again`, just before it returned.
+pub(crate) fn after_first<T>(again: Result<T>) -> Result<T> {
+    match FAILED_FIRST.take() {
+        Some(first) => ran_out_after(&first, again),
+        None => again,
+    }
+}
+
+/// The resource error that `further` ended with, a way tried after another,
+/// where the caller goes back to the first way's outcome: for
+/// [`with_ran_out`].
+pub(crate) fn ran_out<T>(further: &Result<T>) -> Option<Diagnostic> {
+    (further.as_ref().err()).filter(|e| said_beside(e)).cloned()
+}
+
+/// `result`, with the note to come that another way ran out with `ran_out`,
+/// if it is an error of the program.
+pub(crate) fn with_ran_out<T>(mut result: Result<T>, ran_out: Option<Diagnostic>) -> Result<T> {
+    if let (Err(e), Some(mut ran_out)) = (&mut result, ran_out)
+        && is_the_programs(e)
+    {
+        if let Some(detail) = &mut ran_out.detail {
+            detail.failed_first = None;
+        }
+        e.detail_mut().ran_out = Some(ran_out);
+    }
+    result
+}
+
+/// `first`, which is the error of code whose `second` way failed too: with the
+/// note to come, if that way ran out.
+pub(crate) fn error_with_ran_out(first: Diagnostic, second: Diagnostic) -> Diagnostic {
+    let second: Result<()> = Err(second);
+    let ran_out = ran_out(&second);
+    match with_ran_out::<()>(Err(first), ran_out) {
+        Err(first) => first,
+        Ok(()) => unreachable!("an error is given back"),
+    }
+}
+
+/// What is reported for `d`, an error of a declaration that is done with
+/// (`checking` names it): where one way of checking it failed and another ran
+/// out, the error of the first, and that the check isn't finished. Where `d`
+/// is the resource error, its notes from the one numbered `advice` say more
+/// than that it ran out and where, and are given too.
+pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
+    let mut more = Vec::new();
+    if d.is_resource() {
+        let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.take()) else {
+            return;
+        };
+        let ran_out = std::mem::replace(d, first);
+        more = ran_out.notes.get(advice..).unwrap_or_default().to_vec();
+        d.detail_mut().ran_out = Some(ran_out);
+    } else if let Some(ran_out) = d.detail.as_mut().and_then(|d| d.ran_out.as_mut()) {
+        // Kept aside when it was met, so it doesn't say where yet.
+        ran_out.notes.push(format!("{WHERE}{checking}"));
+    }
+    let Some(ran_out) = d.detail.as_ref().and_then(|d| d.ran_out.as_ref()) else {
+        return;
+    };
+    let note = format!(
+        "this is what one way of checking {checking} found. Another way {}, so the check isn't \
+         finished, and the program may be right as it is",
+        ran_out.message
+    );
+    d.notes.push(note);
+    d.notes.extend(more);
+}
+
+/// How the note begins that says which declaration ran out.
+pub(crate) const WHERE: &str = "it happened while checking ";
 
 /// Counts a retry of `site` as fired. `at` is the expression retried (the
 /// error's position where the site has no expression of its own), `first`
 /// the error that made it retry.
 pub(crate) fn fire(site: Site, at: Option<Span>, first: &Diagnostic) -> Fired {
+    let kept = site.first_is_the_programs().then(|| first.clone());
     if !enabled() {
-        return Fired { site, live: false };
+        return Fired {
+            site,
+            live: false,
+            first: kept,
+        };
     }
     DECL.with(|d| d.borrow_mut()[site as usize].fires += 1);
     let depth = DEPTH.with(|d| d.replace(d.get() + 1));
@@ -200,14 +371,22 @@ pub(crate) fn fire(site: Site, at: Option<Span>, first: &Diagnostic) -> Fired {
         );
     }
     metrics::collect(&format!("retry {}: fired", NAMES[site as usize]));
-    Fired { site, live: true }
+    Fired {
+        site,
+        live: true,
+        first: kept,
+    }
 }
 
 /// Counts a retry of `site` that follows no error as fired: `at` is where
 /// what it is about was found.
 pub(crate) fn fire_unfailed(site: Site, at: Span) -> Fired {
     if !enabled() {
-        return Fired { site, live: false };
+        return Fired {
+            site,
+            live: false,
+            first: None,
+        };
     }
     DECL.with(|d| d.borrow_mut()[site as usize].fires += 1);
     let depth = DEPTH.with(|d| d.replace(d.get() + 1));
@@ -221,13 +400,31 @@ pub(crate) fn fire_unfailed(site: Site, at: Span) -> Fired {
         );
     }
     metrics::collect(&format!("retry {}: fired", NAMES[site as usize]));
-    Fired { site, live: true }
+    Fired {
+        site,
+        live: true,
+        first: None,
+    }
 }
 
 impl Fired {
+    /// [`Self::outcome`] of `again`, which is given back: with the first
+    /// attempt's error, if it ran out ([`ran_out_after`]).
+    pub(crate) fn finish<T>(mut self, again: Result<T>) -> Result<T> {
+        let first = self.first.take();
+        self.outcome(&again);
+        match first {
+            Some(first) => ran_out_after(&first, again),
+            None => again,
+        }
+    }
+
     /// Counts the second attempt's result: a rescue if it succeeded, else
     /// failing again.
     pub(crate) fn outcome<T>(mut self, result: &Result<T>) {
+        if matches!(self.site, Site::LambdasHeld) {
+            FAILED_FIRST.set(self.first.take().filter(|_| result.is_err()));
+        }
         if !self.live {
             return;
         }
@@ -360,4 +557,75 @@ pub fn print_totals() {
         ));
     }
     eprintln!("retries total:{all}");
+}
+
+#[cfg(test)]
+mod tests {
+    use stitchwort_core::ResourceError;
+
+    use super::*;
+
+    /// Which error is reported where the first way failed with a mismatch and
+    /// the second with `second`: its code, and whether it says that another
+    /// way ran out.
+    fn reported(second: Diagnostic) -> (&'static str, bool) {
+        let first = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch");
+        let again: Result<()> = ran_out_after(&first, Err(second));
+        let mut d = again.unwrap_err();
+        report_first(&mut d, "`t`", 1);
+        let said = d.notes.iter().any(|n| n.contains("Another way"));
+        (d.code, said)
+    }
+
+    /// Each limit is one that is said beside the first way's error, or one
+    /// that is reported itself (SW-8807).
+    #[test]
+    fn each_limit_is_said_beside_the_first_error_or_reported_itself() {
+        let beside = ("E-TYPE-MISMATCH", true);
+        assert_eq!(reported(ResourceError::Work.into()), beside);
+        assert_eq!(reported(ResourceError::Depth.into()), beside);
+        assert_eq!(reported(ResourceError::Nesting("a pass").into()), beside);
+        assert_eq!(reported(ResourceError::Size(1).into()), beside);
+        assert_eq!(
+            reported(ResourceError::Deadline.into()),
+            ("E-RESOURCE", false)
+        );
+        assert_eq!(
+            reported(ResourceError::Cancelled.into()),
+            ("E-RESOURCE", false)
+        );
+        // Nor is another error of the second way's touched.
+        assert_eq!(
+            reported(Diagnostic::error("E-ABILITY", "no")),
+            ("E-ABILITY", false)
+        );
+    }
+
+    /// The elaborator still sees a resource error, and stops at it: only the
+    /// report has the first way's.
+    #[test]
+    fn a_way_that_ran_out_is_still_fatal() {
+        let first = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch");
+        let work = Diagnostic::from(ResourceError::Work);
+        let again: Result<()> = ran_out_after(&first, Err(work));
+        assert!(crate::undo::fatal(&again.unwrap_err()));
+        // A first way that ran out itself found nothing.
+        let ran_out = Diagnostic::from(ResourceError::Work);
+        let again: Result<()> = ran_out_after(&ran_out, Err(ResourceError::Work.into()));
+        let mut d = again.unwrap_err();
+        report_first(&mut d, "`t`", 1);
+        assert_eq!(d.code, "E-RESOURCE");
+    }
+
+    /// The outermost retry's first error is the one reported.
+    #[test]
+    fn the_outermost_first_error_is_reported() {
+        let inner = Diagnostic::error("E-CASES", "inside");
+        let outer = Diagnostic::error("E-TYPE-MISMATCH", "around");
+        let again: Result<()> = Err(ResourceError::Work.into());
+        let mut d = ran_out_after(&outer, ran_out_after(&inner, again)).unwrap_err();
+        report_first(&mut d, "`t`", 1);
+        assert_eq!(d.code, "E-TYPE-MISMATCH");
+        assert!(d.ran_out().is_some_and(Diagnostic::is_resource));
+    }
 }

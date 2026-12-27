@@ -434,6 +434,13 @@ or a literal with a computation in an open place is elaborated once with an
 unknown value of an unknown type in each such place, and that is undone
 (`Places`): a type that something else settled needs a value.
 
+A literal in an open place is one place at first, and stays as written with the
+computation in it where that is accepted: `[E]` in `[[E]].length`, and `[E, n]`
+in `[E, n].length`, where the first item says that the items are computations.
+Where the whole is refused so, it is elaborated again with the literal's parts
+as places of the whole (`Places::nested`), and `E` runs if one needs a value:
+`[[1], [E]]`, `[E] == xs`, `[E, n].sort` (SW-8795, SW-8797).
+
 An argument that performs something itself is run as a whole before the call,
 whatever its parameter's type. The ends of its branches and blocks are then
 ends of a computation being run, and there a call runs, as at the end of any

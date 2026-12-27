@@ -23,8 +23,9 @@ In short, this is what to write, in this order:
 4. **One for the service**, for any rule, with a line for each route; and then yours, from it and step 3.
 5. **One for any number of requests at once**, a line long.
 6. **One that an empty shop keeps the rule**, so that the others aren't about nothing.
+7. **A question for `main`**, if the database may have rows already: do they keep the rule? And a theorem that it is the right question.
 
-The next five sections do steps 2 to 6 for the workshop.
+The next six sections do steps 2 to 7 for the workshop.
 
 Keep to a theorem for each handler. A mistake is then shown at the handler it is in, and mostly in seconds. In one big proof the check can take minutes to reach it. While you work on one theorem, `stitchwort check --only finishedAnswers workshop.sw` checks that one. In a project, give the theorem's full name and no file.
 
@@ -115,7 +116,9 @@ A handler that answers one clash differently, as chapter 14's `hired` does, need
 
 With the arms filled in, such a mistake is first shown at the end of the last arm, and `check` may go on for minutes trying other ways to accept the proof. You need not wait: stop it, and go back to `?` in the arms.
 
-**A handler that reads the clock** is given a time: write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`. If one handler of a service reads it, the theorem for the service is about `outcomeAt`. A theorem about another handler can stay as it is: `Sql.keepsWithClock (bookedKeeps shop way booking before)` is the same fact with `outcomeAt`.
+**A handler that reads the clock** is given a time: write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`. With `Sql.outcome` the theorem is refused, "this function may perform `Clock`", also when a handler that was proved long ago begins to read it. If one handler of a service reads it, the theorem for the service is about `outcomeAt`. A theorem about another handler can stay as it is: `Sql.keepsWithClock (bookedKeeps shop way booking before)` is the same fact with `outcomeAt`.
+
+That needs a handler with a name and a type. One written in the list of routes, `(new => answered (book new.bike))`, takes its abilities from `respond`. Once another handler reads the clock it has `Clock` too, and a theorem about `answered (book bike)` by itself no longer fits, though nothing in this handler changed. A `def` whose type says `{Sql Shop, Fail, Throw ApiError}` stays as it is.
 
 **A handler that makes a token** is given a source of random bytes, which is any function at all: write `Sql.outcomeFrom source (() => …)`. `source 0 32` is the answer to the handler's first call for bytes, if it asks for 32, and `source 1 32` to its second. This is [chapter 14's sign-up](14-a-service-with-a-database.md#signing-in):
 
@@ -308,7 +311,54 @@ Both theorems begin with a shop that keeps the rule. So there must be one:
 theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
 ```
 
-Always prove this too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. A database that already has rows is not known to keep the rule: look, with a query such as chapter 14's `uncharged`.
+Always prove this too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing.
+
+## The rows that are there
+
+"If the rule held before" is a condition, and nothing has checked it of your database. If one old row breaks the rule, the program still checks, every theorem is still true, and the service starts. The theorems then promise nothing about that shop, neither of its old rows nor of the new ones. So when a rule is new and the database has rows, there are two things to do.
+
+**In the migration, make the rule true of the old rows.** Say that the workshop had taken jobs for a year before it had charges. The migration that makes the table then has to charge for the jobs already finished:
+
+```sql
+create table charges (
+  job bigint primary key references jobs (id),
+  pence bigint not null
+);
+
+-- Nobody wrote down what the jobs finished until now cost.
+insert into charges (job, pence) select id, 0 from jobs where done;
+```
+
+What to write for them is yours to decide. If shelves get a limit, for instance, one default for all is wrong for a shelf that holds more already: give each old shelf the larger of the default and what it holds.
+
+**In `main`, ask before serving.** Chapter 14's `uncharged` finds the finished jobs with no charge, and its [`main`](14-a-service-with-a-database.md#running-it) has this line before `Http.serveWith`:
+
+```stitchwort
+if uncharged.any.fetch then Fail.fail "a finished job has no charge: put that right first"
+```
+
+On a database with such a job the service doesn't start:
+
+```sh
+$ WORKSHOP_DB_USER=workshop stitchwort run workshop.sw
+error: a finished job has no charge: put that right first
+```
+
+A query can ask the wrong thing. This theorem says that it asks the right one: if the answer is no, the rule holds.
+
+<!-- snippet: workshop.sw#at-start -->
+```stitchwort
+--| What `main` asks before it serves is the right question: with no finished
+--| job left uncharged, the rule holds.
+theorem chargedAtStart ∀ (shop: Shop) (none: uncharged.any.value shop = False): shop.Charged := job there wasDone =>
+  match found: shop.charges.any (Shop.chargeOf.fromTarget.matches job) with
+    | True =>
+      match (List.anyReads shop.charges _).forward found with
+        | (charge, inCharges, its) => (charge, inCharges, Sql.matchesSound .id .job job charge its)
+    | False => Void.impossible (uncharged.notAny none there (Sql.isFinds .done job wasDone, (rewrite found), ()))
+```
+
+`notAny` is explained [below](#kept-by-looking-first). `chargedAtStart` proves just what `everyMixtureKeepsCharged` asks for as `before`, so together they cover the service from its start. Requests may write once the question is answered, and that does no harm, since every handler keeps the rule. An old copy that is still running need not: see [One version of the program](#one-version-of-the-program).
 
 That is the whole proof for the workshop. The rest of the chapter is for a rule or a handler that needs more: read a section when you need it.
 
@@ -321,6 +371,8 @@ The workshop charges for every finished job. Does it charge for nothing else?
 --| Every charge is for a job that is finished.
 def Shop.Fair (shop: Shop): Prop := ∀ (c ∈ shop.charges) => ∃ (j ∈ shop.jobs) => j.id = c.job ∧ j.done = True
 ```
+
+**State a new rule before you change the program for it.** Nothing asks for a rule that you haven't stated: the changed program checks, its tests pass and the old theorems hold. So as soon as the model can say the rule, write its theorem for the service with `?` as the proof. Every `check` then shows it as an open goal until it is proved, and `check --strict` fails.
 
 Steps 2 and 3 are done again for the new rule, as each write and each handler that writes may break it. [workshop.sw](examples/workshop.sw) has them: `finishFair` and `bookFair`, `finishedFair` and `bookedFair`. `finishedFair` has to know that the job it charges for is there, which is [what a read found](#what-a-read-found). The service costs no more than this:
 

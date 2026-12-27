@@ -1,0 +1,503 @@
+SW-8740, 27 December 2026: a throwaway build (docs/proposals/error-retry-cost.md §16).
+Not to be merged. It applies to 73cebe7ffc: `git apply docs/reviews/SW-8740-second-pass.patch.txt`.
+
+STITCHWORT_SECOND chooses the second pass over nested lambdas (words joined by commas):
+  (unset)               as today
+  undetermined          only where the first pass left something unknown (§16's rule)
+  here                  the same, but only the application left so is elaborated again, not the outermost
+  lossy                 with either: a comparison that guessed (matched the arguments of calls) counts as
+                        leaving something unknown
+  depth=N               lambdas held inside at most N-1 trials around one another; 0 is no second pass
+  both,depth=N          as today where something is unknown, depth=N elsewhere
+  shadow                also run today's second pass wherever the new one is left out or fails, and
+                        keep what it finds, so that the rest of a project is still checked
+  count, loose, memo    count the questions that failed checks of lambdas asked (loose: goal and
+                        context alone), or give a known failure again without the check
+
+To look for programs that the rule refuses, over a project:
+  STITCHWORT_SECOND=here,shadow STITCHWORT_JOBS=2 stitchwort check --no-cache > LOG 2>&1
+  grep -a SHADOW LOG
+Each line is a place where the rule leaves the second pass out. "SUCCEEDED where the new did not"
+is a proof that it would refuse. --no-cache matters: the variable is not in the cache's key.
+STITCHWORT_RETRY_METRICS=trace also says what was left unknown.
+
+diff --git a/crates/elab/src/check/apply.rs b/crates/elab/src/check/apply.rs
+index d9cb054039..f0889f3ea8 100644
+--- a/crates/elab/src/check/apply.rs
++++ b/crates/elab/src/check/apply.rs
+@@ -826,7 +826,11 @@ fn lambda_tried<'a>(
+     // Held if it fails, so a retry inside waits for the check after it.
+     let (checked, _) = checked_again(cx, true, |cx| {
+         holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+-            check_arg(cx, &at.term, value, &at.dom)
++            crate::second_pass_probe::trial(cx, |cx| {
++                crate::second_pass_probe::checked(cx, true, value, &at.dom, |cx| {
++                    check_arg(cx, &at.term, value, &at.dom)
++                })
++            })
+         })
+     });
+     let trial = &cx.e.decl.in_place_trial;
+@@ -1717,7 +1721,7 @@ pub(super) fn finish_application(
+         // (`unify_guessing_instance`): `(a + a != n)` has its instance's
+         // method applied, so `decide ?d ?x ?y` can't be compared with it.
+         if implicit_next
+-            || !(crate::undo::unify(cx, &ty, expected)?
++            || !(crate::second_pass_probe::plainly(crate::undo::unify(cx, &ty, expected)?)
+                 || crate::undo::unify_solving_arguments(cx, &ty, expected)?
+                 || crate::queue::compare_waiting(
+                     cx,
+@@ -1736,6 +1740,12 @@ pub(super) fn finish_application(
+                     None => false,
+                 })
+         {
++            if cx.e.decl.lambda_waits.get() == LambdaWaits::Used {
++                if crate::retries::tracing() {
++                    eprintln!("SECOND not compared: {} with {}", cx.show(&ty).chars().take(300).collect::<String>(), cx.show(expected).chars().take(300).collect::<String>());
++                }
++                crate::second_pass_probe::UNDETERMINED.with(|u| u.set(true));
++            }
+             return Err(match first_error.take() {
+                 // The earlier error is the lambda's, found in place; the
+                 // call's own type failing to match what is expected is the
+@@ -1769,6 +1779,7 @@ pub(super) fn finish_application(
+         // With the expected type compared, a lambda that still fails is
+         // blamed against the goal as it now stands, not the in-place one.
+         *first_error = None;
++        let plainly = crate::second_pass_probe::PLAINLY.with(std::cell::Cell::get);
+         for (value, dom, placeholder, id) in after_expected {
+             let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
+             // Held arguments inside are held again, not put off
+@@ -1780,7 +1791,23 @@ pub(super) fn finish_application(
+             let fired = first.map(|(_, first)| {
+                 crate::retries::fire(crate::retries::Site::LambdaLate, Some(value.span()), first)
+             });
+-            let checked = check_arg(cx, &head, value, &dom);
++            if crate::second_pass_probe::mode().undetermined || crate::second_pass_probe::mode().both {
++                let lambda = matches!(value, Expr::Lam(..) | Expr::TypedLam(..));
++                if lambda
++                    && cx.e.decl.lambda_waits.get() == LambdaWaits::Used
++                    && (crate::interfaces::has_unsolved(cx, &dom)?
++                        || crate::second_pass_probe::guessed(cx, &dom, metas_from, plainly))
++                {
++                    if crate::retries::tracing() {
++                        eprintln!("SECOND undetermined @{} {}", value.span().start, cx.show(&dom).chars().take(300).collect::<String>());
++                    }
++                    crate::second_pass_probe::UNDETERMINED.with(|u| u.set(true));
++                }
++            }
++            let undone = crate::second_pass_probe::in_trial();
++            let checked = crate::second_pass_probe::checked(cx, undone, value, &dom, |cx| {
++                check_arg(cx, &head, value, &dom)
++            });
+             cx.e.decl.holds_put_off.set(put_off);
+             if let Some(fired) = fired {
+                 fired.outcome(&checked);
+diff --git a/crates/elab/src/check/compare.rs b/crates/elab/src/check/compare.rs
+index ee327a604d..6df2cae5d5 100644
+--- a/crates/elab/src/check/compare.rs
++++ b/crates/elab/src/check/compare.rs
+@@ -459,10 +459,59 @@ pub(super) fn fallback_inferred(
+     if cx.e.decl.lambda_waits.get() == LambdaWaits::Unasked {
+         return waiting_for_the_outermost(cx, expr, expected, named);
+     }
++    if crate::second_pass_probe::mode().here
++        && matches!(
++            cx.e.decl.lambda_waits.get(),
++            LambdaWaits::Allowed | LambdaWaits::Used
++        )
++        && !crate::second_pass_probe::in_trial()
++        && matches!(expr, Expr::App(..))
++    {
++        return held_again_here(cx, expr, expected, named);
++    }
+     let (term, found) = infer_expecting(cx, expr, expected, named, false)?;
+     inferred_against(cx, expr, (term, found), expected, named)
+ }
+ 
++/// Throwaway: [`waiting_for_the_outermost`]'s second pass, of the one
++/// application in the chain that comparing left something unknown in.
++#[inline(never)]
++fn held_again_here(
++    cx: &mut Ctx,
++    expr: &Expr,
++    expected: &Value,
++    named: &Value,
++) -> Result<Term> {
++    use crate::second_pass_probe::UNDETERMINED;
++    let snapshot = Box::new(crate::undo::Snapshot::take(cx));
++    let around = UNDETERMINED.with(|u| u.replace(false));
++    let once = |cx: &mut Ctx| {
++        let (term, found) = infer_expecting(cx, expr, expected, named, false)?;
++        inferred_against(cx, expr, (term, found), expected, named)
++    };
++    let first = once(cx);
++    let unknown = UNDETERMINED.with(|u| u.replace(around));
++    let failed = match first {
++        Err(e) if unknown && !crate::undo::fatal(&e) => e,
++        first => return first,
++    };
++    snapshot.restore(cx);
++    let waits = cx.e.decl.lambda_waits.replace(LambdaWaits::Never);
++    let before = cx.e.kernel.machine.budget.total_work();
++    let again = once(cx);
++    cx.e.decl.lambda_waits.set(waits);
++    eprintln!(
++        "SECOND here @{} {} {}",
++        expr.span().start,
++        cx.e.kernel.machine.budget.total_work() - before,
++        if again.is_ok() { "rescued" } else { "failed" }
++    );
++    match again {
++        Err(e) if !crate::undo::fatal(&e) => Err(failed),
++        again => again,
++    }
++}
++
+ /// [`fallback_inferred`] of an application in no other: a lambda in it that
+ /// fails where it is, inside another that is tried so, fails that one, which
+ /// is checked again after its own application's expected type. Held at every
+@@ -480,7 +529,11 @@ fn waiting_for_the_outermost(
+     expected: &Value,
+     named: &Value,
+ ) -> Result<Term> {
++    use crate::second_pass_probe::{LEFT, UNDETERMINED, mode};
+     let snapshot = Box::new(crate::undo::Snapshot::take(cx));
++    UNDETERMINED.with(|u| u.set(false));
++    crate::second_pass_probe::clear("before a first pass");
++    let before = cx.e.kernel.machine.budget.total_work();
+     cx.e.decl.lambda_waits.set(LambdaWaits::Allowed);
+     let first = fallback_inferred(cx, expr, expected, named);
+     let used = cx.e.decl.lambda_waits.replace(LambdaWaits::Unasked) == LambdaWaits::Used;
+@@ -488,7 +541,35 @@ fn waiting_for_the_outermost(
+         Err(e) if used && !crate::undo::fatal(&e) => e,
+         first => return first,
+     };
++    crate::second_pass_probe::clear("first pass");
++    let mode = mode();
++    let unknown = UNDETERMINED.with(std::cell::Cell::get);
++    let first_took = cx.e.kernel.machine.budget.total_work() - before;
++    let depth = if mode.both && unknown { usize::MAX } else { mode.depth };
++    let bounded = depth != usize::MAX;
++    let skip = depth == 0 || (mode.undetermined && !unknown);
++    if skip && !mode.shadow {
++        return Err(failed);
++    }
+     snapshot.restore(cx);
++    if bounded && !skip {
++        let again = crate::undo::Snapshot::take(cx);
++        cx.e.decl.lambda_waits.set(LambdaWaits::Never);
++        LEFT.with(|l| l.set(Some(depth)));
++        let result = fallback_inferred(cx, expr, expected, named);
++        LEFT.with(|l| l.set(None));
++        cx.e.decl.lambda_waits.set(LambdaWaits::Unasked);
++        eprintln!("SECOND @{} first {first_took} bounded {} {}", expr.span().start,
++            cx.e.kernel.machine.budget.total_work() - before - first_took,
++            if result.is_ok() { "rescued" } else { "failed" });
++        match result {
++            Err(e) if !crate::undo::fatal(&e) => {
++                if !mode.shadow { return Err(failed); }
++                again.restore(cx);
++            }
++            result => return result,
++        }
++    }
+     let _noted = crate::progress::retrying(cx.e, &failed);
+     let fired = crate::retries::fire(
+         crate::retries::Site::LambdasHeld,
+@@ -499,6 +580,11 @@ fn waiting_for_the_outermost(
+     let again = fallback_inferred(cx, expr, expected, named);
+     cx.e.decl.lambda_waits.set(LambdaWaits::Unasked);
+     fired.outcome(&again);
++    crate::second_pass_probe::clear("second pass");
++    if mode.shadow && (skip || bounded) {
++        eprintln!("SHADOW @{} the old second pass {} unknown={unknown}", expr.span().start,
++            if again.is_ok() { "SUCCEEDED where the new did not" } else { "failed too" });
++    }
+     again
+ }
+ 
+diff --git a/crates/elab/src/lib.rs b/crates/elab/src/lib.rs
+index e6ba7e4971..5dff12c13c 100644
+--- a/crates/elab/src/lib.rs
++++ b/crates/elab/src/lib.rs
+@@ -186,6 +186,7 @@ mod saturate;
+ #[cfg(test)]
+ mod scan_tests;
+ mod scope;
++mod second_pass_probe;
+ mod seals;
+ pub mod search;
+ mod set_operators;
+diff --git a/crates/elab/src/second_pass_probe.rs b/crates/elab/src/second_pass_probe.rs
+new file mode 100644
+index 0000000000..7a7a2560a4
+--- /dev/null
++++ b/crates/elab/src/second_pass_probe.rs
+@@ -0,0 +1,266 @@
++//! THROWAWAY (SW-8740): other second passes over nested lambdas, chosen by
++//! `STITCHWORT_SECOND`, and a count of the questions the checks of lambdas ask.
++
++use std::cell::{Cell, RefCell};
++use std::sync::OnceLock;
++
++use stitchwort_core::collections::{HashMap, HashSet};
++use stitchwort_core::{Term, Value};
++use stitchwort_syntax::Diagnostic;
++use stitchwort_syntax::ast::Expr;
++
++use crate::check::{Ctx, Result};
++
++pub(crate) struct Mode {
++    /// Trials around a place in which a lambda may be held: `usize::MAX` as today.
++    pub(crate) depth: usize,
++    /// Only where comparing left an unknown in a lambda that had put one off.
++    pub(crate) undetermined: bool,
++    /// The second pass as today where the unknown is left, `depth` elsewhere.
++    pub(crate) both: bool,
++    pub(crate) shadow: bool,
++    pub(crate) count: bool,
++    /// An unknown solved by comparing two calls' arguments counts as left unknown.
++    pub(crate) lossy: bool,
++    /// [`Mode::undetermined`], but only the application left so is elaborated again.
++    pub(crate) here: bool,
++    /// The questions by goal and context alone, their unknowns' types and the rules left out.
++    pub(crate) loose: bool,
++    pub(crate) memo: bool,
++}
++
++pub(crate) fn mode() -> &'static Mode {
++    static MODE: OnceLock<Mode> = OnceLock::new();
++    MODE.get_or_init(|| {
++        let said = std::env::var("STITCHWORT_SECOND").unwrap_or_default();
++        let has = |w: &str| said.split(',').any(|s| s == w);
++        let depth = said
++            .split(',')
++            .find_map(|s| s.strip_prefix("depth="))
++            .and_then(|d| d.parse().ok());
++        Mode {
++            depth: depth.unwrap_or(usize::MAX),
++            undetermined: has("undetermined") || has("here"),
++            here: has("here"),
++            both: has("both"),
++            shadow: has("shadow"),
++            lossy: has("lossy"),
++            count: has("count") || has("loose"),
++            loose: has("loose"),
++            memo: has("memo"),
++        }
++    })
++}
++
++thread_local! {
++    /// How many trials deeper something may still be held, in a second pass
++    /// of bounded depth.
++    pub(crate) static LEFT: Cell<Option<usize>> = const { Cell::new(None) };
++    /// Whether the first pass left an unknown (`Mode::undetermined`).
++    pub(crate) static UNDETERMINED: Cell<bool> = const { Cell::new(false) };
++    static ASKED: RefCell<HashMap<String, (u64, u64, Diagnostic)>> = RefCell::new(HashMap::default());
++    static TOTAL: Cell<(u64, u64, u64)> = const { Cell::new((0, 0, 0)) };
++}
++
++/// `term`, its unknowns numbered afresh by `names`, every one it has with its type.
++fn written(cx: &Ctx, value: &Value, level: usize, names: &mut Vec<usize>) -> Option<String> {
++    let term = stitchwort_core::value::quote_folded_at_most(&cx.g(), level, value, 20_000).ok()??;
++    let mut out = String::new();
++    write(&term, names, &mut out);
++    Some(out)
++}
++
++fn write(t: &Term, names: &mut Vec<usize>, out: &mut String) {
++    let t = t.strip_loc();
++    if let Term::Meta(m) = t {
++        let at = names.iter().position(|n| n == m).unwrap_or_else(|| {
++            names.push(*m);
++            names.len() - 1
++        });
++        out.push_str(&format!("?{at}"));
++        return;
++    }
++    let mut children = Vec::new();
++    t.for_each_child(|c, _| children.push(c));
++    if children.is_empty() {
++        out.push_str(&format!("{t:?}"));
++        return;
++    }
++    match t {
++        Term::Data(d, _) => out.push_str(&format!("D{d:?}")),
++        Term::Ctor(d, i, _) => out.push_str(&format!("C{d:?}.{i}")),
++        t => out.push_str(&format!("{:?}", std::mem::discriminant(t))),
++    }
++    out.push('(');
++    for c in children {
++        write(c, names, out);
++        out.push(',');
++    }
++    out.push(')');
++}
++
++fn question(cx: &Ctx, value: &Expr, dom: &Value) -> Option<String> {
++    let d = &cx.e.decl;
++    let mut names = Vec::new();
++    let mut key = format!(
++        "{:?} po={} ca={} hr={:?} left={:?} waits={:?} hba={} prop={},{},{} ",
++        value.span(),
++        d.holds_put_off.get(),
++        d.checked_again.get(),
++        d.holes_retry.get(),
++        LEFT.with(Cell::get),
++        d.lambda_waits.get(),
++        d.holes_by_arguments.get(),
++        d.no_propagation.get(),
++        d.no_hole_propagation.get(),
++        d.no_variable_propagation.get(),
++    );
++    if mode().loose {
++        key = format!("{:?}", value.span());
++    }
++    key.push_str(&written(cx, dom, cx.level(), &mut names)?);
++    for l in 0..cx.level() {
++        key.push_str(" ; ");
++        key.push_str(&written(cx, &cx.types[l], cx.level(), &mut names)?);
++        if !crate::matching::is_var(&cx.env[l], l) {
++            key.push_str(" := ");
++            key.push_str(&written(cx, &cx.env[l], cx.level(), &mut names)?);
++        }
++    }
++    if mode().loose {
++        return Some(key);
++    }
++    // Their types, and which was made before which.
++    let mut at = 0;
++    let mut met = HashSet::default();
++    while let Some(m) = names.get(at).copied() {
++        at += 1;
++        if !met.insert(m) {
++            continue;
++        }
++        let ty = cx.metas().metas.borrow().get(m).and_then(|m| Some((m.ty.clone()?.0, m.ty_depth?)));
++        key.push_str(" ?: ");
++        if let Some((ty, depth)) = ty {
++            key.push_str(&written(cx, &ty, depth, &mut names)?);
++        }
++    }
++    let mut order: Vec<usize> = (0..names.len()).collect();
++    order.sort_by_key(|&i| names[i]);
++    key.push_str(&format!(" {order:?}"));
++    Some(key)
++}
++
++/// `f`, the check of the lambda `value` against `dom`; `undone` where it is
++/// undone if it fails.
++pub(crate) fn checked<'e, T>(
++    cx: &mut Ctx<'e>,
++    undone: bool,
++    value: &Expr,
++    dom: &Value,
++    f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
++) -> Result<T> {
++    let mode = mode();
++    if !mode.count && !mode.memo {
++        return f(cx);
++    }
++    let key = crate::known_arms::uncounted(cx, |cx| question(cx, value, dom));
++    let known = key.as_ref().and_then(|k| ASKED.with(|a| a.borrow().get(k).cloned()));
++    if mode.memo && undone && let Some((_, took, e)) = &known {
++        TOTAL.with(|t| { let (a, b, c) = t.get(); t.set((a, b + 1, c + took)) });
++        return Err(e.clone());
++    }
++    let before = cx.e.kernel.machine.budget.total_work();
++    let result = f(cx);
++    let took = cx.e.kernel.machine.budget.total_work() - before;
++    if let (Some(key), Err(e)) = (key, &result)
++        && !crate::undo::fatal(e)
++    {
++        TOTAL.with(|t| { let (a, b, c) = t.get(); t.set((a + 1, b + u64::from(known.is_some()), c + if known.is_some() { took } else { 0 })) });
++        ASKED.with(|a| {
++            let mut a = a.borrow_mut();
++            let entry = a.entry(key).or_insert_with(|| (0, took, e.clone()));
++            entry.0 += 1;
++        });
++    }
++    result
++}
++
++/// The next attempt or declaration asks afresh.
++pub(crate) fn clear(why: &str) {
++    if !mode().count && !mode().memo {
++        return;
++    }
++    let distinct = ASKED.with(|a| a.replace(HashMap::default()).len());
++    let (failed, again, steps) = TOTAL.with(|t| t.replace((0, 0, 0)));
++    if failed > 0 {
++        eprintln!("SECOND {why}: failed checks {failed}, distinct {distinct}, repeated {again}, steps in repeated {steps} (nested counted twice)");
++    }
++}
++
++/// `f`, a lambda's trial in a second pass of bounded depth.
++pub(crate) fn trial<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> T) -> T {
++    use crate::state::LambdaWaits;
++    let left = LEFT.with(Cell::get);
++    let Some(n) = left else { return trying(|| f(cx)) };
++    let waits = cx.e.decl.lambda_waits.get();
++    if n <= 1 {
++        LEFT.with(|l| l.set(None));
++        cx.e.decl.lambda_waits.set(LambdaWaits::Allowed);
++    } else {
++        LEFT.with(|l| l.set(Some(n - 1)));
++    }
++    let result = trying(|| f(cx));
++    LEFT.with(|l| l.set(left));
++    cx.e.decl.lambda_waits.set(waits);
++    result
++}
++
++thread_local! { static TRIALS: Cell<usize> = const { Cell::new(0) }; }
++
++/// Whether a lambda's trial is under way: what fails in it is undone.
++pub(crate) fn in_trial() -> bool {
++    TRIALS.with(Cell::get) > 0
++}
++
++fn trying<T>(f: impl FnOnce() -> T) -> T {
++    TRIALS.with(|t| t.set(t.get() + 1));
++    let result = f();
++    TRIALS.with(|t| t.set(t.get() - 1));
++    result
++}
++
++/// Whether an unknown of `dom` made since there were `from` has a solution that
++/// may not be the only one (`Attempt::lossy`), with `Mode::lossy`.
++pub(crate) fn guessed(cx: &Ctx, dom: &Value, from: usize, plainly: bool) -> bool {
++    if !mode().lossy {
++        return false;
++    }
++    if !plainly {
++        if crate::retries::tracing() {
++            eprintln!("SECOND not compared plainly");
++        }
++        return true;
++    }
++    let Some(unknowns) = crate::check::unknowns_in(cx, dom) else {
++        return true;
++    };
++    unknowns.iter().any(|(m, solution)| {
++        let lossy = *m >= from && solution.is_some() && crate::unify::solved_lossily(&cx.u(), *m);
++        if lossy && crate::retries::tracing() {
++            eprintln!("SECOND guessed ?{m}");
++        }
++        lossy
++    })
++}
++
++thread_local! {
++    /// Whether the last application compared with its goal before its held
++    /// arguments met it by the plain comparison, and not by one that solves
++    /// unknowns from the arguments of calls.
++    pub(crate) static PLAINLY: Cell<bool> = const { Cell::new(true) };
++}
++
++pub(crate) fn plainly(met: bool) -> bool {
++    PLAINLY.with(|p| p.set(met));
++    met
++}

@@ -309,6 +309,15 @@ pub struct Detail {
     /// Set on "this needs the prelude's `X`": a built-in used before the
     /// prelude has bound it, so the loader can say which file is misordered.
     pub needs_prelude: bool,
+    /// For a resource error met by one way of checking something, after
+    /// another had failed: what that one failed with. The resource error
+    /// still stops the elaborator; this is what is reported in its place, with
+    /// it as [`Self::ran_out`], once the declaration is done with.
+    pub failed_first: Option<Diagnostic>,
+    /// For an error of the program found by one way of checking it, where
+    /// another way didn't finish: the resource error that stopped that one
+    /// ([`Diagnostic::ran_out`]).
+    pub ran_out: Option<Diagnostic>,
 }
 
 /// [`Detail::unavoidable`]: the error is the same wherever these are.
@@ -552,6 +561,18 @@ impl Diagnostic {
     /// or size, rather than a failure of the code checked.
     pub fn is_resource(&self) -> bool {
         matches!(self.kind, Kind::Resource(_))
+    }
+
+    /// The resource error that kept the check from finishing, if one did:
+    /// this one, or the one that stopped another way of checking what this
+    /// error is about ([`Detail::ran_out`]). Whether it is there may depend on
+    /// the limits, so nothing that must not is to be kept of an error with one.
+    pub fn ran_out(&self) -> Option<&Diagnostic> {
+        match &self.detail {
+            _ if self.is_resource() => Some(self),
+            Some(detail) => detail.ran_out.as_ref(),
+            None => None,
+        }
     }
 
     /// This diagnostic with `kind` as its cause.

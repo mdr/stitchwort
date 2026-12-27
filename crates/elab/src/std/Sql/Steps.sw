@@ -95,8 +95,12 @@ def Sql.Stepping.StepsWithClock [e: Effects] (failing: Bool)
 --|
 --| Whatever only reads keeps every rule this way, and [`Sql.OnlyReads`] has the
 --| line that proves it: `cases` follows the reads and the branches. By hand,
---| each step is a read, and its proof takes what a read finds and goes on,
---| `now way kept => …`, to `byComputing` at the program's end. [`Sql.Steps.flatMap`],
+--| the proof goes on from step to step, to `byComputing` at the program's end.
+--| A read and an add take `now way kept => …`: the state found, what the
+--| database chose (an order of rows, a new number), and that the rule holds.
+--| Any other write leaves nothing to choose, and takes `now kept => …`.
+--| Reading the clock, in a [`Sql.StepsWithClock`], takes the time alone.
+--| [`Sql.Steps.flatMap`],
 --| [`Sql.Steps.map`], [`Sql.Steps.filterMap`], [`Sql.Steps.forEach`] and
 --| [`Sql.Steps.foldLeft`] take a loop at one go, asking the same of what it
 --| does with one element, `flatMapThen` and its like are for a loop the

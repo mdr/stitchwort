@@ -1,0 +1,29 @@
+-- Accepted today by the second pass over nested lambdas, and refused by the rule in
+-- docs/proposals/error-retry-cost.md §16 (SW-8740). Comparing `Claim ?b n` with `Claim False n` is
+-- stuck on `b`, so it takes `b := False`, and `s` is a `Nat`. Tried where it stands, with `s => given
+-- s.fst` held for `step`'s expected type, the second lambda says `b := True`, and `Claim True n` is
+-- `Claim False n`. `law [b := True]` says the same in the program.
+import Std (Nat, Pair)
+
+def Shape (b: Bool): Type := match b with
+  | True => (Nat, Nat)
+  | False => Nat
+
+type Tag (b: Bool) = { at: Nat }
+
+type Out (b c: Bool) (e: Nat) = { out: Nat }
+
+def step [b c: Bool] (extra: Nat → Nat) (g: Shape c → Tag b): Out b c (extra 5) := { out = 1 }
+
+def given (n: Nat): Tag True := { at = n }
+
+--| Says nothing of `b`.
+def Claim (b: Bool) (n: Nat): Prop := match b with
+  | True => n = n
+  | False => n = n
+
+theorem law ∀ [b: Bool] (h: Shape b → Nat) (f: Nat → Out b True 10) (n: Nat): Claim b n := match b with
+  | True => byComputing
+  | False => byComputing
+
+theorem use ∀ (n: Nat): Claim False n := law (s => s.fst) (n => step (k => k * 2) (s => given s.fst)) n

@@ -1184,6 +1184,84 @@ The throwaway build is [SW-8740-throwaway.patch.txt](../reviews/SW-8740-throwawa
 ideas, and a trace of each trial. The figures for idea 2 are its own: idea 1's check never applied
 in a first pass (looked at with 3 laws).
 
+### A second go: what the second pass must do, and what it could cost
+
+SW-8740, on `lane/SW-8740-cheaper`, against `73cebe7ffc`. Nothing is built. Each second pass found that
+is much cheaper refuses a program accepted today, written down below. That is Matt's to decide.
+
+**What the two rescues need** [measured, by traces]. In both, a lambda has to succeed where it
+stands, before its application is compared with the goal, by holding one inside it:
+
+| | the lambda | held inside it | what its success tells the application |
+|---|---|---|---|
+| `lambda-held-for-a-later-lambda.sw` | `n => step …` | `s => given s.fst`, for `step`'s expected type, which says `c := True` | `b := True`, which the first lambda needs |
+| `readsAtFraction` (line 763) | `read1 … =>` | `read2 … =>` of the inner `readsAtThenMoved` (line 770) | `j`, what is read next. Without it the comparison itself fails: `let y := …; ?j ()` against the goal |
+
+So the first pass's comparison left `b` unknown in one, and failed in the other. In the wrong proofs
+of *n laws* it does neither: each law is known in full once compared.
+
+**No answer can be used again** [measured]. With 2 laws, the 18 checks of lambdas that fail in a second
+pass ask 18 different questions, by goal, context, unknowns with their types, and rules in force; by
+goal and context alone, 16. So remembering failures saves nothing here.
+
+**What was tried.**
+
+- *The rule*: elaborate again only where the first pass left something unknown: a lambda had been put
+  off, and the comparison failed or left an unknown in a held lambda's type.
+- *The rule, there*: the same, but only that application is elaborated again, not the outermost.
+- *The rule with guesses*: *there*, and an unknown counts as left also where the comparison had to match
+  the arguments of two calls to solve it (`Attempt::lossy`, or any but the plain comparison).
+- *One trial deep*: hold lambdas inside one trial, but not in a trial inside a trial.
+
+Steps, in M [measured; "today" of the first four rows is the table above]:
+
+| program | today | first pass alone | one trial deep | rule | there | with guesses |
+|---|---|---|---|---|---|---|
+| 1 law, wrong | 42.3 | 42.3 | 42.3 | 42.5 | | |
+| 2 laws, wrong | 1,469 | 226 | 1,148 | 227 | 227 | 2,095 |
+| 3 laws, wrong | 4,292 | 502 | | 503 | 503 | |
+| 5 laws, wrong | not run | 1,370 | | 1,375 | | |
+| 3 laws, the second about another total | 2,899 | 253 | | 2,899 | 1,261 | |
+| `paidKeeps`, wrong | none in 10,000 | 444 | | none in 4,000 | none in 2,000 | |
+| 2 laws, right; 3 laws, right | 20.8; 31.2 | the same | | 20.9; 31.4 | 20.9; 31.4 | 3 laws 31.4 |
+| the two rescues | accepted | refused | accepted | accepted | accepted | accepted |
+| `SW-8740-misled` | accepted | refused | accepted | **refused** | **refused** | accepted |
+| `SW-8740-misled-twice` | accepted | refused | **refused** | **refused** | **refused** | accepted |
+
+The two `paidKeeps` runs were stopped by time (560 and 580 s), not by the limit. The 2,095 counts as guesses
+what `Attempt::lossy` notes; the two `misled` programs need the other half of that rule too.
+
+- *The rule* costs nothing where the mistake is in an arm. Where a law doesn't fit its goal, as in the
+  fifth row and in `paidKeeps`, the comparison fails, as it does in `readsAtFraction`, so the second
+  pass is made. *There* saves the levels outside the mistake; those inside it still double.
+- *With guesses* it accepts all the programs here, and saves nothing: a law about a
+  handler is itself compared with its goal by such a match, at every level.
+- *One trial deep* is too dear: one trial with lambdas held costs several first passes.
+
+**What the rule refuses.** In [SW-8740-misled](../reviews/repros/SW-8740-misled.sw.txt), `Claim ?b n`
+against `Claim False n` is stuck on `b`, and the comparison takes `b := False`. `Claim True n` is the
+same proposition, and with `b := False` the first lambda is wrong. Today's second pass learns `b :=
+True` from the second lambda before it compares. `law [b := True]` in the program is accepted by the
+rule too [tried]. [SW-8740-misled-twice](../reviews/repros/SW-8740-misled-twice.sw.txt) does it at two
+levels, which defeats one trial deep; any fixed number of levels can be defeated so [inferred].
+
+**What would help `paidKeeps`** [not tried]. The unifier would have to say *why* a comparison failed:
+at two parts without unknowns that can never be equal, reached only through heads that can't unfold
+(`sum + amount == total` against `sum == total`), or at one that waits for an unknown (`?j ()`). After
+the first, no lambda's success can help, so the rule need not elaborate again there, and it refuses
+nothing more for that.
+
+**For Matt.** May a proof like `SW-8740-misled` be refused, with an error at the lambda, so that a wrong
+proof of nested laws costs what the first pass does? Recommendation: yes, with *the rule, there* and
+the unifier's reason, since without the reason `paidKeeps` still has no verdict; and only once the shadow
+has found no such proof in `aoc/`, `games/rogue/`, `tools/fmt/` and the library. If no, the second pass
+stays as it is: nothing found keeps every program and is cheaper.
+
+The patch, with how to use it and its shadow (which runs today's second pass wherever the rule leaves
+it out, and says where that succeeds), is
+[SW-8740-second-pass.patch.txt](../reviews/SW-8740-second-pass.patch.txt). The shadow of *the rule, there*
+was run on `Syntax.GoodItemProofs` and what it imports (24 namespaces): it found nothing.
+
 ## 17. A right proof refused after many retries (27 December 2026)
 
 SW-8789, from trial 15: a rule about a handler that tests a date and then adds a

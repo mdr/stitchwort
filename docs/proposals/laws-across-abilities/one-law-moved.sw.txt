@@ -1,0 +1,24 @@
+-- SW-8783, 27 December 2026, compiler of batch 89 with one-law-library.sw.txt in its library, in trial 16's
+-- project (SW-8802). `movedKeeps` and `movedToday` check. With `cases` in place of the `match`, `movedKeeps`
+-- is E-CASES-BUDGET.
+namespace Warehouse.One
+
+import Std (Clock, Fail, Http, Nat, Sql, Text, Throw)
+import Std.Http (ApiError, Request, Response)
+import Std.Effect.Plus (L, R)
+import Warehouse.House (..)
+import Warehouse.Service (movedAt, moved)
+
+theorem movedKeeps ∀ [rule: House → Prop] (house: House) (way: Sql.Way) (around: Sql.One.Around) (product from to pieces: Nat)
+    (kept: Sql.One.Keeps rule house way around (() => movedAt around.now product from to pieces)):
+    Sql.One.Keeps rule house way around (() => moved product from to pieces) :=
+  Sql.One.keepsPart kept (match
+    | L _ => _ => byComputing
+    | R (L _) => _ => byComputing
+    | R (R (L _)) => _ => byComputing
+    | R (R (R ())))
+
+theorem movedToday ∀ [rule: House → Prop] (house: House) (way: Sql.Way) (around: Sql.One.Around) (product from to pieces: Nat)
+    (kept: Sql.keeps rule house way (Sql.outcome (() => movedAt around.now product from to pieces))):
+    Sql.keeps rule house way (Sql.outcomeAt around.now (() => moved product from to pieces)) :=
+  Sql.keepsWithClock kept

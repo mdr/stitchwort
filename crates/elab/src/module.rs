@@ -1433,11 +1433,16 @@ impl Elaborator {
     /// Names the declaration(s) of `component`, so a check that ran out of
     /// resources says where, whatever it ran out of (SW-843).
     fn while_checking_note(&self, component: &[usize]) -> String {
+        format!("{}{}", crate::retries::WHERE, self.names_of(component))
+    }
+
+    /// The declarations of `component`, for a message.
+    fn names_of(&self, component: &[usize]) -> String {
         let names: Vec<String> = component
             .iter()
             .map(|i| format!("`{}`", self.unit.module.items[*i].name))
             .collect();
-        format!("it happened while checking {}", names.join(", "))
+        names.join(", ")
     }
 
     /// Notes for "a value was too large to write out" while checking
@@ -4174,8 +4179,9 @@ impl Elaborator {
             // only as precisely as the declaration.
             let too_large = self.kernel.machine.budget.take_too_large();
             let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
+            let checking = self.names_of(component);
             for (position, d) in &mut diagnostics[before..] {
-                d.mark_argument();
+                let mut advice = 0;
                 if crate::undo::fatal(d) && !d.is_certain() {
                     let mut notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
                     if is_steps_or_depth(d.kind)
@@ -4189,7 +4195,11 @@ impl Elaborator {
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
                     d.notes.splice(at..at, notes);
+                    // After the first of those, which says where.
+                    advice = at + 1;
                 }
+                crate::retries::report_first(d, &checking, advice);
+                d.mark_argument();
                 if d.labels.is_empty() {
                     let span = decl_spans[*position];
                     *d = d.clone().with_label(span, "while checking this");
