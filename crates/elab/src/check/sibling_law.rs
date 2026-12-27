@@ -19,6 +19,10 @@
 //! program (`Sql.keepsThenCalling` for a handler that reads no clock), the law
 //! of the family that proves what is wanted from the same arguments,
 //! `Sql.keepsThenCallingNoClock` (SW-8794).
+//!
+//! None of these where the type expected is one that another branch of the same
+//! `match` or `if` gave it ([`super::made_up`]): nobody asked for that type, so
+//! a law that proves it may lead away from the mistake.
 
 use stitchwort_core::{DefId, Limits};
 
@@ -55,6 +59,7 @@ pub(super) fn with_sibling_law(
         || e.has_method_note()
         || cx.e.only_tested()
         || cx.e.decl.known_arms.failure_undone()
+        || super::made_up::is(cx, expected)
     {
         return e;
     }

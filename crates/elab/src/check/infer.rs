@@ -998,6 +998,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let ty = cx.fresh_meta();
     let ty = cx.eval(&ty)?;
     let whole = crate::row_joins::Whole::If;
+    let _made_up = made_up::begin(cx, &ty);
     let (term, ty) = crate::row_joins::check_joining(cx, expr.span(), whole, ty, |cx, ty| {
         check_if(cx, binder.as_ref(), cond, then, otherwise, ty, ty)
     })?;
@@ -1007,6 +1008,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     snapshot.restore(cx);
     match proof_branch_type(cx, then, otherwise)? {
         Some(ty) => {
+            let _made_up = made_up::begin(cx, &ty);
             let term = check_if(cx, binder.as_ref(), cond, then, otherwise, &ty, &ty)?;
             Ok((term, ty))
         }
