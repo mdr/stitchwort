@@ -1637,9 +1637,11 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
     name_unknown_type(cx, expr, named)?;
     // `byDecision` for a membership in a written list: its `p` is solved
     // with the membership, which `auto` decides far faster than the chain of
-    // equations it computes to (`auto.rs`, `decide_listed_membership`).
-    if let Expr::Var(name) = expr
-        && !name.text.starts_with(char::is_uppercase)
+    // equations it computes to (`auto.rs`, `decide_listed_membership`). And
+    // `arithmetic` for one in a range with numbers for ends, `x ∈ 1 ..= 31`,
+    // which it proves from the two bounds, not from that chain.
+    if (matches!(expr, Expr::Var(name) if !name.text.starts_with(char::is_uppercase))
+        || matches!(expr, Expr::Omega { .. }))
         && let written @ Value::Call(id, ..) =
             stitchwort_core::value::force_solved(&g, named.clone())?
         && g.env.registry().is_def(Builtin::ListMem, id)

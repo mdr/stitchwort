@@ -10,19 +10,21 @@
 //! the other as they stand.
 //!
 //! Only the second try of `arithmetic` as written does this
-//! ([`Lib::one_field`]), and only where the definition fails without
-//! ([`reading_one_field`]), so whatever is proved without it keeps its proof.
+//! ([`Lib::further`]), and only where the definition fails without
+//! ([`reading_further`]), so whatever is proved without it keeps its proof.
 
 use super::*;
 
-/// How `arithmetic` as written treats types of one number.
+/// How `arithmetic` as written treats what only its second try reads: types
+/// of one number, and some facts about ranges
+/// ([`Reader::read_range_further`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum OneField {
+pub(super) enum Further {
     /// Not read, and none met so far.
     Unmet,
-    /// Not read, but a fact or goal about one was met: worth another try.
+    /// Not read, but a fact or goal of these was met: worth another try.
     Met,
-    /// Read as their numbers.
+    /// Read.
     Read,
 }
 
@@ -124,8 +126,8 @@ pub(super) fn one_field_base(
     if !is_data(cx, &base, lib.nat)? && !is_data(cx, &base, lib.int)? {
         return Ok(None);
     }
-    if !data.new_type() && lib.one_field.get() != OneField::Read {
-        lib.one_field.set(OneField::Met);
+    if !data.new_type() && lib.further.get() != Further::Read {
+        lib.further.set(Further::Met);
         return Ok(None);
     }
     Ok(Some(base))
@@ -174,8 +176,8 @@ pub(super) fn field_order(
     // A test of the order (`(a < b) = True`) is stuck on the comparison of
     // the fields themselves.
     let (base, sides) = if d == lib.nat || d == lib.int {
-        if lib.one_field.get() != OneField::Read {
-            lib.one_field.set(OneField::Met);
+        if lib.further.get() != Further::Read {
+            lib.further.set(Further::Met);
             return Ok(None);
         }
         (of_a.clone(), [a.clone(), b.clone()])
@@ -234,11 +236,11 @@ pub(super) fn field_order_test(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<
     Ok(Some((asked, decision)))
 }
 
-/// `prove`, and if it fails having met a type of one number, once more with
-/// those read as their numbers, in the second check of a body or a statement
+/// `prove`, and if it fails having met something [`Further`] is about, once
+/// more with that read, in the second check of a body or a statement
 /// ([`crate::further`]): the first only notes `at`. The second failure is the
 /// one reported, so its model is of numbers the facts about the values allow.
-pub(super) fn reading_one_field(
+pub(super) fn reading_further(
     cx: &mut Ctx,
     lib: &Lib,
     at: Span,
@@ -246,7 +248,7 @@ pub(super) fn reading_one_field(
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let first = match prove(cx) {
-        Err(e) if !crate::undo::fatal(&e) && lib.one_field.get() == OneField::Met => e,
+        Err(e) if !crate::undo::fatal(&e) && lib.further.get() == Further::Met => e,
         settled => return settled,
     };
     let total = crate::known_arms::steps(cx.e);
@@ -254,7 +256,7 @@ pub(super) fn reading_one_field(
         return Err(first);
     };
     let before = cx.g().machine.budget.total_work();
-    lib.one_field.set(OneField::Read);
+    lib.further.set(Further::Read);
     let tried = within_try(cx, Limits { work, ..HINT_TRY }, |cx| {
         snapshot.restore(cx);
         prove(cx)

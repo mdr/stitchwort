@@ -257,7 +257,10 @@ pub(super) fn prove_goal(
 ) -> Result<Term> {
     // A membership in a range, from its two bounds.
     if let Some(ranges) = &lib.ranges
-        && let Some((kind, mut args)) = ranges.parts(cx, expected)?
+        && let Some((kind, mut args)) = match ranges.parts(cx, expected)? {
+            None => ranges.named_parts(cx, expected)?,
+            found => found,
+        }
         && !matches!(kind, RangeKind::Step)
     {
         let which = ranges.of(kind);
