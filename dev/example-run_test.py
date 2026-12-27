@@ -37,6 +37,23 @@ class ExampleRun(unittest.TestCase):
         text = "checked a.sw\nthread panicked\n"
         self.assertEqual(RUN.split_summary(text), (text, []))
 
+    def test_notes_of_a_long_check_are_left_out(self):
+        slow = (
+            "note: still checking `Main.f`, for 7 s so far: one way of checking it failed, "
+            "and others are being tried (stop the check to see its error)\n"
+        )
+        early = (
+            "note: found an error at a.sw:1:1 (E-X: no); still checking, the full report "
+            "comes at the end\n"
+        )
+        summary = "1 error: in `a`\n"
+        said = slow + ERROR + early + summary
+        self.assertEqual(RUN.split_summary(said), (ERROR, [summary]))
+
+    def test_other_notes_stay_in_the_output(self):
+        text = "note: found nothing\n  still checking is written here\n"
+        self.assertEqual(RUN.split_summary(text), (text, []))
+
     def test_only_library_excerpts_lose_their_line_numbers(self):
         text = "\n".join([
             "    ╭─[ reject/a.sw:12:3 ]",
