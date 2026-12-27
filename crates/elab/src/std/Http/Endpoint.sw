@@ -186,10 +186,11 @@ def Http.Endpoint.callOrFail (endpoint: Http.Endpoint a b) (to: Http.Origin) (ho
 --|
 --| A description of the service has its answers' statuses and schemas
 --| ([`Http.OpenApi.document`]). A handler whose answer needs a header of its
---| own is an [`Http.Route.on`], on the endpoint's `method` and `path`.
+--| own is an [`Http.Route.on`], on the endpoint's `method` and `path`. In a
+--| rule about every request its proof is an [`Http.Route.handles`], as a
+--| `Route.on`'s is.
 def Http.Route.serving (endpoint: Http.Endpoint a b) (handler: a → {Throw Http.ApiError, Fail | e} b): Http.Route e :=
-  let route := Http.Route.on endpoint.method endpoint.path (endpoint.write ∘ handler)
-  { route | answersWith = endpoint.answers }
+  Http.Route.described endpoint.method endpoint.path (given => endpoint.write (handler given)) endpoint.answers
 
 -- Tests
 

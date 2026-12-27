@@ -444,6 +444,14 @@ theorem Sql.Steps.bind ∀ [failing: Bool] [rule: db → Prop]
     first
     after
 
+--| A program keeps the rule whatever is made of its answer, such as the
+--| response that a route writes from what its handler gives
+--| ([`Http.Route.serving`]).
+theorem Sql.Steps.mapAnswer ∀ [failing: Bool] [rule: db → Prop] [prog: () → {Sql db, Fail, Throw r} a] [f: a → b]
+    (steps: Sql.Stepping.Steps failing rule prog):
+    Sql.Stepping.Steps failing rule (() => f (prog ())) :=
+  Sql.Steps.bind [next := x => f x] steps (_ => byComputing)
+
 --| A program that is a `flatMap` whose function uses the database: each step
 --| keeps the rule if each step of the function does, for any element. For a
 --| loop of reads that is one word, `Sql.Steps.flatMap (x now way kept => byComputing)`.
@@ -660,6 +668,13 @@ theorem Sql.StepsWithClock.bind ∀ [failing: Bool] [rule: db → Prop]
     (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ())))
     first
     after
+
+--| [`Sql.Steps.mapAnswer`] for a program that may read the clock.
+theorem Sql.StepsWithClock.mapAnswer ∀ [failing: Bool] [rule: db → Prop]
+    [prog: () → {Sql db, Fail, Clock, Throw r} a] [f: a → b]
+    (steps: Sql.Stepping.StepsWithClock failing rule prog):
+    Sql.Stepping.StepsWithClock failing rule (() => f (prog ())) :=
+  Sql.StepsWithClock.bind [next := x => f x] steps (_ => byComputing)
 
 --| [`Sql.Steps.ifElse`] for a program that reads the clock.
 theorem Sql.StepsWithClock.ifElse ∀ [failing: Bool] [rule: db → Prop]

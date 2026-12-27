@@ -437,6 +437,21 @@ pub(crate) fn unfolding(name: &str) -> Option<String> {
     })
 }
 
+/// Where `component` is written, its proof included, if it is one theorem.
+fn theorem_extent(items: &[Item], component: &[usize]) -> Option<Span> {
+    let [item] = component else { return None };
+    let item = &items[*item];
+    let Decl::Signature { theorem: true, .. } = item.decl else {
+        return None;
+    };
+    let start = item.decl.span();
+    Some(
+        (item.equations.iter().map(Decl::span))
+            .filter(|span| span.file == start.file)
+            .fold(start, |at, span| at.to(span)),
+    )
+}
+
 /// Whether `kind` is running out of evaluation steps or of recursion depth.
 fn is_steps_or_depth(kind: ErrorKind) -> bool {
     matches!(
@@ -834,6 +849,7 @@ impl Elaborator {
             || self.component_label(items, component),
             self.options.limits.work,
             self.options.progress_after,
+            theorem_extent(items, component),
         );
         self.unit.module.current = component.to_vec();
         self.unit.module.proof_pending = None;
@@ -4161,7 +4177,15 @@ impl Elaborator {
             for (position, d) in &mut diagnostics[before..] {
                 d.mark_argument();
                 if crate::undo::fatal(d) && !d.is_certain() {
-                    let notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
+                    let mut notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
+                    if is_steps_or_depth(d.kind)
+                        && let Some(theorem) = theorem_extent(items, component)
+                    {
+                        let countdown = self.kernel.machine.budget.countdown();
+                        notes.extend(crate::unrolled_literal::note(&countdown, theorem, |i| {
+                            Some(self.kernel.env.defs().get(i)?.name().to_string())
+                        }));
+                    }
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
                     d.notes.splice(at..at, notes);

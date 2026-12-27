@@ -171,6 +171,22 @@ theorem Sql.Steps.withClock ∀ [failing: Bool] [rule: db → Prop] [prog: () �
     (Effect.Always.tree (x => Unit) (prog ()) (Effect.alwaysUnit (prog ())))
     steps
 
+--| `prog` in the row of a program that reads the clock as well.
+def Sql.Stepping.toldTime (prog: () → {Sql db, Fail, Throw r} a) (): {Clock, Sql db, Fail, Throw r} a := prog ()
+
+--| A program that never refuses, moved by way of the row of one that may.
+theorem Sql.Stepping.toldTimeSame ∀ [r: Type] (prog: () → {Sql db, Fail} a):
+    Sql.Stepping.toldTime [r := r] (() => prog ()) () = prog () :=
+  Effect.passesInto (Sql.Stepping.toldTime [r := r]) cases
+
+--| [`Sql.Steps.withClock`] for a program that never refuses, whose own type is
+--| `{Sql db, Fail}`. The laws about loops don't fit such a program (see
+--| [`Sql.Steps`]).
+theorem Sql.StepsWithClock.onlySql ∀ [r: Type] [failing: Bool] [rule: db → Prop] [prog: () → {Sql db, Fail} a]
+    (steps: Sql.Stepping.Steps [r := r] failing rule (() => prog ())):
+    Sql.Stepping.StepsWithClock [r := r] failing rule (() => prog ()) :=
+  rewrite <- Sql.Stepping.toldTimeSame [r := r] prog then Sql.Steps.withClock steps
+
 --| A handler that only reads, and doesn't read the clock, in a service that does:
 --| `(nameOfReads id).withClock.keeps before`.
 theorem Sql.OnlyReads.withClock ∀ [service: () → {Throw r, Fail, Sql db} a]

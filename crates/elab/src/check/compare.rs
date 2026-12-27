@@ -1724,7 +1724,7 @@ pub(super) fn propagate(
             Ok(Some(result))
         }
         Err(first) if plan.by_arguments => {
-            let Propagation { snapshot, .. } = *plan;
+            let Propagation { snapshot, args, .. } = *plan;
             snapshot.restore(cx);
             let fired = crate::retries::fire(
                 crate::retries::Site::AfterArguments,
@@ -1733,7 +1733,10 @@ pub(super) fn propagate(
             );
             let result = after_arguments_failed(cx, expr, expected, named);
             fired.outcome(&result);
-            Ok(Some(result))
+            Ok(Some(match result {
+                Err(e) if only_reported(&e) && first_says_more(&args, &first, &e) => Err(first),
+                result => result,
+            }))
         }
         Err(propagated) => {
             let Propagation {
@@ -1935,9 +1938,8 @@ pub(super) fn propagated(
 /// After [`propagate`] failed for the application `expr`, whose result type
 /// matched `expected` only by the arguments of the two calls: put back as it
 /// was, `expr` elaborated as it would have been had that comparison failed,
-/// inferred and then compared ([`fallback_inferred`]), so its error is the
-/// one it would have given. Inside, applications still use their expected
-/// types first, all but by arguments.
+/// inferred and then compared ([`fallback_inferred`]). Inside, applications
+/// still use their expected types first, all but by arguments.
 #[inline(never)]
 pub(super) fn after_arguments_failed(
     cx: &mut Ctx,
@@ -2010,9 +2012,7 @@ pub(super) fn propagate_failed(
     match old {
         Err(old)
             if !crate::undo::fatal(&old)
-                && (in_same_argument(args, &propagated, &old)
-                    || knew_the_unknown(args, &propagated, &old)
-                    || in_earlier_argument(args, &propagated, &old)
+                && (first_says_more(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
             Err(propagated)
@@ -2286,6 +2286,16 @@ pub(super) fn propagation_plan<'a>(
     })))
 }
 
+/// Whether `first`, the error of a call with the arguments `args` whose
+/// implicits its goal had said, is the one to report, and not `second`, that
+/// of the same call elaborated without the goal: both are inside one argument,
+/// or the second is at one that the first got past.
+fn first_says_more(args: &[Arg], first: &Diagnostic, second: &Diagnostic) -> bool {
+    in_same_argument(args, first, second)
+        || knew_the_unknown(args, first, second)
+        || in_earlier_argument(args, first, second)
+}
+
 /// Whether the errors `first` and `second` both point inside the same
 /// explicit argument among `args`: anywhere in a lambda, and strictly inside
 /// any other argument, so in one of its parts (the `rewrite` in
@@ -2339,7 +2349,7 @@ pub(super) fn inside_argument(args: &[Arg], e: &Diagnostic) -> bool {
 fn argument_of(args: &[Arg], e: &Diagnostic) -> Option<usize> {
     let at = e.labels.first()?.span;
     args.iter().position(|arg| match arg {
-        Arg::Explicit(value) => {
+        Arg::Explicit(value) | Arg::NamedExplicit(_, value) => {
             let whole = value.span();
             whole.file == at.file && whole.start <= at.start && at.end <= whole.end
         }
@@ -2353,6 +2363,33 @@ fn in_earlier_argument(args: &[Arg], first: &Diagnostic, second: &Diagnostic) ->
     match (argument_of(args, first), argument_of(args, second)) {
         (Some(first), Some(second)) => second < first,
         _ => false,
+    }
+}
+
+/// Whether nothing is done about `e` but to report it, so that another error
+/// can take its place: one of any other kind has callers that wait or try
+/// again because of it (`Kind::CannotInfer`), and would refuse the program if
+/// they were given a plain mismatch.
+fn only_reported(e: &Diagnostic) -> bool {
+    e.kind == stitchwort_syntax::Kind::Other && !crate::undo::fatal(e)
+}
+
+/// The outcome `second` of a method call, tried again as dot notation after
+/// its prefix form, with the arguments `args` and the receiver first, failed
+/// with `first`. That is `first` if both failed and the second try got no
+/// further: it stopped at an argument that the first got past, which fits with
+/// what the first try knew (SW-8754), or at the same one. A receiver neither
+/// got past is left to dot notation, which names the parameter it is for.
+#[cold]
+#[inline(never)]
+pub(crate) fn dot_error<T>(args: &[Arg], first: Diagnostic, second: Result<T>) -> Result<T> {
+    let no_further = |e: &Diagnostic| match (argument_of(args, &first), argument_of(args, e)) {
+        (Some(first), Some(second)) => second <= first && first > 0,
+        _ => false,
+    };
+    match second {
+        Err(e) if only_reported(&e) && no_further(&e) => Err(first),
+        second => second,
     }
 }
 

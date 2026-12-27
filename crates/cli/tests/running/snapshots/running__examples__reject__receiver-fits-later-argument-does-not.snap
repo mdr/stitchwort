@@ -1,0 +1,85 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:39:18 ]
+    │
+ 39 │   few.kept limit wrong
+    │                  ──┬──  
+    │                    ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:45:22 ]
+    │
+ 45 │   Few.kept few limit wrong
+    │                      ──┬──  
+    │                        ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:51:22 ]
+    │
+ 51 │   few.kept (small := wrong) (limit := limit)
+    │                      ──┬──  
+    │                        ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:57:14 ]
+    │
+ 57 │   few.kept _ wrong
+    │              ──┬──  
+    │                ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:63:24 ]
+    │
+ 63 │   few.done limit (_ => wrong)
+    │                        ──┬──  
+    │                          ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:69:19 ]
+    │
+ 69 │   (few.kept limit wrong, byComputing)
+    │                   ──┬──  
+    │                     ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:77:32 ]
+    │
+ 77 │     | Succ _ => few.kept limit wrong
+    │                                ──┬──  
+    │                                  ╰──── expected `Succ n✝ ≤ 3`, but this has type `Succ n✝ ≤ 4`
+    │ 
+    │ Note: `n✝ ≤ 2` as written
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:84:37 ]
+    │
+ 84 │   (few.kept limit small).kept limit wrong
+    │                                     ──┬──  
+    │                                       ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:91:28 ]
+    │
+ 91 │   Few.kept (few.kept limit wrong) limit small
+    │                            ──┬──  
+    │                              ╰──── expected `limit ≤ 3`, but this has type `limit ≤ 4`
+────╯
+[E-TYPE-MISMATCH] Error: `few` doesn't fit `Few.kept`'s parameter
+    ╭─[ reject/receiver-fits-later-argument-does-not.sw:98:3 ]
+    │
+ 98 │   few.kept limit wrong
+    │   ─┬─  
+    │    ╰─── `Few.kept` expects `Few (xs.filter (x => _c.holds x))` here, but this has type `Few (xs.filter (x => (is n).holds x))`
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         n = 0
+    │         limit = 0
+    │         xs = []
+    │         ys = [0, 0, 0, 0]
+    │       `Few (xs.filter (x => (is n).holds x))` holds
+    │       `limit ≤ 4` holds
+    │       `Few (ys.filter (x => (is n).holds x))` is false
+────╯

@@ -14,4 +14,6 @@ expression: output
     │ Note 2: it happened while checking `evenBig`
     │ 
     │ Note 3: it ran out while unfolding `flip`
+    │ 
+    │ Note 4: `isEven` is unfolded a step at a time, counting down from 3000000, written at reject/resource-steps-unfolding.sw:17:25; if the proof doesn't need that number, prove it for any number, as a parameter, or name the number with `opaque def`, which stays folded
 ────╯

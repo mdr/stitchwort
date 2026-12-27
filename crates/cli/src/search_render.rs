@@ -206,6 +206,13 @@ fn entry(p: &Paint, r: &Result1, layout: &Layout) -> String {
         let extra = if layout.italic { "3" } else { "" };
         out.push_str(&format!("    {}\n", p.role(Role::Text, extra, summary)));
     }
+    if let Some(sentence) = &r.doc_sentence {
+        let extra = if layout.italic { "3" } else { "" };
+        out.push_str(&format!(
+            "    in its doc: {}\n",
+            p.role(Role::Text, extra, sentence)
+        ));
+    }
     out
 }
 
