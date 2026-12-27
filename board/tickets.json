@@ -1,5 +1,5 @@
 {
-  "next": 8858,
+  "next": 8859,
   "tickets": [
     {
       "id": 47,
@@ -93010,7 +93010,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8794, 27 Dec: byAName of law-that-carries-over.sw loses its note in a file without the theorem before it. Steps of its own for each law, as the new note has; try the nearest by shape first.",
+      "body": "From SW-8794, 27 Dec: byAName of law-that-carries-over.sw loses its note in a file without the theorem before it. Steps of its own for each law, as the new note has; try the nearest by shape first.\n\n14:35 on 27 Dec: the suite on 56fd7c4900 found one lost note (reads-then-wrong-first-text: t was taken as Char from the expected type), from the new search. Back with the lane.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -93114,7 +93114,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.\n\nSent to Overmind's lane 14:26 on 27 Dec, est. 60 min, stop at 90; lane/SW-8848 from fbdd3e613c, with SW-8849's question if time is left.\n\n14:28, Overmind's lane: the simple rule (the first failure from a failed declaration ends the search) is dropped. theorem anotherWay: Ph Char (bad 0) := ph natSrc (bad 0), with bad failed, fails the first way and is right by settle_body, so it would get a false error. The first error isn't marked either: the failed name stands as an assumption and gives an ordinary type mismatch. Now a design only, not built: where a pattern takes apart a value whose type has a failed definition at its head and nothing another way could solve differently. The example is to be pinned as it behaves today.",
+      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.\n\nSent to Overmind's lane 14:26 on 27 Dec, est. 60 min, stop at 90; lane/SW-8848 from fbdd3e613c, with SW-8849's question if time is left.\n\n14:28, Overmind's lane: the simple rule (the first failure from a failed declaration ends the search) is dropped. theorem anotherWay: Ph Char (bad 0) := ph natSrc (bad 0), with bad failed, fails the first way and is right by settle_body, so it would get a false error. The first error isn't marked either: the failed name stands as an assumption and gives an ordinary type mismatch. Now a design only, not built: where a pattern takes apart a value whose type has a failed definition at its head and nothing another way could solve differently. The example is to be pinned as it behaves today.\n\n14:36: design read and approved by the orchestrator (345c8167be, docs/reviews/SW-8848-failed-definition-search.md): certain only where the type is written and its signature, parameters abstract, computes to a call of a failed definition. Built with SW-8849 on Overmind, est. 75 min, stop at 110; conditions: the head certain too, failed means finally failed, a shadow compiler with no wrong stop, and measured on trial 17. For batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93122,7 +93122,7 @@
     {
       "id": 8849,
       "title": "A field that a fully known type doesn't have sends a proof searching: noticedKeeps, House.onHand, past 250 M steps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93259,6 +93259,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8824, 27 Dec: the goal's size, the calls compared, and the error that aside drops. Three of that lane's seven compiler builds only added such prints.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8858,
+      "title": "A mismatch prints ? for a call of a failed definition, 'the argument has type ?', and hides the one name the reader needs",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8848, 27 Dec: pretty.rs writes ? for a call of anything assumed (is_assumed), and a failed definition's stand-in is one. Print its name as written. On lane/SW-8848.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
