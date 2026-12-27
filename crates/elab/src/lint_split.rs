@@ -44,7 +44,9 @@
 //! it starts, is not a read that the requests' writes rest on: requests come
 //! any number of times after it, so no whole could hold the two. A value read
 //! before it and used in a handler still is, and a handler's own reads and
-//! writes are looked at as anywhere ([`Does::apart`]). The mark is needed
+//! writes are looked at as anywhere ([`Does::apart`]). The hint for such a
+//! value says to read it again where the write is, and is always at the
+//! definition itself ([`Split::later`]). The mark is needed
 //! because nothing else tells a server from a function that tries a write
 //! again until it succeeds, where the check before it does matter.
 //!
@@ -89,6 +91,28 @@ const THEN: [Builtin; 8] = [
 struct Site {
     callee: DefId,
     span: Option<Span>,
+    /// Whether it is in what a function marked `@[shared.apart]` runs.
+    served: bool,
+}
+
+/// A write that rests on a read, the two not one step.
+#[derive(Clone, Copy)]
+struct Split {
+    read: Site,
+    write: Site,
+    /// The write is made by what a function marked `@[shared.apart]` runs, and
+    /// the read before that: no whole can hold both.
+    later: bool,
+}
+
+impl Split {
+    fn new(read: Site, write: Site) -> Split {
+        Split {
+            read,
+            write,
+            later: write.served && !read.served,
+        }
+    }
 }
 
 /// What a value or a choice was worked out from.
@@ -134,8 +158,7 @@ struct Does {
     /// The parameters it runs, or hands on: what that rests on, and whether
     /// it is always inside a whole.
     runs: BTreeMap<u32, (Rests, bool)>,
-    /// A write that rests on a read, the two not one step.
-    split: Option<(Site, Site)>,
+    split: Option<Split>,
     /// A call of a definition of another namespace that left it to its
     /// callers to make its write one step with its read, outside a whole.
     handed: Option<Site>,
@@ -165,7 +188,7 @@ impl Does {
         if let Some(write) = self.writes {
             self.writes_on.add(on);
             if let Some(read) = on.read {
-                self.split = self.split.or(Some((read, write)));
+                self.split = self.split.or(Some(Split::new(read, write)));
             }
         }
         if self.stops {
@@ -184,7 +207,8 @@ impl Does {
         {
             self.apart_on.add(on);
             if let Some(read) = on.read {
-                self.split = self.split.or(Some((read, write)));
+                let later = true;
+                self.split = (self.split).or(Some(Split { read, write, later }));
             }
         }
     }
@@ -390,7 +414,11 @@ impl Elaborator {
                 if (does.split.is_none() && does.handed.is_none()) || walk.marks.contains_key(id) {
                     continue;
                 }
-                let verdict = walk.verdict(*id, importable);
+                let verdict = match does.split {
+                    // No caller can put it in a whole either.
+                    Some(split) if split.later => Verdict::Itself,
+                    _ => walk.verdict(*id, importable),
+                };
                 if !matches!(verdict, Verdict::Whole(_)) {
                     fired.insert(*id);
                 }
@@ -414,8 +442,8 @@ impl Elaborator {
                             }
                         }
                     }
-                    (_, Some((read, write)), _) => {
-                        found.push(self.split_hint(&walk, what, (*id, *at), read, write));
+                    (_, Some(split), _) => {
+                        found.push(self.split_hint(&walk, what, (*id, *at), split));
                     }
                     (_, None, Some(site)) => {
                         found.push(self.handed_hint(&walk, what, (*id, *at), site));
@@ -490,8 +518,7 @@ impl Elaborator {
         walk: &Walk,
         what: &str,
         (id, at): (DefId, Span),
-        read: Site,
-        write: Site,
+        Split { read, write, later }: Split,
     ) -> Diagnostic {
         let g = self.ev();
         let own = |site: Site| site.span.filter(|s| s.file == at.file && *s != at);
@@ -514,7 +541,13 @@ impl Elaborator {
         if let Some(span) = own(read).filter(|s| Some(*s) != own(write)) {
             d = d.with_label(span, "read here");
         }
-        if let Some(whole) = walk.whole_name() {
+        if later && let Some(whole) = walk.whole_name() {
+            d = d.with_note(format!(
+                "the handler runs later, any number of times, so no `{whole}` can hold this read \
+                 and its write: read it again in the handler, in one `{whole} (() => …)` with the \
+                 write, and go by what was found there"
+            ));
+        } else if let Some(whole) = walk.whole_name() {
             d = d.with_note(format!(
                 "put the read and the write in one `{whole} (() => …)`: then nobody comes between \
                  them. If a caller has one already, one here too does no harm"
@@ -523,10 +556,14 @@ impl Elaborator {
                 d = d.with_note(look_again(whole));
             }
         }
-        d.with_note(
+        let right = if later {
+            "if what was read can't change while the program runs, or the write is right whatever \
+             others did meanwhile, say why: `@[allow \"split-transaction\"] -- why`"
+        } else {
             "if the write is right whatever others did meanwhile, say why: \
-             `@[allow \"split-transaction\"] -- why`",
-        )
+             `@[allow \"split-transaction\"] -- why`"
+        };
+        d.with_note(right)
     }
 
     /// The marked definition that runs a computation as one step by calling
@@ -1105,6 +1142,7 @@ impl<'e> Walk<'e> {
         let site = Site {
             callee: id,
             span: at,
+            served: self.serving,
         };
         if let Some(summary) = summary {
             let mut seen = self.applied(&summary, &seen_args, on, site);
@@ -1285,7 +1323,8 @@ impl<'e> Walk<'e> {
         let writes_on = given(&its.writes_on);
         does.apart_on = given(&its.apart_on);
         if let (Some(write), Some(read)) = (does.apart, does.apart_on.read) {
-            does.split = does.split.or(Some((read, write)));
+            let later = true;
+            does.split = does.split.or(Some(Split { read, write, later }));
         }
         if does.writes.is_some() {
             let mut own = Does {
@@ -1325,7 +1364,7 @@ fn same(a: &Seen, b: &Seen) -> bool {
             rests(&s.does.apart_on),
             s.does.stops,
             rests(&s.does.stops_on),
-            s.does.split.is_some(),
+            s.does.split.map(|split| split.later),
             s.does.handed.is_some(),
             (s.does.runs.iter())
                 .map(|(p, (r, w))| (*p, rests(r), *w))
