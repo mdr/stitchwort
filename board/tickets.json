@@ -1,5 +1,5 @@
 {
-  "next": 8879,
+  "next": 8880,
   "tickets": [
     {
       "id": 47,
@@ -93446,7 +93446,7 @@
     {
       "id": 8868,
       "title": "The editor's first diagnostics wait for the whole library, 200 s and more on an empty cache, even when the file uses little of it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93454,10 +93454,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8850, 27 Dec. An installed binary has the library file, so this is for builds from source and for a new version. check loads on demand; LiveProject::new_loading_on_demand is the editor's test form of it.\n\nStarted 15:48 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8868 from batch 93. Finds out first; builds only if it is small and nothing the editor shows gets worse.",
+      "body": "From SW-8850, 27 Dec. An installed binary has the library file, so this is for builds from source and for a new version. check loads on demand; LiveProject::new_loading_on_demand is the editor's test form of it.\n\nStarted 15:48 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8868 from batch 93. Finds out first; builds only if it is small and nothing the editor shows gets worse.\n\nFinished and merged into batch 93 (7c5bb712e6, 184e58b7ee), read by the orchestrator. On an empty cache the open file is checked as check does it, then the library is loaded file by file, an edit stopping it. First diagnostics: small project 287 s -> 2.1 s, chapter 14's workshop 95 s (before not run). Full cache about as before. No test of: searches waiting, a project of several namespaces. For the batch: lsp features' three new tests, rename::, faults::, server lsp:: and goal_at::, wasm check. Model result: Opus, worked, 61 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "7c5bb712e6",
+        "184e58b7ee"
+      ]
     },
     {
       "id": 8869,
@@ -93526,7 +93529,7 @@
     {
       "id": 8873,
       "title": "A handler that only reads and whose answer can fail (rows.map .view with {Fail}) isn't proved by rule => cases; the form that is, room => room.view, gets the hint L-METHOD-SECTION, which breaks the proof",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93534,7 +93537,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 2: reads.sw, reads-lambda.sw. Best that cases or Sql.Steps.mapThen takes either form; at the least no hint there. A proof mustn't make somebody reshape a program.\n\nStarted 16:50 on 27 Dec, Opus, est. 50 min, stop at 75, with SW-8877; lane/SW-8873 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93592,7 +93595,7 @@
     {
       "id": 8877,
       "title": "arithmetic can't read an Instant comparison that Ord.lessOrLe gives (match Ord.lessOrLe a b with | Inl first => arithmetic [first]); on Nat it can, and so it can from match first: a < b",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93617,6 +93620,22 @@
       ],
       "epic": "proof-automation",
       "body": "From the guide's meeting-rooms.sw, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8879,
+      "title": "In the editor, members after a dot and the goals panel's context wait for the whole library on an empty cache: load what they need, as for a file on its own; and share the rest of the library's check among threads (LibraryFill)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8868, 27 Dec. Also without a test there: that searches wait while the library grows, and a project of several namespaces.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
