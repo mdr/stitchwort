@@ -401,6 +401,24 @@ theorem Sql.keepsThenWorking ∀ [rule: db → Prop] [gives: b → Prop] [start:
     rewrite same then split
   whole
 
+--| [`Sql.keepsThenWorking`] for a worker that asks the time before its
+--| transaction, as one does that claims what is due. `first` and `next` are both
+--| given the time, and both named in the call, as in
+--| [`Sql.keepsThenCallingAt`]:
+--| `Sql.keepsThenWorkingAt [first := claimed] [next := _ => tell api] …`.
+theorem Sql.keepsThenWorkingAt ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [answers: Http.Client.Answers] [first: Instant → {Fail, Sql db} b]
+    [next: Instant → b → {Http.Client, Clock, Sql db, Fail} a]
+    (kept: Sql.keepsGiving rule gives start way (Sql.outcome [r := Empty] (() => first now)))
+    (after: ∀ (answer: b) => gives answer → Sql.WorkerSteps rule (() => next now answer)):
+    Sql.keeps rule start way
+      (Sql.workerOutcome now answers (() =>
+        let now := Clock.now ()
+        next now (first now))) :=
+  let known: Sql.keeps rule start way (Sql.workerOutcome now answers (() => next now (first now))) :=
+    Sql.keepsThenWorking [first := () => first now] [next := next now] kept after
+  known
+
 --| [`Sql.Stepping.workingSplit`] for a worker that reads no clock.
 theorem Sql.Stepping.unclockedWorkSplit ∀ (now: Instant) (answers: Http.Client.Answers)
     (first: () → {Fail, Sql db} b) (next: b → {Http.Client, Sql db, Fail} a)

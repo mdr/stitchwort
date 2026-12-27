@@ -893,8 +893,8 @@ theorem neverOverfull ∀ (api: Origin) (request: Request) (course: Course) (way
 |---|---|
 | decides, calls, writes | `Sql.keepsThenCalling`, or `Sql.keepsThenCallingNoClock` if its type names no `Clock` |
 | asks the time first, `let now := Clock.now ()`, and gives it to the transaction | `Sql.keepsThenCallingAt`, with `[first := now => …]` and `[next := now => …]` |
-| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, about `Sql.outcome` |
-| is a worker | `Sql.keepsThenWorking`, about `Sql.workerOutcome`, or `Sql.keepsThenWorkingNoClock` |
+| goes on after the transaction and calls nobody | `Sql.keepsThenSteps`, about `Sql.outcome`, or `Sql.keepsThenStepsAt`, about `Sql.outcomeAt`, if it asks the time first |
+| is a worker | `Sql.keepsThenWorking`, about `Sql.workerOutcome`, or `Sql.keepsThenWorkingNoClock`, or `Sql.keepsThenWorkingAt` if it asks the time first |
 | gives a value that its route writes, with `Route.serving` | its own law, and `Sql.keepsMapAnswerCalling` round it in the route's line |
 | has writes that each keep the rule from any state, the transaction's too | `Sql.StepsCalling` for all of it, with `Sql.StepsCalling.bind` |
 

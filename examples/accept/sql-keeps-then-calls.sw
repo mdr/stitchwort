@@ -241,3 +241,36 @@ theorem offeredKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (time: Instant)
     Sql.keeps (course => Kept other course) course way (Sql.workerOutcome now answers (() => offered api guest time)) :=
   Sql.keepsThenWorkingNoClock [next := tell api guest] (claimedGives other course way guest time before) (place _ =>
     tellSteps other api guest place not)
+
+--| Calls nobody, and asks the time itself.
+@[allow "split-transaction"] -- the second write takes no place
+def bookedHereNow (guest: Nat): {Clock, Sql Course, Fail, Throw Text} Text :=
+  let now := Clock.now ()
+  linked (held guest now) "at the desk"
+
+theorem bookedHereNowKeeps ∀ (other guest: Nat) (now: Instant) (course: Course) (way: Sql.Way)
+    (not: guest ≠ other)
+    (before: Kept other course):
+    Sql.keeps (course => Kept other course) course way (Sql.outcomeAt now (() => bookedHereNow guest)) :=
+  Sql.keepsThenStepsAt
+    [first := held guest]
+    [next := _ place => linked place "at the desk"]
+    (heldGives other course way guest now before)
+    (place theirs => Sql.Steps.withClock (linkedSteps other place "at the desk" (rewrite theirs then not)))
+
+--| A worker that asks the time itself.
+@[allow "split-transaction"] -- the second write takes no place
+def offeredNow (api: Origin) (guest: Nat): {Client, Clock, Sql Course, Fail} () :=
+  let now := Clock.now ()
+  tell api guest (claimed guest now)
+
+theorem offeredNowKeeps ∀ (other: Nat) (api: Origin) (guest: Nat) (course: Course) (way: Sql.Way)
+    (now: Instant) (answers: Client.Answers)
+    (not: guest ≠ other)
+    (before: Kept other course):
+    Sql.keeps (course => Kept other course) course way (Sql.workerOutcome now answers (() => offeredNow api guest)) :=
+  Sql.keepsThenWorkingAt
+    [first := claimed guest]
+    [next := _ => tell api guest]
+    (claimedGives other course way guest now before)
+    (place _ => tellSteps other api guest place not)

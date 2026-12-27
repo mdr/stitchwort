@@ -221,7 +221,7 @@ theorem Sql.Stepping.stepsSplit ∀ (first: () → {Throw r, Fail, Sql db} b) (n
 --| service. `kept` is about the transaction, from the state it began in, and
 --| `after` about the rest, for whatever answer `gives` is true of.
 --|
---|   import Std (Fail, List, Nat, Result, Sql, Text, Throw)
+--|   import Std (Clock, Fail, Instant, List, Nat, Result, Sql, Text, Throw)
 --|
 --|   @[sql]
 --|   type Place = { id: Nat, guest: Text }
@@ -302,4 +302,108 @@ theorem Sql.keepsThenSteps ∀ [rule: db → Prop] [gives: b → Prop] [start: d
   let same :=
     Sql.Stepping.stepsSplit first next (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ())))
   let whole: Sql.keeps rule start way (() => Sql.outcome (() => next (first ())) ()) := rewrite same then split
+  whole
+
+--| What comes of a handler that reads the clock and whose first part came to
+--| `came`.
+def Sql.Stepping.timedOn (now: Instant) (next: b → {Clock, Sql db, Fail, Throw r} a) (came: Result (Result b r) Text):
+    {Sql db} Result (Result a r) Text :=
+  match came with
+    | Ok (Ok answer) => Sql.outcomeAt now (() => next answer) ()
+    | Ok (Err refusal) => Ok (Err refusal)
+    | Err why => Err why
+
+--| [`Sql.Stepping.timedOn`] after the first part.
+def Sql.Stepping.timedAfter (now: Instant) (next: b → {Clock, Sql db, Fail, Throw r} a)
+    (first: () → {Sql db} Result (Result b r) Text) ():
+    {Sql db} Result (Result a r) Text :=
+  Sql.Stepping.timedOn now next (first ())
+
+--| [`Sql.Stepping.stepsSplit`] for a handler that reads the clock.
+theorem Sql.Stepping.timedSplit ∀ (now: Instant)
+    (first: () → {Throw r, Fail, Sql db} b) (next: b → {Clock, Sql db, Fail, Throw r} a)
+    (tree: Effect.AlwaysTree (x => Unit) (first ())):
+    Sql.outcomeAt now (() => next (first ())) () = Sql.Stepping.timedAfter now next (Sql.outcome first) () :=
+  match reify first with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Throw.raise _, _ => byComputing
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong (Call _) (Quot.funext _ _ _ _ (y => Sql.Stepping.timedSplit now (() => k y) next (later y)))
+    | Sql.write _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong (Call _) (Quot.funext _ _ _ _ (y => Sql.Stepping.timedSplit now (() => k y) next (later y)))
+    | Sql.add _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong (Call _) (Quot.funext _ _ _ _ (y => Sql.Stepping.timedSplit now (() => k y) next (later y)))
+    | Sql.mark _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Eq.cong (Call _) (Quot.funext _ _ _ _ (y => Sql.Stepping.timedSplit now (() => k y) next (later y)))
+
+--| [`Sql.keepsThenSteps`] for a handler that asks the time before its transaction,
+--| as one does that writes down when a place was held. Both parts are given the
+--| time, and both are named in the call. With the program of
+--| [`Sql.keepsThenSteps`]:
+--|
+--|   --| Takes no more guests once the course has begun.
+--|   def heldBefore (begins: Instant) (guest: Text) (now: Instant): {Sql Course, Fail, Throw Text} Nat :=
+--|     if now ≥ begins then Throw.throw "begun" else held guest
+--|
+--|   @[allow "split-transaction"] -- the second write takes no place
+--|   def bookedBefore (begins: Instant) (guest: Text): {Clock, Sql Course, Fail, Throw Text} Nat :=
+--|     let now := Clock.now ()
+--|     told (heldBefore begins guest now)
+--|
+--|   theorem heldBeforeGives ∀ (begins now: Instant) (course: Course) (way: Sql.Way) (guest: Text) (before: course.Fits):
+--|       Sql.keepsGiving Course.Fits (_ => Unit) course way (Sql.outcome (() => heldBefore begins guest now)) :=
+--|     match now ≥ begins with
+--|       | True => before
+--|       | False => heldGives course way guest before
+--|
+--|   theorem bookedBeforeKeeps ∀ (begins now: Instant) (course: Course) (way: Sql.Way) (guest: Text) (before: course.Fits):
+--|       Sql.keeps Course.Fits course way (Sql.outcomeAt now (() => bookedBefore begins guest)) :=
+--|     Sql.keepsThenStepsAt
+--|       [first := heldBefore begins guest]
+--|       [next := _ => told]
+--|       (heldBeforeGives begins now course way guest before)
+--|       (place _ => Sql.Steps.withClock (toldSteps place))
+--|
+--| `next` may read the clock again, so what is proved of it is a
+--| [`Sql.StepsWithClock`]; [`Sql.Steps.withClock`] makes one of a [`Sql.Steps`].
+theorem Sql.keepsThenStepsAt ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [now: Instant]
+    [first: Instant → {Throw r, Fail, Sql db} b] [next: Instant → b → {Clock, Sql db, Fail, Throw r} a]
+    (kept: Sql.keepsGiving rule gives start way (Sql.outcome (() => first now)))
+    (after: ∀ (answer: b) => gives answer → Sql.StepsWithClock rule (() => next now answer)):
+    Sql.keeps rule start way
+      (Sql.outcomeAt now (() =>
+        let now := Clock.now ()
+        next now (first now))) :=
+  let split: Sql.keeps rule start way (() =>
+    Sql.Stepping.timedAfter now (next now) (Sql.outcome (() => first now)) ()) :=
+    Sql.Stepping.givingThen
+      (Sql.Stepping.timedOn now (next now))
+      kept
+      (answer inside given ruled =>
+        let rest := () => next now answer
+        Sql.Stepping.keepsFrom rule _
+          (Effect.Always.tree (x => Unit) _ (Effect.alwaysUnit _))
+          inside
+          ruled
+          (Sql.StepsWithClock.handled False rule now 0 rest
+            (Effect.Always.tree (x => Unit) (rest ()) (Effect.alwaysUnit (rest ())))
+            (after answer given)))
+      (_ _ ruled => ruled)
+      (_ _ ruled => ruled)
+  let same :=
+    Sql.Stepping.timedSplit now
+      (() => first now)
+      (next now)
+      (Effect.Always.tree (x => Unit) (first now) (Effect.alwaysUnit (first now)))
+  let whole: Sql.keeps rule start way (() => Sql.outcomeAt now (() => next now (first now)) ()) :=
+    rewrite same then split
   whole
