@@ -92061,7 +92061,7 @@
     {
       "id": 8790,
       "title": "Trial 15's small findings: search with a sentence is a parse error (treat it as words); lint --fix refuses the lint name that lint prints; names in full (Shop.Reminders.ask) aren't found beside a type named like the project, though an error advises them; _ as a definition's parameter; the note on moves says to name the row where the lambda is what helps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92069,7 +92069,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.\n\nLane started 08:28 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8790 from batch 89 (11bd604b88).\n\nDone (f0044d26cf, b10cd5ba58, fe444a3e71, e85c57df5c, c107c7b3d0, ef8dccd1a6, 7de2774a3a), read by the orchestrator: a sentence is searched as words; lint --fix takes the code lint prints; three messages no longer advise a full name that can't be used there; _ as a parameter says what to write; the note on moved programs names the lambda; a law that carries a proof over is named (Sql.keepsAtWithCalls). Suite running on 7de2774a3a. Model result: Opus, worked, 50 min (est. 60).",
+      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.\n\nLane started 08:28 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8790 from batch 89 (11bd604b88).\n\nDone (f0044d26cf, b10cd5ba58, fe444a3e71, e85c57df5c, c107c7b3d0, ef8dccd1a6, 7de2774a3a), read by the orchestrator: a sentence is searched as words; lint --fix takes the code lint prints; three messages no longer advise a full name that can't be used there; _ as a parameter says what to write; the note on moved programs names the lambda; a law that carries a proof over is named (Sql.keepsAtWithCalls). Suite running on 7de2774a3a. Model result: Opus, worked, 50 min (est. 60).\n\nThe example suite passes on 7de2774a3a (09:27); in batch 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92229,7 +92229,7 @@
     {
       "id": 8800,
       "title": "The step limit isn't a cap on a declaration's steps, though its note says so: with a limit of 300 M one ran to 550 M under a note 'it stops at 300,000,000', and another passed 16 billion against the default 10",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92237,7 +92237,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8789, 27 Dec. Find which steps aren't counted (attempts with budgets of their own?), then mend the limit or the note. A real cap must not refuse what passes today: measure first.",
+      "body": "From SW-8789, 27 Dec. Find which steps aren't counted (attempts with budgets of their own?), then mend the limit or the note. A real cap must not refuse what passes today: measure first.\n\nLane started 09:28 on 27 Dec, Opus, est. 50 min, stop at 75; lane/SW-8800 from batch 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
