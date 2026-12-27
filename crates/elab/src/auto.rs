@@ -112,7 +112,7 @@ use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
-use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, ResourceError, Term, Value};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
@@ -2019,7 +2019,12 @@ fn same_sides(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 /// `p ↔ p`, whose decision is stuck on whether `p` holds, or has no
 /// procedure at all: each side gives itself. Only for sides that are the same
 /// as they stand; it solves no unknown.
-fn same_propositions(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
+///
+/// The comparison has steps of its own ([`crate::assume::side_limits`], a
+/// million): sides that take more to compare are not proved the same, which is
+/// "no", not an error, and costs the declaration nothing. `auto` is often a
+/// step on the way to another proof, which must still be reached.
+fn same_propositions(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     let Value::Data(iff, sides) = goal else {
         return Ok(None);
     };
@@ -2027,7 +2032,27 @@ fn same_propositions(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
     let [left, right] = &**sides else {
         return Ok(None);
     };
-    if !g.env.registry().is_data(Builtin::Iff, *iff) || !conv(&g, cx.level(), left, right)? {
+    if !g.env.registry().is_data(Builtin::Iff, *iff) {
+        return Ok(None);
+    }
+    let same = (g.machine.budget).aside(crate::assume::side_limits(), || {
+        attempt(cx, |cx| {
+            let same = match conv(&cx.g(), cx.level(), left, right) {
+                Err(
+                    ResourceError::Work
+                    | ResourceError::Depth
+                    | ResourceError::Nesting(_)
+                    | ResourceError::Size(_),
+                ) => {
+                    crate::undo::recovered(cx);
+                    false
+                }
+                same => same?,
+            };
+            Ok(same.then_some(()))
+        })
+    })?;
+    if same.is_none() {
         return Ok(None);
     }
     let itself = Term::Lam(
