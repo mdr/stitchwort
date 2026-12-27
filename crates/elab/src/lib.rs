@@ -134,6 +134,7 @@ mod new_types;
 mod no_effect;
 mod performs_memo;
 mod proof_chain;
+mod proof_time;
 mod record_difference;
 mod rewrite_then;
 #[cfg(feature = "test-bypass")]
@@ -5147,6 +5148,7 @@ impl Elaborator {
         recursive: bool,
     ) -> Vec<(usize, Diagnostic)> {
         let mut found = self.group_checked(members, recursive);
+        self.end_proof_time(members, &mut found);
         // Lints only for a declaration that checked: the errors come first.
         let failed = found
             .iter()
@@ -5302,6 +5304,7 @@ impl Elaborator {
                 )
             })
         {
+            self.begin_proof_time(members);
             return self.decreasing_group(members);
         }
         let mut out = Vec::new();
@@ -5456,6 +5459,7 @@ impl Elaborator {
             out.extend(found);
             return out;
         }
+        self.begin_proof_time(members);
         let mut bodies: Vec<(DefId, Term)> = Vec::new();
         let mut helpers: Vec<(DefId, Term)> = Vec::new();
         self.decl.local_helpers.clear();

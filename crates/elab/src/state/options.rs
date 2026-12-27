@@ -88,6 +88,9 @@ pub struct Options {
     /// The project namespace checked as an interface pass, if any
     /// (`set_interface_pass`; `check --jobs`'s workers, stage 3).
     pub(crate) interface_pass: Option<String>,
+    /// How long the proofs of a program may take, all together
+    /// (`set_proof_time`; `search`).
+    pub(crate) proof_time: Option<crate::proof_time::ProofTime>,
     /// For tests: every namespace replay fails part way
     /// (`fail_namespace_replays_late`).
     pub(crate) fail_replays_late: bool,
@@ -206,6 +209,9 @@ impl Options {
             replay_only: _,
             // An interface pass writes no entry and reads none.
             interface_pass: _,
+            // A proof that runs out of time fails, and a failed one has no
+            // entry.
+            proof_time: _,
             fail_replays_late: _,
             refuse_replays_after: _,
             cancel_while_encoding: _,
