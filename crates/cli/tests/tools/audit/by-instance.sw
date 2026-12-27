@@ -1,7 +1,7 @@
 -- For crates/cli/tests/tools/audit.rs: what a program's own instance says of
 -- the database, and a program that asks the database itself. Each theorem but
 -- the last ones is false of PostgreSQL (docs/reviews/SW-8382-instances.md).
-import Std (Date, Fail, IO, Instant, Int, List, Nat, Option, Result, Sql, Text)
+import Std (Date, DecEq, Fail, FieldOf, IO, Instant, Int, List, Nat, Option, Result, Sql, Text)
 import Std.Sql.Answer (Broken, Cells, Known)
 import Std.Sql.Way (Kept)
 
@@ -115,6 +115,34 @@ def count: {Sql Work, Fail} Nat := match Sql.ask { text = "select 1", values = [
 
 theorem asked: (Sql.onModel work Kept (() => Fail.toResult (() => count))).snd = Ok 42 := byComputing
 
+-- `Minutes` are held negated (`Minutes.stored`), and these say that they aren't.
+def straight: Sql.Stored Minutes := Sql.Stored.through (.value) Minutes (time => byComputing)
+
+theorem compared: ((tasks.all.whereIs [stored := straight] .took (Minutes 2)).run work).map .id = [1] := byComputing
+
+def shortFirst: Sql.Ranked Minutes := Sql.Ranked.through [stored := straight] (.value) (time => byComputing)
+
+theorem rankedThrough: ((tasks.all.orderBy [ranked := shortFirst] .took).run work).map .id = [1, 2] := byComputing
+
+def tookTwo: Sql.Query Work Task :=
+  let stored: Sql.Stored Minutes := straight
+  tasks.all.whereIs .took (Minutes 2)
+
+theorem byLet: (tookTwo.run work).map .id = [1] := byComputing
+
+def straightPlain: Sql.Plain Minutes := Sql.Plain.through (.value) Minutes (time => byComputing)
+
+def restTwo: Sql.Query Work Task :=
+  tasks.all.whereIs [stored := Sql.Stored.option [plain := straightPlain]] .rest (Some (Minutes 2))
+
+theorem byPlain: (restTwo.run work).map .id = [1] := byComputing
+
+--| The tasks with a value in a column, whatever its type.
+def having [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf Task a) (x: a): Sql.Query Work Task :=
+  tasks.all.whereIs of x
+
+theorem byGeneric: ((having [stored := straight] .took (Minutes 2)).run work).map .id = [1] := byComputing
+
 -- The library's own instances and reads, and what is said of every instance.
 theorem plain: ((tasks.all.orderBy .id).run work).map .id = [1, 2] := byComputing
 
@@ -127,6 +155,22 @@ theorem fetched: ((Sql.onModel work Kept (() => Fail.toResult (() => tasks.all.f
   byComputing
 
 theorem stored: ((tasks.all.where .took (Sql.is (Minutes 3))).run work).map .id = [2] := byComputing
+
+-- The instance that is found, whatever calls for it, and one that is any.
+theorem generic: ((having .took (Minutes 2)).run work).map .id = [1] := byComputing
+
+def asFound: Sql.Stored Minutes := Minutes.stored
+
+theorem sameByName: ((having [stored := asFound] .took (Minutes 2)).run work).map .id = [1] := byComputing
+
+def havingSome [auto plain: Sql.Plain a] [auto eq: DecEq a] (of: FieldOf Task (Option a)) (x: a): Sql.Query Work Task :=
+  tasks.all.whereIs of (Some x)
+
+theorem genericOption: ((havingSome .rest (Minutes 2)).run work).map .id = [1] := byComputing
+
+theorem anyStored ∀ (a: Type) [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf Task a) (x: a):
+    having of x = tasks.all.whereIs of x :=
+  byComputing
 
 theorem anyRanked ∀ (a: Type) [auto ranked: Sql.Ranked a] (x: a): ranked.rank x = ranked.rank x := byComputing
 
