@@ -1,5 +1,5 @@
 {
-  "next": 8866,
+  "next": 8867,
   "tickets": [
     {
       "id": 47,
@@ -93398,6 +93398,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8866,
+      "title": "Search for the note that names a law only when the error is reported, not on a first try that a later way gets past",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "27 Dec. sibling_law.rs (SW-8790, SW-8842) stops at only_tested and failure_undone, but a first try's error isn't known to be undone yet. Batch 92 against 91 on Overmind: AoC +0.3 %, part2Bound (2026 day 4) 2.04 to 5.61 M steps, runsPass 2.3x, runsRange 2.1x; tools/fmt +0.5 %, and 4.6 % above batch 89. Suspected, being logged. Idea: keep the law, the argument and the expected type with the error, and search once at the end, outside every retry.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
