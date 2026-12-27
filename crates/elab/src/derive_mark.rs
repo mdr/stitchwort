@@ -586,6 +586,15 @@ impl Elaborator {
             Value::Data(i, args) if *i == interface => args[0].clone(),
             _ => {
                 let shown = cx.show(&ty);
+                let takes = matches!(&ty, Value::Pi(..)).then(|| {
+                    format!(
+                        "`{0}` takes arguments, and `{1}` takes a name alone: give the codec it \
+                         makes a name, `def codec: {2} … := {0} …`, and write `{1} codec`",
+                        name.text,
+                        a.name.text,
+                        marked.mark.interface_shown()
+                    )
+                });
                 return Ok(Err(Box::new(
                     Diagnostic::error(
                         "E-MARK-FIELD",
@@ -598,12 +607,14 @@ impl Elaborator {
                         ),
                     )
                     .with_label(name.span, format!("this is `{shown}`"))
-                    .with_note(format!(
-                        "`{}` takes the name of a `{}`, such as `Json.seconds`, or one of your \
-                         own",
-                        a.name.text,
-                        marked.mark.interface_shown()
-                    )),
+                    .with_note(takes.unwrap_or_else(|| {
+                        format!(
+                            "`{}` takes the name of a `{}`, such as `Json.seconds`, or one of \
+                             your own",
+                            a.name.text,
+                            marked.mark.interface_shown()
+                        )
+                    })),
                 )));
             }
         };

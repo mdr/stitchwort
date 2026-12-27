@@ -3742,7 +3742,15 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
             "to use the project, build the namespace: `stitchwort build --js {}`",
             n.path.text
         ),
-        (None, _) => "to use the project, start the file with `namespace Name` and use the name, as in `stitchwort run Name.main`".to_string(),
+        (None, _) => {
+            // Not one the project has: the file would be a part of that.
+            let guess = own_namespace(path).filter(|name| !namespaces.contains(name));
+            let name = guess.as_deref().unwrap_or("Name");
+            format!(
+                "to use the project, start the file with `namespace {name}` and use the name, as \
+                 in `stitchwort run {name}.main`"
+            )
+        }
     };
     Some(FileModeContext {
         file: path.display().to_string(),
@@ -3753,6 +3761,11 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
             .collect(),
         note,
     })
+}
+
+/// The namespace to suggest for the file at `path`, which has none.
+fn own_namespace(path: &Path) -> Option<String> {
+    stitchwort_driver::project::namespace_for(path.file_name()?.to_str()?)
 }
 
 /// [`file_mode_context`] for a file in no project, or in one (`project`)
@@ -3805,7 +3818,8 @@ fn beside_context(
         "built" => "build --js",
         _ => "check",
     };
-    let name = own.as_deref().unwrap_or("Name");
+    let guess = own_namespace(path);
+    let name = own.as_deref().or(guess.as_deref()).unwrap_or("Name");
     let named = match verb {
         "run" => format!("{name}.main"),
         _ => name.to_string(),
