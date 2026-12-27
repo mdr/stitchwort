@@ -1,5 +1,5 @@
 {
-  "next": 8870,
+  "next": 8871,
   "tickets": [
     {
       "id": 47,
@@ -92608,10 +92608,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8783, 27 Dec.\n\nStarted 14:59 on 27 Dec, Opus, est. 55 min, stop at 80; lane/SW-8818 from batch 92.",
+      "body": "From SW-8783, 27 Dec.\n\nStarted 14:59 on 27 Dec, Opus, est. 55 min, stop at 80; lane/SW-8818 from batch 92.\n\nFinished (142241d747), read by the orchestrator; its example suite is running. A split leaves unread the facts that can't mention what it splits, as a written match does; a large fact's nodes are counted once a try. one-law-moved's movedKeeps passes with cases (thin: 16.9 of 20 M in its last try); no hash moved. pottery's shownReads has another cause, filed apart. Model result: Opus, worked for one of the two cases, 66 min (est. 55).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "142241d747"
+      ]
     },
     {
       "id": 8819,
@@ -93467,6 +93469,22 @@
       ],
       "epic": "diagnostics",
       "body": "27 Dec. The second by reading only: it could push out the saved text's entry, costing one recheck and never a wrong answer.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8870,
+      "title": "cases splits the unknown rest of a program again and again: pottery's shownReads := rule => cases loses three tries of 20 M steps before the one that closes it in 1.65 M",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8818, 27 Dec. Stop a try once it splits the unknown rest of a program (rest y = Call o rest) a second time, or make the try that looks inside computations sooner. SW-8771 left following a program early as an undecided design; later tries depend on how earlier ones fail. Also: the search for a split reads what a fact waits for, 11.6 M steps in movedKeeps' first case over 17 reads (Finder::waited_for).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
