@@ -11,21 +11,18 @@ expression: output
     │ 
     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ────╯
-[E-TYPE-MISMATCH] Error: `if _asked then _yes () else _no ()` here, but `keep asked n` is expected
+[E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/law-for-a-program-that-was-moved.sw:37:3 ]
     │
  37 │   FitsTimed.ifElse (n kept => byComputing) (n kept => byComputing)
     │   ───────────────────────────────┬───────────────────────────────  
-    │                                  ╰───────────────────────────────── this has the `found` type below
+    │                                  ╰───────────────────────────────── expected `FitsTimed rule (_ => keep asked n)`, but this has type `FitsTimed rule (_ => if _asked then _yes () else _no ())`
     │ 
-    │ Note 1: expected: FitsTimed rule (_ => keep asked n)
-    │            found: FitsTimed (x => rule x) (_ => if _asked then _yes () else _no ())
+    │ Note 1: `_asked` is `FitsTimed.ifElse`'s implicit `asked`, not worked out; give it with `[asked := …]`
     │ 
-    │ Note 2: `_asked` is `FitsTimed.ifElse`'s implicit `asked`, not worked out; give it with `[asked := …]`
+    │ Note 2: `_yes` is `FitsTimed.ifElse`'s implicit `yes`, not worked out; give it with `[yes := …]`
     │ 
-    │ Note 3: `_yes` is `FitsTimed.ifElse`'s implicit `yes`, not worked out; give it with `[yes := …]`
+    │ Note 3: `_no` is `FitsTimed.ifElse`'s implicit `no`, not worked out; give it with `[no := …]`
     │ 
-    │ Note 4: `_no` is `FitsTimed.ifElse`'s implicit `no`, not worked out; give it with `[no := …]`
-    │ 
-    │ Note 5: `keep asked n` is written for `{Store}`, and the expected type has it moved to `{Store, Timer}`, which isn't printed; the found type is about a program that isn't moved. Name `{Store, Timer}` in the program's own type and nothing is moved, or prove the fact at `{Store}`, where such a law fits it, and carry it over to `{Store, Timer}`
+    │ Note 4: `keep asked n` is written for `{Store}`, and the expected type has it moved to `{Store, Timer}`, which isn't printed; the found type is about a program that isn't moved. Name `{Store, Timer}` in the program's own type and nothing is moved, or prove the fact at `{Store}`, where such a law fits it, and carry it over to `{Store, Timer}`
 ────╯

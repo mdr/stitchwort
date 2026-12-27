@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note 1: computing both sides gives `c ()` and `c ()`
     │ 
-    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call, or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
+    │ Note 2: `c ()` is written for `{Fail}`, and moved to other abilities in different ways, which aren't printed: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: name `{Fail, Clock, Entropy}` in the program's own type, and nothing is moved; or state this for a known call; or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
     │ 
     │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯
@@ -24,7 +24,7 @@ expression: output
     │ 
     │ Note 1: computing both sides gives `c ()` and `c ()`
     │ 
-    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right to `{Fail, Entropy}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call
+    │ Note 2: `c ()` is written for `{Fail}`, and moved to other abilities in different ways, which aren't printed: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right to `{Fail, Entropy}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: name `{Fail, Clock, Entropy}` in the program's own type, and nothing is moved; or state this for a known call
     │ 
     │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯
@@ -37,7 +37,7 @@ expression: output
     │ 
     │ Note 1: computing both sides gives `let n := c (); n + 1` and `let n := c (); n + 1`
     │ 
-    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call, or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
+    │ Note 2: `c ()` is written for `{Fail}`, and moved to other abilities in different ways, which aren't printed: on the left to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`; on the right straight to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: name `{Fail, Clock, Entropy}` in the program's own type, and nothing is moved; or state this for a known call; or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
     │ 
     │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯
@@ -50,7 +50,7 @@ expression: output
     │ 
     │ Note 1: computing both sides gives `c ()` and `c ()`
     │ 
-    │ Note 2: `c ()` is moved between abilities in different ways: on the left to `{Clock, Sql Shop}`, then to `{Clock, Entropy, Sql Shop}`; on the right straight to `{Clock, Entropy, Sql Shop}`. A call that isn't known yet can't be compared across different moves: state this for a known call, or prove it for the handler's own abilities and carry it over with `Sql.keepsWithClockAndEntropy`
+    │ Note 2: `c ()` is written for `{Sql Shop}`, and moved to other abilities in different ways, which aren't printed: on the left to `{Clock, Sql Shop}`, then to `{Clock, Entropy, Sql Shop}`; on the right straight to `{Clock, Entropy, Sql Shop}`. A call that isn't known yet can't be compared across different moves: name `{Clock, Entropy, Sql Shop}` in the program's own type, and nothing is moved; or state this for a known call; or prove it for the handler's own abilities and carry it over with `Sql.keepsWithClockAndEntropy`
     │ 
     │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯
@@ -64,5 +64,5 @@ expression: output
     │ Note 1: expected: p (_ => (c () as {Fail, Clock, Entropy}))
     │            found: p (_ => ((c () as {Fail, Clock}) as {Fail, Clock, Entropy}))
     │ 
-    │ Note 2: `c ()` is moved between abilities in different ways: in the expected type straight to `{Fail, Clock, Entropy}`; in the found one to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: state this for a known call, or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
+    │ Note 2: `c ()` is written for `{Fail}`, and moved to other abilities in different ways, which aren't printed: in the expected type straight to `{Fail, Clock, Entropy}`; in the found one to `{Fail, Clock}`, then to `{Fail, Clock, Entropy}`. A call that isn't known yet can't be compared across different moves: name `{Fail, Clock, Entropy}` in the program's own type, and nothing is moved; or state this for a known call; or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
 ────╯

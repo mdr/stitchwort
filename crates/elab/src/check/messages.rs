@@ -454,17 +454,67 @@ impl<'e> Ctx<'e> {
         if let Some(binders) = self.returns_unrun_computation(expected, found) {
             return self.unrun_computation_mismatch(term, &expected_shown, binders);
         }
+        // A long type is shown as declared, and the two sides one above the
+        // other with the parts they agree on left out.
+        let long = |shown: &str| shown.chars().count() > LONG_MISMATCH;
+        // Read back from its value, calls kept: the term itself may hold
+        // what elaborating the statement made (`(x => x < h) (n * s)` for
+        // `n * s < h`).
+        let declared = |shown: &str| {
+            let goal = long(shown).then(|| self.goal_as_written(expected))??;
+            let value = self.eval(&goal).ok()?;
+            let term =
+                stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), &value);
+            Some((Rc::new(term.ok()?), value))
+        };
+        let show_declared = |goal: &Term| match full_bool {
+            true => self.show_term_full_bool(goal),
+            false => self.show_term(goal),
+        };
+        // Sides that print the same are compared as they are, for what isn't
+        // printed; else what differs is looked for in the type as declared.
+        let mut written = None;
+        let mut declared_value = None;
+        if expected_shown != found_shown
+            && let Some((goal, value)) = declared(&expected_shown)
+        {
+            expected_shown = show_declared(&goal);
+            written = Some(goal);
+            declared_value = Some(value);
+        }
+        let unfolded = expected;
+        let expected = declared_value.as_ref().unwrap_or(expected);
+        // `rule` and `x => rule x` are one function, and so are `x => rule x`
+        // and `y => rule y`: neither should look like the difference.
+        let form = self.in_one_form(
+            expected,
+            found,
+            written.as_deref(),
+            (&expected_shown, &found_shown),
+            full_bool,
+        );
+        if let Some(form) = &form {
+            (expected_shown, found_shown) = form.shown.clone();
+        }
+        let alike = expected_shown == found_shown;
+        let showing = |also| match &form {
+            Some(form) => (
+                self.show_term_showing(&form.expected, also, full_bool),
+                self.show_term_showing(&form.found, also, full_bool),
+            ),
+            None if also == pretty::Unprinted::Moves => {
+                (self.show_moves(expected), self.show_moves(found))
+            }
+            None if full_bool => (
+                self.show_hidden_full_bool(expected),
+                self.show_hidden_full_bool(found),
+            ),
+            None => (self.show_hidden(expected), self.show_hidden(found)),
+        };
         // Two types that print the same may differ only in something the
         // compiler fills in (an implicit argument, a proof): show those.
-        let (expected_shown, found_shown, hidden) = if expected_shown == found_shown {
-            let (e, f) = if full_bool {
-                (
-                    self.show_hidden_full_bool(expected),
-                    self.show_hidden_full_bool(found),
-                )
-            } else {
-                (self.show_hidden(expected), self.show_hidden(found))
-            };
+        let (expected_shown, found_shown, hidden) = if alike {
+            let (e, f) = showing(pretty::Unprinted::Hidden);
             if e != f && self.differ_only_in_hidden(expected, found) {
                 (e, f, true)
             } else {
@@ -477,31 +527,19 @@ impl<'e> Ctx<'e> {
         // row's abilities, which isn't printed either: a call moved there
         // and back is the call again only once it runs.
         let moves = (!hidden && expected_shown == found_shown)
-            .then(|| (self.show_moves(expected), self.show_moves(found)))
+            .then(|| showing(pretty::Unprinted::Moves))
             .filter(|(e, f)| e != f);
         let moved = moves.is_some();
-        let (expected_shown, found_shown) = moves.unwrap_or((expected_shown, found_shown));
-        // A long type is shown as declared, and the two sides one above the
-        // other with the parts they agree on left out.
-        let long = |shown: &str| shown.chars().count() > LONG_MISMATCH;
-        // Read back from its value, calls kept: the term itself may hold
-        // what elaborating the statement made (`(x => x < h) (n * s)` for
-        // `n * s < h`).
-        let written = if !hidden && !moved && long(&expected_shown) {
-            self.goal_as_written(expected).and_then(|goal| {
-                let value = self.eval(&goal).ok()?;
-                stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), &value)
-                    .ok()
-                    .map(Rc::new)
-            })
-        } else {
-            None
-        };
-        let expected_shown = match &written {
-            Some(goal) if full_bool => self.show_term_full_bool(goal),
-            Some(goal) => self.show_term(goal),
-            None => expected_shown,
-        };
+        let (mut expected_shown, found_shown) = moves.unwrap_or((expected_shown, found_shown));
+        if alike
+            && !hidden
+            && !moved
+            && written.is_none()
+            && let Some((goal, _)) = declared(&expected_shown)
+        {
+            expected_shown = show_declared(&goal);
+            written = Some(goal);
+        }
         let rows = if moved {
             // Whole: leaving out what agrees would leave out the moves.
             Some(format!("{}{expected_shown}{}{found_shown}", ROWS.0, ROWS.1))
@@ -520,6 +558,9 @@ impl<'e> Ctx<'e> {
                     .iter()
                     .all(|part| part.chars().count() <= HEADLINE_PART && !part.starts_with('_'))
             });
+        // The other notes are about the type as it is checked.
+        let as_declared = expected;
+        let expected = unfolded;
         let d = match &rows {
             Some(rows) => {
                 let headline = match &difference {
@@ -544,7 +585,9 @@ impl<'e> Ctx<'e> {
                 ),
             },
         };
-        let d = match crate::record_difference::note(self, expected, found) {
+        let records = crate::record_difference::note(self, expected, found);
+        let records_said = records.is_some();
+        let d = match records {
             Some(note) => d.with_note(note),
             None => d,
         };
@@ -611,7 +654,7 @@ impl<'e> Ctx<'e> {
             )
         } else if moved {
             // To rows with more abilities, or to the same in another order.
-            let widened = (self.moves_apart(expected, found))
+            let widened = (self.moves_apart(as_declared, found))
                 .filter(|moves| moves.from.len() < moves.to.len());
             match widened {
                 Some(moves) => {
@@ -623,7 +666,8 @@ impl<'e> Ctx<'e> {
         } else {
             // The printed sides may hide where they differ: the same text,
             // or parts shown as `…`.
-            let unclear = expected_shown == found_shown
+            let unclear = alike
+                || expected_shown == found_shown
                 || expected_shown.contains('…')
                 || found_shown.contains('…');
             // Not when the rows already show both differing parts whole.
@@ -637,15 +681,25 @@ impl<'e> Ctx<'e> {
                 .flatten()
                 .filter(|found| !shown_in_rows(found))
                 .map(difference_note);
+            let mut said = records_said || note.is_some();
             let d = match note {
                 Some(note) => d.with_note(note),
                 None => d,
             };
+            let notes = d.notes.len();
             let d = self.with_moved_note(d, expected, found);
-            if expected_shown == found_shown {
+            let d = if alike || expected_shown == found_shown {
                 self.with_alike_updates_note(d, &[expected, found])
             } else {
                 d
+            };
+            said |= d.notes.len() > notes;
+            let unprinted = (alike && !said)
+                .then(|| self.unprinted_difference(as_declared, found, form.as_ref(), "types"))
+                .flatten();
+            match unprinted {
+                Some(note) => d.with_note(note),
+                None => d,
             }
         };
         let d = match crate::data_auto::auto_mismatch_note(self, expected, found) {
@@ -726,6 +780,106 @@ impl<'e> Ctx<'e> {
             d
         };
         self.unrefined_hint(d, expected, found)
+    }
+
+    /// The two sides with functions written in one form
+    /// ([`pretty::in_one_form`]), if that changes how they are `shown`: the
+    /// binders of the found side too are renamed where the sides then print
+    /// the same. `declared` is the expected side where it is shown as the
+    /// statement declares it. Error path only, and not for an error nobody
+    /// reads.
+    fn in_one_form(
+        &self,
+        expected: &Value,
+        found: &Value,
+        declared: Option<&Term>,
+        shown: (&str, &str),
+        full_bool: bool,
+    ) -> Option<OneForm> {
+        // Only a lambda has another form, and it is only worth reading the
+        // sides back again where they are calls of one function.
+        let head = |text: &str| text.split_whitespace().next().map(str::to_string);
+        if shown.0 == shown.1
+            || !(shown.0.contains("=>") || shown.1.contains("=>"))
+            || head(shown.0) != head(shown.1)
+            || self.e.only_tested()
+            || self.e.decl.known_arms.failure_undone()
+        {
+            return None;
+        }
+        let g = self.g();
+        let read = |side: &Value| {
+            let written = self.with_taken_proofs(side);
+            pretty::shown(&g, self.level(), written.as_ref().unwrap_or(side)).ok()
+        };
+        let e = match declared {
+            Some(term) => term.clone(),
+            None => read(self.written_form(expected).as_ref().unwrap_or(expected))?,
+        };
+        let f = read(found)?;
+        let show = |t: &Term| match full_bool {
+            true => self.show_term_full_bool(t),
+            false => self.show_term(t),
+        };
+        // A side shown in words of its own (the statement as it was written)
+        // keeps them.
+        if show(&e) != shown.0 || show(&f) != shown.1 {
+            return None;
+        }
+        let form = |names| {
+            let (expected, found) = pretty::in_one_form(&g, &e, &f, names)?;
+            let shown = (show(&expected), show(&found));
+            Some(OneForm {
+                expected,
+                found,
+                shown,
+            })
+        };
+        form(true)
+            .filter(|form| form.shown.0 == form.shown.1)
+            .or_else(|| form(false))
+    }
+
+    /// Where two sides that print the same first differ, shown with what
+    /// isn't printed ([`pretty::unprinted_difference_in`]): as written, or
+    /// else as computed. Error path only.
+    fn unprinted_difference(
+        &self,
+        expected: &Value,
+        found: &Value,
+        form: Option<&OneForm>,
+        what: &str,
+    ) -> Option<String> {
+        if self.e.only_tested() || self.e.decl.known_arms.failure_undone() {
+            return None;
+        }
+        let g = self.g();
+        let names = self.shown_names(false);
+        let differ = |x: &Term, y: &Term| pretty::unprinted_difference_in(&g, self.e, &names, x, y);
+        let written = || match form {
+            Some(form) => differ(&form.expected, &form.found),
+            None => differ(
+                &self.quote_shown_for_note(expected)?,
+                &self.quote_shown_for_note(found)?,
+            ),
+        };
+        let computed = || {
+            let (x, y) = self.read_for_difference(expected, found)?;
+            differ(&x, &y)
+        };
+        let (difference, also) = written().or_else(computed)?;
+        let shown = match also {
+            pretty::Unprinted::Hidden => {
+                "arguments the compiler fills in, shown here in `[brackets]`"
+            }
+            pretty::Unprinted::Moves => {
+                "moves of a computation to other abilities, shown here as `(… as {…})`"
+            }
+        };
+        Some(format!(
+            "the two {what} print the same; they first differ at `{}` against `{}`, in {shown}",
+            difference.left, difference.right
+        ))
     }
 
     /// `d` with a note, where `expected` and `found` differ in a program that
@@ -821,7 +975,10 @@ impl<'e> Ctx<'e> {
             Some(t) => t.clone(),
             None => quote(expected)?,
         };
-        let (e, f) = pretty::elide_agreeing(&e, &quote(found)?);
+        let f = quote(found)?;
+        // Not renamed: a name of a binder is the reader's own.
+        let (e, f) = pretty::in_one_form(&g, &e, &f, false).unwrap_or((e, f));
+        let (e, f) = pretty::elide_agreeing(&e, &f);
         let show = |t: &Term| {
             if full_bool {
                 self.show_term_full_bool(t)
@@ -1767,13 +1924,28 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
         })
     };
     let written = written_sides(cx, a, b);
-    let (side_a, side_b) = written.unwrap_or_else(|| (shown_a.clone(), shown_b.clone()));
+    let (mut side_a, mut side_b) = written.unwrap_or_else(|| (shown_a.clone(), shown_b.clone()));
+    // Sides that print the same but for `f` against `x => f x`, or for the
+    // names of binders, are shown as the same.
+    let form = (side_a == shown_a && side_b == shown_b)
+        .then(|| cx.in_one_form(a, b, None, (&shown_a, &shown_b), false))
+        .flatten()
+        .filter(|form| form.shown.0 == form.shown.1);
+    if let Some(form) = &form {
+        (side_a, side_b) = form.shown.clone();
+    }
     let label = format!("`{side_a}` and `{side_b}` aren't equal");
     let computed = computed(&side_a, &side_b);
     // Both sides print the same, and differ only in what the compiler fills
     // in (`Int.modNat x 3 [ok := p]` with two different proofs `p`).
     let (label, hidden) = if shown_a == shown_b || side_a == side_b {
-        let (ha, hb) = (cx.show_hidden(a), cx.show_hidden(b));
+        let (ha, hb) = match &form {
+            Some(form) => {
+                let show = |t| cx.show_term_showing(t, pretty::Unprinted::Hidden, false);
+                (show(&form.expected), show(&form.found))
+            }
+            None => (cx.show_hidden(a), cx.show_hidden(b)),
+        };
         if ha != hb && cx.differ_only_in_hidden_in(&sides[0], &sides[1]) {
             (format!("`{ha}` and `{hb}` aren't equal"), true)
         } else {
@@ -1822,6 +1994,11 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             Some(moves) => Some(moves_note(cx, &moves, ["on the left", "on the right"])),
             None => cx.first_difference_note(a, b),
         };
+        let note = note.or_else(|| {
+            let same = side_a == side_b;
+            same.then(|| cx.unprinted_difference(a, b, form.as_ref(), "sides"))
+                .flatten()
+        });
         if let Some(note) = note {
             error = error.with_note(note);
         }
@@ -1875,6 +2052,14 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     cx.with_opaque_notes_in(error, &sides)
 }
 
+/// Two sides of a mismatch with functions written in one form
+/// ([`Ctx::in_one_form`]), and how each is then shown.
+struct OneForm {
+    expected: Term,
+    found: Term,
+    shown: (String, String),
+}
+
 /// The expected and found sides of a type mismatch `d` made by
 /// [`Ctx::mismatch`], as printed: from its label, or from its `expected:`
 /// and `found:` rows when the sides were long.
@@ -1911,23 +2096,36 @@ fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String 
         [row] => format!("straight to `{row}`"),
         rows => format!("to `{}`", rows.join("`, then to `")),
     };
-    let carried = match (carrying_law(cx, moves), &moves.left[..], &moves.right[..]) {
-        (Some(law), ..) => {
-            format!(", or prove it for the handler's own abilities and carry it over with `{law}`")
-        }
+    let mut ways = Vec::new();
+    // The last row is one that both are moved to, unless a side isn't moved.
+    if let Some(whole) = moves.left.last().or(moves.right.last())
+        && moves.from.len() < moves.to.len()
+    {
+        ways.push(format!(
+            "name `{whole}` in the program's own type, and nothing is moved"
+        ));
+    }
+    ways.push("state this for a known call".to_string());
+    match (carrying_law(cx, moves), &moves.left[..], &moves.right[..]) {
+        _ if moves.nested => {}
+        (Some(law), ..) => ways.push(format!(
+            "prove it for the handler's own abilities and carry it over with `{law}`"
+        )),
         // The law is about one move and more after it, against one.
-        (None, [_], [_, _, ..]) | (None, [_, _, ..], [_]) => {
-            ", or prove it with `Effect.passesInto run cases`, where `run` is the function that \
-             makes the moves after the first"
-                .to_string()
-        }
-        (None, ..) => String::new(),
-    };
+        (None, [_], [_, _, ..]) | (None, [_, _, ..], [_]) => ways.push(
+            "prove it with `Effect.passesInto run cases`, where `run` is the function that makes \
+             the moves after the first"
+                .to_string(),
+        ),
+        (None, ..) => {}
+    }
+    let ways = ways.join("; or ");
     format!(
-        "`{}` is moved between abilities in different ways: {} {}; {} {}. A call that isn't \
-         known yet can't be compared across different moves: state this for a known \
-         call{carried}",
+        "`{}` is written for `{}`, and moved to other abilities in different ways, which aren't \
+         printed: {} {}; {} {}. A call that isn't known yet can't be compared across different \
+         moves: {ways}",
         moves.call,
+        moves.written_for,
         sides[0],
         through(&moves.left),
         sides[1],

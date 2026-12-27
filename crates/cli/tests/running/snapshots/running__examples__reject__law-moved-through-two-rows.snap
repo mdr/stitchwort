@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-moved-through-two-rows.sw:23:3 ]
+    │
+ 23 │   law (() => program ())
+    │   ──────────┬──────────  
+    │             ╰──────────── this has the `found` type below
+    │ 
+    │ Note 1: expected: keeps rule (_ => (program () as {Door, Store, Timer}))
+    │            found: keeps rule (_ => ((program () as {Store, Timer}) as {Door, Store, Timer}))
+    │ 
+    │ Note 2: `program ()` is written for `{Store}`, and moved to other abilities in different ways, which aren't printed: in the expected type straight to `{Door, Store, Timer}`; in the found one to `{Store, Timer}`, then to `{Door, Store, Timer}`. A call that isn't known yet can't be compared across different moves: name `{Door, Store, Timer}` in the program's own type, and nothing is moved; or state this for a known call; or prove it with `Effect.passesInto run cases`, where `run` is the function that makes the moves after the first
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-moved-through-two-rows.sw:38:3 ]
+    │
+ 38 │   law (() => program ())
+    │   ──────────┬──────────  
+    │             ╰──────────── this has the `found` type below
+    │ 
+    │ Note 1: expected: keeps (_ => (run (_ => (program () as {Door, Store, Timer})) as {Door, Store, Timer}))
+    │            found: keeps (_ => ((run (_ => ((program () as {Store, Timer}) as {Door, Store, Timer})) as {Store, Timer}) as {Door, Store, Timer}))
+    │ 
+    │ Note 2: `program ()` is written for `{Store}`, and moved to other abilities in different ways, which aren't printed: in the expected type straight to `{Door, Store, Timer}`; in the found one to `{Store, Timer}`, then to `{Door, Store, Timer}`. A call that isn't known yet can't be compared across different moves: name `{Door, Store, Timer}` in the program's own type, and nothing is moved; or state this for a known call
+────╯
