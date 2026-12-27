@@ -117,10 +117,17 @@ impl Search<'_, '_> {
             ..crate::assume::side_limits()
         };
         let snapshot = crate::undo::Snapshot::take(cx);
+        let left = crate::undo::LeftForRetries::note(cx);
+        // Nothing a try prints is shown, so what it mentions blames nothing.
+        let mentioned = elaborator.decl.failed_mentioned.get();
+        let stuck = elaborator.decl.stuck_on_goal.borrow().clone();
         let found = crate::known_arms::uncounted(cx, |cx| {
             only_tested(cx, |cx| budget.aside(limits, || f(cx)))
         });
         snapshot.restore(cx);
+        left.put_back(cx);
+        elaborator.decl.failed_mentioned.set(mentioned);
+        elaborator.decl.stuck_on_goal.replace(stuck);
         crate::undo::recovered(cx);
         found.ok()
     }
@@ -301,9 +308,7 @@ impl Search<'_, '_> {
     /// proved, nearest first and then by name, as they are written here.
     fn nearest(&self, laws: Vec<Law>) -> Vec<(Use, String)> {
         let cx = &*self.cx;
-        // Reading a type back works out parts of it that are kept, and a later
-        // try finds them done: not for nothing, or an error's note would
-        // change how far a proof's steps go.
+        // Read back only where there is an order to find.
         let wanted = match laws.len() {
             0 | 1 => None,
             _ => crate::known_arms::uncounted_note(cx.e, || cx.quote_shown_for_note(self.expected)),
