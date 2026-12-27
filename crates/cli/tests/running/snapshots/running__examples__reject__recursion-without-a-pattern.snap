@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show `part.value.size < node.size` here, which `decreasing node.size` needs for this call
+    ╭─[ reject/recursion-without-a-pattern.sw:11:35 ]
+    │
+ 11 │   (other.kids.attach.map (part => Node.others part.value other)).sum
+    │                                   ──────────────┬─────────────  
+    │                                                 ╰─────────────── this recursive call
+    │ 
+    │ Note: give a proof with `[decreasing := …]`, or test it with `if part.value.size < node.size then … else …`
+────╯

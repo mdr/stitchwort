@@ -2936,20 +2936,23 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
     if crate::undo::fatal(&error) {
         return error;
     }
-    let (measure, lexicographic, header) = match cx.e.decl.decreasing.borrow().as_ref() {
-        Some(active) => (
-            active.measure.clone(),
-            !active.more.is_empty(),
-            active.header,
-        ),
+    let (measure, more, header) = match cx.e.decl.decreasing.borrow().as_ref() {
+        Some(active) => (active.measure.clone(), active.more.clone(), active.header),
         None => return error,
     };
     if cx.level() < header {
         return error;
     }
-    if lexicographic {
-        return explain_lex(cx, goal, error);
+    let declared: Vec<String> = (std::iter::once(&measure).chain(&more))
+        .filter_map(|part| as_declared(cx, part, header))
+        .collect();
+    if declared.len() != 1 + more.len() {
+        return error;
     }
+    if !more.is_empty() {
+        return explain_lex(cx, goal, &declared, error);
+    }
+    let declared = &declared[0];
     let g = cx.g();
     let Some(less) = g.env.registry().def(Builtin::LessThan) else {
         return error;
@@ -2981,22 +2984,41 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
         return error;
     };
     let old_shown = cx.show(&old);
+    // A pattern may have taken the measure apart, down to helpers of the
+    // compiler's that no program can write: then it is shown as declared.
+    let helper = crate::auto::hidden_name_note(&old_shown);
+    let old_written = match helper {
+        Some(_) => declared,
+        None => &old_shown,
+    };
     let shown = match folded_new_measure(cx, goal, less)
         .map(Ok)
         .unwrap_or_else(|| cx.eval(&meta))
     {
-        Ok(new) => format!("{} < {old_shown}", cx.show(&new)),
+        Ok(new) => format!("{} < {old_written}", cx.show(&new)),
         Err(_) => cx.show(goal),
     };
     let d = Diagnostic::error(
         "E-DECREASING",
-        format!("can't show `{shown}` here, which `decreasing {old_shown}` needs for this call"),
+        format!("can't show `{shown}` here, which `decreasing {declared}` needs for this call"),
     )
     .with_label(cx.span, "this recursive call");
-    let d = in_scope(cx, d).with_note(format!(
+    let mut d = in_scope(cx, d).with_note(format!(
         "give a proof with `[decreasing := …]`, or test it with `if {shown} then … else …`"
     ));
+    if let Some(helper) = helper {
+        d = d
+            .with_note(format!("`{declared}` has computed to `{old_shown}` here"))
+            .with_note(helper);
+    }
     crate::if_line::note_below_step(cx, cx.span, d)
+}
+
+/// `measure`, of the `header` first variables, in the names it was declared
+/// with, whatever a pattern has since made of them.
+fn as_declared(cx: &Ctx, measure: &Term, header: usize) -> Option<String> {
+    let here = measure.shift(&cx.g(), cx.level() - header, 0).ok()?;
+    Some(cx.show_term(&here))
 }
 
 /// The equations in scope, as a note on `d`.
@@ -3051,7 +3073,8 @@ pub(crate) fn lex_parts_of(g: &Ev, d: DataId, params: usize) -> Option<usize> {
 
 /// [`explain_obligation`] for a lexicographic measure: the goal is
 /// `Nat.LexLess n1 n2 o1 o2`, or `Nat.LexLess3` for three parts, and so on.
-fn explain_lex(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
+/// `declared` is the measure's parts as the program has them.
+fn explain_lex(cx: &mut Ctx, goal: &Value, declared: &[String], error: Diagnostic) -> Diagnostic {
     let (params, k) = match force(&cx.g(), goal.clone()) {
         Ok(Value::Data(d, params)) => match lex_parts_of(&cx.g(), d, params.len()) {
             Some(k) => (params, k),
@@ -3060,14 +3083,15 @@ fn explain_lex(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
         _ => return error,
     };
     if k > 2 {
-        return explain_lex_long(cx, &params, k);
+        return explain_lex_long(cx, &params, k, declared);
     }
     let [n1, n2, o1, o2] = [0, 1, 2, 3].map(|i| cx.show(&params[i]));
     let d = Diagnostic::error(
         "E-DECREASING",
         format!(
             "can't show that `({n1}, {n2})` comes before `({o1}, {o2})` here, which \
-             `decreasing ({o1}, {o2})` needs for this call"
+             `decreasing ({})` needs for this call",
+            declared.join(", ")
         ),
     )
     .with_label(cx.span, "this recursive call")
@@ -3082,7 +3106,7 @@ fn explain_lex(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
 }
 
 /// [`explain_lex`] for three or four parts.
-fn explain_lex_long(cx: &mut Ctx, params: &[Value], k: usize) -> Diagnostic {
+fn explain_lex_long(cx: &mut Ctx, params: &[Value], k: usize, declared: &[String]) -> Diagnostic {
     let new: Vec<String> = params[..k].iter().map(|v| cx.show(v)).collect();
     let old: Vec<String> = params[k..].iter().map(|v| cx.show(v)).collect();
     let (new_tuple, old_tuple) = (new.join(", "), old.join(", "));
@@ -3103,7 +3127,8 @@ fn explain_lex_long(cx: &mut Ctx, params: &[Value], k: usize) -> Diagnostic {
         "E-DECREASING",
         format!(
             "can't show that `({new_tuple})` comes before `({old_tuple})` here, which \
-             `decreasing ({old_tuple})` needs for this call"
+             `decreasing ({})` needs for this call",
+            declared.join(", ")
         ),
     )
     .with_label(cx.span, "this recursive call")
