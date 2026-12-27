@@ -2079,11 +2079,16 @@ impl Elaborator {
         let Some((key, level, hidden)) = self.hidden_meanings(x) else {
             return d;
         };
-        let is_ctor = |k: &str| matches!(self.scope.get(k), Some((Global::Ctor(..), _)));
+        let comes_with_owner = |k: &str| {
+            matches!(
+                self.scope.get(k),
+                Some((Global::Ctor(..) | Global::Op(..), _))
+            )
+        };
         // The namespace and item an import of `k` names: a constructor
-        // comes with its type.
+        // comes with its type, and an operation with its ability.
         let source = |k: &str| {
-            let item = if is_ctor(k) {
+            let item = if comes_with_owner(k) {
                 parent(k).unwrap_or(k)
             } else {
                 k

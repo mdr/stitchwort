@@ -3,6 +3,7 @@
 //! on helpers or postpone a comparison.
 
 use super::*;
+use stitchwort_core::registry::Builtin;
 
 /// [`unify`], except that two calls of the same definition whose arguments
 /// unify only by solving metavariables are equal with those solutions,
@@ -63,6 +64,73 @@ pub(crate) fn unify_by_unknown_arguments(
     b: &Value,
     at: &'static std::panic::Location<'static>,
 ) -> Result<ByUnknown> {
+    by_unknown_arguments(g, level, a, b, false, at)
+}
+
+/// [`unify_by_unknown_arguments`] where an argument is an unknown thunk
+/// written out as a lambda, `x => widenIn … (?service x)`, which counts as
+/// `?service`: `Steps ?rule (x => widenIn … (?service x))` against
+/// `Steps Any (() => widenIn … (counted id))`. A thunk passed where its row
+/// lists its abilities in another form is written so (`crate::effects::coerce`),
+/// and errors show it as `x => ?service x`. [`ByUnknown::Unasked`] if there is
+/// no such argument.
+pub(crate) fn unify_by_unknown_thunks(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    at: &'static std::panic::Location<'static>,
+) -> Result<ByUnknown> {
+    by_unknown_arguments(g, level, a, b, true, at)
+}
+
+/// What moves a computation, its last argument, into another row.
+const MOVES: [Builtin; 6] = [
+    Builtin::Translate,
+    Builtin::TranslateD,
+    Builtin::WidenIn,
+    Builtin::LiftIn,
+    Builtin::Lift,
+    Builtin::LiftD,
+];
+
+/// The unknown `?m …` that `arg`, `x => ?m … x`, writes out as a lambda,
+/// its computation perhaps moved into another row.
+fn unknown_written_out(g: &Unifier<'_>, level: usize, arg: &Value) -> Result<Option<Value>> {
+    let Value::Lam(_, _, closure, _) = force_solved(g, arg.clone())? else {
+        return Ok(None);
+    };
+    let registry = g.env.registry();
+    let moves = |id| (MOVES.iter()).any(|&b| registry.is_def(b, id));
+    let mut body = force_solved(g, closure.apply(g, Value::var_unmarked(level))?)?;
+    while let Value::Call(id, spine, _) = &body {
+        // `translate … m computation`, as the others.
+        let (true, Some(Elim::App(moved, _))) = (moves(*id), spine.last()) else {
+            return Ok(None);
+        };
+        body = force_solved(g, moved.clone())?;
+    }
+    let Value::Neutral(head @ Head::Meta(_), spine) = body else {
+        return Ok(None);
+    };
+    let Some((Elim::App(last, _), before)) = spine.split_last() else {
+        return Ok(None);
+    };
+    let innermost = matches!(
+        force_solved(g, last.clone())?,
+        Value::Neutral(Head::Var(v, _, _), s) if v == level && s.is_empty()
+    );
+    Ok(innermost.then(|| Value::Neutral(head, before.iter().cloned().collect())))
+}
+
+fn by_unknown_arguments(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    written_out: bool,
+    at: &'static std::panic::Location<'static>,
+) -> Result<ByUnknown> {
     let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (a, b) else {
         return Ok(ByUnknown::Unasked);
     };
@@ -105,18 +173,28 @@ pub(crate) fn unify_by_unknown_arguments(
         let Value::Pi(_, _, domain, _, _) = force(g, ty)? else {
             return Ok(false);
         };
-        let unit = g
-            .env
-            .registry()
-            .data(stitchwort_core::registry::Builtin::UnitType);
+        let unit = g.env.registry().data(Builtin::UnitType);
         Ok(matches!(force(g, (*domain).clone())?, Value::Data(d, _) if Some(d) == unit))
     };
     let mut whole = HashSet::default();
     let mut against_known = false;
     let mut against_lambda = false;
     let mut data_against_known = false;
+    let mut any_written_out = false;
+    let mut as_unknown = |arg: &Value| -> Result<Value> {
+        if written_out
+            && let Some(contracted) = unknown_written_out(g, level, arg)?
+            && let Some(m) = unknown(&contracted)?
+            && thunk(&contracted, m)?
+        {
+            any_written_out = true;
+            return Ok(contracted);
+        }
+        Ok(arg.clone())
+    };
     for pair in s1.iter().zip(s2.iter()) {
         if let (Elim::App(x, _), Elim::App(y, _)) = pair {
+            let (x, y) = (&as_unknown(x)?, &as_unknown(y)?);
             match (unknown(x)?, unknown(y)?) {
                 (Some(m), None) | (None, Some(m)) => {
                     whole.insert(m);
@@ -156,7 +234,10 @@ pub(crate) fn unify_by_unknown_arguments(
     // `() => …` has no data unknown to wait for. A lambda that only applies
     // a known function to its variables (`x y => SameNat x y`) is that
     // function, and counts as a known argument too.
-    if !against_known || (against_lambda && !data_against_known) {
+    if !against_known
+        || (against_lambda && !data_against_known)
+        || (written_out && !any_written_out)
+    {
         return Ok(ByUnknown::Unasked);
     }
     let trail = g.store.meta_trail.borrow().len();

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: the operation `ask` takes one argument
+   ╭─[ import-operation-hides/src/app.sw:8:32 ]
+   │
+ 8 │ def total (count: Nat): Nat := ask 3 count
+   │                                ─────┬─────  
+   │                                     ╰─────── it's given 2
+   │ 
+   │ Note 1: `ask` here means `Sql.ask` (from `import Std (Sql)`), which hides `Prices.ask` (from `import Prices (..)`)
+   │ 
+   │ Note 2: to mean the hidden one, write `Prices.ask` in full, or narrow an import list so that only one import brings `ask`
+───╯

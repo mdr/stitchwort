@@ -7356,7 +7356,8 @@ fn comp_app_at(
         && let Some((Global::Op(a, i), _)) = cx.e.named(&name.text).copied()
     {
         cx.e.note_name(name);
-        let (term, ty) = op_call(cx, name, a, i, &args, row)?;
+        let (term, ty) = op_call(cx, name, a, i, &args, row)
+            .map_err(|e| hidden_by_operation(cx, name, &args, e))?;
         return Ok((term, ty, None));
     }
 
@@ -8928,6 +8929,23 @@ fn nested_effects(cx: &Ctx, a: &Expr, b: &Expr) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// `e`, the error of a call of the operation `name`, with a note if the name
+/// also means a function that the operation hides: `import Std (Sql)` brings
+/// `ask`, and an `ask` that an `import N (..)` brings comes after it
+/// (SW-8812). Not where `e` is about something inside an argument.
+fn hidden_by_operation(cx: &Ctx, name: &AstName, args: &[&Expr], e: Diagnostic) -> Diagnostic {
+    let inside = e.primary_span().is_some_and(|at| {
+        args.iter().any(|arg| {
+            let arg = arg.span();
+            at != arg && at.file == arg.file && arg.start <= at.start && at.end <= arg.end
+        })
+    });
+    if inside || crate::undo::fatal(&e) {
+        return e;
+    }
+    cx.e.with_hidden_note(e, &name.text)
 }
 
 /// `op arg`: a `Call` of the operation, injected into `row`.

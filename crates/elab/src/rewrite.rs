@@ -2160,12 +2160,15 @@ fn rewrite_once(
                             cx, rule, place, &equation, goal, false, budget, remaining, stats, e,
                         );
                     }
-                    // The same with the calls on the path to it unfolded.
+                    // The same with the calls on the path to it unfolded,
+                    // also where that search found nothing: it may have run
+                    // out of calls to open.
                     // Not where a failure tells the caller something a proof
                     // would hide: `rewrite repeatedly` skips the rule, `cases`
                     // splits on, and a goal with an unknown may be waited for.
                     Err(e)
-                        if matches!(first, as_written::First::PathRanOut)
+                        if !matches!(first, as_written::First::RanOut)
+                            && !arm_computes
                             && e.kind == Kind::RewriteBudget
                             && repeated.is_none()
                             && !cx.failure_skips_rule
