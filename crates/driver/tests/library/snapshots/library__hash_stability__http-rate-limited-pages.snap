@@ -40,5 +40,5 @@ Main.report.%proof2 a20f6ceb2e36370bffbd6097a7595401a3cc55811bf80382bd294808a8e1
 Main.report.%proof1 a34676e23ade0ba2c25e148bfda04e46ce63f83ec2e9a8574818e78085489757
 Main.report.%match1 9a0db45b12cfb14da5ca4a3ff60fc1442722985b41fc750cad27b3def3ca6fcf
 Main.test "waits thirty seconds for the second page, and keeps what reads" 705071ef3a0cd7ad3deaa0addd499bd78f3c11bb18fe1b7c5d038ff46f68fb96
-Main.test "a form's fields, one name with brackets and one twice".%match1 91d2a205d91fa609132b1a61310c3739ca5f32343a080eff573e0757f9697cbd
-Main.test "a form's fields, one name with brackets and one twice" 863743331dcfa387cccab6831869feeb6f6f7bd4569a38bdc1a70457063c132d
+Main.test "a form's fields, one name with brackets and one twice".%match1 ef02b4e71a806dbd7e6fc04e5c9cc5e71c6024a56d9318653d7f36f5dedefc67
+Main.test "a form's fields, one name with brackets and one twice" f977183fc39b7f19d38d08e378775c9e11c50cd5af4338bee03db402345c41d8
