@@ -290,11 +290,37 @@ fn a_large_part_of_the_goal_is_typed_by_its_head() {
 }
 
 /// Laws nested in lambdas take steps for each, not twice as many for each: this
-/// takes 51 million, and took over a thousand million (SW-8584).
+/// takes 51 million, and took over a thousand million (SW-8584). The steps are
+/// counted: `rewrite_budget` limits each `rewrite` alone (SW-8709).
 #[test]
 fn nested_laws_are_checked_in_steps_for_each() {
     let example = include_str!("../../../../examples/accept/lambda-laws-nested.sw");
-    assert_eq!(codes(Some(80_000_000), example), Vec::<&str>::new());
+    let (codes, steps) = codes_and_steps(example);
+    assert_eq!(codes, Vec::<&str>::new());
+    assert!(steps < 80_000_000, "{steps} steps");
+}
+
+/// The errors of `text`, and the evaluation steps it takes in a session that
+/// has loaded all but its last theorem before, in another namespace: the first
+/// load brings in the library's files that it uses, whose steps aren't what is
+/// measured.
+fn codes_and_steps(text: &str) -> (Vec<&'static str>, u64) {
+    let mut session = Session::new();
+    let (first, _) = text.rsplit_once("\ntheorem ").expect("a theorem");
+    let first = session.load("first.sw", &in_namespace("First", first));
+    assert!(first.is_ok(), "what comes before the last theorem");
+    let before = session.elab.kernel.machine.budget.total_work();
+    let found = session.load("second.sw", &in_namespace("Second", text));
+    let steps = session.elab.kernel.machine.budget.total_work() - before;
+    let codes = found.err().map(|errors| error_codes(&errors));
+    (codes.unwrap_or_default(), steps)
+}
+
+/// `example` in `namespace`, so that one session can load it twice.
+fn in_namespace(namespace: &str, example: &str) -> String {
+    let import = "import Std (";
+    assert_eq!(example.matches(import).count(), 1, "{import}");
+    example.replace(import, &format!("namespace {namespace}\n\n{import}"))
 }
 
 /// `handler-rule-false.sw` with `tests` tests before its write, where the
@@ -308,13 +334,10 @@ fn wrong_rule_after(tests: usize, namespace: &str) -> String {
         assert_eq!(example.matches(part).count(), 1, "{part}");
     }
     let more = tests - 1;
-    let import = "import Std (";
-    assert_eq!(example.matches(import).count(), 1, "{import}");
     let steps: String = (2..=tests)
         .map(|n| format!("  if pence == {n} then Throw.throw {n}\n"))
         .collect();
-    example
-        .replace(import, &format!("namespace {namespace}\n\n{import}"))
+    in_namespace(namespace, example)
         .replace(step, &steps)
         .replace(law, &law.repeat(more))
         .replace(
