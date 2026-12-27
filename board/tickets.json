@@ -1,5 +1,5 @@
 {
-  "next": 8826,
+  "next": 8827,
   "tickets": [
     {
       "id": 47,
@@ -92428,7 +92428,7 @@
     {
       "id": 8809,
       "title": "A stale match in a proof is retried for minutes after the right error is found: 85 s for a 50-line file, over 590 s in the project; and through a helper the error doesn't name the stale test",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92436,7 +92436,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).",
+      "body": "Trial 16 (SW-8802), obstacle 2: the program's if was changed by one, the proof's match wasn't. Error found within 4 s. probes/stale.sw and fresh.sw (1.3 s) in keep-8802. The commonest thing to happen to a proved service. After SW-8740, which works on the same retries.\n\nLane started 10:23 on 27 Dec, Opus, est. 70 min, stop at 105; lane/SW-8809 from batch 91.\n\nBuilt (674d6ea14b), read by the orchestrator: 561 of stale.sw's 681 M steps were a second check meant for calls that can't be judged; row.pieces and the message search's own reading counted as such. Now 119.5 M (11 to 20 s under load); with the test in a helper 185 M; the project's takeThen 527 M (59 s) where it hadn't ended in 268 s. Suite and Overmind's shadow run to come. Model result: Opus, worked, 103 min (est. 70; 35 queueing).\n\nThe example suite passes on 674d6ea14b (12:26); in batch 92; Overmind's shadow run by about 15:15.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92698,6 +92698,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8809, 27 Dec. propositions_body reads the hypotheses differently, so it can't be shown to fail too.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8826,
+      "title": "Trial 17: somebody inherits a proved service they didn't write: finds a reported bug, mends it, adds a feature, and says what the theorems promise",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "The warehouse of trial 16 (keep-8802), its author's report not shown. Est. 60 min.\n\nStarted 12:26 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8826 from batch 92, compiler ver-batch91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
