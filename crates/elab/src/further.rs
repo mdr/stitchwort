@@ -61,7 +61,8 @@
 //! `arithmetic` read ranges as their bounds (`auto.rs`,
 //! `from_bounds_further`, SW-8752), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
-//! SW-8587).
+//! SW-8587) or with the laws of the goal's records taken out
+//! (`matching/laws_first.rs`, SW-8752).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first
