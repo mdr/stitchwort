@@ -1000,6 +1000,29 @@ fn a_long_check_says_what_it_is_computing_while_it_runs() {
     );
 }
 
+/// SW-8757: an unknown solved with a program that has a number in it is given
+/// the program as written, not the program written out for that many rounds
+/// (21 thousand steps for 5,000 rounds; written out, 391 million).
+#[test]
+fn a_solution_with_a_literal_in_it_is_written_folded() {
+    stitchwort_syntax::record_sources();
+    let mut session = Session::new();
+    session.elab.options.limits.work = 1_000_000;
+    let source = "import Std (Clock, Instant, List, Nat)\n\n\
+         def pages (left: Nat): {Clock} List Instant := match left with\n  \
+         | 0 => []\n  \
+         | Succ left =>\n    \
+         let now := Clock.now ()\n    \
+         let rest := pages left\n    \
+         [now, ..rest]\n\n\
+         type Held (prog: () → {Clock} List Instant) = { size: Nat }\n\n\
+         def size [prog: () → {Clock} List Instant] (held: Held prog): Nat := 1\n\n\
+         def used (held: Held (() => pages 5000)): Nat := size held\n";
+    if let Err(errors) = session.load("a.sw", source) {
+        panic!("{errors:?}");
+    }
+}
+
 /// SW-8747: a proof about a program with a large number in it runs out of
 /// steps where the same proof about any number takes few, and the error
 /// names the recursion and the number it began at.

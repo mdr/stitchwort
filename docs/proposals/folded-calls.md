@@ -817,6 +817,26 @@ is unchanged, and the `examples` total is 2,057 M steps on `main` and
 2,054 M with the new example added. The extra instructions on `aoc/` are
 the glued calls' cells and forcing in the kernel's own checking.
 
+### As built (programs with a literal in them, SW-8757)
+
+*A solution is written with its calls as calls where writing it otherwise
+takes many steps* (`unify/solve.rs`, `rename`). A call that steps at once is
+written as its unfolding (stage 3, "Calls that match at once"). `pages 1000`,
+which reads the clock once a round, does, and so does what it steps to: an
+unknown was solved with the program written out for all its rounds, where
+`pages most` stays a call. A solution that takes over 20,000 steps to write
+that way is now written with its calls as calls, as one that computes huge
+numbers already was (SW-7631). Solving `?prog` with `() => pages 5000` took
+390.9 M steps and takes 21 thousand, whatever the number.
+
+*Not enough where the calls themselves are compared.* `Clock.fixed at p`
+against `Clock.fixed at (… ?next …)` unify by their arguments, but only by
+solving `?next`, which stage 2 takes back. The unfoldings are then compared:
+the handler run over both programs. So `Fine (() => sync 1000)`, by a lemma
+about `next (first ())`, goes from 154.7 M steps to 121.3 M; with a parameter
+for the 1,000 it takes 16 thousand. All of it is in the elaborator's unifier;
+the kernel takes 0.3 ms.
+
 ## 8. Risks
 
 - **A missed place in stage 1** shows up as a spurious "can't decide",
