@@ -1,6 +1,16 @@
 # Making a note only for an error that is reported (SW-8866)
 
-A design from reading the code at `a1754a0677`; nothing is built or measured. `check/sibling_law.rs` tries other laws where an
+**Not needed, so not built.** Asked was how to make a law's note only for an error that is reported, since fmt spent 59.5 M steps in
+1,490 searches for 3 notes, all in proofs that are accepted. The search itself was made cheap instead: 7.8 M in 1,480, with the same
+3 notes [measured by the coordinator]. `sibling_law.rs` now asks two things before it tries anything:
+
+- Is there a law that proves the wanted kind of thing? Only then is the proof elaborated again to see what it says. This order alone
+  wasn't enough: 46.72 to 46.71 M in `Syntax.FollowsDeclData`, the dearest namespace, since it had such a law.
+- Can the law's conclusion be what is wanted (`ruled_out`)? That law, `Parse.followsLoop`, took 34 M there in 199 failed tries. It
+  proves a `Parse.Follows` of a `List`, and one of a `Pair` was wanted. A law is left out if both are calls of one definition and
+  give two different data types for a parameter that the definition's body has whatever it is, as in `value: a`. With it, 0.7 M.
+
+The design, from reading the code at `a1754a0677`: `check/sibling_law.rs` tries other laws where an
 argument doesn't fit: up to 8 for one form of the argument, 3 M steps each and about 24 M in all for one note. It does so at the
 error, so also in a way of checking that a later way gets past.
 
@@ -30,9 +40,9 @@ error, so also in a way of checking that a later way gets past.
 
 **Check once more, but only as far as the error.** Where `with_sibling_law` would search, it only numbers the place, and the error
 carries its numbers (an enclosing call may ask again about the same error, so there can be several). When the declaration has
-failed for good, after `cases_followed`, and a reported error has a number, the body is checked again from its start. At those
-numbers, if code, message and place are the same, the search is made; after the last one the check stops, and only the note is
-taken from it. An error from the first way costs part of one pass, not all the ways again; one from a late way costs up to
+failed for good, after `cases_followed`, and a reported error has a number, the body is checked again from its start. The
+error is known again by its number and its place, not by its code or message. There the search is made; after the last number the
+check stops, and only the note is taken from it. An error from the first way costs part of one pass, not all the ways again; one from a late way costs up to
 everything before it. The limit is the steps taken when the error was numbered, plus the search's own. If the error doesn't come
 up again, there is no note: a loss of help, never of an accepted program.
 

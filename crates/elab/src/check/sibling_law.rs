@@ -31,6 +31,7 @@
 //! `match` or `if` gave it ([`super::made_up`]): nobody asked for that type, so
 //! a law that proves it may lead away from the mistake.
 
+use std::cell::OnceCell;
 use std::cmp::Reverse;
 
 use stitchwort_core::{DefId, Limits};
@@ -81,6 +82,7 @@ pub(super) fn with_sibling_law(
     let mut search = Search {
         cx,
         expected,
+        wanted: OnceCell::new(),
         until,
     };
     let note = match argument {
@@ -98,6 +100,8 @@ struct Search<'c, 'e> {
     cx: &'c mut Ctx<'e>,
     /// What is to be proved.
     expected: &'c Value,
+    /// It read back ([`Search::wanted`]).
+    wanted: OnceCell<Option<Term>>,
     /// Where [`STEPS_IN_ALL`] ends, by the budget's count of all steps.
     until: u64,
 }
@@ -204,8 +208,12 @@ impl Search<'_, '_> {
         let Some((family, _)) = key.rsplit_once('.') else {
             return Vec::new();
         };
+        let laws = self.siblings(family, None, proves);
+        if laws.is_empty() {
+            return Vec::new();
+        }
         match self.proof_of(given) {
-            Some(says) => self.siblings(family, None, (says, proves)),
+            Some(says) => taking(&laws, says),
             None => Vec::new(),
         }
     }
@@ -216,6 +224,10 @@ impl Search<'_, '_> {
         let (id, key) = theorem_named(self.cx, law)?;
         let (family, _) = key.rsplit_once('.')?;
         let (_, proves) = one_argument(self.cx.g().def(id).ty())?;
+        let siblings = self.siblings(family, Some(id), proves);
+        if siblings.is_empty() {
+            return None;
+        }
         let (outer, inner) = spine(argument);
         let within = match inner.as_slice() {
             [Arg::Explicit(inner)] => Some(*inner),
@@ -225,8 +237,7 @@ impl Search<'_, '_> {
             let Some(says) = self.proof_of(given) else {
                 continue;
             };
-            let laws = self.siblings(family, Some(id), (says, proves));
-            for (_, sibling) in self.nearest(laws) {
+            for (_, sibling) in self.nearest(taking(&siblings, says)) {
                 if !self.fits(&sibling, given) {
                     continue;
                 }
@@ -257,29 +268,35 @@ impl Search<'_, '_> {
         if shape.0.is_empty() || called(self.expected) != Some(shape.1) {
             return Vec::new();
         }
-        self.laws_in(family, Some(id), Use::Instead, |statement| {
-            self::shape(statement).as_ref() == Some(&shape)
-        })
+        let same = |statement: &Term| (self::shape(statement)? == shape).then_some(());
+        let laws = self.laws_in(family, Some(id), Use::Instead, same);
+        (self.not_ruled_out(laws).into_iter())
+            .map(|(law, ())| law)
+            .collect()
     }
 
     /// The laws other than `law` directly in the namespace `family` with one
-    /// explicit argument, whose type is a call of the first of `shape`, that
-    /// prove a call of the second.
-    fn siblings(&self, family: &str, law: Option<DefId>, shape: (DefId, DefId)) -> Vec<Law> {
-        self.laws_in(family, law, Use::Carrying, |statement| {
-            one_argument(statement) == Some(shape)
-        })
+    /// explicit argument, whose type is a call of some definition, that prove a
+    /// call of `proves`; each with that definition. Asked before what a proof
+    /// says ([`Self::proof_of`]), which elaborates it again: most families have
+    /// no such law.
+    fn siblings(&self, family: &str, law: Option<DefId>, proves: DefId) -> Vec<(Law, DefId)> {
+        let takes = |statement: &Term| {
+            one_argument(statement).and_then(|(takes, says)| (says == proves).then_some(takes))
+        };
+        self.not_ruled_out(self.laws_in(family, law, Use::Carrying, takes))
     }
 
     /// The laws other than `law` directly in the namespace `family` whose
-    /// statement is one that `wanted` says yes to, each to be used as `how`.
-    fn laws_in(
+    /// statement `wanted` finds something in, each with that and to be used as
+    /// `how`.
+    fn laws_in<T>(
         &self,
         family: &str,
         law: Option<DefId>,
         how: Use,
-        wanted: impl Fn(&Term) -> bool,
-    ) -> Vec<Law> {
+        wanted: impl Fn(&Term) -> Option<T>,
+    ) -> Vec<(Law, T)> {
         let cx = &*self.cx;
         crate::reads::for_diagnostic(|| {
             let prefix = format!("{family}.");
@@ -293,15 +310,42 @@ impl Search<'_, '_> {
                         return None;
                     };
                     let paused = cx.e.kernel.env.pause_reads();
-                    let fits = Some(id) != law
-                        && cx.g().def(id).theorem()
-                        && wanted(cx.g().def(id).ty())
-                        && crate::auto::visible(cx.e, id);
+                    let found = (Some(id) != law && cx.g().def(id).theorem())
+                        .then(|| wanted(cx.g().def(id).ty()))
+                        .flatten()
+                        .filter(|_| crate::auto::visible(cx.e, id));
                     cx.e.kernel.env.resume_reads(paused);
-                    fits.then(|| (how, key.to_string(), id))
+                    found.map(|found| ((how, key.to_string(), id), found))
                 })
                 .collect()
         })
+    }
+
+    /// What is to be proved, read back.
+    fn wanted(&self) -> Option<&Term> {
+        let cx = &*self.cx;
+        let read =
+            || crate::known_arms::uncounted_note(cx.e, || cx.quote_shown_for_note(self.expected));
+        self.wanted.get_or_init(read).as_ref()
+    }
+
+    /// `laws` without those whose conclusion can't be what is to be proved
+    /// ([`ruled_out`]): trying one may take all of [`STEPS`] to say so.
+    fn not_ruled_out<T>(&self, mut laws: Vec<(Law, T)>) -> Vec<(Law, T)> {
+        if laws.is_empty() {
+            return laws;
+        }
+        let Some(wanted) = self.wanted() else {
+            return laws;
+        };
+        let cx = &*self.cx;
+        crate::reads::for_diagnostic(|| {
+            let paused = cx.e.kernel.env.pause_reads();
+            let g = cx.g();
+            laws.retain(|((_, _, id), _)| !ruled_out(&g, g.def(*id).ty(), wanted));
+            cx.e.kernel.env.resume_reads(paused);
+        });
+        laws
     }
 
     /// The [`TRIED`] of `laws` whose conclusions are nearest to what is to be
@@ -311,13 +355,13 @@ impl Search<'_, '_> {
         // Read back only where there is an order to find.
         let wanted = match laws.len() {
             0 | 1 => None,
-            _ => crate::known_arms::uncounted_note(cx.e, || cx.quote_shown_for_note(self.expected)),
+            _ => self.wanted(),
         };
         crate::reads::for_diagnostic(|| {
             let mut laws: Vec<(Far, Use, String)> = (laws.into_iter())
                 .map(|(how, key, id)| {
                     let paused = cx.e.kernel.env.pause_reads();
-                    let far = (wanted.as_ref())
+                    let far = wanted
                         .map(|wanted| far_from(cx.g().def(id).ty(), wanted))
                         .unwrap_or_default();
                     cx.e.kernel.env.resume_reads(paused);
@@ -335,6 +379,14 @@ impl Search<'_, '_> {
 /// A law to try: how it is used, its key and its definition.
 type Law = (Use, String, DefId);
 
+/// Those of `laws` that take a proof of a call of `says`.
+fn taking(laws: &[(Law, DefId)], says: DefId) -> Vec<Law> {
+    (laws.iter())
+        .filter(|(_, takes)| *takes == says)
+        .map(|(law, _)| law.clone())
+        .collect()
+}
+
 /// How a law is used in place of an expression that doesn't fit.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Use {
@@ -342,6 +394,68 @@ enum Use {
     Instead,
     /// With the whole expression as its argument.
     Carrying,
+}
+
+/// Whether what the law of `statement` proves can't be `wanted`, whatever its
+/// parameters are: both are calls of one definition, and where its body has a
+/// parameter as a type that stands in every case ([`fixed_parameters`]), one
+/// gives a data type and the other a different one. `Parse.Follows` of a
+/// `List` isn't `Parse.Follows` of a `Pair`, since it says something of every
+/// `value: a`. The two calls alone wouldn't show it: a definition needn't use
+/// its parameters.
+fn ruled_out(g: &Ev, statement: &Term, wanted: &Term) -> bool {
+    let mut proves = statement.strip_loc();
+    while let Term::Pi(_, _, _, cod, _) = proves {
+        proves = cod.strip_loc();
+    }
+    let ((head, args), (wanted_head, wanted_args)) = (proves.spine(), wanted.spine());
+    let (Term::Def(id), Term::Def(wanted_id)) = (head, wanted_head) else {
+        return false;
+    };
+    let arity = g.def(*id).arity();
+    if id != wanted_id || args.len() < arity || wanted_args.len() < arity {
+        return false;
+    }
+    let Some(body) = stitchwort_core::value::body_seen(g, *id) else {
+        return false;
+    };
+    (fixed_parameters(body.peel_lams(arity), arity).into_iter())
+        .any(|p| other_data(args[p], wanted_args[p]))
+}
+
+/// The parameters, of `arity`, that are parts of `body` whatever they are and
+/// whatever its variables stand for: reached through functions' types, data
+/// types' arguments and equations alone, which are equal only if their parts
+/// are.
+fn fixed_parameters(body: &Term, arity: usize) -> Vec<usize> {
+    let mut fixed = Vec::new();
+    // Each with how many binders of the body it is under.
+    let mut parts = vec![(body, 0)];
+    while let Some((part, under)) = parts.pop() {
+        match part.strip_loc() {
+            Term::Var(i) if (under..under + arity).contains(i) => {
+                fixed.push(arity - 1 - (i - under));
+            }
+            Term::Pi(_, _, dom, cod, _) => parts.extend([(&**dom, under), (&**cod, under + 1)]),
+            Term::Data(_, of) => parts.extend(of.iter().map(|part| (&**part, under))),
+            Term::Eq(of, a, b) => {
+                parts.extend((of.iter().chain([a, b])).map(|part| (&**part, under)));
+            }
+            _ => {}
+        }
+    }
+    fixed
+}
+
+/// Whether `a` and `b` are different data types, or one with such arguments.
+/// Nothing is said of constructors: those of a proof are all equal.
+fn other_data(a: &Term, b: &Term) -> bool {
+    match (a.strip_loc(), b.strip_loc()) {
+        (Term::Data(a, of), Term::Data(b, other_of)) => {
+            a != b || (of.iter().zip(other_of)).any(|(a, b)| other_data(a, b))
+        }
+        _ => false,
+    }
 }
 
 /// How far a law is from what is to be proved ([`far_from`]).

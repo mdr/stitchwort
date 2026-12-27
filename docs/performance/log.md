@@ -181,6 +181,21 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### The search for a law that fits asks first whether one can (SW-8866)
+
+Steps of the checker, measured.
+
+- **Problem:** where an argument doesn't fit, other laws are tried to name one that does, also at an error that a later way of
+  checking gets past. In fmt that was 1,490 searches and 59.5 M steps for 3 notes, all in proofs that are accepted (run by the
+  coordinator).
+- **Change:** no search without a law that proves the wanted kind of thing, and none of a law whose conclusion has another data
+  type at a place that can't compute.
+- **`Syntax.FollowsDeclData`:** its searches 46.7 M to 0.7 M, `followsFieldsAt` 120.5 M to 76.1 M. `Syntax.LexReadsProofs`: 3.7 M
+  to about 2.3 M.
+- **fmt**, run by the coordinator: searches 59.5 M to 7.8 M, with the same 3 notes; in all 1,411.9 M to 1,356.8 M, where it is
+  1,348.6 M with no search at all.
+- **The order alone** (does the namespace have such a law, before what the proof says) saved 0.003 M of the 46.7 M: it had one.
+
 ### A solution with a literal in it is written with its calls as calls (SW-8757)
 
 Steps of the checker, measured; the account is in
