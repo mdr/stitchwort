@@ -1216,7 +1216,7 @@ the rest of that search, a `match` that used it and fails is made again without 
 Left: the read-back could take the field itself, in `crates/core`, and the 300 M
 steps, which are not looked into.
 
-## 17. A `match` that failed before its type mattered (27 December 2026)
+## 18. A `match` that failed before its type mattered (27 December 2026)
 
 SW-8761. A `match` whose expected type holds an unknown that could depend on what is matched
 is checked with the unknown kept from depending on it, and if that fails, against the type as
