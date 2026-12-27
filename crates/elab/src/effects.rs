@@ -2414,6 +2414,12 @@ pub(crate) fn rows_moved_open(e: &crate::Elaborator) -> Vec<RowSeed> {
     }
 }
 
+/// Whether the body is checked with something known of its rows from an
+/// earlier attempt.
+pub(crate) fn rows_given(e: &crate::Elaborator) -> bool {
+    !e.decl.row_seeds.borrow().is_empty() || e.decl.outer_rows.get() == OuterRows::Run
+}
+
 /// Whether [`rows_moved_open`] would find any, taking none.
 pub(crate) fn some_row_moved_open(e: &crate::Elaborator) -> bool {
     keep_moved_open(e, 0);
@@ -7037,7 +7043,8 @@ fn as_plain(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Plain
             let snapshot = crate::undo::Snapshot::take(cx);
             let began = crate::unavoidable::Began::now(cx);
             let found = check(cx, expr, t);
-            let said = snapshot.restore_saying(cx);
+            let said = snapshot
+                .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             return match found {
                 Ok(_) => Ok(Plain::Computation),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -8915,15 +8922,24 @@ fn let_binds(
     let rows = rows_before_let(cx, ann, value)?;
     // The variable's type as written, for dot notation: the annotation, or
     // the value's.
+    let looked = crate::unavoidable::before_let(cx);
+    let before = cx.mark();
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
             let ty_term = crate::Elaborator::settled_annotation(cx, ann)?;
             let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
             let ty = cx.eval(&ty_term)?;
-            (check(cx, value, &ty)?, ty, ty_term, Some(written))
+            let term = match check(cx, value, &ty) {
+                Ok(term) => term,
+                Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
+            };
+            (term, ty, ty_term, Some(written))
         }
         None => {
-            let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
+            let (term, ty) = match crate::Elaborator::settled_let(cx, value) {
+                Ok(found) => found,
+                Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
+            };
             let ty = settle_let_lambda(cx, value, ty)?;
             let written = crate::dot::written_of(cx, &term)?;
             let ty_term = cx.quote_folded(&ty)?;
@@ -8967,6 +8983,24 @@ fn let_binds(
         ty: ty_term,
         value: term,
     }))
+}
+
+/// `e`, the error of a `let`'s value, `value`, with what it can't be avoided
+/// at (`unavoidable.rs`), in the context `before` it.
+#[cold]
+#[inline(never)]
+fn let_value_failed(
+    cx: &mut Ctx,
+    before: crate::check::Mark,
+    looked: Option<crate::unavoidable::BeforeLet>,
+    value: &Expr,
+    e: Diagnostic,
+) -> Result<Diagnostic> {
+    cx.reset(before);
+    match looked {
+        Some(looked) => looked.value_failed(cx, value, e),
+        None => Ok(e),
+    }
 }
 
 /// [`pure_let`]'s end, with its `block` elaborated. The block's type is

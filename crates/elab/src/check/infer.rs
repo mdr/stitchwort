@@ -448,7 +448,8 @@ pub(crate) fn pure_first(
         }
         Err(e) => {
             let drafted = began.drafted(cx);
-            let said = snapshot.restore_saying(cx);
+            let said = snapshot
+                .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             let e = match expected {
                 None if !drafted => crate::unavoidable::inferred(cx, expr, began, e)?,
                 _ => e,
@@ -1475,8 +1476,17 @@ fn lambda_body_runs(cx: &mut Ctx, names: &[Name], given: &[Value], body: &Expr) 
         }
         effects::to_run(cx, body)
     })();
-    snapshot.restore(cx);
-    runs
+    match runs {
+        Ok(runs) => {
+            snapshot.restore(cx);
+            Ok(runs)
+        }
+        // The lambda isn't checked then.
+        Err(e) => {
+            snapshot.restore_saying_all(cx, |_| true).again(cx);
+            Err(e)
+        }
+    }
 }
 
 /// [`fresh_function_type`], whose result is a computation in `row`, if

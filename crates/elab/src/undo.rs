@@ -144,23 +144,53 @@ impl Snapshot {
     /// attempt undone: with what the attempt said that explains it, to say
     /// again if so.
     pub(crate) fn restore_saying(self, cx: &mut Ctx) -> Said {
-        let said = Said(cx.e.not_found_since(self.attempt.warnings()));
+        let said = Said {
+            warnings: cx.e.not_found_since(self.attempt.warnings()),
+            others: Vec::new(),
+        };
         self.restore(cx);
         said
     }
+
+    /// [`Self::restore_saying`], where no other way is tried if the error is
+    /// reported: with those errors of other arms that are to be `kept`, as a
+    /// later try would find them too.
+    pub(crate) fn restore_saying_all(
+        self,
+        cx: &mut Ctx,
+        kept: impl Fn(&Diagnostic) -> bool,
+    ) -> Said {
+        let reported = self.attempt.branch_errors();
+        let others = (cx.e.attempt.branch_errors.borrow().iter())
+            .skip(reported)
+            .filter(|other| kept(other))
+            .cloned()
+            .collect();
+        Said {
+            others,
+            ..self.restore_saying(cx)
+        }
+    }
 }
 
-/// The warnings of an attempt undone that its error may be due to
-/// ([`Snapshot::restore_saying`]).
+/// What an attempt undone said.
 #[must_use]
-pub(crate) struct Said(Vec<Diagnostic>);
+pub(crate) struct Said {
+    /// The warnings that its error may be due to
+    /// ([`Snapshot::restore_saying`]).
+    warnings: Vec<Diagnostic>,
+    /// The errors beside the one it failed with
+    /// ([`Snapshot::restore_saying_all`]).
+    others: Vec<Diagnostic>,
+}
 
 impl Said {
     /// Notes them again, beside the attempt's error, which is reported. One
     /// that is noted already, of a later try, isn't noted twice.
     pub(crate) fn again(self, cx: &Ctx) {
+        (cx.e.attempt.branch_errors.borrow_mut()).extend(self.others);
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
-        for warning in self.0 {
+        for warning in self.warnings {
             if !noted.iter().any(|w| same(w, &warning)) {
                 noted.push(warning);
             }
@@ -171,7 +201,7 @@ impl Said {
     /// `match`es, where this attempt had the goal as the program has it.
     pub(crate) fn in_place(self, cx: &Ctx) {
         let mut noted = cx.e.attempt.lambda_warnings.borrow_mut();
-        for warning in self.0 {
+        for warning in self.warnings {
             if let Some(later) = noted.iter_mut().find(|w| same(w, &warning)) {
                 *later = warning;
             }

@@ -1249,3 +1249,50 @@ each level reads its arms' goal, where what the unknown is applied to does show.
 
 **What is left.** In a function that performs nothing, the same nesting makes `pure_first`
 run 3ⁿ⁻¹ times: 9 at 3 levels, 243 at 6. That is another retry, in the second check.
+
+(Mended since: section 19.)
+
+## 19. A mistake in the function a block starts with (27 December 2026)
+
+SW-8796. In a function that performs nothing, `let f0 := () => …; f0 ()` nested *n* deep found
+the innermost mistake 3ⁿ⁻¹ times, in the second check, where `f0 ()` can't be judged before it
+is elaborated.
+
+**Why three.** The body of a lambda that may perform is elaborated
+
+1. as plain code, to see whether it is to be run,
+2. in the empty row, where that failed (`pure_first`), and
+3. as a computation in a row of its own, where both failed.
+
+None can be left out as such: a call in the block may lack nothing but a row. But the block
+starts with `let f1 := () => …`, and a lambda performs nothing by itself. All three elaborate it
+as written, with the same expected of it, after the same things. An error in it is the same in
+each, whatever it is about.
+
+**What is built.** Such an error gets the mark of SW-8704 (`unavoidable.rs`, "In a block", has
+the argument, and what else could differ between the three), so what is around it is neither run
+nor tried again. The errors of other wrong arms, which the run used to find again, are kept.
+
+Fires of `pure_first` [measured]:
+
+| the nest | 3 levels, before | after | 5 levels, before | after |
+|---|---|---|---|---|
+| `let f := () => …` | 9 | 0 | 81 | 0 |
+| `let f: () → Nat := () => …` | 31 | 0 | 511 | 0 |
+| `(a, b) => …`, or `match \| None => … \| Some x => …` | 9 | 4 | 81 | 40 |
+| two plain `let`s before each | 75 | 32 | 1,875 | 512 |
+| another `() => …` before each | 75 | 55 | 1,875 | 1,375 |
+
+At 6 levels the first went from 243 to 0.
+
+**What is left** are the last three rows, which still grow fast:
+
+- *A `let` before it in the block.* An error isn't carried past one, even `let one := 1`, whose
+  variable is the same in every way. A rule for those that are mended this row (0 at both depths),
+  but it was left out: it needed a longer list of conditions, and no right program was found
+  that a wrong one would refuse, nor a proof that there is none.
+- *A parameter with no type.* While a body is only asked about, its parameters aren't known to be
+  a lambda's, and a `match` can fail for that alone. So nothing is marked while such a type isn't
+  worked out.
+- *A helper to come.* `() => …` drafts one, which computes only in the next attempt. An error
+  after it might be mended by that, so it isn't carried past that `let`.
