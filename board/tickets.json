@@ -1,5 +1,5 @@
 {
-  "next": 8822,
+  "next": 8824,
   "tickets": [
     {
       "id": 47,
@@ -91914,7 +91914,7 @@
     {
       "id": 8780,
       "title": "A wrong argument nested in computed calls still doubles the steps a level: 151,217 at 4 levels, 2,605,241 at 8",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91922,7 +91922,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92207,7 +92207,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.\n\nFinal commit cc84db40b1 (lane/SW-8796); waits for Overmind's runs (examples, core, projects, shadow), about 13:00. A mistake in a lambda that a let names, the first in its block, is marked as one that a run can't avoid. Fires of pure_first at 5 levels: let f := () => 81 to 0; (a, b) => 81 to 40; two plain lets 1,875 to 512; another () => first 1,875 to 1,375. Model result: Opus (Overmind), worked, 97 min with SW-8808 (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92410,7 +92410,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8761, 27 Dec: without them a wrong skip would pass every suite we have.\n\nBuilt by Overmind's lane (6052678bc9), four examples, accepted by batch 90's compiler, in batch 91. That each is refused with the second way off comes with the lane's report on SW-8796.",
+      "body": "From SW-8761, 27 Dec: without them a wrong skip would pass every suite we have.\n\nBuilt by Overmind's lane (6052678bc9), four examples, accepted by batch 90's compiler, in batch 91. That each is refused with the second way off comes with the lane's report on SW-8796.\n\nOvermind ran each of the four with the second way forced off: all refused, all accepted as things are.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92624,6 +92624,38 @@
       ],
       "epic": "microservice",
       "body": "docs/reviews/SW-8783-one-law-review.md, finding 8 and 'What must change before stage 2'. A probe only; nothing in the library changes.\n\nLane started 11:44 on 27 Dec, Opus, est. 45 min, stop at 70; lane/SW-8821 from batch 91; no builds.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8822,
+      "title": "pure_first still multiplies for plain lets, (a, b) => or another () => before each nested function: 512, 40 and 1,375 fires at 5 levels",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8796, 27 Dec. A half left out would take the two-lets row to 0: it needs a proof, or a program that sets off its alarm; docs/proposals/error-retry-cost.md section 19 on lane/SW-8796.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8823,
+      "title": "Undoing a try drops the errors of the other wrong arms, so some mistakes show only once the first is mended",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8796, 27 Dec: mended there only where its new mark applies; 5 of 4,800 random definitions now report one or two mistakes more.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
