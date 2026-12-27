@@ -128,6 +128,7 @@ mod membership;
 pub mod metrics;
 mod missing;
 mod module;
+mod moved_loop;
 mod named;
 mod nav;
 mod nested_match;

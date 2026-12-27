@@ -51,7 +51,7 @@
 //!
 //! **For another tactic**: ask [`Checks::allowed`] where it has failed and
 //! has more to try, and tell [`Checks::tried`] how that went, and
-//! [`Checks::ran_out`] if it was for want of steps. Four do: `byFacts`
+//! [`Checks::ran_out`] if it was for want of steps. Five do: `byFacts`
 //! searches further ([`crate::facts`]), `arithmetic` reads a type of one
 //! number as its number (`omega/one_field.rs`, SW-8311) and what `x ∉ a ..< b`
 //! says of the bounds (`omega/read.rs`, SW-8408), or `¬(p ∧ q)` of its two
@@ -62,7 +62,9 @@
 //! `from_bounds_further`, SW-8752), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
 //! SW-8587) or with the laws of the goal's records taken out
-//! (`matching/laws_first.rs`, SW-8752).
+//! (`matching/laws_first.rs`, SW-8752), and a law that doesn't fit a loop moved
+//! whole to more abilities is tried with the loop's items moved
+//! ([`crate::moved_loop`], SW-8873).
 //!
 //! **A call that can't be judged** before it is elaborated, as performing or
 //! not, is left to the second check too ([`Checks::unjudged`]): the first

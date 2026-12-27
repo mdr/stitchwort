@@ -85,6 +85,7 @@ fn plain_theorem(signature: &Decl) -> bool {
     };
     let statement_only = |name: &str| {
         name == crate::attributes::READING
+            || name == crate::attributes::LOOP_MOVED
             || [
                 crate::walk::WALK,
                 crate::walk::WALK_BIND,

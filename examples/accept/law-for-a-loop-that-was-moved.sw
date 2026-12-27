@@ -1,9 +1,7 @@
--- expect-error: E-TYPE-MISMATCH
 -- A law of the library's about a loop, used for a program that lacks one of the
 -- law's abilities (`Throw`) and so is moved to them. Nothing of the law is known
--- yet where the function given to it is checked, which then fits nothing: the
--- message names the move all the same, and not the function (SW-8730).
--- `written`, whose program names `Throw r`, checks.
+-- yet where the function given to it is checked, which then fits nothing: the loop
+-- is moved all the same, and the law tried again (SW-8730, SW-8873).
 import Std (Fail, List, Nat, Sql, Text, Throw)
 
 @[sql]

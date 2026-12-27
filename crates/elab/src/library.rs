@@ -242,6 +242,8 @@ pub struct LibraryIndex {
     /// whose last name component is the key, as the file it's in and the
     /// file that declares its namespace.
     dots_by_short: HashMap<String, Vec<DotTarget>>,
+    /// [`LibraryIndex::moved_loops`], once asked for.
+    pub(crate) moved_loops: OnceLock<Vec<(String, usize)>>,
 }
 
 /// A library function `T.f` that a dot call `x.f` might mean.
@@ -347,7 +349,7 @@ impl LibraryIndex {
 
     /// The full names of the types, interfaces and definitions the library
     /// marks `marked`, and whether each is an interface. Only a file that writes it is parsed for it.
-    fn marked(&self, marked: &str) -> Vec<(String, bool)> {
+    pub(crate) fn marked(&self, marked: &str) -> Vec<(String, bool)> {
         (self.files.iter())
             .filter(|file| file.text.contains(marked))
             .flat_map(|file| &file.module().decls)
@@ -364,6 +366,17 @@ impl LibraryIndex {
             .filter(|(attrs, ..)| attrs.iter().any(|a| a.name.text == marked))
             .map(|(_, name, interface)| (format!("Std.{}", name.text), interface))
             .collect()
+    }
+
+    /// The equations that a loop is moved by ([`crate::moved_loop`]), by full name,
+    /// each with its file.
+    pub(crate) fn moved_loops(&self) -> &[(String, usize)] {
+        self.moved_loops.get_or_init(|| {
+            (self.marked(crate::attributes::LOOP_MOVED).into_iter())
+                .filter_map(|(name, _)| Some((self.owner(&name)?, name)))
+                .map(|(file, name)| (name, file))
+                .collect()
+        })
     }
 
     /// The index of a core and library files given as text, for tests of
@@ -447,6 +460,7 @@ impl LibraryIndex {
             files: parsed,
             owner,
             dots_by_short,
+            moved_loops: OnceLock::new(),
         };
 
         // The edges: each reference resolved to the file that owns it, by
@@ -478,6 +492,16 @@ impl LibraryIndex {
             let mut ignored = Vec::new();
             scratch.add_imports(&file.module().imports, false, &mut ignored);
             scratch.add_imports(&file.module().imports, true, &mut ignored);
+            // An equation imported for the compiler, which nothing writes.
+            for item in file.module().imports.iter().flat_map(|i| &i.items) {
+                let of = Ref::Name(item.local());
+                if let Resolved::Found { key, rest, .. } = scratch.resolve(&item.local().text)
+                    && rest.is_empty()
+                    && index.moved_loops().iter().any(|(name, _)| name == key)
+                {
+                    scratch.note_library_use(&index, &of, &mut n);
+                }
+            }
             for (decl, equations) in grouped(&file.module().decls) {
                 for (r, _) in decl_refs(decl, equations) {
                     if let Ref::Name(name) = &r
