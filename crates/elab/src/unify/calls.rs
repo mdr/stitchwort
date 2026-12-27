@@ -749,7 +749,7 @@ pub(super) fn fill_arguments(
             if let Some(solution) = g.meta_solution(m)
                 && !mentions_unknown(g, 0, &solution)?
             {
-                let ty = type_now(g, m)?;
+                let ty = type_now(g, m)?.map(|(ty, _)| ty);
                 found.push((m, crate::state::Fallback { solution, ty }));
             }
         }
@@ -761,24 +761,37 @@ pub(super) fn fill_arguments(
     Ok(true)
 }
 
-/// Unknown `m`'s recorded type with every solution so far put in, in the
-/// context it was recorded in. `None` if there is none, or it may still
-/// mention an unknown ([`mentions_unknown`]).
-fn type_now(g: &Unifier<'_>, m: usize) -> Result<Option<Value>> {
-    let Some((ty, scope)) = g.store.meta_type(m) else {
+/// Unknown `m`'s recorded type with every solution so far put in, and the
+/// depth of the context it is a value in ([`Meta::ty_depth`]). `None` if
+/// either isn't recorded, or the type may still mention an unknown
+/// ([`mentions_unknown`]). A solution mentions no variable but those the
+/// unknown is applied to, so the type stays in its context.
+///
+/// [`Meta::ty_depth`]: crate::state::Meta::ty_depth
+fn type_now(g: &Unifier<'_>, m: usize) -> Result<Option<(Value, usize)>> {
+    let recorded = {
+        let meta = &g.store.metas.borrow()[m];
+        meta.ty
+            .as_ref()
+            .map(|(ty, _)| ty.clone())
+            .zip(meta.ty_depth)
+    };
+    let Some((ty, depth)) = recorded else {
         return Ok(None);
     };
-    match quote_at_most(g, scope, &ty, KNOWN_CAP)? {
+    match quote_at_most(g, depth, &ty, KNOWN_CAP)? {
         Some(t) if !t.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) => {
-            let env: Vec<Value> = (0..scope).map(Value::var_unmarked).collect();
-            Ok(Some(eval(g, &env, &t)?))
+            let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
+            Ok(Some((eval(g, &env, &t)?, depth)))
         }
         _ => Ok(None),
     }
 }
 
 /// What to take unknown `m` to be when nothing has solved it: the newest of
-/// its fallbacks that may be of its type, or `None` if it has none.
+/// its fallbacks, unless that is known to be of another type than `m` and an
+/// older one is known to be of `m`'s type; then the newest of those. `None` if
+/// it has none.
 ///
 /// A fallback is given when a comparison holds, but its solutions are then
 /// taken back, and the comparison may be part of one that fails. So a later
@@ -786,9 +799,7 @@ fn type_now(g: &Unifier<'_>, m: usize) -> Result<Option<Value>> {
 /// and `5`, and then `?a := Bool` or `?a := Nat`), and which of two fallbacks
 /// fits has nothing to do with which came first or where it was found
 /// (SW-8755; `examples/accept/fallback-from-a-failed-try.sw` and
-/// `fallback-of-the-type-found-later.sw`). One is passed over only when both
-/// types are known in full and differ: the kernel would refuse the term with
-/// it. If all are, it is the newest, for the message to be about.
+/// `fallback-of-the-type-found-later.sw`).
 pub(crate) fn fallback(g: &Unifier<'_>, m: usize) -> Result<Option<Value>> {
     let fallbacks = match &g.store.metas.borrow()[m] {
         meta if meta.solution.is_none() => meta.fallbacks.clone(),
@@ -798,15 +809,13 @@ pub(crate) fn fallback(g: &Unifier<'_>, m: usize) -> Result<Option<Value>> {
         return Ok(None);
     };
     if fallbacks.len() > 1
-        && let Some(wanted) = type_now(g, m)?
+        && newest.ty.is_some()
+        && let Some((wanted, depth)) = type_now(g, m)?
     {
-        let scope = g.store.meta_type(m).map_or(0, |(_, scope)| scope);
         for fallback in fallbacks.iter().rev() {
-            let fits = match &fallback.ty {
-                Some(ty) => conv(g, scope, ty, &wanted)?,
-                None => true,
-            };
-            if fits {
+            if let Some(ty) = &fallback.ty
+                && conv(g, depth, ty, &wanted)?
+            {
                 return Ok(Some(fallback.solution.clone()));
             }
         }

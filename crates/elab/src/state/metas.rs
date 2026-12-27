@@ -40,6 +40,12 @@ pub struct Meta {
     /// to refuse pairing values whose types plainly differ (SW-919), so it
     /// may be missing.
     pub ty: Option<(Value, usize)>,
+    /// How many variables the context [`Meta::ty`] is a value in has, where
+    /// whoever recorded the type said (`Ctx::fresh_meta_of`): the level to
+    /// read it back at. It can be more than the arguments counted in `ty`,
+    /// since inside a `match` the unknown isn't applied to a variable that the
+    /// branch has replaced by a constructor.
+    pub ty_depth: Option<usize>,
     /// The levels of the variables in scope where it was made, which are
     /// the first arguments of its spine there, where whoever made it said
     /// (`Ctx::fresh_meta_of`). [`Meta::ty`] is a value in that context, so
@@ -260,8 +266,9 @@ pub struct Fallback {
     pub(crate) solution: Value,
     /// Its type: [`Meta::ty`], in the same context, with the solutions there
     /// were when it was found. They are taken back after, so the unknown may
-    /// turn out to be of another type. `None` if the type isn't recorded,
-    /// mentions a metavariable even then, or is too large to tell.
+    /// turn out to be of another type. `None` if the type or its context's
+    /// depth isn't recorded, or it mentions a metavariable even then, or is too
+    /// large to tell.
     pub(crate) ty: Option<Value>,
 }
 
@@ -337,6 +344,7 @@ impl MetaStore {
             span,
             ignorable: None,
             ty: None,
+            ty_depth: None,
             origin: None,
             scope: None,
             param: None,
@@ -464,12 +472,19 @@ impl MetaStore {
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
         let old = metas[m].ty.replace((ty, arity));
+        metas[m].ty_depth = None;
         if m + 1 < made {
             self.field_log
                 .borrow_mut()
                 .push(FieldUndo::Type(m, made, old));
         }
         metas[m].mark.set(None);
+    }
+
+    /// Records how many variables the context of `m`'s type has (see
+    /// [`Meta::ty_depth`]). [`MetaStore::set_meta_type`] forgets it.
+    pub(crate) fn set_meta_type_depth(&self, m: usize, depth: usize) {
+        self.metas.borrow_mut()[m].ty_depth = Some(depth);
     }
 
     /// Records the variables in scope where `m` was made (see
@@ -720,6 +735,7 @@ impl MetaStore {
                 FieldUndo::Type(m, _, old) => {
                     if let Some(meta) = metas.get_mut(m) {
                         meta.ty = old;
+                        meta.ty_depth = None;
                         meta.mark.set(None);
                     }
                 }
