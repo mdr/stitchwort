@@ -142,6 +142,10 @@ pub(crate) struct Decl {
     /// While a `match`'s cases are checked: the arms whose body has failed
     /// in one of them (`FailedArms` in `lib.rs`).
     pub(crate) failed_arms: RefCell<crate::FailedArms>,
+    /// The types expected inside a `match` or an `if` of which none was
+    /// expected: one of its own branches gives it, and the others are then
+    /// checked against that (`check::made_up`). The innermost last.
+    pub(crate) made_up_types: RefCell<Vec<Value>>,
     /// The literals in the declaration's own type that took their default
     /// (`Nat`, `Rat`) when the header was finished, before the body was
     /// checked: a mismatch in the body that shows one says so
@@ -757,6 +761,7 @@ impl Decl {
             sides_capture,
             arm_reach,
             failed_arms,
+            made_up_types,
             header_literals,
             bool_statement,
             bool_result_hints,
@@ -869,6 +874,7 @@ impl Decl {
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
+            ("made_up_types", made_up_types.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
             ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),

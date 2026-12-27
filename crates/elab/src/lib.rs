@@ -149,6 +149,7 @@ mod facts;
 mod failed_part;
 pub mod false_part;
 mod further;
+mod given_instances;
 mod numbers;
 mod omega;
 mod omega_search;
@@ -8765,6 +8766,7 @@ fn check_tree_here(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
 fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Result<Term> {
     let saved = std::mem::replace(&mut cx.tree_start, start);
     let outer = enter_walk(cx);
+    let _made_up = check::made_up::where_open(cx, goal);
     let result = check_tree(cx, tree, goal);
     leave_walk(cx, outer);
     cx.tree_start = saved;
@@ -9080,7 +9082,7 @@ fn note_leaf(
 /// Whether the type an arm is checked against is still unknown: no type
 /// was expected of its `match`, and no arm checked so far has said one.
 #[inline(never)]
-fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
+pub(crate) fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
     Ok(matches!(
         force(&cx.g(), goal.clone())?,
         Value::Neutral(Head::Meta(_), _)

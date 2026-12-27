@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+    ╭─[ reject/sql-steps-clock.sw:14:38 ]
+    │
+ 14 │ def counted: {Clock, Sql Shop, Fail, Throw Text} Text := "${Jobs.table.all.fetch.length} at ${Clock.now ()}"
+    │                                      ─────┬────  
+    │                                           ╰────── nothing here performs `Throw`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: `steps` doesn't fit `Sql.Steps.keeps`'s parameter
+    ╭─[ reject/sql-steps-clock.sw:19:3 ]
+    │
+ 19 │   steps.keeps before
+    │   ──┬──  
+    │     ╰──── `Sql.Steps.keeps` expects `Sql.Steps _rule (x => _service x)` here, but this has type `Sql.Steps rule (_ => counted)`
+    │ 
+    │ Note: `Sql.Steps` is for a program that uses the database, `Fail` and `Throw`, and its laws fit no other: for one that reads the clock as well, state the theorem with `Sql.StepsWithClock rule (() => …)`, which is proved the same way, and for one that calls another service with `Sql.StepsCalling rule (() => …)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-steps-clock.sw:24:19 ]
+    │
+ 24 │   Sql.Steps.keeps steps before
+    │                   ──┬──  
+    │                     ╰──── this has the `found` type below
+    │ 
+    │ Note 1: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _service x))
+    │            found: Sql.Steps rule (_ => counted)
+    │ 
+    │ Note 2: `_rule` is `Sql.Steps.keeps`'s implicit `rule`, not worked out; give it with `[rule := …]`
+    │ 
+    │ Note 3: `_service` is `Sql.Steps.keeps`'s implicit `service`, not worked out; give it with `[service := …]`
+    │ 
+    │ Note 4: `Sql.Steps` is for a program that uses the database, `Fail` and `Throw`, and its laws fit no other: for one that reads the clock as well, state the theorem with `Sql.StepsWithClock rule (() => …)`, which is proved the same way, and for one that calls another service with `Sql.StepsCalling rule (() => …)`
+    │ 
+    │ Note 5: the call's own type `Sql.keeps rule shop _way (_ => Fail.toResult (_ => Throw.toResult (x => _service x)))` also does not match the expected type `Sql.keeps rule shop way (Sql.outcomeAt now (_ => counted))`
+────╯

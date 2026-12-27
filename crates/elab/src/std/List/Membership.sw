@@ -142,6 +142,18 @@ theorem List.memMapIf ∀ (passes: a → Bool) (change: a → a) (xs: List a) (y
         | True => (old, was, Inl (Both byComputing same.flipped))
         | False => (old, was, Inr (Both byComputing same.flipped))
 
+--| A list in which something `holds` of an element still has one when the
+--| elements `which` picks are changed, by a change that it goes on holding of:
+--| [`Sql.Table.setSome`] is this of a table's rows.
+theorem List.someMapIf ∀ [xs: List a] [holds: a → Prop] (which: a → Bool) (change: a → a)
+    (some: ∃ (x ∈ xs) => holds x) (keeps: ∀ (x ∈ xs) => holds x → holds (change x)):
+    ∃ (x ∈ xs.map (x => if which x then change x else x)) => holds x :=
+  let (x, there, its) := some
+  let still: holds (if which x then change x else x) := match which x with
+    | True => keeps x there its
+    | False => its
+  (_, List.memMap xs x there (x => if which x then change x else x), still)
+
 --| What `(.filter p)` keeps was in the list, and passes `p`.
 theorem List.memFilter ∀ (xs: List a) (p: a → Bool) [x: a] (h: x ∈ List.filter xs p): (x ∈ xs) ∧ (p x = True) :=
   match xs with

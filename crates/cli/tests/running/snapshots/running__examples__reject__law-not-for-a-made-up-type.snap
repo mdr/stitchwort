@@ -1,0 +1,63 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-not-for-a-made-up-type.sw:12:17 ]
+    │
+ 12 │       | True => Nat.leRefl n
+    │                 ──────┬─────  
+    │                       ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+ 13 │       | False => Nat.zeroLe n
+    │                  ──────┬─────  
+    │                        ╰─────── this arm gives the `match` its type, `0 ≤ n`
+    │ 
+    │ Note 1: `True = True` as written
+    │ 
+    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+    │ 
+    │ Note 3: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-not-for-a-made-up-type.sw:20:21 ]
+    │
+ 20 │           | True => Nat.leRefl n
+    │                     ──────┬─────  
+    │                           ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+    │ 
+    │ Note: `True = True` as written
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-not-for-a-made-up-type.sw:21:22 ]
+    │
+ 21 │           | False => Nat.leRefl n
+    │                      ──────┬─────  
+    │                            ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+ 22 │       | False => Nat.zeroLe n
+    │                  ──────┬─────  
+    │                        ╰─────── this arm gives the `match` its type, `0 ≤ n`
+    │ 
+    │ Note 1: `True = True` as written
+    │ 
+    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+    │ 
+    │ Note 3: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-not-for-a-made-up-type.sw:24:81 ]
+    │
+ 24 │ theorem byIf ∀ (b: Bool) (n: Nat): pick b n ≤ n := (if b then Nat.zeroLe n else Nat.leRefl n) |> (same => same)
+    │                                                                                 ──────┬─────  
+    │                                                                                       ╰─────── expected `True = True`, but this has type `n ≤ n`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/law-not-for-a-made-up-type.sw:27:13 ]
+    │
+ 27 │   | True => Nat.leRefl n
+    │             ──────┬─────  
+    │                   ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+    │ 
+    │ Note 1: `True = True` as written
+    │ 
+    │ Note 2: `Nat.zeroLe` is the law that fits here: write it in place of `Nat.leRefl`, with the same arguments
+────╯

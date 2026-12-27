@@ -1561,7 +1561,9 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
 
 /// A handler that reads and then writes, in a namespace that doesn't run it,
 /// is reported where another namespace runs it with no transaction round it,
-/// by its own name, and nowhere if each that runs it has one (SW-8559).
+/// by its own name, and nowhere if each that runs it has one (SW-8559). One
+/// that hands a server what it read before is reported itself: no caller could
+/// put that right (SW-8829).
 #[test]
 fn a_split_transaction_in_a_handler_is_its_callers_to_answer_for() {
     let root = project("accept/lint-split-callers");
@@ -1581,6 +1583,8 @@ fn a_split_transaction_in_a_handler_is_its_callers_to_answer_for() {
             "`Desk.wrongHelper` runs `Rooms.helper`",
             "`Desk.wrongTwice` runs `Rooms.booked`",
             "`Desk.wrong` runs `Rooms.booked`",
+            "`Front.counting` changes the database because of what it read there, and somebody \
+             else may change it in between",
         ],
         "{:#?}",
         lints(&session)

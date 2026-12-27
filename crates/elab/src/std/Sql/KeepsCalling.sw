@@ -465,8 +465,10 @@ theorem Sql.keepsThenWorkingNoClock ∀ [rule: db → Prop] [gives: b → Prop] 
     rewrite same then split
   whole
 
---| What was proved of a handler that calls nobody and reads no clock serves in a
---| service where another handler calls: [`Sql.keepsWithClock`] for such a service.
+--| The law to carry a proof that a handler keeps the rule over to a service that
+--| also calls another service. The handler itself only uses the database, and the
+--| proof still holds in a program that does more than that. It is
+--| [`Sql.keepsWithClock`] for a service that calls.
 --| `kept` is about [`Sql.outcome`]. For a handler that reads the clock, and so has a
 --| proof about [`Sql.outcomeAt`], there is [`Sql.keepsAtWithCalls`], and for one
 --| proved step by step [`Sql.StepsCalling.noCallsOrClock`].
@@ -485,8 +487,10 @@ theorem Sql.keepsWithCalls ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [n
     Sql.keeps rule start way (Sql.outcomeCalling now answers (() => service ())) :=
   rewrite Sql.Stepping.answeredTimed answers 0 service then Sql.keepsWithClock kept
 
---| [`Sql.keepsWithCalls`] for a handler that reads the clock: what was proved of it
---| with [`Sql.outcomeAt`] holds in a service where another handler calls.
+--| The law to carry a proof about a handler that reads the clock over to a
+--| service that also calls another service: it still keeps the rule there.
+--| `kept` is about [`Sql.outcomeAt`]; for a handler that doesn't read the clock
+--| there is [`Sql.keepsWithCalls`].
 --|
 --| A handler that asks the time, gives it to a transaction, and **ends with that
 --| transaction** goes through two laws. [`Sql.keepsWithClock`] makes the proof of
@@ -514,8 +518,9 @@ theorem Sql.keepsAtWithCalls ∀ [rule: db → Prop] [start: db] [way: Sql.Way] 
     Sql.keeps rule start way (Sql.outcomeCalling now answers (() => service ())) :=
   rewrite Sql.Stepping.answeredNone answers 0 service then kept
 
---| [`Sql.keepsWithCalls`] in a service that calls and of which no handler reads the
---| clock: [`Sql.outcomeCallingNoClock`].
+--| The law to carry a proof that a handler keeps the rule over to a service that
+--| also calls another service, and of which no handler reads the clock
+--| ([`Sql.outcomeCallingNoClock`]). [`Sql.keepsWithCalls`] is for one that may.
 theorem Sql.keepsWithCallsNoClock ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [now: Instant]
     [answers: Http.Client.Answers]
     [service: () → {Throw r, Fail, Sql db} a] (kept: Sql.keeps rule start way (Sql.outcome service)):

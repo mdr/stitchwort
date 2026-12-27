@@ -8,4 +8,6 @@ expression: output
  3 │ import List (map, ..)
    │                   ─┬  
    │                    ╰── here
+   │ 
+   │ Note: everything but the namespaces inside `List`: for one of those, `Inner` say, write a second line, `import List (Inner)`
 ───╯

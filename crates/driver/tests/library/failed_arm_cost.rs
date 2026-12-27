@@ -8,6 +8,10 @@
 //!
 //! The same for a wrong proof of one of a service's routes
 //! (`examples/reject/http-wrong-route-proof.sw`, SW-8749).
+//!
+//! And for a program whose `if` was changed after it was proved, so that a
+//! `match` of the proof is on a test the goal no longer has
+//! (`failed_arm_cost/stale.sw`, SW-8809).
 
 use stitchwort_driver::driver::Session;
 use stitchwort_syntax::Severity;
@@ -35,6 +39,15 @@ const ROUTES_MISTAKE: [&str; 2] = [
 
 /// The most steps that mistake may add: 0.5 M after SW-8749, 7.9 M before.
 const ROUTES_LIMIT: u64 = 2_000_000;
+
+const STALE: &str = include_str!("failed_arm_cost/stale.sw");
+
+/// The test as it was changed, and as the proof has it.
+const STALE_TEST: [&str; 2] = ["pieces > row.pieces + 1", "pieces > row.pieces"];
+
+/// The most steps that change may add: 14 M after SW-8809, 45 M before, when
+/// the declaration was checked a second time though nothing in it asked for it.
+const STALE_LIMIT: u64 = 25_000_000;
 
 /// Loads `text` into `session`: the steps it took, and the codes and
 /// messages of its errors.
@@ -97,6 +110,16 @@ fn a_wrong_proof_of_one_route_costs_about_what_the_right_one_does() {
     assert!(
         added < ROUTES_LIMIT,
         "the mistake adds {added} steps to {right}, over {ROUTES_LIMIT} (7.9 M before SW-8749)"
+    );
+}
+
+#[test]
+fn a_match_on_a_test_since_changed_is_refused_in_one_check() {
+    let (right, added, errors) = cost(STALE, STALE_TEST);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < STALE_LIMIT,
+        "the change adds {added} steps to {right}, over {STALE_LIMIT} (45 M before SW-8809)"
     );
 }
 

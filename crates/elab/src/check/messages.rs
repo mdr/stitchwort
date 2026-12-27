@@ -601,6 +601,7 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = self.with_other_abilities_help(d, &[as_declared, expected, found]);
         let d = match self.unrun_in_let_note(term, expected, found) {
             Some(note) => d.with_note(note),
             None => d,
@@ -1179,6 +1180,46 @@ impl<'e> Ctx<'e> {
              inside the function",
             list(&allowed)
         ))
+    }
+
+    /// `d`, about types of which one is `types`, with the `@[auto.help]` of a
+    /// definition that one is a call of, if the call's own row has abilities.
+    /// `Sql.Steps rule prog` lets the abilities of `prog` be named in an
+    /// implicit row, and is meant for one that has none but those in its
+    /// type: a `prog` that reads the clock is accepted, prints the same, and
+    /// no law fits it (SW-8836).
+    pub(crate) fn with_other_abilities_help(&self, d: Diagnostic, types: &[&Value]) -> Diagnostic {
+        let g = self.g();
+        let row = g.env.registry().data(Builtin::Row);
+        let named = types.iter().find_map(|ty| {
+            let Value::Call(id, spine, _) = ty else {
+                return None;
+            };
+            if !self.has_help(*id) {
+                return None;
+            }
+            let mut params = g.def(*id).ty().strip_loc();
+            for given in spine.iter() {
+                let (Term::Pi(_, _, dom, rest, _), stitchwort_core::value::Elim::App(given, icit)) =
+                    (params, given)
+                else {
+                    return None;
+                };
+                if icit.is_implicit()
+                    && matches!(dom.strip_loc(), Term::Data(d, _) if Some(*d) == row)
+                    && let Ok(Some(row)) = effects::decode_row_value(self, given)
+                    && !row.labels.is_empty()
+                {
+                    return Some(*id);
+                }
+                params = rest.strip_loc();
+            }
+            None
+        });
+        match named {
+            Some(id) => self.help_of(id, d),
+            None => d,
+        }
     }
 
     /// For a mismatch between two types that differ in a row given as an

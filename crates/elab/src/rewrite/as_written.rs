@@ -719,11 +719,18 @@ fn search(
 /// the same as the left side read back as `reading` says, or one that
 /// unifies with it (perhaps by the arguments of calls of the same
 /// definition), whatever that solves undone.
+///
+/// With `nearest`, for where the usual search has run out already, the tries
+/// aren't all spent on what is deepest inside the calls' arguments: a handler
+/// that reads the clock and then runs its transaction shows the transaction
+/// once the clock's handler is opened round it, and before that its rest is
+/// opened again in each call it is passed through (SW-8811).
 fn opened(
     cx: &mut Ctx,
     equation: &Equation,
     written: &Term,
     reading: Reading,
+    nearest: bool,
 ) -> Result<Option<Term>> {
     let lhs = reading.quote(cx, &equation.lhs)?;
     let Some(lhs_key) = key(&lhs, 0) else {
@@ -759,6 +766,11 @@ fn opened(
             Err(_) => Ok(false),
         }
     };
+    if nearest {
+        let found =
+            crate::unfold_path::opened_nearest(cx, written, &[lhs_key], &relevant, &oracle, true)?;
+        return Ok(found.map(|(opened, _)| opened));
+    }
     crate::unfold_path::opened(cx, written, &[lhs_key], &relevant, &oracle)
 }
 
@@ -818,7 +830,8 @@ fn search_with(
         written = reading.quote(cx, goal)?;
     }
     if on_path {
-        match opened(cx, equation, &written, reading)? {
+        let nearest = matches!(mode, Mode::Unconfirmed | Mode::TooLarge);
+        match opened(cx, equation, &written, reading, nearest)? {
             Some(opened) => written = opened,
             None => return Ok(Some((Outcome::Nothing, None))),
         }

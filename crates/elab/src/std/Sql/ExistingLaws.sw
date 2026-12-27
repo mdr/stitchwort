@@ -147,6 +147,25 @@ theorem Sql.Table.setExistingSaved ∀ (table: Sql.Table db row) (state after: d
     (table.setThat changes condition).apply state = Ok after ∧ (table.rows state).any condition.holds = True :=
   table.findingSaved condition.holds (table.setThat changes condition) state after saved
 
+--| [`Sql.Table.setStays`] of a `setExisting`: a row that was there is there after
+--| it, changed or not.
+theorem Sql.Table.setExistingStays ∀ [state after: db] [changes: List (Sql.Change row)] [of: FieldOf row a]
+    [check: Sql.Test a] [r: row] (table: Sql.Table db row)
+    (saved: (table.setExisting changes of check).apply state = Ok after)
+    (there: r ∈ table.rows state):
+    (if (check.on of).holds r then Sql.Change.all changes r else r) ∈ table.rows after :=
+  table.setStays (table.setExistingSaved state after changes (check.on of) saved).left there
+
+--| [`Sql.Table.setSome`] of a `setExisting`: a rule of the kind "at least one
+--| row …" is kept by changes that undo it for none.
+theorem Sql.Table.setExistingSome ∀ [state after: db] [changes: List (Sql.Change row)] [of: FieldOf row a]
+    [check: Sql.Test a] [holds: row → Prop] (table: Sql.Table db row)
+    (saved: (table.setExisting changes of check).apply state = Ok after)
+    (some: ∃ (r ∈ table.rows state) => holds r)
+    (keeps: ∀ (r ∈ table.rows state) => holds r → holds (Sql.Change.all changes r)):
+    ∃ (r ∈ table.rows after) => holds r :=
+  table.setSome (table.setExistingSaved state after changes (check.on of) saved).left some keeps
+
 --| A `setExisting` answers `NoSuchRow` only when the condition is true of
 --| no row.
 theorem Sql.Table.setExistingRefused ∀ (table: Sql.Table db row) (state: db) (changes: List (Sql.Change row))

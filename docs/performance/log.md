@@ -192,13 +192,37 @@ Steps of the checker, measured; the account is in
   programs, which this doesn't change.
 - **std:** four of the five theorems it moves get cheaper, `finiteUnitsBelow` 119 to 21 thousand;
   `mulWholeCross` goes from 435 to 486 thousand.
+### A proof that matches on a test since changed (SW-8809)
+
+Steps of the checker, measured; the account is in
+[error-retry-cost.md](../proposals/error-retry-cost.md), section 19.
+
+- **A second check for nothing**, again. A field of an arm's name (`row.pieces`) counted as a call
+  that can't be judged, and so did what the search for a better message elaborated. The trial's
+  program: 681 M to 119.5 M; the guard: 47.4 M to 16.8 M. Right proofs: unchanged.
+- **Tried and dropped:** more steps and size for the search that names the changed test. The
+  project's message stayed as it was, for 28 M steps more.
+
+### A mistake in the function a block starts with isn't run for (SW-8796)
+
+- **Problem:** in a function that performs nothing, a mistake under *n* nested
+  `let f := () => …` was found 3ⁿ⁻¹ times (`pure_first`): 9, 81 and 243 at 3, 5 and 6 levels.
+- **Change:** such a lambda is elaborated alike whether its block is taken as plain code or run,
+  so its error is marked as unavoidable, as SW-8704 does for a receiver's
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 20).
+- **Measured:** no fires at those depths; with the type written, 511 to 0 at 5 levels.
+- **Not mended:** lambdas that take their parameter apart (81 to 40 at 5 levels), and levels with a
+  `let` before the nested one: two plain ones (1,875 to 512) or another `() => …` (1,875 to 1,375).
+- **Tried and mended on the way:** the first version lost the errors of a function's other wrong
+  arms, which only the run had reported.
+
 ### A mistake in nested local functions is found once (SW-8761)
 
 - **Problem:** in a function that performs, each `let level := () => …` around a mistake had
   its body checked twice (`match_apart`): 7, 63 and 511 more checks at 3, 6 and 9 levels.
 - **Change:** the second check is made only if the first looked at an unknown of the
   result's type. Otherwise nothing that differs between them was used
-  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 17).
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 18).
 - **Not mended:** `x => match x with …` nested so, still 63 at 6 levels. Each level reads its
   arms' goal, where what the unknown is applied to does show.
 - **Measured:** none fire at 3, 6 and 9 levels. A mistake under nine levels takes 97,000 steps

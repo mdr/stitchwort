@@ -200,7 +200,7 @@ Those two look alike to me. `Sql.Steps.keeps [rule := Any] [service := () => cou
 ### 7. Small ones, each under a minute
 
 - **`E-ABILITY` when a handler begins to read the clock** says "add `Clock` to the function's type or handle it". In a theorem about `Sql.outcome` the answer is `Sql.outcomeAt now`.
-- **A function named `ask`**, as chapter 16 has it, imported with `import … (..)`: in a theorem's `() => heard 1 (ask api row)` it is taken for an operation, "the operation `ask` takes one argument". In a `def` the same import works. I renamed mine.
+- **A function named `ask`**, as chapter 16 has it, imported with `import … (..)`: in a theorem's `() => heard 1 (ask api row)` it is taken for an operation, "the operation `ask` takes one argument". I renamed mine. (Corrected by SW-8812: a `def` and a theorem do not differ in this. The `def` was in the file that declares `ask`; in another file, `import Std (Sql)` brings the operation `ask`, which comes before what a `(..)` import brings. The error says so now.)
 - **`import Warehouse.House (.., Tables)`** isn't read; it takes two import lines.
 - **A new shelf is empty** needed the foreign key, and that the number an add makes is new. I found no law for the second by search, and got it from `done.left`.
 
