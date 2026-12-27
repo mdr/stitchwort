@@ -228,7 +228,7 @@ impl Checker {
         let Some(Work::Project(p)) = self.work.get(&key) else {
             return Err(fail("rename works on the files of a project"));
         };
-        if p.live.pending() {
+        if !p.live.settled() {
             return Err(fail(
                 "the project is still being checked: try the rename again in a moment",
             ));
@@ -341,7 +341,7 @@ impl Checker {
         let Some(Work::Project(p)) = self.work.get(&anyway.key) else {
             return Err(fail("the project is gone: ask for the rename again"));
         };
-        let unchanged = !p.live.pending()
+        let unchanged = p.live.settled()
             && anyway
                 .base
                 .iter()
