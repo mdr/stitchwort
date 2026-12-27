@@ -308,6 +308,17 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
 theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
 -- end empty
 
+-- begin at-start
+--| What `main` asks before it serves is the right question: with no finished
+--| job left uncharged, the rule holds.
+theorem chargedAtStart ∀ (shop: Shop) (none: uncharged.any.value shop = False): shop.Charged := job there wasDone =>
+  match found: shop.charges.any (Shop.chargeOf.fromTarget.matches job) with
+    | True =>
+      match (List.anyReads shop.charges _).forward found with
+        | (charge, inCharges, its) => (charge, inCharges, Sql.matchesSound .id .job job charge its)
+    | False => Void.impossible (uncharged.notAny none there (Sql.isFinds .done job wasDone, (rewrite found), ()))
+-- end at-start
+
 -- begin handlers-keep
 --| Booking a job keeps the rule, with other requests using the database too.
 theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Charged):
@@ -527,11 +538,13 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
+@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
         Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
+          if uncharged.any.fetch then Fail.fail "a finished job has no charge: put that right first"
           Http.serveWith (port := settings.port) (request => respond request))))))
 -- end main
