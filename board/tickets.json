@@ -1,5 +1,5 @@
 {
-  "next": 8777,
+  "next": 8778,
   "tickets": [
     {
       "id": 47,
@@ -91423,7 +91423,7 @@
     {
       "id": 8755,
       "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91431,7 +91431,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).\n\nFable's review (d14f5fc9dc, docs/reviews/SW-8755-stuck-unfolding-review.md): merge the core commit a4d6f980b2 (no new acceptance; worst case found 1.85x the steps, linear); don't merge be09a8cfef as it is: it refuses a valid program batch 86 accepts (the example with 7 for True). Back to the lane at 05:47, est. 40 min: choose a fallback by whether it fits.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91735,7 +91735,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.",
+      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.\n\nSW-8755's review shows it in a program, not only a proof: def v: Nat := chosen _ _ known checks without a warning and prints v = 5, the 5 from an unrelated definition's body (probe fallback-leak-fills-a-program-value.sw.txt). Nothing false is proved. Matt's call: may a fallback fill an unknown that something other than the ignoring call reads?",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91768,6 +91768,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.\n\nLane started 05:46 on 27 Dec, Opus (SW-8769's agent resumed), est. 60 min, stop at 90.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8777,
+      "title": "A native stuck on an unknown, as an argument more than three calls deep, stays stuck after the unknown is solved: a valid theorem is refused with '3 <= 5 here, but True is expected'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8755's review, 27 Dec: lastly (one (one (one (one (Std.Nat.leq 3 _))))). Probe docs/reviews/SW-8755-probes/native-argument-stays-stuck.sw.txt on lane/SW-8755. Not a call, so no unfolding is made again. Same on batch 86.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
