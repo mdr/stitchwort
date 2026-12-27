@@ -89270,7 +89270,7 @@
     {
       "id": 8640,
       "title": "stitchwort hash of single namespaces without checking the whole project",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -89281,7 +89281,10 @@
       "body": "From SW-8584's lane, which compared term sizes instead.\n\nDone (94c24f8b83), in batch 87: hash NAME checks only that namespace and what it uses: 2.3 s for one of tools/fmt's, warm.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "40d2a168e0",
+        "94c24f8b83"
+      ]
     },
     {
       "id": 8641,
@@ -89797,7 +89800,8 @@
         "6feeeaa846",
         "5f2dba46a3",
         "bb00cff413",
-        "fbfb18cc97"
+        "fbfb18cc97",
+        "ed779b5474"
       ]
     },
     {
@@ -90882,7 +90886,7 @@
     {
       "id": 8725,
       "title": "Still exponential in the nesting after SW-8704: a wrongly typed argument under computed calls; an unknown field in directly applied lambdas; an unknown field in a lambda under nested ifs or lambdas",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90893,7 +90897,11 @@
       "body": "From Overmind, 26 Dec. New since SW-8531: (if c then f else f) (… (xs.take \"a\")), 5,493 and 49,506 steps at 2 and 4 levels, no end in 6 s at 8 (batch 71: 1,431 at 8); an unknown field inside directly applied lambdas, 18,447 and 81,651 at 2 and 4 (batch 71: 7,032 at 8). Older: the third shape, in batch 71 too. The first two first.\n\nOvermind: two of the three shapes mended, the third grows as about the square (a609483a44 on lane/SW-8725). Not merged: it assumes that a call inferred with nothing expected gives its lambda's variable the same type in the plain try and in the run; a shadow run was asked for.\n\nShadow run finished by Overmind, 27 Dec (66970cc92a, lane/SW-8725; NOT to merge before its full checks): about 3,500 skipped runs made all the same, none succeeded. std, accept, projects, fmt, AoC and roguelike skip nothing; the evidence is 764 probes (2,376), the rejects (45) and about 7,000 random definitions (1,060). A forced fault of each kind of mark is caught. Weaker: the guards of 'inferred' were never reached, so the result is tested, not the need for them. No reject snapshot moves. Left: match_apart doubles by level (SW-8761).\n\nOvermind at 66970cc92a: the examples in full, roguelike, fmt (150) and AoC (369) show nothing against it. Read in full by the orchestrator; in batch 87. Into main only after its long tests (elaboration binary, unit set, clippy, hashes; with SW-8727, about 08:00). It was shown sound by the shadow run before SW-8754 and SW-8749 were beside it: batch 87's check covers them together.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "66970cc92a",
+        "ed779b5474",
+        "778747c50a"
+      ]
     },
     {
       "id": 8726,
@@ -90917,7 +90925,7 @@
     {
       "id": 8727,
       "title": "A definition whose row ends in | e, called by a program with one more ability, gives E-UNSOLVED, and [e := Emit Text] is E-ABILITY",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90928,7 +90936,12 @@
       "body": "From SW-8718's lane; probe docs/proposals/laws-across-abilities/open-worker.sw.txt. A general law for workers needs this first.\n\nMended by Overmind (18cd1292ec, lane/SW-8727); NOT to merge before its full checks, started 03:32. A row's rest that nothing says is set to empty last, only where it would have been unsolved. A row still can't be written as an argument, [e := {Emit Text}]: left (the orchestrator's call; it would be new syntax, Matt's, and nothing needs it now).\n\nOvermind at 18cd1292ec: the examples in full (18 of 20, both failures known on its base), roguelike, fmt (150) and AoC (369) show nothing against it. In batch 87; to go into main only once its elaboration binary, unit set, clippy and hashes are in. Read by the orchestrator.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0d588a5c02",
+        "18cd1292ec",
+        "f988773921",
+        "73b23ae1eb"
+      ]
     },
     {
       "id": 8728,
@@ -91196,7 +91209,7 @@
     {
       "id": 8743,
       "title": "stitchwort dev hashes FILE: print the lines the hash snapshot of an example has, so that any ready compiler can record them without a test binary",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91207,7 +91220,10 @@
       "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.\n\nLane started 03:45 on 27 Dec with SW-8640 and SW-8751, Opus, est. 50 min, stop at 75.\n\nDone (536dfc5da3), in batch 87: dev hashes FILE prints, --compare compares, --write records; the test and the command share crates/driver/src/hash_snapshot.rs. task snap:hashes and test:hashes use it when the compiler is up to date: three examples in 2.7 s. BASE=PATH says whether a snapshot was stale before; the first compiler that can be a BASE is batch 87's. Model result: Opus, worked, 36 min with SW-8640 and SW-8751 (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "40d2a168e0",
+        "536dfc5da3"
+      ]
     },
     {
       "id": 8744,
@@ -91317,7 +91333,7 @@
     {
       "id": 8749,
       "title": "Small gaps from trial 13: an unknown attribute @[sql.name] causes six errors 'is a proposition'; everyHandler _ takes 30-95 s to refuse a wrong proof, 4-25 s with the routes listed; guide examples for saving page by page and for a test client against a service that itself calls out; .impossible refused for [r] = [] in one place",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91328,7 +91344,16 @@
       "body": "docs/reviews/SW-8739-trial-13-parcels.md, obstacles 5 to 7.\n\nDone, six commits (9244ec2ba5 to 1cec24c107), read by the orchestrator, in batch 87. A wrong proof of one of the trial's six routes: 223 to 100 M steps at worst with _ for the routes (right proofs 46 to 34 M), and the error names that route. Routes written out are still about seven times dearer, and their right proofs 6 % dearer than before. noCalls names the law that fits, checked before it is named; an unknown attribute gives one error; .impossible on an equation says to use cases; laws for .answers and .answersBytes; chapter 16 copies a list page by page. Model result: Opus, worked, 68 min (est. 80).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0d588a5c02",
+        "4db02da6c9",
+        "1cec24c107",
+        "9de7060608",
+        "029211029a",
+        "13f9b34e51",
+        "47306b2b49",
+        "9244ec2ba5"
+      ]
     },
     {
       "id": 8750,
@@ -91349,7 +91374,7 @@
     {
       "id": 8751,
       "title": "net::a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable needs 48 MB read within 2 s: failed once at load 30 (45.6 MB), five of five at load 10",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91360,12 +91385,15 @@
       "body": "Batch 84's check, 27 Dec. A smaller answer that is still more than a connection holds would do.\n\nDone (084bbc0fe9), in batch 87: the caller who reads late has a service with 60 s to stop; without the cut of a send at a stop all three tests still fail.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "40d2a168e0",
+        "084bbc0fe9"
+      ]
     },
     {
       "id": 8752,
       "title": "Left of range and match work: auto and byFacts fail on x ∈ 0 ..< 1000; arithmetic doesn't read ¬(p ∧ q) as ¬p ∨ ¬q (yes, in the second try only, once its cost is measured: orchestrator's call); cases then arithmetic on a clamp into a range of 1000 runs out; a match on an expression with an if inside a record with laws needs rewrite",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91376,7 +91404,15 @@
       "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nReading ¬(p ∧ q), orchestrator's call: taken, in the second try only, if that runs at most once per declaration. Measured by the lane: none of 310 failing declarations in the examples gets dearer; four goals that have a ¬(p ∧ q) and fail take 43 to 180 % more steps, under 6 ms each.\n\nDone (31079771b7, 49693b715d, 3d5be687c6, f2235a935c), read by the orchestrator, in batch 87. auto and byFacts prove x in a ..< b and not in it; a clamp into 1 ..= 1000 by cases then arithmetic, 122 M steps refused to 60 k proved; not (p and q) read in the second try, about twice the steps where it fails at any depth; a match on a record's field whose law is proved by cases. Probed by the orchestrator with 17 long-range goals: all that batch 85 accepts still checks, five more do, with and without arithmetic loaded. Model result: Opus, worked, 86 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0d588a5c02",
+        "92c19b2a84",
+        "e607968a26",
+        "f2235a935c",
+        "3d5be687c6",
+        "49693b715d",
+        "31079771b7"
+      ]
     },
     {
       "id": 8753,
@@ -91487,7 +91523,7 @@
     {
       "id": 8759,
       "title": "Trial 14: a newcomer's service with sign-in, a payment provider's API and a rule about every request, from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91498,7 +91534,10 @@
       "body": "Follows trial 13 (SW-8739) on batch 86's compiler: do the gaps mended since then (rules about every request, narrow rows, search in docs) show? Expected 40 min, stop at 75. Opus.\n\nDone (3eb8dd9db5), in batch 87: docs/reviews/SW-8759-trial-14-climbing-gym.md. Yes for one gym as a trial; no https, and a booking's call to Mollie keeps the other callers waiting. Service, worker, client and 13 tests in 9 min, right first time; two theorems about every raw request in 49 min, proved. Its compiler was batch 86's at 8650337d00, so search (SW-8748) and the blamed route (SW-8749) are mended since. Program: scratchpad trial-14/src. Model result: Opus, worked, 67 min (est. 40).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "e36a0b1e36",
+        "3eb8dd9db5"
+      ]
     },
     {
       "id": 8760,
@@ -91599,7 +91638,7 @@
     {
       "id": 8766,
       "title": "A guard has slipped: a mistake under nested matches adds 61.8 M steps against a limit of 25 M (14 M after SW-8326); failed_arm_cost::an_error_under_nested_matches_is_found_in_a_few_checks fails on batch 86's base",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91610,7 +91649,11 @@
       "body": "Found by SW-8749's lane, 27 Dec, and not its doing. The batch checks didn't run failed_arm_cost: they do from batch 87 on. See first whether lane/SW-8725 mends it. Beside it: routes written out cost seven times what _ does; trying rows_known before settle_body when the failure is under an open row might halve that (estimate).\n\nLane started 04:21 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (67e6c68689, 3dd2f43c9c), read by the orchestrator, in batch 87. Brought by SW-8527 (batch 75): a name of an arm that is a plain value was taken for a possible computation, so every failed proof under such a match was checked twice. The mistake now adds 17 M steps (61.8 M; limit 25 M). A body that fails with its rows unknown is checked with them known first: the trial's routes written out 238 to 124 M steps, http-endpoint-rule 659 to 103 M. No library hash moves. Model result: Opus, worked, 67 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "3dd2f43c9c",
+        "67e6c68689",
+        "4db02da6c9"
+      ]
     },
     {
       "id": 8767,
