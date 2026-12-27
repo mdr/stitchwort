@@ -91759,7 +91759,7 @@
     {
       "id": 8776,
       "title": "More laws for a handler that decides, calls, then writes: a worker's round that loops over items, each in its own transaction; a worker or a handler without calls that reads the clock first; Sql.StepsCalling.call for a part that names no Clock (removes an @[allow unused-ability] each)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91767,7 +91767,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.",
+      "body": "From SW-8769, 27 Dec. Also: Sql.keepsGiving of a transaction doesn't give Sql.keeps of it alone; the two forms don't compute to each other.\n\nLane started 05:46 on 27 Dec, Opus (SW-8769's agent resumed), est. 60 min, stop at 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
