@@ -2629,7 +2629,11 @@ fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<
              `{call}.time`"
         )));
     }
-    let what = if crate::cases::is_proposition(cx, &value)? {
+    // Not `cases::is_proposition`, which says yes where it can't tell, as of
+    // `x => []`, whose type isn't all known.
+    let proof = crate::patlet::proposition(cx, &value)?
+        || crate::patlet::stuck(cx, &value)? && crate::patlet::stuck_proposition(cx, &value)?;
+    let what = if proof {
         format!("{whole} is a proof for every `{argument}`")
     } else {
         format!("{whole} is a function")
