@@ -92178,7 +92178,7 @@
     {
       "id": 8795,
       "title": "A right program is refused: [[1], [(if c then helper else other) ()]].length, with two performing helpers, recurses without end (E-RESOURCE)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92186,7 +92186,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.\n\nThe title's program was the finding lane's misquote; the real one has no mistake in it (docs/reviews/SW-8762-probes on origin lane/SW-8762, 461d5202bc; reproduced on batch 89). Lane started 09:43 on 27 Dec with SW-8797, Opus, est. 60 min, stop at 90; lane/SW-8795 from batch 90.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).",
+      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.\n\nThe title's program was the finding lane's misquote; the real one has no mistake in it (docs/reviews/SW-8762-probes on origin lane/SW-8762, 461d5202bc; reproduced on batch 89). Lane started 09:43 on 27 Dec with SW-8797, Opus, est. 60 min, stop at 90; lane/SW-8795 from batch 90.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).\n\nThe example suite passes on f12f3fae88 (10:43); in batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92212,7 +92212,7 @@
     {
       "id": 8797,
       "title": "[H] == xs and [H, n].sort, where H is a computation, leave it unrun and report a type mismatch instead of saying it must be run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92220,7 +92220,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by Overmind in SW-8762, 27 Dec: the mark 'unrun' doesn't reach inside a list.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).",
+      "body": "Found by Overmind in SW-8762, 27 Dec: the mark 'unrun' doesn't reach inside a list.\n\nMended on lane/SW-8795 (f12f3fae88), read by the orchestrator: where a whole is refused with a literal in it that holds a computation, it is tried again with the literal's parts as places of the whole; the loop is gone. 86 programs compared with batch 89: 33 moved, all refused before (31 accepted now, 2 tell the real mistake). The suite is running on it. Model result: Opus, worked, 56 min (est. 60).\n\nThe example suite passes on f12f3fae88 (10:43); in batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -92446,7 +92446,7 @@
     {
       "id": 8811,
       "title": "Sql.Closed.aroundIs runs out of budget (E-REWRITE-BUDGET) when the handler reads the clock itself and has a transaction of three helpers",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92454,7 +92454,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.",
+      "body": "Trial 16 (SW-8802), obstacle 3: the kept project shows it, a small file doesn't yet.\n\nLane started 10:44 on 27 Dec with SW-8812, Opus, est. 70 min, stop at 105; lane/SW-8811 from batch 91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92462,7 +92462,7 @@
     {
       "id": 8812,
       "title": "Small finds of trial 16: steps.keeps before can't work out the service (probes/keeps.sw); an imported function named ask is taken for an operation in a theorem; E-ABILITY for Clock in a theorem about Sql.outcome should name Sql.outcomeAt; import N (.., X) isn't read; a law that the number an add makes is new",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
