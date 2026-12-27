@@ -2321,8 +2321,10 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
 
 /// The seeds for the rows that the unknowns from number `from` on stand for:
 /// those left out of order ([`rows_out_of_order`]), and with `moved_open`
-/// those that a computation was moved between before all their abilities were
-/// known ([`note_moved_open`]).
+/// those that a computation was moved between while the rest of them was
+/// unknown ([`note_moved_open`]), whether that came to more abilities or to
+/// none: a move out of an open row is another term than one out of the row it
+/// comes to.
 fn seeds_for(e: &crate::Elaborator, from: usize, moved_open: bool) -> Vec<RowSeed> {
     // A copy: reading a row may note what stands beside it (`note_beside`).
     let births = e.attempt.row_births.borrow().clone();
