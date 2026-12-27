@@ -201,7 +201,7 @@ A `--|` line may link to another declaration with ``[`Name`]`` (SW-1042; docs/pr
 
 ### What a declaration does, `stitchwort doc`
 
-`stitchwort doc NAME` (SW-1019; docs/proposals/documentation.md §5.3 to §5.5) shows a declaration in one place: its header as written (with the parameter names the elaborated type drops), its doc, where it is and what to import, the **examples** attached to it, and the **theorems** about it. **To find out what a function does, run it before reading the source.**
+`stitchwort doc NAME` (SW-1019; docs/proposals/documentation.md §5.3 to §5.5) shows a declaration in one place: its header as written (with the parameter names the elaborated type drops), its doc, where it is and what to import, the **examples** attached to it, and the **theorems** about it. **To find out what a function does, run it before reading the source.** Like a search, it spends at most about three seconds on proofs that the check cache doesn't have, and a note names the theorems it left out (SW-8771).
 
 ```
 stitchwort doc List.filterMap                # the library, from anywhere

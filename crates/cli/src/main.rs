@@ -7268,13 +7268,20 @@ fn unchecked_summary(
     );
 }
 
-/// How long a `search` spends, altogether, on proofs of the file or project
-/// that the check cache doesn't have (SW-8748): what the search is for is the
-/// library, or a statement, and one proof can run for minutes.
-const SEARCH_PROOF_TIME: std::time::Duration = std::time::Duration::from_secs(3);
+/// How long a `search` or a `doc` spends, altogether, on proofs of the file
+/// or project that the check cache doesn't have (SW-8748, SW-8771): what they
+/// are for is the library, or a statement, and one proof can run for minutes.
+const LOOKUP_PROOF_TIME: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Says which theorems a `search` left out because their proofs weren't
-/// checked within [`SEARCH_PROOF_TIME`].
+/// Gives the proofs of what `session` loads next [`LOOKUP_PROOF_TIME`].
+fn limit_proof_time(session: &mut Session) {
+    session.elab.set_proof_time(LOOKUP_PROOF_TIME);
+    // They explain an error, and `unchecked_summary` shows none whole.
+    session.elab.options.no_counterexamples = true;
+}
+
+/// Says which theorems a `search` or a `doc` left out because their proofs
+/// weren't checked within [`LOOKUP_PROOF_TIME`].
 fn out_of_time_summary(session: &Session, what: &str) {
     const NAMED: usize = 3;
     let left_out = session.elab.proofs_out_of_time();
@@ -7292,8 +7299,8 @@ fn out_of_time_summary(session: &Session, what: &str) {
         n => format!("{n} theorems"),
     };
     eprintln!(
-        "note: {theorems} of {what} left out, whose proofs take too long to check during a search: \
-         {}; once `stitchwort check` has accepted them, they are searched too",
+        "note: {theorems} of {what} left out, whose proofs take too long to check here: {}; once \
+         `stitchwort check` has accepted them, they are looked in too",
         names.join(", ")
     );
 }
@@ -7350,9 +7357,7 @@ fn search(
     }
     let mut session = new_session(false);
     if duplicates.is_none() {
-        session.elab.set_proof_time(SEARCH_PROOF_TIME);
-        // They explain an error, and `unchecked_summary` shows none whole.
-        session.elab.options.no_counterexamples = true;
+        limit_proof_time(&mut session);
     }
     // Held until the library is loaded.
     let fill;
