@@ -1,5 +1,5 @@
 {
-  "next": 8755,
+  "next": 8756,
   "tickets": [
     {
       "id": 47,
@@ -90558,7 +90558,7 @@
     {
       "id": 8710,
       "title": "Review: the unifier's older records of failed pairs (CallMemo) don't ask that nothing was solved since the last undo; a kept unfolding may be stuck where a new one computes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90566,7 +90566,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.",
+      "body": "From SW-8596's lane, no failing case known. MetaStore::epoch_adds_nothing is the condition the new record has. A valid program refused would be the harm; nothing wrong can be accepted by it.\n\nThe worry was right (2c8662fab6), in batch 86: a record of a pair found different outlived the unfoldings it was made with, and refused a true theorem, examples/accept/calls-compared-again-after-undo.sw. The records of calls and sums are now also filed under epoch_adds_nothing. +0.002 % steps over std, hashes the same. Shadow run over std, all rejects and accepts and tools/fmt: the new example is the only different answer. Patch kept in the scratchpad, keep-8710. Model result: Opus, worked, 88 min with the shadow runs (est. 60 and the runs).",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -91296,7 +91296,7 @@
     {
       "id": 8754,
       "title": "When a call's argument doesn't fit after a retry, the message can name another argument that does fit (linesKeep, for allowed); and the unifier drops a solution found from the arguments when the unfoldings fail, unless the unknown is a whole argument",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91305,6 +91305,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8744, 27 Dec. Small program: examples/accept/unknown-waited-for-several-calls-down.sw with batch 84's first compiler (ver-batch84). The second would cover chains deeper than 16 calls; a wider change.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8755,
+      "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
