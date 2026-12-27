@@ -92629,7 +92629,7 @@
     {
       "id": 8819,
       "title": "One arm of a match has failed for good and another runs out of steps: the user sees only E-RESOURCE (stops_arms in matching.rs)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92696,7 +92696,7 @@
     {
       "id": 8823,
       "title": "Undoing a try drops the errors of the other wrong arms, so some mistakes show only once the first is mended",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93700,7 +93700,7 @@
     {
       "id": 8880,
       "title": "audit prints a compiler-made name for an opaque definition: tookTwoHidden.%body beside tookTwoHidden",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93769,7 +93769,7 @@
     {
       "id": 8884,
       "title": "W-MATCH-NOT-FOUND names a correct match that comes after the mistaken one (wrong-query-four.sw): leave it out where an outer match is marked as deciding nothing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93777,7 +93777,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec. Also without a label: an expression that no hypothesis has as written (under a ∀) where every arm uses the match's equation or variables.\n\nc166cba4f6 (7888af1232 with SW-8880 and SW-8886), read by the orchestrator, no fault: warnings for matches inside an outer one that decides nothing are left out. The second point (a label under a ∀) is not done: neither small nor certain. Examples suite running.",
+      "body": "From SW-8872, 27 Dec. Also without a label: an expression that no hypothesis has as written (under a ∀) where every arm uses the match's equation or variables.\n\nc166cba4f6 (7888af1232 with SW-8880 and SW-8886), read by the orchestrator, no fault: warnings for matches inside an outer one that decides nothing are left out. The second point (a label under a ∀) is not done: neither small nor certain. Examples suite running.\n\nExamples 5 of 5 on 7888af1232; merged into batch 94. Model result: Opus, worked, 66 min for the three (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": [
@@ -93805,7 +93805,7 @@
     {
       "id": 8886,
       "title": "rule => Sql.Steps.map (room => cases) over a moved loop shows the inner cases stuck on _f room, not the note about the moved loop",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
