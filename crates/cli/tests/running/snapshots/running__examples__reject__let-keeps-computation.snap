@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/let-keeps-computation.sw:18:9 ]
+    │
+ 18 │   wants x
+    │         ┬  
+    │         ╰── expected `Option Nat`, but this has type `Option ({Ask} Nat)`
+    │ 
+    │ Note: `x` holds the computation `{Ask} Nat`, not its result: in the value of a `let` with no type, nothing says that the call inside it is to be run, so it is kept as it is. Write the type and it is run there: `let x: Option Nat := …`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/let-keeps-computation.sw:22:9 ]
+    │
+ 22 │   total answers
+    │         ───┬───  
+    │            ╰───── expected `List Nat`, but this has type `List ({Ask} Nat)`
+    │ 
+    │ Note: `answers` holds the computation `{Ask} Nat`, not its result: in the value of a `let` with no type, nothing says that the call inside it is to be run, so it is kept as it is. Write the type and it is run there: `let answers: List Nat := …`
+────╯

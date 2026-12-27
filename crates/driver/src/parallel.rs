@@ -442,7 +442,7 @@ fn library_digest() -> &'static [u8; 32] {
 
 /// How long a worker waits for a library file another is elaborating
 /// before elaborating it itself (a belt: the claims can't deadlock).
-const CLAIM_PATIENCE: Duration = Duration::from_secs(60);
+pub(crate) const CLAIM_PATIENCE: Duration = Duration::from_secs(60);
 
 /// A namespace's proof job: stage 1's job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -186,6 +186,12 @@ impl<'t> Parser<'t> {
                 .with_note("lambdas and arms use `=>`: `x => e`, `| p => e`")
                 .into());
         }
+        self.expect_after_pattern(Tok::FatArrow, what)
+    }
+
+    /// `tok`, which ends a pattern or goes on with the next, with a note if
+    /// it's the `+` of `n + 1`.
+    pub(super) fn expect_after_pattern(&mut self, tok: Tok, what: &str) -> Result<&'t Token> {
         if self.peek() == Some(&Tok::Plus) {
             return Err(self
                 .unexpected(what)
@@ -194,7 +200,7 @@ impl<'t> Parser<'t> {
                 )
                 .into());
         }
-        self.expect(Tok::FatArrow, what)
+        self.expect(tok, what)
     }
 
     /// Called by each function the parser recurses through (`expr`,
@@ -487,6 +493,35 @@ impl<'t> Parser<'t> {
             )),
             None => self.unexpected(expected),
         }
+    }
+
+    /// The error for `.Rejected` here, where no name is right before it: a
+    /// constructor with a dot and no type, as Swift and Lean write one whose
+    /// type is known.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn untyped_constructor(&self) -> Option<Diagnostic> {
+        let (dot, name) = (self.tokens.get(self.pos)?, self.tokens.get(self.pos + 1)?);
+        let Tok::Upper(text) = &name.tok else {
+            return None;
+        };
+        if dot.tok != Tok::Dot
+            || dot.span.end != name.span.start
+            || text.contains('.')
+            || self.is_stop(self.pos)
+        {
+            return None;
+        }
+        Some(
+            error(
+                dot.span.to(name.span),
+                format!("`.{text}` has no type before its `.`"),
+            )
+            .with_note(format!(
+                "write a constructor with its type, as in `Type.{text}`, or by its name alone, \
+                 `{text}`, where that is in scope"
+            )),
+        )
     }
 
     /// `token` as the source wrote it: the Unicode spelling of an operator

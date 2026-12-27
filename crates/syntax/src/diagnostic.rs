@@ -71,6 +71,11 @@ pub enum Kind {
     FalseGoal,
     /// A search pattern that is a hole on its own, as written.
     HoleAlone,
+    /// A recursive call without all its arguments, so the termination check
+    /// can't see what they are.
+    PartialRecursion,
+    /// A recursion in which no argument is seen to get smaller.
+    NoDescent,
     /// `arithmetic` or `algebra` made a proof that doesn't check: a bug in
     /// the compiler, never a "no".
     WrongProof,

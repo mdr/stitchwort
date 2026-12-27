@@ -363,7 +363,7 @@ pub(super) fn retrying<T>(cx: &mut Ctx, f: impl Fn(&mut Ctx) -> Result<T>) -> Re
         // siblings gave, where the first one blames the siblings for not
         // being the type the literal defaulted to.
         Err(e) => {
-            second_try.restore(cx);
+            second_try.restore_saying(cx).again(cx);
             Err(e)
         }
         ok => ok,

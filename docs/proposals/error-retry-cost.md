@@ -14,8 +14,10 @@ handler that took 2.65 billion steps to be refused takes 232 million.
 
 What is left of a wrong proof about a handler is measured in
 [§10](#10-a-wrong-rule-about-a-handler-26-december-2026) (SW-8596, SW-8621):
-the same comparison made again by several retries, about half the steps, and
-no single cause for the rest.
+the same comparison made again by several retries, about half the steps. The
+other half was mostly one cause, found and mended in
+[§11](#11-when-is-a-part-put-aside-compared-again-26-december-2026): arguments
+that failed were compared again in the calls' unfoldings.
 
 How claims are marked:
 
@@ -675,8 +677,8 @@ declaration costs, and the editor shows it as fast as it shows success.
 
 ## 10. A wrong rule about a handler (26 December 2026)
 
-SW-8596 and SW-8621, measured on `lane/SW-8601`. Nothing is built from this
-section; §4 (b)'s memo is the design it bears on.
+SW-8596 and SW-8621, measured on `lane/SW-8601`, before §11's change. Nothing
+is built from this section; §4 (b)'s memo is the design it bears on.
 
 `examples/reject/handler-rule-false.sw` has two tests before its write. With
 one, two and three tests its refusal takes 14.6, 216 and 582 million steps
@@ -731,4 +733,152 @@ was missing from the key of a smaller memo.
 **What to look at next**, in this order: whether a part put aside need be
 compared again when no unknown it is stuck on has been solved, which would take
 much of the doubling at each level away [estimated]; then the memo across
-retries, for callers that undo.
+retries, for callers that undo. (§11 measured the first: it would save 5% at
+most. The doubling had another cause.)
+
+## 11. When is a part put aside compared again? (26 December 2026)
+
+SW-8596, on `lane/SW-8596`: the first idea at the end of §10, designed on paper
+before anything was built.
+
+**What happens today** [read: `values_differ`, `other_task` in
+`crates/elab/src/unify/run.rs`]. A pair that differs while a side is stuck on
+an unknown is put aside at the bottom of its run (`Task::Later`), with the
+length of the solution trail at that moment. When the rest of the run is done:
+
+- the trail is no longer than it was: the pair differs for good;
+- it is longer: both sides are read back and evaluated afresh, and compared
+  from the start. *Any* solution counts, of any unknown.
+
+If the pair is still stuck it is put aside again, with the new length. Runs
+nest (a call's arguments are a run of their own), so a pair inside a pair put
+aside is compared again by its own run, each time its outer one is.
+
+**The idea.** Compare it again only if an unknown it is stuck on has been
+solved. "Stuck on" can't mean the unknown at the head that `blocked` finds: a
+comparison also fails on a second unknown, on one that an unfolding meets three
+calls down, or on what the *type* of an unknown says (whether it is a proof).
+The rule that changes no answer is about everything the comparison could have
+read. A comparison is a function of:
+
+1. its two sides, as evaluated;
+2. the solutions of the unknowns they mention;
+3. the types of those unknowns and of the context's variables (proof marks,
+   `is_proof`; `solve`'s and `by_instance`'s look at an unknown's type), and
+   the unknowns in *those*;
+4. the switches in force (`Rules`, the pending and awaited unknowns), the row
+   constraints put aside and the fallbacks given;
+5. the steps left.
+
+So a pair may be left alone only when all of this holds:
+
+- (a) its last comparison began from sides that read back to the same terms as
+  now. This covers 1 and 2, since reading back puts every solution in. The
+  sides must have been *evaluated from* those terms: a side as it first came
+  may hold an old solution deeper than `stale` looks, and evaluating it afresh
+  is itself what lets it compute;
+- (b) that comparison solved nothing, put no row constraint aside and gave no
+  fallback. A failed comparison keeps what it solved, so one that solved
+  something starts from another state the second time;
+- (c) nothing solved since is mentioned in the types of 3;
+- (d) it is the same run, so the switches are the same. A pair is only ever
+  compared again by the run that put it aside.
+
+**What could go wrong with less than that:**
+
+- *More than one unknown.* `f ?a ?b` stuck on `?a`, then on `?b`: remembering
+  the first alone leaves it aside when `?b` is solved. (a) counts them all.
+- *Unlocked deeper in.* `?a := g ?c`, and later `?c` solved: the pair doesn't
+  mention `?c` as written. Reading back follows solutions, so (a) sees it.
+- *Another budget.* `within_read_steps` answers "no" when its own small
+  allowance runs out, which doesn't depend on what is left outside, so it
+  repeats. Running out outside is an error, never "different".
+- *Another mode of unfolding.* A definition opened or sealed moves
+  `meta_epoch` and can't happen inside a run.
+- *An attempt undone.* The record lives in the task on the run's own work
+  list, not in a table: when the run ends, or its caller undoes it, the record
+  is gone. A trail cut back and grown again to the same length can't fool a
+  comparison of terms, as it can a comparison of lengths.
+
+**The alternatives, on paper.**
+
+| Way | For | Against |
+|---|---|---|
+| Watch only the unknown that `blocked` found | nothing to read back | refuses what is accepted today: see the first two cases above |
+| Log every unknown read unsolved during the comparison | exact, cheap | a call's kept unfolding was made by an earlier comparison and reads nothing the second time, so the log misses it; it would need a log per kept unfolding |
+| **The terms, as (a) to (d)** | local to the task; no table to undo | a read-back per pair put aside, and no gain where the comparison itself solved something |
+| Compare only the failing parts again (`known_late` across a solution) | goes on from the difference, not from the top | the parts were made with the old solutions; the ones that unified may need it too |
+| §4 (b)'s memo across retries | reaches the other half | §10: more state in its key, half the steps at best |
+
+**What decides it** is how often (a) to (c) hold where the steps go, which can
+be counted without building any of it.
+
+**Counted: not worth building** [measured]. Steps spent comparing parts again
+that (a) to (d) would have left alone:
+
+| program | steps in all | could be left alone | the same, but had solved something |
+|---|---|---|---|
+| one test | 14.6 M | 0.003 M | |
+| two | 216 M | 10.8 M | 1.1 M |
+| three | 582 M | 30.9 M | 3.2 M |
+
+**Where the doubling comes from** [measured, from the tree of one comparison of
+34.6 million steps]. `same_arguments` compares two calls argument by argument.
+If one fails, it takes back what was solved, and the calls are compared by
+their unfoldings, which hold the same arguments. So the failed argument is
+compared again from the *same* state, and inside it the same happens one level
+down. One pair of `Sql.Stepping.closing` cost 2.3 million steps, 14 times over.
+The records of pairs that failed (`CallMemo`) skipped none of these, since each
+had solved something before it failed, and those records are only for pairs that
+solved nothing.
+
+**What is built** ("The last pair of a run" in `run.rs`). A pair met when
+nothing else is left on its run's list is compared as if in a run of its own.
+If the run fails, that pair is recorded as failing from the state it was met in.
+The record is used only by `same_arguments`, which takes back whatever was
+solved, and only for a pair that is again the last of its run.
+
+**Why no answer changes:**
+
+- The comparison of one pair alone depends on the pair, its level, the
+  solutions, the row constraints put aside, the fallbacks given and the
+  switches. All of these are compared or in the key, but for the switches that
+  can't change while the record lives, which is one outermost comparison.
+- What it had solved doesn't matter, as the one caller undoes it. What an undo
+  doesn't take back (a constraint put aside, a fallback) keeps a pair out of
+  the record.
+- A pair with others beside it is neither recorded nor looked up: another part
+  could solve what it waits for.
+- A call keeps its unfolding, and one kept since before the latest solution can
+  be stuck where a new one computes. So the record is made and used only while
+  nothing has been solved since solutions were last taken back
+  (`MetaStore::epoch_adds_nothing`).
+- Running out of steps is an error, and never recorded.
+
+As a check, a compiler that made every skipped comparison after all, without any
+record, was run over the programs below, with a lower threshold for recording: 4,311
+skipped comparisons, 107 of them outside the wrong proofs, and every one failed
+again [measured].
+
+Steps, with the same errors shown [measured]:
+
+| program | before | after |
+|---|---|---|
+| one test | 14.64 M | 14.64 M |
+| two (`handler-rule-false.sw`) | 216.3 M | 82.0 M |
+| three | 582.1 M | 198.5 M |
+| the trial's `settledByKeeps` | 325.4 M | 304.8 M |
+| the trial's `paidKeeps`, as it should be | 53.7 M | 52.5 M |
+| the guide's bakery with a wrong write, `toldSteps` | 312.9 M | 312.9 M |
+| `Std.Sql.WorkerSteps.bindFrom`, which succeeds | 30.65 M | 30.65 M |
+
+Only a comparison of 20,000 steps or more is recorded. With 1,000, filing pairs
+that were never met again cost the bakery's other law 7%.
+
+**What is left.** With two tests, the largest comparisons are still made four
+times or so each by the retries: §10's other half, whose memo has to hold for
+callers that build on what a failure solved. A fault under a transaction gains
+little, and `paidKeeps` still has no verdict in seven minutes. The guide's
+bakery has another cause: no comparison in its `toldSteps` takes over 300,000
+steps, and the steps go to `pure_first` (62 fires, all failing), `lambda_late`
+(37, all rescues) and what they elaborate again.

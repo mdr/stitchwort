@@ -47,7 +47,8 @@
 //! - a generalising `match` whose scrutinee or a variable's type in scope
 //!   holds an unsolved unknown, or whose expected type holds one the queue
 //!   has to settle (`matching.rs`, `WaitingMatch`; step 4.0 of stage 4,
-//!   D2090): it waits, whole, and has no default; its own type, which its
+//!   D2090): it waits, whole, and has no default but the empty row for a
+//!   call it is on; its own type, which its
 //!   alternatives fix, is pending meanwhile ([`Check::settles_type`]); still
 //!   waiting at the end, it reports the unknown as finishing would
 //!   ([`Check::stuck_error`]);
@@ -249,6 +250,9 @@ pub(crate) enum Priority {
     FieldNames,
     Decimal,
     Nat,
+    /// The row of a call that a `match` is on: a literal's type may yet say
+    /// what the call is.
+    EmptyRow,
 }
 
 /// Where an item is (invariant 4). *Failed* lasts only while the error
@@ -927,6 +931,26 @@ pub(crate) fn decimal_waits_on(cx: &Ctx, m: usize) -> Result<bool> {
     Ok(false)
 }
 
+/// The unknowns that a waiting check's default solves, if nothing else does
+/// before it applies. Not a `match`'s, whose default is only for rows.
+pub(crate) fn with_default(cx: &Ctx) -> Result<Vec<usize>> {
+    let g = cx.g();
+    let q = &cx.e.attempt.queue;
+    let mut on = Vec::new();
+    for i in 0..q.len() {
+        if let Some(needs) = q.waiting(i)
+            && !matches!(
+                q.check(i).default_priority(),
+                None | Some(Priority::EmptyRow)
+            )
+            && let Some(m) = head_meta(&g, &needs)?
+        {
+            on.push(m);
+        }
+    }
+    Ok(on)
+}
+
 /// Whether an item queued since the queue had `before` items still waits.
 pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     let q = &cx.e.attempt.queue;
@@ -1154,8 +1178,9 @@ pub(crate) fn tactic_or_wait(
     let before = crate::undo::Snapshot::take(cx);
     match run(cx, expr, expected) {
         Err(e) if !crate::undo::fatal(&e) => {
-            before.restore(cx);
+            let said = before.restore_saying(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
+                said.again(cx);
                 return Err(e);
             };
             let check = WaitingTactic {
@@ -1190,10 +1215,13 @@ impl Check for WaitingTactic {
         match (self.run)(cx, &self.expr, &expected) {
             Ok(term) => Ok(Resumed::Done(term)),
             Err(e) if !crate::undo::fatal(&e) => {
-                before.restore(cx);
+                let said = before.restore_saying(cx);
                 match search_pending_in(cx, &expected)? {
                     Some(m) => Ok(Resumed::Waiting(on(m))),
-                    None => Err(e),
+                    None => {
+                        said.again(cx);
+                        Err(e)
+                    }
                 }
             }
             Err(e) => Err(e),
@@ -2290,7 +2318,11 @@ impl Elaborator {
             }
         }
         for i in from..self.attempt.queue.len() {
-            if self.attempt.queue.check(i).default_priority().is_none() {
+            // A `match`'s settles only the row of what it is on.
+            if matches!(
+                self.attempt.queue.check(i).default_priority(),
+                None | Some(Priority::EmptyRow)
+            ) {
                 continue;
             }
             if let Some(m) = blocker(i)?
@@ -2319,7 +2351,13 @@ impl Elaborator {
             let item = self.attempt.queue.item(i);
             let applied = self.in_saved(&item.saved, |cx| {
                 let snapshot = crate::undo::Snapshot::take(cx);
-                let applied = self.attempt.queue.check(i).apply_default(cx)?;
+                // A `match` may have been waiting for more than the rows it
+                // settled: its default is for what it waits on.
+                let applied = self.attempt.queue.check(i).apply_default(cx)?
+                    && match self.attempt.queue.waiting(i) {
+                        Some(needs) => ready(&self.ev(), &needs)?,
+                        None => true,
+                    };
                 if !applied {
                     snapshot.restore(cx);
                 }

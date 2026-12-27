@@ -880,7 +880,11 @@ pub(super) fn same_arguments(
     };
     let trail = g.store.meta_trail.borrow().len();
     for pair in pairs {
-        if !unify_pair(g, pair)? {
+        let same = match pair {
+            Task::Values(..) => nested(g, || run_undone(g, pair))?,
+            pair => unify_pair(g, pair)?,
+        };
+        if !same {
             undo_since(g, trail);
             return Ok(false);
         }

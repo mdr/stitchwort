@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/match-retried-leaves-no-warning.sw:9:11 ]
+   │
+ 9 │   | [] => h
+   │           ┬  
+   │           ╰── expected `f 0 ≤ f 0`, but this has type `0 ≤ 0`
+   │ 
+   │ Note: `[].length ≤ [].length` as written
+───╯

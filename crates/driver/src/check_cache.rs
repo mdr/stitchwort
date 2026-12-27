@@ -450,7 +450,7 @@ fn entries_kept(unit: &str) -> usize {
 
 /// How a library file's unit starts (`std.List.Append`; the elaborator's
 /// `cache_unit`).
-const LIBRARY_UNIT_PREFIX: &str = "std.";
+pub(crate) const LIBRARY_UNIT_PREFIX: &str = "std.";
 
 static LIBRARY_MISSES: std::sync::Mutex<Option<LibraryMisses>> = std::sync::Mutex::new(None);
 

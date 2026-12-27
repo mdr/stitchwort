@@ -35,7 +35,7 @@ impl<'t> Parser<'t> {
             self.tuple_item()?;
             items += 1;
         }
-        self.expect(Tok::RParen, "`)`")?;
+        self.expect_after_pattern(Tok::RParen, "`)`")?;
         self.node(start, NodeKind::PatternTuple);
         Ok(())
     }
