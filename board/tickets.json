@@ -91503,7 +91503,7 @@
     {
       "id": 8757,
       "title": "Two equal programs with a literal in them (pages 1000) are compared by unrolling them, 154.7 M steps against 16 k with a parameter: compare the folded calls first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91518,7 +91518,9 @@
         "566b48d7f7",
         "34f19e7e6b",
         "32792f753d",
-        "3d721d4897"
+        "3d721d4897",
+        "0b68a6aaa5",
+        "96e6d9b5ac"
       ]
     },
     {
@@ -91753,7 +91755,7 @@
     {
       "id": 8771,
       "title": "Small findings of trial 14: SHA-256 of an unknown text is worked out by rewrite and cases (E-RESOURCE, E-CASES-BUDGET); doc waits for the project's proofs; E-NO-NAMESPACE advises namespace Main, which is reserved; near names for JString, S n, Date.ofText, orFailWith, DecEq.eqSound; import Gym.Api (Paths.classes) accepted but not in scope; a row as Routes' argument is E-PARSE with no word of what to write; L-UNUSED-ABILITY on a handler that StepsCalling needs wide",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91764,7 +91766,15 @@
       "body": "docs/reviews/SW-8759-trial-14-climbing-gym.md, obstacles 3 to 9.\n\nLane started 05:34 on 27 Dec, Opus, est. 75 min, stop at 105.\n\nDone (3daea20a32, b5a9c486ea, 8658276089, 36f4ffbc03, 707bf8493a, 81fd42c6c7, a13f77f3bf, 8e8419ed2a), read by the orchestrator, in batch 88. Crypto.sha256's definition matches on the number of blocks first, so the hash of an unknown text stays a call; the three natives over it are pinned to the new definition, which is proved equal to the old one (docs/reviews/SW-8771-same-sha256.sw.txt; the orchestrator ran the proof, and a false one is refused). doc gives proofs 3 s; E-NO-NAMESPACE names one the file may have; names by other words; a row as a type's argument. The import was already refused with advice. Hint 7 is right for reservedFor only; priced and hooked fit SW-8776's callThenSql. Not run: guide tests, prelude, built-programs crypto (batch 88's check). Model result: Opus, worked, 66 min (est. 75).\n\nThe new SHA-256 definition (3daea20a32, 8e8419ed2a, adf6d7796d) is taken out of batch 88 again (d7533cc579): trial 15's Shop.Every.listedReads (cases then Sql.Steps.transaction cases, over a handler that looks a token up by its hash) passes on batch 87 and ends in E-CASES-BUDGET with it, found by SW-8788's lane, which narrowed it to Crypto.sw. The orchestrator had accepted it on the equality proof and trial 14's programs only. The rest of the ticket stays in batch 88. A lane on lane/SW-8771-again looks for a definition that serves both, from 07:48, est. 45 min.\n\nIn main with batch 88 (08:12, 27 Dec): doc's 3 s, the messages, names by other words. Not in main: the SHA-256 definition, with lane/SW-8771-again.\n\nThe cause, found by the second lane (5aa54739c6, docs/proposals/cases-follows-the-program.md): not the hash's definition. listedReads passes on main only because the written-out hash makes every case over 1,000,000 nodes, which triggers cases's large_try; with the hash replaced by the plain text it ends in the same E-CASES-BUDGET on batch 87 too. Step 1 (large_try also when the other tries run out) is being built, est. 60 min from 08:15, then the definition goes back in. Step 2 (the early try) stays on paper. Model result: Opus, worked, 27 min (est. 45), a design.\n\nBuilt (00a27f586f step 1 and the advice; 32b06ab9cc the SHA-256 definition again, on its own), read by the orchestrator: a body that has failed for good, only because a cases ran out, is checked once more with each such cases following the program from the start, for at most a quarter of the steps (or 5 M). Nothing accepted today reaches it: all 31,435 library hashes the same. listedReads 134.0 M steps (9 to 10 s) with the new definition, 50.5 M (7.1 s) on main; trials 14 and 15 check whole; equality proof passes, a false variant refused; pins and rt crypto pass. Example suite running on 32b06ab9cc, 08:49. Step 2 stays on paper. Model result: Opus, worked, 60 min (est. 60).\n\nThe example suite passes on 32b06ab9cc (08:52); in batch 89 (5fe6a022a5), whose check started 08:53. Trials 14 and 15, brought up to batch 89's laws, are part of it from now on (scratchpad keep-trials-89).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0b68a6aaa5",
+        "32b06ab9cc",
+        "00a27f586f",
+        "5aa54739c6",
+        "e59fa2f026",
+        "069dd3d1f2",
+        "704031526f"
+      ]
     },
     {
       "id": 8772,
@@ -91966,7 +91976,7 @@
     {
       "id": 8784,
       "title": "Trial 15: a bike hire shop, with a weather API whose JSON is in columns and a text-message provider; rule: no bike is hired twice at once",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -91977,7 +91987,11 @@
       "body": "The fifteenth trial, on batch 88's library and guide with batch 87's compiler.\n\nLane started 06:20 on 27 Dec, Opus, est. 60 min, stop at 80.\n\nDone (2aa6d954a7, 0607455d72), docs/reviews/SW-8784-trial-15-bike-hire.md, in batch 89. A shop on a private network behind a proxy: yes; stops: no https, one caller at a time. Program and 13 tests in 10 min, two rules about every request, the worker and any mixture in 28, 16 of them on one handler that reads the clock. Run over sockets with PostgreSQL; a worker killed with kill -9 sent nobody a second message. Program and probes: scratchpad keep-8784. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "cce694043c",
+        "0607455d72",
+        "2aa6d954a7"
+      ]
     },
     {
       "id": 8785,
@@ -92032,7 +92046,7 @@
     {
       "id": 8788,
       "title": "Trial 15's laws: a proof about Sql.outcomeAt carried into Sql.outcomeCalling (a handler that reads the clock and ends with its transaction, in a service that calls); loops over a named function (forEach note beside forEach (job => note job)); Sql.Steps.bind's prog named first as its siblings'; a codec for a decimal in somebody's JSON, in the guide or the library",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -92043,7 +92057,14 @@
       "body": "From SW-8784, 27 Dec, obstacles 1a, 2, 3 and 4. Probes: scratchpad keep-8784/probes (tail.sw, loop.sw, float.sw). The first cost a newcomer most of 16 min and shaped the program (against 'proofs don't reshape programs').\n\nLane started 07:09 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nDone (4b6dc72d63, 70267fe2ce, b971a1cd03), statements read by the orchestrator, in batch 89: Sql.keepsAtWithCalls, Sql.keepsMapAnswerCallingNoClock and Effect.translateBind new, Sql.keepsThenStepsAt wider, keepsThenCallingAt and keepsThenWorkingAt gone (the plain laws fit); a table of the laws and a decimal codec in chapter 16 (forecast.sw). Trial 15's hire reads its own clock again and its proof checks. For batch 89's check: the prelude's hashes, the library lint, the driver's tests. Model result: Opus, worked, 47 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "0b68a6aaa5",
+        "4166505d2c",
+        "b971a1cd03",
+        "70267fe2ce",
+        "4b6dc72d63",
+        "cce694043c"
+      ]
     },
     {
       "id": 8789,
