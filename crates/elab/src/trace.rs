@@ -184,11 +184,10 @@ thread_local! {
     };
 }
 
-/// The evaluation steps so far, without the recursive passes' visits, which
-/// `Budget::clock` adds. The steps of an attempt with limits of its own
+/// The evaluation steps so far. The steps of an attempt with limits of its own
 /// (`arithmetic`, a known value's) are here, but not in `cases`' limit.
 fn steps(g: &Ev) -> u64 {
-    g.machine.budget.clock() - g.machine.budget.total_visits()
+    g.machine.budget.steps_so_far()
 }
 
 impl Case {
