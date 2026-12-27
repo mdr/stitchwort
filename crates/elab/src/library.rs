@@ -793,7 +793,7 @@ impl LibraryIndex {
     /// The name at the head of the type of `key`'s first explicit argument,
     /// as written: `List` for `(xs: List a) → …`.
     fn first_explicit_type(&self, key: &str) -> Option<&str> {
-        let mut ty = self.written_type(key)?;
+        let mut ty = self.type_as_written(key)?;
         let head = loop {
             match ty {
                 Expr::Arrow(dom, _) => break dom,
@@ -810,7 +810,7 @@ impl LibraryIndex {
     }
 
     /// The type of `key` as its declaration writes it.
-    fn written_type(&self, key: &str) -> Option<&Expr> {
+    fn type_as_written(&self, key: &str) -> Option<&Expr> {
         let file = &self.files[self.owner(key)?];
         let span = (file.names.iter()).find(|n| n.key == key)?.span;
         written_type(file, span)
@@ -822,7 +822,7 @@ impl LibraryIndex {
     pub fn made_from(&self, ty: &str, source: &str) -> Vec<&str> {
         let name = last_part(ty);
         let makes = |key: &str| {
-            let mut result = self.written_type(key)?;
+            let mut result = self.type_as_written(key)?;
             while let Expr::Arrow(_, cod) | Expr::Pi { cod, .. } = result {
                 result = cod;
             }
