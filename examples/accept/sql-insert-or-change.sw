@@ -58,7 +58,7 @@ test "another refund's receipt is taken, and a value that can't be held is known
     Refunds.table.insertOrChange { id = "re_1", pence = 500, status = "paid", receipt = Some receipt }
   (write 7).apply desk == Err (Taken "refunds")
     ∧ (write 7).refused == None
-    ∧ (write 9223372036854775808).refused == Some (CantHold "refunds" "receipt")
+    ∧ (write 9223372036854775808).refused == Some (CantHold "refunds" "receipt" Sql.Unheld.OutsideBigint)
 
 test "taking the row away to put it back would be refused, for a note refers to it" :=
   let refund: Refund := { id = "re_1", pence = 500, status = "paid", receipt = None }

@@ -344,9 +344,9 @@ test "Sql: a key of two columns, and a row that is all key" :=
 test "Sql: a row that can't be put in is refused before anything is sent" :=
   let past := Sql.Example.table.insertOrChange { a = 1, b = Some 9223372036854775808 }
   let numbered := (Sql.Example.table.withMade Sql.Example.a).insertOrChange { a = 1, b = None }
-  past.refused == Some (CantHold "pairs" "b")
+  past.refused == Some (CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ past.steps.isEmpty
-    ∧ past.apply [] == Err (CantHold "pairs" "b")
+    ∧ past.apply [] == Err (CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ numbered.refused == Some (IsMade "pairs" "a")
     ∧ numbered.steps.isEmpty
 

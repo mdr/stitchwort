@@ -66,7 +66,7 @@ import Sql.Value (Words)
 def Sql.wording [auto worded: Sql.Worded a] (part: Text) (sent: (subject: Text) → List Sql.Piece) (passes: Text → Bool):
     Sql.Test a :=
   {
-    pieces = subject => if Sql.Plain.ofText.fits part then sent subject else Sql.Test.settled subject False,
+    pieces = subject => if Sql.fitsText part then sent subject else Sql.Test.settled subject False,
     truth = value => (worded.words value).map passes
   }
 

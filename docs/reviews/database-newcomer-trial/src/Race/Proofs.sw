@@ -114,7 +114,7 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (now: Instant) (
                 | Taken _ => before
                 | Missing _ _ _ => before
                 | StillUsed _ _ _ => before
-                | CantHold _ _ => before
+                | CantHold _ _ _ => before
                 | IsMade _ _ => before
                 | NotMade _ => before
                 | NoSuchRow _ => before

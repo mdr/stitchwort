@@ -160,9 +160,9 @@ test "Sql: a moment or a day no column can hold is not sent" :=
   let races := Sql.Times.Races.table.all
   let before := Date.of 0 12 31
   (Sql.Times.Races.table.insert { id = 1, began = Sql.Times.tooLate, closes = None }).refused
-    == Some (Sql.Clash.CantHold "races" "began")
+    == Some (Sql.Clash.CantHold "races" "began" Sql.Unheld.OutsideYears)
     ∧ (Sql.Times.Races.table.insert { id = 1, began = Instant.ofMicros 0, closes = Some before }).refused
-      == Some (Sql.Clash.CantHold "races" "closes")
+      == Some (Sql.Clash.CantHold "races" "closes" Sql.Unheld.OutsideYears)
     ∧ [
       races.where (.began) (Sql.is Sql.Times.tooLate),
       races.where (.began) (Sql.atMost Sql.Times.tooLate),

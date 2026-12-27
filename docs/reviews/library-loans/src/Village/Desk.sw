@@ -75,7 +75,7 @@ def register (name: Text): {Sql Library, Fail, Throw ApiError} Nat := Sql.transa
   let id := nextNumber (Readers.table.all |> .total (Sql.the (.id)).greatest |> .fetch)
   match (Readers.table.insert { id, name }).save with
     | Ok _ => id
-    | Err (Sql.Clash.CantHold _ _) =>
+    | Err (Sql.Clash.CantHold _ _ _) =>
       Http.refuse Status.unprocessable "bad_name" "a name can't hold the character U+0000"
     | Err _ => Http.refuse Status.conflict "try_again" "that number was taken meanwhile")
 

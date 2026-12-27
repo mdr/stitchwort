@@ -22,7 +22,7 @@ instance Severity.stored: Sql.Stored Severity := {
   nullable = False,
   write = severity => Sql.Value.Words severity.name,
   read = Severity.read,
-  fits = _ => True,
+  unheld = _ => None,
   back = cases
 }
 

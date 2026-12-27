@@ -204,7 +204,7 @@ test "a row that doesn't fit says where and what, never the value" :=
       == Err "parcels.grams: a negative number, and the type here is Nat"
 
 test "a tracking code a database can't hold is refused, and nothing is sent" :=
-  (book (parcel4 "SW\u{0}4" None)).apply depot == Err (CantHold "parcels" "tracking")
+  (book (parcel4 "SW\u{0}4" None)).apply depot == Err (CantHold "parcels" "tracking" Sql.Unheld.HasU0000)
     ∧ (book (parcel4 "SW\u{0}4" None)).steps == []
 
 -- Changing a whole parcel can break the tracking code's uniqueness, and

@@ -1,7 +1,8 @@
 import Sql.Value (Null, Words, Whole, Flag, Moment, Day)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind, DateKind)
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade, CheckFails)
+import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade, NotMade, NoSuchRow, CheckFails)
+import Sql.Unheld (OutsideBigint, HasU0000, OutsideYears, WordOfAnother, OwnRule)
 import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, OutOfRange, NotAWord, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
@@ -181,6 +182,50 @@ type Sql.Wrong =
   | Extra
   | NotOne (rows: Nat)
 
+--| Why a database can't hold a value in a column:
+--|
+--| - `OutsideBigint`: a whole number below -2^63 or above 2^63 - 1;
+--| - `HasU0000`: a text with the character U+0000 in it;
+--| - `OutsideYears`: a moment or a day outside the years 1 to 9999, in UTC;
+--| - `WordOfAnother`: `word`, one of the known words of a
+--|   [`Spelling.Open`], held by the constructor for the other words
+--|   (`Other "pending"`). It would be read back as the known value, so the
+--|   value should be made with the spelling's `read`;
+--| - `OwnRule`: what a type of a program's own says of the values it
+--|   refuses ([`Sql.Plain`]'s `unheld`).
+--|
+--| It never holds the value itself, which may be private. `word` is one the
+--| program lists. A `rule` is shown as it is, so it shouldn't hold the value.
+type Sql.Unheld =
+  | OutsideBigint
+  | HasU0000
+  | OutsideYears
+  | WordOfAnother (word: Text)
+  | OwnRule (rule: Text)
+
+--| The reason in words, as a log has it after the table and the column.
+def Sql.Unheld.words: (unheld: Sql.Unheld) → Text
+  | OutsideBigint => "a number outside `bigint`, which goes from -2^63 to 2^63 - 1"
+  | HasU0000 => "a text with the character U+0000, which no database's text can hold"
+  | OutsideYears => "a time outside the years 1 to 9999 in UTC"
+  | WordOfAnother word =>
+    "${Show.quoteText word} is the word of another value and would be read back as that one: make the value from its word with the spelling's `read`"
+  | OwnRule rule => rule
+
+--| Whether a text is one a database can hold: it has no U+0000.
+def Sql.fitsText (text: Text): Bool := !(text.any (.toNat == 0))
+
+--| Whether a whole number is one `bigint` holds: from -2^63 to 2^63 - 1.
+def Sql.fitsBigint (number: Int): Bool := Int.neg 9223372036854775808 ≤ number && number ≤ 9223372036854775807
+
+--| The reason, unless the value fits: `HasU0000.unless (Sql.fitsText text)`.
+def Sql.Unheld.unless (why: Sql.Unheld) (fits: Bool): Option Sql.Unheld := if fits then None else Some why
+
+--| There is no reason exactly when the value fits.
+theorem Sql.Unheld.unlessNone ∀ (why: Sql.Unheld) (fits: Bool): (why.unless fits).isNone = fits := match fits with
+  | True => byComputing
+  | False => byComputing
+
 --| The type number a database gives a column of this kind when the
 --| library made it: `text` 25, `bigint` 20, `boolean` 16, `timestamptz`
 --| 1184, `date` 1082.
@@ -206,18 +251,21 @@ def Sql.Kind.takes: (kind: Sql.Kind) → (number: Nat) → Bool
 
 --| A type a column that is never null can hold: `Text`, `Nat`, `Int`,
 --| `Bool`, `Instant` and `Date`. `write` is the value sent and `text` the text a database sends
---| back for it; `read` reads such a text; `fits` says whether a database
---| can hold the value at all. The laws: what is written comes back as
---| `text`, and reading that gives the value again.
+--| back for it; `read` reads such a text; `unheld` says why a database
+--| can't hold the value, and is `None` for one that it can. The laws: what
+--| is written comes back as `text`, and reading that gives the value again.
 interface Sql.Plain (a: Type) = {
   kind: Sql.Kind,
   write: a → Sql.Value,
   text: a → Text,
   read: Text → Result a Sql.Wrong,
-  fits: a → Bool,
+  unheld: a → Option Sql.Unheld,
   sentAs: ∀ (x: a) => (write x).sent = Some (text x),
   back: ∀ (x: a) => read (text x) = Ok x
 }
+
+--| Whether a database can hold the value.
+def Sql.Plain.fits (plain: Sql.Plain a) (x: a): Bool := (plain.unheld x).isNone
 
 --| Text. A database can't hold the character U+0000, so a text with one
 --| doesn't fit.
@@ -226,13 +274,10 @@ instance Sql.Plain.ofText: Sql.Plain Text := {
   write = text => Words text,
   text = text => text,
   read = text => Ok text,
-  fits = text => !(text.any (.toNat == 0)),
+  unheld = HasU0000.unless ∘ Sql.fitsText,
   sentAs = text => byComputing,
   back = text => byComputing
 }
-
---| Whether a whole number is one `bigint` holds: from -2^63 to 2^63 - 1.
-def Sql.fitsBigint (number: Int): Bool := Int.neg 9223372036854775808 ≤ number && number ≤ 9223372036854775807
 
 --| A whole number, as `bigint`.
 instance Sql.Plain.ofInt: Sql.Plain Int := {
@@ -243,7 +288,7 @@ instance Sql.Plain.ofInt: Sql.Plain Int := {
     match text.toInt with
       | Some number => Ok number
       | None => Err Unreadable,
-  fits = Sql.fitsBigint,
+  unheld = OutsideBigint.unless ∘ Sql.fitsBigint,
   sentAs = number => byComputing,
   back = number => rewrite Text.toIntToText number
 }
@@ -261,7 +306,7 @@ instance Sql.Plain.ofNat: Sql.Plain Nat := {
           | Some n => Ok n
           | None => Err Negative
       | None => Err Unreadable,
-  fits = n => Sql.fitsBigint n.toInt,
+  unheld = n => OutsideBigint.unless (Sql.fitsBigint n.toInt),
   sentAs = n => byComputing,
   back = n => rewrite Text.toIntToText n.toInt
 }
@@ -275,7 +320,7 @@ instance Sql.Plain.ofBool: Sql.Plain Bool := {
     | "t" => Ok True
     | "f" => Ok False
     | _ => Err Unreadable,
-  fits = flag => True,
+  unheld = flag => None,
   sentAs = flag => byComputing,
   back = flag => cases
 }
@@ -292,7 +337,7 @@ instance Sql.Plain.ofInstant: Sql.Plain Instant := {
     match Sql.Times.readMoment text with
       | Some instant => Ok instant
       | None => Err (OutOfReach InstantKind),
-  fits = Sql.Times.momentFits,
+  unheld = OutsideYears.unless ∘ Sql.Times.momentFits,
   sentAs = instant => byComputing,
   back = instant => rewrite Sql.Times.readMomentBack instant
 }
@@ -307,7 +352,7 @@ instance Sql.Plain.ofDate: Sql.Plain Date := {
     match Sql.Times.readDay text with
       | Some date => Ok date
       | None => Err (OutOfReach DateKind),
-  fits = Sql.Times.dayFits,
+  unheld = OutsideYears.unless ∘ Sql.Times.dayFits,
   sentAs = date => byComputing,
   back = date => rewrite Sql.Times.readDayBack date
 }
@@ -326,7 +371,7 @@ instance Sql.Plain.ofSafeNat: Sql.Plain SafeNat := {
           | Some n => Ok n
           | None => Err (OutOfRange "SafeNat")
       | None => Err Unreadable,
-  fits = n => True,
+  unheld = n => None,
   sentAs = n => byComputing,
   back = n => rewrite Text.toIntToText n.value.toInt, SafeNat.ofNatOfValue n
 }
@@ -344,7 +389,7 @@ instance Sql.Plain.ofSafeInt: Sql.Plain SafeInt := {
           | Some n => Ok n
           | None => Err (OutOfRange "SafeInt")
       | None => Err Unreadable,
-  fits = n => True,
+  unheld = n => None,
   sentAs = n => byComputing,
   back = n => rewrite Text.toIntToText n.value, SafeInt.ofIntOfValue n
 }
@@ -366,7 +411,7 @@ def Sql.Plain.through [auto plain: Sql.Plain b] (to: a → b) (from: b → a)
     write = plain.write ∘ to,
     text = plain.text ∘ to,
     read = text => (plain.read text).map from,
-    fits = plain.fits ∘ to,
+    unheld = plain.unheld ∘ to,
     sentAs = x => plain.sentAs (to x),
     back = x => rewrite plain.back (to x) then (rewrite same x)
   }
@@ -380,9 +425,12 @@ interface Sql.Stored (a: Type) = {
   nullable: Bool,
   write: a → Sql.Value,
   read: Option Text → Result a Sql.Wrong,
-  fits: a → Bool,
+  unheld: a → Option Sql.Unheld,
   back: ∀ (x: a) => read (write x).sent = Ok x
 }
+
+--| Whether a database can hold the value in a column of its type.
+def Sql.Stored.fits (stored: Sql.Stored a) (x: a): Bool := (stored.unheld x).isNone
 
 --| A plain type as a column that is never null: a null there is not read.
 def Sql.Stored.ofPlain [auto plain: Sql.Plain a]: Sql.Stored a := {
@@ -392,7 +440,7 @@ def Sql.Stored.ofPlain [auto plain: Sql.Plain a]: Sql.Stored a := {
   read = match
     | Some text => plain.read text
     | None => Err IsNull,
-  fits = plain.fits,
+  unheld = plain.unheld,
   back = x => rewrite plain.sentAs x then plain.back x
 }
 
@@ -435,7 +483,7 @@ def Sql.Stored.through [auto stored: Sql.Stored b] (to: a → b) (from: b → a)
     nullable = stored.nullable,
     write = stored.write ∘ to,
     read = text => (stored.read text).map from,
-    fits = stored.fits ∘ to,
+    unheld = stored.unheld ∘ to,
     back = x => rewrite stored.back (to x) then (rewrite same x)
   }
 
@@ -448,9 +496,9 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
   read = match
     | Some text => (plain.read text).map Some
     | None => Ok None,
-  fits = match
-    | Some x => plain.fits x
-    | None => True,
+  unheld = match
+    | Some x => plain.unheld x
+    | None => None,
   back = match
     | Some x => rewrite plain.sentAs x, plain.back x
     | None => byComputing
@@ -610,9 +658,9 @@ def Sql.column (of: FieldOf row a): Sql.Column row a :=
 
 --| A column with its value's type forgotten: its name, the field it is
 --| for (`path`, as in [`Sql.Column`]), its kind and whether
---| it may be null, the value it writes for a row, whether a database
---| can hold that value, and, where its type takes only some words
---| ([`Spelling.stored`]), those words.
+--| it may be null, the value it writes for a row, why a database
+--| can't hold that value, if it can't (`unheld`), and, where its type takes
+--| only some words ([`Spelling.stored`]), those words.
 @[audit.byWord]
 type Sql.Field (row: Type) = {
   name: Text,
@@ -620,7 +668,7 @@ type Sql.Field (row: Type) = {
   kind: Sql.Kind,
   nullable: Bool,
   write: row → Sql.Value,
-  fits: row → Bool,
+  unheld: row → Option Sql.Unheld,
   words: () → List Text := () => []
 }
 
@@ -639,7 +687,7 @@ def Sql.Column.field [auto stored: Sql.Stored a] (column: Sql.Column row a): Sql
   kind = stored.kind,
   nullable = stored.nullable,
   write = stored.write ∘ column.get,
-  fits = stored.fits ∘ column.get,
+  unheld = stored.unheld ∘ column.get,
   words = () => stored.words
 }
 
@@ -967,7 +1015,8 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| reference's column points at no row of its target; or a row to be
 --| removed or changed is still pointed at by the column of the table
 --| `by`; or the write holds a value a database can't hold in that column
---| (it is refused before anything is sent); or the write gives or sets
+--| (it is refused before anything is sent, and `why` says what is wrong with
+--| the value: [`Sql.Unheld`]); or the write gives or sets
 --| a column whose numbers the database makes (`IsMade`), or asks the
 --| database to number a row of a table that declares no such column
 --| (`NotMade`), both refused before anything is sent; or a write that
@@ -985,11 +1034,36 @@ type Sql.Clash =
   | Taken (table: Text)
   | Missing (table: Text) (column: Text) (target: Text)
   | StillUsed (table: Text) (by: Text) (column: Text)
-  | CantHold (table: Text) (column: Text)
+  | CantHold (table: Text) (column: Text) (why: Sql.Unheld)
   | IsMade (table: Text) (column: Text)
   | NotMade (table: Text)
   | NoSuchRow (table: Text)
   | CheckFails (table: Text) (check: Text)
+
+--| The clash as source, `Taken "couriers"`.
+def Sql.Clash.source (clash: Sql.Clash): Text :=
+  let said := (name: Text) (names: List Text) => Text.joinWith [name, ..names.map Show.quoteText] " "
+  match clash with
+    | Taken table => said "Taken" [table]
+    | Missing table column target => said "Missing" [table, column, target]
+    | StillUsed table by column => said "StillUsed" [table, by, column]
+    | CantHold table column why => "${said "CantHold" [table, column]} ${Show.arg (Show.toSource why)}"
+    | IsMade table column => said "IsMade" [table, column]
+    | NotMade table => said "NotMade" [table]
+    | NoSuchRow table => said "NoSuchRow" [table]
+    | CheckFails table check => said "CheckFails" [table, check]
+
+--| The clash as a log has it, which is what `"${clash}"` gives: as in
+--| source, but for a value that can't be held, whose reason is in words
+--| ([`Sql.Unheld.words`]): `CantHold "refunds" "receipt": a number outside
+--| …`.
+def Sql.Clash.words: (clash: Sql.Clash) → Text
+  | CantHold table column why => "CantHold ${Show.quoteText table} ${Show.quoteText column}: ${why.words}"
+  | clash => clash.source
+
+--| Shown in a log with the reason in words ([`Sql.Clash.words`]), and
+--| inside another value, or by a test that fails, as source.
+instance Sql.Clash.instShow: Show Sql.Clash := { toText = Sql.Clash.words, toSource = Sql.Clash.source }
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -1663,11 +1737,15 @@ def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row := {
   truth = r => Some (!(condition.holds r))
 }
 
+--| The first column whose value in the row a database can't hold, and why
+--| not.
+def Sql.Table.unheld (table: Sql.Table db row) (new: row): Option (Text, Sql.Unheld) :=
+  table.columns.findMap (field => (field.unheld new).map (why => (field.name, why)))
+
 --| The first column whose value in the row a database can't hold, as the
---| refusal: a text with the character U+0000, a number outside `bigint`,
---| or a moment or day outside the years 1 to 9999.
+--| refusal. [`Sql.Unheld`] has the reasons there are.
 def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
-  (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
+  (table.unheld new).map (held => CantHold table.name held.fst held.snd)
 
 --| The first of the table's rules ([`Sql.Table.withCheck`]) that `fails` is
 --| true of, as the refusal: the first in the order they are declared, so that
@@ -1862,13 +1940,13 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
 type Sql.Change (row: Type) = {
   name: Text,
   value: Sql.Value,
-  fits: Bool,
+  unheld: Option Sql.Unheld,
   apply: row → row
 }
 
 --| The field's column set to `x`.
 def Sql.to [auto stored: Sql.Stored a] (of: FieldOf row a) (x: a): Sql.Change row :=
-  { name = (Sql.column of).name, value = stored.write x, fits = stored.fits x, apply = r => of.put r x }
+  { name = (Sql.column of).name, value = stored.write x, unheld = stored.unheld x, apply = r => of.put r x }
 
 --| A row with each change made, first to last.
 def Sql.Change.all (changes: List (Sql.Change row)) (r: row): row :=
@@ -1882,9 +1960,14 @@ def Sql.Change.last (changes: List (Sql.Change row)): List (Sql.Change row) :=
   (changes.reverse.foldLeft ([]: List (Sql.Change row)) (kept change =>
     if kept.any (.name == change.name) then kept else [change, ..kept]))
 
+--| The first change to a value a database can't hold: its column, and why
+--| not.
+def Sql.Change.firstUnheld (changes: List (Sql.Change row)): Option (Text, Sql.Unheld) :=
+  changes.findMap (change => change.unheld.map (why => (change.name, why)))
+
 --| The first change to a value a database can't hold, as the refusal.
 def Sql.Change.unfit (table: Text) (changes: List (Sql.Change row)): Option Sql.Clash :=
-  (changes.find (change => !change.fits)).map (change => CantHold table change.name)
+  (Sql.Change.firstUnheld changes).map (held => CantHold table held.fst held.snd)
 
 --| Why a `set` is refused before sending: it sets the column the
 --| database numbers (`IsMade`), or gives a value a database can't hold.
@@ -2250,16 +2333,16 @@ test "Sql: a set that gives a unique column a value asks for its clash first" :=
 test "Sql: a value a database can't hold is refused before anything is sent" :=
   let big := Sql.Example.table.insert { a = 9223372036854775808, b = None }
   big.steps == []
-    ∧ big.apply [] == Err (CantHold "pairs" "a")
+    ∧ big.apply [] == Err (CantHold "pairs" "a" OutsideBigint)
     ∧ (Sql.Example.table.insert { a = 9223372036854775807, b = None }).apply []
       == Ok [{ a = 9223372036854775807, b = None }]
     ∧ (Sql.Example.table.setThat
           [Sql.to Sql.Example.b (Some 9223372036854775808)]
           ((Sql.atLeast 1).on Sql.Example.a)).apply []
-      == Err (CantHold "pairs" "b")
-    ∧ !(Sql.Stored.fits "a\u{0}b")
-    ∧ Sql.Stored.fits "ab"
-    ∧ !(Sql.Stored.fits (Int.neg 9223372036854775809))
+      == Err (CantHold "pairs" "b" OutsideBigint)
+    ∧ !(Sql.Stored.text.fits "a\u{0}b")
+    ∧ Sql.Stored.text.fits "ab"
+    ∧ !(Sql.Stored.int.fits (Int.neg 9223372036854775809))
 
 test "Sql: two writes together are both saved or neither" :=
   let both := (Sql.Example.table.insert { a = 2, b = None }).then (Sql.Example.table.insert { a = 1, b = None })
@@ -2372,18 +2455,48 @@ test "Sql: a write that can't be held says so before anything is sent" :=
   let past := 9223372036854775808
   let unfit := Sql.Example.table.insert { a = past, b = None }
   let fine := Sql.Example.table.insert { a = 1, b = None }
-  unfit.refused == Some (CantHold "pairs" "a")
+  unfit.refused == Some (CantHold "pairs" "a" OutsideBigint)
     ∧ unfit.steps.isEmpty
     ∧ fine.refused == None
-    ∧ (fine.then unfit).refused == Some (CantHold "pairs" "a")
+    ∧ (fine.then unfit).refused == Some (CantHold "pairs" "a" OutsideBigint)
     ∧ (fine.then unfit).steps.isEmpty
-    ∧ (fine.then unfit).apply [{ a = 1, b = None }] == Err (CantHold "pairs" "a")
-    ∧ (Sql.Example.table.change { a = 1, b = Some past }).refused == Some (CantHold "pairs" "b")
+    ∧ (fine.then unfit).apply [{ a = 1, b = None }] == Err (CantHold "pairs" "a" OutsideBigint)
+    ∧ (Sql.Example.table.change { a = 1, b = Some past }).refused == Some (CantHold "pairs" "b" OutsideBigint)
     ∧ (Sql.Example.table.setThat [Sql.to Sql.Example.a past] ((Sql.is 1).on Sql.Example.a)).refused
-      == Some (CantHold "pairs" "a")
+      == Some (CantHold "pairs" "a" OutsideBigint)
 
 test "Sql: two writes together answer the refusal known before sending, whatever the first would meet" :=
   let taken := Sql.Example.table.insert { a = 1, b = None }
   let unfit := Sql.Example.table.insert { a = 9223372036854775808, b = None }
   taken.apply [{ a = 1, b = None }] == Err (Taken "pairs")
-    ∧ (taken.then unfit).apply [{ a = 1, b = None }] == Err (CantHold "pairs" "a")
+    ∧ (taken.then unfit).apply [{ a = 1, b = None }] == Err (CantHold "pairs" "a" OutsideBigint)
+
+test "Sql: a clash over a value that can't be held says why, in a log in words" :=
+  let refused := (new: Sql.Example.Pair) => (Sql.Example.table.insert new).refused.map (clash => "${clash}")
+  refused { a = 1, b = None } == None
+    ∧ refused { a = 9223372036854775808, b = None }
+      == Some "CantHold \"pairs\" \"a\": a number outside `bigint`, which goes from -2^63 to 2^63 - 1"
+    ∧ (Sql.Stored.text.unheld "a\u{0}b", Sql.Stored.instant.unheld (Instant.ofMicros 253402300800000000))
+      == (Some HasU0000, Some OutsideYears)
+    ∧ [HasU0000, OutsideYears, WordOfAnother "pending", OwnRule "an odd number"].map (why =>
+      "${CantHold "refunds" "status" why}")
+      == ["CantHold \"refunds\" \"status\": a text with the character U+0000, which no database's text can hold",
+        "CantHold \"refunds\" \"status\": a time outside the years 1 to 9999 in UTC",
+        "CantHold \"refunds\" \"status\": \"pending\" is the word of another value and would be read back as that one: make the value from its word with the spelling's `read`",
+        "CantHold \"refunds\" \"status\": an odd number"]
+
+test "Sql.Clash: as source, each is what a program writes" :=
+  [
+        Taken "a",
+        Missing "a" "b" "c",
+        StillUsed "a" "b" "c",
+        CantHold "a" "b" OutsideBigint,
+        CantHold "a" "b" (WordOfAnother "c"),
+        IsMade "a" "b",
+        NotMade "a",
+        NoSuchRow "a",
+        CheckFails "a" "b"
+      ].map Show.toSource
+    == ["Taken \"a\"", "Missing \"a\" \"b\" \"c\"", "StillUsed \"a\" \"b\" \"c\"", "CantHold \"a\" \"b\" OutsideBigint",
+      "CantHold \"a\" \"b\" (WordOfAnother \"c\")", "IsMade \"a\" \"b\"", "NotMade \"a\"", "NoSuchRow \"a\"",
+      "CheckFails \"a\" \"b\""]

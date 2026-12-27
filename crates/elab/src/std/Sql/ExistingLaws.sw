@@ -43,7 +43,7 @@ theorem Sql.Table.settleNotNone ∀ (table: Sql.Table db row) (state: db) (new: 
 --| No value is refused with `NoSuchRow` before a write is sent.
 theorem Sql.Table.unfitNotNone ∀ (table: Sql.Table db row) (new: row) (name: Text):
     table.unfit new ≠ Some (NoSuchRow name) :=
-  match held: table.columns.find (field => !(field.fits new)) with
+  match held: table.unheld new with
     | Some _ => cases
     | None => cases
 
@@ -70,7 +70,7 @@ theorem Sql.Table.setNotNone ∀ (table: Sql.Table db row) (state: db) (changes:
   match made: changes.find (change => table.isMade change.name) with
     | Some _ => (cases, cases)
     | None =>
-      match unfit: changes.find (change => !change.fits) with
+      match unfit: Sql.Change.firstUnheld changes with
         | Some _ => (cases, cases)
         | None => (
           cases,
@@ -224,7 +224,7 @@ test "Sql: a refusal for no row takes back the writes before it, and one known b
     ∧ ((table.deleteExisting Sql.Example.a (Sql.is 3)).then insert).apply [{ a = 3, b = Some 1 }]
       == Ok [{ a = 3, b = None }]
     ∧ (table.setExisting [Sql.to Sql.Example.b (Some 9223372036854775808)] Sql.Example.a (Sql.is 9)).apply []
-      == Err (CantHold "pairs" "b")
+      == Err (CantHold "pairs" "b" Sql.Unheld.OutsideBigint)
     ∧ (table.setExisting [Sql.to Sql.Example.b (Some 9223372036854775808)] Sql.Example.a (Sql.is 9)).steps.isEmpty
     ∧ (table.setExisting [Sql.to Sql.Example.b (Some 4)] Sql.Example.a (Sql.is 1)).apply [
       { a = 1, b = None },

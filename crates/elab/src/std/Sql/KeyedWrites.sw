@@ -92,7 +92,7 @@ theorem Sql.Table.setThatNotTaken ∀ [table: Sql.Table db row] [state: db] (cha
   match made: changes.find (change => table.isMade change.name) with
     | Some change => cases
     | None =>
-      match unfit: changes.find (change => !change.fits) with
+      match unfit: Sql.Change.firstUnheld changes with
         | Some change => cases
         | None =>
           match rule: table.checks.find (check =>

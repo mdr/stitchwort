@@ -3,6 +3,7 @@
 import Std (Json, List, Option, Spelling, Sql, Text)
 import Std.Http (Hole, Path)
 import Std.Sql.Clash (CantHold)
+import Std.Sql.Unheld (WordOfAnother)
 
 -- begin column
 --| What became of a refund. The payment company may add words to these.
@@ -28,7 +29,8 @@ def Paths.refunds: Path (Option Status) := Path.from "refunds" |> .query (Hole.o
 test "any word is stored, but `Pending` isn't written as another word" :=
   ["pending", "under_review"].map Status.spelling.read == [Pending, Other "under_review"]
     ∧ (Refunds.table.insert { id = "rf_1", status = Other "under_review" }).refused == None
-    ∧ (Refunds.table.insert { id = "rf_1", status = Other "pending" }).refused == Some (CantHold "refunds" "status")
+    ∧ (Refunds.table.insert { id = "rf_1", status = Other "pending" }).refused
+      == Some (CantHold "refunds" "status" (WordOfAnother "pending"))
 -- end refused
 
 test "a query parameter" :=

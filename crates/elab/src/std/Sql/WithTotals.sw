@@ -14,7 +14,7 @@ def Sql.Field.within (field: Sql.Field a) (of: FieldOf t a): Sql.Field t :=
     kind = field.kind,
     nullable = field.nullable,
     write = field.write ∘ of.get,
-    fits = field.fits ∘ of.get,
+    unheld = field.unheld ∘ of.get,
     words = field.words
   }
 

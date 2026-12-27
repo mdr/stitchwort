@@ -463,7 +463,7 @@ theorem Sql.Table.insertSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     | None =>
       match kept: table.checks.find (check => !(check.holds new)) with
         | None =>
-          match fit: table.columns.find (field => !(field.fits new)) with
+          match fit: table.unheld new with
             | None => refused
 
 --| A change refused as `Taken` was refused by the table's constraints on
@@ -475,14 +475,14 @@ theorem Sql.Table.changeSettled ∀ (table: Sql.Table db row) (state: db) (new: 
     | None =>
       (match kept: table.checks.find (check => !(check.holds new)) with
         | None =>
-          match fit: table.columns.find (field => !(field.fits new)) with
+          match fit: table.unheld new with
             | None => refused)
     | Some column =>
       match inKey: table.key.columns.contains column.name with
         | True =>
           match kept: table.checks.find (check => !(check.holds new)) with
             | None =>
-              match fit: table.columns.find (field => !(field.fits new)) with
+              match fit: table.unheld new with
                 | None => refused
 
 --| An insert into a table whose keys were distinct is refused as `Taken`

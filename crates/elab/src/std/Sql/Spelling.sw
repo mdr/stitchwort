@@ -1,6 +1,7 @@
 import Sql.Kind (TextKind)
 import Sql.Value (Words)
 import Sql.Wrong (NotAWord)
+import Sql.Unheld (HasU0000, WordOfAnother)
 
 -- A type with a `Spelling` as a column of a database: a text, one of its
 -- words.
@@ -28,7 +29,7 @@ def Spelling.plain (spelling: Spelling a): Sql.Plain a := {
   write = x => Words (spelling.word x),
   text = spelling.word,
   read = text => (spelling.read text).toResult (NotAWord text spelling.words),
-  fits = x => Sql.Plain.ofText.fits (spelling.word x),
+  unheld = Sql.Plain.ofText.unheld ∘ spelling.word,
   sentAs = x => byComputing,
   back = x => rewrite spelling.readWord x
 }
@@ -36,6 +37,12 @@ def Spelling.plain (spelling: Spelling a): Sql.Plain a := {
 --| [`Spelling.plain`] as a column that is never null: a null there is not
 --| read.
 def Spelling.stored (spelling: Spelling a): Sql.Stored a := Sql.Stored.ofPlain [plain := spelling.plain]
+
+--| Why a column can't hold a value that it can't: its word is a known one,
+--| held by the constructor for the others, or has U+0000 in it.
+def Spelling.Open.unheldFor (spelling: Spelling.Open a) (x: a): Sql.Unheld :=
+  let word := spelling.word x
+  if !(spelling.knows x) && (spelling.readKnown word).isSome then WordOfAnother word else HasU0000
 
 --| A type of known words and others ([`Spelling.Open`]) as a column: a
 --| `text` that holds the word, whichever it is. Any text there is read.
@@ -52,7 +59,8 @@ def Spelling.stored (spelling: Spelling a): Sql.Stored a := Sql.Stored.ofPlain [
 --|
 --| `Other "pending"`, which would be read back as `Pending`, can't be
 --| stored: a write of it is refused with `CantHold` and nothing is sent, as
---| one of a text with U+0000 is. A condition that asks for it passes no row,
+--| one of a text with U+0000 is. The reason names the word
+--| (`Sql.Unheld.WordOfAnother "pending"`). A condition that asks for it passes no row,
 --| in the model and in the database. A value that `Status.spelling.read` gives
 --| is never one ([`Spelling.Open.fitsRead`]).
 def Spelling.Open.plain (spelling: Spelling.Open a): Sql.Plain a := {
@@ -60,7 +68,7 @@ def Spelling.Open.plain (spelling: Spelling.Open a): Sql.Plain a := {
   write = x => Words (spelling.columnText x),
   text = spelling.columnText,
   read = text => Ok (spelling.ofColumnText text),
-  fits = x => Sql.Plain.ofText.fits (spelling.columnText x),
+  unheld = x => (spelling.unheldFor x).unless (Sql.fitsText (spelling.columnText x)),
   sentAs = x => byComputing,
   back = x => rewrite spelling.columnBack x
 }
@@ -77,4 +85,5 @@ theorem Spelling.Open.fitsRead ∀ (spelling: Spelling.Open a) (text: Text)
   let clean: Spelling.Open.isMarked text = False := match text with
     | "\u{0}" ++ _ => (Bool.falseNotTrue fits).impossible
     | _ => byComputing
-  rewrite spelling.columnTextOfRead text clean then fits
+  let holds: Sql.fitsText text = True := Eq.trans (HasU0000.unlessNone (Sql.fitsText text)).flipped fits
+  rewrite spelling.columnTextOfRead text clean, holds

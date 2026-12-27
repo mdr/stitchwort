@@ -271,7 +271,7 @@ test "Sql: narrowed before is the first of what is left, and narrowed after is s
 
 test "Sql: a text settles a tie by code point" :=
   let named: Sql.Field (Nat, Text) :=
-    { name = "name", kind = TextKind, nullable = False, write = row => Words row.snd, fits = _ => True }
+    { name = "name", kind = TextKind, nullable = False, write = row => Words row.snd, unheld = _ => None }
   named.settling.text == "\"name\" collate \"C\""
     ∧ [(1, "a"), (2, "Z"), (3, "É")].sortOn named.settling.rank |> .map .fst == [2, 1, 3]
 

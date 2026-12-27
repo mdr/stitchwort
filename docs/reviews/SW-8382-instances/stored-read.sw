@@ -16,7 +16,7 @@ instance Size.stored: Sql.Stored Size := {
     | Small => Sql.Value.Whole 1
     | Large => Sql.Value.Whole 10,
   read = text => ((Sql.Stored.the: Sql.Stored Nat).read text).map Size.of,
-  fits = _ => True,
+  unheld = _ => None,
   back = cases
 }
 
