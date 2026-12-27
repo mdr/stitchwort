@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.size 157a61e172af49fdf4faa8662c96d6ab9f38298e15d6306caf82db335efaed7d
+Main.rows 226ba52fd5e75ef6dcd43084e1d46d23d8024d0881eae51acb103a91921d93d2
+Main.rows.%match1 1b5e1e05f32b8c3016950b5ee98532ded783b6230bab23fecfcb67d1117cf4c1
+Main.test "the first row has one seat and the others two" 152c7f6d2efe5665d859d71232fbc5d977865fc65afc7738cd5e8855201b1a44

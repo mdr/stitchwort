@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.weigh 4d379f864038ce52b1cb40d3923d9780969599128710adb8ddfec0380ad7cd03
+Main.weigh.eq1 42919236f6905e6a4653d5f8b3e421cca9489b231be67f7efb53e15e2ce13c01
+Main.weigh.eq2 3809e7e5166338714b8dd9e26db7319d66e0112809a9cfe5d4b977afdc4c458f
+Main.weighSeat fe0e1525a5eb229cf8308706e76eb9dcffeafe7e2240a7cc092273d8ebe46ae1
+Main.weighSeat.%match1 4ced8780624ef73482aff142727db8426c82616dc21752cb8fb58ddebb30280d
+Main.test "a seat weighs one more than its number" edc42096c6cd0f2ef2c74477380cb2d4996b2ea87262df5d4307ab30943f06e6
