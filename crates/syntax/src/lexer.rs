@@ -356,6 +356,15 @@ pub struct Recovered {
     pub failures: Vec<LexFailure>,
 }
 
+/// Where `text` writes the literal `number`, in order.
+pub fn literals_of(file: FileId, text: &str, number: u64) -> Vec<Span> {
+    let number = BigUint::from(number);
+    (lex_recovering(file, text).tokens.into_iter())
+        .filter(|token| matches!(&token.tok, Tok::Num(n) if *n == number))
+        .map(|token| token.span)
+        .collect()
+}
+
 /// Whether a line starting with `line` can begin a declaration (or its
 /// attributes): it starts in column 0 with something other than a comment, or
 /// a bracket or `:=` that continues the line before.

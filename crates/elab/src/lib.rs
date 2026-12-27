@@ -224,6 +224,7 @@ mod undo;
 mod unify;
 #[cfg(test)]
 mod unify_conv_tests;
+mod unrolled_literal;
 mod update_lemmas;
 
 use crate::derive::Derivation;

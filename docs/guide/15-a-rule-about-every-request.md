@@ -28,6 +28,8 @@ The next five sections do steps 2 to 6 for the workshop.
 
 Keep to a theorem for each handler. A mistake is then shown at the handler it is in, and mostly in seconds. In one big proof the check can take minutes to reach it. While you work on one theorem, `stitchwort check --only finishedAnswers workshop.sw` checks that one. In a project, give the theorem's full name and no file.
 
+A large number that the program counts down from, such as the 1000 of `pages 1000`, is a parameter in a theorem (`most`, for `pages most`). Written out, the proof may go through all thousand steps.
+
 ## The writes
 
 <!-- snippet: workshop.sw#writes-keep -->
