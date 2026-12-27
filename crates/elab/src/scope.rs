@@ -3912,6 +3912,10 @@ impl Elaborator {
                 ));
             }
         }
+        // The project's own comes before the library's: only it can be the
+        // line `try:` offers. A library import beside the project's namespace
+        // of the same name would clash with it.
+        let mut in_project = false;
         // A namespace imported as a qualifier names nothing on its own.
         if !name.text.contains('.') && !self.unit.loading_prelude {
             let imported = self.imported_namespaces(&name.text);
@@ -3922,6 +3926,9 @@ impl Elaborator {
                     key,
                     name.text
                 ));
+                in_project = imported
+                    .iter()
+                    .any(|key| self.session.project.is_namespace(key));
             }
         }
         // A function another namespace adds to a type, which this file sees,
@@ -4020,9 +4027,6 @@ impl Elaborator {
                 d = d.with_import(namespace, first);
             }
         }
-        // A name of the project's own comes before the library's: only it
-        // can be the line `try:` offers.
-        let mut in_project = false;
         if !has_other_name && let Some((note, import)) = self.declared_in_project_note(&name.text) {
             in_project = true;
             d = d.with_note(note);
@@ -4064,7 +4068,12 @@ impl Elaborator {
                 .collect();
             keys.sort_by_key(|k| self.written_in_full(k));
             if value && let Some(index) = self.library_index() {
-                keys.retain(|k| index.explicit_arity(k).is_none_or(|arity| arity == 0));
+                // A type isn't meant as a value with or without its
+                // arguments, so they say nothing of it.
+                keys.retain(|k| {
+                    index.explicit_arity(k).is_none_or(|arity| arity == 0)
+                        || index.body_role(k) == Some(BodyRole::Other)
+                });
             }
             // Where the call stands tells a definition from a theorem: a
             // proof is wanted in a theorem's body, a value in a definition's
