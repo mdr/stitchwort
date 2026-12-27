@@ -181,6 +181,26 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 26 Dec 2026
 
+### SW-8621: a call that fails isn't elaborated again where the second attempt is the first
+
+- **Problem:** a call with a `_` that fails is elaborated again to learn the `_`
+  from a later argument as written (`holes_by_arguments`). A lambda counted as such
+  an argument, though lambdas are never compared that way, so every law about a
+  handler was elaborated twice. No metric counted it.
+- **Change:** the second attempt is left out where nothing in it could differ from
+  the first (`fallback_with_holes` in `crates/elab/src/check/compare.rs`);
+  `STITCHWORT_RETRY_METRICS` counts the ones made.
+- **Steps:** a trial's `settledByKeeps` 343.5 M to 138.6 M; three laws around a
+  false claim 7.6 M to 4.9 M; `handler-rule-false.sw` with three tests 200.9 M to
+  200.1 M; the guide's bakery with a wrong write 313.4 M, unchanged; the trial's
+  `paidKeeps` has no verdict, before or after. The errors shown and the library's
+  hashes are the same.
+- **Rejected:** remembering a lambda that failed in a check to be undone: a
+  throwaway build took `settledByKeeps` to 292 M, and `paidKeeps` to a verdict in
+  4,646 M steps, six minutes.
+- **Why it's safe, and what is left:**
+  [error-retry-cost.md](../proposals/error-retry-cost.md) §12.
+
 ### SW-8596: a wrong rule about a handler is refused in steps that don't double with each test
 
 - **Problem:** two calls whose arguments differ were compared again by their

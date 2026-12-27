@@ -1370,6 +1370,7 @@ pub(super) fn explicit_arg_failed<'a>(
             .0
             {
                 Ok(checked) => {
+                    super::compare::note_rescued(cx);
                     let ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &checked))?;
                     return Ok((Term::app(term, checked), ty));
                 }
@@ -1427,7 +1428,7 @@ pub(super) fn by_arguments_first(
     held: &Held<'_>,
 ) -> Result<Option<(Term, Value)>> {
     let waiting = held.hold_lambdas && ready.snapshot.is_some();
-    let after_holes = held.holes_by_arguments && ready.hole_of.is_none();
+    let after_holes = (held.holes_by_arguments || held.holes_watched) && ready.hole_of.is_none();
     // A `_` inferred has an unknown type, which the comparison just sets
     // to `dom`: what checking it against `dom` makes, without the notes
     // [`hole_against`] keeps for its report (a proof left as `_`).
@@ -1435,6 +1436,10 @@ pub(super) fn by_arguments_first(
         || !(waiting || after_holes)
         || !crate::interfaces::has_unsolved(cx, &ready.dom)?
     {
+        return Ok(None);
+    }
+    if !waiting && !held.holes_by_arguments {
+        super::compare::note_compared(cx);
         return Ok(None);
     }
     by_arguments_in_place(cx, &ready.term, &ready.cod, value, &ready.dom)
@@ -1527,6 +1532,8 @@ pub(super) struct Held<'a> {
     /// Whether this is the application [`holes_by_arguments`] elaborates
     /// again.
     holes_by_arguments: bool,
+    /// Whether it is one that would be elaborated so if it failed.
+    holes_watched: bool,
     queued_from: usize,
     metas_from: usize,
 }
@@ -1571,6 +1578,7 @@ impl<'a> Held<'a> {
             expecting_named,
             hold_lambdas,
             holes_by_arguments,
+            holes_watched: super::compare::holes_watched(cx, args),
             queued_from,
             metas_from,
         }

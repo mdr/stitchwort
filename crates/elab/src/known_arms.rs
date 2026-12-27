@@ -177,6 +177,14 @@ pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
     taken(e).saturating_add(e.decl.known_arms.saved.get())
 }
 
+/// Counts what was done since [`steps`] was `since` once more: a second
+/// attempt that would have been the same, and isn't made.
+pub(crate) fn count_again(e: &crate::Elaborator, since: u64) {
+    let took = steps(e).saturating_sub(since).min(MOST_STEPS);
+    let saved = &e.decl.known_arms.saved;
+    saved.set(saved.get().saturating_add(took));
+}
+
 struct FailedArm {
     at: At,
     /// The arm's right-hand side, printed: its shape and every span, without
@@ -201,6 +209,8 @@ struct FailedArm {
     /// Whether a lambda had been put off ([`LambdaWaits::Used`]), which the
     /// application around it is to be told again.
     put_off: bool,
+    /// How many retries in it were accepted ([`Decl::holes_rescued`]).
+    rescued: u64,
     error: Diagnostic,
 }
 
@@ -316,6 +326,7 @@ pub(crate) struct Began {
     lambda_rows: u64,
     second_tries: usize,
     further: crate::further::ArmBegan,
+    rescued: u64,
     identity: u64,
 }
 
@@ -334,6 +345,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         lambda_rows: cx.e.attempt.lambda_rows.borrow().changes(),
         second_tries: cx.e.decl.rewrite_places.borrow().second_tries_left(),
         further: cx.e.decl.further.arm_began(),
+        rescued: cx.e.decl.holes_rescued.get(),
         identity: cx.identity(),
     }
 }
@@ -379,6 +391,8 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
         crate::unfold_path::note_kept();
     }
     cx.e.decl.further.repeat(&arm.further);
+    let rescued = &cx.e.decl.holes_rescued;
+    rescued.set(rescued.get() + arm.rescued);
     if arm.put_off {
         LambdaWaits::put_off(cx);
     }
@@ -456,6 +470,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         waiting,
         further,
         put_off: cx.e.decl.lambda_waits.get() == LambdaWaits::Used,
+        rescued: cx.e.decl.holes_rescued.get() - began.rescued,
         error: error.clone(),
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
@@ -743,6 +758,9 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         stuck_on_goal: _,
         equation_wanted: _,
         holes_retry_skipped: _,
+        // Counted again where an arm is known to fail
+        // ([`FailedArm::rescued`]).
+        holes_rescued: _,
         builds: _,
         // The same all through an attempt at a body, or only added to by it:
         // the first check of the arm has added what another would.

@@ -26,7 +26,7 @@ pub(super) fn fallback_named(
     // out of line (SW-8575).
     let result = match holes_retry_key(expr) {
         Some(key) => fallback_with_holes(cx, expr, (expected, named), key)?,
-        None => fallback_once(cx, expr, expected, named),
+        None => fallback_once(cx, expr, expected, named).0,
     };
     match result {
         Ok(term) => Ok(term),
@@ -34,14 +34,23 @@ pub(super) fn fallback_named(
     }
 }
 
-/// [`fallback_named`], once.
-fn fallback_once(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
-    if cx.e.decl.no_propagation.get() == 0
-        && let Some(found) = propagate(cx, expr, expected, named)?
-    {
-        return found;
+/// [`fallback_named`], once, and whether that was [`fallback_inferred`]
+/// alone, with nothing tried before it.
+fn fallback_once(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> (Result<Term>, bool) {
+    let propagated = match cx.e.decl.no_propagation.get() {
+        0 => propagate(cx, expr, expected, named),
+        _ => Ok(None),
+    };
+    match propagated {
+        Ok(Some(found)) => (found, false),
+        Err(e) => (Err(e), false),
+        Ok(None) => (fallback_inferred(cx, expr, expected, named), true),
     }
-    fallback_inferred(cx, expr, expected, named)
 }
 
 /// [`fallback_named`] of a call with a `_` that a later argument may fix
@@ -56,8 +65,10 @@ fn fallback_with_holes(
 ) -> Result<Result<Term>> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let from = watch_holes(cx, expr);
-    let result = fallback_once(cx, expr, expected, named);
-    let fixed_later = unwatch_holes(cx, from);
+    let rescued = cx.e.decl.holes_rescued.get();
+    let steps = crate::known_arms::steps(cx.e);
+    let (result, inferred) = fallback_once(cx, expr, expected, named);
+    let (fixed_later, compared) = unwatch_holes(cx, from);
     Ok(match result {
         Err(e)
             if fixed_later
@@ -67,6 +78,15 @@ fn fallback_with_holes(
             if cx.e.decl.holes_retry.get() == HolesRetry::Deferred {
                 cx.e.decl.holes_retry_skipped.set(true);
                 return Err(e);
+            }
+            // The same again, from the same state: not propagated then or
+            // now, no argument to compare in another way, and nothing inside
+            // that a retry the second attempt doesn't make had accepted
+            // (docs/proposals/error-retry-cost.md §12).
+            if inferred && !compared && cx.e.decl.holes_rescued.get() == rescued {
+                snapshot.restore(cx);
+                crate::known_arms::count_again(cx.e, steps);
+                return Ok(Err(e));
             }
             holes_by_arguments(cx, expr, (expected, named), key, snapshot, e)
         }
@@ -261,19 +281,42 @@ pub(super) fn watch_holes(cx: &Ctx, expr: &Expr) -> usize {
     let from = watched.len();
     let (_, args) = spine(expr);
     watched.extend(args.iter().filter_map(|a| match a {
-        Arg::Explicit(hole @ Expr::Hole(_)) => Some((std::ptr::from_ref(*hole) as usize, false)),
+        Arg::Explicit(hole @ Expr::Hole(_)) => Some(crate::state::WatchedHole {
+            at: std::ptr::from_ref(*hole) as usize,
+            fixed_later: false,
+            compared: false,
+        }),
         _ => None,
     }));
     from
 }
 
 /// Ends the watch [`watch_holes`] began at `from`: whether a later
-/// argument's parameter type mentioned one of the `_`s.
-pub(super) fn unwatch_holes(cx: &Ctx, from: usize) -> bool {
+/// argument's parameter type mentioned one of the `_`s, and whether an
+/// argument would be compared in another way by [`holes_by_arguments`].
+pub(super) fn unwatch_holes(cx: &Ctx, from: usize) -> (bool, bool) {
     let mut watched = cx.e.decl.holes_watched.borrow_mut();
-    let fixed = watched[from..].iter().any(|&(_, fixed)| fixed);
+    let fixed = watched[from..].iter().any(|hole| hole.fixed_later);
+    let compared = watched[from..].iter().any(|hole| hole.compared);
     watched.truncate(from);
-    fixed
+    (fixed, compared)
+}
+
+/// Whether one of `args` is a `_` of the application [`watch_holes`] watches
+/// the arguments of now.
+pub(super) fn holes_watched(cx: &Ctx, args: &[Arg]) -> bool {
+    cx.e.decl.holes_watched.borrow().last().is_some_and(|hole| {
+        args.iter()
+            .any(|a| matches!(a, Arg::Explicit(e) if std::ptr::from_ref(*e) as usize == hole.at))
+    })
+}
+
+/// Notes, for the application watched now, an argument that
+/// [`holes_by_arguments`] would compare in another way.
+pub(super) fn note_compared(cx: &Ctx) {
+    if let Some(hole) = cx.e.decl.holes_watched.borrow_mut().last_mut() {
+        hole.compared = true;
+    }
 }
 
 /// At the argument `value`, written `_`, of an application whose type after
@@ -283,10 +326,10 @@ pub(super) fn unwatch_holes(cx: &Ctx, from: usize) -> bool {
 pub(super) fn note_fixed_later(cx: &Ctx, value: &Expr, rest: &Term, later: &[Arg]) {
     let at = std::ptr::from_ref(value) as usize;
     let mut watched = cx.e.decl.holes_watched.borrow_mut();
-    if let Some(entry) = watched.iter_mut().rev().find(|(hole, _)| *hole == at)
-        && !entry.1
+    if let Some(entry) = watched.iter_mut().rev().find(|hole| hole.at == at)
+        && !entry.fixed_later
     {
-        entry.1 = written_later_mentions_it(rest, later);
+        entry.fixed_later = written_later_mentions_it(rest, later);
     }
 }
 
@@ -297,7 +340,8 @@ pub(super) fn note_fixed_later(cx: &Ctx, value: &Expr, rest: &Term, later: &[Arg
 /// argument, compared with its parameter type by the arguments of the two
 /// calls ([`by_arguments_first`]), can say what the `_` is as written;
 /// without one, [`holes_by_arguments`] would elaborate the call the same way
-/// again. True where the types can't tell: a later argument given by name,
+/// again; so it would where that argument is a lambda, which is never compared
+/// so ([`fallback_with_holes`] looks). True where the types can't tell: a later argument given by name,
 /// or one the `∀`s written in `rest` don't reach.
 pub(super) fn written_later_mentions_it(rest: &Term, later: &[Arg]) -> bool {
     if later
@@ -358,11 +402,20 @@ pub(super) fn holes_by_arguments(
 ) -> Result<Term> {
     let said = snapshot.restore_saying(cx);
     let snapshot = crate::undo::Snapshot::take(cx);
+    let fired = crate::retries::fire(
+        crate::retries::Site::HolesByArguments,
+        Some(expr.span()),
+        &failed,
+    );
     cx.e.decl.holes_by_arguments.set(key);
     let again = fallback_inferred(cx, expr, expected, named);
     cx.e.decl.holes_by_arguments.set(0);
+    fired.outcome(&again);
     match again {
-        Ok(term) => Ok(term),
+        Ok(term) => {
+            note_rescued(cx);
+            Ok(term)
+        }
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
@@ -370,6 +423,13 @@ pub(super) fn holes_by_arguments(
             Err(failed)
         }
     }
+}
+
+/// Notes that something elaborated again was accepted
+/// ([`Decl::holes_rescued`](crate::state::Decl::holes_rescued)).
+pub(super) fn note_rescued(cx: &Ctx) {
+    let rescued = &cx.e.decl.holes_rescued;
+    rescued.set(rescued.get() + 1);
 }
 
 /// `value |> f` checked as the call it is ([`fallback_named`]).
