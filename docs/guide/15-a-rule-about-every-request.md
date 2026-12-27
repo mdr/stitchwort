@@ -275,7 +275,7 @@ The first theorem is about no rule in particular. It says that the service keeps
 1. **The routes and the request.** `_` finds the routes inside `respond`.
 2. **What is to be proved**, with the routes' answer left open: the theorem's own statement, and `answer ()` where it has `respond request`.
 3. **A proof for every refusal**, `(error => before)`. A refusal has done nothing to the shop. That is the library's 404 and 405, and every address, query or body that a route can't read.
-4. **One proof for each route**, in the list's order, then `()`. For a `Route.on` it is `Route.handles` with a proof about its handler, and for a `Route.fixed` it is `Route.fixedHandles`. A route that only reads has `before`, or `(listedReads day).keeps before` ([below](#handlers-of-other-shapes)).
+4. **One proof for each route**, in the list's order, then `()`. For a `Route.on` it is `Route.handles` with a proof about its handler, as it is for a `Route.serving` ([below](#routes-made-from-endpoints)), and for a `Route.fixed` it is `Route.fixedHandles`. A route that only reads has `before`, or `(listedReads day).keeps before` ([below](#handlers-of-other-shapes)).
 
 Add a route that marks a job done without charging, and `everyRequest` stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes. If you write `before` for the new route, the error is at that `before`, and shows the write that its handler makes. The new route is a third that writes, so it needs a third fact beside `books` and `finishes`, and then every rule has to have a proof for it.
 
@@ -834,6 +834,76 @@ theorem finishedByKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (bef
 `cases known, there, saving` makes one case for each way the handler can end. In each, what the case says is a fact that `byFacts` can use, so `signedKeeps` applies where the write was saved.
 
 Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
+
+### Routes made from endpoints
+
+The routes of a service may be made from endpoints, as in [chapter 12](12-write-a-service.md#one-definition-for-both-sides). This one is a shop's. It says where a parcel is, asks the carrier again, and keeps the shop's notes:
+
+<!-- snippet: ../../../examples/accept/http-endpoint-rule.sw@respond -->
+```stitchwort
+def respond (carrier: Origin) (request: Request): {Client, Clock, Sql Shop, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.serving Desk.place placed,
+      Route.serving Desk.look (id => looked carrier id),
+      Route.serving Desk.note ((parcel, new) => noted parcel new)
+    ]
+    request
+```
+
+The law and its lines are the same: `Route.handles` for each `Route.serving`. One thing is different. The handler gives a value, and the route writes a response from it, so what the route's line has to prove is about `Desk.look.write (looked carrier id)`. For the database that makes no difference, and `mapAnswer` says so:
+
+<!-- snippet: ../../../examples/accept/http-endpoint-rule.sw@everyRequest -->
+```stitchwort
+theorem everyRequest ∀ [rule: Shop → Prop] (moves: ∀ (id: Nat) (place: Text) => (moving id place).Keeps rule)
+    (adds: ∀ (parcel: Nat) (new: NewNote) => (adding parcel new).Keeps rule) (carrier: Origin) (request: Request)
+    (shop: Shop) (way: Sql.Way) (now: Instant) (answers: Client.Answers) (before: rule shop):
+    Sql.keeps rule shop way (Sql.outcomeAt now (() => Client.given answers (() => respond carrier request))) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps rule shop way (Sql.outcomeAt now (() => Client.given answers (() => answer ()))))
+    (error => before)
+    (
+      Route.handles (id =>
+        (Sql.StepsCalling.mapAnswer (Sql.StepsCalling.noCallsOrClock (placedReads id rule))).keeps before),
+      Route.handles (id => (Sql.StepsCalling.mapAnswer (lookedSteps carrier id (moves id))).keeps before),
+      Route.handles ((parcel, new) =>
+        (Sql.StepsCalling.mapAnswer (Sql.StepsCalling.noCallsOrClock (notedSteps parcel new (adds parcel new)))).keeps
+            before),
+      ()
+    )
+```
+
+- It is about any rule that the service's two writes keep: `moving` puts a parcel in another place, and `adding` adds a note.
+- The handlers are proved apart, each as itself: `lookedSteps` is about `looked carrier id`.
+- `mapAnswer` is there for each kind of proof: `Sql.Steps.mapAnswer`, `Sql.StepsWithClock.mapAnswer` and `Sql.StepsCalling.mapAnswer`. For a theorem that says `Sql.keeps`, as this chapter's do, it is `Sql.keepsMapAnswer`, and `Sql.keepsMapAnswerAt` if it is about `Sql.outcomeAt`: `Route.handles (new => Sql.keepsMapAnswer (bookedKeeps shop way new before))`.
+- This service calls the carrier, so its theorem has any `answers`, and its handlers are followed with `Sql.StepsCalling`. [Chapter 16](16-somebody-elses-api.md#the-workers-round) explains it, and what `noCallsOrClock` is for.
+
+Then no request loses a note, whatever it is:
+
+<!-- snippet: ../../../examples/accept/http-endpoint-rule.sw@noNoteIsLost -->
+```stitchwort
+theorem noNoteIsLost ∀ (note: Note) (carrier: Origin) (request: Request) (shop: Shop) (way: Sql.Way)
+    (now: Instant) (answers: Client.Answers)
+    (before: note ∈ shop.notes):
+    Sql.keeps
+      (shop => note ∈ shop.notes)
+      shop
+      way
+      (Sql.outcomeAt now (() => Client.given answers (() => respond carrier request))) :=
+  everyRequest
+    (moves := id place shop after before done => rewrite (moving id place).savedIs shop after done then before)
+    (adds := parcel new shop after id before done =>
+      rewrite (adding parcel new).savedIs shop id after done then Inr before)
+    carrier
+    request
+    shop
+    way
+    now
+    answers
+    before
+```
+
+The whole program is [http-endpoint-rule.sw](../../examples/accept/http-endpoint-rule.sw).
 
 ## About the answer
 
