@@ -600,6 +600,7 @@ fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
         Apart::Checked(term) => return Ok(term),
         Apart::Unchanged => return check_match_retried(cx, expr, goal),
         Apart::Failed(first) => first,
+        Apart::FailedElsewhere(first) => return Err(*first),
     };
     let _noted = crate::progress::retrying(cx.e, &first);
     let fired = crate::retries::fire(crate::retries::Site::MatchApart, Some(expr.span()), &first);
@@ -621,6 +622,9 @@ enum Apart {
     Checked(Term),
     /// It failed, and was undone.
     Failed(Box<Diagnostic>),
+    /// The same, before anything was compared with an unknown of the goal: it
+    /// fails so against the goal as it is too.
+    FailedElsewhere(Box<Diagnostic>),
 }
 
 /// A `match` against `goal`. Made again without the partial unfold if it
@@ -695,6 +699,11 @@ fn unknowns_of_matched(
 /// unknown, if that fails, or if it leaves one of them unknown: the caller
 /// then checks the `match` against `goal` as it is, which a type that does
 /// depend on a matched variable needs.
+///
+/// Not if it failed before anything was compared with one of them, as for a
+/// mistake inside a local function defined in an arm. Such unknowns are all
+/// that the two ways differ in, so the other fails there too; and each level
+/// of functions defined in each other checked the mistake twice (SW-8761).
 fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> {
     let (scrutinees, _, _, _) = parts(expr);
     let matched: Vec<usize> = scrutinees.iter().filter_map(|s| variable(cx, s)).collect();
@@ -720,6 +729,7 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
+    let reported = cx.e.attempt.branch_errors.borrow().len();
     let mut apart = Vec::new();
     let mut narrowed = true;
     for unknown in &found {
@@ -736,8 +746,23 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
         }
         apart.push(fresh);
     }
+    let mut compared = true;
     let first = if narrowed {
-        match check_match_retried(cx, expr, goal) {
+        // What the goal holds now: narrowing may have solved the fresh unknown
+        // by yet another one.
+        let mut held = Vec::new();
+        for fresh in &apart {
+            if let Value::Neutral(Head::Meta(m), _) =
+                stitchwort_core::value::force(&cx.g(), fresh.clone())?
+            {
+                held.push(m);
+            }
+        }
+        let all = held.len() == apart.len();
+        let watched = cx.metas().watch(held.into_iter());
+        let result = check_match_retried(cx, expr, goal);
+        compared = cx.metas().unwatch(watched) || !all;
+        match result {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             result => Some(result),
         }
@@ -757,10 +782,17 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
             return Ok(Apart::Checked(term.clone()));
         }
     }
-    snapshot.restore(cx);
+    // The errors of the other arms, reported beside the first's.
+    let others = cx.e.attempt.branch_errors.borrow_mut().split_off(reported);
+    let said = snapshot.restore_saying(cx);
     cx.written_goal = written;
     Ok(match first {
-        Some(Err(e)) => Apart::Failed(Box::new(e)),
+        Some(Err(e)) if compared => Apart::Failed(Box::new(e)),
+        Some(Err(e)) => {
+            said.again(cx);
+            cx.e.attempt.branch_errors.borrow_mut().extend(others);
+            Apart::FailedElsewhere(Box::new(e))
+        }
         _ => Apart::Unchanged,
     })
 }

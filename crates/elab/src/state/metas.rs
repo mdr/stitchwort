@@ -18,6 +18,8 @@ use stitchwort_core::machine::{Transparency, TransparencyGuard};
 use stitchwort_core::{BigUint, DefId, Name, Term, Value};
 use stitchwort_syntax::Span;
 
+use super::ScopedCell;
+
 /// A metavariable created by the elaborator. Solutions are closed values
 /// (functions of the variables in scope where the metavariable was created).
 #[derive(Clone)]
@@ -204,6 +206,12 @@ pub struct MetaStore {
     /// mismatch is worded, where several are compared and its notes name
     /// them; elsewhere a lone unknown prints as the plain `_n`.
     pub label_subscripts: Cell<bool>,
+    /// The unknowns that tries going on have made and [watch](Self::watch),
+    /// each with whether a comparison has looked at it. Cleared with `metas`.
+    watched: RefCell<Vec<(usize, bool)>>,
+    /// Whether a comparison is going on while some are watched
+    /// ([`MetaStore::comparing`]).
+    watching: Cell<bool>,
 }
 
 impl Default for MetaStore {
@@ -225,6 +233,8 @@ impl Default for MetaStore {
             print_labels: Default::default(),
             meta_epoch: Rc::new(Cell::new(1)),
             label_subscripts: Cell::new(false),
+            watched: Default::default(),
+            watching: Cell::new(false),
         }
     }
 }
@@ -283,7 +293,41 @@ impl MetaStore {
     /// whose unknowns are gone: an open goal's context is shown after, and
     /// may still hold one (the call of a proof lifted from the body).
     pub fn meta_solution(&self, m: usize) -> Option<Value> {
+        if self.watching.get() {
+            self.looked_at(m);
+        }
         self.metas.borrow().get(m)?.solution.clone()
+    }
+
+    /// Notes, until [`MetaStore::unwatch`] is given what this returns,
+    /// whether a comparison looks at one of `unknowns`, or it is solved.
+    /// Undoing a try leaves the notes.
+    pub(crate) fn watch(&self, unknowns: impl Iterator<Item = usize>) -> usize {
+        let mut watched = self.watched.borrow_mut();
+        let from = watched.len();
+        watched.extend(unknowns.map(|m| (m, false)));
+        from
+    }
+
+    /// Whether any of those watched since `from` was looked at.
+    pub(crate) fn unwatch(&self, from: usize) -> bool {
+        let mut watched = self.watched.borrow_mut();
+        // Gone if the unknowns were cleared meanwhile.
+        let looked_at = (watched.get(from..)).is_none_or(|w| w.iter().any(|&(_, at)| at));
+        watched.truncate(from);
+        looked_at
+    }
+
+    /// Notes what a comparison looks at while the guard lives.
+    pub(crate) fn comparing(&self) -> ScopedCell<'_, bool> {
+        ScopedCell::set(&self.watching, !self.watched.borrow().is_empty())
+    }
+
+    #[cold]
+    fn looked_at(&self, m: usize) {
+        for (watched, looked_at) in self.watched.borrow_mut().iter_mut() {
+            *looked_at |= *watched == m;
+        }
     }
 
     pub fn new_meta(&self, span: Span) -> usize {
@@ -466,6 +510,7 @@ impl MetaStore {
     }
 
     pub fn solve_meta(&self, m: usize, solution: Value) {
+        self.looked_at(m);
         let old = self.metas.borrow_mut()[m].solution.replace(solution);
         if old.is_some() {
             self.closed_solutions.borrow_mut().clear();
@@ -555,7 +600,10 @@ impl MetaStore {
             fallbacks_given: _,
             meta_epoch: _,
             label_subscripts: _,
+            watched,
+            watching: _,
         } = self;
+        watched.swap(&other.watched);
         metas.swap(&other.metas);
         meta_trail.swap(&other.meta_trail);
         trail_stamps.swap(&other.trail_stamps);
@@ -639,6 +687,9 @@ impl MetaStore {
             // Only grows.
             fallbacks_given: _,
             label_subscripts: _,
+            // Of the tries going on, which take their own out.
+            watched: _,
+            watching: _,
         } = self;
         let mut metas = metas.borrow_mut();
         let mut trail = meta_trail.borrow_mut();
@@ -712,8 +763,11 @@ impl MetaStore {
             solved_in: _,
             fallbacks_given: _,
             label_subscripts: _,
+            watched,
+            watching: _,
         } = self;
         self.metas_taken_back();
+        watched.borrow_mut().clear();
         metas.borrow_mut().clear();
         frozen_metas.borrow_mut().clear();
         subject_log.borrow_mut().clear();

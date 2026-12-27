@@ -42,6 +42,7 @@ pub(super) fn run_undone(g: &Unifier<'_>, pair: Task) -> Result<bool> {
 #[inline(never)]
 pub(super) fn run_outermost(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
     let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
+    let _looks = g.store.comparing();
     run_tasks(g, work, false)
 }
 

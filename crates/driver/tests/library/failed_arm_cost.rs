@@ -129,3 +129,80 @@ fn routes_written_out_are_not_compared_again_with_their_rows_unknown() {
         "the routes written out add {added} steps to {found}, over {WRITTEN_LIMIT}"
     );
 }
+
+/// The most steps more that a mistake under nine levels of functions may take
+/// than one under three: 97,000 after SW-8761, 5.9 M before.
+const NESTED_LIMIT: u64 = 500_000;
+
+/// `levels` local functions, each defined in the one before, with the sum
+/// `sum` in the innermost.
+fn nested(levels: usize, sum: &str) -> String {
+    let mut text = "import Std (Emit, State)\n\n\
+                    def nested: {State Nat, Emit Text} Nat :=\n"
+        .to_string();
+    for level in 0..levels {
+        let at = "  ".repeat(level + 1);
+        text.push_str(&format!(
+            "{at}let level{level} := () =>\n{at}  State.put 1\n{at}  Emit.emit \"line\"\n"
+        ));
+    }
+    text.push_str(&format!("{}{sum}\n", "  ".repeat(levels + 1)));
+    for level in (0..levels).rev() {
+        text.push_str(&format!("{}level{level} ()\n", "  ".repeat(level + 1)));
+    }
+    text
+}
+
+/// Each level checked the mistake twice, against its result's type kept from
+/// depending on the `()` and then as it was, though neither had said anything
+/// of that type (SW-8761).
+#[test]
+fn a_mistake_in_nested_local_functions_is_not_found_twice_at_each_level() {
+    let taken = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = Session::for_stack(STACK);
+        assert_eq!(
+            load(&mut session, "import Std (Emit, State)\n").1,
+            Vec::<String>::new()
+        );
+        let mark = session.mark();
+        // Where two arms are wrong, both are still reported.
+        let two = "import Std (Emit, List, Nat, Option)\n\n\
+                   def two (o: Option Nat) (xs: List Nat): {Emit Text} Nat :=
+  let f := () =>
+    Emit.emit \"line\"
+    match o with
+      | None => 1 + \"text\"
+      | Some n => xs.nope
+  f ()
+";
+        assert_eq!(
+            load(&mut session, two).1,
+            [
+                "E-TYPE-MISMATCH: `+` works on `Nat`, `Int`, `Float` and `Rat`",
+                "E-UNKNOWN-FIELD: `List` has no field or function `nope`"
+            ]
+        );
+        session.rewind(&mark);
+        [3, 6, 9].map(|levels| {
+            let (right, none) = load(&mut session, &nested(levels, "1 + 1"));
+            assert_eq!(none, Vec::<String>::new());
+            session.rewind(&mark);
+            let (wrong, errors) = load(&mut session, &nested(levels, "1 + \"text\""));
+            assert_eq!(
+                errors,
+                ["E-TYPE-MISMATCH: `+` works on `Nat`, `Int`, `Float` and `Rat`"]
+            );
+            session.rewind(&mark);
+            println!("{levels} levels: {right} steps, {wrong} with the mistake");
+            wrong
+        })
+    })
+    .remove(0);
+    // Each has the library files it uses in it too, so only a difference is
+    // the program's own.
+    let more = taken[2].saturating_sub(taken[0]);
+    assert!(
+        more < NESTED_LIMIT,
+        "at 3, 6 and 9 levels it is refused in {taken:?} steps: {more} more, over {NESTED_LIMIT}"
+    );
+}

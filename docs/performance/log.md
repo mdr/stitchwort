@@ -181,6 +181,20 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 27 Dec 2026
 
+### A mistake in nested local functions is found once (SW-8761)
+
+- **Problem:** in a function that performs, each `let level := () => …` around a mistake had
+  its body checked twice (`match_apart`): 7, 63 and 511 more checks at 3, 6 and 9 levels.
+- **Change:** the second check is made only if a comparison looked at an unknown of the
+  result's type in the first. Otherwise nothing that differs between them was used
+  ([error-retry-cost.md](../proposals/error-retry-cost.md), section 16).
+- **Measured:** none fire at 3, 6 and 9 levels. A mistake under nine levels takes 97,000 steps
+  more than under three; it took 5.9 M more.
+- **Tried and mended on the way:** the first version watched the unknown it had made, but
+  narrowing the goal can solve that one by another, which was then compared unseen.
+- **Not touched:** the right program's own cost, which grows too: 1.2 M steps more at six
+  levels than at three, 14.5 M more at nine.
+
 ### A failed proof under matches, and a service's routes written out (SW-8766)
 
 Steps of the checker, measured; the account is in
