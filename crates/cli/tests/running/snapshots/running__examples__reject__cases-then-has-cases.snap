@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-RANGE] Hint: write `List.range 0 20` as the range `0 ..< 20`
+    ╭─[ reject/cases-then-has-cases.sw:23:3 ]
+    │
+ 23 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
+    │   ───────┬───────  
+    │          ╰───────── write `0 ..< 20`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[L-RANGE] Hint: write `List.range 0 66` as the range `0 ..< 66`
+    ╭─[ reject/cases-then-has-cases.sw:23:35 ]
+    │
+ 23 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
+    │                                   ───────┬───────  
+    │                                          ╰───────── write `0 ..< 66`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
+[E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/cases-then-has-cases.sw:29:3 ]
+    │
+ 29 │   cases then fromInside cases
+    │   ─────────────┬─────────────  
+    │                ╰─────────────── this `cases`
+    │ 
+    │ Note 1: most of the steps went on the term after `then`, tried once; they ran out there, before any split
+    │ 
+    │ Note 2: it hadn't split anything yet
+    │ 
+    │ Note 3: the term after `then` has a `cases` of its own, which was at work on the goal before anything was split: write that term alone, without `cases then` before it. Then the goal is searched once
+────╯

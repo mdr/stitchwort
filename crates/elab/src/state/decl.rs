@@ -639,6 +639,9 @@ pub(crate) struct Decl {
     /// proof around them would make again (`cases_failed.rs`). Kept across
     /// the attempts at one body on purpose.
     pub(crate) failed_cases: RefCell<crate::cases_failed::FailedCases>,
+    /// Which `cases` ran out, and whether the body is being checked again for
+    /// them ([`crate::cases_followed`]).
+    pub(crate) cases_followed: crate::cases_followed::Followed,
     /// The messages that say the way to a case, with the cases, for the
     /// declaration's errors (`case_path.rs`). Kept across the attempts at one
     /// body, less those that mention a definition since forgotten.
@@ -857,6 +860,7 @@ impl Decl {
             taken_proofs,
             search_rows,
             failed_cases,
+            cases_followed,
             case_lines,
             failed_part,
             known_arms,
@@ -976,6 +980,7 @@ impl Decl {
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
             ("failed_cases", failed_cases.borrow().is_empty()),
+            ("cases_followed", cases_followed.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
             ("known_arms", known_arms.is_empty()),

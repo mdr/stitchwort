@@ -292,7 +292,7 @@ impl Checks {
 }
 
 /// What there was before a check, to go back to before another.
-struct Before {
+pub(crate) struct Before {
     warnings: usize,
     lambda_warnings: usize,
     branch_errors: usize,
@@ -303,6 +303,19 @@ struct Before {
     rewrites: Option<usize>,
     failed_mentioned: bool,
     stuck_on_goal: Vec<stitchwort_core::DefId>,
+}
+
+/// What a check that failed left for its errors to be reported with, set
+/// aside while another is made ([`Elaborator::set_aside`]).
+pub(crate) struct Aside {
+    /// Where it ran out, the definition too large and the deepest ones, of
+    /// the [`Budget`](stitchwort_core::budget::Budget).
+    ran_out: (Option<usize>, Option<usize>, Vec<(usize, usize)>),
+    branches: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
+    lambda_warnings: Vec<Diagnostic>,
+    mentioned: bool,
+    stuck: Vec<stitchwort_core::globals::Assumption>,
 }
 
 impl Elaborator {
@@ -338,18 +351,7 @@ impl Elaborator {
         if budget.work_left() > 0 {
             limits.work = budget.work_left();
         }
-        let before = Before {
-            warnings: self.unit.warnings.len(),
-            lambda_warnings: self.attempt.lambda_warnings.borrow().len(),
-            branch_errors: self.attempt.branch_errors.borrow().len(),
-            lint_facts: self.pending_lint_facts(),
-            step_lines: self.decl.step_lines.borrow().len(),
-            facts: self.session.facts.borrow().len(),
-            walks: self.session.walks.borrow().len(),
-            rewrites: (self.session.expansions.borrow().as_ref()).map(Vec::len),
-            failed_mentioned: self.decl.failed_mentioned.get(),
-            stuck_on_goal: self.decl.stuck_on_goal.borrow().clone(),
-        };
+        let before = self.before_check();
         let work = steps(self);
         self.decl.further.begin(Check::First);
         let first = attempt(self);
@@ -367,19 +369,7 @@ impl Elaborator {
             first => return first,
         };
         let spent = steps(self).saturating_sub(work);
-        let budget = &self.kernel.machine.budget;
-        let ran_out = (
-            budget.take_ran_out_in(),
-            budget.take_too_large(),
-            budget.take_deepest(),
-        );
-        let first_branches =
-            (self.attempt.branch_errors.borrow_mut()).split_off(before.branch_errors);
-        let first_warnings = self.unit.warnings.split_off(before.warnings);
-        let first_lambda =
-            (self.attempt.lambda_warnings.borrow_mut()).split_off(before.lambda_warnings);
-        let first_mentioned = self.decl.failed_mentioned.get();
-        let first_stuck = self.stuck_goals(&self.decl.stuck_on_goal.borrow());
+        let aside = self.set_aside(&before);
         self.forget_check(&before);
         let fired = retries::fire(retries::Site::CheckedFurther, None, &e);
         let telling = progress::retrying(self, &e);
@@ -393,7 +383,7 @@ impl Elaborator {
         fired.outcome(&second);
         let further = &self.decl.further;
         let elsewhere =
-            further.found.get() && !further.blamed(std::iter::once(&e).chain(&first_branches));
+            further.found.get() && !further.blamed(std::iter::once(&e).chain(&aside.branches));
         let clearer = (second.as_ref().err()).is_some_and(|again| further.clearer(&e, again));
         further.begin(Check::Outside);
         let ran = second.as_ref().is_err_and(|again| {
@@ -404,32 +394,71 @@ impl Elaborator {
                     .filter(|e| e.has_unrun_receiver())
                     .count()
             };
-            !undo::fatal(again) && unrun(again, others) < unrun(&e, &first_branches)
+            !undo::fatal(again) && unrun(again, others) < unrun(&e, &aside.branches)
         });
         // An undecided one is made again in full, both checks.
         if second.is_ok() || ended || elsewhere || clearer || ran || self.failed_part_undecided() {
             return second;
         }
+        self.put_back(&before, aside);
+        if e.kind == Kind::Resource(Limit::Depth) {
+            self.kernel.machine.budget.too_much_pending();
+        }
+        Err(e)
+    }
+
+    pub(crate) fn before_check(&self) -> Before {
+        Before {
+            warnings: self.unit.warnings.len(),
+            lambda_warnings: self.attempt.lambda_warnings.borrow().len(),
+            branch_errors: self.attempt.branch_errors.borrow().len(),
+            lint_facts: self.pending_lint_facts(),
+            step_lines: self.decl.step_lines.borrow().len(),
+            facts: self.session.facts.borrow().len(),
+            walks: self.session.walks.borrow().len(),
+            rewrites: (self.session.expansions.borrow().as_ref()).map(Vec::len),
+            failed_mentioned: self.decl.failed_mentioned.get(),
+            stuck_on_goal: self.decl.stuck_on_goal.borrow().clone(),
+        }
+    }
+
+    /// Takes what the check since `before`, which failed, left for messages.
+    pub(crate) fn set_aside(&mut self, before: &Before) -> Aside {
+        let budget = &self.kernel.machine.budget;
+        Aside {
+            ran_out: (
+                budget.take_ran_out_in(),
+                budget.take_too_large(),
+                budget.take_deepest(),
+            ),
+            branches: (self.attempt.branch_errors.borrow_mut()).split_off(before.branch_errors),
+            warnings: self.unit.warnings.split_off(before.warnings),
+            lambda_warnings: (self.attempt.lambda_warnings.borrow_mut())
+                .split_off(before.lambda_warnings),
+            mentioned: self.decl.failed_mentioned.get(),
+            stuck: self.stuck_goals(&self.decl.stuck_on_goal.borrow()),
+        }
+    }
+
+    /// Puts back what [`Self::set_aside`] took, in place of what a check
+    /// since has left.
+    pub(crate) fn put_back(&mut self, before: &Before, aside: Aside) {
         self.unit.warnings.truncate(before.warnings);
-        self.unit.warnings.extend(first_warnings);
+        self.unit.warnings.extend(aside.warnings);
         {
             let mut lambda = self.attempt.lambda_warnings.borrow_mut();
             lambda.truncate(before.lambda_warnings);
-            lambda.extend(first_lambda);
+            lambda.extend(aside.lambda_warnings);
             let mut branches = self.attempt.branch_errors.borrow_mut();
             branches.truncate(before.branch_errors);
-            branches.extend(first_branches);
+            branches.extend(aside.branches);
         }
-        self.decl.failed_mentioned.set(first_mentioned);
-        self.restore_stuck_goals(&first_stuck);
+        self.decl.failed_mentioned.set(aside.mentioned);
+        self.restore_stuck_goals(&aside.stuck);
         let budget = &self.kernel.machine.budget;
-        if e.kind == Kind::Resource(Limit::Depth) {
-            budget.too_much_pending();
-        }
-        budget.set_ran_out_in(ran_out.0);
-        budget.set_too_large(ran_out.1);
-        budget.set_deepest(ran_out.2);
-        Err(e)
+        budget.set_ran_out_in(aside.ran_out.0);
+        budget.set_too_large(aside.ran_out.1);
+        budget.set_deepest(aside.ran_out.2);
     }
 
     /// Whether the first check's error `e` is a limit that is that check's
@@ -464,7 +493,7 @@ impl Elaborator {
     }
 
     /// Drops what an attempt left behind, before another.
-    fn forget_check(&mut self, before: &Before) {
+    pub(crate) fn forget_check(&mut self, before: &Before) {
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
         self.drop_local_types_since(0);

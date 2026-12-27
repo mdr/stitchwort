@@ -112,6 +112,17 @@ theorem Effect.bindAlwaysBind ∀ [op: Type] [res: op → Type] [a b: Type] [pro
           pointwise
       Eq.cong (Call o) same
 
+--| Moving a sequence into another row is moving its two parts. By computing it is
+--| so only for a first part that is known.
+theorem Effect.translateBind ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a b: Type]
+    (moving: SigMap op1 res1 op2 res2)
+    (next: a → Comp op1 res1 b)
+    (computation: Comp op1 res1 a):
+    translate moving (bind computation next) = bind (translate moving computation) (x => translate moving (next x)) :=
+  match computation with
+    | Done x => byComputing
+    | Call o rest => Eq.cong (Call _) (Quot.funext _ _ _ _ (y => Effect.translateBind moving next (rest _)))
+
 --| Moving a computation along the mapping that changes nothing changes nothing.
 theorem Effect.translateId ∀ [op: Type] [res: op → Type] [a: Type]
     (computation: Comp op res a):

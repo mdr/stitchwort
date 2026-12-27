@@ -799,11 +799,74 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>, result: Result<Term>) -> Result
 /// to decide, one more try is made ([`large_try`], SW-8535).
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    if let Expr::Cases { span, .. } = expr
+        && cx.e.decl.cases_followed.follows(*span)
+        && !holds_unknown(cx, expected)?
+    {
+        return followed(cx, expr, expected);
+    }
     let wants = Wants::default();
-    match sealed_tries(cx, expr, expected, &wants) {
+    let result = match sealed_tries(cx, expr, expected, &wants) {
         Err(e) if !crate::undo::fatal(&e) && wants.large.get() => large_try(cx, expr, expected, e),
         result => result,
+    };
+    if let Err(e) = &result
+        && e.kind == Kind::CasesBudget
+        && let Expr::Cases { span, .. } = expr
+    {
+        cx.e.decl.cases_followed.note(*span);
     }
+    result
+}
+
+/// The tries, all there are, of a `cases` that ran out where its declaration's
+/// body is checked again for it ([`crate::cases_followed`]): it goes under a
+/// goal's binders at once and splits what the program tests as the program
+/// does, a case of any size, past sealed calls ([`large_try`]'s way). The
+/// steps are the declaration's, which has few of them in that check.
+#[inline(never)]
+fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    // `t` may be written for the goal with the sealed call in it.
+    let seals: &[Seals] = match body {
+        Some(_) => &[Seals::Briefly, Seals::Past],
+        None => &[Seals::Past],
+    };
+    let pool = crate::known_arms::Pool::Large;
+    let mut result = Err(Diagnostic::cases_budget("not tried"));
+    for &seals in seals {
+        let unused = Cell::new(false);
+        let way = Way {
+            thrifty: false,
+            or_first: false,
+            last: Last::No,
+            manner: Manner {
+                reads: Reads::Whole,
+                seals,
+                large: true,
+                binders: true,
+            },
+        };
+        let told = (&unused, &unused, &Wants::default());
+        let errors = cx.e.attempt.branch_errors.borrow().len();
+        cx.e.decl.known_arms.change_pools(pool);
+        result = attempt(cx, targets, body, *span, expected, way, told);
+        cx.e.decl.known_arms.change_pools(pool);
+        match &result {
+            Err(e) if !crate::undo::fatal(e) => {
+                (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+            }
+            _ => return result,
+        }
+    }
+    result
 }
 
 /// The last try of a `cases` whose others failed with `error`, a case having
@@ -1911,6 +1974,20 @@ fn unknown_row(cx: &Ctx, goal: &Value) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a `cases then t` ran out in `t` before it split anything, where `t`
+/// is a call with a `cases` in an argument (`Sql.Steps.transaction cases`): it
+/// fits the goal as it is, or that `cases` would have had nothing to work on.
+fn term_splits_alone(run: &Run) -> bool {
+    let has_cases = |t: &Expr| {
+        matches!(t, Expr::App(..))
+            && crate::numbers::contains(t, |e| matches!(e, Expr::Cases { .. }))
+    };
+    run.over_steps.get()
+        && run.doing.get() == Doing::Term
+        && run.atoms.borrow().is_empty()
+        && run.body.as_deref().is_some_and(has_cases)
+}
+
 /// The error of a `cases` on `goal` that went over its budget.
 fn budget_error(cx: &Ctx, run: &Run, goal: &Value) -> Diagnostic {
     let atoms = run.atoms.borrow();
@@ -2031,6 +2108,13 @@ fn budget_error(cx: &Ctx, run: &Run, goal: &Value) -> Diagnostic {
         return d.with_generic_note(
             "name fewer values to split, prove a fact that decides some of the cases at once \
              and use it in `t`, or split by hand with `match`",
+        );
+    }
+    if term_splits_alone(run) {
+        return d.with_note(
+            "the term after `then` has a `cases` of its own, which was at work on the goal \
+             before anything was split: write that term alone, without `cases then` before it. \
+             Then the goal is searched once",
         );
     }
     if !run.split_named.get() {
