@@ -141,9 +141,9 @@ const POOLS: usize = 4;
 pub(crate) const WHOLE_STEPS: u64 = 40_000_000;
 
 /// [`WHOLE_STEPS`], or the part of them that a run of `cases` in fewer or more
-/// has ([`crate::cases_says::scaled`]).
+/// has ([`crate::cases_says::of_the_last_tries`]).
 pub(crate) fn whole_steps() -> u64 {
-    crate::cases_says::scaled(WHOLE_STEPS)
+    crate::cases_says::of_the_last_tries(WHOLE_STEPS)
 }
 
 /// The evaluation steps taken so far, without those of [`uncounted`].

@@ -492,7 +492,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/arrow_bind.rs", "", 1, "adds a note"),
     ("elab/src/autobind.rs", "", 1, "adds a note"),
     ("elab/src/calc.rs", "", 2, "words the step's error"),
-    ("elab/src/cases.rs", "e.kind != Kind::CasesBudget", 1, "report: which of two errors is given"),
+    ("elab/src/cases.rs", "|| e.cases_failure().is_some()", 1, "report: which of two errors is given"),
     ("elab/src/cases.rs", "", 1, "adds a note"),
     ("elab/src/check/apply.rs", "E-WALK", 1, "CHOOSES: an argument put off isn't checked again, but a walk that waits is"),
     ("elab/src/check/apply.rs", "", 8, "adds a note, or words the error"),

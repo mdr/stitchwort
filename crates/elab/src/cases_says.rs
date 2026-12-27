@@ -302,21 +302,27 @@ fn endless_type(g: &Ev, ty: Value, depth: usize) -> Result<bool> {
     Ok(false)
 }
 
-/// How many of the steps `cases` has it takes, in per cent
-/// (`STITCHWORT_CASES_STEPS`): to show that what a `cases` that fails reports
-/// doesn't hang on a few. It isn't in the check cache's key: use `--no-cache`.
-fn per_cent() -> u64 {
-    static PER_CENT: OnceLock<u64> = OnceLock::new();
+/// How many of its steps a try of `cases` has, and how many of those that the
+/// last tries share, in per cent (`STITCHWORT_CASES_STEPS`, `100` or `100,105`):
+/// to show that what a `cases` that fails reports doesn't hang on a few. It isn't
+/// in the check cache's key: use `--no-cache`.
+fn per_cent() -> (u64, u64) {
+    static PER_CENT: OnceLock<(u64, u64)> = OnceLock::new();
     *PER_CENT.get_or_init(|| {
-        (std::env::var("STITCHWORT_CASES_STEPS").ok())
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(100)
+        let set = std::env::var("STITCHWORT_CASES_STEPS").unwrap_or_default();
+        let (one, shared) = set.split_once(',').unwrap_or((&set, &set));
+        (one.parse().unwrap_or(100), shared.parse().unwrap_or(100))
     })
 }
 
-/// `steps`, a limit of `cases`, as [`per_cent`] has it.
-pub(crate) fn scaled(steps: u64) -> u64 {
-    steps / 100 * per_cent()
+/// `steps`, the limit of one try, as [`per_cent`] has it.
+pub(crate) fn of_one_try(steps: u64) -> u64 {
+    steps / 100 * per_cent().0
+}
+
+/// `steps`, those that the last tries share, as [`per_cent`] has it.
+pub(crate) fn of_the_last_tries(steps: u64) -> u64 {
+    steps / 100 * per_cent().1
 }
 
 #[cfg(test)]

@@ -256,9 +256,9 @@ const THRIFTY_CASES: usize = 4 * CASES;
 const STEPS: u64 = 20_000_000;
 
 /// [`STEPS`], or the part of them that a run in fewer or more has
-/// ([`crate::cases_says::scaled`]).
+/// ([`crate::cases_says::of_one_try`]).
 fn most_steps() -> u64 {
-    crate::cases_says::scaled(STEPS)
+    crate::cases_says::of_one_try(STEPS)
 }
 
 /// The prefix of the names the split equations are bound to: not one a
@@ -1642,6 +1642,7 @@ fn usual_tries(
     let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
             out_of_cases.set(false);
+            let open = e.code == "E-CASES" || e.cases_failure().is_some();
             let without = attempt(
                 cx,
                 targets,
@@ -1655,8 +1656,9 @@ fn usual_tries(
             // open; the retry's can only say it found nothing to split.
             match without {
                 // One of [`cases_start`]'s errors after a last try that ran
-                // out isn't the split's own.
-                Err(_) if e.code == "E-CASES" && e.kind != Kind::CasesBudget => Err(e),
+                // out isn't the split's own. The kind says so, whichever of its
+                // errors a `cases` in `t` gave the words of.
+                Err(_) if open && e.kind != Kind::CasesBudget => Err(e),
                 without => crate::retries::ran_out_after(&e, without),
             }
         }
