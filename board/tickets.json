@@ -1,5 +1,5 @@
 {
-  "next": 8892,
+  "next": 8893,
   "tickets": [
     {
       "id": 47,
@@ -93715,7 +93715,7 @@
     {
       "id": 8882,
       "title": "dot_prefix::dot_calls_have_the_hash_of_their_prefix_forms takes 194 s here and over nine minutes on Overmind; examples that use Sql take minutes each in the reject test, as the library is checked afresh",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93723,10 +93723,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Started 17:27 on 27 Dec, one Opus lane for both, est. 60 min, stop at 90; lane/SW-8882 from batch 93.",
+      "body": "Started 17:27 on 27 Dec, one Opus lane for both, est. 60 min, stop at 90; lane/SW-8882 from batch 93.\n\nDone, read by the orchestrator, merged into batch 94: the tests read the library under six cache keys and two were filled; task test:warm fills all six (7 min at low load). Seven tests that check it from source share one check, each part tried and named. Slow ones now 2 to 26 s; those that must check from source are listed in docs/testing.md. Model result: Opus, worked, 86 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f8b6a1ab23",
+        "194cee0a1b"
+      ]
     },
     {
       "id": 8883,
@@ -93763,7 +93766,7 @@
     {
       "id": 8885,
       "title": "example:run records and compares the still checking lines, which depend on time: drop them",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93774,7 +93777,9 @@
       "body": "From SW-8872, 27 Dec: UPDATE=1 wrote one into a new snapshot; handler-rule-false differs by one.\n\nStarted 17:27 on 27 Dec, one Opus lane for both, est. 60 min, stop at 90; lane/SW-8882 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "86f2a13a0c"
+      ]
     },
     {
       "id": 8886,
@@ -93868,6 +93873,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8892,
+      "title": "rewrite::a_list_sorted_as_asked… allows 380,000 steps but passes at 100,000: it no longer catches the slowdown it was written for (SW-8578)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8882, 27 Dec: its comment says the match takes 341,000; it passes at 100,000 and fails at 20,000. Measure, set the limit a little above, show it failing with SW-8578's mend taken out.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
