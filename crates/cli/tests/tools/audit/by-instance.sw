@@ -143,6 +143,12 @@ def having [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf Task a) (
 
 theorem byGeneric: ((having [stored := straight] .took (Minutes 2)).run work).map .id = [1] := byComputing
 
+-- The compiler keeps the body of an opaque definition in one of its own, which
+-- isn't named beside it.
+opaque def tookTwoHidden: Sql.Query Work Task := tasks.all.whereIs [stored := straight] .took (Minutes 2)
+
+theorem byOpaque: (tookTwoHidden.run work).map .id = [1] unfolding tookTwoHidden := byComputing
+
 -- The library's own instances and reads, and what is said of every instance.
 theorem plain: ((tasks.all.orderBy .id).run work).map .id = [1, 2] := byComputing
 
