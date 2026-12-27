@@ -331,7 +331,7 @@ create table charges (
 insert into charges (job, pence) select id, 0 from jobs where done;
 ```
 
-What to write for them is yours to decide. If shelves get a limit, for instance, one default for all is wrong for a shelf that holds more already: give each old shelf the larger of the default and what it holds.
+What to write for them is yours to decide. If shelves get a limit, for instance, one default for all is wrong for a shelf that holds more already: give each old shelf the larger of the default and what it holds. Or the old rows may stay as they are, and the rule makes [an exception of them](#old-rows-that-may-stay-as-they-are).
 
 **In `main`, ask before serving.** Chapter 14's `uncharged` finds the finished jobs with no charge, and its [`main`](14-a-service-with-a-database.md#running-it) has this line before `Http.serveWith`:
 
@@ -339,7 +339,7 @@ What to write for them is yours to decide. If shelves get a limit, for instance,
 if uncharged.any.fetch then Fail.fail "a finished job has no charge: put that right first"
 ```
 
-On a database with such a job the service doesn't start:
+If the rule is about two rows at a time, `main` asks [a question for each row](#a-question-about-pairs-of-rows). On a database with such a job the service doesn't start:
 
 ```sh
 $ WORKSHOP_DB_USER=workshop stitchwort run workshop.sw
@@ -678,6 +678,107 @@ theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (befo
 
 `Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
+## Old rows that may stay as they are
+
+An office books its meeting rooms with a service that lets no two bookings of a room overlap ([examples/meeting-rooms.sw](examples/meeting-rooms.sw)). Now it wants a quarter of an hour for cleaning round each booking. Many old bookings touch, and nobody wants to move them.
+
+So the rows get a column that says whether the new rule is for them. It is false for the old ones, and true for each one written from now on:
+
+```sql
+alter table bookings add column cleaned boolean not null default false;
+alter table bookings alter column cleaned drop default;
+```
+
+The rule reads the column. Here each booking has a gap of its own, and an old one's is nothing:
+
+<!-- snippet: meeting-rooms.sw@cleaning,Booking.gap,near,Office.Apart -->
+```stitchwort
+def cleaning: Duration := Duration.ofMinutes 15
+
+def Booking.gap (booking: Booking): Duration := if booking.cleaned then cleaning else Duration.ofMinutes 0
+
+def near (gap: Duration) (room: Nat) (starts ends: Instant): Sql.Query Office Booking :=
+  Bookings.table.all
+    |> .whereIs .room room
+    |> .where .starts (Sql.lessThan (ends.plus gap))
+    |> .where .ends (Sql.moreThan (starts.minus gap))
+
+def Office.Apart (office: Office): Prop :=
+  ∀ (one other ∈ office.bookings) => one.room = other.room
+    → one.id ≠ other.id
+    → other.ends.plus one.gap ≤ one.starts ∨ one.ends.plus one.gap ≤ other.starts
+```
+
+Two old bookings may touch, but still not overlap. The rule is about each of the two in turn, so as soon as one of them is new there is a quarter of an hour between them. The handler asks `near cleaning …` before it adds a booking, and the row it adds has `cleaned = True`. The proof is of the kind above, with `notAny`.
+
+**Stop every old copy of the service before the migration runs.** The column has no default at the end, so an old copy can't start beside the new one, and one that is running can't add a booking. But it can still *change* one. We tried it with a service that can also move a booking: the old copy moved an old booking right up to a new one, and answered 204. [One version of the program](#one-version-of-the-program) has the rest.
+
+### A question about pairs of rows
+
+`main` has to ask whether [the rows that are there](#the-rows-that-are-there) keep the rule. This one is about two rows at a time, so ask one question for each row: is another too near?
+
+<!-- snippet: meeting-rooms.sw#question -->
+```stitchwort
+--| The bookings that this one's gap doesn't leave room for.
+def tooNear (booking: Booking): Sql.Query Office Booking :=
+  (near booking.gap booking.room booking.starts booking.ends).whereThat ((Sql.is booking.id).on .id).not
+
+--| What breaks a rule, in words: each booking and each person at most once.
+def broken (): {Clock, Sql Office, Fail} List Text :=
+  let now := Clock.now ()
+  let bookings := Bookings.table.all.fetch
+  let crowded := bookings.flatMap (booking =>
+    if (tooNear booking).any.fetch then ["booking ${booking.id} is too near another"] else [])
+  let busy := (bookings.map .person).unique.flatMap (person =>
+    if (toCome person now).fetch > most then ["person ${person} has more than 3 to come"] else [])
+  [..crowded, ..busy]
+```
+
+Before `Http.serveWith`, `main` then has:
+
+```stitchwort
+let wrong := broken ()
+if !wrong.isEmpty then Fail.fail "put these right first: ${wrong.joinWith "; "}"
+```
+
+`broken` goes through the bookings for the first rule, so it names each booking once. For the rule about persons ([below](#a-rule-about-what-is-still-to-come)) it goes through the persons, with `.unique`: in a loop over the bookings, somebody with four to come would be named four times.
+
+<!-- snippet: meeting-rooms.sw#apart-at-start -->
+```stitchwort
+--| If no booking has another too near, the rooms' rule holds.
+theorem apartAtStart ∀ (office: Office)
+    (answers: ∀ (booking ∈ office.bookings) => (tooNear booking).any.value office = False):
+    office.Apart :=
+  one inOne other inOther sameRoom different =>
+    clear one.gap one.starts one.ends other (first second =>
+      (tooNear one).notAny (answers one inOne) inOther (
+        Sql.isFinds .room other sameRoom.flipped,
+        first,
+        second,
+        rewrite Sql.notIsHoldsNat .id one.id other then DecEq.trueOfNe (same => different same.flipped),
+        ()
+      ))
+```
+
+The theorem says that the questions are the right ones: if each booking's answer is no, the rule holds. It says nothing of the loop, nor of what other copies write between one question and the next. The second does no harm once the old copies have stopped, since no handler adds a row that breaks the rule. But if `broken` left out a booking, or took a yes for a no, the theorem would be as true as before. So test it with rows that break the rule:
+
+<!-- snippet: meeting-rooms.sw#question-tests -->
+```stitchwort
+--| What `main` finds wrong, asked at eight o'clock.
+def found (bookings: List Booking): {Fail} List Text :=
+  (Sql.onModel { bookings } Kept (() => Clock.fixed (at 8 0) broken)).snd
+
+test "two old bookings may touch, and an old and a new one may not" :=
+  found office.bookings == []
+    ∧ found (office.bookings.map (booking => { booking | cleaned = booking.id == 2 }))
+      == ["booking 2 is too near another"]
+
+test "a person with four bookings to come is named once" :=
+  let rooms := [1, 2, 3, 4]
+  found (rooms.map (room => { id = room, room, person = 7, starts = at 10 0, ends = at 11 0, cleaned = True }))
+    == ["person 7 has more than 3 to come"]
+```
+
 ## About a sum
 
 The workshop hires a coach now and then, and sells seats on it: no coach may have more seats booked than it has. The handler asks the database for the sum. The rule is about the model, so it adds up a list, with a function that says what one row counts for:
@@ -891,7 +992,7 @@ theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
   rewrite (pay id).savedIs theatre after done then arithmetic [List.lengthMap theatre.holds _]
 ```
 
-There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own.
+There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own. For some rules there is [a way round that](#a-rule-about-what-is-still-to-come).
 
 The handlers follow, as before. This is the booking's:
 
@@ -933,6 +1034,52 @@ theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits)
 `neverOversold` is what the theatre wanted to know: whatever time you ask about, the seats sold or still held then are no more than there are.
 
 Where the handler goes on after the transaction, as one does that holds a place and then asks somebody else's API for the payment, the transaction is proved as here and joined to a proof of the rest: [chapter 16](16-somebody-elses-api.md#never-overfull).
+
+### A rule about what is still to come
+
+In the [meeting rooms](#old-rows-that-may-stay-as-they-are) nobody may have more than 3 bookings still to come. This rule can't do without the time, and there is nothing to count in its place: bookings that are over must not count. So the rule is about a moment, `time`:
+
+<!-- snippet: meeting-rooms.sw@counts,Office.Limited,Sound -->
+```stitchwort
+def counts (person: Nat) (time: Instant) (booking: Booking): Nat :=
+  if booking.person == person && time < booking.starts then 1 else 0
+
+def Office.Limited (office: Office) (time: Instant): Prop :=
+  ∀ (person: Nat) => office.bookings.sumBy (counts person time) ≤ most
+
+type Sound (time: Instant) (office: Office): Prop = {
+  apart: office.Apart,
+  limited: office.Limited time
+}
+```
+
+Each request counts by its own clock, `now`. If `now` is no later than `time`, whatever is to come at `time` was to come at `now` too, so the request counted at least as many. The handler's theorem has that as a condition, `(early: now ≤ time)`. But `Sql.everyMixtureKeeps` takes no condition on the requests. Put it in the type of a request, which then carries its own proof:
+
+<!-- snippet: meeting-rooms.sw@Timely,everyMixtureKeeps -->
+```stitchwort
+type Timely (time: Instant) = {
+  now: Instant,
+  request: Request,
+  early: now ≤ time
+}
+
+theorem everyMixtureKeeps ∀ (time: Instant) (office: Office)
+    (turns: List (Sql.Turn (Timely time)))
+    (before: Sound time office):
+    Sound time (Sql.mixed (asked => Sql.outcomeAt asked.now (() => respond asked.request)) office turns).now :=
+  Sql.everyMixtureKeeps
+    (office => Sound time office) _
+    office
+    turns
+    (asked way now before => everyRequestKeeps time asked now way before)
+    before
+```
+
+In words: take any moment that no request's clock is past. At that moment nobody has more than 3 bookings to come, whatever was asked, and in whatever order.
+
+**What it doesn't promise** is anything about a copy whose clock is behind that moment. If a copy is five minutes slow, a booking that began two minutes ago is still to come for it, and by its clock somebody may well have four.
+
+This works because time alone only makes the number smaller, and because a request that adds to it has counted first. In the theatre a payment adds to it without counting: it makes a hold count again that had run out. That is why the theatre counts every hold.
 
 ## Handlers of other shapes
 
@@ -1151,6 +1298,44 @@ everyRequest shop way request before
 
 `Sql.everyMixtureAnswers` is the law for all requests at once.
 
+## What a handler leaves alone
+
+Say that a slip in the [meeting rooms](#old-rows-that-may-stay-as-they-are) makes a cancel delete the booking *and every later one*. All that was proved so far still holds. With fewer bookings nothing overlaps and nobody has too many, so the rules alone don't cover it. The same goes for any rule that says what mustn't be there.
+
+So say of the cancel what it leaves. `Sql.keepsAnswering` can do that too, since `office` is the office before and `left` the one after:
+
+<!-- snippet: meeting-rooms.sw#cancel -->
+```stitchwort
+--| A cancel keeps the rules, and leaves every other booking as it was: none
+--| is gone, none is changed and none is new.
+theorem cancelLeavesTheRest ∀ (time: Instant) (office: Office) (way: Sql.Way) (id: Nat)
+    (before: Sound time office):
+    Sql.keepsAnswering
+      (office => Sound time office)
+      (left _ => ∀ (booking: Booking) => booking.id ≠ id → (booking ∈ left.bookings ↔ booking ∈ office.bookings))
+      office
+      way
+      (Sql.outcome (() => cancelled id)) :=
+  match saved: (removing id).apply office with
+    | Err _ => (before, booking other => Iff.refl _)
+    | Ok after => (
+      removingSound time office after id before saved,
+      rewrite (removing id).savedIs office after saved then
+        (booking other =>
+          {
+            forward = there => (List.memFilter _ _ there).left,
+            backward = there =>
+              List.memFilterIntro _ _ there (rewrite Sql.isHoldsNat .id id booking then DecEq.trueOfNe other)
+          })
+    )
+```
+
+For every other booking: it is there after the cancel if it was there before, and the other way round. A row is all its columns, so none of them has changed either. With the slip this theorem is refused, and the one about the rules isn't.
+
+This fits a handler with one write, or one transaction. If a handler has two, others may change rows between them, and `left` has their changes in it. Then say it of each write, as in [the writes](#the-writes): `(done: (removing id).apply office = Ok after)`.
+
+The theorem doesn't say that the booking itself is gone. For that there is a test. Give such a test two rows: one that cancels the only booking there is passes with the slip as well.
+
 ## What is trusted
 
 `stitchwort audit` lists what a theorem rests on ([chapter 10](10-proofs.md)):
@@ -1197,6 +1382,7 @@ Say that you take over a proved service and have to change it. `check` names eve
 
 - refuses everything. "Every finished job has its charge" would. Then nothing says that a request which should succeed does.
 - gives a handler its arguments in the wrong order.
+- does more than it was asked to. "No two bookings overlap" holds if a cancel deletes other people's bookings too ([What a handler leaves alone](#what-a-handler-leaves-alone)).
 - does something for no reason. "A product has one open order at most" holds of an order that nobody needed.
 
 What you find belongs on a page beside the rules, for whoever comes next.
