@@ -1,5 +1,5 @@
 {
-  "next": 8791,
+  "next": 8792,
   "tickets": [
     {
       "id": 47,
@@ -91159,7 +91159,7 @@
     {
       "id": 8740,
       "title": "lambdas_held doubles the steps with each nested law, so a wrong paidKeeps never gets a verdict; unfold_path and checked_further each repeat a little under half of the bakery's",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -91167,7 +91167,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.",
+      "body": "From SW-8621, docs/proposals/error-retry-cost.md section 12. Small repro: examples/accept/lambda-laws-nested.sw with its last arm answered by kept and one step removed, no verdict in 60 s. A throwaway memo of failed lambda checks gave paidKeeps its verdict in 4,646 M steps (369 s). Removing both of the bakery's repeats might save 75% (the lane's estimate).\n\nLane started 06:17 on 27 Dec, Opus, est. 80 min, stop at 110; reads and designs until the load allows builds.\n\nDesign only (db7e0336f4, error-retry-cost.md section 16, in batch 89): the doubling is the second pass of waiting_for_the_outermost (lambdas_held), which never ran in 356 library files and 295 programs. Without it: 2 laws wrong 1,469 to 226 M steps, 3 laws 4,292 to 502 M, paidKeeps wrong from no verdict to 444 M (52 s), and a better error; right proofs the same. It could in principle refuse a program accepted today, so it is Matt's: D4250, once Overmind has counted its rescues in AoC, tools/fmt and the roguelike. Model result: Opus, worked, 75 min (est. 80).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91459,7 +91459,7 @@
     {
       "id": 8755,
       "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91467,7 +91467,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).\n\nFable's review (d14f5fc9dc, docs/reviews/SW-8755-stuck-unfolding-review.md): merge the core commit a4d6f980b2 (no new acceptance; worst case found 1.85x the steps, linear); don't merge be09a8cfef as it is: it refuses a valid program batch 86 accepts (the example with 7 for True). Back to the lane at 05:47, est. 40 min: choose a fallback by whether it fits.\n\nFallback rule replaced (e617bda412), read by the orchestrator: an unknown keeps every fallback with its type and takes the newest that fits; if none does, the newest, as before. Both programs accepted, all 1,399 accepts pass, hash --std unmoved by it. Core commit reviewed by Fable. In batch 88, whose check must run examples::soundness, core and tools/fmt whole. Model result: Opus, worked, needed fixes (the first rule refused a valid program, found by Fable), 29 min (est. 40).",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.\n\nBoth suspicions real, both mended on lane/SW-8755: a4d6f980b2 (crates/core: a stuck unfolding is made again once there are more solutions; +0.4 to 0.8 % steps, no measurable time; 5 library hashes move, types shown equal by byComputing) and be09a8cfef (elab: a fallback found in a try never replaces one from outside). Soundness set, core 652, 1,398 accepts and 1,800 rejects pass. tools/fmt not checked. NOT to merge before the core commit's review (Fable), started 05:35. Model result: Opus, worked, 72 min (est. 60).\n\nFable's review (d14f5fc9dc, docs/reviews/SW-8755-stuck-unfolding-review.md): merge the core commit a4d6f980b2 (no new acceptance; worst case found 1.85x the steps, linear); don't merge be09a8cfef as it is: it refuses a valid program batch 86 accepts (the example with 7 for True). Back to the lane at 05:47, est. 40 min: choose a fallback by whether it fits.\n\nFallback rule replaced (e617bda412), read by the orchestrator: an unknown keeps every fallback with its type and takes the newest that fits; if none does, the newest, as before. Both programs accepted, all 1,399 accepts pass, hash --std unmoved by it. Core commit reviewed by Fable. In batch 88, whose check must run examples::soundness, core and tools/fmt whole. Model result: Opus, worked, needed fixes (the first rule refused a valid program, found by Fable), 29 min (est. 40).\n\nBatch 88's check found a crash in e617bda412 (type_now, crates/elab/src/unify/calls.rs): reject/reads-chain-swapped-pair.sw ends in 'variable at level 4 read back with 4 in scope'. Back to the lane at 07:10 on lane/SW-8755-fallback, est. 30 min. Batch 88 waits for it.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92035,6 +92035,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8791,
+      "title": "The retry trace (STITCHWORT_RETRY_METRICS=trace) should show steps for each retry; two reproductions no longer check: docs/reviews/repro/SW-6615-localdef-decreasing.sw and docs/reviews/repros/sw-4913-recursive-helper.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8740, 27 Dec: 10 min and two builds spent on a probe. Also from there: checking a call's type against a goal of unknowns unfolds Rest and runs both handlers, 4.5 M steps before the lambda is looked at, now the main cost of such wrong proofs.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
