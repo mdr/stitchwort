@@ -91347,7 +91347,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.",
+      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.\n\nLane started 03:40 on 27 Dec, Opus, est. 60 min, stop at 90.\n\nReading ¬(p ∧ q), orchestrator's call: taken, in the second try only, if that runs at most once per declaration. Measured by the lane: none of 310 failing declarations in the examples gets dearer; four goals that have a ¬(p ∧ q) and fail take 43 to 180 % more steps, under 6 ms each.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
