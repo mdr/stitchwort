@@ -91778,7 +91778,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.\n\nSW-8755's review shows it in a program, not only a proof: def v: Nat := chosen _ _ known checks without a warning and prints v = 5, the 5 from an unrelated definition's body (probe fallback-leak-fills-a-program-value.sw.txt). Nothing false is proved. Matt's call: may a fallback fill an unknown that something other than the ignoring call reads?",
+      "body": "From SW-8755, 27 Dec. Probes: scratchpad keep-8755/p, f2.sw, f3.sw, g1.sw; a20b.sw for the second.\n\nSW-8755's review shows it in a program, not only a proof: def v: Nat := chosen _ _ known checks without a warning and prints v = 5, the 5 from an unrelated definition's body (probe fallback-leak-fills-a-program-value.sw.txt). Nothing false is proved. Matt's call: may a fallback fill an unknown that something other than the ignoring call reads?\n\nAsked as D4252 (decisions page, 27 Dec): rec yes, refuse such a blank where its value is used, after counting the programs it touches.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
