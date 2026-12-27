@@ -15,31 +15,47 @@ where a lambda has failed inside another tried in place, where an arm known to f
 rules. If the program put no lambda off, none of the first two happened in it, so `Never` in place of `Allowed` changes no step of the
 try, and it fails as the first did. The count is below.
 
-Counted with a compiler that logs each second try with who asked for it (27 December, batch 94): fmt, AoC, the roguelike, std, 1,423
-accepted examples and trial 14. There were 44 second tries, 42 failed and 2 passed, and the program had asked for every one:
-fmt's `readsAtFraction` and `examples/accept/lambda-held-for-a-later-lambda.sw`. No search or hint set the flag where the program
-hadn't, `note_moved_lambda` included. TRIAL13The log goes off: on a program of 19 lines whose second try only a search asks for, and on the
-five in `followsFieldsAt` with the order of laws from before SW-8866.
+Counted with a compiler that logs each second try with who asked for it (27 December, batch 94 with SW-8866):
+
+| | failed | passed | asked for only by a search or a hint |
+|---|---|---|---|
+| fmt | 42 | 1 (`readsAtFraction`) | 0 |
+| Accepted examples, all 1,423 | 0 | 1 (`lambda-held-for-a-later-lambda`) | 0 |
+| AoC, roguelike, std, trials 13 and 14 | 0 | 0 | 0 |
+
+No search or hint set the flag where the program hadn't, `note_moved_lambda` included. With the search from before SW-8866 the flag did
+leak, five times, all in `followsFieldsAt`, and all five second tries failed. The log goes off on those five, and on a program of 19
+lines whose second try only a search asks for.
 
 ## The steps of a search
 
 `sibling_law` reads back what is to be proved before it tries a law. That read-back was left out of `known_arms::steps` but not made
 `Budget::aside`, so its steps came off the `cases` around it, up to about 9,000 for each of 80 searches in
-`examples/reject/sql-only-reads-writes.sw`. That moved where a `cases` ran out, and the error reported with it. Everything else in that
-search is inside `aside` or reads only terms already made (`one_argument`, `shape`, `ruled_out` with `body_seen`, `far_from`), which
-takes no steps.
+`examples/reject/sql-only-reads-writes.sw`. With them the example reports a worse error (`E-CASES` at 25:44 for `E-CASES-BUDGET` at
+25:11, whose note names the part that nothing proves). It is `aside` now. Everything else in that search is inside `aside` or reads only
+terms already made (`one_argument`, `shape`, `ruled_out` with `body_seen`, `far_from`), which takes no steps.
 
-The margin there is small. No single `cases` comes near its own 20,000,000 steps (the longest takes 11,977,579). What runs out is the
-40,000,000 that all tries going past sealed calls share: with no search, 70 of them take 38,763,762 as the trace counts them, and the
-71st is cut short. The read-backs added 85,362 to that sum, 0.2 % of what is shared, and it was enough. With batch 94's std,
-the same read-backs still charged, the old error came back by itself. So which error
-this example reports can change with any small change to std or the elaborator. That isn't mended here. How many steps the 71st try
-lacks wasn't measured.
+Runs of the example on the state that showed it (4cfd958903 with its own std, no trace), where only the read-back differs:
 
-`STITCHWORT_TRACE_CASES` changes the outcome here as well: with it on for `renameReads` the compiler of SW-8866 gave the old error, twice
-in two runs, and without it, or with it on for a name that isn't there, the new one, in every run. So making the trace's text
-(`case_path::shown`, in `Budget::unseen`, which gives back its steps) leaves something behind that isn't a step. What, wasn't found. A
-search's text may do the same: `aside` keeps its steps off the attempt, and no more.
+| Read-back | Error | Runs |
+|---|---|---|
+| charged | `E-CASES`, the worse one | 2 |
+| in `aside` | `E-CASES-BUDGET` | 2 |
+| charged, with no opened call's value kept | `E-CASES-BUDGET` | 2 |
+| in `aside`, with none kept | `E-CASES-BUDGET` | 1 |
+| left out (no search here gets as far as a law, so the answer is the same) | `E-CASES-BUDGET` | 1 |
+
+So `aside` is enough here, but steps are not all of it: the worse error needs the steps charged and the values kept. A call that is opened keeps its value (`Unfolding::kept` in `core/src/value.rs`), and what comes next reads
+it at no cost. `aside` leaves such values kept, so a search can still change a little of what is around it.
+
+The example is that close to a limit. No single `cases` comes near its own 20,000,000 steps (the longest takes 11,977,579). What runs
+out is the 40,000,000 that all tries going past sealed calls share: traced, and with no search, 70 of them take 38,763,762 and the 71st
+is cut short. How many steps that one lacks wasn't measured. With batch 94 the better error comes back even with the read-backs charged,
+so there the example says nothing of this mend, and the unit test in `sibling_law.rs` does. Which failure is reported is SW-8888.
+
+`STITCHWORT_TRACE_CASES` changes the outcome here as well (SW-8889): with it on for `renameReads` the compiler of SW-8866 gave the better
+error, in two runs, and without it, or with it on for a name that isn't there, the worse one, in every run. The trace's text is made in
+`Budget::unseen`, which gives back its steps. Values it leaves kept would explain that; this wasn't tested.
 
 ## Every field
 
@@ -56,6 +72,18 @@ Added now:
 | `rewrite_places.tries`, `.said` | took from the second tries that the `rewrite`s around it share |
 | `hole_log` | listed `_`s whose unknowns are gone |
 | `unfold_path`'s count of results kept (a thread's, not in `Decl`) | made a failure around it look as if the step had mattered |
+
+Does taking these back refuse a program that a search had helped? In the corpora counted above, no: of all the fields here, a search or
+hint changed only `known_arms.taken` (1,196 times) and `row_joins` (7). For the fields that give one more way, by reading:
+
+- `holes_rescued`: no. The retry is left out only where it would be the same again from the same state. It differs only through a retry
+  accepted inside it, and here only the search had one.
+- `unfold_path`'s count: no. It asks for a try with that step off. If the program kept none of the step's results, that try does what
+  the first did.
+- `laws_kept` and `unfound`: **there is no such argument.** Both go by where a `match` is written, and a search checks the program's own
+  arguments, at the same places. So a search can note a `match` that, checked by the program against another goal, wasn't noted, and the
+  program's is then made with the laws taken out first, or as nested ones. That is another way, and it could prove what the first
+  didn't. Such a program would be accepted only thanks to a search for a message. The count found none.
 
 **Taken back by `known_arms::uncounted`,** which every search runs in, `left_out.rs` too now: the notes of `further` (`noted`, `found`,
 `clearer`, `failing`, `tries`, `ran_out`, `unjudged`, and now `another_type`), and `known_arms.taken` and now `.saved`, which are what
@@ -100,12 +128,12 @@ to wait for), `said_where.noted`, `builds.allowed` (from the error reported).
 `failed_mentioned` and `stuck_on_goal` stay on purpose where the search may have printed what the error goes on to say. `sibling_law`
 puts them back itself.
 
-**Not taken back, and not settled:**
+**Not taken back:**
 
 | Field | What is open |
 |---|---|
-| `known_arms.whole`, `.resting` | the 40,000,000 steps shared by the later tries of `cases`. A `cases` that fails in a search takes from them, so one of the program's may have fewer and be refused. Giving them back can only let more be tried. In fmt, AoC, the roguelike and std no search took any |
-| `row_joins` | the clash that an open literal reads. It counts only where the whole body has failed and is checked once more with wider types (`Elaborator::rows_joined`), so a body that checks the first time is the same either way. Otherwise a search can overwrite the program's clash, and a join is lost; or its own clash can be what asks for a second check that passes, and taking it back would refuse that program. Seven searches in four declarations of fmt left another clash |
+| `known_arms.whole`, `.resting` | the 40,000,000 steps shared by the later tries of `cases`. A `cases` that fails in a search takes from them, so one of the program's may have fewer and be refused. Giving them back can only let more be tried. In the corpora above no search took any |
+| `row_joins` | the clash that an open literal reads. It counts only where the whole body has failed and is checked once more with wider types (`Elaborator::rows_joined`), so a body that checks the first time is the same either way. Otherwise a search can overwrite the program's clash, and a join is lost; or its own clash can be what asks for a second check that passes, and taking it back would refuse that program. Seven searches in four declarations of fmt left another clash. SW-8890 |
 
 ## Who elaborates only to word something
 
@@ -114,7 +142,7 @@ puts them back itself.
 | `check/sibling_law.rs`, `matching/near.rs`, `check/written_argument.rs`, `left_out.rs` | `Snapshot` and `LeftForRetries`, in `uncounted` |
 | `said_where.rs` (SW-8872) | The whole check, with `set_aside`, `forget_check` and `put_back`: it runs once the body has failed for good, and its result is never used. What stays in `Decl` nobody reads any more but messages. Its own list is taken when it begins, and nothing is noted while it looks |
 | `lint.rs` `note_moved_lambda`, `note_composition` (two places) | `Snapshot`, and now `LeftForRetries`: the declaration goes on after them |
-| `pipe.rs` `unrefined_note`, `lib.rs` `note_arm_type`, `no_effect.rs`, `lint_fact_hints.rs`, `lint_if_name.rs` | `Snapshot` only. In the corpora they left nothing but steps (below) |
+| `pipe.rs` `unrefined_note`, `lib.rs` `note_arm_type`, `no_effect.rs`, `lint_fact_hints.rs`, `lint_if_name.rs` | `Snapshot` only. In the corpora they left nothing but steps (SW-8891, below) |
 | `check/apply.rs` `function_ability_help`, `sibling_note`; `rewrite.rs` `at_argument_note`; `named.rs` `rigid_notes`; `field_value.rs` `makers_of`, `waits_of`; `check/checking.rs` `parts_make_record`; `check/infer.rs` `codomain_is_value`; `dot.rs` `members_after` | `Snapshot` only. All are at an error. Each can leave what the four searches could. Not counted, so not changed |
 | `check/made_up.rs`, `interfaces.rs` `findable`, `lib.rs` `fills_in` and `deletable` | `Snapshot`, and no lambda of the program is elaborated in them |
 
