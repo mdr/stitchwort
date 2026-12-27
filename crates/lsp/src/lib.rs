@@ -4194,6 +4194,12 @@ impl LibraryProgress {
         }));
     }
 
+    /// The open file has to be checked (again): the library files looked up
+    /// next are those it uses.
+    fn unanswered(&self) {
+        self.answered.set(false);
+    }
+
     /// The open file's diagnostics have been published.
     fn answered(&self) {
         if !self.answered.replace(true) {
@@ -5334,6 +5340,9 @@ impl Checker {
         let progress = match work {
             Work::Project(p) => {
                 p.writable.set(p.saved());
+                if let Some(library) = &p.library {
+                    library.unanswered();
+                }
                 p.live.step()
             }
             Work::File(f) => f.step(),
