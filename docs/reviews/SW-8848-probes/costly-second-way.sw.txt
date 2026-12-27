@@ -1,0 +1,18 @@
+import Std (Bool, Char, Eq, List, Nat)
+
+def bad (n: Nat): Nat := n.nope
+
+ability Src (t: Type) where
+  next: () → {Src t} t
+
+def natSrc(): {Src Nat} Nat := Src.next()
+
+def Ph (u: Type) (n: Nat): Prop := n = n
+
+def down (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m => down m
+
+theorem ph ∀ (p: () → {Src t} a) (n: Nat) (more: down 3000 = 0): Ph t n := byComputing
+
+theorem anotherWay: Ph Char (bad 0) := ph natSrc (bad 0) byComputing

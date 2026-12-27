@@ -3327,8 +3327,10 @@ struct Reporting {
 static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(None);
 
 /// For a check that is being stopped: prints what it has found and not
-/// reported, each once. That is the warnings, lints and open goals of the
-/// namespaces it finished (SW-8059) and every error; then how one way of
+/// reported, each once. That is the project's syntax errors, then the
+/// warnings, lints and open goals of the namespaces it finished (SW-8059) and
+/// every error, leaving out what follows from a syntax error as the report of
+/// a check that ends does (SW-8831); then how one way of
 /// checking the declaration it is in the middle of failed, if one did
 /// (SW-8137), as a warning, since another may succeed (SW-8789); then which
 /// namespaces it finished.
@@ -3363,11 +3365,24 @@ fn report_found_so_far() {
     };
     let found = progress::found_so_far();
     let mut count = 0;
+    for (_, sources, errors) in &found.syntax {
+        count += show(sources, errors);
+    }
     for (_, sources, rest) in &found.finished {
         show(sources, rest);
     }
     for (sources, errors) in &found.errors {
         count += show(sources, errors);
+    }
+    let broken: Vec<&String> = found.syntax.iter().map(|(name, ..)| name).collect();
+    let hidden: Vec<(&str, usize)> = (found.hidden.iter())
+        .filter(|(_, count)| **count > 0)
+        .map(|(name, count)| (name.as_str(), *count))
+        .collect();
+    if let Some((_, sources, _)) = found.syntax.first()
+        && let Some(summary) = stitchwort_driver::project::hidden_summary(&broken, &hidden)
+    {
+        show(sources, &[summary]);
     }
     if count > 0 {
         let s = if count == 1 { "" } else { "s" };

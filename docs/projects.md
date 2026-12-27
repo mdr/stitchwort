@@ -300,7 +300,8 @@ name that resolves into `M`.
   an import of a name it no longer declares then says so once, on the
   import (`E-USES-FAILED`: "`A` has a syntax error, so `beats` can't be
   found"), pointing at the syntax error, and what uses the name waits for
-  it rather than being told it is unknown. The editor does the same as
+  it rather than being told it is unknown. An `import A (..)` brings the
+  declarations that parsed (SW-8831). The editor does the same as
   `check`: an edit that breaks a namespace rechecks the namespaces that use
   it, and a half-typed body leaves its statement, so their answers change
   only where they use the declaration being typed.
@@ -309,7 +310,8 @@ name that resolves into `M`.
   namespaces that use it, which see it without the declarations it lost (a
   flood of unknown names), except their `E-USES-FAILED`, which leads back to
   it: one `W-AFTER-SYNTAX-ERROR` says how many were
-  left out and in which namespaces (SW-3475).
+  left out and in which namespaces (SW-3475). A check that is stopped
+  prints what it has found in the same way (SW-8831).
 
 ## `auto` across files
 

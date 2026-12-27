@@ -32,6 +32,7 @@ use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::check::{Ctx, Result, infer, insert};
 use crate::lift::{self, Draft};
+use crate::signature_types::Signed;
 use crate::trace::case_phase;
 use crate::{Row, check_tree_here};
 
@@ -809,13 +810,72 @@ fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> 
 
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     matches_gives_bool(cx, expr, goal)?;
+    let taken_apart = taken_apart(cx, expr)?;
     let kept = cx.kept_matches;
-    if let Some(term) = as_pattern_let(cx, expr, goal)? {
-        return Ok(term);
+    match as_pattern_let(cx, expr, goal) {
+        Ok(Some(term)) => return Ok(term),
+        Ok(None) => {}
+        Err(e) => return Err(certain_if_of_failed(cx, taken_apart, e)),
     }
     let result = check_match_as_match(cx, expr, goal);
     cx.kept_matches = kept;
-    result
+    result.map_err(|e| certain_if_of_failed(cx, taken_apart, e))
+}
+
+/// What says the type of the one thing that `expr` matches, where its first
+/// alternative takes that apart: for [`certain_if_of_failed`].
+#[inline(never)]
+fn taken_apart(cx: &Ctx, expr: &Expr) -> Result<Option<Box<Signed>>> {
+    let (scrutinees, alts, _, _) = parts(expr);
+    let ([scrutinee], Some(first)) = (scrutinees, alts.first()) else {
+        return Ok(None);
+    };
+    Ok(match &first.patterns[..] {
+        [Pattern::Tuple(..) | Pattern::Record { .. } | Pattern::Ctor(..)] => {
+            Signed::of(cx, &scrutinee.expr)?.map(Box::new)
+        }
+        _ => None,
+    })
+}
+
+/// `e`, the error of a `match` that takes apart a value whose type `signed`
+/// says: certain, where it is that the type is a call of a definition that
+/// failed, and the signature says so (SW-8848).
+///
+/// Such a call computes to nothing, so no pattern takes a value of it apart.
+/// In another way of checking the declaration the value may be of another
+/// type, but not if its signature has that call for every argument
+/// ([`Signed::failed`]), as `h` of `(h: ∀ (x: Nat) => Short x)` has. Every way
+/// then fails here, and the declaration waits for the definition.
+///
+/// Only the first alternative is looked at, since a later one may never be
+/// reached, and only a `match` on one thing, whose pattern can't be left out
+/// for what is beside it.
+#[cold]
+#[inline(never)]
+fn certain_if_of_failed(cx: &Ctx, signed: Option<Box<Signed>>, e: Diagnostic) -> Diagnostic {
+    if !e.is_of_failed() || crate::undo::fatal(&e) {
+        return e;
+    }
+    match signed.and_then(|signed| signed.failed(cx)) {
+        Some(failed) => {
+            // As a message that shows the type does: a record pattern's doesn't.
+            stitchwort_core::Shown::note_stuck_on_goal(cx.e, &[failed]);
+            e.with_certain()
+        }
+        None => e,
+    }
+}
+
+/// `e`, the error of a pattern at a value of type `ty`, noted if that is a
+/// call of a definition that failed.
+#[cold]
+#[inline(never)]
+pub(crate) fn note_of_failed(e: &crate::Elaborator, ty: &Value, error: Diagnostic) -> Diagnostic {
+    match stitchwort_core::value::force(&e.ev(), ty.clone()) {
+        Ok(Value::Neutral(Head::Def(id), _)) if e.is_error_stand_in(id) => error.with_of_failed(),
+        _ => error,
+    }
 }
 
 /// `expr` as a pattern `let` made into projections, if it is one. Out of

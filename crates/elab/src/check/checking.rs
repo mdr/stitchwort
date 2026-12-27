@@ -714,8 +714,10 @@ pub(super) fn typed_lambda(
             ))
         });
     }
+    let signed = crate::signature_types::Signed::written(cx, ann)?;
     let mark = cx.mark();
     cx.bind(&name.text, dom.clone());
+    cx.sign(signed);
     let var = cx.last_var();
     let body_ty = cod.apply(&g, var)?;
     if cx.e.records_steps(name.span) {

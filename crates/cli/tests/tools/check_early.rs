@@ -364,7 +364,8 @@ fn an_accepted_declaration_never_prints_an_error() {
 ///   one of them, only that it waits. `wrongType`'s error holds whatever they
 ///   become, so the report has it.
 /// - Of the uses of one ambiguous name in `Third`, the report has the first.
-/// - Where `First` has a syntax error, the report has none of `Second`'s.
+/// - Where `First` has a syntax error, the report has none of `Second`'s, so
+///   the syntax error is all that is said.
 #[test]
 fn an_error_said_early_is_in_the_report() {
     let count = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
@@ -426,7 +427,57 @@ fn an_error_said_early_is_in_the_report() {
     let slow = "\ntheorem slow: count 3000000 0 = 5 := byComputing\n";
     let (said, stderr) = check("unparsed", unparsed, slow);
     assert!(stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
-    assert!(said.is_empty(), "{stderr}");
+    for at in said {
+        assert!(at.starts_with("proj/src/First.sw:"), "{at}: {stderr}");
+        assert!(stderr.contains(&format!("─[ {at} ]")), "{at}: {stderr}");
+    }
+}
+
+/// A syntax error in a namespace that others use is known before any proof is
+/// tried: a check that goes on for long says it, and one that is stopped
+/// prints it first, and leaves out what follows from it, as a check that ends
+/// does (SW-8831). It said only that `Cut` is unknown, with a type of the
+/// library's to import, and nothing where the names were imported one by one.
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_prints_a_syntax_error_and_not_what_follows() {
+    let first = "namespace First\n\nimport Std (List, Nat)\n\n\
+                 type Short =\n  | MkShort (missing: Nat)\n\n\
+                 theorem broken ∀ (_: Short …) (n: Nat): n = n := byComputing\n";
+    let using = "def of (s: Short): Nat := s.missing\n\n\
+                 theorem uses (n: Nat): n = n := broken 3 n\n\n";
+    let named =
+        format!("namespace Named\n\nimport First (Short, broken)\nimport Std (Nat)\n\n{using}");
+    let second = format!(
+        "namespace Second\n\nimport First (..)\nimport Std (Eq, Nat)\n\n{using}\
+         def lost (c: Cut): Nat := 1\n\n{FOREVER}"
+    );
+    let dir = project(
+        "syntax",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/First.sw", first),
+            ("src/Named.sw", &named),
+            ("src/Second.sw", &second),
+        ],
+    );
+    let seen = stopped_in_second(&dir, &["check", "--jobs", "2"]);
+    let place = "proj/src/First.sw:8:28";
+    let early = format!("note: found an error at {place} (E-PARSE: ");
+    assert!(seen.contains(&early), "{seen}");
+    let report = &seen[seen.find("[E-").expect("a report")..];
+    assert!(report.starts_with("[E-PARSE]"), "{seen}");
+    assert_eq!(report.matches("[E-PARSE]").count(), 1, "{seen}");
+    for line in [
+        "W-AFTER-SYNTAX-ERROR",
+        "namespaces: `Second` (",
+        "check stopped early: stopped by SIGTERM, while checking Second.slow",
+    ] {
+        assert!(report.contains(line), "no `{line}` in:\n{seen}");
+    }
+    for follows in ["E-UNKNOWN-NAME", "Std.Postgres"] {
+        assert!(!seen.contains(follows), "`{follows}` in:\n{seen}");
+    }
 }
 
 /// It also prints what the namespaces it finished have to say besides

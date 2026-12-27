@@ -471,6 +471,7 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
                         let saved = std::mem::replace(&mut cx.span, *span);
                         let e = cx.mismatch(&other, &expected);
                         cx.span = saved;
+                        let e = crate::matching::note_of_failed(cx.e, &other, e);
                         return Err(e.with_note(note));
                     }
                     let Value::Data(_, params) = force(&g, expected)? else {

@@ -1109,7 +1109,7 @@ fn a_user_s_own_mistake_is_reported_beside_what_waits_for_the_error() {
     );
     let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(stderr.contains("write `Some (…)`"), "{stderr}");
+    assert!(stderr.contains("write `Some seven`"), "{stderr}");
     assert!(stderr.contains("7 errors: "), "{stderr}");
     let waiting: Vec<&str> = (stderr.lines())
         .skip_while(|l| *l != "3 declarations can't be checked until an error is fixed:")
@@ -1392,6 +1392,34 @@ fn check_summary_counts_only_the_errors_it_shows_after_a_syntax_error() {
         "{stderr}"
     );
     assert!(!stderr.contains("can't be checked"), "{stderr}");
+}
+
+/// `import A (..)` brings what parsed of `A`, as an import of its names
+/// does, so what rests on that alone is checked as if `A` had no syntax error
+/// (SW-8831). A name that `A` doesn't have is unknown all the same.
+#[test]
+fn an_import_of_everything_brings_what_parsed() {
+    let a = "namespace A\n\ntype Short =\n  | MkShort (missing: Nat)\n\n\
+             def broken (_: Short …): Nat := 1\n\ndef below: Nat := 2\n";
+    let run = |test: &str, more: &str| {
+        let b = format!(
+            "namespace B\n\nimport A (..)\n\ndef of (s: Short): Nat := s.missing + below\n{more}"
+        );
+        let dir = source_project(test, a, &b);
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("check")
+            .arg(FRESH)
+            .current_dir(&dir)
+            .fresh_output();
+        let _ = std::fs::remove_dir_all(&dir);
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let stderr = run("everything-parsed", "");
+    assert_eq!(stderr.matches("Error:").count(), 1, "{stderr}");
+    assert!(stderr.contains("[E-PARSE]"), "{stderr}");
+    assert!(!stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
+    let stderr = run("everything-misspelt", "\ndef other: Nat := bellow\n");
+    assert!(stderr.contains("namespaces: `B` (1)"), "{stderr}");
 }
 
 /// Several namespaces are tested in one process (SW-1695): `test A B`.

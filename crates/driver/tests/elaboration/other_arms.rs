@@ -1,6 +1,8 @@
 //! Every arm that is wrong by itself is reported at once, each once, though
 //! the try that found them was undone (SW-8823); and no arm that another way of
-//! checking got past.
+//! checking got past. `n.nope` ends the search for another way at once, as a
+//! signature says what `n` is (SW-8849); the arms before and after it are
+//! told all the same.
 
 use stitchwort_driver::driver::Session;
 
@@ -20,6 +22,10 @@ fn lines(body: &str) -> Vec<String> {
             let errors = (Session::for_stack(STACK).load("other_arms.sw", &source))
                 .err()
                 .unwrap_or_default();
+            for e in &errors {
+                let ran_out = e.notes.iter().any(|n| n.contains("ran out"));
+                assert!(!ran_out, "nothing here runs out: {e:?}");
+            }
             let line = |at: u32| {
                 let before = &source[..at as usize];
                 source.lines().nth(before.matches('\n').count()).unwrap()

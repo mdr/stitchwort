@@ -9317,6 +9317,10 @@ fn let_binds(
         Some(_) => None,
         None => partial_cause(cx, value),
     };
+    let signed = match ann {
+        Some(ann) => crate::signature_types::Signed::written(cx, ann)?,
+        None => crate::signature_types::Signed::of(cx, value)?,
+    };
     let mark = cx.mark();
     let level = cx.level();
     let x: stitchwort_core::Name = name.text.as_str().into();
@@ -9335,6 +9339,7 @@ fn let_binds(
     if let Some(w) = written {
         cx.set_written(w);
     }
+    cx.sign(signed);
     if let Some(t) = expected {
         crate::check::note_binder_step(cx, crate::goals::StepForm::Let, name.span, None, t, t);
     }

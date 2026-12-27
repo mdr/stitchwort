@@ -193,6 +193,7 @@ pub mod search;
 mod set_operators;
 mod shared;
 pub mod shown;
+mod signature_types;
 mod silent;
 mod size_measure;
 mod state;
@@ -6642,6 +6643,8 @@ impl Elaborator {
         let mut columns = Vec::new();
         let mut column_types = Vec::new();
         let mut ty = ty;
+        // Each type is then of the variables before it alone.
+        let declared = cx.level() == 0;
         // The signature as written, alongside, for dot notation's namespaces.
         let mut written = written;
         let mut next_written = |cx: &mut Ctx| {
@@ -6672,6 +6675,9 @@ impl Elaborator {
                     let var = cx.last_var();
                     cx.set_kind(icit);
                     next_written(cx);
+                    if declared {
+                        cx.sign_parameter(&dom);
+                    }
                     lams.push((x, icit));
                     ty = cod.apply(g, var)?;
                 }
@@ -6685,6 +6691,9 @@ impl Elaborator {
                     column_types.push(Some((*dom).clone()));
                     cx.bind_hidden(param.clone(), (*dom).clone());
                     next_written(cx);
+                    if declared {
+                        cx.sign_parameter(&dom);
+                    }
                     lams.push((param, Icit::Explicit));
                     ty = cod.apply(g, var)?;
                 }
@@ -10595,6 +10604,7 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
                         return Ok(CaseStart::Done(term));
                     }
                     let e = case_mismatch(cx, *d, *span, *tuple, &other);
+                    let e = matching::note_of_failed(cx.e, &other, e);
                     return Err(effects::marked_unrun(cx, &other, e));
                 }
             };

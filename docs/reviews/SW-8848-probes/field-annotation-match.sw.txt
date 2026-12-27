@@ -1,0 +1,29 @@
+import Std (Eq, List, Nat, Option)
+
+def Short (xs: List Nat) (n: Nat): Prop := ∃ (x ∈ xs) => x = n ∧ xs.nope < x
+
+type Books (xs: List Nat): Prop = { needed: ∀ (x ∈ xs) => Short xs x, one: 1 = 1 }
+
+def Goal (xs: List Nat): Prop := ∀ (x ∈ xs) => x = 0 → x ∈ xs
+
+theorem byField ∀ (xs: List Nat) (books: Books xs): Goal xs := x there z =>
+  let (kind, known, isIt, _) := books.needed x there
+  there
+
+theorem byAnnotation ∀ (xs: List Nat) (books: Books xs): Goal xs := x there z =>
+  let known: Short xs x := books.needed x there
+  let (kind, known, isIt, _) := known
+  there
+
+theorem matched ∀ (xs: List Nat) (books: Books xs): Goal xs := x there z =>
+  match books.needed x there with
+    | (kind, known, isIt, _) => there
+
+-- the head comes out only once `o` is known
+def May (o: Option Nat) (xs: List Nat): Prop := match o with
+  | None => 1 = 1 ∧ 2 = 2
+  | Some n => Short xs n
+
+theorem inArm ∀ (xs: List Nat) (o: Option Nat) (h: May o xs) (k: 1 = 1): 1 = 1 := match o with
+  | None => (let (a, b) := h; a)
+  | Some n => k
