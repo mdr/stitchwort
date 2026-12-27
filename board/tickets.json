@@ -1,5 +1,5 @@
 {
-  "next": 8805,
+  "next": 8806,
   "tickets": [
     {
       "id": 47,
@@ -91583,7 +91583,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).",
+      "body": "From Overmind's SW-8725, 27 Dec.\n\nBuilt on Overmind (29dc2d6dbe): match_apart's second way is skipped when no comparison looked at the goal's unknowns before the failure; 511 firings at 9 levels to 0, 5.9 M steps to 97 k. A wrong skip would refuse a valid program, so a shadow run over the projects comes first (about 75 min from 08:35 on 27 Dec).\n\nFinal code b75b066998, probes 461d5202bc. Looks at a watched unknown are now noted outside comparisons too. Shadow run so far: tools/fmt and the roguelike never meet the skip; std, AoC, the examples and projects are running, and the examples, core and projects on b75b066998. Left: x => match x with ..., nested, still doubles (7 at 3 levels, 63 at 6); unit_parameter's exemption rests on an argument, not a test.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92148,8 +92148,8 @@
     },
     {
       "id": 8795,
-      "title": "A list in a list with a call that can't be judged, [natf n, [H]].length, recurses without end in the elaborator and gives E-RESOURCE",
-      "status": "backlog",
+      "title": "A right program is refused: [[1], [(if c then helper else other) ()]].length, with two performing helpers, recurses without end (E-RESOURCE)",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92157,7 +92157,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.",
+      "body": "Found by Overmind in SW-8762, 27 Dec; older than that change.\n\nThe title's program was the finding lane's misquote; the real one has no mistake in it (docs/reviews/SW-8762-probes on origin lane/SW-8762, 461d5202bc; reproduced on batch 89). Lane started 09:43 on 27 Dec with SW-8797, Opus, est. 60 min, stop at 90; lane/SW-8795 from batch 90.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92173,7 +92173,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92181,7 +92181,7 @@
     {
       "id": 8797,
       "title": "[H] == xs and [H, n].sort, where H is a computation, leave it unrun and report a type mismatch instead of saying it must be run",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92302,6 +92302,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8790, 27 Dec; the first not tried.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8805,
+      "title": "A driver test takes 699 s alone on Overmind, over nextest's 600 s limit: a longer limit or a smaller program; and a switch that prints looks at watched unknowns, instead of a build for each question",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8762, 27 Dec: one of the two slow driver tests of that lane; ask Overmind which.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
