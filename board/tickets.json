@@ -92770,7 +92770,7 @@
     {
       "id": 8829,
       "title": "L-SPLIT-TRANSACTION on a value read before serving and used in a handler advises one transaction round both, which is impossible there: say to read it again in the handler",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92778,7 +92778,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8814, 27 Dec. Cases in examples/accept/lint-split-serves.sw.",
+      "body": "From SW-8814, 27 Dec. Cases in examples/accept/lint-split-serves.sw.\n\nStarted 13:37 on 27 Dec with SW-8836 and SW-8842, Opus, est. 50 min, stop at 75; lane/SW-8829 from batch 92.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -92884,7 +92884,7 @@
     {
       "id": 8836,
       "title": "Sql.Steps rule (() => read ()) is accepted for a handler that reads the clock and leaves a goal nobody can use: point to Sql.StepsWithClock",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92982,7 +92982,7 @@
     {
       "id": 8842,
       "title": "The notes that name a law: 'carries it over' depends on what was checked before it (all its tries share 3 M steps), and the new one tries only the first 8 by name, so with Sql imported Nat.leRefl no longer leads to Nat.zeroLe",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
