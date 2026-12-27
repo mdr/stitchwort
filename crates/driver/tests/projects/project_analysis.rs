@@ -178,6 +178,26 @@ fn files_without_a_namespace_line() {
     assert!(analysis.diagnostics[1].notes[0].contains("`namespace Day05`"));
 }
 
+/// The namespace advised is one the file may have: `Main` and the library's
+/// are reserved (SW-8771).
+#[test]
+fn the_namespace_advised_is_not_a_reserved_one() {
+    let analysis = read(&[
+        ("src/main.sw", "def x(): Nat := 1\n"),
+        ("src/list.sw", "def x(): Nat := 1\n"),
+    ]);
+    let notes: Vec<&str> = (analysis.diagnostics.iter())
+        .map(|d| d.notes[0].as_str())
+        .collect();
+    assert_eq!(
+        notes,
+        [
+            "start the file with `namespace Name`, such as `namespace Proj.List`",
+            "start the file with `namespace Name`, such as `namespace Proj.Main`"
+        ]
+    );
+}
+
 /// A file left out for having no namespace line shows its syntax errors too:
 /// a misspelt `namespace` is one, and was only said to be missing (SW-8432).
 #[test]

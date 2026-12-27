@@ -45,31 +45,13 @@ Key commands, from this folder:
 Never weaken a statement to get a proof through.
 ";
 
-/// The namespace for a project folder named `name`: its letters and digits,
-/// each word capitalised (`my-shop` is `MyShop`).
-fn namespace_for(name: &str) -> Option<String> {
-    let ns: String = name
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(|w| {
-            let mut cs = w.chars();
-            let first = cs.next().unwrap().to_ascii_uppercase();
-            format!("{first}{}", cs.as_str())
-        })
-        .collect();
-    ns.chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_uppercase())
-        .then_some(ns)
-}
-
 /// `stitchwort new NAME [--agent]`: a project folder `NAME` with
 /// `stitchwort.yaml` and `src/<Ns>/Main.sw`, and with `agent` also `AGENTS.md`.
 pub fn new_project(name: &Path, agent: bool) -> ExitCode {
     let Some(ns) = name
         .file_name()
         .and_then(|n| n.to_str())
-        .and_then(namespace_for)
+        .and_then(stitchwort_driver::project::namespace_of_project)
     else {
         eprintln!(
             "error: `{}` doesn't give a namespace name (start the folder's name with a letter)",

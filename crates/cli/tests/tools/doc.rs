@@ -100,6 +100,40 @@ fn std_line(file: &str, declaration: &str) -> u64 {
     text[..at].lines().count() as u64 + 1
 }
 
+/// SW-8771: a theorem whose proof would take hours doesn't hold up `doc`, as
+/// it doesn't a search: it is left out, and named on stderr.
+#[test]
+fn a_doc_leaves_out_a_theorem_that_takes_too_long() {
+    let dir = folder("slow");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let text = "\
+namespace Slow
+
+def fib: Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | Succ (Succ n) => fib (Succ n) + fib n
+
+theorem slow: fib 60 = 0 := byComputing
+
+theorem fibOne: fib 1 = 1 := byComputing
+";
+    std::fs::write(dir.join("src/slow.sw"), text).unwrap();
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["fib"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("fibOne"), "{out}");
+    assert!(
+        err.contains("note: 1 theorem of the project left out") && err.contains("`Slow.slow`"),
+        "{err}"
+    );
+    assert!(!err.contains("doesn't check"), "{err}");
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["slow"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("fib 60 = 0"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_library_name_shows_header_doc_location_and_theorems() {
     let (code, out, err) = doc(&["List.filterMap"]);

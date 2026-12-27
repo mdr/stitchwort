@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Http.Endpoint` has no field or function `orFailWith`
+   ╭─[ reject/method-by-other-words.sw:6:89 ]
+   │
+ 6 │ def asked (endpoint: Endpoint Nat Nat) (origin: Origin): {Client, Fail} Nat := endpoint.orFailWith origin 1
+   │                                                                                         ─────┬────  
+   │                                                                                              ╰────── looked in `Http.Endpoint`
+   │ 
+   │ Note 1: did you mean `callOrFail`?
+   │ 
+   │ Note 2: its fields are `method`, `path`, `answers`, `write`, `read`
+───╯
