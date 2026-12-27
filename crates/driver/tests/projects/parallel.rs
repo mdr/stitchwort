@@ -136,7 +136,7 @@ fn check_as(
                 seed,
                 statements_first,
                 cancel: None,
-                free_sessions: false,
+                free_sessions: true,
                 watch: None,
             },
         );
@@ -151,15 +151,13 @@ fn check_as(
         for d in &diagnostics {
             report.push_str(&render(&session.sources, d, false));
         }
-        let checked = Checked {
+        Checked {
             report,
             dump: canonical_dump(&session.elab),
             fill,
             stats: session.elab.check_cache_stats(),
             index: navigable.then(|| index_json(&session, result.is_err(), None, "", &diagnostics)),
-        };
-        std::mem::forget(session);
-        checked
+        }
     })
 }
 
@@ -508,7 +506,7 @@ fn a_warm_cache_or_only_runs_no_fill() {
                 seed: None,
                 statements_first: true,
                 cancel: None,
-                free_sessions: false,
+                free_sessions: true,
                 watch: None,
             },
         )
@@ -958,8 +956,7 @@ fn a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_th
     let memory = MemoryStore::default();
     let kept = Kept::Memory(memory);
     with_stack(STACK, || {
-        let cold = load_each(&files, &kept, false);
-        std::mem::forget(cold);
+        drop(load_each(&files, &kept, false));
         let whole = load_each(&files, &kept, false);
         let without = load_each(&files, &kept, true);
         for session in [&whole, &without] {
@@ -1030,8 +1027,8 @@ fn a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_th
             assert_holds_no_stated_theorem(&without);
         }));
         assert!(reporting.is_err(), "the invariant's check let one through");
-        std::mem::forget(whole);
-        std::mem::forget(without);
+        drop(whole);
+        drop(without);
 
         let mut session = Session::for_stack(STACK);
         session.elab.set_check_cache(kept.store());
@@ -1040,7 +1037,6 @@ fn a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_th
         assert!(loaded.is_ok());
         assert!(!session.elab.holds_stated_theorems());
         assert_eq!(session.elab.check_cache_stats().stated, 0);
-        std::mem::forget(session);
     });
 }
 

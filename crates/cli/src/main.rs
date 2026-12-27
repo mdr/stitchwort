@@ -234,11 +234,14 @@ fn lint_summary(reported: &[Diagnostic], counted: bool) -> (bool, Option<String>
 
 /// A session for the compiler thread.
 fn new_session(navigation: bool) -> Session {
-    started(if navigation {
+    let session = started(if navigation {
         Session::try_navigable_for_stack(STACK)
     } else {
         Session::try_for_stack(STACK)
-    })
+    });
+    #[cfg(test)]
+    session_tests::count(&session);
+    session
 }
 
 /// Whether the run was given `--json` (set by `main`).
@@ -2544,6 +2547,7 @@ fn run(mut cli: Cli) -> ExitCode {
             &TestOutput {
                 only: only.as_deref(),
                 json,
+                more_follow: false,
             },
         ),
         Command::Test {
@@ -2575,6 +2579,7 @@ fn run(mut cli: Cli) -> ExitCode {
             &TestOutput {
                 only: only.as_deref(),
                 json,
+                more_follow: false,
             },
         ),
         Command::Run {
@@ -5279,11 +5284,13 @@ fn fill_test_caches(tmp: &Path, jobs: usize, caches: &[TestCache]) -> ExitCode {
     }
 }
 
-/// Ends with a session that's no longer needed without freeing it: the
-/// process is about to exit, which frees everything at once, and taking a
-/// checked project's terms and values apart one by one took about 2% of a
-/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
-/// needs dropping to be written out (the caches are written as they go).
+/// Ends with a command's last session without freeing it: the process is
+/// about to exit, which frees everything at once, and taking a checked
+/// project's terms and values apart one by one took about 2% of a `check`
+/// (docs/proposals/proof-check-speed.md). A command that goes on to another
+/// file drops the session instead, or the memory of all its files adds up.
+/// Nothing in a session needs dropping to be written out (the caches are
+/// written as they go).
 fn discard(session: Session) {
     std::mem::forget(session);
 }
@@ -5424,6 +5431,8 @@ fn verified(cache: &Cache, json: bool) -> bool {
 struct TestOutput<'a> {
     only: Option<&'a str>,
     json: bool,
+    /// More files are tested after this one, so its session is freed.
+    more_follow: bool,
 }
 
 impl TestOutput<'_> {
@@ -5523,7 +5532,7 @@ fn test(
             *merged = Some((true, 0, Vec::new()));
         }
         let mut ok = true;
-        for target in targets {
+        for (i, target) in targets.iter().enumerate() {
             let code = test(
                 std::slice::from_ref(target),
                 cache,
@@ -5531,7 +5540,10 @@ fn test(
                 reference,
                 native,
                 verify_cache,
-                output,
+                &TestOutput {
+                    more_follow: i + 1 < targets.len(),
+                    ..*output
+                },
             );
             ok &= code == ExitCode::SUCCESS;
         }
@@ -5598,7 +5610,11 @@ fn test(
             // didn't run.
             let goals = goals_open(&reported);
             report_goals(&session, &reported);
-            discard(session);
+            if output.more_follow {
+                drop(session);
+            } else {
+                discard(session);
+            }
             let none = output.only.is_some_and(|name| {
                 let none = results.is_empty();
                 if none {
@@ -5678,7 +5694,11 @@ fn test(
             };
             let goals = goals_open(&reported);
             report_goals(&session, &reported);
-            discard(session);
+            if output.more_follow {
+                drop(session);
+            } else {
+                discard(session);
+            }
             // A target that matched no tests (a typo, a namespace without
             // any) must never look like a pass.
             let none = match (target_name.as_deref(), output.only) {
@@ -10495,5 +10515,66 @@ fn tree_command(
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use std::cell::RefCell;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Weak};
+
+    use super::*;
+
+    thread_local! {
+        /// For each session [`new_session`] made on this thread, a flag that
+        /// lives as long as the session does.
+        static MADE: RefCell<Vec<Weak<AtomicBool>>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Gives `session` its flag: the one that cancels its checks, which
+    /// nothing in a command sets or watches.
+    pub(super) fn count(session: &Session) {
+        let flag = Arc::new(AtomicBool::new(false));
+        MADE.with_borrow_mut(|made| made.push(Arc::downgrade(&flag)));
+        session.elab.kernel.machine.budget.set_cancel_flag(flag);
+    }
+
+    /// How many sessions were made on this thread, and how many are alive.
+    fn made_and_alive() -> (usize, usize) {
+        MADE.with_borrow(|made| {
+            let alive = made.iter().filter(|flag| flag.strong_count() > 0);
+            (made.len(), alive.count())
+        })
+    }
+
+    /// SW-8907: 15 files took 6 GB, since each file's session was kept, as
+    /// the last one is, whose process is about to exit.
+    #[test]
+    fn test_of_several_files_keeps_only_the_last_session() {
+        let dir = std::env::temp_dir().join(format!("stitchwort-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("make the folder");
+        let files = ["a.sw", "b.sw", "c.sw"].map(|name| {
+            let file = dir.join(name);
+            std::fs::write(&file, "test \"one\" := 1 + 1 == 2\n").expect("write");
+            file.display().to_string()
+        });
+        let cache = CacheArgs {
+            no_cache: true,
+            no_project_cache: false,
+            cache_dir: None,
+        };
+        let output = TestOutput {
+            only: None,
+            json: false,
+            more_follow: false,
+        };
+        let (passed, counts) = stitchwort_host::with_stack(STACK, || {
+            let code = test(&files, &cache, None, false, None, false, &output);
+            (code == ExitCode::SUCCESS, made_and_alive())
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(passed);
+        assert_eq!(counts, (3, 1), "sessions made, and still alive");
     }
 }

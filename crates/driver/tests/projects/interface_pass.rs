@@ -248,8 +248,6 @@ fn an_interface_pass_gives_the_full_checks_digest() {
         assert_eq!(entries[0].deferred, deferred);
         // `bumpTwice`, `evenTwice`, `downThree`; `bumpThrice`.
         assert_eq!(stats.deferred, deferred + 3 + 1, "{stats:?}");
-        std::mem::forget(full);
-        std::mem::forget(pass);
     });
 }
 
@@ -261,10 +259,10 @@ fn an_interface_pass_gives_the_full_checks_digest() {
 fn an_admitted_interface_entry_keeps_the_mark_and_has_no_full_hash() {
     with_stack(STACK, || {
         let (full, expected, _) = check_each(Rc::new(MemoryStore::default()), false, &[]);
-        std::mem::forget(full);
+        drop(full);
         let inner = MemoryStore::default();
         let (pass, _, made) = check_each(Rc::new(inner.clone()), true, &NAMESPACES);
-        std::mem::forget(pass);
+        drop(pass);
         let served = Interfaces {
             inner,
             entries: (made.into_iter())
@@ -304,7 +302,6 @@ fn an_admitted_interface_entry_keeps_the_mark_and_has_no_full_hash() {
             message.contains("hasn't been checked"),
             "another panic: {message}"
         );
-        std::mem::forget(loaded);
     });
 }
 
@@ -340,6 +337,5 @@ fn a_session_that_reports_never_holds_an_unproved_theorem() {
                 .contains("a session that reports holds a theorem whose proof hasn't been checked"),
             "another panic: {message}"
         );
-        std::mem::forget(session);
     });
 }
