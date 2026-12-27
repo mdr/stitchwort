@@ -1,5 +1,5 @@
 {
-  "next": 8889,
+  "next": 8892,
   "tickets": [
     {
       "id": 47,
@@ -93457,7 +93457,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.",
+      "body": "From SW-8835, 27 Dec: also aoc_navigation and workspace_symbols_cover. A small project would show the same.\n\nlsp::aoc_navigation_matches_check_index timed out at 600 s in batch 93's check (load 20 to 30), the first batch whose list has all of lsp::; to be run alone.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93820,6 +93820,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8866, 27 Dec: in reject/sql-only-reads-writes.sw the good error (nothing proves rule {…}: rule is a variable) hangs on 0.2 % of the 40,000,000 steps that the last tries of cases share: 70 tries take 38,763,762, the 71st is cut short, and 85,362 steps more gave the worse error, E-CASES at the second cases. Any change to std or to what a step costs may move it. Choose by what a failure says, not by which try ran out.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8889,
+      "title": "STITCHWORT_TRACE_CASES can change which error is reported: making a case's text (case_path::shown) leaves something behind though Budget::unseen gives its steps back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8890,
+      "title": "row_joins: a search for a message can overwrite the note of a clash that decides whether a body is checked once more with wider types",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8881's lane, 27 Dec, by reading; seen seven times in tools/fmt, in four declarations, all accepted. Taking it back could refuse a program that passes today, or accept one that doesn't: count first; refusing one is Matt's.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8891,
+      "title": "Hints that take steps from the attempt round them: W-NO-EFFECT, note_composition, note_moved_lambda; give them steps of their own, and running out means no hint",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8881's lane, 27 Dec: at most 2,597, 1,144 and 407 steps in one place.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
