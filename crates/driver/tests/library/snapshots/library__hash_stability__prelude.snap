@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "sorted.join(\"\\n\") + \"\\n\""
+expression: lines
 ---
 data Std.Abort 29fae61ff1a9a89d3da521536f7f1d2391fb366dab9e63d6d60cd097f1c04bd1
 data Std.Add ff9cd7f600d46370a43563482376597c2fa25c0b06f11237e4977ec18ff1ee38
@@ -9082,8 +9082,12 @@ Std.Http.Route.Passes 687de74d528f4624c197d8ad5fb3d9fb35d8574e120b457a54e1dd4f0a
 Std.Http.Route.address cf8890b5ff4c39a90914cf16f34f853a789eeb9b1b0790d4e3c8c7d8575f3aa3
 Std.Http.Route.answers efbc9b72a8cabb232f2ba36baf7c5d2296e26f6f48aed5b705f1852e4121e33c
 Std.Http.Route.answersBytes 7d2e8ef7004ccdc166872dacd818ede3960edd51bb503fccc7621efc587a7588
+Std.Http.Route.answersBytesHandles 19aa80e4c5288d7b6ad48d47ee108ad187dac9b803114bfef2c48e2d3b64ef0a
+Std.Http.Route.answersBytesKeeps 7962b289d608b3624c212adfa72712796104ebba5efb9136f5389e1d4564a553
+Std.Http.Route.answersHandles 4956f5e9c80b6dd4da1918b127c911d9be4a63aa97f9b407033dfb3c64d0d5d1
 Std.Http.Route.answersInBytes 172eb1802591d68558b7cf6239055b7e6e88ebbdd5997b51585dc682ae0c9fc9
 Std.Http.Route.answersInBytes%default add4d77587732619ee6f1bc9bcfc10199dd2909dee2fc91d7d4dc6495a656a1a
+Std.Http.Route.answersKeeps bad29e8971a492d775b1fd7ddd697591b29bfa427d3c7743536bea6ca6d28b4c
 Std.Http.Route.answersWith 948d7ae99f223bc4294ddff47e0a0fbc4a0b7799c287799b382e734785181f1e
 Std.Http.Route.answersWith%default 17bd199e7fb262d98c85544b04eb0b21190c52dc7c0057bd9172c43b580a147d
 Std.Http.Route.body 442b14706f43933984435c3b26dbaccd0d4ac4e7eee35562f035d830bfdb7e3b
