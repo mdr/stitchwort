@@ -1337,6 +1337,14 @@ pub(crate) struct LintFacts {
     /// The `map` fields (their spans) whose element type turned out `Nat`
     /// ([`Elaborator::settle_lint_map_elements`]).
     nat_maps: stitchwort_core::collections::HashSet<Span>,
+    /// The lambdas that only call functions by name, where the row they are
+    /// checked in was still unknown: that row, and the abilities the
+    /// functions perform ([`note_moved_lambda`]). Read once the row is known
+    /// ([`Elaborator::settle_lint_moved_lambdas`]).
+    named_calls: stitchwort_core::collections::HashMap<Span, NamedCalls>,
+    /// Those whose row turned out to have more in it than the functions
+    /// perform.
+    moved_lambdas: stitchwort_core::collections::HashSet<Span>,
     /// The numerals at a `Mod n` at or past its size, which wrap, with the
     /// value each wraps to.
     numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
@@ -1377,8 +1385,12 @@ enum Noted {
     NatDefaultedGroup(Span),
     MapElement(Span, Option<stitchwort_core::Value>),
     NumeralWraps(Span, Option<BigUint>),
+    NamedCalls(Span, Option<NamedCalls>),
     Performed(Performed),
 }
+
+/// One entry of [`LintFacts::named_calls`]: the row, and the abilities.
+type NamedCalls = (stitchwort_core::Value, Box<[usize]>);
 
 /// One entry of [`LintFacts::performed`].
 type Performed = (Option<usize>, Box<[usize]>, usize, usize);
@@ -1443,6 +1455,7 @@ impl LintFacts {
                 }
                 Noted::MapElement(s, old) => restore_entry(&mut self.map_elements, s, old),
                 Noted::NumeralWraps(s, old) => restore_entry(&mut self.numeral_wraps, s, old),
+                Noted::NamedCalls(s, old) => restore_entry(&mut self.named_calls, s, old),
                 Noted::Performed(entry) => {
                     self.performed.remove(&entry);
                 }
@@ -1965,6 +1978,42 @@ impl Elaborator {
             .map(|(field, _)| field)
             .collect();
         self.goals.borrow_mut().lint_facts.nat_maps.extend(nats);
+    }
+
+    /// The lambda written at `lambda`, checked in `row`, only calls functions
+    /// that perform `abilities`.
+    fn note_lint_named_calls(
+        &self,
+        lambda: Span,
+        row: &stitchwort_core::Value,
+        abilities: &[usize],
+    ) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = (facts.named_calls).insert(lambda, (row.clone(), abilities.into()));
+            facts.log.push(Noted::NamedCalls(lambda, old));
+        }
+    }
+
+    /// Forgets the rows [`Elaborator::note_lint_named_calls`] noted, as
+    /// [`Elaborator::drop_lint_map_elements`] does the element types.
+    pub(crate) fn drop_lint_moved_lambdas(&self) {
+        self.goals.borrow_mut().lint_facts.named_calls.clear();
+    }
+
+    /// Reads those rows while their unknowns are still solved (the end of a
+    /// declaration part), and keeps the lambdas whose row has more in it than
+    /// the functions they call perform.
+    pub(crate) fn settle_lint_moved_lambdas(&self) {
+        let calls = std::mem::take(&mut self.goals.borrow_mut().lint_facts.named_calls);
+        for (lambda, (row, abilities)) in calls {
+            let moved = crate::effects::has_more_than(self, lambda, &row, &abilities);
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            match moved {
+                true => facts.moved_lambdas.insert(lambda),
+                false => facts.moved_lambdas.remove(&lambda),
+            };
+        }
     }
 
     /// The numeral written at `span` is at a `Mod n` and at or past its size,
@@ -3085,7 +3134,10 @@ impl Elaborator {
             }
             // The rest of a `let p <- e` block starts at its pattern, like a
             // written lambda, but nobody wrote it as one.
-            Expr::Lam(..) if !bind_rest => {
+            Expr::Lam(..)
+                if !bind_rest
+                    && !(self.goals.borrow().lint_facts.moved_lambdas).contains(&expr.span()) =>
+            {
                 if let Some(d) = method_section_diagnostic(expr) {
                     found.push(d);
                 }
@@ -5011,6 +5063,86 @@ pub(crate) fn note_composition(
     }
     if proof {
         cx.e.note_lint_proof_composition(lambda.span());
+    }
+    Ok(())
+}
+
+/// `lambda` as the method section it is, if that may be the function itself
+/// (`dot::section_partial`): `x => x.f a` as `.f a`.
+fn as_section(lambda: &Expr) -> Option<Expr> {
+    let (fields, _) = method_section_of(lambda)?;
+    let (Expr::Lam(names, body, span), [_]) = (lambda, &fields[..]) else {
+        return None;
+    };
+    let mut args = Vec::new();
+    let mut call: &Expr = body;
+    while let Expr::App(f, arg) = call {
+        args.push(arg);
+        call = f;
+    }
+    let Expr::Field(_, field, _) = call else {
+        return None;
+    };
+    let mut param = names[0].clone();
+    param.text = stitchwort_syntax::ast::SECTION.to_string();
+    let head = Expr::Field(
+        Box::new(Expr::Var(param.clone())),
+        field.clone(),
+        stitchwort_syntax::ast::NodeId::fresh(),
+    );
+    let body = (args.into_iter().rev()).fold(head, |f, arg| Expr::App(Box::new(f), arg.clone()));
+    Some(Expr::Lam(vec![param], Box::new(body), *span))
+}
+
+/// The row `lambda` is about to be checked in, from the type `result` of its
+/// body, if it is still unknown and a hint may have the lambda replaced by the
+/// function it calls. That function would then decide the row, and what it is
+/// given to, `rows.map .view`, would be moved as a whole to the row around:
+/// another program to a proof than `rows.map (room => room.view)`, in which each
+/// call is moved (SW-8873).
+pub(crate) fn row_of_named_calls(cx: &Ctx, lambda: &Expr, result: &Value) -> Result<Option<Value>> {
+    if !cx.e.lints_on() || as_section(lambda).is_none() && composition_of(lambda).is_none() {
+        return Ok(None);
+    }
+    crate::effects::row_to_come(cx, result)
+}
+
+/// Notes the abilities of the functions that `lambda` calls, with the `row` it
+/// was checked in ([`row_of_named_calls`]). To be called with the parameter, of
+/// type `parameter`, still bound.
+pub(crate) fn note_moved_lambda(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    parameter: &Value,
+    row: &Value,
+) -> Result<()> {
+    let snapshot = Snapshot::take(cx);
+    let abilities = (|| -> Result<Option<Vec<usize>>> {
+        if let Some(section) = as_section(lambda) {
+            return match crate::dot::section_function_type(cx, &section, parameter)? {
+                Some(ty) => crate::effects::abilities_of_call(cx, &ty),
+                None => Ok(None),
+            };
+        }
+        let mut all = Vec::new();
+        for function in composition_of(lambda).unwrap_or_default() {
+            let (_, ty) = infer(cx, function)?;
+            match crate::effects::abilities_of_call(cx, &ty)? {
+                Some(more) => all.extend(more),
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(all))
+    })();
+    snapshot.restore(cx);
+    match abilities {
+        // A function that performs nothing decides no row.
+        Ok(Some(abilities)) if !abilities.is_empty() => {
+            cx.e.note_lint_named_calls(lambda.span(), row, &abilities);
+        }
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        // One with no type of its own keeps the hint.
+        _ => {}
     }
     Ok(())
 }

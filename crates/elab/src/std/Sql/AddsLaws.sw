@@ -310,10 +310,21 @@ theorem Sql.Table.addedEach ∀ [xs: List x] [state after: db] [keys: List Nat] 
 --| it. `of` is the column that the database numbers, and `saved` what a proof
 --| about an add has, as `ran` or `done`, once it is known that it was saved:
 --|
---|     theorem shelfIsNew ∀ (house after: House) (name: Text) (id: Nat)
---|         (done: (newShelf name).Allows house (Ok (id, after))):
---|         ∀ (shelf ∈ house.shelves) => shelf.id ≠ id :=
---|       Shelves.table.addNewNumber .id done
+--|   import Std (List, Nat, Result, Sql, Text)
+--|
+--|   @[sql]
+--|   type Shelf = { id: Nat, name: Text }
+--|
+--|   type House = { shelves: List Shelf }
+--|
+--|   def Shelves.table: Sql.Table House Shelf := Sql.table .shelves (key := .id) |> .withMade .id
+--|
+--|   def newShelf (name: Text): Sql.Add House := Shelves.table.add (id => { id, name })
+--|
+--|   theorem shelfIsNew ∀ (house after: House) (name: Text) (id: Nat)
+--|       (done: (newShelf name).Allows house (Ok (id, after))):
+--|       ∀ (shelf ∈ house.shelves) => shelf.id ≠ id :=
+--|     Shelves.table.addNewNumber .id done
 --|
 --| With the table's references ([`Sql.Table.pointsAt`]) nothing refers to the
 --| new row yet: a shelf that was just added is empty.

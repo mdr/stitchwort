@@ -14,7 +14,7 @@ use stitchwort_driver::search_in::Searched;
 use crate::source::Source;
 #[cfg(target_family = "wasm")]
 use crate::wasm::FileUrl as _;
-use crate::{SearchTarget, library_uri, range, with_project_session};
+use crate::{SearchTarget, library_uri, range, with_cached_session, with_project_session};
 
 /// The request: `{textDocument: {uri}, query, limit?, rewrite?}`.
 pub(crate) const METHOD: &str = "stitchwort/search";
@@ -62,14 +62,19 @@ pub(crate) fn answer(
             (searched, Some((root, name)))
         }
         // The warm session a project's search uses, library loaded: a query
-        // typed a key at a time mustn't load the library at each key.
+        // typed a key at a time mustn't load the library at each key. The
+        // cache serves the library alone, and only while it loads
+        // ([`with_cached_session`]): the file's own text, unsaved or not,
+        // is checked with no cache.
         None => {
+            let shared = (target.path.parent()).and_then(|dir| source.lone_cache(dir));
             let name = (target.path.file_name())
                 .and_then(|n| n.to_str())
                 .unwrap_or("file.sw");
-            let searched = with_project_session(server, None, true, cancel, |session| {
-                session.search_in_text(name, &text, query, options)
-            });
+            let searched =
+                with_cached_session(server, shared.as_deref(), true, true, cancel, |session| {
+                    session.search_in_text(name, &text, query, options)
+                });
             (searched, None)
         }
     };

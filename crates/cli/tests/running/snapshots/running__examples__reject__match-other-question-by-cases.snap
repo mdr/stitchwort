@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-other-question-by-cases.sw:34:26 ]
+    │
+ 34 │     | True => cases then before
+    │                          ───┬──  
+    │                             ╰──── this has the `found` type below
+    │ 
+    │ Note 1: expected: rule { boxes = [box, ..boxes✝], most = most✝, locked = True }
+    │            found: rule { boxes = boxes✝, most = most✝, locked = locked✝ }
+    │ 
+    │ Note 2: in the case isFull shelf = False, locked✝ = True, shelf = { boxes = boxes✝, most = most✝, locked = locked✝ } (fallback), this is what the term after `then` gave
+    │ 
+    │ Note 3: 2 other cases couldn't be closed either
+    │ 
+    │ Note 4: 3 other cases were closed (1 by contradiction, 2 by a hypothesis)
+────╯
