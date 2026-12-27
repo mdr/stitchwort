@@ -2863,6 +2863,22 @@ impl Elaborator {
             self.written(key)
         };
         let mut d = no_function(name.span, &shown, member);
+        // A project and its main type often share a name: `Shop.Orders.first`
+        // beside an imported type `Shop`.
+        if let Some(namespace) = self.longest_namespace(&name.text, false)
+            && let Some((first, _)) = name.text.split_once('.')
+            && self.session.project.is_namespace(&namespace)
+            && namespace != key
+        {
+            let item = name.text[namespace.len() + 1..].split('.').next();
+            return d.with_note(format!(
+                "`{namespace}` is a namespace of this project, but `{first}` is the type \
+                 `{key}` in this file, which comes first: add `import {namespace} ({0})` and \
+                 write `{1}`",
+                item.unwrap_or_default(),
+                &name.text[namespace.len() + 1..],
+            ));
+        }
         let near = near_members(self.scope.keys().map(String::as_str), key, member);
         let meant = meaning_suggestions(key, member, |full| self.scope.get(full).is_some());
         let mut suggestions: Vec<String> = self.conversion_suggestions(key, member);
