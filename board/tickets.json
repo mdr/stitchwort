@@ -1,5 +1,5 @@
 {
-  "next": 8804,
+  "next": 8805,
   "tickets": [
     {
       "id": 47,
@@ -92069,10 +92069,18 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.\n\nLane started 08:28 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8790 from batch 89 (11bd604b88).",
+      "body": "From SW-8784, 27 Dec. SW-8771 has mended the message for the full name (batch 88): check what is left.\n\nLane started 08:28 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8790 from batch 89 (11bd604b88).\n\nDone (f0044d26cf, b10cd5ba58, fe444a3e71, e85c57df5c, c107c7b3d0, ef8dccd1a6, 7de2774a3a), read by the orchestrator: a sentence is searched as words; lint --fix takes the code lint prints; three messages no longer advise a full name that can't be used there; _ as a parameter says what to write; the note on moved programs names the lambda; a law that carries a proof over is named (Sql.keepsAtWithCalls). Suite running on 7de2774a3a. Model result: Opus, worked, 50 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "f0044d26cf",
+        "b10cd5ba58",
+        "fe444a3e71",
+        "e85c57df5c",
+        "c107c7b3d0",
+        "ef8dccd1a6",
+        "7de2774a3a"
+      ]
     },
     {
       "id": 8791,
@@ -92278,6 +92286,22 @@
       ],
       "epic": "effects-native",
       "body": "From SW-8785, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8804,
+      "title": "E-AMBIGUOUS for two imported extension functions (dot.rs, about line 2027) may advise a full name that isn't found beside a type named like the project; and where a law carries a proof over, the useful note comes last of six, after advice that doesn't help there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8790, 27 Dec; the first not tried.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
