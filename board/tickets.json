@@ -1,5 +1,5 @@
 {
-  "next": 8768,
+  "next": 8769,
   "tickets": [
     {
       "id": 47,
@@ -89270,7 +89270,7 @@
     {
       "id": 8640,
       "title": "stitchwort hash of single namespaces without checking the whole project",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -89278,7 +89278,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8584's lane, which compared term sizes instead.",
+      "body": "From SW-8584's lane, which compared term sizes instead.\n\nDone (94c24f8b83), in batch 87: hash NAME checks only that namespace and what it uses: 2.3 s for one of tools/fmt's, warm.",
       "created": "2026-12-26",
       "updated": "2026-12-27",
       "commits": []
@@ -91192,7 +91192,7 @@
     {
       "id": 8743,
       "title": "stitchwort dev hashes FILE: print the lines the hash snapshot of an example has, so that any ready compiler can record them without a test binary",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91200,7 +91200,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.\n\nLane started 03:45 on 27 Dec with SW-8640 and SW-8751, Opus, est. 50 min, stop at 75.",
+      "body": "From SW-8421's lane, 27 Dec. Also: the pre-commit hook sets unstaged Rust edits aside and restores them with new times, so cargo rebuilds what was built.\n\nLane started 03:45 on 27 Dec with SW-8640 and SW-8751, Opus, est. 50 min, stop at 75.\n\nDone (536dfc5da3), in batch 87: dev hashes FILE prints, --compare compares, --write records; the test and the command share crates/driver/src/hash_snapshot.rs. task snap:hashes and test:hashes use it when the compiler is up to date: three examples in 2.7 s. BASE=PATH says whether a snapshot was stale before; the first compiler that can be a BASE is batch 87's. Model result: Opus, worked, 36 min with SW-8640 and SW-8751 (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91323,7 +91323,7 @@
     {
       "id": 8751,
       "title": "net::a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable needs 48 MB read within 2 s: failed once at load 30 (45.6 MB), five of five at load 10",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91331,7 +91331,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Batch 84's check, 27 Dec. A smaller answer that is still more than a connection holds would do.",
+      "body": "Batch 84's check, 27 Dec. A smaller answer that is still more than a connection holds would do.\n\nDone (084bbc0fe9), in batch 87: the caller who reads late has a service with 60 s to stop; without the cut of a send at a stop all three tests still fail.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91387,7 +91387,7 @@
     {
       "id": 8755,
       "title": "A call keeps its unfolding from before a later solution, and stale looks only three calls deep, so a comparison can fail where a fresh one would succeed: keep the trail's length with a stuck unfolding and make it again if that has grown?",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91395,7 +91395,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91588,6 +91588,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8749. Following links to another host is a matter of safety, so Matt's to decide if a program needs it; chapter 16 shows how to take only the cursor.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8768,
+      "title": "dev hashes and check keep two library caches, since the tests use a 16 MiB stack and check 64: one stack for both saves 72 s for each new compiler; and stitchwort hash without a name loads the whole library for a tiny project",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8743's lane, 27 Dec.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
