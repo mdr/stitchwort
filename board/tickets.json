@@ -1,5 +1,5 @@
 {
-  "next": 8839,
+  "next": 8840,
   "tickets": [
     {
       "id": 47,
@@ -92924,6 +92924,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-8832, 27 Dec: a lemma per column by cases today, and everyMixtureKeeps rests on the unchecked order.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8839,
+      "title": "Example: doctors on call (write skew), proved: at least one is on call however requests interleave, and the split version shown to break it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Asked for by Matt in chat, 27 Dec: 'build the doctor example.' For the guide: the good service with the theorem over Sql.mixed, the version that counts and writes in two transactions with the turns that leave nobody on call, and what is trusted of PostgreSQL.\n\nStarted 13:17 on 27 Dec, Opus, est. 35 min, stop at 55; lane/SW-8839 from batch 92, no builds, compiler ver-batch91.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
