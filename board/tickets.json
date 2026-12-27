@@ -91924,7 +91924,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.",
+      "body": "From SW-8734's lane on Overmind, 27 Dec. See SW-8740 (lambdas_held doubling) and docs/proposals/error-retry-cost.md.\n\nOvermind's lane started 11:54 on 27 Dec, lane/SW-8780 from batch 91 (8abe6c67f9); report by about 13:10.\n\nCause: dot.rs infers a receiver to find the function, undoes that and drops its error, and dot notation infers it again: doubling at each level. Overmind's mend (not committed at 12:45) keeps the error for that one call and gives it again only if nothing has changed: 8 levels 2,605,241 to 298,327 steps, 16 levels no verdict to 1,491,863. In the editor it still doubles, by the lane's reading. Shadow run over the corpora until about 13:35.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
