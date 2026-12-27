@@ -1,5 +1,5 @@
 {
-  "next": 8756,
+  "next": 8757,
   "tickets": [
     {
       "id": 47,
@@ -89960,9 +89960,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.\n\nFrom SW-8675's lane: a function used in a wider row is moved there, and two moves aren't the same term as one while the program is unknown, so a law general in the row still wouldn't take the proofs of the parts. It waits on moves that join (option F in docs/proposals/laws-across-abilities.md), not on better implicit arguments.",
+      "body": "From SW-8665. One law for all rows was tried: the step underneath checks, its database form got stuck on implicit arguments the compiler couldn't work out. So Sql.StepsCalling and Sql.WorkerSteps are two copies.\n\nFrom SW-8675's lane: a function used in a wider row is moved there, and two moves aren't the same term as one while the program is unknown, so a law general in the row still wouldn't take the proofs of the parts. It waits on moves that join (option F in docs/proposals/laws-across-abilities.md), not on better implicit arguments.\n\nSW-8746 covers parts of a handler (noCallsOrClock, noCallsOrThrow, onlySql). Left: the loop and transaction laws don't take a {Sql db, Fail} program directly.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -91152,7 +91152,7 @@
     {
       "id": 8745,
       "title": "Http.Route.handles for a Route.serving route: chapters 15 and 16 don't meet (a rule about every request can't be proved of a service made from endpoints)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91160,7 +91160,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Trial 13, obstacle 1, 14 min and not solved. Smallest program in docs/reviews/SW-8739-trial-13-parcels.md. Written out as Route.on endpoint.method endpoint.path (x => endpoint.write (f x)) it checks, but the trial's own POST /sync route still failed, with terms that differ at Std.Effect.noInject: find why (keep-8739/src).",
+      "body": "Trial 13, obstacle 1, 14 min and not solved. Smallest program in docs/reviews/SW-8739-trial-13-parcels.md. Written out as Route.on endpoint.method endpoint.path (x => endpoint.write (f x)) it checks, but the trial's own POST /sync route still failed, with terms that differ at Std.Effect.noInject: find why (keep-8739/src).\n\nDone (5abfb51d46, b420e4adab, 44d1f999b7), statements read one by one by the orchestrator, in batch 86. Route.on and Route.serving are both Http.Route.described, and Route.handles is about both; keepsMapAnswer and the mapAnswer laws lead from a handler's answer to its response. Trial 13's program now has noRequestLosesANote, about 16 lines on everyRequest's 20 (keep-8745/src). POST /sync failed by a fault of the elaborator: a row whose unknown rest came to nothing kept a different term; the further attempt covers it. Still refused: docs/reviews/SW-8745-open-row.sw.txt. Model result: Opus, worked, 62 min with SW-8746 (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91168,7 +91168,7 @@
     {
       "id": 8746,
       "title": "Sql.StepsCalling.noCalls and Sql.Steps.withClock want Clock and Throw in the row of a function that uses neither; the error doesn't mention the row",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91176,7 +91176,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Trial 13, obstacle 2: the program then needs @[allow unused-ability]. A proof shouldn't decide a program's types: accept the narrower row.",
+      "body": "Trial 13, obstacle 2: the program then needs @[allow unused-ability]. A proof shouldn't decide a program's types: accept the narrower row.\n\nDone (5abfb51d46), in batch 86: noCallsOrClock, noCallsOrThrow and onlySql carry the proof of a part that performs less. Seven of the trial's functions have their own narrow rows again and no unused-ability lint is silenced.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91216,7 +91216,7 @@
     {
       "id": 8749,
       "title": "Small gaps from trial 13: an unknown attribute @[sql.name] causes six errors 'is a proposition'; everyHandler _ takes 30-95 s to refuse a wrong proof, 4-25 s with the routes listed; guide examples for saving page by page and for a test client against a service that itself calls out; .impossible refused for [r] = [] in one place",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91321,6 +91321,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8756,
+      "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
