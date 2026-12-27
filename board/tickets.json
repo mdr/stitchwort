@@ -1,5 +1,5 @@
 {
-  "next": 8847,
+  "next": 8854,
   "tickets": [
     {
       "id": 47,
@@ -92212,7 +92212,7 @@
     {
       "id": 8796,
       "title": "In a pure function pure_first fires 3^(n-1) times for a mistake under n nested local functions (243 at 6 levels); right programs with nested local functions grow too, 14.5 M more steps at 9 levels than at 3",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92220,10 +92220,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.\n\nFinal commit cc84db40b1 (lane/SW-8796); waits for Overmind's runs (examples, core, projects, shadow), about 13:00. A mistake in a lambda that a let names, the first in its block, is marked as one that a run can't avoid. Fires of pure_first at 5 levels: let f := () => 81 to 0; (a, b) => 81 to 40; two plain lets 1,875 to 512; another () => first 1,875 to 1,375. Model result: Opus (Overmind), worked, 97 min with SW-8808 (est. 75).\n\nOn cc84db40b1: examples 20 of 20, core 653 of 653, the three projects pass; steps within 0.05 % of batch 90. Shadow, corrected: 53 skips made again, 8 of them of the new kind, no wrong one. hash --std and the elaboration tests are left.\n\nhash --std on cc84db40b1: 31,438 lines, equal to batch 90's. The elaboration tests are the last, by about 14:15.",
+      "body": "Found by Overmind in SW-8761, 27 Dec. See docs/proposals/error-retry-cost.md for the other retries that multiply.\n\nPrograms: docs/reviews/SW-8762-probes/SW-8796-*.sw.txt (origin lane/SW-8762).\n\nGiven to Overmind's lane 10:15 on 27 Dec, after the examples of SW-8808 if that is the number before.\n\nFinal commit cc84db40b1 (lane/SW-8796); waits for Overmind's runs (examples, core, projects, shadow), about 13:00. A mistake in a lambda that a let names, the first in its block, is marked as one that a run can't avoid. Fires of pure_first at 5 levels: let f := () => 81 to 0; (a, b) => 81 to 40; two plain lets 1,875 to 512; another () => first 1,875 to 1,375. Model result: Opus (Overmind), worked, 97 min with SW-8808 (est. 75).\n\nOn cc84db40b1: examples 20 of 20, core 653 of 653, the three projects pass; steps within 0.05 % of batch 90. Shadow, corrected: 53 skips made again, 8 of them of the new kind, no wrong one. hash --std and the elaboration tests are left.\n\nhash --std on cc84db40b1: 31,438 lines, equal to batch 90's. The elaboration tests are the last, by about 14:15.\n\nIn batch 92 since 14:26 (cc84db40b1). On Overmind: 419 elaboration tests, examples 20/20, core 653, hash --std and three projects unchanged, no wrong skip in the shadow run.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "cc84db40b1"
+      ]
     },
     {
       "id": 8797,
@@ -92818,7 +92820,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.\n\nGiven to Overmind's lane at 13:19 on 27 Dec, est. 60 min, stop at 90; lane/SW-8831 from batch 92 (323f564d68).",
+      "body": "From SW-8826 (trial 17), 27 Dec: keep-8826/probes/failed-dependency-scope/stopped-early.log. Short stands above the mistake in Orders.sw and is fine, yet Needed.sw is told unknown name Short, with import Std.Postgres.Cut (Short). A check that ends shows the syntax error and W-AFTER-SYNTAX-ERROR. Wanted: the syntax error at once and first; no long proof search in a declaration that rests on a lost name. 3 minutes, three times.\n\nGiven to Overmind's lane at 13:19 on 27 Dec, est. 60 min, stop at 90; lane/SW-8831 from batch 92 (323f564d68).\n\nFinished on Overmind, fbdd3e613c on lane/SW-8831, about 65 min (est. 60); its suites run there after SW-8780's. The orchestrator kept its second commit: import M (..) brings what did parse, so each file that uses a lost name gets one E-USES-FAILED.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93010,7 +93012,7 @@
     {
       "id": 8843,
       "title": "Laws for 'at least one' rules: a sum of Nats above 0 has an element whose part is above 0; a row there before a set is there after it, changed or not",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93018,10 +93020,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From SW-8839, 27 Dec: somebodyCounted and goOnCovered in docs/guide/examples/on-call.sw prove them by hand, and finishFair in workshop.sw builds the same mark function.",
+      "body": "From SW-8839, 27 Dec: somebodyCounted and goOnCovered in docs/guide/examples/on-call.sw prove them by hand, and finishFair in workshop.sw builds the same mark function.\n\nDone (b721227f0b), in batch 92: List.sumByPositive, List.someMapIf, Sql.Table.setSome, setExistingSome, setStays, setExistingStays, changeStays (names provisional). on-call.sw 13 lines to 3, workshop.sw 9 to 2.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "b721227f0b"
+      ]
     },
     {
       "id": 8844,
@@ -93042,7 +93046,7 @@
     {
       "id": 8845,
       "title": "audit doesn't name a wrong order for text: .orderBy [ranked := Sql.Worded.ranked [a := Text]] .name passes, though PostgreSQL sorts that column by its own collation",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93050,15 +93054,17 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.\n\nStarted 13:52 on 27 Dec with SW-8843 and SW-8846, Opus, est. 45 min, stop at 65; lane/SW-8845 from batch 92.",
+      "body": "From SW-8838, 27 Dec; so before it too. @[audit.byWord] on Sql.Worded.ranked may be enough. Add a case to crates/cli/tests/tools/audit/by-instance.sw, with one where Sql.Ranked.through is rightly not named.\n\nStarted 13:52 on 27 Dec with SW-8843 and SW-8846, Opus, est. 45 min, stop at 65; lane/SW-8845 from batch 92.\n\nDone (e3db78affe), read by the orchestrator, in batch 92. Marked @[audit.byWord]: Sql.Worded.ranked, Sql.Addend.of, Sql.ByCodePoint. Same audit output on the guide's 22 programs with Sql. False under en_US by argument; no database was run. Model result: Opus, worked, 32 min with SW-8843 and SW-8846 (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "e3db78affe"
+      ]
     },
     {
       "id": 8846,
       "title": "Paging by a column with a type of its own needs a hand-written Sql.Ranked.Apart: it should follow from Sql.Stored's back law",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93066,7 +93072,121 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8838, 27 Dec, not tried.",
+      "body": "From SW-8838, 27 Dec, not tried.\n\nDone (43e580a50a), in batch 92: Sql.Ranked.apartThrough (name provisional); the program still writes one instance.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": [
+        "43e580a50a"
+      ]
+    },
+    {
+      "id": 8847,
+      "title": "audit doesn't name a Sql.Stored given by hand: .whereIs [stored := otherWay] .count 1 sends -1, while the model finds the row with 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8845, 27 Dec. Sql.Ranked.through [stored := otherWay] gives a reversed order the same way. Idea: list only a stored that isn't the one that search finds, so that nothing new is said of ordinary programs.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8848,
+      "title": "A proof whose body needs a failed declaration is searched to the end, though the report says it can't be judged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8831, 27 Dec: receivedNeeded in origin/probe/trial-17 (never merge), over 500 M steps after a failure at Needed.sw:198. Its statement doesn't mention Short; its body does. By reading only: the first failure that comes from a failed declaration should end the search.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8849,
+      "title": "A field that a fully known type doesn't have sends a proof searching: noticedKeeps, House.onHand, past 250 M steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8831, 27 Dec, origin/probe/trial-17 (never merge), Orders.sw:272. SW-8667 ends the tries at an unknown name that means nothing anywhere (means_nothing_anywhere, scope.rs); E-UNKNOWN-FIELD isn't covered. Settle first when a field is as certain: the receiver's type may differ between the ways of checking.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8850,
+      "title": "The language server gave no diagnostics in over 10 minutes on a project with an empty cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8831, 27 Dec, on Overmind: 2 jobs, a busy machine, start-up workers off. Reproduce in a user's conditions first.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8851,
+      "title": "Small finds of SW-8831: '1 diagnostics in 1 namespace not shown'; in the editor a name lost to a syntax error may still get another library's import suggested",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "27 Dec. The second is by reading only. For editor tests, name LiveProject::new_loading_on_demand in docs/testing.md; and task snap:examples NAME=... also runs tests beyond the named example (7 min).",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8852,
+      "title": "Instance search doesn't look through an instance that is defined as a call, so Sql.Ranked.Apart can't be found for an order by Sql.Ranked.through",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8846, 27 Dec. Also: a bare (.value) in apartThrough says 'no way to decide' the very instance being defined.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8853,
+      "title": "aoc 2021 day 14's own sumByPositive (Proofs/Spread.sw:13) can be List.sumByPositive",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-8843, 27 Dec, once batch 92 is in main; the arguments are in the other order.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
