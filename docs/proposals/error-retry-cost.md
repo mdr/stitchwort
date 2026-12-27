@@ -1079,3 +1079,95 @@ Steps of `everyRequest`, in M [measured]:
 with the row unknown compares the handlers twice, for `propagate_failed`'s argument and the
 plain one, about 12 s each for the trial's under load. A wrong proof pays for all the ways,
 as before.
+
+## 16. The second pass over nested lambdas (27 December 2026)
+
+SW-8740, on `lane/SW-8740`: the doubling that §12 left. Nothing is built: the change that
+ends it can refuse something accepted today, though nothing we have. That is a decision.
+
+**The programs.** *n laws* is `examples/accept/lambda-laws-nested.sw` with *n* tests, and a law
+pair (`totalling`, `testing`) for each, its last arm answered by `kept` instead of `keeps after
+saved`. That one mistake is enough. `paidKeeps` is the eighth trial's
+(`docs/reviews/eighth-database-trial/app`), with `paid` testing `before` where it should test
+`after`.
+
+**What is repeated.** `waiting_for_the_outermost` (`check/compare.rs`) elaborates an
+application with nested lambdas at most twice:
+
+- *First pass.* A lambda that fails where it stands, inside another tried so, fails that one at
+  once. The outermost is then checked again with its goal known, and so on inwards: a few checks
+  for each level. It ends at the user's mistake, with every goal known.
+- *Second pass* (the retry `lambdas_held`). If the first failed after putting a lambda off, the
+  whole application is elaborated again with each lambda tried where it stands and, when that
+  fails, checked again after its own application's type is compared with its goal. Both hold the
+  next law, tried in the same two ways: this is what doubles.
+
+`holes_by_arguments` and `settle_body` then each repeat both passes, and in `settle_body` one
+trial costs about five times as much.
+
+**What the second pass is for.** It differs from the first only if a lambda that the first put
+off succeeds where it stands because one inside it was held. That can tell the application
+something its expected type doesn't. It was kept in SW-8584 so that nothing accepted before
+would be refused.
+
+**It has never been needed** [measured, `STITCHWORT_RETRY_METRICS`]. It didn't run once in the
+library (all 356 files) or in 295 programs of `examples/accept`, the guide and `docs/reviews`
+(those with a proof and a lambda over several lines), and the eighth trial's `Billing.Proofs`
+checks without it. So all it costs, wrong proofs pay. Not measured: `aoc/`, `games/rogue/`,
+`tools/fmt/`, and the other examples.
+
+**Idea 1: leave out a check that has learned nothing.** Inside a lambda's trial the goal is all
+unknowns, so comparing an inner law's type with it only gives its unknowns other names, and the
+held check asks what the trial just asked. A throwaway build left that check out where the
+lambda's type was the same but for the names of its unknowns, none of them in the context, and
+the trial had put off no argument. Two things are wrong with it:
+
+- *It isn't enough*: see the table. Other trials in the second pass succeed by guessing (`way`
+  for `way.asked`) and are paid for again at each level.
+- *It isn't quite the same question.* The other names are of older unknowns, which may depend on
+  fewer variables. A comparison solved in the trial can be refused in the held check, and the
+  way tried after a refusal may succeed. To rule that out, the unifier would have to note every
+  older unknown it tried to solve during the trial, attempts undone included. In the example
+  there are hundreds.
+
+**Idea 2: no second pass.** The first pass's error stands.
+
+Steps, in M; with idea 2 they grow about as the square of the laws [measured]:
+
+| program | today | idea 1 | idea 2 |
+|---|---|---|---|
+| 1 law, wrong | 42.3 | | 42.3 |
+| 2 laws, wrong | 1,469 | 1,235 | 226 |
+| 3 laws, wrong | 4,292 | 2,877 | 502 |
+| 5 laws, wrong | not run | | 1,370 |
+| 7 laws, wrong | not run | | 2,724 |
+| `paidKeeps`, wrong | none in 4,000 (§12) | none: stopped at the limit, 10,000 | 444 |
+| 1, 2, 3 laws, right | 2 laws 20.8, 3 laws 31.2 | 2 laws 20.8 | 10.7, 20.8, 31.2 |
+
+The error is better too. With 3 laws the first pass points at the arm with the mistake
+(``expected `Within most after`, but this has type `Within most shop` ``). Today's points at the
+third law (`` `way` here, but `way.asked.asked` is expected ``), a guess of the second pass that
+nobody wrote.
+
+**Recommended: idea 2.** What it could refuse is a program where an outer lambda has to succeed
+*before* the goal is known, by holding an inner one, for its application to be typed at all. An
+annotation on the outer lambda, or the `_` written out, gives what the trial would have. Before it
+is merged, `STITCHWORT_RETRY_METRICS` over `aoc/`, `games/rogue/` and `tools/fmt/` should show no
+`lambdas_held` rescue. The alternative is to keep the second pass but end it after, say, four
+times the steps of the first. That bounds the cost of a wrong proof and refuses less, but whether
+a proof is accepted would then depend on a count of steps.
+
+**The bakery has none of this.** With `hear` writing `Declined` past `settle`'s guard, `toldSteps`
+takes 324.5 M steps, and 46.4 M when right [measured]. `lambdas_held` doesn't fire. Of the
+retries that hold others, `checked_further` fires once and `unfold_path` twice, once in each of its
+checks, and all fail. The proof is one `cases … then`, tried in each. What each one repeats wasn't
+measured apart; §12's "a little under half" stands. `answeredSteps`, wrong for the same reason,
+takes 58.6 M.
+
+**What is left** after idea 2 is the price of one trial. In `raisedKeeps` the comparison of
+`testing`'s type with a goal of unknowns unfolds `Rest` and runs both handlers: 4.5 M steps and
+477,000 lines of `STITCHWORT_TRACE_UNIFY` before the lambda is looked at.
+
+The throwaway build is [SW-8740-throwaway.patch.txt](../reviews/SW-8740-throwaway.patch.txt): both
+ideas, and a trace of each trial. The figures for idea 2 are its own: idea 1's check never applied
+in a first pass (looked at with 3 laws).
