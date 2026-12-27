@@ -616,7 +616,10 @@ instance Sql.Worded.option [auto worded: Sql.Worded a]: Sql.Worded (Option a) :=
 --| A database puts a text column in this order only where the statement
 --| names it, as what [`Sql.byCodePoint`] sends does. Given by hand to
 --| `.orderBy` or a comparison, which name none, it is your word that the
---| column's own collation is `C`, and `stitchwort audit` lists it.
+--| column's own collation is `C`, and `stitchwort audit` lists it. A test on
+--| a Mac may not show that it isn't: macOS's own `en_US.UTF-8` sorts as `C`
+--| does, so the wrong order comes only from a database elsewhere, or from
+--| one made with an ICU locale.
 @[audit.byWord]
 def Sql.Worded.ranked [auto worded: Sql.Worded a]: Sql.Ranked a := {
   rank = x =>
