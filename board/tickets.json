@@ -84984,9 +84984,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8355.",
+      "body": "From SW-8355.\n\nWaits for SW-8355's design (parked): the outer fact comes from the same reading of n ∈ xs.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -85178,7 +85178,7 @@
     {
       "id": 8419,
       "title": "W-MATCH-NOT-FOUND isn't given when the goal is a stuck call such as a rule's .Keeps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -85188,7 +85188,7 @@
       "epic": "diagnostics",
       "body": "From SW-8363.\n\nSW-8423 read the cause: patlet::proposition answers false for a stuck call. A cure would also warn on accepted proofs, so sweep before merging.",
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90718,7 +90718,7 @@
     {
       "id": 8720,
       "title": "match fits: (put row).refused with …, in a proof, is E-MATCH-MOTIVE; a helper theorem on any option gets round it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90728,7 +90728,7 @@
       "epic": "elaborator-kernel",
       "body": "docs/reviews/SW-8713-trial-12-in-step.md, finding 6. The family of SW-8706: try on batch 82 first.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "commits": []
     },
     {
@@ -90910,7 +90910,7 @@
     {
       "id": 8732,
       "title": "A one-letter type variable that isn't bound is answered with 'import Std.Sql.Example (a)'; and a known value left out of Spelling.Open.of gives a bare E-CASES",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90926,7 +90926,7 @@
     {
       "id": 8733,
       "title": "Small things left by SW-8726's lane: E-AUTO-STUCK shows (helper 1 of Node.size) rest and never says decreasing; E-STD-INTERNAL on Empty in a pattern has a note that doesn't help; E-TERMINATION could offer node.kids.attach, now shorter than a pattern",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90958,7 +90958,7 @@
     {
       "id": 8735,
       "title": "(x => []).reverse is told 'it is a proof for every x', about a plain function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
