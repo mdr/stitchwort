@@ -933,10 +933,10 @@ test "without the transaction both go off, and nobody is on call" :=
 
 Two things warn you. `check` does, with no theorem written, once no `wentOff` puts a transaction round `leaving`:
 
-<!-- output: check errors/on-call-apart.sw -->
+<!-- output: check on-call-apart.sw -->
 ```
 [L-SPLIT-TRANSACTION] Warning: `leaving` changes the database because of what it read there, and somebody else may change it in between
-    ╭─[ errors/on-call-apart.sw:26:5 ]
+    ╭─[ on-call-apart.sw:26:5 ]
     │
  26 │ ╭─▶     match (goOff id).save with
     ┆ ┆
@@ -948,7 +948,7 @@ Two things warn you. `check` does, with no theorem written, once no `wentOff` pu
     │
     │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
-checked errors/on-call-apart.sw
+checked on-call-apart.sw
 ```
 
 And the proof doesn't fit. Give the proof of `wentOff` to `leaving`, without the two lines that open the transaction, and it is refused after the count: "two things are to be shown here, and this is a proof of the first only". The second is that the rest keeps the rule from any hospital that others may have left meanwhile. That can't be shown, as the count was of the hospital before. `leavingDoesNot`, in on-call.sw, proves that the rule isn't kept, from the turns above.
