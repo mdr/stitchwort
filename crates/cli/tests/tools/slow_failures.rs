@@ -126,4 +126,15 @@ fn a_part_that_nothing_can_prove_is_named_whether_or_not_the_steps_run_out() {
     }
 }
 
+/// The same where a value in scope holds a proof that the two are the same, or
+/// that the case can't happen: running out mustn't say that nothing proves it.
+#[test]
+fn a_part_that_a_value_may_prove_is_not_said_to_have_no_proof() {
+    let source = include_str!("slow_failures/part-a-value-proves.sw.txt");
+    let (checked, stderr) = checked_within("part-a-value-proves", source, OPEN_PART_LIMIT);
+    assert!(!checked, "{stderr}");
+    assert!(stderr.contains("4 errors"), "{stderr}");
+    assert!(!stderr.contains("nothing proves"), "{stderr}");
+}
+
 const OPEN_PART_LIMIT: u64 = 100_000_000;

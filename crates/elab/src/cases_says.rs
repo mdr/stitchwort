@@ -27,7 +27,7 @@ use std::sync::OnceLock;
 
 use stitchwort_core::Ev;
 use stitchwort_core::value::{Elim, Head, eval, force};
-use stitchwort_core::{DataId, Sort, Value};
+use stitchwort_core::{DataId, Sort, Term, Value};
 use stitchwort_syntax::{CasesFailure, Diagnostic};
 
 use crate::check::{Ctx, Result};
@@ -73,7 +73,9 @@ const DEPTH: usize = 16;
 /// - what is in scope is facts `P b`, the equations of the splits made, and
 ///   values. An implication or a `∀` might give `P a`; and any other
 ///   proposition might make `a` and `b` the same (`n ≤ m` and `m ≤ n`), or say
-///   that the case can't happen;
+///   that the case can't happen. So might a value that holds a proof, or one of
+///   a type that has none, such as a function to `Empty`: each value's type has
+///   some value whatever the others are ([`free`]);
 /// - in none of those facts is `b` the same as `a` in every case still to come
 ///   ([`Look::apart`]);
 /// - nothing in `part` waits for a call that is sealed here, which a theorem of
@@ -102,7 +104,9 @@ pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize])
         let ty = &cx.types[level];
         if let Some(arguments) = arguments(&g, ty, predicate)? {
             given.push(arguments);
-        } else if !crate::cases::is_equation(cx, level) && crate::cases::is_proposition(cx, ty)? {
+        } else if !crate::cases::is_equation(cx, level)
+            && (crate::cases::is_proposition(cx, ty)? || !free(cx, ty)?)
+        {
             return Ok(false);
         }
     }
@@ -123,6 +127,85 @@ pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize])
         }
     }
     Ok(true)
+}
+
+/// Whether a variable of type `ty` may be something whatever the other variables
+/// of the context are: `ty` has a value, and mentions no variable but types and
+/// predicates.
+fn free(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let written = stitchwort_core::value::quote_as_written(&g, cx.level(), ty)?;
+    for (term, under) in written.subterms() {
+        if let Term::Var(i) = term
+            && let Some(level) = (i.checked_sub(under)).map(|i| cx.level() - 1 - i)
+            && gives(&g, cx.level(), &cx.types[level])?.is_none()
+        {
+            return Ok(false);
+        }
+    }
+    has_value(cx, cx.level(), ty, DEPTH)
+}
+
+/// `Type` or `Prop` where `ty` is that, or the type of functions to it.
+fn gives(g: &Ev, mut level: usize, ty: &Value) -> Result<Option<Sort>> {
+    let mut ty = force(g, ty.clone())?;
+    while let Value::Pi(_, _, _, to, mark) = &ty {
+        ty = force(g, to.open(g, level, mark)?)?;
+        level += 1;
+    }
+    Ok(match ty {
+        Value::Sort(sort) => Some(sort),
+        _ => None,
+    })
+}
+
+/// Whether the variable at `level`, or what it gives, is a type and not a
+/// proposition. No if it isn't one of the context's.
+fn is_type_variable(cx: &Ctx, level: usize) -> Result<bool> {
+    let Some(ty) = cx.types.get(level) else {
+        return Ok(false);
+    };
+    Ok(gives(&cx.g(), cx.level(), ty)?.is_some_and(|sort| sort != Sort::Prop))
+}
+
+/// Whether `ty` surely has a value, as far as `depth` types in one another tell.
+/// A type that the theorem is about every one of may have one, which is enough.
+///
+/// Depth: at most `depth` frames, one for each type in another.
+fn has_value(cx: &Ctx, level: usize, ty: &Value, depth: usize) -> Result<bool> {
+    let g = &cx.g();
+    g.machine.budget.step()?;
+    if depth == 0 {
+        return Ok(false);
+    }
+    match force(g, ty.clone())? {
+        Value::Sort(_) => Ok(true),
+        Value::Neutral(Head::Var(level, ..), _) => is_type_variable(cx, level),
+        Value::Pi(_, _, _, to, mark) => {
+            let to = to.open(g, level, mark)?;
+            has_value(cx, level + 1, &to, depth - 1)
+        }
+        Value::Data(d, _) => {
+            let data = g.data(d);
+            if data.sort() == Sort::Prop || !data.indices().is_empty() {
+                return Ok(false);
+            }
+            'ctors: for (c, ctor) in data.ctors().iter().enumerate() {
+                for field in 0..ctor.fields.len() {
+                    let has = match field_type(g, ty, c, field)? {
+                        Some(ty) => has_value(cx, level, &ty, depth - 1)?,
+                        None => false,
+                    };
+                    if !has {
+                        continue 'ctors;
+                    }
+                }
+                return Ok(true);
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// The arguments of `ty` if it is a call of the variable at `predicate`.
@@ -239,12 +322,15 @@ impl Look<'_, '_> {
         let g = self.cx.g();
         let mut ty = self.cx.types[level].clone();
         for &field in path {
+            if holds_proof(self.cx, &ty)? {
+                return Ok(false);
+            }
             let Some(next) = field_type(&g, &ty, 0, field)? else {
                 return Ok(false);
             };
             ty = next;
         }
-        endless_type(&g, ty, DEPTH)
+        endless_type(self.cx, ty, DEPTH)
     }
 }
 
@@ -270,13 +356,15 @@ fn field_type(g: &Ev, ty: &Value, ctor: usize, field: usize) -> Result<Option<Va
 
 /// Whether `ty` has no end of values: it is recursive, or a field is of such a
 /// type, or it is a type that the theorem is about every one of. No few facts
-/// are about all the values of such a type.
+/// are about all the values of such a type. Not one that holds a proof, which
+/// may leave it only a few.
 ///
 /// Depth: at most `depth` frames, one for each type in another.
-fn endless_type(g: &Ev, ty: Value, depth: usize) -> Result<bool> {
+fn endless_type(cx: &Ctx, ty: Value, depth: usize) -> Result<bool> {
+    let g = &cx.g();
     g.machine.budget.step()?;
     let d = match force(g, ty.clone())? {
-        Value::Neutral(Head::Var(..), _) => return Ok(true),
+        Value::Neutral(Head::Var(level, ..), _) => return is_type_variable(cx, level),
         Value::Data(d, _) => d,
         _ => return Ok(false),
     };
@@ -284,17 +372,45 @@ fn endless_type(g: &Ev, ty: Value, depth: usize) -> Result<bool> {
     if data.sort() == Sort::Prop || !data.indices().is_empty() {
         return Ok(false);
     }
+    if depth == 0 || holds_proof(cx, &ty)? {
+        return Ok(false);
+    }
     if crate::cases::is_recursive(data) {
         return Ok(true);
-    }
-    if depth == 0 {
-        return Ok(false);
     }
     for (c, ctor) in data.ctors().iter().enumerate() {
         for field in 0..ctor.fields.len() {
             if let Some(ty) = field_type(g, &ty, c, field)?
-                && endless_type(g, ty, depth - 1)?
+                && endless_type(cx, ty, depth - 1)?
             {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether a field of the type `ty` is a proof, or of a type that goes by the
+/// fields before it, which may be one.
+fn holds_proof(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = &cx.g();
+    let Value::Data(d, _) = force(g, ty.clone())? else {
+        return Ok(false);
+    };
+    for (c, ctor) in g.data(d).ctors().iter().enumerate() {
+        for field in 0..ctor.fields.len() {
+            let proof = match field_type(g, ty, c, field)? {
+                Some(ty) => match force(g, ty)? {
+                    Value::Eq(..) => true,
+                    Value::Data(d, _) => g.data(d).sort() == Sort::Prop,
+                    Value::Neutral(Head::Var(level, ..), _) => !is_type_variable(cx, level)?,
+                    // A function may give one.
+                    Value::Pi(..) => true,
+                    _ => false,
+                },
+                None => true,
+            };
+            if proof {
                 return Ok(true);
             }
         }
