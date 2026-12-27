@@ -204,7 +204,7 @@ def routes: Http.Routes e := [
 
 A route is a method, a path and a handler. A path's type says what its holes hold, in order, and the handler takes exactly that: `.hole` is a segment of the address, `.query` a query parameter, which may be absent and so is an `Option`, and `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link (2, Some 250)` is `/zones/2?grams=250`, made from the same path the route reads, so a link can't go stale. [Chapter 8](08-abilities.md#routes) has the rest: fixed paths, holes of your own types, the request's headers, routes nested under a prefix.
 
-Each hole after the first makes a pair, so the values of three nest to the left: `((id, grams), day)`. For a third parameter, or two of one type that could change places, let the path hold a record of yours. `Path.of` takes the function that makes the record from the holes in order, each hole names its field, and `.path` ends it:
+Each hole after the first makes a pair, so the values of three nest to the left: `((id, grams), day)`. For a third parameter, or two of one type that could change places, let the path hold a record of yours. `Path.of` takes the function that makes the record from the holes in order, each hole names its field, and `.path` ends it. (For numbers of two different things, such as a job's and a mechanic's, there is also [a type for each](14-a-service-with-a-database.md#two-numbers-that-could-change-places).)
 
 <!-- snippet: asks.sw#asks -->
 ```stitchwort

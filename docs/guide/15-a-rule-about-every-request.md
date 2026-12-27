@@ -432,6 +432,20 @@ To use such a fact, take its part and ask:
 
 [sql-enforced.sw](../../examples/accept/sql-enforced.sw) has every kind of write and each of these, and `pointsAtSome` for a reference that may be null. For two columns that are unique together there is `sameRowAll`. A row read twice by its key is the same row, if nothing was written to its table in between. Below `match found:` of the first read, `rewrite Sql.Table.readAgain keyed found then …` puts what it found in place of the second ([sql-read-again.sw](../../examples/accept/sql-read-again.sw), which also has the fact given to `cases`). It is written the same for a read by a `.withUnique` column, or by all the columns of a `.withUniqueAll` ([sql-read-again-unique.sw](../../examples/accept/sql-read-again-unique.sw)).
 
+`pointsAt` wants one type for the column and the key. If the column has [a type of its own](14-a-service-with-a-database.md#two-numbers-that-could-change-places) and the key is a `Nat`, use `pointsAtRow`, and say in a line what the link compares ([examples/two-ids.sw](examples/two-ids.sw)):
+
+<!-- snippet: two-ids.sw#proof -->
+```stitchwort
+theorem goesWith ∀ (task: Task) (job: Job): Shop.taskJob.toTarget.matches task job = (JobId job.id == task.job) := cases
+
+--| Every task's job is there.
+theorem jobThere ∀ (shop: Shop) (task: Task) (sound: Tasks.table.Enforced shop)
+    (there: task ∈ shop.tasks):
+    ∃ (job ∈ shop.jobs) => JobId job.id = task.job :=
+  let (job, inJobs, matches) := Tasks.table.pointsAtRow Shop.taskJob sound.linked there byComputing
+  (job, inJobs, DecEq.sound (rewrite <- goesWith task job then matches))
+```
+
 A rule that is a record can have just one of the parts as a field, `keyed: Jobs.table.Keyed shop`, as `Tallied` has [below](#two-reads-and-a-write-between-them). After a write, `Sql.Table.addKeyed done` or `Sql.Table.setKeyed done` proves it. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
 
 ## What a read found
@@ -1039,3 +1053,83 @@ The database is no help: a new table is no reason for the old copy to stop. At i
 
 - **Stop every old copy** before the migration runs, and start the new version after it. To make sure that none comes back, let the migration do something that an old copy refuses to start beside: a new column that must be given and has no default, on a table that it writes.
 - **Do it in two releases.** The first knows the new table and keeps the new rule, but has no route that writes to it. Once every copy is of that release, start the second, which has the route. Beside each other, the first and the second both keep the rule.
+
+## A service that somebody else proved
+
+Say that you take over a proved service and have to change it. `check` names every place that has to answer for your change, and once it is quiet, all that was proved still holds. It doesn't say that your change does what you wanted, nor that the old program did.
+
+**Read the theorems first, and write down what they don't say.** Read the rules and the statements about every request, not the proofs. Then ask of each whether it would hold of a service that
+
+- refuses everything. "Every finished job has its charge" would. Then nothing says that a request which should succeed does.
+- gives a handler its arguments in the wrong order.
+- does something for no reason. "A product has one open order at most" holds of an order that nobody needed.
+
+What you find belongs on a page beside the rules, for whoever comes next.
+
+**A proof can agree with a slip.** This route takes a job and a mechanic from the body, and gives them to `assigned` the wrong way round ([examples/exchanged.sw](examples/exchanged.sw)):
+
+<!-- snippet: exchanged.sw#route -->
+```stitchwort
+def assigned (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Tasks.table.add (id => { id, job, mechanic })).save with
+    | Ok _ => Http.noContent
+    | Err _ => Http.refuse Status.conflict "not_assigned" "there is no such job or no such mechanic"
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+  Http.Routes.respond
+    [Route.on Post (Path.from "tasks" |> .body Assigning) (task => assigned task.mechanic.toNat task.job.toNat)]
+    request
+```
+
+If only the route is wrong, `check` refuses the proof at the line for that route. But that line lists the arguments too, and here somebody has made it match:
+
+<!-- snippet: exchanged.sw#proof -->
+```stitchwort
+--| Whichever job and mechanic are given, each task's job and mechanic are there.
+theorem assignedKeeps ∀ (shop: Shop) (way: Sql.Way) (job mechanic: Nat) (before: Tasks.table.Enforced shop):
+    Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => assigned job mechanic)) :=
+  match ran: (Tasks.table.add (id => { id, job, mechanic })).onModel way shop with
+    | Err _ => before
+    | Ok (id, after) => tasksKeep.add before (Sql.Add.onModelSaved _ way shop after id ran)
+
+theorem everyRequestKeeps ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: Tasks.table.Enforced shop):
+    Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => respond request)) :=
+  Http.Routes.everyHandler _ request
+    (answer => Sql.keeps Tasks.table.Enforced shop way (Sql.outcome (() => answer ())))
+    (error => before)
+    (Route.handles (task => assignedKeeps shop way task.mechanic.toNat task.job.toNat before), ())
+```
+
+This checks, and the theorems are true. `assignedKeeps` is about *any* job and mechanic, and nothing in it says which number the caller meant. So when a proof refuses your change, find out which side is wrong before you touch the proof. If you meant to change what the handler does, the proof has to follow. If you made a slip, the proof is right. Take most care with a line that lists arguments.
+
+A test finds the slip, if its numbers differ:
+
+<!-- snippet: exchanged.sw#tests -->
+```stitchwort
+def shop: Shop := {
+  jobs = [{ id = 1, bike = "tandem" }, { id = 2, bike = "trike" }],
+  mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
+  tasks = []
+}
+
+--| The job and the mechanic of each task, after one is asked for.
+def tasksAfter (job mechanic: Nat): List (Nat, Nat) :=
+  let ask := Http.Test.postText "/tasks" "{\"job\":${job},\"mechanic\":${mechanic}}"
+  let (after, _) := Sql.onModel shop Kept (() => (Http.answer respond ask).status.code)
+  after.tasks.map (task => (task.job, task.mechanic))
+
+test "with one number for both, nothing shows" := tasksAfter (job := 1) (mechanic := 1) == [(1, 1)]
+test "with two, the slip does: this is mechanic 1 on job 2" := tasksAfter (job := 1) (mechanic := 2) == [(2, 1)]
+```
+
+The second test states what the program does, which is wrong; a test of what it should do, `== [(1, 2)]`, fails. Write one such test for each route that takes more than one number. Two more things help. Numbers of different things can have [types of their own](14-a-service-with-a-database.md#two-numbers-that-could-change-places), and then neither the route nor the proof compiles. And a handler that takes the whole body, as the workshop's `booked` does, leaves no list of arguments in the route or in the proof's line for it.
+
+**In a review, compare the statements.** `check` has read the proofs. What it can't judge is whether a statement still says what it should, so look in the diff for these:
+
+- a `theorem` whose statement changed, above all one with a new condition;
+- a `def` or a `type` that a rule is made of;
+- a line in a proof that lists a route's arguments.
+
+A rule can also come to mean less with no word of it changed. "No shelf holds more than its limit" was a promise while nobody could change a limit. Once a new route sets it, the rule is about the last limit that somebody set. So ask of each new route which words of the old rules it can change.
+
+If your change is to bring something new, [state it as a rule first](#a-second-rule), and see to [the rows that are there](#the-rows-that-are-there).
