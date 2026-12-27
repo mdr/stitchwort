@@ -280,6 +280,33 @@ pub(crate) fn proposition(cx: &Ctx, ty: &Value) -> Result<bool> {
     })
 }
 
+/// Whether [`proposition`] can't tell of `ty`: it, or what it is a function
+/// to, is a call that doesn't compute, or a variable.
+pub(crate) fn stuck(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let mut ty = force(&g, ty.clone())?;
+    while let Value::Pi(_, _, _, cod, _) = &ty {
+        ty = force(&g, cod.apply(&g, Value::dummy_var())?)?;
+    }
+    Ok(!matches!(
+        ty,
+        Value::Eq(..) | Value::Data(..) | Value::Sort(_)
+    ))
+}
+
+/// Whether `ty`, of which [`proposition`] can't tell ([`stuck`]), is one, by
+/// the sort the kernel gives it. One that the kernel can't type here isn't
+/// known to be.
+pub(crate) fn stuck_proposition(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let term = cx.quote_folded(ty)?;
+    let mut kernel = crate::rewrite::kernel_context(cx)?;
+    match crate::kernel::infer(&mut kernel, &term) {
+        Ok((_, sort)) => Ok(matches!(force(&cx.g(), sort)?, Value::Sort(Sort::Prop))),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
+}
+
 /// The pattern `let` `expr` (one [`applies`] to), checked against `goal`.
 /// `None`, with everything it did undone, where a tuple pattern meets a
 /// proof of `∃`, which has no projections, and in a proof where the

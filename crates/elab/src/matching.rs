@@ -5493,7 +5493,10 @@ fn not_found(
     if mixed.is_some() && unsettled {
         return Ok(None);
     }
-    if unsettled || !crate::patlet::proposition(cx, goal)? {
+    // Whether the goal is a proposition is worked out for a stuck call or an
+    // applied variable (`rule.Keeps step`) only once something isn't found.
+    let mut proposition = crate::patlet::proposition(cx, goal)?;
+    if unsettled || !proposition && !crate::patlet::stuck(cx, goal)? {
         return Ok(Some(out));
     }
     // Every goal shown below is the one as written, so a mixed one is never
@@ -5515,6 +5518,12 @@ fn not_found(
             || found(goal_normal)
         {
             continue;
+        }
+        if !proposition {
+            proposition = crate::patlet::stuck_proposition(cx, goal)?;
+            if !proposition {
+                return Ok(Some(out));
+            }
         }
         if mixed.is_some_and(|m| m.hidden_unknown)
             || mixed.is_some()
