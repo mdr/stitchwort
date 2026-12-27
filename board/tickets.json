@@ -1,5 +1,5 @@
 {
-  "next": 8906,
+  "next": 8907,
   "tickets": [
     {
       "id": 47,
@@ -93858,7 +93858,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8866, 27 Dec: examples/reject/sql-only-reads-writes.sw has two possible errors. The good one is E-CASES-BUDGET at the first cases, with the note that nothing proves rule {…}, since rule is a variable; the worse is E-CASES at the second cases, only stuck. Which one comes changed with a cheaper search for a law's note (SW-8866), and changes when the trace of cases is on (SW-8889). Runs with the trace on show the last tries of cases near their shared limit of 40,000,000 steps (38,763,762 in 70 tries), so it is close; what tips it isn't known. Choose by what a failure says, not by which try ran out.\n\nFrom SW-8866, 27 Dec: a call that a search opens keeps its value, so whoever comes next has it for less; steps set apart don't undo that. So steps alone can't make this example's error firm: choose by what a failure says.\n\nAlso, by reading: when a later try runs out of the shared 40,000,000, the error still says 'more than 20,000,000 evaluation steps'.",
+      "body": "From SW-8866, 27 Dec: examples/reject/sql-only-reads-writes.sw has two possible errors. The good one is E-CASES-BUDGET at the first cases, with the note that nothing proves rule {…}, since rule is a variable; the worse is E-CASES at the second cases, only stuck. Which one comes changed with a cheaper search for a law's note (SW-8866), and changes when the trace of cases is on (SW-8889). Runs with the trace on show the last tries of cases near their shared limit of 40,000,000 steps (38,763,762 in 70 tries), so it is close; what tips it isn't known. Choose by what a failure says, not by which try ran out.\n\nFrom SW-8866, 27 Dec: a call that a search opens keeps its value, so whoever comes next has it for less; steps set apart don't undo that. So steps alone can't make this example's error firm: choose by what a failure says.\n\nAlso, by reading: when a later try runs out of the shared 40,000,000, the error still says 'more than 20,000,000 evaluation steps'.\n\n7671702046, read by the orchestrator. The error is chosen once all tries have failed, by a mark (CasesFailure: Unprovable, Open, RanOut), in cases_says.rs; the kind, which callers go by, stays. 'Nothing proves' goes first only where it is certain (settled). Under limits varied by 3 to 6 % the example gives the same error each time. The base also gave the good error at each setting tried, so what fails before is the smaller slow_failures test. Contains SW-8870. Model result: Opus, worked, 95 min (est. 70), 25 of them waiting for builds.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93874,7 +93874,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.",
+      "body": "From SW-8881's lane on Overmind, 27 Dec, on sql-only-reads-writes.sw with SW-8866's compiler: E-CASES without the trace (4 of 4), E-CASES-BUDGET with it for renameReads (2 of 2), E-CASES with it for a name that doesn't exist. Perhaps a value worked out and kept, so that later work is cheaper. A text made for a message may do the same. Shows only where a proof is within about 0.2 % of a limit; see SW-8888.\n\nThe figure of 0.2 % is from runs with the trace on: it says that the proof is close to a limit, not what tips it.\n\nPerhaps the same cause as SW-8866's example: values opened for a text stay opened. Not tested.\n\nInvestigated in SW-8888's lane: the trace's text alone takes 8.64 M more steps (2.3 %) on the example; a trace that makes no text takes none. Making it from a copy of the values doesn't help (8.66 M): reading a value to copy it opens it. Should work: keep each case, and write its text once the declaration is checked. Texts of messages are made from the same values.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -94133,6 +94133,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 27 Dec 2026: 'https://blood-lang.org/ <- Run a Fable research lane on Blood and its eocysystem, comparing any ideas we might borrow for Stitchwort'. A paper, docs/reviews/; nothing is built from it before Matt has read it.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8906,
+      "title": "The note 'nothing proves rule m' is printed for open cases where it isn't certain, as with n ≤ m and m ≤ n in scope: word it by cases_says::settled",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
