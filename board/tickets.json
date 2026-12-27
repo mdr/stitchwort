@@ -1,5 +1,5 @@
 {
-  "next": 8752,
+  "next": 8754,
   "tickets": [
     {
       "id": 47,
@@ -84992,7 +84992,7 @@
     {
       "id": 8408,
       "title": "arithmetic can't prove a membership in an Int range with literal bounds, even from the bounds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85000,7 +85000,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8355.",
+      "body": "From SW-8355.\n\nDone (9f0dcc7ad6, 6708717ac7), read by the orchestrator, in batch 85. The fault was the range's size, not Int: a goal x ∈ 0 ..< 100 arrived as one equation a number. Now by the bounds, about 0.08 s at any size; facts x ∉ range read by four new laws, only in the second try. Model result: Opus, worked, 46 min with SW-8735 and 8742 (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-27",
       "commits": []
@@ -90992,7 +90992,7 @@
     {
       "id": 8735,
       "title": "(x => []).reverse is told 'it is a proof for every x', about a plain function",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91000,7 +91000,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From Overmind, 27 Dec.\n\nCause found by SW-8720's lane, not mended: apply_first in dot.rs calls cases::is_proposition, which says yes while the function's type holds an unknown (x => []). Suggested, untested: call patlet::proposition there; leave is_proposition alone, its other callers want the cautious answer.",
+      "body": "From Overmind, 27 Dec.\n\nCause found by SW-8720's lane, not mended: apply_first in dot.rs calls cases::is_proposition, which says yes while the function's type holds an unknown (x => []). Suggested, untested: call patlet::proposition there; leave is_proposition alone, its other callers want the cautious answer.\n\nDone (d15c53483c), in batch 85.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91104,7 +91104,7 @@
     {
       "id": 8742,
       "title": "W-MATCH-NOT-FOUND repeats what the arm's error says (sql-proof-lost-* gain up to 39 lines), and isn't given when an arm is written with a hole (h _); a match on an expression with an if inside a record with laws still needs rewrite in its arm",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91112,7 +91112,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8720's lane, 27 Dec. The warning could be dropped where the error has the label 'not in the goal, which has'.",
+      "body": "From SW-8720's lane, 27 Dec. The warning could be dropped where the error has the label 'not in the goal, which has'.\n\nDone (af7c22a4d6), in batch 85: the warning is dropped where the arm's error at the same expression says what the goal has instead, by kind and place; a hole counts by its solution. Left: a match on an expression with an if inside a record with laws (SW-8752).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -91184,7 +91184,7 @@
     {
       "id": 8747,
       "title": "A literal such as 1000 as a loop's bound in a theorem's program is unrolled: over 100 s and no error; name the number",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91200,7 +91200,7 @@
     {
       "id": 8748,
       "title": "search inside a project checks the project first (90 s with a slow failing theorem in it), and doesn't look in the documentation's text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91257,6 +91257,38 @@
       ],
       "epic": "test-infra",
       "body": "Batch 84's check, 27 Dec. A smaller answer that is still more than a connection holds would do.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8752,
+      "title": "Left of range and match work: auto and byFacts fail on x ∈ 0 ..< 1000; arithmetic doesn't read ¬(p ∧ q) as ¬p ∨ ¬q (yes, in the second try only, once its cost is measured: orchestrator's call); cases then arithmetic on a clamp into a range of 1000 runs out; a match on an expression with an if inside a record with laws needs rewrite",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8408's and SW-8720's lanes, 27 Dec.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8753,
+      "title": "The accept examples test ignores a warning that an example doesn't declare, so a new false warning passes unseen",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8408's lane, 27 Dec. task example:run (dev/example-run) follows the same rule.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
