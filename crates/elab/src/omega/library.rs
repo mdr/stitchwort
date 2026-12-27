@@ -363,6 +363,80 @@ impl Ranges {
         Ok(None)
     }
 
+    /// `prop` as a membership in a range whose ends are known, if it is one
+    /// computed, `3 = x ∨ 4 = x ∨ … ∨ Void`: the kernel has the two as the
+    /// same proposition. Only where it is of more than [`WRITTEN_OUT`]
+    /// numbers, unless `short`.
+    pub(super) fn computed_parts(
+        &self,
+        cx: &Ctx,
+        lib: &Lib,
+        prop: &Value,
+        short: bool,
+    ) -> Result<Option<RangeParts>> {
+        let g = cx.g();
+        let mut found: Option<(bool, i128)> = None;
+        let mut elements: Vec<Value> = Vec::new();
+        let mut rest = force(&g, prop.clone())?;
+        loop {
+            let Value::Data(d, params) = &rest else {
+                return Ok(None);
+            };
+            if *d == lib.void {
+                break;
+            }
+            let [side, others] = &params[..] else {
+                return Ok(None);
+            };
+            if *d != lib.or {
+                return Ok(None);
+            }
+            let Value::Eq(_, number, x) = force(&g, side.clone())? else {
+                return Ok(None);
+            };
+            let Some((int, number)) = whole_number(cx, lib, &number)? else {
+                return Ok(None);
+            };
+            match found {
+                None => found = Some((int, number)),
+                Some((_, first)) if first.checked_add(elements.len() as i128) == Some(number) => {}
+                Some(_) => return Ok(None),
+            }
+            elements.push((*x).clone());
+            rest = force(&g, others.clone())?;
+        }
+        let Some((int, first)) = found else {
+            return Ok(None);
+        };
+        if elements.len() <= WRITTEN_OUT && !short {
+            return Ok(None);
+        }
+        let x = &elements[0];
+        for other in &elements[1..] {
+            if !conv(&g, cx.level(), x, other)? {
+                return Ok(None);
+            }
+        }
+        let Some(end) = first.checked_add(elements.len() as i128) else {
+            return Ok(None);
+        };
+        let kind = match (int, &self.int) {
+            (false, _) => RangeKind::Range,
+            (true, Some(_)) => RangeKind::Int,
+            (true, None) => return Ok(None),
+        };
+        let mut args = vec![both(cx, x)?];
+        for end in [first, end] {
+            let term = match int {
+                true => lib.int(end),
+                false => nat_term(end.unsigned_abs()),
+            };
+            let value = cx.eval(&term)?;
+            args.push((term, value));
+        }
+        Ok(Some((kind, args)))
+    }
+
     /// `x` and `xs` where `prop` is `x ∈ xs` in a list.
     fn membership(&self, cx: &Ctx, prop: &Value) -> Result<Option<(Value, Value)>> {
         let args = match prop {
@@ -489,6 +563,30 @@ impl Ranges {
 /// The most numbers of a range that a membership in it may be computed to and
 /// is still read as the disjunction that says it is one of them.
 pub(super) const WRITTEN_OUT: usize = 64;
+
+/// `value`, forced, if it is a number written out, and whether it is an
+/// `Int`.
+fn whole_number(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<(bool, i128)>> {
+    let nat = |value: &Value| -> Result<Option<i128>> {
+        Ok(match force(&cx.g(), value.clone())? {
+            Value::Nat(n) => i128::try_from(&*n).ok(),
+            _ => None,
+        })
+    };
+    let value = force(&cx.g(), value.clone())?;
+    if let Value::Ctor(d, c, fields) = &value
+        && let [n] = &fields[..]
+        && ((*d, *c) == lib.of_nat || (*d, *c) == lib.neg_succ)
+    {
+        let n = nat(n)?;
+        return Ok(match (*d, *c) == lib.of_nat {
+            true => n,
+            false => n.and_then(|n| n.checked_add(1)).map(|n| -n),
+        }
+        .map(|n| (true, n)));
+    }
+    Ok(nat(&value)?.map(|n| (false, n)))
+}
 
 /// How many names, one for the next, [`Ranges::named_parts`] looks behind.
 const RANGE_NAMES: usize = 4;
