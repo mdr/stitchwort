@@ -257,3 +257,55 @@ Not his, noted for the tickets:
   moves when the two sides print alike.
 - `Effect.translateTwice` is true and absent; it is of no use alone (§2,
   half 2).
+
+## 8. A worker that logs (SW-8718)
+
+*Added 26 December 2026, after trial 12. Nothing in the library's laws was
+changed. Probes: [laws-across-abilities/](laws-across-abilities/),
+`worker-that-logs.sw.txt` and `open-worker.sw.txt`, with the compiler of
+batch 81.*
+
+A worker that performs `Emit Text` for its log,
+`{Client, Clock, Sql Desk, Emit Text, Fail}`, doesn't fit `Sql.WorkerSteps`,
+whose row is `{Client, Clock, Sql db, Fail}`. What works today:
+
+- **No loop:** throw the log away, `Emit.forEach (_ => ()) (() => work ())`.
+  The statement is then accepted, and the proof is the one without a log
+  **[measured, `quietSteps`]**: the handler computes on a program that is
+  known.
+- **A loop:** no. `Sql.WorkerSteps.forEach` is about `xs.forEach f`, and the
+  goal is about `Emit.forEach (_ => ()) (() => xs.forEach f)`. The two are
+  equal, but only by induction **[measured, `loopSteps`, refused]**.
+
+**Can the laws take any other abilities, statements unchanged?** The
+definition can: `prog: () → {Client, Clock, Sql db, Fail | e} a`, passed on
+to `Sql.StepsWithClock`, which has such an `e` already and follows the
+program whatever the other abilities answer. So can the law for a call,
+since the part that calls is in a row of its own **[measured,
+`openCallFrom`]**. Two things stop the rest:
+
+1. **`bind` is an induction over the first part, whose row then ends in `e`.**
+   `match reify` takes a closed row only. All the laws for loops rest on
+   `bind`.
+2. **Using it.** For a program in `{Client, Clock, Sql db, Fail, Emit Text}`
+   the checker doesn't work out `e`, and a program can't write a row as an
+   argument **[measured, `logging`, `E-UNSOLVED` and `E-ABILITY`]**.
+
+**What a general law needs.** One of:
+
+- *G1, `bind` by induction on the computation itself*, as `Effect/Laws.sw`
+  has it, and not on `reify`: one case for the row's own operations, each as
+  now, and one for "an operation of `e`", where the step's proof is already a
+  function of the answer. About 90 lines are rewritten, and today's
+  statements are the case of an empty `e` **[judged]**. It needs 2 above
+  mended in the elaborator to be of use.
+- *G2, one law for a handler that keeps no state*:
+  `quiet (() => next (first ())) = quiet (() => next (quiet first))` for
+  `quiet := Emit.forEach (_ => ())`. With it, `Sql.WorkerSteps.bind` applies
+  under the handler, and each loop law follows from `bind` as it does now. It
+  is an induction for each closed row, so it is one more family of laws,
+  which §6 advises against **[judged]**.
+
+**Recommendation:** neither yet. The guide's chapter 16 now says, before the
+worker, to return the lines, and `Sql.WorkerSteps`' doc says both ways. If a
+second program wants an ability of its own in a worker, G1.

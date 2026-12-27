@@ -963,15 +963,16 @@ pub(super) fn explicit_arg<'a>(
     if let Some(applied) = by_arguments_first(cx, &ready, value, held)? {
         return Ok((applied, None));
     }
+    let given = ready.as_lambda.as_deref().unwrap_or(value);
     let (checked, deferred) = if ready.snapshot.is_some() {
-        let again = held_if_it_fails(cx, value, &ready.dom)?;
+        let again = held_if_it_fails(cx, given, &ready.dom)?;
         checked_again(cx, again, |cx| {
             holes_retry_as(cx, HolesRetry::Deferred, |cx| {
-                check_arg(cx, &ready.term, value, &ready.dom)
+                check_arg(cx, &ready.term, given, &ready.dom)
             })
         })
     } else {
-        (check_arg(cx, &ready.term, value, &ready.dom), false)
+        (check_arg(cx, &ready.term, given, &ready.dom), false)
     };
     match checked {
         Ok(checked) => explicit_arg_checked(cx, ready, value, checked),
@@ -1027,6 +1028,9 @@ pub(super) struct Checking {
     hole_of: Option<Name>,
     /// Whether `()` follows it.
     next_is_unit: bool,
+    /// The lambda to check in the place of a named function
+    /// (`row_joins::named_first`).
+    as_lambda: Option<Box<Expr>>,
     /// Where it was checked from, if it may be checked again after the
     /// expected type.
     snapshot: Option<crate::undo::Snapshot>,
@@ -1114,13 +1118,13 @@ pub(super) fn explicit_arg_ready<'a>(
     // row, and no later lambda performs nothing: checked with the row
     // unknown, such a lambda's term would be built differently from the
     // one it has with the row settled first.
-    if more
+    let opens_row = more
         && only_lambdas_depend_on_it(&cod.body, later)
-        && let Some(row) = unknown_row_of(cx, &dom)?
-        && later_parameters_mention(cx, (&dom, &cod), later, row)?
-        && later_may_settle_row(cx, later)?
-        && pure_into_unknown_row(cx, value, &dom)?
-    {
+        && match unknown_row_of(cx, &dom)? {
+            Some(row) => later_parameters_mention(cx, (&dom, &cod), later, row)?,
+            None => false,
+        };
+    if opens_row && later_may_settle_row(cx, later)? && pure_into_unknown_row(cx, value, &dom)? {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
         if crate::trace::rows_on() {
             crate::trace::row_value(
@@ -1135,6 +1139,11 @@ pub(super) fn explicit_arg_ready<'a>(
             .push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
+    let as_lambda = if opens_row && matches!(value, Expr::Var(_) | Expr::Field(..)) {
+        crate::row_joins::named_first(cx, value, &dom)?.map(Box::new)
+    } else {
+        None
+    };
     let next_is_unit = matches!(later.first(), Some(Arg::Explicit(Expr::Unit(_))));
     // An argument that fails in place while its type has
     // unknowns is checked again once the application's type has
@@ -1155,6 +1164,7 @@ pub(super) fn explicit_arg_ready<'a>(
         cod,
         hole_of,
         next_is_unit,
+        as_lambda,
         snapshot,
     })))
 }

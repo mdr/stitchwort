@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
+    ╭─[ reject/named-function-ability-missing.sw:10:61 ]
+    │
+ 10 │ def named (): {IO} Nat := Emit.forEach IO.printError (() => work ())
+    │                                                             ───┬───  
+    │                                                                ╰───── `Fail` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `Fail` to the function's type (`-> {Fail …} …`), or handle it
+────╯

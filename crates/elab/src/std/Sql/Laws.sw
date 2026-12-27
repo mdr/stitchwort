@@ -215,6 +215,17 @@ theorem Sql.Write.thenSaved ∀ (first second: Sql.Write db) (state after: db)
           match firstDid: first.apply state with
             | Ok middle => Witness middle (Both byComputing saved)
 
+--| Two writes together are saved when each is: the first on the state
+--| before, the second on what the first leaves, neither refused before
+--| sending. The other way round from [`Sql.Write.thenSaved`].
+theorem Sql.Write.thenSaves ∀ [state middle after: db] (first second: Sql.Write db)
+    (firstFits: first.refused = None)
+    (secondFits: second.refused = None)
+    (firstSaved: first.apply state = Ok middle)
+    (secondSaved: second.apply middle = Ok after):
+    (first.then second).apply state = Ok after :=
+  rewrite firstFits, secondFits, firstSaved then secondSaved
+
 --| Two writes together are refused only for a cause one of them had: a
 --| value known before sending that a database can't hold (`refused`), or
 --| the first on the state before, or the second on what the first would

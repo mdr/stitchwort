@@ -55,7 +55,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| ignoring case, and `Sql.isIn xs`, with its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
---| write is built with `insert`, `change`, `set` and `delete` (the last
+--| write is built with `insert`, `change`, `insertOrChange`, `set` and `delete` (the last
 --| two take a field and a test as `where` does, or a condition as
 --| `setThat` and `deleteThat`), joined by `then`. One of these that
 --| matches no row is saved, having changed nothing; `changeExisting`,
@@ -96,11 +96,14 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
+--| `Sql/InsertOrChange.sw`: a row added, or put in the place of the one
+--| with its key.
 --| `Sql/Search.sw`: the tests of a text (contains, starts with, ignoring
 --| case) and `Sql.isIn`, with their laws.
 --| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
---| `Sql/MadeLaws.sw`, `Sql/ExistingLaws.sw`, `Sql/PagingLaws.sw` (the
+--| `Sql/MadeLaws.sw`, `Sql/ExistingLaws.sw`, `Sql/InsertOrChangeLaws.sw`,
+--| `Sql/PagingLaws.sw` (the
 --| pages are the list) and `Sql/PagingKeys.sw` (an order that ends in the
 --| table's key leaves no two rows level): the theorems. What a
 --| comparison keeps is said by a law named for it and the column's type:
@@ -2036,7 +2039,8 @@ def Sql.Table.blockingSent (table: Sql.Table db row) (new: row): Sql.Statement :
   Sql.Statement.of { blocking | conditions = blocking.conditions ++ [there] }.pieces
 
 --| Replace the row that has `new`'s key by `new`. With no such row,
---| nothing changes ([`Sql.Table.changeExisting`] is refused then). In a table with unique columns, the clash is asked
+--| nothing changes ([`Sql.Table.changeExisting`] is refused then, and
+--| [`Sql.Table.insertOrChange`] adds the row). In a table with unique columns, the clash is asked
 --| for first: [`Sql.Table.blockingSent`] is sent before the update, and a
 --| row back means `Taken`, by a row the transaction can see. A row with a
 --| value a database can't hold is refused with `CantHold` and nothing is
