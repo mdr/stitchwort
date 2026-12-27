@@ -3891,6 +3891,13 @@ fn branch_asked(
             return stuck_tree(g, stack, stuck);
         }
         other @ (Value::Nat(_) | Value::NatAdd(..)) if Some(*d) == g.env.builtins().nat => {
+            // For the elaborator's messages alone ([`Countdown`]): nothing in
+            // this crate reads it, and nothing evaluated depends on it.
+            if let (Value::Nat(n), Some((id, ..))) = (&other, &stuck)
+                && let Some(n) = num_traits::ToPrimitive::to_u64(&**n)
+            {
+                g.machine.budget.note_countdown(id.0, n);
+            }
             match native::split_value(&other) {
                 Some(split) => split,
                 None => return stuck_tree(g, stack, stuck),
