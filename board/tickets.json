@@ -1,5 +1,5 @@
 {
-  "next": 8881,
+  "next": 8883,
   "tickets": [
     {
       "id": 47,
@@ -93422,7 +93422,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "27 Dec. sibling_law.rs (SW-8790, SW-8842) stops at only_tested and failure_undone, but a first try's error isn't known to be undone yet. Batch 92 against 91 on Overmind: AoC +0.3 %, part2Bound (2026 day 4) 2.04 to 5.61 M steps, runsPass 2.3x, runsRange 2.1x; tools/fmt +0.5 %, and 4.6 % above batch 89. Suspected, being logged. Idea: keep the law, the argument and the expected type with the error, and search once at the end, outside every retry.\n\nConfirmed on Overmind, 27 Dec: over tools/fmt batch 92 takes 1,411.5 M steps, 1,348.6 M with the search off, batch 89 took 1,350.1 M. 1,490 searches, 59.5 M steps, 3 notes, none seen by anybody; 1,460 are SW-8790's part. Design d1e89be8bb (docs/reviews/SW-8866-notes-at-the-report.md): check a refused declaration once more up to the error. The orchestrator's call: first the cheap way, look for a candidate law before inferring the proof again; est. 40 min, stop at 60, on Overmind, for batch 93.\n\nBuilt on Overmind, not merged: over tools/fmt the searches cost 7.8 M steps, not 59.5 M (1,356.8 M in all; 1,348.6 M with them off), the same three notes; 1,184 of 1,480 take no step. The saving is in leaving out laws whose type can't be the wanted one (Parse.followsLoop alone took 34 M), for which one definition is opened, approved by the orchestrator. So no second check of a refused declaration. Waits for AoC, hashes, tests, the example suite. Open: one place is searched 162 times, not 172; why does a search change what is tried round it?\n\nAoC: all 369 namespaces pass, 2,862.2 M steps against batch 92's 2,863.4 M; 14.8 M left in searches, 10.7 M of it Year2026.Day04 (part2Bound stays at 5.6 M). Left so by the orchestrator. Hashes after batch 92's.",
+      "body": "27 Dec. sibling_law.rs (SW-8790, SW-8842) stops at only_tested and failure_undone, but a first try's error isn't known to be undone yet. Batch 92 against 91 on Overmind: AoC +0.3 %, part2Bound (2026 day 4) 2.04 to 5.61 M steps, runsPass 2.3x, runsRange 2.1x; tools/fmt +0.5 %, and 4.6 % above batch 89. Suspected, being logged. Idea: keep the law, the argument and the expected type with the error, and search once at the end, outside every retry.\n\nConfirmed on Overmind, 27 Dec: over tools/fmt batch 92 takes 1,411.5 M steps, 1,348.6 M with the search off, batch 89 took 1,350.1 M. 1,490 searches, 59.5 M steps, 3 notes, none seen by anybody; 1,460 are SW-8790's part. Design d1e89be8bb (docs/reviews/SW-8866-notes-at-the-report.md): check a refused declaration once more up to the error. The orchestrator's call: first the cheap way, look for a candidate law before inferring the proof again; est. 40 min, stop at 60, on Overmind, for batch 93.\n\nBuilt on Overmind, not merged: over tools/fmt the searches cost 7.8 M steps, not 59.5 M (1,356.8 M in all; 1,348.6 M with them off), the same three notes; 1,184 of 1,480 take no step. The saving is in leaving out laws whose type can't be the wanted one (Parse.followsLoop alone took 34 M), for which one definition is opened, approved by the orchestrator. So no second check of a refused declaration. Waits for AoC, hashes, tests, the example suite. Open: one place is searched 162 times, not 172; why does a search change what is tried round it?\n\nAoC: all 369 namespaces pass, 2,862.2 M steps against batch 92's 2,863.4 M; 14.8 M left in searches, 10.7 M of it Year2026.Day04 (part2Bound stays at 5.6 M). Left so by the orchestrator. Hashes after batch 92's.\n\nFinished (4cfd958903), not merged: waits for hashes over fmt and AoC (Overmind) and the example suite and dot_prefix here. 162 against 172 explained: SW-8881.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -93658,6 +93658,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8871, 27 Dec. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-8871/a.sw; seen under tookTwoHidden.unfold.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8881,
+      "title": "A search made only for a message leaves lambda_waits set, so the application round it is tried a second time: a proof could pass only because a note was searched",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found on Overmind for SW-8866, 27 Dec: waiting_for_the_outermost (check/compare.rs:477) tries again if a lambda was put off (LambdaWaits::Used); a law tried by sibling_law's search can set that, and neither Snapshot nor LeftForRetries takes it back. FollowsDeclData.sw:82:15, five times, all failing. First count over all corpora whether such a try ever succeeds; if one does, stop: refusing it is Matt's.\n\nOn Overmind, lane/SW-8881 from 4cfd958903, est. 45 min, stop at 70.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8882,
+      "title": "dot_prefix::dot_calls_have_the_hash_of_their_prefix_forms takes 194 s here and over nine minutes on Overmind; examples that use Sql take minutes each in the reject test, as the library is checked afresh",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
