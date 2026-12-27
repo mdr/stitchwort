@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Run a command with a fresh, empty PostgreSQL, and take it away afterwards.
+
+Usage: dev/with-postgres [--prefix NAME] [--migrations DIR] [--locale L]
+                         [--log] [--compiler PATH] [--] COMMAND [ARG...]
+
+  dev/with-postgres -- psql -c 'select version()'
+  dev/with-postgres --prefix WORKSHOP_DB --migrations DIR -- stitchwort run workshop.sw
+
+COMMAND finds the server by its environment: PGHOST, PGPORT, PGUSER and
+PGDATABASE, which psql and PostgreSQL's other programs read, and for each
+--prefix NAME_HOST, NAME_PORT, NAME_USER and NAME_NAME, which
+`Postgres.Settings.fromEnv "NAME"` reads. PostgreSQL's programs are on its
+PATH. Any other PG* variable, and NAME_PASSWORD, is taken out, so that
+nothing leads it to another server. It may make more databases (`createdb`):
+its user is the superuser.
+
+--migrations DIR runs DIR's files first with the library's own `apply`
+(docs/guide/examples/workshop-migrate.sw), so a service finds them recorded.
+That needs a compiler: --compiler, or this checkout's target/release/stitchwort.
+--locale is `C` unless given, so that texts sort by code point; `icu:en-US`
+takes an ICU collation and anything else is a locale of the system's. macOS's
+own en_US.UTF-8 sorts as `C` does: use ICU's there. The encoding is UTF8.
+--log prints the server's log on stderr at the end. It is always printed when
+the server doesn't start.
+
+The data is in a new folder under TMPDIR, and the server listens on a free port
+of 127.0.0.1 only, without a password: any user of this machine can reach it
+while it runs. However COMMAND ends, and on SIGINT, SIGTERM and SIGHUP, the
+server is stopped (pg_ctl, by its data folder) and the folder removed. Only
+SIGKILL leaves them behind. Several can run at once.
+
+Exits as COMMAND did (128 plus the signal, if one ended it or this script), or
+with 125 when there was no server to run it with, 127 when it isn't there.
+PostgreSQL is the one on the PATH, or else the flake's nixpkgs' by `nix shell`.
+"""
+
+import argparse
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MIGRATE = ROOT / "docs/guide/examples/workshop-migrate.sw"
+NO_SERVER = 125
+USER = DATABASE = "tester"
+STARTS = 5  # another program can take the free port before the server does
+GRACE_SECONDS = 10  # for a command told to stop, before it is killed
+STOPPING = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+class NoServer(Exception):
+    pass
+
+
+class Told(Exception):
+    """This script was told to stop."""
+
+
+class Stop:
+    """Signals are only noted, and passed to the command if it is running:
+    nothing is cut off between starting a server and knowing of it."""
+
+    def __init__(self):
+        self.told = None
+        self.command = None
+        self.since = None
+        # At a terminal the command stays in our process group, to read from
+        # it, and Ctrl-C reaches it by itself: whether that ends it is its own
+        # affair (psql only drops the query).
+        self.terminal = os.isatty(0)
+        for number in STOPPING:
+            signal.signal(number, self.note)
+
+    def note(self, number, _frame):
+        if self.command and self.terminal and number == signal.SIGINT:
+            return
+        self.told = self.told or number
+        self.since = self.since or time.monotonic()
+        self.send(number)
+
+    def send(self, number):
+        if not self.command or self.command.poll() is not None:
+            return
+        try:
+            if self.terminal:
+                self.command.send_signal(number)
+            else:
+                os.killpg(self.command.pid, number)
+        except (ProcessLookupError, PermissionError):  # it has just ended
+            pass
+
+    def check(self):
+        if self.told:
+            raise Told
+
+    def run(self, args, env, **options):
+        """Runs `args` until it ends, and gives its exit code."""
+        self.check()
+        group = {} if self.terminal else {"process_group": 0}
+        self.command = subprocess.Popen(args, env=env, **group, **options)
+        if self.told:  # between the check and now, so nobody told the command
+            self.send(self.told)
+        while True:
+            try:
+                code = self.command.wait(timeout=0.5)
+                break
+            except subprocess.TimeoutExpired:
+                if self.since and time.monotonic() - self.since > GRACE_SECONDS:
+                    self.send(signal.SIGKILL)
+        if self.told and not self.terminal:
+            # What a script starts with `&` ignores SIGINT, and would stay.
+            try:
+                os.killpg(self.command.pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):  # nothing left, or only the dead
+                pass
+        self.command = None
+        self.check()
+        return code if code >= 0 else 128 - code
+
+
+def tool(*args):
+    """Runs one of PostgreSQL's programs, out of Ctrl-C's reach."""
+    return subprocess.run(
+        args,
+        env=without_postgres(os.environ),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+        start_new_session=True,
+    )
+
+
+def without_postgres(env):
+    return {name: value for name, value in env.items() if not name.startswith("PG")}
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Server:
+    def __init__(self, folder):
+        self.data = folder / "data"
+        self.log = folder / "server.log"
+        self.port = None
+
+    def make(self, locale):
+        if locale.startswith("icu:"):
+            order = ["--locale=C", "--locale-provider=icu", f"--icu-locale={locale[4:]}"]
+        else:
+            order = [f"--locale={locale}"]
+        made = tool(
+            "initdb", "-D", str(self.data), "-A", "trust", "-U", USER, "-E", "UTF8", "--no-sync", *order, "--lc-messages=C"
+        )
+        if made.returncode:
+            raise NoServer(f"initdb failed:\n{made.stdout}")
+
+    def start(self):
+        for _ in range(STARTS):
+            self.port = free_port()
+            self.log.unlink(missing_ok=True)
+            options = f"-c listen_addresses=127.0.0.1 -c port={self.port} -c unix_socket_directories= -c fsync=off"
+            started = tool("pg_ctl", "start", "-w", "-D", str(self.data), "-l", str(self.log), "-o", options)
+            if started.returncode == 0:
+                return
+            if "could not bind" not in self.said():
+                break
+        raise NoServer(f"PostgreSQL didn't start:\n{started.stdout}{self.said()}")
+
+    def said(self):
+        return self.log.read_text(errors="replace") if self.log.exists() else ""
+
+    def stop(self):
+        """Whether the server is gone. The file is the server's own: it is
+        there from before it listens until it has ended."""
+        if not (self.data / "postmaster.pid").exists():
+            return True
+        stopped = tool("pg_ctl", "stop", "-w", "-m", "immediate", "-D", str(self.data))
+        if stopped.returncode:
+            say(stopped.stdout)
+        return stopped.returncode == 0
+
+
+def say(text):
+    print(f"with-postgres: {text.rstrip()}", file=sys.stderr, flush=True)
+
+
+def environment(server, prefixes):
+    env = without_postgres(os.environ)
+    place = {"HOST": "127.0.0.1", "PORT": str(server.port), "USER": USER}
+    env.update({f"PG{name}": value for name, value in place.items()}, PGDATABASE=DATABASE)
+    for prefix in prefixes:
+        env.pop(f"{prefix}_PASSWORD", None)
+        env.update({f"{prefix}_{name}": value for name, value in place.items()})
+        env[f"{prefix}_NAME"] = DATABASE
+    return env
+
+
+def serve(stop, server, args):
+    server.make(args.locale)
+    stop.check()
+    server.start()
+    stop.check()
+    made = tool("createdb", "-h", "127.0.0.1", "-p", str(server.port), "-U", USER, DATABASE)
+    if made.returncode:
+        raise NoServer(f"createdb failed:\n{made.stdout}")
+    env = environment(server, args.prefix)
+    if args.migrations:
+        apply = ["apply", "127.0.0.1", str(server.port), USER, DATABASE, args.migrations]
+        # Its output goes to stderr: stdout is the command's alone.
+        if stop.run([args.compiler, "run", str(MIGRATE), "--", *apply], env, stdin=subprocess.DEVNULL, stdout=2):
+            raise NoServer(f"the migrations in {args.migrations} didn't run")
+    try:
+        return stop.run(args.command, env)
+    except OSError as error:
+        say(f"can't run {args.command[0]}: {error.strerror}")
+        return 127 if isinstance(error, FileNotFoundError) else 126
+
+
+def arguments():
+    parser = argparse.ArgumentParser(
+        usage="dev/with-postgres [OPTIONS] [--] COMMAND [ARG...]",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--prefix", action="append", default=[], metavar="NAME")
+    parser.add_argument("--migrations", metavar="DIR")
+    parser.add_argument("--locale", default="C", metavar="L")
+    parser.add_argument("--log", action="store_true")
+    parser.add_argument("--compiler", default=str(ROOT / "target/release/stitchwort"), metavar="PATH")
+    parser.add_argument("command", nargs=argparse.REMAINDER, metavar="COMMAND")
+    args = parser.parse_args()
+    if args.command[:1] == ["--"]:
+        del args.command[0]
+    if not args.command:
+        parser.error("no command to run")
+    if args.migrations and not Path(args.migrations).is_dir():
+        parser.error(f"--migrations: no folder {args.migrations}")
+    if args.migrations and not shutil.which(args.compiler):
+        parser.error(f"--migrations needs a compiler, and there is none at {args.compiler}: `task build`, or --compiler")
+    return args
+
+
+def main():
+    args = arguments()
+    if not (shutil.which("initdb") and shutil.which("pg_ctl")):
+        if os.environ.get("WITH_POSTGRES_SHELL"):
+            say("nix shell gave no initdb")
+            return NO_SERVER
+        os.environ["WITH_POSTGRES_SHELL"] = "1"
+        shell = ["nix", "shell", "--no-warn-dirty", "--inputs-from", str(ROOT), "nixpkgs#postgresql", "-c"]
+        try:
+            os.execvp("nix", [*shell, sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+        except FileNotFoundError:
+            say("neither PostgreSQL nor nix is on the PATH")
+            return NO_SERVER
+    os.environ.pop("WITH_POSTGRES_SHELL", None)
+
+    stop = Stop()
+    folder = Path(tempfile.mkdtemp(prefix="with-postgres."))
+    server = Server(folder)
+    try:
+        code = serve(stop, server, args)
+    except Told:
+        code = 128 + stop.told
+    except NoServer as error:
+        say(str(error))
+        code = NO_SERVER
+    finally:
+        gone = server.stop()
+        if args.log:
+            say(f"the server's log:\n{server.said()}")
+        if gone:
+            shutil.rmtree(folder)
+        else:
+            say(f"the server is still running, in {folder}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
