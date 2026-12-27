@@ -1,5 +1,5 @@
 {
-  "next": 8897,
+  "next": 8898,
   "tickets": [
     {
       "id": 47,
@@ -92765,7 +92765,7 @@
     {
       "id": 8827,
       "title": "check on a loose file says 'checked' although a library file that it imports has errors: only check --std finds them",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -92773,10 +92773,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8821, 27 Dec, with --std-dir COPY: a file full of holes passed. Concerns those who work on the library.",
+      "body": "From SW-8821, 27 Dec, with --std-dir COPY: a file full of holes passed. Concerns those who work on the library.\n\nTwo silent cases, both exit 1 with the errors now: a loose file that imports a name without using it; a project's namespace whose entry was stored as good though it uses a broken library file.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "e95a9760fd"
+      ]
     },
     {
       "id": 8828,
@@ -93493,7 +93495,7 @@
     {
       "id": 8869,
       "title": "Small finds of SW-8835: Expand rewrite repeatedly in a project passes no cache (expansion_at_project); a project's searches may store entries for unsaved text under the checker's names",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93501,10 +93503,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "27 Dec. The second by reading only: it could push out the saved text's entry, costing one recheck and never a wrong answer.",
+      "body": "27 Dec. The second by reading only: it could push out the saved text's entry, costing one recheck and never a wrong answer.\n\nMerged into batch 94, read by the orchestrator. Expand rewrite repeatedly in a project: 397 s -> 0.29 s on an empty cache (191 -> 0.10 s the second time). Entries for unsaved text can't give a wrong answer (the key hashes every text): at worst the saved text's entry is pushed out and one recheck comes. Model result: Opus, worked, 40 min for the three (est. 50).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "b1291778a1"
+      ]
     },
     {
       "id": 8870,
@@ -93951,7 +93955,7 @@
     {
       "id": 8895,
       "title": "Expand rewrite repeatedly in the editor: the first request in a project seems to load the library without the check cache (expand_action, crates/lsp/src/lib.rs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93959,10 +93963,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8879, 27 Dec, by reading, not measured. Also: a search that needs the whole library, sent before the checker has opened the project, still checks the library itself.\n\nThe first half is SW-8869's: one lane takes both.",
+      "body": "From SW-8879, 27 Dec, by reading, not measured. Also: a search that needs the whole library, sent before the checker has opened the project, still checks the library itself.\n\nThe first half is SW-8869's: one lane takes both.\n\nA project's searches wait while its document is being opened.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "b1291778a1"
+      ]
     },
     {
       "id": 8896,
@@ -93976,6 +93982,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8879, 27 Dec: 266 s and 201 s side by side at load 17 to 27. The cause is a guess. Performance work waits until Matt asks.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8897,
+      "title": "Small finds of SW-8869: Expand on a file outside a project uses no cache (do as members_at does); in a project an unused import from a broken library file is probably still silent; searches could stop storing entries for unsaved text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8869's lane, 27 Dec; the second is not tested.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
