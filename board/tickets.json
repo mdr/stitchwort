@@ -91395,7 +91395,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.",
+      "body": "Root cause behind SW-8710, no failing case of its own yet. In crates/core (value.rs), so it needs its cost measured and a review. Also found by reading only: a fallback given inside a comparison of arguments that later fails isn't taken back by undo_since.\n\nLane started 04:22 on 27 Dec, Opus, est. 60 min, stop at 90: a case that fails first, then the cost, then a mend; crates/core, so it gets its own review before any merge.\n\n27 Dec, 04:56: the lane found a small valid program refused for each of the two suspicions, so both are real. The core mend moves 5 of 31,359 library hashes (two match helpers' types, computed further than before; the same type by definition): acceptable, the orchestrator's call. Cost not measured yet; a review before any merge.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
