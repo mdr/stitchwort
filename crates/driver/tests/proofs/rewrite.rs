@@ -335,17 +335,32 @@ fn a_call_is_not_elaborated_again_for_what_a_lambda_cannot_say() {
 }
 
 /// The errors of `text`, and the evaluation steps it takes in a session that
-/// has loaded all but its last theorem before, in another namespace: the first
-/// load brings in the library's files that it uses, whose steps aren't what is
-/// measured.
+/// has loaded the library, and all but its last theorem in another namespace.
 fn codes_and_steps(text: &str) -> (Vec<&'static str>, u64) {
-    let mut session = Session::new();
+    codes_and_steps_within(None, text)
+}
+
+/// A session with every library file loaded, so that no load after it has a
+/// library file's steps in its own, and which checks what it is given
+/// whatever an earlier run left in the tests' cache.
+fn with_the_library_loaded() -> Session {
+    let mut session = Session::eager();
+    session.use_test_library();
+    session
+}
+
+/// [`codes_and_steps`], with the search budget set for the measured load.
+/// Only for that one: it is part of a library entry's key.
+fn codes_and_steps_within(budget: Option<u64>, text: &str) -> (Vec<&'static str>, u64) {
+    let mut session = with_the_library_loaded();
     let (first, _) = text.rsplit_once("\ntheorem ").expect("a theorem");
     let first = session.load("first.sw", &in_namespace("First", first));
     assert!(first.is_ok(), "what comes before the last theorem");
+    session.elab.options.rewrite_budget = budget;
     let before = session.elab.kernel.machine.budget.total_work();
     let found = session.load("second.sw", &in_namespace("Second", text));
     let steps = session.elab.kernel.machine.budget.total_work() - before;
+    println!("{steps} steps");
     let codes = found.err().map(|errors| error_codes(&errors));
     (codes.unwrap_or_default(), steps)
 }
@@ -386,15 +401,14 @@ fn wrong_rule_after(tests: usize, namespace: &str) -> String {
 /// The steps are counted, since `rewrite_budget` doesn't limit them here.
 #[test]
 fn a_wrong_rule_about_a_handler_is_refused_in_time() {
-    // The first load brings in the library's files that the program uses:
-    // their steps aren't what is measured.
-    let mut session = Session::new();
+    let mut session = with_the_library_loaded();
     let _ = session.load("first.sw", &wrong_rule_after(1, "First"));
     for (tests, most) in [(1, 20_000_000), (2, 110_000_000), (3, 260_000_000)] {
         let before = session.elab.kernel.machine.budget.total_work();
         let text = wrong_rule_after(tests, &format!("Rule{tests}"));
         let found = session.load(&format!("rule{tests}.sw"), &text);
         let steps = session.elab.kernel.machine.budget.total_work() - before;
+        println!("{tests} tests: {steps} steps");
         let codes = found.err().map(|errors| error_codes(&errors));
         assert_eq!(codes, Some(vec!["E-TYPE-MISMATCH"]), "{tests} tests");
         assert!(steps < most, "{tests} tests took {steps} steps");
@@ -408,5 +422,6 @@ fn a_wrong_rule_about_a_handler_is_refused_in_time() {
 #[test]
 fn a_list_sorted_as_asked_stays_small_enough_to_match_on() {
     let example = include_str!("../../../../examples/accept/sql-sorted-as-asked.sw");
-    assert_eq!(codes(Some(380_000), example), Vec::<&str>::new());
+    let (codes, _) = codes_and_steps_within(Some(380_000), example);
+    assert_eq!(codes, Vec::<&str>::new());
 }

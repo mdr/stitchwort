@@ -12,6 +12,7 @@ use stitchwort_cli::project::{
 };
 use stitchwort_cli::render::{ColorChoice, render};
 use stitchwort_cli::run::Main;
+use stitchwort_driver::driver::LibraryReader;
 use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
 use stitchwort_syntax::{
@@ -529,6 +530,17 @@ enum DevCommand {
     /// tests (`dev/warm-server-tests`). Prints what it filled and how long
     /// it took
     WarmServerTests { tmp: PathBuf },
+    /// Fill every cache of the standard library that tests share, in cargo's
+    /// folder for tests TMP (`target/tmp`) and beside it, unless they are
+    /// full, so that no test of a run spends its own time on that (`task
+    /// test:warm`). Prints what it filled and how long it took
+    WarmTests {
+        tmp: PathBuf,
+        /// How many to fill at a time, each on one thread and in up to
+        /// 1.5 GB
+        #[arg(long, default_value_t = 2)]
+        jobs: usize,
+    },
     /// Check the examples of a library file's docs, or of a guide chapter, and
     /// run their tests, printing what failed: what the tests
     /// `doc_examples::` and `guide::` do for all of them, for the ones named
@@ -3070,6 +3082,7 @@ fn run(mut cli: Cli) -> ExitCode {
         ),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::WarmServerTests { tmp }) => warm_server_tests(&tmp),
+        Command::Dev(DevCommand::WarmTests { tmp, jobs }) => warm_tests(&tmp, jobs),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
         }
@@ -5115,35 +5128,90 @@ fn std_cache_command(out: &Path) -> ExitCode {
 /// `dev warm-server-tests`: the two caches side by side, since they share
 /// nothing and each is one thread's work.
 fn warm_server_tests(tmp: &Path) -> ExitCode {
-    use stitchwort_driver::driver::{LibraryReader, fill_library_cache};
-    let caches = [
-        ("lsp-check-cache", LibraryReader::Editor),
-        ("goal-cache", LibraryReader::Goal),
-    ];
-    let filled = std::thread::scope(|threads| {
-        caches
-            .map(|(name, reader)| {
-                threads.spawn(move || {
+    fill_test_caches(tmp, 2, &SERVER_TEST_CACHES)
+}
+
+/// `dev warm-tests`: the longest first, so that none is left to run alone.
+fn warm_tests(tmp: &Path, jobs: usize) -> ExitCode {
+    let mut caches = SERVER_TEST_CACHES.to_vec();
+    caches.extend([
+        TestCache::Shared("search-cache", LibraryReader::Search),
+        TestCache::Driver(16, false),
+        TestCache::Driver(16, true),
+        TestCache::Driver(2, false),
+    ]);
+    fill_test_caches(tmp, jobs, &caches)
+}
+
+/// A cache of the library that tests share, one for each way that they read
+/// it: an entry is keyed by the session's stack and by whether navigation and
+/// expression types are recorded (docs/testing.md, "The test std cache").
+#[derive(Clone, Copy)]
+enum TestCache {
+    /// A folder of cargo's folder for tests, as the reader needs it, at the
+    /// command line's stack.
+    Shared(&'static str, LibraryReader),
+    /// The test std cache for sessions of so many MiB of stack, with what
+    /// navigation needs or without: 16 for the examples' tests, 2 for a
+    /// driver test on its own thread.
+    Driver(usize, bool),
+}
+
+const SERVER_TEST_CACHES: [TestCache; 2] = [
+    TestCache::Shared("lsp-check-cache", LibraryReader::Editor),
+    TestCache::Shared("goal-cache", LibraryReader::Goal),
+];
+
+impl TestCache {
+    fn name(self) -> String {
+        match self {
+            TestCache::Shared(folder, _) => folder.to_string(),
+            TestCache::Driver(mib, false) => format!("test-std-cache for {mib} MiB"),
+            TestCache::Driver(mib, true) => {
+                format!("test-std-cache for {mib} MiB, with navigation")
+            }
+        }
+    }
+
+    /// Whether this call filled it.
+    fn fill(self, tmp: &Path) -> Result<bool, String> {
+        use stitchwort_driver::driver::{fill_library_cache, fill_test_std_cache};
+        match self {
+            TestCache::Shared(folder, reader) => {
+                fill_library_cache(&tmp.join(folder), STACK, reader)
+            }
+            TestCache::Driver(mib, navigation) => fill_test_std_cache(mib << 20, navigation),
+        }
+    }
+}
+
+/// Fills `caches`, `jobs` at a time and in this order, saying how long each
+/// took.
+fn fill_test_caches(tmp: &Path, jobs: usize, caches: &[TestCache]) -> ExitCode {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let (next, broken) = (AtomicUsize::new(0), AtomicBool::new(false));
+    std::thread::scope(|threads| {
+        for _ in 0..jobs.max(1) {
+            threads.spawn(|| {
+                while let Some(cache) = caches.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let started = std::time::Instant::now();
-                    match fill_library_cache(&tmp.join(name), STACK, reader) {
-                        Ok(true) => {
-                            println!("{name}: filled in {} s", started.elapsed().as_secs());
-                            true
-                        }
-                        Ok(false) => true,
+                    let name = cache.name();
+                    match cache.fill(tmp) {
+                        Ok(true) => println!("{name}: filled in {} s", started.elapsed().as_secs()),
+                        Ok(false) => {}
                         Err(e) => {
                             eprintln!("{name}: {e}");
-                            false
+                            broken.store(true, Ordering::Relaxed);
                         }
                     }
-                })
-            })
-            .map(|thread| thread.join().unwrap_or(false))
+                }
+            });
+        }
     });
-    if filled.iter().all(|ok| *ok) {
-        ExitCode::SUCCESS
-    } else {
+    if broken.into_inner() {
         ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }
 

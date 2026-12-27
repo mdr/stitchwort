@@ -49,6 +49,15 @@ const STALE_TEST: [&str; 2] = ["pieces > row.pieces + 1", "pieces > row.pieces"]
 /// the declaration was checked a second time though nothing in it asked for it.
 const STALE_LIMIT: u64 = 25_000_000;
 
+/// A session with the whole library loaded: only the steps of the programs
+/// here are bounded, so no load may have a library file's in it, whose number
+/// depends on whether the tests' cache had the file.
+fn session() -> Session {
+    let mut session = Session::eager_for_stack(STACK);
+    session.use_test_library();
+    session
+}
+
 /// Loads `text` into `session`: the steps it took, and the codes and
 /// messages of its errors.
 fn load(session: &mut Session, text: &str) -> (u64, Vec<String>) {
@@ -70,15 +79,17 @@ fn cost(program: &str, mistake: [&str; 2]) -> (u64, u64, Vec<String>) {
     let right = program.replace(mistake[0], mistake[1]);
     assert_ne!(right, program, "the program has the mistake");
     let [(right, none), (wrong, errors)] = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
-        let mut session = Session::for_stack(STACK);
-        // Each load after the mark checks the library files the program uses
-        // too, so only the difference between two is bounded.
+        let mut session = session();
         let imports: String = (program.lines())
             .filter(|l| l.starts_with("import"))
             .map(|l| format!("{l}\n"))
             .collect();
         assert_eq!(load(&mut session, &imports).1, Vec::<String>::new());
         let mark = session.mark();
+        // Once unmeasured: the first use of what the library declares takes
+        // some thousand steps more where the cache had just been filled.
+        load(&mut session, &right);
+        session.rewind(&mark);
         let right = load(&mut session, &right);
         session.rewind(&mark);
         [right, load(&mut session, program)]
@@ -182,7 +193,7 @@ fn nested(levels: usize, sum: &str) -> String {
 #[test]
 fn a_mistake_in_nested_local_functions_is_not_found_twice_at_each_level() {
     let taken = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
-        let mut session = Session::for_stack(STACK);
+        let mut session = session();
         assert_eq!(
             load(&mut session, "import Std (Emit, State)\n").1,
             Vec::<String>::new()
@@ -203,8 +214,8 @@ fn a_mistake_in_nested_local_functions_is_not_found_twice_at_each_level() {
         })
     })
     .remove(0);
-    // Each has the library files it uses in it too, so only a difference is
-    // the program's own.
+    // Each has the outer levels' own steps in it too, so only what a deeper
+    // mistake adds is bounded.
     let more = taken[2].saturating_sub(taken[0]);
     assert!(
         more < NESTED_LIMIT,
@@ -250,7 +261,7 @@ def renamed (c: Bool) (n: Nat) (xs: List Nat) (o: Option Nat): {State Nat, Emit 
   c
 "#;
     let found = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
-        let mut session = Session::for_stack(STACK);
+        let mut session = session();
         let mark = session.mark();
         [two, renamed].map(|text| {
             let errors = load(&mut session, text).1;
@@ -301,9 +312,8 @@ def afterForms [f: Nat → Type] (g: (m: Nat) → f m) (b: Bool) (n: Nat): Nat :
           | Some w => w + n
       Some (let same := g (Succ k); same))
 "#;
-    let errors = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
-        load(&mut Session::for_stack(STACK), right).1
-    })
-    .remove(0);
+    let errors =
+        stitchwort_driver::driver::par_map(STACK, &[()], |()| load(&mut session(), right).1)
+            .remove(0);
     assert_eq!(errors, Vec::<String>::new());
 }

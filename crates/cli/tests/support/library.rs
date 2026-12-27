@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use stitchwort_driver::driver::FINGERPRINT;
+use stitchwort_driver::check_cache::is_library_entry;
 
 /// The argument that [`Fresh::fresh_output`] replaces. Not a flag of
 /// `stitchwort`, which refuses it.
@@ -28,12 +28,12 @@ fn shared() -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache")
 }
 
-/// This build's library entries in the check cache folder `check`.
+/// This build's library entries in the check cache folder `check`, those that
+/// a search reads among them.
 fn library_entries(check: &Path) -> BTreeSet<String> {
-    let ours = ["std.", "core-"].map(|unit| format!("{FINGERPRINT}-{unit}"));
     (std::fs::read_dir(check).into_iter().flatten().flatten())
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| ours.iter().any(|unit| name.starts_with(unit)))
+        .filter(|name| is_library_entry(name))
         .collect()
 }
 

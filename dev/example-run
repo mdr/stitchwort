@@ -179,9 +179,19 @@ class Compiler:
             raise Wrong(f"`test` gave no results:\n{ran.stdout}{ran.stderr}") from None
 
 
+def by_the_clock(line):
+    """Whether a line says how a long check is going, which depends on how
+    busy the machine is: `without_own_notes` of
+    crates/cli/tests/server/check_cache.rs."""
+    return line.startswith("note: still checking ") or (
+        line.startswith("note: found ") and "still checking" in line
+    )
+
+
 def split_summary(text):
-    """The diagnostics, and the lines `lint` ends with."""
-    lines = text.splitlines(keepends=True)
+    """The diagnostics, without what the clock decides, and the lines `lint`
+    ends with."""
+    lines = [l for l in text.splitlines(keepends=True) if not by_the_clock(l)]
 
     def only_summary(rest):
         in_list = False

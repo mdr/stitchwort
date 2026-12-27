@@ -12,7 +12,7 @@ use stitchwort_driver::driver::Session;
 fn dot_calls_have_the_hash_of_their_prefix_forms() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept/dot-prefix.sw");
     let text = std::fs::read_to_string(&path).unwrap();
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(errors) = session.load(&path.display().to_string(), &text) {
         panic!("{errors:#?}");
     }
