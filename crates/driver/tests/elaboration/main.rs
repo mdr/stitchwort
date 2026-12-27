@@ -41,6 +41,7 @@ mod nesting;
 mod number_patterns;
 mod open_counts;
 mod operators;
+mod other_arms;
 mod pipe_forms;
 mod postponement;
 mod prelude_errors;

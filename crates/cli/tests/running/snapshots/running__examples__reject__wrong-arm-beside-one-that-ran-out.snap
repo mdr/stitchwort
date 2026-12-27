@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-one-that-ran-out.sw:17:12 ]
+    │
+ 17 │     | 0 => "none"
+    │            ───┬──  
+    │               ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `size` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-one-that-ran-out.sw:25:12 ]
+    │
+ 25 │     | 0 => "none"
+    │            ───┬──  
+    │               ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `outer` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/wrong-arm-beside-one-that-ran-out.sw:34:12 ]
+    │
+ 34 │     | 0 => "none"
+    │            ───┬──  
+    │               ╰──── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note 1: this is what the check of one branch in `broken` found. The check of another ran out of resources: it recursed more deeply than allowed, so not everything has been checked
+    │ 
+    │ Note 2: it ran out while unfolding `flip`
+────╯
+[E-PARSE] Error: expected an expression, but the line ends here
+    ╭─[ reject/wrong-arm-beside-one-that-ran-out.sw:38:18 ]
+    │
+ 38 │   let bad := (1 +
+    │                  │ 
+    │                  ╰─ here
+ 39 │   size
+    │   ──┬─  
+    │     ╰─── this line starts a new statement
+    │ 
+    │ Note: the line starting with `size` (in column 3) is at or left of the enclosing block's column (3), so it starts a new statement
+────╯

@@ -272,9 +272,60 @@ pub(crate) fn ran_out_after<T>(first: &Diagnostic, mut again: Result<T>) -> Resu
         && said_beside(e)
         && is_the_programs(first)
     {
-        e.detail_mut().failed_first = Some(first.clone());
+        let detail = e.detail_mut();
+        detail.failed_first = Some(first.clone());
+        // What the second way found before it ran out is of that way alone.
+        detail.beside.clear();
+        detail.in_another_arm = false;
     }
     again
+}
+
+/// `stop`, the error of an arm that ends the check of a `match`, with those of
+/// the arms before it, which `failed` (SW-8819): the first of these is
+/// reported in its place ([`report_first`]), as it can be mended. Not one that
+/// another check might not have: where a tactic has more to try in the second
+/// check, or a computation is still to be run.
+#[cold]
+#[inline(never)]
+pub(crate) fn stopped_beside(
+    cx: &crate::check::Ctx,
+    stop: Diagnostic,
+    mut failed: Vec<Diagnostic>,
+) -> Diagnostic {
+    let further = &cx.e.decl.further;
+    let stands = |e: &Diagnostic| {
+        (is_the_programs(e) || e.is_certain()) && !e.is_unrun() && !further.may_mend(e)
+    };
+    failed.retain(stands);
+    let failed = (failed.into_iter())
+        .map(|e| e.keep_beside(stands))
+        .collect();
+    stop.with_beside(failed)
+}
+
+/// Takes the errors found beside `d`, which a declaration has failed with for
+/// good ([`stitchwort_syntax::Detail::beside`]). Where `d` is that an arm ran
+/// out and there are any, the first stays with it, to be reported in its place
+/// ([`report_first`]).
+pub(crate) fn take_beside(d: &mut Diagnostic) -> Vec<Diagnostic> {
+    let mut beside = d.take_beside();
+    if let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.as_mut()) {
+        beside.extend(first.take_beside());
+    } else if said_beside(d) && !beside.is_empty() {
+        let first = beside.remove(0);
+        let detail = d.detail_mut();
+        detail.failed_first = Some(first);
+        detail.in_another_arm = true;
+    }
+    beside
+}
+
+/// The error that is reported for `d`, unless it is that an arm ran out, which
+/// says nothing of the others.
+pub(crate) fn told(d: &Diagnostic) -> Option<&Diagnostic> {
+    let first = d.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+    first.or_else(|| (!d.is_resource()).then_some(d))
 }
 
 /// [`ran_out_after`] for a retry whose [`Fired::outcome`] was called in what
@@ -325,6 +376,7 @@ pub(crate) fn error_with_ran_out(first: Diagnostic, second: Diagnostic) -> Diagn
 /// than that it ran out and where, and are given too.
 pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
     let mut more = Vec::new();
+    let arm = d.detail.as_ref().is_some_and(|d| d.in_another_arm);
     if d.is_resource() {
         let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.take()) else {
             return;
@@ -339,11 +391,19 @@ pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
     let Some(ran_out) = d.detail.as_ref().and_then(|d| d.ran_out.as_ref()) else {
         return;
     };
-    let note = format!(
-        "this is what one way of checking {checking} found. Another way {}, so the check isn't \
-         finished, and the program may be right as it is",
-        ran_out.message
-    );
+    let note = if arm {
+        format!(
+            "this is what the check of one branch in {checking} found. The check of another {}, \
+             so not everything has been checked",
+            ran_out.message
+        )
+    } else {
+        format!(
+            "this is what one way of checking {checking} found. Another way {}, so the check \
+             isn't finished, and the program may be right as it is",
+            ran_out.message
+        )
+    };
     d.notes.push(note);
     d.notes.extend(more);
 }

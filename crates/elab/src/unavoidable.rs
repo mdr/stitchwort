@@ -353,13 +353,18 @@ impl BeforeLet {
             solutions,
             ..self.all
         };
-        for other in (cx.e.attempt.branch_errors.borrow_mut().iter_mut()).skip(self.reported) {
+        let mark = |other: &mut Diagnostic| {
             let nowhere = (other.unavoidable()).is_some_and(|n| n.levels == usize::MAX);
             if !nowhere && !matches!(other.kind, Kind::Resource(_)) {
                 *other = other.clone().with_unavoidable(needs);
             }
+        };
+        for other in (cx.e.attempt.branch_errors.borrow_mut().iter_mut()).skip(self.reported) {
+            mark(other);
         }
-        Ok(e.with_unavoidable(needs))
+        let mut e = e.with_unavoidable(needs);
+        e.beside_mut().iter_mut().for_each(mark);
+        Ok(e)
     }
 }
 
@@ -583,6 +588,12 @@ pub(crate) fn unavoidable(began: Began, e: &Diagnostic) -> bool {
             && needs.levels <= began.levels
             && needs.solutions <= began.solutions
     })
+}
+
+/// `e`, which is reported with no run, without the errors beside it that a run
+/// might have mended.
+pub(crate) fn beside(began: Began, e: Diagnostic) -> Diagnostic {
+    e.keep_beside(|other| unavoidable(began, other))
 }
 
 /// [`unavoidable`], for `expr`, which isn't run then. In the first check the

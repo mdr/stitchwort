@@ -442,12 +442,10 @@ pub(crate) fn pure_first(
         // part too, so it can only fail the same way. It isn't tried: doing
         // so at every level of nested calls re-elaborated everything below
         // each one (SW-439), and the error names the call that performs.
-        Err(e) if e.kind == Kind::Ability => {
-            snapshot.restore_saying(cx).again(cx);
-            Err(e)
-        }
+        Err(e) if e.kind == Kind::Ability => Err(snapshot.restore_saying(cx).again_with(cx, e)),
         Err(e) => {
             let drafted = began.drafted(cx);
+            let others = snapshot.others(cx);
             let said = snapshot
                 .restore_saying_all(cx, |other| crate::unavoidable::unavoidable(began, other));
             let e = match expected {
@@ -457,9 +455,9 @@ pub(crate) fn pure_first(
             // Nor is it run where that gives the same error (SW-8704).
             if crate::unavoidable::needs_no_run(cx, expr, began, &e)? {
                 said.again(cx);
-                return Err(e);
+                return Err(crate::unavoidable::beside(began, e));
             }
-            Ok(PureFirst::Run(Some(e)))
+            Ok(PureFirst::Run(Some(e.with_beside(others))))
         }
     }
 }
@@ -500,6 +498,7 @@ impl PureFirst {
     pub(super) fn error(plain_error: Option<Diagnostic>, run_error: Diagnostic) -> Diagnostic {
         match plain_error {
             Some(plain) if run_error.kind != Kind::Ability && !finds_result(&plain, &run_error) => {
+                let plain = crate::undo::wrong_too(plain, &run_error);
                 crate::retries::error_with_ran_out(plain, run_error)
             }
             _ => run_error,

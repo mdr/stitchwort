@@ -1591,9 +1591,8 @@ pub(crate) fn group(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Resu
         let again = crate::undo::Snapshot::take(cx);
         return match group_literals(cx, expr, expected, true) {
             Err(e) if !crate::undo::fatal(&e) => {
-                again.restore(cx);
-                said.again(cx);
-                Err(first)
+                let second = again.restore_saying(cx).with(e);
+                Err(said.again_after(cx, first, &second))
             }
             done => crate::retries::ran_out_after(&first, done),
         };

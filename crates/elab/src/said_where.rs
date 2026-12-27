@@ -67,6 +67,9 @@ pub(crate) struct Asked {
 #[derive(Default)]
 pub(crate) struct SaidWhere {
     noted: RefCell<Vec<Noted>>,
+    /// The alternatives of each failed `match` on something that its goal
+    /// hasn't got.
+    elsewhere: RefCell<Vec<Vec<Span>>>,
     /// While the body is checked for it: the expressions still to look at,
     /// each with how often it may be.
     wanted: RefCell<Vec<(Span, usize)>>,
@@ -78,11 +81,51 @@ pub(crate) struct SaidWhere {
 
 impl SaidWhere {
     pub(crate) fn is_empty(&self) -> bool {
-        self.noted.borrow().is_empty() && self.looking.get().is_none()
+        self.noted.borrow().is_empty()
+            && self.elsewhere.borrow().is_empty()
+            && self.looking.get().is_none()
     }
 
     pub(crate) fn forget(&self) {
         self.noted.borrow_mut().clear();
+        self.elsewhere.borrow_mut().clear();
+    }
+
+    /// Notes that a failed `match` with the alternatives `arms` is on
+    /// something that its goal hasn't got.
+    pub(crate) fn elsewhere(&self, arms: impl Iterator<Item = Span>) {
+        self.elsewhere.borrow_mut().push(arms.collect());
+    }
+
+    /// `others`, found beside the errors `told`, without those that follow
+    /// from what one before them does: in a `match` on something that the goal
+    /// hasn't got, every alternative may fail for that alone, so one of its
+    /// errors is enough.
+    pub(crate) fn without_follow_ups(
+        &self,
+        told: &[&Diagnostic],
+        others: Vec<Diagnostic>,
+    ) -> Vec<Diagnostic> {
+        let elsewhere = self.elsewhere.borrow();
+        let within = |arms: &[Span], e: &Diagnostic| {
+            (e.primary_span()).is_some_and(|at| arms.iter().any(|arm| holds(arm, at)))
+        };
+        let mut told_in: Vec<bool> = (elsewhere.iter())
+            .map(|arms| told.iter().any(|e| within(arms, e)))
+            .collect();
+        let mut kept = Vec::new();
+        for e in others {
+            let mut follows = false;
+            for (arms, told) in elsewhere.iter().zip(&mut told_in) {
+                if within(arms, &e) {
+                    follows |= std::mem::replace(told, true);
+                }
+            }
+            if !follows {
+                kept.push(e);
+            }
+        }
+        kept
     }
 
     /// Notes that a failed `match` is on the expression at `at`, which a
