@@ -1,0 +1,133 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-ABILITY] Hint: `Throw` is declared but never performed
+    ╭─[ accept/lint-split-serves.sw:21:43 ]
+    │
+ 21 │ def respond (request: Request): {Sql Inn, Throw ApiError, Fail, IO} Response :=
+    │                                           ───────┬──────  
+    │                                                  ╰──────── nothing here performs `Throw`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
+    ╭─[ accept/lint-split-serves.sw:21:65 ]
+    │
+ 21 │ def respond (request: Request): {Sql Inn, Throw ApiError, Fail, IO} Response :=
+    │                                                                 ─┬  
+    │                                                                  ╰── nothing here performs `IO`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[L-SPLIT-TRANSACTION] Warning: `usesInHandler` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:63:5 ]
+    │
+ 63 │ ╭─▶     let _ := saved count
+ 64 │ ├─▶     respond request)
+    │ │                          
+    │ ╰────────────────────────── written here (`saved`): what `Sql.Query.fetch` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │     
+    │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `handsOn` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:71:5 ]
+    │
+ 71 │ def handsOn (): {Sql Inn, IO, Fail, Partial} () := servesFor Bookings.table.all.fetch.length
+    │     ───┬───  
+    │        ╰───── `Sql.Query.fetch` reads, and then `servesFor` writes
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │ 
+    │ Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `handedTo` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:77:73 ]
+    │
+ 77 │ def handedTo (): {Sql Inn, IO, Fail, Partial} () := withCount (count => servesFor count)
+    │                                                                         ───────┬───────  
+    │                                                                                ╰───────── written here (`servesFor`): what `withCount` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │ 
+    │ Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `handedToLambda` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:81:5 ]
+    │
+ 81 │ ╭─▶     let _ := saved count
+ 82 │ ├─▶     respond request))
+    │ │                           
+    │ ╰─────────────────────────── written here (`saved`): what `withCount` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │     
+    │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `writesBefore` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:87:3 ]
+    │
+ 87 │ ╭─▶   let _ := saved 1
+ 88 │ ├─▶   Http.serveWith respond
+    │ │                              
+    │ ╰────────────────────────────── written here (`saved`): what `full` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │     
+    │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `writesAfter` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:93:3 ]
+    │
+ 93 │ ╭─▶   Http.serveWith respond
+    ┆ ┆   
+ 95 │ ├─▶   ()
+    │ │          
+    │ ╰────────── written here (`saved`): what `full` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │     
+    │     Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `handlerSplits` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-serves.sw:99:63 ]
+    │
+ 99 │   Http.serveWith (request => if full then Http.ok "full" else respond request)
+    │                              ────────────────────────┬───────────────┬───────  
+    │                                                      ╰───────────────────────── read here
+    │                                                                      │         
+    │                                                                      ╰───────── written here (`respond`): what `full` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+    │ 
+    │ Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `checksThenRetries` changes the database because of what it read there, and somebody else may change it in between
+     ╭─[ accept/lint-split-serves.sw:107:16 ]
+     │
+ 107 │   retry (() => saved 1)
+     │                ───┬───  
+     │                   ╰───── written here (`saved`): what `full` found may no longer be so
+     │ 
+     │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+     │ 
+     │ Note 2: where something has to come between them that can't be inside `Sql.transaction`, such as a call to another service, read again inside the `Sql.transaction` that writes, and write only if what was found still holds
+     │ 
+     │ Note 3: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+─────╯

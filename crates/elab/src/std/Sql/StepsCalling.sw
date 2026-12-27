@@ -274,8 +274,9 @@ theorem Sql.Stepping.answeredNone ∀ (answers: Http.Client.Answers)
     Sql.Stepping.answered answers made (() => prog ()) () = prog () :=
   Effect.passes (Sql.Stepping.answered answers made) cases
 
---| The rest of a program, where it makes no more calls and has a proof of its
---| own.
+--| The law to carry the proof of a part that makes no calls over to a program
+--| that also calls another service: the rest of the program after its last call,
+--| say. The part may read the clock.
 theorem Sql.StepsCalling.noCalls ∀ [rule: db → Prop] [prog: () → {Clock, Sql db, Fail, Throw r} a]
     (steps: Sql.StepsWithClock rule prog):
     Sql.StepsCalling rule (() => prog ()) :=

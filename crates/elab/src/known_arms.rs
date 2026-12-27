@@ -816,6 +816,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         call_checked: _,
         conjunction: _,
         failed_arms: _,
+        made_up_types: _,
         guard_nodes: _,
         arounds: _,
         read_backs: _,

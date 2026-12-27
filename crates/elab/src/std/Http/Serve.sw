@@ -453,6 +453,7 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| `unread` is told of the requests that are refused before `respond` is
 --| called ([`Http.serve`]). It may perform what `respond` may, so a service's log
 --| can take them: `(unread := refused => Log.log refused.line)`.
+@[shared.apart]
 def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback)
     (settings: Http.Serve.Settings := {}) (unread: Http.Unread → {Fail, IO | e} () := _ => ()):
@@ -601,6 +602,7 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| `unread` is told of the requests refused before any route is looked at,
 --| for a log (this file's notes, "What the service never sees"). Unlike a
 --| route's handler, it may print.
+@[shared.apart]
 def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
     [auto reachable: Http.Routes.hidden routes = []]
     (reach: Net.Interface := Net.Interface.Loopback)

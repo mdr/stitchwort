@@ -602,7 +602,6 @@ def Settings.read (): {Env, Fail} Settings :=
 --| request is taken, and whatever is new when it connects again.
 def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
-@[allow "split-transaction"] -- every write keeps the rule, whatever this found
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
@@ -615,7 +614,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 `Sql.overPostgres settings schema (tables := …) body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server. That is why the server is `Http.serveWith`, which takes a function from a request. `Http.serve` takes a list of routes, and can't be used when the handlers perform an ability handled round the server.
 
-The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. The line with `@[allow …]` answers a lint that warns of a read and a later write with no transaction round them. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
+The `if` before it asks `uncharged` once, and doesn't start the service on a shop where a finished job has no charge. [Chapter 15](15-a-rule-about-every-request.md#the-rows-that-are-there) says what the question is for.
 
 **Settings.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads five variables:
 

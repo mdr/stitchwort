@@ -65,8 +65,9 @@ theorem Sql.piecesWithClock ∀ (way: Sql.Way) (now: Instant) (service: () → {
     used = False
   }
 
---| What was proved of a handler that doesn't read the clock serves in a service
---| where another handler does. There every handler is run at a time,
+--| The law to carry a proof that a handler keeps the rule over to a service that
+--| also reads the clock. The handler itself doesn't read it, and the proof still
+--| holds: in such a service every handler is run at a time,
 --| [`Sql.outcomeAt`], and for this one the time makes no difference:
 --|
 --|     Http.Route.onKeeps _ _ _ _ _ (new => Sql.keepsWithClock (addedKeeps firm way new before)) (error refused => before)
