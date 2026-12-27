@@ -2518,7 +2518,7 @@ impl Elaborator {
                 }
             };
             let Some(fallback) = fallback else { break };
-            self.attempt.store.solve_meta(*m, fallback);
+            self.attempt.store.solve_meta(*m, fallback.solution);
             zonked = unify::zonk_in(&self.unifier(), level, term, keep, lets);
         }
         zonked.map_err(|e| match e {

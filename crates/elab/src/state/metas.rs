@@ -67,7 +67,7 @@ pub struct Meta {
     /// A solution to take if nothing else solves it, rather than report it
     /// unsolved: the argument of a call that its unfolding never read
     /// (`unify::fill_arguments`). Mentions no metavariable.
-    pub fallback: Option<Value>,
+    pub fallback: Option<Fallback>,
     /// The value this unknown is part of the type of, when one was checked
     /// against it: a note for `E-INSTANCE-UNKNOWN-TYPE` says to annotate
     /// that value (`(Set.empty: Set _)`).
@@ -102,7 +102,7 @@ pub struct MetaSubject {
 pub enum FieldUndo {
     Type(usize, usize, Option<(Value, usize)>),
     Instance(usize, usize, Option<InstanceType>),
-    Fallback(usize, usize, Option<Value>),
+    Fallback(usize, usize, Option<Fallback>),
 }
 
 impl FieldUndo {
@@ -241,6 +241,17 @@ impl stitchwort_core::Metas for MetaStore {
     }
 }
 
+/// A [`Meta::fallback`].
+#[derive(Clone, Debug)]
+pub struct Fallback {
+    pub(crate) solution: Value,
+    /// Whether it was found while trying to unify two calls' arguments. The
+    /// try may fail after, and what it solved is taken back but not this
+    /// (SW-8755), so the unknown may have nothing to do with it: its value
+    /// may even be of another type.
+    pub(crate) in_a_try: bool,
+}
+
 /// How many metavariables there were and how long the trail was: where a
 /// [`MetaStore::restore`] goes back to.
 #[derive(Clone, Copy)]
@@ -305,12 +316,16 @@ impl MetaStore {
         }
     }
 
-    /// Records `solution` as `m`'s [`Meta::fallback`].
-    pub fn set_meta_fallback(&self, m: usize, solution: Value) {
+    /// Records `fallback` as `m`'s [`Meta::fallback`], unless it was found in
+    /// a try and `m` has one that wasn't.
+    pub(crate) fn set_meta_fallback(&self, m: usize, fallback: Fallback) {
         self.fallbacks_given.set(self.fallbacks_given.get() + 1);
         let mut metas = self.metas.borrow_mut();
         let made = metas.len();
-        let old = metas[m].fallback.replace(solution);
+        if fallback.in_a_try && metas[m].fallback.as_ref().is_some_and(|f| !f.in_a_try) {
+            return;
+        }
+        let old = metas[m].fallback.replace(fallback);
         if m + 1 < made {
             self.field_log
                 .borrow_mut()

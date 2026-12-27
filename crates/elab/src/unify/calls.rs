@@ -634,7 +634,11 @@ pub(super) fn calls_step(
 // never reads `?ok`). Inside the try of the arguments, two calls of one
 // definition keep what their own arguments solve
 // ([`same_arguments_solving_nothing`]), so an unknown deep in an argument
-// is found too. Two calls of one definition are found where [`same_calls`]
+// is found too. A `Task::Fill` in there gives its fallbacks at once, and
+// they stay if the try then fails; so one of those never replaces one given
+// outside a try (`Fallback::in_a_try`,
+// `examples/accept/fallback-from-a-failed-try.sw`). Two calls of one
+// definition are found where [`same_calls`]
 // tries their arguments; a call of another definition that unfolds a step
 // at a time to a call of the first, as in [`meeting`], and a solved
 // unknown whose solution is a call, in [`fill_after_meeting`].
@@ -734,6 +738,7 @@ pub(super) fn fill_arguments(
     // As when it was tried, so that calls of one definition inside keep
     // what their arguments solve.
     let trail = g.store.meta_trail.borrow().len();
+    let in_a_try = g.attempt.argument_checks.get() > 0;
     let same = {
         let _open = ScopedCell::set(
             &g.attempt.argument_checks,
@@ -753,7 +758,8 @@ pub(super) fn fill_arguments(
     }
     undo_since(g, trail);
     for (m, solution) in found {
-        g.store.set_meta_fallback(m, solution);
+        g.store
+            .set_meta_fallback(m, crate::state::Fallback { solution, in_a_try });
     }
     Ok(true)
 }
