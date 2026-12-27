@@ -63,6 +63,16 @@ impl Followed {
         }
     }
 
+    /// How many have been noted, for [`Followed::forget_since`].
+    pub(crate) fn noted(&self) -> usize {
+        self.ran_out.borrow().len()
+    }
+
+    /// Forgets those noted since there were `before`: by a search for a message.
+    pub(crate) fn forget_since(&self, before: usize) {
+        self.ran_out.borrow_mut().truncate(before);
+    }
+
     /// Whether the `cases` at `at` is to follow the program.
     pub(crate) fn follows(&self, at: Span) -> bool {
         self.again.get() && self.ran_out.borrow().contains(&at)

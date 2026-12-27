@@ -51,15 +51,17 @@ pub(crate) fn explained<T>(
     // The call may have failed under a lambda of its own.
     cx.reset(mark);
     let after = crate::undo::Snapshot::take(cx);
-    let found = Elaborator::unnoted_in(cx, |cx| {
-        let mut left_out = LeftOut::of(cx, call, &args, place)?;
-        if !fits(cx, &left_out.call, elaborate) {
-            return None;
-        }
-        if let Some(ty) = unknown_type(cx, left_out.unknown) {
-            left_out.ty = ty;
-        }
-        Some(left_out)
+    let found = crate::known_arms::uncounted(cx, |cx| {
+        Elaborator::unnoted_in(cx, |cx| {
+            let mut left_out = LeftOut::of(cx, call, &args, place)?;
+            if !fits(cx, &left_out.call, elaborate) {
+                return None;
+            }
+            if let Some(ty) = unknown_type(cx, left_out.unknown) {
+                left_out.ty = ty;
+            }
+            Some(left_out)
+        })
     });
     after.restore(cx);
     match found {

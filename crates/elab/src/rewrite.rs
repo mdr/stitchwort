@@ -633,6 +633,13 @@ pub(crate) struct Places {
     said: bool,
 }
 
+/// The part of [`Places`] that the `rewrite`s inside one another share.
+#[derive(Clone, Copy)]
+pub(crate) struct SecondTries {
+    tries: usize,
+    said: bool,
+}
+
 impl Places {
     pub(crate) fn is_empty(&self) -> bool {
         self.watched.is_empty()
@@ -652,6 +659,19 @@ impl Places {
         } else {
             SECOND_TRIES.saturating_sub(self.tries)
         }
+    }
+
+    /// What a search for a message is to leave as it was.
+    pub(crate) fn second_tries(&self) -> SecondTries {
+        SecondTries {
+            tries: self.tries,
+            said: self.said,
+        }
+    }
+
+    pub(crate) fn put_back_second_tries(&mut self, before: SecondTries) {
+        self.tries = before.tries;
+        self.said = before.said;
     }
 
     /// Counts `used` second tries made by a check that isn't made again

@@ -324,8 +324,16 @@ impl Search<'_, '_> {
     /// What is to be proved, read back.
     fn wanted(&self) -> Option<&Term> {
         let cx = &*self.cx;
-        let read =
-            || crate::known_arms::uncounted_note(cx.e, || cx.quote_shown_for_note(self.expected));
+        // Aside, or its steps come off those of a `cases` around it, and which of
+        // the declaration's errors is reported hangs on them.
+        let read = || {
+            let budget = &cx.e.kernel.machine.budget;
+            crate::known_arms::uncounted_note(cx.e, || {
+                budget.aside(crate::assume::side_limits(), || {
+                    cx.quote_shown_for_note(self.expected)
+                })
+            })
+        };
         self.wanted.get_or_init(read).as_ref()
     }
 
@@ -601,5 +609,51 @@ fn shown(given: &Expr) -> String {
         (Expr::Var(name), args) if args.is_empty() => name.text.clone(),
         (Expr::Var(name), _) => format!("({} …)", name.text),
         _ => "(…)".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use stitchwort_core::{ProofMark, Sort};
+    use stitchwort_syntax::SourceMap;
+
+    use super::*;
+
+    /// What is to be proved is read back at no cost to the attempt that failed:
+    /// the steps it has left decide what else it tries (SW-8881).
+    #[test]
+    fn reading_what_is_to_be_proved_takes_no_steps_from_the_attempt() {
+        let e = crate::Elaborator::test_elaborator();
+        let span = Span::point(SourceMap::new().add("test", ""), 0);
+        let mut cx = Ctx::new(&e, span);
+        // `(x => x) ((x => x) (… Type))`, under a binder that keeps it unevaluated.
+        let id = Term::Lam(
+            "x".into(),
+            Icit::Explicit,
+            Rc::new(Term::Var(0)),
+            ProofMark::Unknown,
+        );
+        let deep = (0..100).fold(Term::Sort(Sort::Type(0)), |a, _| Term::app(id.clone(), a));
+        let goal = Term::Pi(
+            "x".into(),
+            Icit::Explicit,
+            Rc::new(Term::Sort(Sort::Type(0))),
+            Rc::new(deep),
+            ProofMark::Unknown,
+        );
+        let expected = cx.eval(&goal).unwrap();
+        let budget = &e.kernel.machine.budget;
+        let (left, taken) = (budget.work_left(), budget.steps_so_far());
+        let search = Search {
+            cx: &mut cx,
+            expected: &expected,
+            wanted: OnceCell::new(),
+            until: u64::MAX,
+        };
+        assert!(search.wanted().is_some());
+        assert!(budget.steps_so_far() >= taken + 100);
+        assert_eq!(budget.work_left(), left);
     }
 }
