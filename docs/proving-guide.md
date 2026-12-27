@@ -1530,6 +1530,8 @@ Each was run on the example named; the output is quoted, shortened.
   and, when every variable is finite, points at `Finite.check`
   (`examples/reject/cases-budget.sw`). Otherwise prove a fact that decides
   several cases at once and pass it with `cases then t`, or `match` by hand.
+  If `t` has a `cases` of its own (`cases then Sql.Steps.transaction cases`),
+  try `t` without the `cases then`.
   A record type with many fields can exhaust the budget without an
   interesting case: `cases` falls back to splitting each field, and 11
   fields of a few values each multiply past 64 cases. Match on the

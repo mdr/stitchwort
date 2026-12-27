@@ -1,4 +1,6 @@
--- SW-8771: no hash anywhere, and listedReads ends in E-CASES-BUDGET (docs/proposals/cases-follows-the-program.md).
+-- A handler too much for the tries of `cases` that look inside its queries: they
+-- take all the steps there are. The proof is found by following the program, once
+-- the declaration has failed otherwise. (docs/syntax.md, "cases".)
 import Std (Bool, Date, Fail, Http, List, Nat, Option, Secret, Sql, Text, Throw)
 import Std.Http (ApiError, Request)
 
@@ -75,12 +77,5 @@ def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiEr
     let owner := request.bearer.flatMap (token => (ownerBy token).first.fetch)
     handler (owner.orThrow request.notSignedIn))
 
--- With `Crypto.sha256Hex token.reveal` in `ownerBy` (and `Crypto` imported) it passes on main, in 39 million steps:
--- the hash makes every case too large for the tries that run out here.
 theorem listedReads ∀ (request: Request) (after: Option Text): Sql.OnlyReads (() => signedIn request (listed after)) :=
   rule => cases then Sql.Steps.transaction cases
-
--- Without the outer `cases` it passes.
-theorem listedReadsInside ∀ (request: Request) (after: Option Text):
-    Sql.OnlyReads (() => signedIn request (listed after)) :=
-  rule => Sql.Steps.transaction cases
