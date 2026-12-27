@@ -93609,7 +93609,7 @@
     {
       "id": 8876,
       "title": "Small finds of trial 18: a sum law for setExisting as there is for set, one for the others and this one; List.join's note offers Sql.Piece.join, not joinWith; def main: {IO} Unit should say write ()",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93617,10 +93617,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.\n\nDone but for one mend (e72b946423, with SW-8878), read by the orchestrator: laws Sql.Query.countWhereAll, Sql.Table.setThatSum, setExistingThatSum, othersSum (names provisional), toComeIs 8 lines -> 1; .join's note offers joinWith; {IO} Unit says write (). auto proves p ↔ p: its comparison must have steps of its own, sent back for that. Sql.transaction's Throw stays: Throw.never (() => Sql.transaction …) is the way.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Findings 6 and 7: join.sw, hello.sw.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.\n\nDone but for one mend (e72b946423, with SW-8878), read by the orchestrator: laws Sql.Query.countWhereAll, Sql.Table.setThatSum, setExistingThatSum, othersSum (names provisional), toComeIs 8 lines -> 1; .join's note offers joinWith; {IO} Unit says write (). auto proves p ↔ p: its comparison must have steps of its own, sent back for that. Sql.transaction's Throw stays: Throw.never (() => Sql.transaction …) is the way.\n\nMended (98113848df): auto's comparison for p ↔ p has a million steps of its own, running out is no proof; a case that batch 92 accepts was refused before the mend and passes now. Examples 5 of 5; merged into batch 94. For the batch: resources' two iff tests, scan_tests, undo::tests, doc_examples, guide chapters 10 and 15, prelude hashes (7 new names). Model result: Opus, worked, 62 min for both with the mend (est. 45), 12 of them another lane's fault.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "d600771a2c",
+        "443152d7e8"
+      ]
     },
     {
       "id": 8877,
@@ -93643,7 +93646,7 @@
     {
       "id": 8878,
       "title": "Small finds of SW-8874: auto doesn't prove p ↔ p; countWhere after .whereIs has no ready law for its count as a sum (toComeIs, 8 lines); Sql.transaction asks for Throw where nothing is thrown",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93654,7 +93657,12 @@
       "body": "From the guide's meeting-rooms.sw, 27 Dec.\n\nStarted 17:17 on 27 Dec, one Opus lane for both, est. 45 min, stop at 70; lane/SW-8876 from batch 93.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
-      "commits": []
+      "commits": [
+        "9c8423b463",
+        "1c6acb7bfd",
+        "e72b946423",
+        "98113848df"
+      ]
     },
     {
       "id": 8879,
