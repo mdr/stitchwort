@@ -93442,7 +93442,7 @@
     {
       "id": 8868,
       "title": "The editor's first diagnostics wait for the whole library, 200 s and more on an empty cache, even when the file uses little of it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -93450,7 +93450,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8850, 27 Dec. An installed binary has the library file, so this is for builds from source and for a new version. check loads on demand; LiveProject::new_loading_on_demand is the editor's test form of it.",
+      "body": "From SW-8850, 27 Dec. An installed binary has the library file, so this is for builds from source and for a new version. check loads on demand; LiveProject::new_loading_on_demand is the editor's test form of it.\n\nStarted 15:48 on 27 Dec, Opus, est. 60 min, stop at 90; lane/SW-8868 from batch 93. Finds out first; builds only if it is small and nothing the editor shows gets worse.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
