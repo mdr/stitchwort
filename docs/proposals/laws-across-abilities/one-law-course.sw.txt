@@ -1,0 +1,203 @@
+-- SW-8783, 27 December 2026, compiler of batch 89 with one-law-library.sw.txt in its library. Checks.
+-- Chapter 16's pottery course, a handler that also reads the clock, and a worker's round, all with one family of laws.
+-- Chapter 16: the last place on a course, paid for through somebody else's API.
+-- A place is held in a transaction, a payment is asked for, and the address where
+-- the guest pays is written down. The rule, that the course is never overfull,
+-- is proved of every request, whatever the API answers.
+import Std (Clock, Duration, Fail, Http, Instant, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Http (ApiError, Client, Hole, Origin, Path, Problem, Request, Response, Route, Status, Unanswered)
+import Std.Effect.Plus (L, R)
+import Std.Http.Method (Get, Post)
+import Std.Sql.One (Around, Follows, Keeps, Gives, followsBind, followsPart, givesPart, keepsPart, keepsThen, outside, followsForEach)
+
+-- begin tables
+--| A place on the course. `pay` is where its guest pays, once we know it.
+@[sql]
+type Place = { id: Nat, guest: Text, pay: Option Text }
+
+type Course = { places: List Place }
+
+def Places.table: Sql.Table Course Place := Sql.table .places (key := .id) |> .withMade .id
+
+--| How many wheels the pottery has.
+def wheels: Nat := 2
+
+def taken: Sql.One Course Nat := Places.table.all.total Sql.count
+
+def holding (guest: Text): Sql.Add Course := Places.table.add (id => { id, guest, pay = None })
+
+--| Writes down where a guest pays.
+def paidAt (id: Nat) (address: Text): Sql.Write Course := Places.table.set [Sql.to .pay (Some address)] .id (Sql.is id)
+-- end tables
+
+-- begin api
+@[json]
+type NewPayment = { @[json.digits] amount: Nat, reference: Text }
+
+@[json]
+type Payment = { id: Text, address: Text }
+
+--| Asks for a payment. However often it is asked for a place, it is one payment: the key is the same each time.
+def ask (api: Origin) (id: Nat): {Client} Result Payment Problem :=
+  Client.call Post api
+    (Path.from "payments" |> .body NewPayment)
+    { amount = 3500, reference = "${id}" }
+    Payment
+    (within := Duration.ofSeconds 3)
+    (headers := [("idempotency-key", "pottery-place-${id}")])
+-- end api
+
+-- begin handler
+@[json]
+type NewPlace = { guest: Text }
+
+@[json]
+type ToPay = { @[json.digits] place: Nat, pay: Text }
+
+--| Holds a place, if there is one: the count and the insert are one transaction.
+def held (guest: Text): {Sql Course, Fail, Throw ApiError} Nat := Sql.transaction (busy := Http.busy) (() =>
+  if taken.fetch ≥ wheels then Http.refuse Status.conflict "full" "no place is free"
+  match (holding guest).save with
+    | Ok id => id
+    | Err _ => Http.refuse Status.conflict "not_held" "the place could not be held")
+
+--| Writes down where the guest pays, and answers it.
+def linked (id: Nat) (answer: Result Payment Problem): {Sql Course, Fail, Throw ApiError} Response := match answer with
+  | Err _ => Http.refuse Status.serviceUnavailable "no_payment" "your place ${id} is held, but can't be paid for yet"
+  | Ok payment =>
+    match (paidAt id payment.address).save with
+      | Ok _ => Http.ok { place = id, pay = payment.address }
+      | Err clash => Fail.fail "place ${id}: the address wasn't saved: ${clash}"
+
+--| Asks for the payment of a place, and writes down where.
+def asked (api: Origin) (id: Nat): {Client, Sql Course, Fail, Throw ApiError} Response := linked id (ask api id)
+
+--| Holds a place, asks for the payment, and writes down where to pay.
+@[allow "split-transaction"] -- a call can't be in a transaction, and the second write takes no place
+def booked (api: Origin) (new: NewPlace): {Client, Sql Course, Fail, Throw ApiError} Response :=
+  asked api (held new.guest)
+-- end handler
+
+-- begin service
+def shown (id: Nat): {Sql Course, Fail, Throw ApiError} Response :=
+  match (Places.table.all |> .whereIs .id id).first.fetch with
+    | Some { pay = Some pay, .. } => Http.ok { place = id, pay }
+    | _ => Http.refuse Status.notFound "no_address" "no place with that number has an address to pay at"
+
+def respond (api: Origin) (request: Request): {Client, Sql Course, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "places" |> .body NewPlace) (booked api),
+      Route.on Get (Path.from "places" |> .hole (Hole.nat "id")) shown
+    ]
+    request
+-- begin rule
+--| No more places are held than there are wheels.
+def Course.Fits (course: Course): Prop := course.places.length ≤ wheels
+
+--| One more place fits where the count was below the wheels.
+theorem holdingFits ∀ (course after: Course) (guest: Text) (id: Nat)
+    (free: (taken.value course ≥ wheels) = False) (done: (holding guest).Allows course (Ok (id, after))):
+    after.Fits :=
+  rewrite (holding guest).savedIs course id after done then arithmetic
+
+--| An address changes nothing about how many places are held, whatever state it is saved in.
+theorem paidAtFits ∀ (id: Nat) (address: Text): (paidAt id address).Keeps Course.Fits := course after before done =>
+  rewrite (paidAt id address).savedIs course after done then arithmetic [List.lengthMap course.places _]
+-- end rule
+
+-- begin held-gives
+theorem heldGives ∀ (course: Course) (way: Sql.Way) (guest: Text) (around: Sql.One.Around) (before: course.Fits):
+    Sql.One.Gives Course.Fits (_ => Unit) course way around (() => held guest) :=
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match free: taken.value course ≥ wheels with
+      | True => before
+      | False =>
+        match ran: (holding guest).onModel way.asked course with
+          | Err _ => before
+          | Ok (id, after) =>
+            (holdingFits course after guest id free (Sql.Add.onModelSaved _ _ course after id ran), ())
+
+theorem linkedSteps ∀ (id: Nat) (answer: Result Payment Problem):
+    Sql.One.Follows Course.Fits (() => linked id answer) :=
+  match answer with
+    | Err _ => .impossible
+    | Ok payment => now kept =>
+      (paidAtFits id payment.address).step kept (saved := byComputing) (refused := _ => .impossible)
+
+theorem askedSteps ∀ (api: Origin) (id: Nat): Follows Course.Fits (() => asked api id) :=
+  followsBind (outside (match | L _ => _ => byComputing | R ())) (answer => followsPart (linkedSteps id answer) (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R ()))))
+
+theorem bookedKeeps ∀ (api: Origin) (new: NewPlace) (course: Course) (way: Sql.Way) (around: Around) (before: course.Fits):
+    Keeps Course.Fits course way around (() => booked api new) :=
+  keepsThen [next := asked api] (givesPart (heldGives course way new.guest around before) (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R ())))) (id _ => askedSteps api id)
+
+theorem shownSteps ∀ (rule: Course → Prop) (id: Nat): Follows rule (() => shown id) :=
+  now way kept => match (Places.table.all |> .whereIs .id id).first.means way now with
+    | Some { pay = Some pay, .. } => byComputing
+    | Some { pay = None, .. } => .impossible
+    | None => .impossible
+
+theorem shownKeeps ∀ (id: Nat) (course: Course) (way: Sql.Way) (around: Around) (before: course.Fits):
+    Keeps Course.Fits course way around (() => shown id) :=
+  Sql.One.Follows.keeps (shownSteps Course.Fits id) before
+
+theorem everyRequest ∀ (api: Origin) (request: Request) (course: Course) (way: Sql.Way) (around: Around) (before: course.Fits):
+    Keeps Course.Fits course way around (() => respond api request) :=
+  Http.Routes.everyHandler _ request
+    (answer =>
+      let service: () → {Client, Sql Course, Fail, Throw ApiError} Response := () => answer ()
+      Keeps Course.Fits course way around (() => service ()))
+    (error => before)
+    (
+      Route.handles (new => bookedKeeps api new course way around before),
+      Route.handles (id => keepsPart (shownKeeps id course way around before) (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R ())))),
+      ()
+    )
+
+--| Holds a place in one transaction, unless the course has begun.
+def heldAt (now: Instant) (guest: Text): {Sql Course, Fail, Throw ApiError} Nat := Sql.transaction (busy := Http.busy) (() =>
+  if now ≥ Instant.ofSeconds 1798286400 then Http.refuse Status.conflict "begun" "begun"
+  if taken.fetch ≥ wheels then Http.refuse Status.conflict "full" "no place is free"
+  match (holding guest).save with
+    | Ok id => id
+    | Err _ => Http.refuse Status.conflict "not_held" "the place could not be held")
+
+--| Reads the clock, holds a place, reads the clock again, calls, writes.
+@[allow "split-transaction"]
+def bookedNow (api: Origin) (guest: Text): {Client, Clock, Sql Course, Fail, Throw ApiError} Response :=
+  let id := heldAt (Clock.now ()) guest
+  let _ := Clock.now ()
+  asked api id
+
+theorem bookedNowKeeps ∀ (api: Origin) (guest: Text) (course: Course) (way: Sql.Way) (around: Around)
+    (kept: Gives Course.Fits (_ => Unit) course way around (() => heldAt around.now guest)):
+    Keeps Course.Fits course way around (() => bookedNow api guest) :=
+  keepsThen (givesPart kept (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R ())))) (id _ => _ => followsPart (askedSteps api id) (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R (L _))) => _ => byComputing | R (R (R (R ())))))
+
+--| What a worker does with one place. Its type names no clock and no refusal.
+def noted (api: Origin) (id: Nat): {Client, Sql Course, Fail} () := match ask api id with
+  | Err _ => ()
+  | Ok payment =>
+    match (paidAt id payment.address).save with
+      | Ok _ => ()
+      | Err _ => Fail.fail "not saved"
+
+--| The worker's round: the loop has the bare name of a function that performs less.
+def round (api: Origin) (ids: List Nat): {Client, Clock, Sql Course, Fail} () :=
+  let _ := Clock.now ()
+  ids.forEach (noted api)
+
+theorem notedSteps ∀ [r: Type] (api: Origin) (id: Nat): Follows [r := r] Course.Fits (() => noted api id) :=
+  followsBind (outside (match | L _ => _ => byComputing | R ())) (match
+    | Err _ => byComputing
+    | Ok payment => now kept =>
+      (paidAtFits id payment.address).step kept (saved := byComputing) (refused := _ => .impossible))
+
+theorem roundSteps ∀ [r: Type] (api: Origin) (ids: List Nat): Follows [r := r] Course.Fits (() => round api ids) :=
+  _ => followsPart [part := ids.forEach (noted api)] (followsForEach (notedSteps api)) (match | L _ => _ => byComputing | R (L _) => _ => byComputing | R (R (L _)) => _ => byComputing | R (R (R ())))
+
+theorem roundKeeps ∀ (api: Origin) (ids: List Nat) (course: Course) (way: Sql.Way) (around: Around) (before: course.Fits):
+    Keeps [r := Text] Course.Fits course way around (() => round api ids) :=
+  Sql.One.Follows.keeps (roundSteps api ids) before

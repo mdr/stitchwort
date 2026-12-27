@@ -1,0 +1,403 @@
+-- SW-8783, 27 December 2026, compiler of batch 89. Checks as Sql/One.sw in a copy of batch 89's library
+-- (`stitchwort check --std --std-dir COPY Sql/One.sw`). One run, one `Steps` and one law of each kind, for a
+-- program with any of the clock, calls, random bytes, `Fail`, `Throw` and the database in its type.
+namespace Sql.One
+import Effect (Comp, SigMap, translate, bind)
+import Effect.AlwaysTreeOf (AlwaysCall)
+import Sql.Answer (Known)
+import Sql.Mark (Begin, Unmeant)
+import Sql.Pieces (Last, Stuck)
+
+ability Sql.One.Beside where
+  nothing: () → {Sql.One.Beside} ()
+
+def Sql.One.Follows (rule: db → Prop) (prog: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a): Prop :=
+  Sql.Steps rule prog
+
+theorem Sql.One.bindFrom ∀ (rule: db → Prop)
+    [first: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} b]
+    [next: b → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a]
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (steps: Sql.One.Follows rule first)
+    (after: ∀ (x: b) => Sql.One.Follows rule (() => next x)):
+    Sql.One.Follows rule (() => next (first ())) :=
+  match reify first with
+    | return x => after x
+    | Fail.stop _, _ => .impossible
+    | Throw.raise _, _ => .impossible
+    | Sql.One.Beside.nothing _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Http.Client.send _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Entropy.bytes _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Clock.pause _, k =>
+      match tree with
+        | AlwaysCall later => y => Sql.One.bindFrom rule [first := () => k y] [next := next] (later y) (steps y) after
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          Sql.One.bindFrom rule [first := () => k (Known now way)] [next := next] (later _) (steps now way kept) after
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (was.left, Sql.One.bindFrom rule [first := () => k (Ok (Ok ()))] [next := next] (later _) was.right after)
+            | Err clash => Sql.One.bindFrom rule [first := () => k (Ok (Err clash))] [next := next] (later _) was after
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (was.left, Sql.One.bindFrom rule [first := () => k (Ok (Ok key))] [next := next] (later _) was.right after)
+            | Err clash => Sql.One.bindFrom rule [first := () => k (Ok (Err clash))] [next := next] (later _) was after
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => Sql.One.bindFrom rule [first := () => k (Ok ())] [next := next] (later _) steps after
+            | _ => Sql.One.bindFrom rule [first := () => k (Ok ())] [next := next] (later _) steps after
+
+def Sql.One.Moved [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [a: Type]
+    (of: (() → Comp op2 res2 a) → Prop) (moving: SigMap op1 res1 op2 res2) (program: Comp op1 res1 a): Prop :=
+  of (() => translate moving program)
+
+--| Two moves in a row are the one move `own`, at this operation.
+def Sql.One.OneMove [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [op3: Type] [res3: op3 → Type]
+    (a: Type) (inner: SigMap op1 res1 op2 res2) (outer: SigMap op2 res2 op3 res3) (own: SigMap op1 res1 op3 res3)
+    (o: op1): Prop :=
+  ∀ (rest: res1 o → Comp op3 res3 a) =>
+    Comp.Call (Effect.sigInject outer (Effect.sigInject inner o))
+      (y => rest (Effect.sigReply inner o (Effect.sigReply outer (Effect.sigInject inner o) y)))
+    = Comp.Call (Effect.sigInject own o) (y => rest (Effect.sigReply own o y))
+
+theorem Sql.One.oneMove ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [op3: Type] [res3: op3 → Type] [a: Type]
+    (inner: SigMap op1 res1 op2 res2) (outer: SigMap op2 res2 op3 res3) (own: SigMap op1 res1 op3 res3)
+    (each: ∀ (o: op1) => Sql.One.OneMove a inner outer own o) (program: Comp op1 res1 a):
+    translate outer (translate inner program) = translate own program :=
+  match program with
+    | Done x => byComputing
+    | Call o rest =>
+      let same: ∀ (x: res1 o) => translate outer (translate inner (rest x)) = translate own (rest x) :=
+        x => Sql.One.oneMove inner outer own each (rest x)
+      Eq.trans
+        (Eq.cong (Comp.Call _) (Quot.funext _ _ _ _ (y => same _)))
+        (each o (x => translate own (rest x)))
+
+theorem Sql.One.movedPart ∀ [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type] [op3: Type] [res3: op3 → Type] [a: Type]
+    [of: (() → Comp op3 res3 a) → Prop]
+    [inner: SigMap op1 res1 op2 res2] [outer: SigMap op2 res2 op3 res3] [own: SigMap op1 res1 op3 res3] [part: Comp op1 res1 a]
+    (each: ∀ (o: op1) => Sql.One.OneMove a inner outer own o)
+    (holds: Sql.One.Moved of own part):
+    Sql.One.Moved of outer (translate inner part) :=
+  rewrite Sql.One.oneMove inner outer own each part then holds
+
+--| `Sql.One.bindFrom` with every move a mapping, for any program's own row.
+theorem Sql.One.bindAt ∀ [a b: Type] [op: Type] [res: op → Type] [op2: Type] [res2: op2 → Type]
+    [of: ∀ (x: Type) => (() → Comp op2 res2 x) → Prop]
+    [moving: SigMap op res op2 res2] [first: Comp op res b] [next: b → Comp op res a]
+    (law: ∀ (first: () → Comp op2 res2 b) (next: b → Comp op2 res2 a) =>
+      of b first → (∀ (x: b) => of a (() => next x)) → of a (() => bind (first ()) next))
+    (steps: Sql.One.Moved (of b) moving first)
+    (after: ∀ (x: b) => Sql.One.Moved (of a) moving (next x)):
+    Sql.One.Moved (of a) moving (bind first next) :=
+  rewrite Effect.translateBind moving next first then
+    law (() => translate moving first) (x => translate moving (next x)) steps after
+
+theorem Sql.One.followsBind ∀ [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [first: Comp op res b] [next: b → Comp op res a]
+    (steps: Sql.One.Moved (Sql.One.Follows [r := r] rule) moving first)
+    (after: ∀ (x: b) => Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (next x)):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (bind first next) :=
+  Sql.One.bindAt [of := x => Sql.One.Follows [r := r] [a := x] rule]
+    (first next steps after =>
+      Sql.One.bindFrom rule [first := first] [next := next] (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ()))) steps after)
+    steps after
+
+--| What is outside the program and the database: the time, what every call is
+--| answered, what every request for random bytes is given.
+type Sql.One.Around = { now: Instant, answers: Http.Client.Answers, source: Entropy.Source }
+
+def Sql.One.besideFrom (prog: () → {Sql.One.Beside | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Sql.One.Beside.nothing _, resume => resume ()
+
+def Sql.One.outcomeFrom (around: Sql.One.Around) (made asked paused: Nat)
+    (service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a) (): {Sql db} Result (Result a r) Text :=
+  Sql.Stepping.clockFrom around.now paused (() => Entropy.givenFrom around.source asked (() =>
+    Http.Client.givenFrom around.answers made (() => Sql.One.besideFrom (() => Fail.toResult (() => Throw.toResult service)))))
+
+def Sql.One.outcome (around: Sql.One.Around) (service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a):
+    () → {Sql db} Result (Result a r) Text :=
+  Sql.One.outcomeFrom around 0 0 0 service
+
+theorem Sql.One.handled ∀ (rule: db → Prop) (around: Sql.One.Around) (made asked paused: Nat)
+    [service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a]
+    (tree: Effect.AlwaysTree (x => Unit) (service ()))
+    (steps: Sql.One.Follows rule service):
+    Sql.Stepping.Always (() => Sql.Stepping.steps False rule (Sql.One.outcomeFrom around made asked paused service)) :=
+  match reify service with
+    | return _ => byComputing
+    | Fail.stop _, _ => byComputing
+    | Throw.raise _, _ => byComputing
+    | Sql.One.Beside.nothing _, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.handled rule around made asked paused [service := () => k ()] (later _) (steps ())
+    | Http.Client.send call, k =>
+      match tree with
+        | AlwaysCall later =>
+          let reply := around.answers made call
+          Sql.One.handled rule around (made + 1) asked paused [service := () => k reply] (later _) (steps reply)
+    | Entropy.bytes count, k =>
+      match tree with
+        | AlwaysCall later =>
+          let reply := around.source asked count
+          Sql.One.handled rule around made (asked + 1) paused [service := () => k reply] (later _) (steps reply)
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.handled rule around made asked paused [service := () => k around.now] (later _) (steps _)
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.One.handled rule around made asked paused [service := () => k (Duration.ofMicros paused)] (later _) (steps _)
+    | Clock.pause length, k =>
+      match tree with
+        | AlwaysCall later =>
+          Sql.One.handled rule around made asked (paused + length.toMicros) [service := () => k ()] (later _) (steps ())
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          Sql.One.handled rule around made asked paused [service := () => k (Known now way)] (later _) (steps now way kept)
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => now kept =>
+          let was := steps now kept
+          match write.apply now with
+            | Ok _ => (was.left, Sql.One.handled rule around made asked paused [service := () => k (Ok (Ok ()))] (later _) was.right)
+            | Err clash => Sql.One.handled rule around made asked paused [service := () => k (Ok (Err clash))] (later _) was
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => now way kept =>
+          let was := steps now way kept
+          match add.onModel way now with
+            | Ok (key, _) => (was.left, Sql.One.handled rule around made asked paused [service := () => k (Ok (Ok key))] (later _) was.right)
+            | Err clash => Sql.One.handled rule around made asked paused [service := () => k (Ok (Err clash))] (later _) was
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => steps
+            | Begin _ => Sql.One.handled rule around made asked paused [service := () => k (Ok ())] (later _) steps
+            | _ => Sql.One.handled rule around made asked paused [service := () => k (Ok ())] (later _) steps
+
+--| One law from steps to `Sql.keeps`.
+theorem Sql.One.Follows.keeps ∀ [rule: db → Prop] [start: db] [way: Sql.Way] [around: Sql.One.Around]
+    [service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a]
+    (steps: Sql.One.Follows rule service) (before: rule start):
+    Sql.keeps rule start way (Sql.One.outcome around service) :=
+  Sql.Stepping.keeps rule start way (Sql.One.outcome around service)
+    (Sql.One.handled rule around 0 0 0 [service := service] (Effect.Always.tree (x => Unit) (service ()) (Effect.alwaysUnit (service ()))) steps)
+    before
+
+def Sql.One.Handing (rule: db → Prop) (gives: b → Prop) (inside: Sql.Pieces.World db)
+    (first: () → {Sql db} Result (Result b r) Text): Prop :=
+  (Sql.Stepping.endsFrom first inside).Keeps rule (Sql.Stepping.handed rule gives)
+
+def Sql.One.Going (rule: db → Prop) (inside: Sql.Pieces.World db) (prog: () → {Sql db} a): Prop :=
+  (Sql.piecesFrom prog inside).Keeps rule (left _ => rule left)
+
+theorem Sql.One.thenFrom ∀ (rule: db → Prop) (gives: b → Prop) (around: Sql.One.Around) (made asked paused: Nat)
+    [first: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} b] [next: b → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a]
+    (tree: Effect.AlwaysTree (x => Unit) (first ()))
+    (after: ∀ (x: b) => gives x → Sql.One.Follows rule (() => next x))
+    (inside: Sql.Pieces.World db)
+    (kept: Sql.One.Handing rule gives inside (Sql.One.outcomeFrom around made asked paused first)):
+    Sql.One.Going rule inside (Sql.One.outcomeFrom around made asked paused (() => next (first ()))) :=
+  let ends: db → (List db, Result (Result b r) Text) → Prop := Sql.Stepping.handed rule gives
+  let last: db → Result (Result a r) Text → Prop := left _ => rule left
+  match reify first with
+    | return x =>
+      match inside with
+        | { world = { now, kept = [], way }, used } =>
+          Sql.Stepping.keepsFrom rule (Sql.One.outcomeFrom around made asked paused (() => next x))
+            (Effect.Always.tree (x => Unit) _ (Effect.alwaysUnit _))
+            { world = { now, kept = [], way }, used }
+            (kept.left, (state none => Void.impossible none))
+            (Sql.One.handled rule around made asked paused [service := () => next x]
+              (Effect.Always.tree (x => Unit) (next x) (Effect.alwaysUnit (next x)))
+              (after x kept.right))
+    | Fail.stop _, _ =>
+      match inside with
+        | { world = { now, kept = [], way }, used } => kept
+    | Throw.raise _, _ =>
+      match inside with
+        | { world = { now, kept = [], way }, used } => kept
+    | Sql.One.Beside.nothing _, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around made asked paused [first := () => k ()] [next := next] (later _) after inside kept
+    | Http.Client.send call, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around (made + 1) asked paused [first := () => k (around.answers made call)] [next := next] (later _) after inside kept
+    | Entropy.bytes count, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around made (asked + 1) paused [first := () => k (around.source asked count)] [next := next] (later _) after inside kept
+    | Clock.now _, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around made asked paused [first := () => k around.now] [next := next] (later _) after inside kept
+    | Clock.elapsed _, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Duration.ofMicros paused)] [next := next] (later _) after inside kept
+    | Clock.pause length, k =>
+      match tree with
+        | AlwaysCall later => Sql.One.thenFrom rule gives around made asked (paused + length.toMicros) [first := () => k ()] [next := next] (later _) after inside kept
+    | Sql.ask _, k =>
+      match tree with
+        | AlwaysCall later => Sql.Pieces.World.nextGoesOn inside _ _ rule ends last (on kept =>
+          Sql.One.thenFrom rule gives around made asked paused [first := () => k (Known on.world.now on.world.way)] [next := next] (later _) after _ kept) kept
+    | Sql.write write, k =>
+      match tree with
+        | AlwaysCall later => Sql.Pieces.World.nextGoesOn inside _ _ rule ends last (on kept =>
+          match write.apply on.world.now with
+            | Ok _ => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok (Ok ()))] [next := next] (later _) after _ kept
+            | Err clash => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok (Err clash))] [next := next] (later _) after _ kept) kept
+    | Sql.add add, k =>
+      match tree with
+        | AlwaysCall later => Sql.Pieces.World.nextGoesOn inside _ _ rule ends last (on kept =>
+          match add.onModel on.world.way on.world.now with
+            | Ok (key, _) => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok (Ok key))] [next := next] (later _) after _ kept
+            | Err clash => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok (Err clash))] [next := next] (later _) after _ kept) kept
+    | Sql.mark mark, k =>
+      match tree with
+        | AlwaysCall later =>
+          match mark with
+            | Unmeant _ => kept
+            | Begin _ => Sql.Pieces.World.nextGoesOn inside _ _ rule ends last (on kept =>
+              Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok ())] [next := next] (later _) after _ kept) kept
+            | _ => Sql.One.thenFrom rule gives around made asked paused [first := () => k (Ok ())] [next := next] (later _) after _ kept
+
+--| `Sql.keeps` of a handler, for any row; and `keepsGiving` of a first part.
+def Sql.One.Keeps (rule: db → Prop) (start: db) (way: Sql.Way) (around: Sql.One.Around) (service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a): Prop :=
+  Sql.keeps rule start way (Sql.One.outcome around service)
+
+def Sql.One.Gives (rule: db → Prop) (gives: a → Prop) (start: db) (way: Sql.Way) (around: Sql.One.Around) (service: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a): Prop :=
+  Sql.keepsGiving rule gives start way (Sql.One.outcome around service)
+
+theorem Sql.One.keepsThenFull ∀ [rule: db → Prop] [gives: b → Prop] [start: db] [way: Sql.Way] [around: Sql.One.Around]
+    [first: () → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} b] [next: b → {Sql.One.Beside, Http.Client, Clock, Entropy, Sql db, Fail, Throw r} a]
+    (kept: Sql.One.Gives rule gives start way around first)
+    (after: ∀ (x: b) => gives x → Sql.One.Follows rule (() => next x)):
+    Sql.One.Keeps rule start way around (() => next (first ())) :=
+  Sql.One.thenFrom rule gives around 0 0 0 [first := first] [next := next]
+    (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ()))) after _ kept
+
+theorem Sql.One.thenAt ∀ [a b: Type] [op: Type] [res: op → Type] [op2: Type] [res2: op2 → Type] [gives: b → Prop]
+    [begins: (() → Comp op2 res2 b) → Prop] [goes: (() → Comp op2 res2 a) → Prop] [whole: (() → Comp op2 res2 a) → Prop]
+    [moving: SigMap op res op2 res2] [first: Comp op res b] [next: b → Comp op res a]
+    (law: ∀ (first: () → Comp op2 res2 b) (next: b → Comp op2 res2 a) =>
+      begins first → (∀ (x: b) => gives x → goes (() => next x)) → whole (() => bind (first ()) next))
+    (kept: Sql.One.Moved begins moving first)
+    (after: ∀ (x: b) => gives x → Sql.One.Moved goes moving (next x)):
+    Sql.One.Moved whole moving (bind first next) :=
+  rewrite Effect.translateBind moving next first then
+    law (() => translate moving first) (x => translate moving (next x)) kept after
+
+--| One `Sql.One.keepsThen`, whatever the handler performs.
+theorem Sql.One.keepsThen ∀ [op: Type] [res: op → Type] [rule: db → Prop] [r: Type] [gives: b → Prop] [start: db] [way: Sql.Way] [around: Sql.One.Around]
+    [moving: SigMap op res _ _] [first: Comp op res b] [next: b → Comp op res a]
+    (kept: Sql.One.Moved (Sql.One.Gives [r := r] rule gives start way around) moving first)
+    (after: ∀ (x: b) => gives x → Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (next x)):
+    Sql.One.Moved (Sql.One.Keeps [r := r] rule start way around) moving (bind first next) :=
+  Sql.One.thenAt [goes := Sql.One.Follows [r := r] [a := a] rule] (first next kept after => Sql.One.keepsThenFull [first := first] [next := next] kept after) kept after
+
+theorem Sql.One.followsForEach ∀ [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [xs: List a] [f: a → Effect.CompIn (Effect.Effects.Ops op res) ()]
+    (each: ∀ (x: a) => Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (f x)):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (xs.forEach [e := Effect.Effects.Ops op res] f) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => Sql.One.followsBind [first := f x] [next := _ => rest.forEach [e := Effect.Effects.Ops op res] f] (each x) (_ => Sql.One.followsForEach [f := f] each)
+
+theorem Sql.One.followsMap ∀ [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [xs: List a] [f: a → Effect.CompIn (Effect.Effects.Ops op res) b]
+    (each: ∀ (x: a) => Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (f x)):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (xs.map [e := Effect.Effects.Ops op res] f) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => Sql.One.followsBind [first := f x] [next := y => bind (rest.map [e := Effect.Effects.Ops op res] f) (ys => Comp.Done [y, ..ys])] (each x) (y =>
+      Sql.One.followsBind [first := rest.map [e := Effect.Effects.Ops op res] f] [next := ys => Comp.Done [y, ..ys]] (Sql.One.followsMap [f := f] each) (_ => byComputing))
+
+--| The operation `o` by itself, with nothing after it.
+def Sql.One.Alone [op: Type] [res: op → Type] [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type]
+    (of: (x: Type) → (() → Comp op2 res2 x) → Prop) (inner: SigMap op1 res1 op res) (outer: SigMap op res op2 res2) (o: op1): Prop :=
+  of (res2 (Effect.sigInject outer (Effect.sigInject inner o))) (() => Comp.Call (Effect.sigInject outer (Effect.sigInject inner o)) (y => Comp.Done y))
+
+theorem Sql.One.outsideAt ∀ [a: Type] [op: Type] [res: op → Type] [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 → Type]
+    (of: (x: Type) → (() → Comp op2 res2 x) → Prop)
+    [inner: SigMap op1 res1 op res] [outer: SigMap op res op2 res2]
+    (law: ∀ (b: Type) (first: () → Comp op2 res2 b) (next: b → Comp op2 res2 a) =>
+      of b first → (∀ (x: b) => of a (() => next x)) → of a (() => bind (first ()) next))
+    (ends: ∀ (x: a) => of a (() => Comp.Done x))
+    (each: ∀ (o: op1) => Sql.One.Alone of inner outer o)
+    (part: Comp op1 res1 a):
+    of a (() => translate outer (translate inner part)) :=
+  match part with
+    | Done x => ends x
+    | Call o rest =>
+      law _ (() => Comp.Call (Effect.sigInject outer (Effect.sigInject inner o)) (y => Comp.Done y))
+        (y => translate outer (translate inner (rest (Effect.sigReply inner o (Effect.sigReply outer (Effect.sigInject inner o) y)))))
+        (each o)
+        (y => Sql.One.outsideAt of law ends each (rest _))
+
+theorem Sql.One.outside ∀ [op: Type] [res: op → Type] [op1: Type] [res1: op1 → Type] [rule: db → Prop] [r: Type]
+    [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _] [part: Comp op1 res1 a]
+    (each: ∀ (o: op1) => Sql.One.Alone (x => Sql.One.Follows [r := r] [a := x] rule) inner outer o):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) outer (translate inner part) :=
+  Sql.One.outsideAt (x => Sql.One.Follows [r := r] [a := x] rule)
+    (b first next steps after =>
+      Sql.One.bindFrom rule [first := first] [next := next] (Effect.Always.tree (x => Unit) (first ()) (Effect.alwaysUnit (first ()))) steps after)
+    (_ => byComputing) each part
+
+theorem Sql.One.followsPart ∀ [a: Type] [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [own: SigMap op1 res1 _ _] [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _] [part: Comp op1 res1 a]
+    (steps: Sql.One.Moved (Sql.One.Follows [r := r] [a := a] rule) own part)
+    (each: ∀ (o: op1) => Sql.One.OneMove a inner outer own o):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) outer (translate inner part) :=
+  Sql.One.movedPart [of := Sql.One.Follows [r := r] [a := a] rule] each steps
+
+theorem Sql.One.givesPart ∀ [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [gives: a → Prop] [start: db] [way: Sql.Way] [around: Sql.One.Around]
+    [own: SigMap op1 res1 _ _] [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _] [part: Comp op1 res1 a]
+    (kept: Sql.One.Moved (Sql.One.Gives [r := r] rule gives start way around) own part)
+    (each: ∀ (o: op1) => Sql.One.OneMove a inner outer own o):
+    Sql.One.Moved (Sql.One.Gives [r := r] rule gives start way around) outer (translate inner part) :=
+  Sql.One.movedPart [of := Sql.One.Gives [r := r] rule gives start way around] each kept
+
+theorem Sql.One.keepsPart ∀ [a: Type] [op1: Type] [res1: op1 → Type] [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [start: db] [way: Sql.Way] [around: Sql.One.Around]
+    [own: SigMap op1 res1 _ _] [inner: SigMap op1 res1 op res] [outer: SigMap op res _ _] [part: Comp op1 res1 a]
+    (kept: Sql.One.Moved (Sql.One.Keeps [r := r] [a := a] rule start way around) own part)
+    (each: ∀ (o: op1) => Sql.One.OneMove a inner outer own o):
+    Sql.One.Moved (Sql.One.Keeps [r := r] rule start way around) outer (translate inner part) :=
+  Sql.One.movedPart [of := Sql.One.Keeps [r := r] [a := a] rule start way around] each kept
+
+
+theorem Sql.One.followsFilterMap ∀ [op: Type] [res: op → Type] [rule: db → Prop] [r: Type]
+    [moving: SigMap op res _ _] [xs: List a] [f: a → Effect.CompIn (Effect.Effects.Ops op res) (Option b)]
+    (each: ∀ (x: a) => Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (f x)):
+    Sql.One.Moved (Sql.One.Follows [r := r] rule) moving (xs.filterMap [e := Effect.Effects.Ops op res] f) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => Sql.One.followsBind [first := f x] [next := y => bind (rest.filterMap [e := Effect.Effects.Ops op res] f) (ys => Comp.Done (List.consSome y ys))] (each x) (y =>
+      Sql.One.followsBind [first := rest.filterMap [e := Effect.Effects.Ops op res] f] [next := ys => Comp.Done (List.consSome y ys)] (Sql.One.followsFilterMap [f := f] each) (_ => byComputing))
