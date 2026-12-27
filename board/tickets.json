@@ -1,5 +1,5 @@
 {
-  "next": 8909,
+  "next": 8910,
   "tickets": [
     {
       "id": 47,
@@ -94117,7 +94117,7 @@
     {
       "id": 8902,
       "title": "After cases then law over a moved loop whose item isn't proved, the error shows the inner cases on _f room and not the item",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94183,22 +94183,6 @@
     {
       "id": 8906,
       "title": "The note 'nothing proves rule m' is printed for open cases where it isn't certain, as with n ≤ m and m ≤ n in scope: word it by cases_says::settled",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
-      "labels": [
-        "kind:improvement",
-        "impact:medium"
-      ],
-      "epic": "diagnostics",
-      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.",
-      "created": "2026-12-27",
-      "updated": "2026-12-27",
-      "commits": []
-    },
-    {
-      "id": 8907,
-      "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -94206,8 +94190,24 @@
         "kind:improvement",
         "impact:medium"
       ],
+      "epic": "diagnostics",
+      "body": "From SW-8888, 27 Dec. Also: settled says what cases can do; a case impossible only by a lemma about a stuck computation is still called one that nothing proves.\n\nLane started 23:21 27 Dec with SW-8902, Opus, est. 60 min",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8907,
+      "title": "stitchwort test with several files keeps what each file took until the end: 16 examples reach 6 GB in one process, the largest alone 1.3 GB",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.",
+      "body": "Measured 27 Dec on batch 94's check (memory guard at 6,000 MB): 15 files 5,967 MB with batch 93's compiler, 5,897 MB with batch 94's. From an empty cache folder, one worker. Look at what outlives a file's session: the sources recorded, the library's values, the free lists.\n\nPerhaps the same on Overmind, 27 Dec: the driver's projects tests in one process with three threads stood at 9.7 GB and 8 GB of swap after 74 minutes. Not shown to be the same cause.\n\nIn batch 96. test ended every file's session unfreed, as the last one may be: 15 files peaked at 5.9 GB, now 1.0 GB. The driver's project tests did the same with theirs. Model result: Opus, worked, 28 min (est. 60).",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
@@ -94224,6 +94224,22 @@
       ],
       "epic": "std-library",
       "body": "Idea 1 of docs/research/SW-8905-blood.md. D4256, Matt, 27 Dec 2026: not right now. Don't start it unasked.",
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "commits": []
+    },
+    {
+      "id": 8909,
+      "title": "Native test code is never unmapped: about 10 MB a file in stitchwort test over many files (crates/native/src/map_jit.rs, on purpose)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8907, 27 Dec: about 70 MB after seven files. Freeing it means showing that nothing still points into the code.",
       "created": "2026-12-27",
       "updated": "2026-12-27",
       "commits": []
