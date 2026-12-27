@@ -59,8 +59,8 @@ use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
 /// The public codes the report's filters and de-dups key on (SW-1975).
 const UNKNOWN_NAME: &str = "E-UNKNOWN-NAME";
-const FAILED_DEPENDENCY: &str = "E-FAILED-DEPENDENCY";
-const USES_FAILED: &str = "E-USES-FAILED";
+pub(crate) const FAILED_DEPENDENCY: &str = "E-FAILED-DEPENDENCY";
+pub(crate) const USES_FAILED: &str = "E-USES-FAILED";
 const AMBIGUOUS: &str = "E-AMBIGUOUS";
 const DUPLICATE: &str = "E-DUPLICATE";
 const PARSE: &str = "E-PARSE";
