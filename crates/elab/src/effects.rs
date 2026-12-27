@@ -7266,7 +7266,11 @@ fn comp_ctor_app(
         };
         pure = Expr::App(Box::new(pure), Box::new(arg));
     }
+    places.parts_done = true;
     let (term, ty) = match expected {
+        _ if bound.is_empty() && row.is_empty() && unsure_at(cx, &pure, expected)? => {
+            left_unrun(cx, &pure, expected)?
+        }
         Some(t) => (check(cx, &pure, t)?, t.clone()),
         None => {
             let (term, ty) = infer(cx, &pure)?;
@@ -7345,7 +7349,7 @@ fn comp_app_at(
         // written, whatever their places in the call (§4.8.2).
         Expr::Field(recv, field, _) if receiver_passed(cx, recv, field)? => head.clone(),
         Expr::Field(recv, field, _) => Expr::Field(
-            Box::new(run_first(cx, recv, row, &mut bound)?),
+            Box::new(run_operand(cx, recv, row, &mut bound, places)?),
             field.clone(),
             NodeId::fresh(),
         ),
@@ -7383,6 +7387,7 @@ fn comp_app_at(
         owned.push(ran.map_err(|e| thunk_hint(cx, arg_value(arg), param, e))?);
     }
 
+    places.parts_done = true;
     // Apply the head one argument at a time: when a partial application is
     // already a computation (`k s s` with `k : s -> {e} (s -> {e} …)`), run
     // it and continue with its result.
@@ -7953,6 +7958,7 @@ fn pipe_call(
         let param = piped_param_type(cx, f)?;
         run_argument(cx, value, param.as_ref(), row, &mut bound, places)?
     };
+    places.parts_done = true;
     let (result, ty) = match f {
         Expr::Lam(names, body, span) if names.len() == 1 => {
             let as_let = Expr::Let {
@@ -8093,32 +8099,107 @@ struct Places {
     asking: Option<Vec<Value>>,
     /// Then, whether each place needs a value.
     needs_value: std::vec::IntoIter<bool>,
+    /// Whether the parts of a literal inside the whole (`[f x]` in
+    /// `[[1], [f x]]`) are places of the whole too, where that literal as
+    /// written holds a computation.
+    nested: bool,
+    /// Whether such a literal was left as written, not being `nested`.
+    held: bool,
+    /// Whether every part is elaborated, and the whole is being. An error
+    /// before that is a part's own, which no other way of the whole avoids.
+    parts_done: bool,
+}
+
+impl Places {
+    fn asking(level: usize, nested: bool) -> Self {
+        Places {
+            level,
+            asking: Some(Vec::new()),
+            needs_value: Vec::new().into_iter(),
+            nested,
+            held: false,
+            parts_done: false,
+        }
+    }
 }
 
 /// Elaborates `whole`, whose parts are given to [`run_argument`] with the
 /// [`Places`] given to it.
+///
+/// A literal among them is one place at first, and one that fits by itself
+/// stays as written with the computations in it: `[f x]` in `[[f x]].length`.
+/// If the whole is then refused, it is elaborated again with that literal's
+/// parts as places of their own, and a call in it runs if what is around the
+/// literal needs a value there: `[[1], [f x]]`, `[f x] == xs`. Not at once,
+/// since one that is accepted as written may have such a place: in
+/// `[f x, n].length` the first item says that the items are computations.
 fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>) -> Result<T> {
-    let level = cx.level();
-    let mut places = Places {
-        level,
-        asking: Some(Vec::new()),
-        needs_value: Vec::new().into_iter(),
-    };
     // Nothing is taken to perform by a call that can't be judged, so there is
     // nothing to ask.
     if cx.e.decl.further.check() == crate::further::Check::First {
-        return whole(cx, &mut places);
+        return whole(cx, &mut Places::asking(cx.level(), false));
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     let began = crate::unavoidable::Began::now(cx);
     let queued = crate::queue::queued(cx);
+    let refused = |cx: &Ctx, found: &Result<T>| match found {
+        Ok(_) => computation_refused_later(cx, queued),
+        Err(e) => Ok(!crate::undo::fatal(e) && !crate::unavoidable::unavoidable(began, e)),
+    };
+    let mut held = false;
+    let first = asked(cx, &whole, false, &mut held)?;
+    let Some(first) = first else {
+        unreachable!("only a nested try gives nothing");
+    };
+    if !held || !refused(cx, &first)? {
+        return first;
+    }
+    let said = snapshot.restore_saying(cx);
+    let ran = crate::undo::transaction(cx, |cx| {
+        Ok(match asked(cx, &whole, true, &mut held)? {
+            Some(found) if !refused(cx, &found)? => Some(found?),
+            Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            _ => None,
+        })
+    })?;
+    match (ran, first) {
+        (Some(found), _) => Ok(found),
+        (None, Err(e)) => {
+            said.again(cx);
+            Err(e)
+        }
+        // What waits says what is wrong.
+        (None, Ok(_)) => match asked(cx, &whole, false, &mut held)? {
+            Some(found) => found,
+            None => unreachable!("only a nested try gives nothing"),
+        },
+    }
+}
+
+/// `whole` with its places asked and then filled, for [`in_places`], which
+/// says what `nested` is. `None` if it is `nested` and no place needs a
+/// value. `held` is set if a literal was left as written with a computation
+/// in it, and what came of the whole may be due to that.
+fn asked<T>(
+    cx: &mut Ctx,
+    whole: &impl Fn(&mut Ctx, &mut Places) -> Result<T>,
+    nested: bool,
+    held: &mut bool,
+) -> Result<Option<Result<T>>> {
+    let level = cx.level();
+    let mut places = Places::asking(level, nested);
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let began = crate::unavoidable::Began::now(cx);
+    let queued = crate::queue::queued(cx);
     let found = whole(cx, &mut places);
+    *held |= places.held && places.parts_done;
     let types = places.asking.take().unwrap_or_default();
     if types.is_empty()
+        || (found.is_err() && !places.parts_done)
         || matches!(&found, Err(e) if crate::undo::fatal(e)
             || crate::unavoidable::unavoidable(began, e))
     {
-        return found;
+        return Ok((!nested || found.is_err()).then_some(found));
     }
     let mut needs_value = Vec::with_capacity(types.len());
     for ty in types {
@@ -8134,12 +8215,17 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         );
     }
     snapshot.restore(cx);
+    if nested && !needs_value.contains(&true) {
+        return Ok(None);
+    }
     let mut places = Places {
-        level,
         asking: None,
         needs_value: needs_value.into_iter(),
+        ..Places::asking(level, nested)
     };
-    whole(cx, &mut places)
+    let found = whole(cx, &mut places);
+    *held |= places.held && places.parts_done;
+    Ok(Some(found))
 }
 
 /// Whether a computation is somewhere that only fails once what waits is
@@ -8243,7 +8329,17 @@ fn run_unjudged_argument(
     };
     let snapshot = crate::undo::Snapshot::take(cx);
     let plain = as_plain(cx, e, known);
+    let holds = match &plain {
+        Ok(Plain::Value(_, ty)) if known.is_none() => holds_computation(cx, ty),
+        _ => Ok(false),
+    };
     snapshot.restore(cx);
+    if plain.is_ok()
+        && holds?
+        && let Some(literal) = literal_in_place(cx, e, row, bound, places)?
+    {
+        return Ok(literal);
+    }
     match (plain?, known) {
         (Plain::Value(..), _) | (Plain::Computation, Some(_)) => return Ok(e.clone()),
         (Plain::Computation, None) => {
@@ -8267,6 +8363,118 @@ fn run_unjudged_argument(
     };
     bound.push(hold(cx, row, &name, c, ty)?);
     Ok(var())
+}
+
+/// `e`, a part of a whole that [`in_places`] elaborates, if it is a literal
+/// and holds a computation as written: with its parts as places of the whole
+/// ([`Places::nested`]), or, where they aren't yet, noted, and `None`. `None`
+/// for anything else.
+fn literal_in_place(
+    cx: &mut Ctx,
+    e: &Expr,
+    row: &Row,
+    bound: &mut Vec<Bound>,
+    places: &mut Places,
+) -> Result<Option<Expr>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let mut literal = e.clone();
+    let Some(parts) = literal_parts(cx, &mut literal) else {
+        return Ok(None);
+    };
+    if !places.nested {
+        places.held = true;
+        return Ok(None);
+    }
+    // In the order they are written, which is the order they run in.
+    for part in parts {
+        let ran = run_argument(cx, part, None, row, bound, places)?;
+        *part = ran;
+    }
+    Ok(Some(literal))
+}
+
+/// The parts of `e`, if it is a list, a tuple, a record literal or a
+/// constructor given its fields, in the order written.
+fn literal_parts<'e>(cx: &Ctx, e: &'e mut Expr) -> Option<Vec<&'e mut Expr>> {
+    let mut e = e;
+    while let Expr::Bracketed(inner, _) = e {
+        e = inner;
+    }
+    match e {
+        Expr::List(items, _) => Some(
+            (items.iter_mut())
+                .map(|item| match item {
+                    Expr::Spread(list, _) => &mut **list,
+                    item => item,
+                })
+                .collect(),
+        ),
+        Expr::Tuple(a, b, _) => Some(vec![a, b]),
+        Expr::Record {
+            base: None, fields, ..
+        }
+        | Expr::CtorFields {
+            base: None, fields, ..
+        } => Some(fields.iter_mut().map(|(_, value)| value).collect()),
+        Expr::App(..) => {
+            let mut parts = Vec::new();
+            let mut head = e;
+            while let Expr::App(f, a) = head {
+                parts.push(match &mut **a {
+                    Expr::NamedArg(_, value, _, Bracket::Round) => &mut **value,
+                    Expr::NamedArg(..) => return None,
+                    a => a,
+                });
+                head = f;
+            }
+            let Expr::Var(name) = head else {
+                return None;
+            };
+            if !matches!(head_type(cx, name), HeadType::Ctor(..)) {
+                return None;
+            }
+            parts.reverse();
+            Some(parts)
+        }
+        _ => None,
+    }
+}
+
+/// [`run_first`] for an operand or a receiver, which may be a literal that
+/// holds a computation as written: `[f x]` in `[f x] == xs`.
+fn run_operand(
+    cx: &mut Ctx,
+    e: &Expr,
+    row: &Row,
+    bound: &mut Vec<Bound>,
+    places: &mut Places,
+) -> Result<Expr> {
+    let literal = may_perform(cx, e)? && unsure(cx, e)? && {
+        let mut e = e.clone();
+        literal_parts(cx, &mut e).is_some()
+    };
+    if !literal {
+        return run_first(cx, e, row, bound);
+    }
+    if !places.nested {
+        let before = bound.len();
+        let ran = run_first(cx, e, row, bound)?;
+        if let Some(held) = bound.get(before) {
+            places.held |= holds_computation(cx, &held.ty)?;
+        }
+        return Ok(ran);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let holds = match plain_value(cx, e, row, None) {
+        Ok(Some((_, ty))) => holds_computation(cx, &ty),
+        Ok(None) => Ok(false),
+        Err(e) => Err(e),
+    };
+    snapshot.restore(cx);
+    if holds? && let Some(literal) = literal_in_place(cx, e, row, bound, places)? {
+        return Ok(literal);
+    }
+    run_first(cx, e, row, bound)
 }
 
 /// Whether `ty`, a parameter's type from [`pi_slots`] or [`ctor_slots`],
@@ -8417,18 +8625,19 @@ fn comp_compound(
     };
     // A group's leaves run first, left to right, except an operand of `=`
     // that is passed.
-    let leaves = |cx: &mut Ctx, expr: &Expr, bound: &mut Vec<Bound>| -> Result<Expr> {
-        let sides: Vec<&Expr> = match expr {
-            Expr::Binary(BinOp::Eq, a, b, _) => vec![&**a, &**b],
-            _ => Vec::new(),
+    let leaves =
+        |cx: &mut Ctx, expr: &Expr, bound: &mut Vec<Bound>, places: &mut Places| -> Result<Expr> {
+            let sides: Vec<&Expr> = match expr {
+                Expr::Binary(BinOp::Eq, a, b, _) => vec![&**a, &**b],
+                _ => Vec::new(),
+            };
+            crate::numbers::map_leaves(cx, expr, &mut |cx, leaf| {
+                if sides.iter().any(|side| std::ptr::eq(*side, leaf)) && passed_operand(cx, leaf)? {
+                    return Ok(leaf.clone());
+                }
+                run_operand(cx, leaf, row, bound, places)
+            })
         };
-        crate::numbers::map_leaves(cx, expr, &mut |cx, leaf| {
-            if sides.iter().any(|side| std::ptr::eq(*side, leaf)) && passed_operand(cx, leaf)? {
-                return Ok(leaf.clone());
-            }
-            run_first(cx, leaf, row, bound)
-        })
-    };
     let pure = match expr {
         Expr::Record { base, fields, span } => {
             let base = match base {
@@ -8472,7 +8681,8 @@ fn comp_compound(
         }
         Expr::Field(e, name, _) if receiver_passed(cx, e, name)? => expr.clone(),
         Expr::Field(e, name, _) => {
-            let receiver = run_first(cx, e, row, &mut bound)?;
+            let receiver = run_operand(cx, e, row, &mut bound, places)?;
+            places.parts_done = true;
             // With the receiver run, its type is known, so the call can turn
             // out to perform operations itself (`(IO.args().headOr "1")
             // .toNatOrFail` in `{IO, Fail}`); it was only seen to when the
@@ -8486,21 +8696,21 @@ fn comp_compound(
             Expr::Field(Box::new(receiver), name.clone(), NodeId::fresh())
         }
         Expr::Binary(op @ (BinOp::Append | BinOp::Union | BinOp::Intersect), a, b, at) => {
-            let a = run_first(cx, a, row, &mut bound)?;
-            let b = run_first(cx, b, row, &mut bound)?;
+            let a = run_operand(cx, a, row, &mut bound, places)?;
+            let b = run_operand(cx, b, row, &mut bound, places)?;
             Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
         // `x in c`: the element runs first, then the container. It isn't
         // arithmetic or a comparison, so as a group it would be one leaf,
         // itself, and run first again without end (SW-573).
         Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, at) => {
-            let a = run_first(cx, a, row, &mut bound)?;
-            let b = run_first(cx, b, row, &mut bound)?;
+            let a = run_operand(cx, a, row, &mut bound, places)?;
+            let b = run_operand(cx, b, row, &mut bound, places)?;
             Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
         Expr::Binary(op @ (BinOp::In | BinOp::Subset), a, b, at) => {
-            let a = run_first(cx, a, row, &mut bound)?;
-            let b = run_first(cx, b, row, &mut bound)?;
+            let a = run_operand(cx, a, row, &mut bound, places)?;
+            let b = run_operand(cx, b, row, &mut bound, places)?;
             Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
         Expr::Binary(op, a, b, at) if nested_effects(cx, a, b)? => {
@@ -8526,9 +8736,9 @@ fn comp_compound(
             if let Some(found) = crate::numbers::attempt(cx, before)? {
                 return Ok(found);
             }
-            leaves(cx, expr, &mut bound)?
+            leaves(cx, expr, &mut bound, places)?
         }
-        Expr::Binary(..) | Expr::Neg(..) => leaves(cx, expr, &mut bound)?,
+        Expr::Binary(..) | Expr::Neg(..) => leaves(cx, expr, &mut bound, places)?,
         Expr::Tuple(a, b, span) => {
             // The components' types, when the expected type is a pair, so
             // that `(len () < 3, len () < 4)` at `(Bool, Bool)` decides both.
@@ -8595,7 +8805,11 @@ fn comp_compound(
         }
         _ => unreachable!("only called on compound expressions"),
     };
+    places.parts_done = true;
     let (term, ty) = match (expected, &pure) {
+        _ if bound.is_empty() && row.is_empty() && unsure_at(cx, &pure, expected)? => {
+            left_unrun(cx, &pure, expected)?
+        }
         (
             Some(t),
             Expr::Record { .. }
@@ -8615,11 +8829,47 @@ fn comp_compound(
         }
         _ => {
             let (term, ty) = infer(cx, &pure)?;
-            insert(cx, term, ty)?
+            let (term, ty) = insert(cx, term, ty)?;
+            // A mismatch that whoever expects the type would find, found where
+            // [`in_places`] has another way.
+            if places.held
+                && let Some(t) = expected
+                && holds_computation(cx, &ty)?
+                && !cx.unify(&ty, t)?
+                && !crate::queue::compare_waiting(cx, &ty, t, crate::queue::Failure::Mismatch)?
+            {
+                return Err(cx.mismatch(t, &ty));
+            }
+            (term, ty)
         }
     };
     let result = done(cx, row, &ty, term)?;
     Ok((wrap(cx, row, bound, result, &ty)?, ty))
+}
+
+/// `expr`, run in the empty row with none of its parts to run: each was left
+/// as written, a call that can't be judged among them. So it is elaborated as
+/// written, or fails. Checking it as any other expression would find that it
+/// may perform and, where it doesn't work as written, run it in the empty row
+/// again, which is this, without end (SW-8795).
+fn left_unrun(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Term, Value)> {
+    let expected = match expected {
+        Some(t) => Some(force(&cx.g(), t.clone())?),
+        None => None,
+    };
+    let plain = |cx: &mut Ctx| match &expected {
+        Some(t) => Ok((crate::check::check_value(cx, expr, t, t)?, t.clone())),
+        None => {
+            let (term, ty) = crate::check::infer_value(cx, expr)?;
+            insert(cx, term, ty)
+        }
+    };
+    match crate::check::pure_first(cx, expr, expected.as_ref(), plain)? {
+        crate::check::PureFirst::Done(found) => Ok(found),
+        crate::check::PureFirst::Run(Some(e)) => Err(e),
+        // It fits, but something that waits will be refused, and say so.
+        crate::check::PureFirst::Run(None) => plain(cx),
+    }
 }
 
 /// Whether `e` is a proposition that is decided where a `Bool` is expected:
