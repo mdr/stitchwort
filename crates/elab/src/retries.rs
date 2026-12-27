@@ -312,28 +312,25 @@ pub(crate) fn error_with_ran_out(first: Diagnostic, second: Diagnostic) -> Diagn
 
 /// What is reported for `d`, an error of a declaration that is done with
 /// (`checking` names it): where one way of checking it failed and another ran
-/// out, the error of the first, and that the check isn't finished.
-pub(crate) fn report_first(d: &mut Diagnostic, checking: &str) {
-    if d.is_resource()
-        && let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.take())
-    {
-        let ran_out = std::mem::replace(d, first);
-        d.detail_mut().ran_out = Some(ran_out);
-    }
+/// out, the error of the first, and that the check isn't finished. Where `d`
+/// is the resource error, its notes from the one numbered `advice` say more
+/// than that it ran out and where, and are given too.
+pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
+    let mut more = Vec::new();
     if d.is_resource() {
-        return;
-    }
-    let Some(ran_out) = d.detail.as_mut().and_then(|d| d.ran_out.as_mut()) else {
-        return;
-    };
-    if !ran_out.notes.iter().any(|n| n.starts_with(WHERE)) {
+        let Some(first) = d.detail.as_mut().and_then(|d| d.failed_first.take()) else {
+            return;
+        };
+        let ran_out = std::mem::replace(d, first);
+        more = ran_out.notes.get(advice..).unwrap_or_default().to_vec();
+        d.detail_mut().ran_out = Some(ran_out);
+    } else if let Some(ran_out) = d.detail.as_mut().and_then(|d| d.ran_out.as_mut()) {
+        // Kept aside when it was met, so it doesn't say where yet.
         ran_out.notes.push(format!("{WHERE}{checking}"));
     }
-    // What it was doing, and any advice; not where, which the note says.
-    let more: Vec<String> = (ran_out.notes.iter())
-        .filter(|n| **n != stitchwort_core::budget::NO_ANSWER && !n.starts_with(WHERE))
-        .cloned()
-        .collect();
+    let Some(ran_out) = d.detail.as_ref().and_then(|d| d.ran_out.as_ref()) else {
+        return;
+    };
     let note = format!(
         "this is what one way of checking {checking} found. Another way {}, so the check isn't \
          finished, and the program may be right as it is",
@@ -575,7 +572,7 @@ mod tests {
         let first = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch");
         let again: Result<()> = ran_out_after(&first, Err(second));
         let mut d = again.unwrap_err();
-        report_first(&mut d, "`t`");
+        report_first(&mut d, "`t`", 1);
         let said = d.notes.iter().any(|n| n.contains("Another way"));
         (d.code, said)
     }
@@ -616,7 +613,7 @@ mod tests {
         let ran_out = Diagnostic::from(ResourceError::Work);
         let again: Result<()> = ran_out_after(&ran_out, Err(ResourceError::Work.into()));
         let mut d = again.unwrap_err();
-        report_first(&mut d, "`t`");
+        report_first(&mut d, "`t`", 1);
         assert_eq!(d.code, "E-RESOURCE");
     }
 
@@ -627,7 +624,7 @@ mod tests {
         let outer = Diagnostic::error("E-TYPE-MISMATCH", "around");
         let again: Result<()> = Err(ResourceError::Work.into());
         let mut d = ran_out_after(&outer, ran_out_after(&inner, again)).unwrap_err();
-        report_first(&mut d, "`t`");
+        report_first(&mut d, "`t`", 1);
         assert_eq!(d.code, "E-TYPE-MISMATCH");
         assert!(d.ran_out().is_some_and(Diagnostic::is_resource));
     }

@@ -4181,6 +4181,7 @@ impl Elaborator {
             let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
             let checking = self.names_of(component);
             for (position, d) in &mut diagnostics[before..] {
+                let mut advice = 0;
                 if crate::undo::fatal(d) && !d.is_certain() {
                     let mut notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
                     if is_steps_or_depth(d.kind)
@@ -4194,8 +4195,10 @@ impl Elaborator {
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
                     d.notes.splice(at..at, notes);
+                    // After the first of those, which says where.
+                    advice = at + 1;
                 }
-                crate::retries::report_first(d, &checking);
+                crate::retries::report_first(d, &checking, advice);
                 d.mark_argument();
                 if d.labels.is_empty() {
                     let span = decl_spans[*position];
