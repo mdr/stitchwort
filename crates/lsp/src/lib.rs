@@ -4058,6 +4058,92 @@ pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
 struct GatedCache {
     inner: CheckCache,
     writable: Rc<Cell<bool>>,
+    /// Told of each library file read, if the client shows progress.
+    library: Option<Rc<LibraryProgress>>,
+}
+
+/// What the user sees while a project's first diagnostics wait for the
+/// library to be checked: minutes in a folder whose cache has none of it,
+/// when nothing else is sent. It begins at the first library file with no
+/// entry, so a full cache shows nothing.
+struct LibraryProgress {
+    sender: Sender<Message>,
+    token: String,
+    files: usize,
+    read: Cell<usize>,
+    shown: Cell<bool>,
+    /// The load is over: a library file looked up later is no wait.
+    over: Cell<bool>,
+}
+
+impl LibraryProgress {
+    fn new(sender: &Sender<Message>, project: &Path, files: usize) -> Rc<Self> {
+        Rc::new(LibraryProgress {
+            sender: sender.clone(),
+            token: format!("stitchwort-library-{}", project.display()),
+            files: files.max(1),
+            read: Cell::new(0),
+            shown: Cell::new(false),
+            over: Cell::new(false),
+        })
+    }
+
+    /// A library file was looked up, and its entry found or not. The file is
+    /// checked after this, so it isn't among those that are ready.
+    fn looked_up(&self, found: bool) {
+        if self.over.get() {
+            return;
+        }
+        let ready = self.read.get().min(self.files);
+        self.read.set(ready + 1);
+        if !found && !self.shown.replace(true) {
+            let create = Request::new(
+                lsp_server::RequestId::from(format!("{}-create", self.token)),
+                "window/workDoneProgress/create".to_string(),
+                serde_json::json!({"token": self.token}),
+            );
+            let _ = self.sender.send(create.into());
+            self.send(serde_json::json!({
+                "kind": "begin",
+                "title": "Checking the standard library",
+                "cancellable": false,
+                "percentage": 0,
+            }));
+        }
+        if self.shown.get() {
+            self.send(serde_json::json!({
+                "kind": "report",
+                "message": format!(
+                    "{ready} of {} files. Errors in your files are shown after this.",
+                    self.files
+                ),
+                "percentage": ready * 100 / self.files,
+            }));
+        }
+    }
+
+    fn send(&self, value: serde_json::Value) {
+        let _ = self.sender.send(progress_message(&self.token, value));
+    }
+
+    /// The library is loaded, or its load was given up.
+    fn end(&self) {
+        self.over.set(true);
+        if self.shown.replace(false) {
+            self.send(serde_json::json!({"kind": "end"}));
+        }
+    }
+}
+
+/// Ends the progress when the load is over, a panic included.
+struct EndsProgress(Option<Rc<LibraryProgress>>);
+
+impl Drop for EndsProgress {
+    fn drop(&mut self) {
+        if let Some(progress) = &self.0 {
+            progress.end();
+        }
+    }
 }
 
 impl Store for GatedCache {
@@ -4074,7 +4160,13 @@ impl Store for GatedCache {
         self.inner.salt()
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        self.inner.read(unit, key)
+        let found = self.inner.read(unit, key);
+        if let Some(progress) = &self.library
+            && unit.starts_with("std.")
+        {
+            progress.looked_up(found.is_some());
+        }
+        found
     }
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
         if self.writable.get() {
@@ -5820,6 +5912,7 @@ impl Checker {
         let writable = Rc::new(Cell::new(true));
         let mut skip = BTreeSet::new();
         let mut partial = false;
+        let mut progress = EndsProgress(None);
         if let Some(cache) = self.source.project_cache(dir) {
             let workers = self.options.settings.startup_workers();
             if workers >= 2
@@ -5834,9 +5927,13 @@ impl Checker {
                     workers,
                 );
             }
+            progress.0 = (self.options.work_done_progress).then(|| {
+                LibraryProgress::new(&self.sender, dir, session.elab.library_file_count())
+            });
             session.elab.set_check_cache(Rc::new(GatedCache {
                 inner: CheckCache::at(&cache),
                 writable: writable.clone(),
+                library: progress.0.clone(),
             }));
             // The editor starts warm after an update to Stitchwort that left
             // the kernel side alone; what was carried over is logged (`step`)
@@ -5873,6 +5970,7 @@ impl Checker {
         } else {
             LiveProject::new_except(session, &name, project.config, project.files, &skip)
         };
+        drop(progress);
         live.share_exhausted(self.options.exhausted.clone());
         // Cleared as the edits waiting are applied (`Checker::run_caught`).
         live.caller_clears_cancel();

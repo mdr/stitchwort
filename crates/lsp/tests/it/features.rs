@@ -3805,3 +3805,71 @@ fn a_type_search_of_a_file_on_its_own_replays_the_library_and_keeps_nothing_of_t
         assert!(kept.is_empty(), "{kept:?}");
     });
 }
+
+/// Opens a project's file with a type error, with the check cache in `cache`:
+/// the kinds of the progress messages before the error came, and their text.
+fn progress_before_the_first_error(cache: std::path::PathBuf) -> (Vec<String>, String) {
+    let text = "namespace Demo\n\ndef wrong: Nat := \"three\"\n";
+    let memory = Arc::new(Memory::with_cache(cache));
+    memory.add(MemoryProject {
+        root: "/memory/proj".into(),
+        sources: vec!["src".into()],
+        files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
+    });
+    let mut server = Inline::new(Options::new(STACK), memory).unwrap();
+    let mut sent = Vec::new();
+    for message in [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+               "params": {"capabilities": {"window": {"workDoneProgress": true}}}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument":
+               {"uri": URI, "languageId": "stitchwort", "version": 1, "text": text}}}),
+    ] {
+        sent.extend(server.receive(&message.to_string()));
+    }
+    loop {
+        let (out, more) = server.tick();
+        sent.extend(out);
+        if !more {
+            break;
+        }
+    }
+    let sent: Vec<Value> = (sent.iter())
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect();
+    let error = (sent.iter())
+        .position(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == URI)
+        .expect("the error is published");
+    let values: Vec<&Value> = (sent[..error].iter())
+        .filter(|m| m["method"] == "$/progress")
+        .map(|m| &m["params"]["value"])
+        .collect();
+    let kinds = (values.iter())
+        .map(|v| v["kind"].as_str().unwrap().to_string())
+        .collect();
+    (kinds, json!(values).to_string())
+}
+
+/// A project's first errors wait for the library, so while it is checked the
+/// user is told, and how far it is (SW-8850). With every entry in the cache
+/// there is nothing to wait for, and nothing is shown.
+#[test]
+fn checking_the_library_before_a_projects_first_errors_shows_progress() {
+    big_stack(|| {
+        let _ = common::cached_memory(STACK);
+        let full = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        assert_eq!(progress_before_the_first_error(full).0, [""; 0]);
+
+        // But for one small folder of the library.
+        let part = some_entries("part", |name| {
+            !name.contains("-std.Vec.") && !name.starts_with(".tmp")
+        });
+        let (kinds, text) = progress_before_the_first_error(part.clone());
+        let _ = std::fs::remove_dir_all(&part);
+        assert_eq!(kinds.first().map(String::as_str), Some("begin"), "{text}");
+        assert_eq!(kinds.last().map(String::as_str), Some("end"), "{text}");
+        assert_eq!(kinds.iter().filter(|k| *k == "end").count(), 1, "{text}");
+        assert!(text.contains("Checking the standard library"), "{text}");
+        assert!(text.contains(" files. Errors in your files"), "{text}");
+    });
+}

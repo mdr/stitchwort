@@ -33,6 +33,12 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   theorems, abilities). An `include`
   path is a document link to the included file. Nothing of these is
   computed in the extension.
+- **The first check in a folder.** A project's diagnostics wait until the
+  standard library is loaded. With nothing in the project's cache and no
+  library cache beside the compiler, that checks all of it, which takes
+  minutes: the editor shows "Checking the standard library" with the number
+  of files done as work-done progress until the diagnostics can follow
+  (SW-8850). A file on its own loads only what it uses, and shows nothing.
 - **Goals panel.** Run "Stitchwort: Show Goals" from the command palette: a
   panel opens beside the editor and follows the cursor, anywhere in the file
   (docs/proposals/goal-at-any-point.md, stages 1 and 3). It names the
