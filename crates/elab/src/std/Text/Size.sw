@@ -1,8 +1,9 @@
 --| How many pieces text functions make, as the sizes of their results
 --| (docs/proposals/aoc-2026-bounds.md): a text has at most one line more
---| than it has characters, and trimming never adds characters. These give
+--| than it has characters, trimming never adds characters, and a repeated
+--| text is as many times as long. These give
 --| the sizes a time bound in the input's length needs for what comes after
---| `lines` or `trim`.
+--| `lines`, `trim` or `repeat`.
 
 --| The lines `Text.linesFrom` gives are at most the finished lines, one for
 --| the current line, and one per remaining character.
@@ -71,6 +72,10 @@ theorem Text.lengthDropSpaces ∀ (chars: List Char): (Text.dropSpaces chars).le
     match space: Char.isWhitespace char with
       | True => arithmetic [Text.lengthDropSpaces rest]
       | False => arithmetic
+
+--| A text written `count` times over is `count` times as long.
+theorem Text.lengthRepeat ∀ (text: Text) (count: Nat): (text.repeat count).length = count * text.length :=
+  List.lengthConcatReplicate text.toList count
 
 --| Trimming never adds characters: `text.trim.chars` is at most as long as
 --| `text`.
