@@ -1282,6 +1282,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         local_helpers: _,
         in_instance_signature: _,
         generating_unsealed: _,
+        declaring_type: _,
         failed_part: _,
         auto_equation: _,
         auto_equation_failed: _,

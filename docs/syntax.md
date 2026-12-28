@@ -1894,7 +1894,9 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   Voter.instDecEq: DecEq Voter := DecEq.byKey (.value) Voter.ext` and
   `Ord.byKey (.value) Voter.ext` (`examples/accept/deceq-by-key.sw`).
 - **Other declarations of the home** (SW-7679). A home may declare
-  ordinary types and abilities beside its abstract types. They are as
+  ordinary types and abilities beside its abstract types. Their parameters,
+  indices and fields may read the representation (`same: a.yes = b.yes`), as
+  a `def`'s signature there may. They are as
   public as anywhere: built, read and matched outside, with their derived
   instances, and what their declarations generate (a derived `==`, an
   ability's result types) is not sealed. A `def` the home writes about

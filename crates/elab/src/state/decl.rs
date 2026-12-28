@@ -471,6 +471,11 @@ pub(crate) struct Decl {
     /// seal them, since they are that type's or ability's own, known by
     /// its declaration (`abstract_types.rs`).
     pub(crate) generating_unsealed: Cell<bool>,
+    /// The key of the data type whose parameters, indices or fields are
+    /// being elaborated: what says which abstract types' homes they are in
+    /// (`abstract_types.rs`). Not [`Self::owner`], which also lets a term
+    /// define helpers: a type declaration has none.
+    pub(crate) declaring_type: RefCell<Option<String>>,
     /// Where each arm's leaves are in the case trees checked for the
     /// declaration being elaborated, for its generated equations
     /// (`equations.rs`, docs/proposals/function-equations.md §9 stage 1a).
@@ -845,6 +850,7 @@ impl Decl {
             laws_first,
             in_instance_signature,
             generating_unsealed,
+            declaring_type,
             leaf_log,
             arm_probe,
             local_asts,
@@ -967,6 +973,7 @@ impl Decl {
             ("laws_first", !laws_first.get()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
+            ("declaring_type", declaring_type.borrow().is_none()),
             ("leaf_log", leaf_log.borrow().is_empty()),
             ("arm_probe", arm_probe.borrow().is_empty()),
             ("local_asts", local_asts.borrow().is_empty()),

@@ -18,6 +18,7 @@ use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
+use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
@@ -125,11 +126,26 @@ impl Elaborator {
     /// is one home.
     fn inside_home(&self, home: &str) -> bool {
         let owner = self.decl.owner.borrow();
-        let here = match owner.first() {
+        let declaring = self.decl.declaring_type.borrow();
+        let here = match owner.first().or(declaring.as_ref()) {
             Some(key) => key.as_str(),
             None => self.root().trim_end_matches('.'),
         };
         under(here, home)
+    }
+
+    /// Runs `f`, which elaborates the parameters, indices or fields of the
+    /// data type `decl` declares, in the homes a definition of its name is
+    /// in ([`Self::inside_home`]).
+    pub(crate) fn declaring_type<T>(&mut self, decl: &Decl, f: impl FnOnce(&mut Self) -> T) -> T {
+        let key = match decl {
+            Decl::Data { name, .. } => self.declaration_key(name).ok(),
+            _ => None,
+        };
+        let before = self.decl.declaring_type.replace(key);
+        let result = f(self);
+        *self.decl.declaring_type.borrow_mut() = before;
+        result
     }
 
     /// The home that seals declaration key `key`: the home of an abstract
