@@ -1,5 +1,5 @@
 {
-  "next": 9004,
+  "next": 9008,
   "tickets": [
     {
       "id": 47,
@@ -72778,14 +72778,14 @@
     {
       "id": 7688,
       "title": "A bare lambda passed where the parameter's type is an unknown is refused, so every parameter needs a type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).",
+      "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).\n\n3b1f73af21, reviewed, waiting for its check: the same fault. The routing paper's paths, the guide's Args and std's Sql files needed no types already; what was left were constructors, pairs, arms, a block's last line and a lambda's body.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
       "commits": []
@@ -76411,7 +76411,7 @@
     {
       "id": 7909,
       "title": "A method called on a constructor, NoSuchTool.refuse, isn't run where r.refuse is: whether a call performs is read from its receiver's type, which isn't read off a constructor",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -76421,7 +76421,7 @@
       "epic": "microservice",
       "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -95951,7 +95951,7 @@
     {
       "id": 8998,
       "title": "Some (() => three n) = Some (() => three n) is refused: the types of this function's parameters aren't known here, though () gives the type; the same for the inner thunk of () => () => …",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95959,7 +95959,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8993, 28 Dec; refused before it too.",
+      "body": "Found by SW-8993, 28 Dec; refused before it too.\n\n48cc09b0ab, reviewed, waiting for its check. A lambda met by a bare unknown was inferred only as a function's argument or a list's item; now wherever it stands. No library hash moved. Model result (with 7688): Opus, worked, 40 min (est. 60).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96031,7 +96031,7 @@
     {
       "id": 9003,
       "title": "With several workers up to 8 library files get another digest from run to run (Sql.Totals, List.Time): perhaps load order decides which entry holds a .time function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96040,6 +96040,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Found by SW-8975, 28 Dec; there before it. With one worker all 330 agree. A digest that varies makes others' entries miss.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9004,
+      "title": "The flag --full-goals is in no cache key: a warning kept without it stays cut short when the flag is given",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8975, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9005,
+      "title": "(x => () => three x) = (x => () => three x) still fails byComputing: only a thunk that is the outermost lambda has one form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8998, 28 Dec, left by SW-8993. A mend changes terms that are accepted today.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9006,
+      "title": "A lambda in a tuple doesn't wait for the expected type: tag (x => x + 1, 2) 3 against Tag (Nat → {Fail} Nat, Nat) 3 is refused, in a constructor it's accepted; the same for the left side of ++",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8998, 28 Dec: findings 2 and 4 of its report ([Some (x => x + 1)] ++ [None] against a list of functions that may fail).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9007,
+      "title": "stitchwort hash refuses a loose file and suggests passing a path, which fails with the same error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8998's lane, 28 Dec.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
