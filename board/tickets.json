@@ -1,5 +1,5 @@
 {
-  "next": 8919,
+  "next": 8920,
   "tickets": [
     {
       "id": 47,
@@ -91783,7 +91783,7 @@
     {
       "id": 8772,
       "title": "auto on a range needs arithmetic's library loaded, and the error doesn't say so; a failing clamp ends in E-CASES-BUDGET after 60 M steps without naming the end that is wrong; a clamp in a hypothesis isn't read after cases; E-REFL's note suggests rewrite %tested, which nobody can write",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91791,9 +91791,9 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.",
+      "body": "From SW-8752, 27 Dec. auto fails on (if b then 5 else 80) in 0 ..< 100 too. Seen once, not looked into: cases can't split t.toList where an 'if h:' proof is inside a law over Text.\n\nLane started 01:25 28 Dec, Opus, est. 60 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93666,9 +93666,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 4. New in the library and seen by its users: the name and the answer's code are to be proposed first.",
+      "body": "From trial 18 (SW-8864), 27 Dec; docs/reviews/SW-8864-trial-18-bookings.md, programs in /private/tmp/claude-550/s/318779087158/scratchpad/trial-18/small. Finding 4. New in the library and seen by its users: the name and the answer's code are to be proposed first.\n\nD4257 on the decisions page, 28 Dec: .queryRequired with the code bad_query (recommended), a code of its own, or not now. Nothing built before the answer.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -93822,7 +93822,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94093,7 +94093,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.",
+      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.\n\n80a8c17c24, in batch 96: the mark looks only at arguments that are types, with 10,000 steps of its own; mismatch-note-huge-unfolding.sw back to 270 MB. Suite 5/5. Model result: Opus, needed fixes (out of memory in one reject example), 108 + 27 min (est. 75).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94400,6 +94400,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8906, 28 Dec. True as it stands, but weaker than it could be.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8919,
+      "title": "An arm answered from memory doesn't tell the match around it that the late search was used (Late::Used), so late_retried may not try again without it; and the late search's other gaps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8883's second round, 28 Dec, by reading: there since before that change; the last way is still checked in full. SW-8915's lane found more by reading in the late search of SW-8550 and SW-8789: see its report. Could refuse a proof that passes without the search: look for a program first.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
