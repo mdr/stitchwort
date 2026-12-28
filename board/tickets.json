@@ -1,5 +1,5 @@
 {
-  "next": 8973,
+  "next": 8980,
   "tickets": [
     {
       "id": 47,
@@ -854,7 +854,7 @@
     {
       "id": 929,
       "title": "match last resort: generalise at the end and re-check when only the match's own alternatives fix an unknown (step 4.0 follow-up)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -867,7 +867,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```",
       "created": "2026-10-31",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -18172,7 +18172,7 @@
     {
       "id": 3689,
       "title": "[Opus] Parser sharp edge (SW-3683): any line starting with _ at a column right of a calc's indent is read as the next calc step, so a user-written _ argument at the start of a continuation line inside a step's proof misparses ('this step isn't lined up'). Decide the rule (steps start with _ only at the steps' column?) and fix with examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18185,7 +18185,10 @@
       "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3689.sw` Saw: [E-PARSE] Error: this step isn't lined up with the steps above it ... here (at the `_` continuation line under Eq.trans) Expected: a user-written `_` argument at the start of a continuation line in a calc step's proof should parse as an argument, not a calc step Note: Reproduced the reported misparse with `Eq.trans` split over two lines.\n\nProbe (SW-3689.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem undergo ∀ (a b: Nat) (h: a = b): a = b := calc a\n  _ = b := Eq.trans\n    _\n    h\n```\n\n7f25d11fe3, in batch 101, reviewed. After the first step only a _ in the steps' column, or left of it, starts a step; further right it is an argument, unless a relation follows it, which is told as a step indented wrongly. The ticket's own program parses now and is E-UNSOLVED, as on one line: its _ stands for a proof.",
       "created": "2026-11-16",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "be4cf02f07",
+        "7f25d11fe3"
+      ]
     },
     {
       "id": 3691,
@@ -18674,7 +18677,7 @@
     {
       "id": 3775,
       "title": "[Opus] E-PARTIAL-MIXED from a guessed dot-call cycle: a partial Box.size and a total Tree.size are refused as calling each other; decide partial vs total after bodies are checked, or retry without guessed links; move examples/reject/partial-mixed-dot-guess.sw to accept (SW-3738 audit)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18686,7 +18689,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): Move to accept when fixed Size M. Evidence: examples/reject/partial-mixed-dot-guess.sw is pinned as a reject today",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -20430,7 +20433,7 @@
     {
       "id": 4059,
       "title": "[Opus] stitchwort termination: a recursive theorem can't be passed whole as an argument to a lemma (refused even eta-expanded), forcing mutual copies (cellsKeys/brokenKeys); repro and fix or file (SW-4045)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -20440,7 +20443,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Recursive theorem passed whole Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4059.sw` Saw: E-TERMINATION `recEq` is used here without all its arguments; eta-expanded as `(x => recEq x)` gives `can't show that recEq terminates` (x isn't seen as smaller) Expected: a recursive theorem passed whole to a lemma should be accepted, not refused even eta-expanded Note: Use must be inside the theorem's own cycle (inside the recursive proof); passing it from an unrelated def checks.\n\nProbe (SW-4059.sw):\n\n```\nimport Std (Eq, Nat)\n\ndef applyEq (f: ∀ (n: Nat) => n = n) (k: Nat): k = k := f k\n\ntheorem recEq ∀ (n: Nat): n = n :=\n  match n with\n    | Zero => byComputing\n    | Succ k => Eq.cong Succ (applyEq (x => recEq x) k)\n```",
+      "body": "Triage (D3799, 2026-11-29): Recursive theorem passed whole Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4059.sw` Saw: E-TERMINATION `recEq` is used here without all its arguments; eta-expanded as `(x => recEq x)` gives `can't show that recEq terminates` (x isn't seen as smaller) Expected: a recursive theorem passed whole to a lemma should be accepted, not refused even eta-expanded Note: Use must be inside the theorem's own cycle (inside the recursive proof); passing it from an unrelated def checks.\n\nProbe (SW-4059.sw):\n\n```\nimport Std (Eq, Nat)\n\ndef applyEq (f: ∀ (n: Nat) => n = n) (k: Nat): k = k := f k\n\ntheorem recEq ∀ (n: Nat): n = n :=\n  match n with\n    | Zero => byComputing\n    | Succ k => Eq.cong Succ (applyEq (x => recEq x) k)\n```\n\na459166040, in batch 102, reviewed. The refusal is right: a lemma that takes the theorem for every x may use it at the value being proved, and n = n + 1 would follow. The error says so now and names two ways that check (examples/accept/theorem-given-to-lemma.sw). Model result (with 4298, 4299): Opus, worked, 98 min, 35 of them waiting for builds (est. 75).",
       "created": "2026-11-18",
       "updated": "2026-12-28",
       "commits": []
@@ -21201,7 +21204,7 @@
     {
       "id": 4298,
       "title": "[Sonnet] Functional induction: a non-tail lifted match whose call recurses on a grandchild gets no f.induct (E-TERMINATION); repro g4 in docs/reviews/SW-4261-induct-g1-review.md (F2, pre-existing)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -21211,7 +21214,7 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Non-tail lifted match on grandchild gets no f.induct Size M. Evidence: repro g4 in docs/reviews/SW-4261-induct-g1-review.md not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw doc g4 t4298.sw` Saw: g4.induct not generated: E-TERMINATION 's isn't seen as smaller than xs' Expected: g4.induct generated Note: Overmind, at 10e6df74a.",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Non-tail lifted match on grandchild gets no f.induct Size M. Evidence: repro g4 in docs/reviews/SW-4261-induct-g1-review.md not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw doc g4 t4298.sw` Saw: g4.induct not generated: E-TERMINATION 's isn't seen as smaller than xs' Expected: g4.induct generated Note: Overmind, at 10e6df74a.\n\n78a4d922cf, in batch 102, reviewed: a hidden theorem defined with g.induct splits as the match does.",
       "created": "2026-11-19",
       "updated": "2026-12-28",
       "commits": []
@@ -21219,7 +21222,7 @@
     {
       "id": 4299,
       "title": "[Sonnet] Equations: an overlapped arm whose body is a non-tail lifted match gets no f.eq2 (E-REFL), so no f.induct; repro g5 in docs/reviews/SW-4261-induct-g1-review.md (F3, pre-existing)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -21229,7 +21232,7 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Overlapped arm with lifted match body gets no f.eq2 Size M. Evidence: repro g5 in same review not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4299.sw` Saw: [E-NO-EQUATION] `g5.eq2` isn't generated ... the kernel refused the generated proof (E-REFL) Expected: g5.eq2 exists for the overlapped arm, so g5.induct exists Note: g5 itself checks; using g5.eq2 reproduces the missing equation.\n\nProbe (SW-4299.sw):\n\n```\n-- Does g5 (SW-4299) have its equation lemmas? The overlapped second arm's\n-- body is a non-tail lifted match.\ndef g5 (xs: List Nat): Nat := match xs with\n  | [a, b, ..r] if a > b => g5 r\n  | [a, ..r] => 1 + (match a with | 0 => 0 | Succ k => g5 r)\n  | [] => 0\n\ntheorem g5Second (a: Nat) (r: List Nat):\n    g5 [a, ..r] = 1 + (match a with | 0 => 0 | Succ k => g5 r) :=\n  g5.eq2 a r\n```\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. confirmed live bug Evidence: SW-5099 repro pass reproduced: g5.eq2 -> [E-NO-EQUATION] ... kernel refused the generated proof (E-REFL)\n\nStarted 15 Dec 22:42, Sonnet, est. 25 min.\n\n15 Dec 23:12: Sonnet lane stopped at 28 min, no fix (worked as asked: stopped on a design question). Reproduces without recursion: an overlapped arm whose lifted match captures a variable the overlap refines (r) is elaborated once per case of the earlier arm's patterns, each copy lifting its own helper, so the arm has no single right side; equations.rs find_rhs (~6358) takes the first leaf's. Per-leaf fallback lost four working equations (pick.eq2, nested.eq2.alt2, candidates.eq2, finGuard.eq2); reverted. Options: lift the match once, abstracted over the refined variable, before the overlap splits; or state eq2 from one leaf plus the overlap hypotheses. Next: Opus. Probe needs g5.eq2 a r h.",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Overlapped arm with lifted match body gets no f.eq2 Size M. Evidence: repro g5 in same review not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4299.sw` Saw: [E-NO-EQUATION] `g5.eq2` isn't generated ... the kernel refused the generated proof (E-REFL) Expected: g5.eq2 exists for the overlapped arm, so g5.induct exists Note: g5 itself checks; using g5.eq2 reproduces the missing equation.\n\nProbe (SW-4299.sw):\n\n```\n-- Does g5 (SW-4299) have its equation lemmas? The overlapped second arm's\n-- body is a non-tail lifted match.\ndef g5 (xs: List Nat): Nat := match xs with\n  | [a, b, ..r] if a > b => g5 r\n  | [a, ..r] => 1 + (match a with | 0 => 0 | Succ k => g5 r)\n  | [] => 0\n\ntheorem g5Second (a: Nat) (r: List Nat):\n    g5 [a, ..r] = 1 + (match a with | 0 => 0 | Succ k => g5 r) :=\n  g5.eq2 a r\n```\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. confirmed live bug Evidence: SW-5099 repro pass reproduced: g5.eq2 -> [E-NO-EQUATION] ... kernel refused the generated proof (E-REFL)\n\nStarted 15 Dec 22:42, Sonnet, est. 25 min.\n\n15 Dec 23:12: Sonnet lane stopped at 28 min, no fix (worked as asked: stopped on a design question). Reproduces without recursion: an overlapped arm whose lifted match captures a variable the overlap refines (r) is elaborated once per case of the earlier arm's patterns, each copy lifting its own helper, so the arm has no single right side; equations.rs find_rhs (~6358) takes the first leaf's. Per-leaf fallback lost four working equations (pick.eq2, nested.eq2.alt2, candidates.eq2, finGuard.eq2); reverted. Options: lift the match once, abstracted over the refined variable, before the overlap splits; or state eq2 from one leaf plus the overlap hypotheses. Next: Opus. Probe needs g5.eq2 a r h.\n\naf9e36cbac, in batch 102, reviewed: the arm's right side is elaborated once more in its own variables, and each copy proved equal to it. Only after the ordinary equation was refused; hash --std the same.",
       "created": "2026-11-19",
       "updated": "2026-12-28",
       "commits": []
@@ -31448,7 +31451,7 @@
     {
       "id": 5243,
       "title": "rewrite can't find a % term that has been computed away: 'rewrite rows, columns' fails with found no a % …, where Eq.trans of two Eq.cong works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31459,7 +31462,9 @@
       "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n961d38a846, in batch 101, reviewed. A rule also replaced copies of its left side hidden inside calls, by opening the calls, so a later rule about such a call found nothing. Now, only when every way there was has failed for that reason, the rewrite is made once more with the earlier rules replacing only what the goal shows. rewrite-nothing-computed's program was this fault and checks now. Model result (with 1543's analysis): Opus, worked, 63 min (est. 70).",
       "created": "2026-11-30",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "961d38a846"
+      ]
     },
     {
       "id": 5244,
@@ -31480,7 +31485,7 @@
     {
       "id": 5245,
       "title": "audit vacuity warning (0 of 1500 inputs satisfied the hypotheses) fires on easily satisfiable membership hypotheses over lists of records (claim ∈ claims, claim.rect.contains point): make the counterexample search build list members that satisfy membership",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -34170,7 +34175,7 @@
     {
       "id": 5390,
       "title": "Automatic implicits: a signature-bound variable used as a head (f: Type -> Type, then f a) leaves its arguments as value uses, so a isn't bound automatically",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -34181,7 +34186,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -51776,7 +51781,7 @@
     {
       "id": 6480,
       "title": "Conversion unfolds a big Nat literal into Succs: proving solvePart2Correct (aoc 2026 Day08 Proofs/Correct.sw, 1ce033643) directly from Parameters.farPasswordCorrect { p | first = p.first + 100000000000000 } gives E-RESOURCE ('recursed more deeply … while unfolding Parameters.length'); with a variable shift it checks at once. The literal should stay a numeral (AoC 2018 session)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -51784,7 +51789,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.",
+      "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-6480, base batch-102).",
       "created": "2026-12-10",
       "updated": "2026-12-28",
       "commits": []
@@ -66736,7 +66741,7 @@
     {
       "id": 7329,
       "title": "[Opus] Early admission stage 2 (SW-7327, after stage 1): treat a used let as a dependency like a call (uses computed as lifting does: lets_used/passable_lets); a lifted proof in a used let currently fails the whole early batch (5 shapes, ordinary code like let of xs.getLt used by a local def a later match mentions); admitted_proof reuse in lift_proof; print resolve_batch's error first; re-record hashes. Bug fix",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66747,7 +66752,9 @@
       "body": "Still there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nc0cc65bddc, in batch 101, reviewed. What a helper needs is read off the term as the lifting makes it, with the lets it uses re-created, so a proof lifted out of such a let is admitted with it. 750 random bodies: none lost, 62 newly accepted. Model result: Opus, worked, 107 min (est. 60).",
       "created": "2026-12-19",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "c0cc65bddc"
+      ]
     },
     {
       "id": 7330,
@@ -71513,7 +71520,7 @@
     {
       "id": 7610,
       "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71522,7 +71529,9 @@
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n05b7ac64cd, in batch 101, reviewed. A type given in an argument, by name or by place, neither binds a name nor keeps it from being bound; also in tuples, rows, hypotheses and nested foralls.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "05b7ac64cd"
+      ]
     },
     {
       "id": 7611,
@@ -82221,7 +82230,7 @@
     {
       "id": 8249,
       "title": "The first command in every new project folder checks the whole library: 100 s of CPU, 2 to 5 minutes on a busy machine; goal --at does it a second time",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -82229,7 +82238,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.\n\nD4259: yes (Matt, 28 Dec). check, test, doc, hash and lint keep the checked library in one cache in the user's folder; a project keeps only its own results; compiler versions side by side; finished files kept when a run is stopped; a progress line after ten seconds. Opus lane from 12:06 in W/SW-8657, est. 90 min.",
+      "body": "From SW-8106 and both newcomers' trials. A library cache shared between folders, keyed as the project cache is, or a library checked when the compiler is built and shipped with it. See SW-2160, SW-2161, SW-4406.\n\nAsked of Matt as D4259, 28 Dec.\n\nD4259: yes (Matt, 28 Dec). check, test, doc, hash and lint keep the checked library in one cache in the user's folder; a project keeps only its own results; compiler versions side by side; finished files kept when a run is stopped; a progress line after ten seconds. Opus lane from 12:06 in W/SW-8657, est. 90 min.\n\ne6a21b1f92, in batch 102, reviewed. ~/.cache/stitchwort/library, a folder for each compiler build and library interface; each entry's key and stamp are compared on every read. The first check in a second folder: 0.43 s of processor time, 16.3 s before (a program that needs 107 library files). The ten most recently used folders are kept, about 2 GB at most. Provisional, mine: the limit of ten, the variable STITCHWORT_LIBRARY_CACHE (0 for none). The example suite runs with the batch. Model result: Opus, worked, 44 min after the folder was free (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -91510,7 +91519,7 @@
     {
       "id": 8756,
       "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91518,7 +91527,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.",
+      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.\n\nSecond form in batch 102 (lane/SW-8756-on-100, 8eab9230db and b303a4b400, reviewed): the statement is read again only after the proof failed for good. 2,385 made-up programs: 41 accepted that weren't, none refused that was accepted; the same with the library cold and warm, once SW-8957 was mended. A wrong proof costs 2.04 times its steps. AoC's hashes still to be compared by Overmind before main. Model result: Opus on Overmind, worked at the second try (the first refused right theorems, found by its own made-up programs).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
@@ -94823,7 +94832,7 @@
     {
       "id": 8935,
       "title": "E-INTERNAL on a new type of a proposition: type Small (n: Nat) = new (n < 3) fails with 'deriving Show … this is a bug in the compiler'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94834,7 +94843,9 @@
       "body": "Found by SW-8931, 28 Dec, batch 97's compiler. Either derive nothing for a proof, or a message that says what may stand there.\n\n2ad6305fb0, in batch 101, reviewed. Accepted: a new type of a proof shows as its constructor's name and proofs take no part in its order; @[json] on one is refused with advice (it panicked). Model result (with 7610): Opus, worked, 31 min (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2ad6305fb0"
+      ]
     },
     {
       "id": 8936,
@@ -95098,7 +95109,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.",
+      "body": "Found by Overmind, 28 Dec, comparing batches 92 to 98. A guess, not checked: the order in which the workers take the files. First test: the same compiler three times with one job and three times with eight.\n\n28 Dec: SW-8957's memos would explain it, since which proof fills one depends on the order of the files. Overmind compares 3b56d66fee and 1ae7228ace on AoC, six runs each.\n\n28 Dec, first four of twelve runs (Overmind, eight jobs): AoC's 10,699 declarations take 2,750,179,903 steps with the library checked in the run and 2,750,220,822 from the cache with 5270aab25a; 323 are dearer from the cache, 755 with 3b56d66fee. Tens to hundreds of steps each, as SW-8969 has it for --timings. No jumps of 1 to 5 % so far; the runs with one job follow.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95106,7 +95117,7 @@
     {
       "id": 8952,
       "title": "stitchwort fmt fails on accepted source: let y: Nat := match … whose last arm is itself a match, ended by a semicolon, gives 'the output doesn't parse'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95117,7 +95128,10 @@
       "body": "Found by SW-8929's lane, confirmed 28 Dec with batch 99: let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0; then a line. The file is left unchanged. The self-hosted formatter too, as far as its slices reach.\n\na6b7a10e1d, in batch 101, reviewed. What ends a let's value before its semicolon starts no line of its own; a value that ends in a block has its semicolon on the next line. A committed test formats 16,200 nested programs. Model result (with 3689): Opus, worked, 59 min (est. 50).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3fcf46ef59",
+        "a6b7a10e1d"
+      ]
     },
     {
       "id": 8953,
@@ -95205,7 +95219,7 @@
     {
       "id": 8958,
       "title": "The self-hosted formatter prints text that doesn't parse for a let whose value ends in a nested match, a long else or rewrite … then match before its semicolon, and says nothing (Fmt.Twin --stage text, status 0)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95216,12 +95230,14 @@
       "body": "The Rust formatter's fault SW-8952, in tools/fmt. By the lane's reading the fix needs 'a semicolon follows' passed down through Around, built in 43 places; ten files, mostly proofs.\n\n3fcf46ef59, in batch 101, reviewed. No theorem failed: the top theorems are about slice 1's driver, which refuses every let, if, match and rewrite. The text came from Fmt.Later.formatWithin (slices 1 to 6a, no theorem), which stitchwort fmt doesn't use. Against Rust on 16,216 programs: 3,658 differed before, none now; 31 of 6,000 with comments still do, 4 of them don't parse. Not taken up: the lane's idea that formatWithin reads its output back; Matt's aim is proof, not a check at run time, and task fmt:twin shows a difference. Model result (with 8959): Opus, worked, 44 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3fcf46ef59"
+      ]
     },
     {
       "id": 8959,
       "title": "The self-hosted parser has the old calc rule: an argument _ that starts a line in a step's proof is refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95232,7 +95248,9 @@
       "body": "SW-3689's rule, for tools/fmt: needs the steps' column and the token after the _, which Item doesn't carry, so the calc proofs change. examples/accept/calc-hole-on-its-line.sw is a difference in task fmt:twin until then.\n\nbe4cf02f07, in batch 101, reviewed. 5,000 random calc programs give Rust's tree, 4,273 before.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "be4cf02f07"
+      ]
     },
     {
       "id": 8960,
@@ -95413,7 +95431,7 @@
     {
       "id": 8971,
       "title": "The self-hosted formatter follows SW-8964's layouts: comments in a let's value (existing document forms), then FromLine for if and calc on a deeper line (std Doc and its proofs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -95421,7 +95439,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).",
+      "body": "The two formatters behave the same (Matt, 20 Nov). Slices 1 and 2 don't differ. Also 1,587 of 34,731 programs with comments where they already differed before SW-8964 (SW-8966 has 31 of an earlier set).\n\nPaused 12:37, 28 Dec: Matt set the limit to two working lanes on Speedwell. Folder W/SW-8644, branch lane/SW-8971; the agent goes on when a place is free.\n\nGoes on from 13:20, 28 Dec.\n\nCorrection: it went on at 13:14.\n\n5344013462 and 05792cd0ce, in batch 102, reviewed. 61,760 texts compared with the Rust formatter, none differs; Fmt.Tests 473 of 473. FromLine is in Std.Doc with its proofs. 33 lemmas restated for the new Around.site, one new, no top theorem, acceptance theorem or must-accept file changed. Model result: Opus, worked, 37 min (est. 90).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -95438,6 +95456,118 @@
       ],
       "epic": "syntax-language",
       "body": "Left by SW-8964, 28 Dec: 2 of 34,298 random programs. The file is left unchanged.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8973,
+      "title": "stitchwort fmt: a multi-line text with ${...} in the middle of a declaration is printed as text that doesn't parse (found by the random test, which fails on it)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 9607 in batch 101 and case 18635 in batch 102: 'expected ${, but reached the end of the declaration'. Batch 99 has it too; new examples only changed which programs the test draws. The program: scratchpad keep-fmt-text/whole.sw (a \"\"\" text with ${ x + 1 }, a carriage return and spaces, put into the middle of a name in a theorem's type). Small versions tried on 28 Dec don't show it, so shrink it first. The file is left unchanged.\n\nGiven to Overmind's lane, 28 Dec 13:10 (branch lane/SW-8973, base batch-102).\n\n86b7ef3521, in batch 102, reviewed. A text block moved left with its line until a line that starts with ${ stood in column 0, where it ends the declaration; it stops at column 1 now. Small program in the test. Model result: Opus on Overmind, worked, about 20 min (est. 40).",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8974,
+      "title": "check, test and the other commands read the library entries that the editor wrote (they hold positions as well), so the first check after using the editor doesn't check the library again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-8249, 28 Dec: the two write units of their own in one folder.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8975,
+      "title": "Simplify our own tools now that the library has one cache: worktree:new's cloning, test:warm and dev warm-tests, dev/hash-run, dev/example-run, the tests' support/library.rs; dev/measure-state line 90 no longer makes a cold run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "List from SW-8249's lane, 28 Dec. dev/measure-state is the urgent one: its cold figures are now warm.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8976,
+      "title": "f.induct is still missing where a number pattern takes part in the overlap (| 0, [_] then | m, [x, ..r]), and for a part of an indexed type such as Vec",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-4298 and SW-4299, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8977,
+      "title": "docs/syntax.md doesn't say that a \"\"\" text's line may not start with ${...} in column 0 (it ends the declaration; a ${x} there is accepted)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Found by SW-8973, 28 Dec. Accepting it instead would change the language: Matt's.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8978,
+      "title": "The formatter twin's batch mode stops at examples/accept/text-patterns-prefix-recursion.sw and at the golden text-blocks.before.sw; the first answers normally when run alone",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by SW-8971, 28 Dec. Cause not looked into.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8979,
+      "title": "tools/fmt/dev/check-glossary.sh: a --fix option that updates the file:line references that moved",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-8971's lane, 28 Dec, which wrote a script for it. Also there: StandsProofs.sw has an unused import, joins.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
