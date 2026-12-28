@@ -6159,6 +6159,10 @@ impl Elaborator {
         self.unit.module.phase = Phase::Signature;
         self.caches.cost_wanted.borrow_mut().clear();
         let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let lint_facts = self.pending_lint_facts();
+        let mut start = self.kernel.mark();
+        self.attempt.take_rigid_divergence();
         let mut typed = self.signature_type(ty, *instance, *span, &key);
         // A `M.cost` in it that needs time functions not made yet: nothing
         // is declared so far, so they are made and the type read again
@@ -6166,7 +6170,29 @@ impl Elaborator {
         while matches!(&typed, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
             self.unit.warnings.truncate(warnings);
             self.clear_metas();
+            start = self.kernel.mark();
+            self.attempt.take_rigid_divergence();
             typed = self.signature_type(ty, *instance, *span, &key);
+        }
+        // Like a body ([`Self::group`]), a signature that failed after meeting
+        // a computation in `{e}` where only total code can go is read again
+        // with `e` total: a statement that gives its `run` to a law whose own
+        // row is declared (docs/proposals/partial-stage-3.md §2.2, D1215).
+        let mut total = None;
+        if self.attempt.take_rigid_divergence()
+            && let Err(first) = &typed
+            && !undo::fatal(first)
+            && !autobind::auto_bound(self, ty)?.indexed_rows.is_empty()
+        {
+            total = Some(first.labels.first().map_or(*span, |l| l.span));
+            let fired = retries::fire(retries::Site::RetypeTotal, None, first);
+            self.keep_nothing_since(start);
+            self.forget_failed_run();
+            self.decl.preadmitted.borrow_mut().kept = None;
+            (self.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+            self.drop_lint_facts_since(lint_facts);
+            typed = self.total_signature_type(ty, *instance, *span, &key, warnings);
+            fired.outcome(&typed);
         }
         let (ty, notes) = typed?;
         self.check_redundant(&ty, def_name.span)?;
@@ -6184,6 +6210,9 @@ impl Elaborator {
             let d = self.explain_type_argument(d);
             notes.iter().fold(d, |d, n| d.with_note(n.clone()))
         })?;
+        if let Some(at) = total {
+            self.tables.total_rows.insert(&self.session.owners, id, at);
+        }
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(id, item);
         }
@@ -6213,7 +6242,8 @@ impl Elaborator {
 
     /// A helper for each default value in the headers of `members` (the
     /// definitions `ids`), those in `total` read with their row variables
-    /// total ([`Self::retype_total`]): the errors, none if all were made.
+    /// total ([`Self::retype_total`]), as those are whose signature was:
+    /// the errors, none if all were made.
     ///
     /// The warnings found in the default values go to `warnings` here, each
     /// with its own member: left waiting, they would be taken for the first
@@ -6228,7 +6258,8 @@ impl Elaborator {
         let mut out = Vec::new();
         for (&(item, signature, _), id) in members.iter().zip(ids) {
             self.unit.module.item = Some(item);
-            if let Err(d) = self.param_defaults(signature, *id, total.contains(id)) {
+            let total = total.contains(id) || self.tables.total_rows.contains_key(id);
+            if let Err(d) = self.param_defaults(signature, *id, total) {
                 out.push((item, d));
             }
             let found = self.attempt.lambda_warnings.take();
@@ -6241,8 +6272,8 @@ impl Elaborator {
     /// variables total, and gives it that type: its body needs them total,
     /// as it moves a computation in `{e}` into a total row, such as a pure
     /// helper's (docs/proposals/partial-stage-3.md §2.2, D1215). `false` if
-    /// the signature has no row variable with a divergence index, so nothing
-    /// changes.
+    /// the signature has no row variable with a divergence index, or was read
+    /// so already, so nothing changes.
     ///
     /// The earlier run at the body, begun at `start`, is forgotten, what it
     /// admitted early with it: that has the row it was checked at.
@@ -6264,22 +6295,37 @@ impl Elaborator {
         };
         let key = self.declaration_key(def_name)?;
         let auto = autobind::auto_bound(self, ty)?;
-        if auto.indexed_rows.is_empty() || self.decl.total_rows_only.get() {
+        if auto.indexed_rows.is_empty() || self.tables.total_rows.contains_key(&id) {
             return Ok(false);
         }
         self.keep_nothing_since(start);
         self.forget_failed_run();
         self.unit.module.phase = Phase::Signature;
         let warnings = self.unit.warnings.len();
-        self.decl.total_rows_only.set(true);
-        let retyped = self
-            .signature_type(ty, *instance, *span, &key)
-            .map(|(t, _)| t);
-        self.decl.total_rows_only.set(false);
+        let retyped = self.total_signature_type(ty, *instance, *span, &key, warnings);
+        // It says again what the first reading said.
         self.unit.warnings.truncate(warnings);
-        kernel::retype_def(&mut self.kernel, &self.tables, id, &retyped?)?;
+        kernel::retype_def(&mut self.kernel, &self.tables, id, &retyped?.0)?;
         self.unit.module.phase = Phase::Body;
         Ok(true)
+    }
+
+    /// [`Self::signature_type`] with the row variables of the signature
+    /// total, the warnings from `warnings` on (an earlier reading's)
+    /// dropped.
+    fn total_signature_type(
+        &mut self,
+        ty: &Expr,
+        instance: bool,
+        span: Span,
+        key: &str,
+        warnings: usize,
+    ) -> Result<(Term, Vec<String>)> {
+        self.unit.warnings.truncate(warnings);
+        self.decl.total_rows_only.set(true);
+        let typed = self.signature_type(ty, instance, span, key);
+        self.decl.total_rows_only.set(false);
+        typed
     }
 
     /// [`Self::signature_type_once`], checked further if it fails.
