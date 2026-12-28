@@ -91510,7 +91510,7 @@
     {
       "id": 8756,
       "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -91518,7 +91518,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.",
+      "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.\n\n94f5ae62cd, in batch 100, reviewed. A statement that moved a computation while its row was open is read a second time with the rows known; kept only if it succeeds and the rows come out as assumed. Could refuse a proof that fitted the first reading: Overmind checks AoC, the roguelike, tools/fmt, docs/reviews and four trials for that; batch 100 doesn't go to main before the answer. Left: the same expression in a def of a Prop, and law given a named property.\n\n28 Dec, 09:10: taken out of batch 100. Overmind's made-up programs found a right theorem it refuses (batch 97 and 99 accept it): def whole prog := Fail.toResult (() => State.run 0 (() => Throw.toResult prog)), and theorem written: whole prog = that body, by byComputing. The definition keeps the term with the move made in the open row, the statement got the other. The program is examples/accept/statement-repeats-a-definition.sw. Mend, on Overmind, lane/SW-8756-second: the statement stays as first read, and only if the proof fails against it is it read again with the rows known.\n\nSecond form in batch 102 (lane/SW-8756-on-100, 8eab9230db and b303a4b400, reviewed): the statement is read again only after the proof failed for good. 2,385 made-up programs: 41 accepted that weren't, none refused that was accepted; the same with the library cold and warm, once SW-8957 was mended. A wrong proof costs 2.04 times its steps. AoC's hashes still to be compared by Overmind before main. Model result: Opus on Overmind, worked at the second try (the first refused right theorems, found by its own made-up programs).",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": []
