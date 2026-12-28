@@ -1290,6 +1290,61 @@ fn node_ends_when_a_js_run_is_killed() {
     assert_eq!(said, "before\n");
 }
 
+/// `timeout` signals the whole process group, and `stitchwort` passes its
+/// own signal on, so Node gets it twice: what the program had printed is
+/// still written out, though the pipe is full until its reader comes, after
+/// the second signal. (SW-8999: that cut the output off, every time.) The
+/// writing has half a second, so a machine too busy to give the reader its
+/// turn in that is given another try.
+#[cfg(unix)]
+#[test]
+fn a_signal_to_the_group_keeps_a_js_run_s_output() {
+    let mut written = Vec::new();
+    while written.len() < 4 && written.last() != Some(&30_000) {
+        written.push(written_after_a_signal_to_the_group());
+    }
+    assert_eq!(written.last(), Some(&30_000), "{written:?}");
+}
+
+/// How much of a line of 30,000 letters, printed before the program began
+/// to compute, a reader finds that comes 50 ms after the signal.
+#[cfg(unix)]
+fn written_after_a_signal_to_the_group() -> usize {
+    use std::os::unix::process::CommandExt;
+    let (mut output, mut full) = std::io::pipe().expect("a pipe");
+    rustix::io::ioctl_fionbio(&full, true).expect("not to wait");
+    while full.write(&[b'a'; 4096]).is_ok() {}
+    rustix::io::ioctl_fionbio(&full, false).expect("to wait");
+    let path = source_file(
+        "signalled-group.sw",
+        "import Std (IO, Nat, Text)\n\n\
+         def spin: Nat -> Nat -> Nat\n  \
+           | 0, acc => acc\n  \
+           | Succ n, acc => spin n (acc + 1)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           IO.print (Text.repeat \"b\" 30000)\n  \
+           IO.print (Nat.toText (spin 100000000000 0))\n",
+    );
+    let mut run = Group(spawn(
+        common::cli_with("run", &["--js"])
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(full)
+            .stderr(Stdio::piped())
+            .process_group(0),
+    ));
+    run.wait_until_started();
+    // For the line to be printed, just after `started`.
+    std::thread::sleep(Duration::from_millis(500));
+    nix::sys::signal::killpg(run.id(), nix::sys::signal::Signal::SIGTERM).expect("signal the run");
+    std::thread::sleep(Duration::from_millis(50));
+    let mut said = String::new();
+    std::io::Read::read_to_string(&mut output, &mut said).unwrap();
+    said.matches('b').count()
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {

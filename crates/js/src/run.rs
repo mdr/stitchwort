@@ -1344,7 +1344,14 @@ const takeHeld = () => {
 // input, so a signal puts the terminal back, writes what the program had
 // printed, then takes its default action. Standard output may be a pipe
 // that is full and that nobody reads: the write gets half a second, and a
-// second signal ends the run at once.
+// second signal ends the run at once, unless it is the first one again.
+// `timeout`, and a terminal that closes, signal the whole process group, and
+// `stitchwort` passes on the signal it gets too, so this process gets one
+// request twice or more. The copies are milliseconds apart; a second Ctrl-C
+// from somebody who saw the first do nothing takes longer than this.
+const SAME_REQUEST_MS = 200;
+// When the run began to end: null while it isn't ending.
+let endingSince = null;
 const writeHeldThen = (end) => {
   const bytes = takeHeld();
   if (bytes.length === 0) {
@@ -1368,10 +1375,16 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   if (ignoredSignals.includes(signal)) continue;
   process.on(signal, () => {
     restoreTerminal();
-    writeHeldThen(() => {
+    const end = () => {
       process.removeAllListeners(signal);
       process.kill(process.pid, signal);
-    });
+    };
+    if (endingSince === null) {
+      endingSince = performance.now();
+      writeHeldThen(end);
+    } else if (performance.now() - endingSince > SAME_REQUEST_MS) {
+      end();
+    }
   });
 }
 
@@ -1389,6 +1402,9 @@ if (parentPipe !== null) {
       const pipe = new Socket({ fd: Number(fd), readable: true, writable: false });
       pipe.on("error", () => {});
       pipe.on("end", () => {
+        // A run that a signal is ending already is over in half a second.
+        if (endingSince !== null) return;
+        endingSince = performance.now();
         // `stty` waits for ever if it's stopped, and nobody is left to see it.
         restoreTerminal({ timeout: 1000, killSignal: "SIGKILL" });
         writeHeldThen(() => process.kill(process.pid, "SIGKILL"));
