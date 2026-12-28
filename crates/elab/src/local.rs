@@ -316,11 +316,7 @@ fn component(
     let mut fronts = Vec::new();
     for &i in members {
         let (_, ty, ..) = signature(&defs[i]);
-        fronts.push(
-            crate::autobind::auto_bound_in(e, ty, cx.scope_names())?
-                .names
-                .len(),
-        );
+        fronts.push(crate::autobind::auto_bound_at(cx, ty)?.names.len());
     }
     let mut heads = Vec::new();
     let mut todo = Vec::new();
@@ -469,7 +465,7 @@ fn local_type(
     ty: &stitchwort_syntax::ast::Expr,
     span: stitchwort_syntax::Span,
 ) -> Result<Term> {
-    let auto = crate::autobind::auto_bound_in(cx.e, ty, cx.scope_names())?;
+    let auto = crate::autobind::auto_bound_at(cx, ty)?;
     let mark = cx.mark();
     let saved = cx.span;
     let result = (|| {
@@ -497,7 +493,9 @@ fn local_type(
     })();
     cx.reset(mark);
     cx.span = saved;
-    result.map_err(|d| cx.e.explain_shadowing(&auto.shadowing, d))
+    result.map_err(|d| {
+        cx.e.explain_shadowing(&auto.shadowing, auto.explain_applied(d))
+    })
 }
 
 /// The admitted local definition `id` applied to its captures, and its

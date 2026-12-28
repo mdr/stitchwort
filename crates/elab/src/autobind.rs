@@ -10,7 +10,8 @@
 //!   whose parameter is a type (`List a`, `Or p q`);
 //!
 //! - an argument of a variable that the signature itself binds with a written
-//!   kind, where that kind takes a type (`f a`, for `f: Type → Type`);
+//!   kind, where that kind takes a type (`f a`, for `f: Type → Type`), or, in
+//!   a local definition's signature, of a variable in scope around it;
 //!
 //! - an argument of an unknown capitalised name (`NonEmptyList a`, not
 //!   imported), so the signature's error is that name's;
@@ -43,12 +44,14 @@
 //! (docs/proposals/mutual-recursion.md §8.1), and so are imported names
 //! (docs/proposals/namespaces.md §4.11).
 
-use stitchwort_core::{Icit, Term};
+use stitchwort_core::value::force;
+use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Bracket, Expr, Name};
 
 use stitchwort_core::ResourceError;
 
+use crate::check::Ctx;
 use crate::scope::{Level, Resolved};
 use crate::{Elaborator, Global, RESERVED};
 
@@ -172,11 +175,31 @@ pub fn auto_bound(e: &Elaborator, ty: &Expr) -> Result<AutoBound> {
     auto_bound_in(e, ty, Vec::new())
 }
 
+/// [`auto_bound`] for a local definition's signature, written at `cx`: the
+/// names in scope there mean what they already mean
+/// (docs/proposals/syntax-conveniences.md §3.1), and a variable of `cx`'s
+/// takes its type arguments along as one the signature binds itself does.
+pub(crate) fn auto_bound_at(cx: &Ctx, ty: &Expr) -> Result<AutoBound> {
+    let found = Found {
+        outer: Some(cx),
+        ..Found::default()
+    };
+    auto_bound_from(cx.e, ty, cx.scope_names(), found)
+}
+
 /// [`auto_bound`] for a signature where the names `bound` are already in
-/// scope (a local definition's): those mean what they already mean
-/// (docs/proposals/syntax-conveniences.md §3.1).
-pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Result<AutoBound> {
-    let mut found = Found::default();
+/// scope (a family's parameters).
+pub fn auto_bound_in(e: &Elaborator, ty: &Expr, bound: Vec<String>) -> Result<AutoBound> {
+    auto_bound_from(e, ty, bound, Found::default())
+}
+
+fn auto_bound_from(
+    e: &Elaborator,
+    ty: &Expr,
+    mut bound: Vec<String>,
+    mut found: Found,
+) -> Result<AutoBound> {
+    found.outside = bound.len();
     walk(e, ty, &mut bound, true, &mut found)?;
     let Found { uses, applied, .. } = found;
     let mut names: Vec<Name> = Vec::new();
@@ -236,26 +259,60 @@ pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Resul
 
 /// What a walk over a signature finds.
 #[derive(Default)]
-struct Found {
+struct Found<'a, 'c> {
     uses: Vec<Use>,
     /// The parameters of each variable in scope that the signature binds with
     /// a written kind (`f: Type → Type`), with its place in `bound`.
     kinds: Vec<(usize, Params)>,
+    /// How many of the names in `bound` were in scope before the signature.
+    outside: usize,
     /// [`AutoBound::applied`].
     applied: Vec<(Name, String)>,
+    /// Where a local definition's signature is written.
+    outer: Option<&'a Ctx<'c>>,
 }
 
-impl Found {
-    /// The parameters of `head`, if it is a variable bound with a written
-    /// kind.
-    fn kind_of(&self, head: &Expr, bound: &[String]) -> Option<Params> {
+impl Found<'_, '_> {
+    /// The parameters of `head`, if it is a variable whose kind is known: one
+    /// the signature binds with a written kind, or one in scope around it.
+    fn kind_of(&self, head: &Expr, bound: &[String]) -> Result<Option<Params>> {
         let Expr::Var(name) = head else {
-            return None;
+            return Ok(None);
         };
-        let at = bound.iter().rposition(|b| *b == name.text)?;
-        let (_, params) = self.kinds.iter().find(|(place, _)| *place == at)?;
-        Some(params.clone())
+        let Some(at) = bound.iter().rposition(|b| *b == name.text) else {
+            return Ok(None);
+        };
+        if let Some((_, params)) = self.kinds.iter().find(|(place, _)| *place == at) {
+            return Ok(Some(params.clone()));
+        }
+        match self.outer {
+            Some(cx) if at < self.outside => match cx.lookup(&name.text) {
+                Some(level) => known_kind(cx, &cx.types[level]),
+                None => Ok(None),
+            },
+            _ => Ok(None),
+        }
     }
+}
+
+/// The explicit parameters of a variable of type `ty`, as [`written_kind`]
+/// gives a written one's; none if what it makes isn't a type.
+fn known_kind(cx: &Ctx, ty: &Value) -> Result<Option<Params>> {
+    let g = &cx.g();
+    let (mut ty, mut level) = (force(g, ty.clone())?, cx.level());
+    let mut params = Vec::new();
+    while let Value::Pi(x, icit, dom, cod, binder) = ty {
+        if icit == Icit::Explicit {
+            let takes = match force(g, (*dom).clone())? {
+                Value::Sort(_) => Takes::Type,
+                _ => Takes::ValueOfBound(None),
+            };
+            params.push((Some(x.to_string()), takes));
+        }
+        ty = force(g, cod.open(g, level, binder)?)?;
+        level += 1;
+    }
+    Ok(matches!(ty, Value::Sort(_)).then_some(params))
 }
 
 /// A use of a name that's a candidate for binding.
@@ -547,7 +604,7 @@ fn walk_at(
             }
             args.reverse();
             let params =
-                (found.kind_of(head, bound)).or_else(|| type_former(e, head, bound, is_type));
+                (found.kind_of(head, bound)?).or_else(|| type_former(e, head, bound, is_type));
             // An unknown capitalised head (`NonEmptyList a`, not imported)
             // is most likely a type: its arguments count as types, so the
             // signature's error is the head's unknown name, not one at a
