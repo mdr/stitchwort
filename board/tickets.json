@@ -1,5 +1,5 @@
 {
-  "next": 8937,
+  "next": 8938,
   "tickets": [
     {
       "id": 47,
@@ -74952,7 +74952,7 @@
     {
       "id": 7822,
       "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -74960,7 +74960,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found while building D4187 (derived == for types with checked fields).",
+      "body": "Found while building D4187 (derived == for types with checked fields).\n\n28 Dec: DecEq.byKey exists and each of the seven becomes one line (docs/reviews/SW-7822-instances-by-key.patch.txt); the whole library checks. Orchestrator's call: do it, in a lane that builds: Bytes.decEq, Bytes.find, Bytes.startsWith and Crypto.sameBytes must be pinned again in crates/rt/src/natives.rs, 1,384 hashes move, goals show x.value == y.value. One message says y.value.equal y.value where it said y == y: see whether that can stay as it was. Rat is an eighth.",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -80718,7 +80718,7 @@
     {
       "id": 8162,
       "title": "Prove that a text Date.read accepts is that date's own text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80726,7 +80726,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.\n\nLane started 06:13 28 Dec with SW-8173, SW-8477 and SW-7822, Opus, est. 90 min",
+      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.\n\nLane started 06:13 28 Dec with SW-8173, SW-8477 and SW-7822, Opus, est. 90 min\n\nModel result (four tickets, one left with a patch): Opus, worked, 40 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
       "commits": []
@@ -80904,7 +80904,7 @@
     {
       "id": 8173,
       "title": "Date.textIsTen and Date.civilTextIsTen belong in Date/Laws.sw, not Instant/Laws.sw",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86251,7 +86251,7 @@
     {
       "id": 8477,
       "title": "Prove that Sql.foldedFor's translate of only the needed letters decides the same as folding the whole text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94748,6 +94748,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8931, 28 Dec. The first is noted under SW-5495 too.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8937,
+      "title": "Slow proofs in std: Sql.Times.readMomentBack 54 M steps, Sql.Table.change 53 M, Sql.Times.readDayBack 35 M; and a proof about (Date.of y m d).civil restated in a let costs 18 M steps against 4,000 without",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From SW-8162's lane, 28 Dec. The second may be a fault of its own: probe keep-8162-f.sw in the scratchpad, v7 against v3. Also: with (from, to).fst == char, same.read gives from.toNat = char.toNat, not from = char, and the failed attempt ran past 250 M steps.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []

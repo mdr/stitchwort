@@ -1,0 +1,102 @@
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Array/Array.sw std-key/Array/Array.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Array/Array.sw	2026-12-27 09:13:04.318364909 +0000
++++ std-key/Array/Array.sw	2026-12-28 06:41:47.593728421 +0000
+@@ -251,11 +251,7 @@
+   | { toList = xs }, { toList = ys } => Eq.cong (zs => ({ toList = zs }: Array t)) h
+ 
+ --| `==` on arrays: they're equal exactly when their lists are.
+-instance Array.instDecEq [auto decEq: DecEq a]: DecEq (Array a) := {
+-  decide = u v =>
+-    if h: u.toList = v.toList then Decidable.yes (Array.toListInjective u v h)
+-    else Decidable.no (e => h (Eq.cong (.toList) e))
+-}
++instance Array.instDecEq [auto decEq: DecEq a]: DecEq (Array a) := DecEq.byKey (.toList) Array.toListInjective
+ 
+ --| Arrays in order: lexicographic, as their lists (`List.instOrd`).
+ instance Array.instOrd [auto ord: Ord a]: Ord (Array a) := Ord.byKey (.toList) Array.toListInjective
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Fin/Fin.sw std-key/Fin/Fin.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Fin/Fin.sw	2026-12-27 09:13:04.319554708 +0000
++++ std-key/Fin/Fin.sw	2026-12-28 06:41:47.638725131 +0000
+@@ -45,12 +45,7 @@
+   | FSucc i, FSucc j => Eq.cong FSucc (Fin.toNatInjective i j (Nat.succInjective h))
+ 
+ --| `==` on positions: they're equal exactly when their numbers are.
+--- Written by hand: deriving `==` for an indexed family is not supported yet.
+-instance Fin.instDecEq: DecEq (Fin n) := {
+-  decide = i j =>
+-    if h: Fin.toNat i = Fin.toNat j then Decidable.yes (Fin.toNatInjective i j h)
+-    else Decidable.no (e => h (Eq.cong Fin.toNat e))
+-}
++instance Fin.instDecEq: DecEq (Fin n) := DecEq.byKey Fin.toNat Fin.toNatInjective
+ 
+ --| Positions in order of their numbers.
+ instance Fin.instOrd: Ord (Fin n) := Ord.byKey Fin.toNat Fin.toNatInjective
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Int/Safe.sw std-key/Int/Safe.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Int/Safe.sw	2026-12-27 09:13:04.320841717 +0000
++++ std-key/Int/Safe.sw	2026-12-28 06:41:47.606329837 +0000
+@@ -76,15 +76,9 @@
+ def SafeInt.toInt (n: SafeInt): Int := n.value
+ 
+ --| `==` on numbers: equal exactly when their values are.
+-instance SafeNat.instDecEq: DecEq SafeNat := {
+-  decide = i j =>
+-    if h: i.value = j.value then Decidable.yes (SafeNat.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
+-}
++instance SafeNat.instDecEq: DecEq SafeNat := DecEq.byKey (.value) SafeNat.ext
+ 
+-instance SafeInt.instDecEq: DecEq SafeInt := {
+-  decide = i j =>
+-    if h: i.value = j.value then Decidable.yes (SafeInt.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
+-}
++instance SafeInt.instDecEq: DecEq SafeInt := DecEq.byKey (.value) SafeInt.ext
+ 
+ --| In order of their values.
+ instance SafeNat.instOrd: Ord SafeNat := Ord.byKey (.value) SafeNat.ext
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Mod/Mod.sw std-key/Mod/Mod.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Mod/Mod.sw	2026-12-26 11:49:19.931386068 +0000
++++ std-key/Mod/Mod.sw	2026-12-28 06:41:47.643413495 +0000
+@@ -233,12 +233,7 @@
+ instance Mod.instShow: Show (Mod n) := Show.fromText (i => Nat.toText i.value)
+ 
+ --| `==` on numbers: equal exactly when their values are.
+--- Written by hand: a derived `DecEq` is only for proofs of `<=` (as in `Dial`),
+--- not `<`.
+-instance Mod.instDecEq [n: Nat]: DecEq (Mod n) := {
+-  decide = i j =>
+-    if h: i.value = j.value then Decidable.yes (Mod.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
+-}
++instance Mod.instDecEq [n: Nat]: DecEq (Mod n) := DecEq.byKey ((i: Mod n) => i.value) Mod.ext
+ 
+ --| Numbers in order of their values (not of their clock positions: 99 comes
+ --| after 0 even though `99 + 1` is 0).
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Vec/Vec.sw std-key/Vec/Vec.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/Vec/Vec.sw	2026-12-26 11:49:19.959829501 +0000
++++ std-key/Vec/Vec.sw	2026-12-28 06:41:47.620079385 +0000
+@@ -179,11 +179,7 @@
+ -- A library file may declare instances for its own types: they're loaded with
+ -- the type, so they're there wherever a vector is
+ -- (docs/proposals/interfaces.md, "As built (stage 2)").
+-instance Vec.instDecEq [auto decEq: DecEq a]: DecEq (Vec a n) := {
+-  decide = u v =>
+-    if h: Vec.toList u = Vec.toList v then Decidable.yes (Vec.toListInjective u v h)
+-    else Decidable.no (e => h (Eq.cong Vec.toList e))
+-}
++instance Vec.instDecEq [auto decEq: DecEq a]: DecEq (Vec a n) := DecEq.byKey Vec.toList Vec.toListInjective
+ 
+ --| Vectors in order: lexicographic, as their lists (`List.instOrd`).
+ instance Vec.instOrd [auto ord: Ord a]: Ord (Vec a n) := Ord.byKey Vec.toList Vec.toListInjective
+diff -ru /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/core/BytesInstances.sw std-key/core/BytesInstances.sw
+--- /Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-8590/crates/elab/src/std/core/BytesInstances.sw	2026-12-27 09:13:04.323071648 +0000
++++ std-key/core/BytesInstances.sw	2026-12-28 06:41:47.565590447 +0000
+@@ -27,10 +27,7 @@
+   | { value = a, small = p }, { value = b, small = q } => Byte.mkExt a b p e q
+ 
+ --| `==` on bytes: they're equal exactly when their values are.
+-instance Byte.instDecEq: DecEq Byte := {
+-  decide = x y =>
+-    if h: x.value = y.value then Decidable.yes (Byte.ext x y h) else Decidable.no (e => h (Eq.cong (.value) e))
+-}
++instance Byte.instDecEq: DecEq Byte := DecEq.byKey (.value) Byte.ext
+ 
+ --| Bytes in order of their values.
+ instance Byte.instOrd: Ord Byte := Ord.byKey (.value) Byte.ext
