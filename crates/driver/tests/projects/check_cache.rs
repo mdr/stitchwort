@@ -24,8 +24,8 @@ use stitchwort_driver::check_cache::{
     StoreLog, with_time_functions_apart,
 };
 use stitchwort_driver::driver::{
-    FINGERPRINT, Session, TestCacheTurn, all_tier, par_map, share_test_std_cache, tier_sample_by,
-    with_stack,
+    FINGERPRINT, Session, TestCacheTurn, all_tier, fill_test_std_cache, par_map,
+    share_test_std_cache, tier_sample_by, with_stack,
 };
 use stitchwort_driver::nav::index_json;
 use stitchwort_driver::project::{DiskFiles, Loaded, Target};
@@ -101,15 +101,13 @@ fn std_seed() -> &'static Path {
         for path in old {
             let _ = std::fs::remove_file(&path).or_else(|_| std::fs::remove_dir_all(&path));
         }
-        // The test std cache has the same entries: what it holds is linked,
-        // and the runs below check the rest.
-        let _ = share_test_std_cache(STACK, &seed);
-        // Makes the header, if there was none to link: both fills must share
-        // its salt.
-        drop(CheckCache::at(&seed));
+        // The test std cache has the same entries, and filling it loads
+        // nothing when it is full. A load of the whole library here, with
+        // and without navigation, took 2.7 GB (SW-8867).
         par_map(STACK, &[false, true], |&nav| {
-            run(&Source::Library, nav, Some(&seed));
+            fill_test_std_cache(STACK, nav).unwrap();
         });
+        share_test_std_cache(STACK, &seed).unwrap();
         turn.finish();
         seed
     })
