@@ -1,5 +1,5 @@
 {
-  "next": 8925,
+  "next": 8926,
   "tickets": [
     {
       "id": 47,
@@ -93392,7 +93392,7 @@
     {
       "id": 8861,
       "title": "dev/test-affected_test.py fails on main: build-config selects no test",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -93400,9 +93400,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-8844, 27 Dec: 1 of 46, seen on main as well. The batch check doesn't run this file: add it.\n\n9f2561e192, in batch 93: the table is right, main's target/test-inventory.json is from 11 Nov and has the old profile names; the failure says so now, and task test:dev-tools runs these tests (11 s). Left: task test:inventory in the main checkout, at a quiet time after batch 92's merge; then toolpy in the batch check becomes task test:dev-tools.",
+      "body": "From SW-8844, 27 Dec: 1 of 46, seen on main as well. The batch check doesn't run this file: add it.\n\n9f2561e192, in batch 93: the table is right, main's target/test-inventory.json is from 11 Nov and has the old profile names; the failure says so now, and task test:dev-tools runs these tests (11 s). Left: task test:inventory in the main checkout, at a quiet time after batch 92's merge; then toolpy in the batch check becomes task test:dev-tools.\n\n28 Dec: inventory built again in the main checkout (03:30); its failure left was two stale exceptions, taken out in batch 97. 46 of 46.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": [
         "9f2561e192"
       ]
@@ -93822,7 +93822,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.\n\nOvermind, 28 Dec 03:22: shadow complete over 535 programs (trial 18's broken projects and small files, trial 17, 505 rejects), nothing wrongly skipped. 116 arms by size, all in movedKeeps and its variants; one whole body (sql-match-changed-test.sw); by searches none.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": [
@@ -94527,6 +94527,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-8779's lane, 28 Dec; before that change too.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8925,
+      "title": "Of the rules by which an arm known to fail isn't checked again (known_arms.rs), 'by searches' is almost never met: once in 535 failing programs, AoC, fmt and the roguelike; take it out, or write the program it is for",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Overmind's shadow of SW-8883, 28 Dec: 116 skips by size, 1 of a whole body, by searches only std/Graph/Components.sw:206:17 in AoC. A rule that must be kept right (its review found the late results uncounted) and saves nothing measured. Before taking it out: compare movedKeeps' steps and the slow_failures tests without it.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
