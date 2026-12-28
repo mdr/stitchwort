@@ -1,6 +1,6 @@
 # L-SHADOW: A binder that hides a local of the same definition
 
-A hint: a lambda parameter, a `match` or pattern binder, a comprehension variable or a `let` that hides another local of the same definition, `let n := n + 1` included, reads as one name for two things. Give the inner one its own name. A lambda parameter in a theorem's proof is exempt: it restates a program's function or a statement's variables, named as those are (D3815).
+A hint: a lambda parameter, a `match` or pattern binder, a comprehension variable or a `let` that hides another local of the same definition, `let n := n + 1` included, reads as one name for two things. Give the inner one its own name. A lambda parameter in a theorem's proof is exempt: it restates a program's function or a statement's variables, named as those are (D3815). So is a pattern's name that the matched expression uses, `match parse rest with | Some (x, rest) => …`: the new `rest` is what is left of the old.
 
 ```sw broken
 import Std (List, Nat)

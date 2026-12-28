@@ -97,3 +97,15 @@ expression: warnings
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯
+[L-SHADOW] Hint: `x` hides the `x` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:38:10 ]
+    │
+ 37 │ def otherName (x: Nat) (rest: List Nat): Nat := match rest.head with
+    │                ┬  
+    │                ╰── the `x` it hides
+ 38 │   | Some x => x
+    │          ┬  
+    │          ╰── this match arm binds `x` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
