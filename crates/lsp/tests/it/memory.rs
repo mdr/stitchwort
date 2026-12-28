@@ -9,7 +9,7 @@ use stitchwort_lsp::{Inline, MemoryProject, Options};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 
 type CollectedEntries = Arc<std::sync::Mutex<Vec<(String, String, [u8; 32], Vec<u8>)>>>;
 

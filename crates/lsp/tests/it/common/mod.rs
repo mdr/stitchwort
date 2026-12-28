@@ -1,24 +1,36 @@
 //! Shared by the session tests.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use stitchwort_driver::check_cache::share_library_entries;
+use stitchwort_driver::driver::{
+    LibraryReader, TestCacheTurn, fill_library_cache, test_std_cache_dir,
+};
 use stitchwort_lsp::{Inline, Memory, MemoryProject, Options};
+
+/// The stack of these tests' sessions and of the threads they run on: the
+/// command line's, which the server has too. An entry of the check cache is
+/// keyed by it, so with another these tests would need a check of the whole
+/// library of their own.
+pub const STACK: usize = 64 * 1024 * 1024;
 
 /// A project source whose checks replay the standard library from the test
 /// std cache (docs/testing.md, "The test std cache") instead of checking it
-/// from source in every test. The first test to run writes the entries.
-///
-/// With the cache empty after a compiler change, every test process would
-/// check the library at once, so the first fills it alone (as
-/// `Session::eager_for_stack` does) by opening a small file, and the others
-/// wait for that and then replay.
+/// from source in every test. The library's entries are links to those that
+/// the command line's server tests share (`lsp-check-cache`), which `task
+/// test:warm` and nextest's setup step fill; the first test to run fills it
+/// where neither has, and the others wait for that.
 pub fn cached_memory(stack: usize) -> Arc<Memory> {
     static FILLED: std::sync::Once = std::sync::Once::new();
-    let dir = stitchwort_driver::driver::test_std_cache_dir(stack).join("lsp");
+    let dir = test_std_cache_dir(stack).join("lsp");
     FILLED.call_once(|| {
-        let turn = stitchwort_driver::driver::TestCacheTurn::take(&dir);
+        let turn = TestCacheTurn::take(&dir);
         if turn.is_filling() {
+            let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache");
+            fill_library_cache(&shared, stack, LibraryReader::Editor).unwrap();
+            share_library_entries(&shared, &dir).unwrap();
             let text = "namespace Demo\n\ndef one: Nat := 1\n";
             let memory = Arc::new(Memory::with_cache(dir.clone()));
             memory.add(MemoryProject {
@@ -26,8 +38,8 @@ pub fn cached_memory(stack: usize) -> Arc<Memory> {
                 sources: vec!["src".into()],
                 files: Arc::new([("src/Demo.sw".to_string(), text.to_string())].into()),
             });
-            // On a thread with the stack that the session is for. A search
-            // reads the same entries as the check.
+            // What a first open makes beside those entries, on a thread with
+            // the stack that the session is for.
             (std::thread::Builder::new().stack_size(stack))
                 .spawn(move || fill(text, memory, stack))
                 .unwrap()
@@ -39,21 +51,25 @@ pub fn cached_memory(stack: usize) -> Arc<Memory> {
     Arc::new(Memory::with_cache(dir))
 }
 
-/// The playground's library bundle, made by [`stitchwort_lsp::library_bundle`]
-/// (which checks the whole library, twice) once per build: the bytes are kept
-/// in the test std cache's folder, whose marker holds the build's fingerprint,
-/// so a change to the compiler makes the next run make the bundle again, and
-/// so check that it loads.
+/// The playground's library bundle, made as [`stitchwort_lsp::library_bundle`]
+/// makes it but from the entries of [`cached_memory`], where that checks the
+/// whole library: the same entries under the same keys, those that aren't
+/// rewritten 7 bytes longer each. It is made once per build: the bytes are kept in the test std cache's
+/// folder, whose marker holds the build's fingerprint, so a change to the
+/// compiler makes the next run make the bundle again, and so check that it
+/// loads.
 pub fn cached_bundle(options: &Options, stack: usize) -> Vec<u8> {
-    let dir = stitchwort_driver::driver::test_std_cache_dir(stack).join("lsp-bundle");
+    let _ = cached_memory(stack);
+    let entries = test_std_cache_dir(stack).join("lsp");
+    let dir = test_std_cache_dir(stack).join("lsp-bundle");
     let file = dir.join("std.cache");
-    let turn = stitchwort_driver::driver::TestCacheTurn::take(&dir);
+    let turn = TestCacheTurn::take(&dir);
     if !turn.is_filling()
         && let Ok(bytes) = std::fs::read(&file)
     {
         return bytes;
     }
-    let (bytes, summary) = stitchwort_lsp::library_bundle(options).unwrap();
+    let (bytes, summary) = stitchwort_lsp::library_bundle_from(options, Some(&entries)).unwrap();
     eprintln!("made the library bundle: {summary}");
     if turn.is_filling() {
         std::fs::create_dir_all(&dir).unwrap();

@@ -8,7 +8,7 @@ use stitchwort_lsp::{Inline, Memory, MemoryProject, Options};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 const URI: &str = "file:///memory/proj/src/Demo.sw";
 
 fn cached_memory() -> Arc<Memory> {
@@ -2721,8 +2721,9 @@ fn a_rewrite_repeatedly_call_expands_into_its_steps() {
 }
 
 /// "Expand rewrite repeatedly" in a file on its own reads the library from the
-/// folder's check cache, and checks the file itself each time, whose steps
-/// nothing else gives (SW-8897).
+/// folder's check cache, or in a folder without one from the user's (SW-8916),
+/// and checks the file itself each time, whose steps nothing else gives
+/// (SW-8897).
 #[test]
 fn expand_in_a_file_on_its_own_replays_the_library() {
     big_stack(|| {
@@ -2732,10 +2733,13 @@ fn expand_in_a_file_on_its_own_replays_the_library() {
                     xs ++ (ys ++ zs) := rewrite repeatedly [appends]\n";
         let _ = common::cached_memory(STACK);
         let folder = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
-        let memory = Arc::new(Memory::with_cache(folder));
-        let mut s = Session::open_in(text, json!({}), Options::new(STACK), memory);
         let at = text.lines().nth(6).unwrap().find("repeatedly").unwrap();
-        for _ in 0..2 {
+        for memory in [
+            Memory::with_cache(folder.clone()),
+            Memory::with_lone_cache(folder),
+        ] {
+            let options = Options::new(STACK);
+            let mut s = Session::open_in(text, json!({}), options, Arc::new(memory));
             let at = json!({"line": 6, "character": at});
             let actions = s.request_any(
                 "textDocument/codeAction",
@@ -3693,6 +3697,55 @@ fn context_and_members_of_a_file_on_its_own_replay_the_library_from_the_bundle()
             member_hits > 0 && member_misses == 0,
             "members: {member_hits} hits, {member_misses} misses"
         );
+    });
+}
+
+/// In a folder without a check cache, the context and completion after a dot
+/// of a file on its own, and the check when it is opened, replay the library
+/// from the user's cache for such files, as a search does, and leave nothing of
+/// the file there (SW-8916).
+#[test]
+fn context_members_and_check_of_a_file_on_its_own_replay_the_library_from_the_shared_cache() {
+    big_stack(|| {
+        let text = "namespace AloneHere\nimport Std (Map)\n\n\
+            def f (m: Map Nat Nat): Nat := m.size\n\n\
+            theorem g (p: Map Nat Nat): p = p := ?\n";
+        let _ = common::cached_memory(STACK);
+        let shared = stitchwort_driver::driver::test_std_cache_dir(STACK).join("lsp");
+        let memory = Arc::new(Memory::with_lone_cache(shared.clone()));
+        let options = Options::new(STACK);
+        let mut s = Session::open_in(text, json!({}), options.clone(), memory.clone());
+        s.searcher = Arc::new(stitchwort_lsp::Searcher::new(options, memory));
+        let path = std::path::Path::new("/memory/proj/src/Demo.sw");
+        let (stats, _) = s.server.project_cache_stats(path).expect("on its own");
+        assert!(stats.hits > 0 && stats.misses == 0, "check: {stats:?}");
+        let character = text.lines().nth(5).unwrap().find("p = p").unwrap() as u32;
+        let found = s.request_searched(
+            "stitchwort/contextAt",
+            json!({"textDocument": {"uri": URI},
+                   "position": {"line": 5, "character": character}}),
+        );
+        assert!(!found.is_null(), "no context found");
+        let (hits, misses) = stitchwort_lsp::lone_file_search_counts().unwrap();
+        assert!(
+            hits > 0 && misses == 0,
+            "context: {hits} hits, {misses} misses"
+        );
+        let items = s.complete_at_end(text, 3, Some("."));
+        assert!(labels(&items).contains(&"size"), "{:?}", labels(&items));
+        let (hits, misses) = stitchwort_lsp::lone_file_search_counts().unwrap();
+        assert!(
+            hits > 0 && misses == 0,
+            "members: {hits} hits, {misses} misses"
+        );
+        let kept = (std::fs::read_dir(shared.join("check")).unwrap()).any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .contains("AloneHere")
+        });
+        assert!(!kept, "the file's own entry is in the shared cache");
     });
 }
 

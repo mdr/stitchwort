@@ -4222,9 +4222,25 @@ pub fn project_library_files(
 /// instead: the keys didn't match, and the bundle would save nothing.
 /// The `String` says what it holds.
 pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
+    library_bundle_from(options, None)
+}
+
+/// [`library_bundle`], taking what the check cache folder `entries` holds of
+/// this build's from there: only the library files it lacks are checked.
+#[doc(hidden)]
+pub fn library_bundle_from(
+    options: &Options,
+    entries: Option<&Path>,
+) -> Result<(Vec<u8>, String), String> {
     let mut session = session_for(options);
     let recorder = Rc::new(BundleRecorder::default());
-    session.elab.set_check_cache(recorder.clone());
+    session.elab.set_check_cache(match entries {
+        Some(folder) => Rc::new(RecordedFrom {
+            recorder: recorder.clone(),
+            entries: CheckCache::at(folder),
+        }),
+        None => recorder.clone(),
+    });
     let left_out = session.elab.load_libraries_that_check();
     let made = session.elab.check_cache_stats();
     drop(session);
@@ -4259,6 +4275,38 @@ pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
         ));
     }
     Ok((bundle.encode(), summary))
+}
+
+/// A [`BundleRecorder`] that has what a check cache folder holds: an entry
+/// read there is sealed as the bundle's are, and recorded.
+struct RecordedFrom {
+    recorder: Rc<BundleRecorder>,
+    entries: CheckCache,
+}
+
+impl Store for RecordedFrom {
+    fn compiler(&self) -> &str {
+        self.recorder.compiler()
+    }
+
+    fn salt(&self) -> [u8; 16] {
+        self.recorder.salt()
+    }
+
+    fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        let entry = self.entries.read(unit, key)?;
+        let entry = stitchwort_elab::cache::reseal(&entry, key, self.entries.salt(), self.salt())?;
+        self.recorder.write(unit, key, &entry);
+        Some(entry)
+    }
+
+    fn keeps(&self, unit: &str) -> bool {
+        self.recorder.keeps(unit)
+    }
+
+    fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
+        self.recorder.write(unit, key, entry);
+    }
 }
 
 /// The check cache, written only while every file of the project is as on
@@ -6260,6 +6308,7 @@ impl Checker {
                 .elab
                 .set_check_cache(Rc::new(BundleStore(bundle.clone())));
         }
+        let session = with_lone_library(session, &self.options, &*self.source, path);
         let include: Option<(Rc<dyn stitchwort_elab::project::IncludeFiles>, String)> = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -6497,8 +6546,9 @@ impl Inline {
         (nav.workspaces.get(root)).is_some_and(|ws| ws.library_stored)
     }
 
-    /// For tests: the check cache's statistics of the project at `root`'s
-    /// session, and whether it has only part of the library.
+    /// For tests: the check cache's statistics of the session of the project
+    /// at `root`, or of the file there on its own, and whether it is a
+    /// project's with only part of the library.
     #[doc(hidden)]
     pub fn project_cache_stats(
         &self,
@@ -6506,7 +6556,8 @@ impl Inline {
     ) -> Option<(stitchwort_elab::cache::Stats, bool)> {
         match self.checker.work.get(root) {
             Some(Work::Project(p)) => Some((p.live.check_cache_stats(), p.live.library_partial())),
-            _ => None,
+            Some(Work::File(f)) => Some((f.check_cache_stats(), false)),
+            None => None,
         }
     }
 
@@ -6886,25 +6937,43 @@ fn search_session(server: &Options) -> Session {
     library_session(server)
 }
 
+/// The check cache that everything the server does for the file at `path`, on
+/// its own, reads the library from and writes it to ([`Source::lone_cache`]).
+/// `None` where the library bundle gives it.
+fn lone_library(server: &Options, source: &dyn Source, path: &Path) -> Option<PathBuf> {
+    if server.library.get().is_some() {
+        return None;
+    }
+    path.parent().and_then(|dir| source.lone_cache(dir))
+}
+
+/// `session`, one of the server's own, reading the library as
+/// [`lone_library`] says, for the file at `path` on its own. The file's own
+/// text is checked afresh, and nothing of it is kept.
+fn with_lone_library(
+    mut session: Session,
+    server: &Options,
+    source: &dyn Source,
+    path: &Path,
+) -> Session {
+    if let Some(dir) = lone_library(server, source, path) {
+        use_cache(&mut session, &dir, true);
+    }
+    session
+}
+
 /// A session for a question about a place in the file at `path`, on its own,
-/// which costs a check of the file: it reads the library from the folder's
-/// check cache when there is one, as a project's file does from the
-/// project's. A new one loads only the library files the file uses (about
-/// 0.17 s); a kept one, with all of it loaded, took about 1 s and found no
-/// context or members (SW-1807).
+/// which costs a check of the file. A new one loads only the library files the
+/// file uses (about 0.17 s); a kept one, with all of it loaded, took about 1 s
+/// and found no context or members (SW-1807).
 fn lone_file_session(
     server: &Options,
     source: &dyn Source,
     path: &Path,
     cancel: Arc<AtomicBool>,
 ) -> Session {
-    let mut session = search_session(server);
+    let mut session = with_lone_library(search_session(server), server, source, path);
     watch_cancel(&mut session, cancel);
-    if server.library.get().is_none()
-        && let Some(dir) = path.parent().and_then(|dir| source.file_cache(dir))
-    {
-        session.use_check_cache(&dir);
-    }
     session
 }
 
@@ -7347,18 +7416,11 @@ fn closing_actions(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("file.sw");
-    let new_session = || {
-        let mut session = search_session(server);
-        watch_cancel(&mut session, cancel.clone());
-        session
-    };
+    let new_session = || lone_file_session(server, source, path, cancel.clone());
     // The search thread's kept session already has the library loaded,
     // which a fresh one would load again for every search (about 30 s cold,
-    // SW-1241), and again for the session that checks the proofs when the
-    // folder has a cache (SW-1807). Its first load reads the library from
-    // the folder's cache or the shared one for files on their own
-    // (SW-7151): the entries `check` and `search` replay.
-    let shared = path.parent().and_then(|dir| source.lone_cache(dir));
+    // SW-1241).
+    let shared = lone_library(server, source, path);
     with_cached_session(
         server,
         shared.as_deref(),

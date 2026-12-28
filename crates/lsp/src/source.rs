@@ -60,11 +60,11 @@ pub trait Source: Send + Sync {
     /// is there already.
     fn file_cache(&self, dir: &Path) -> Option<PathBuf>;
 
-    /// The check cache a proof search of a file on its own in folder `dir`
-    /// reads the library from: the folder's own ([`Source::file_cache`]),
+    /// The check cache that a file on its own in folder `dir` has the library
+    /// from: the folder's own ([`Source::file_cache`]),
     /// or failing that one shared by every such folder, made if needed
-    /// (SW-7151). Without one, each folder's first search checks the whole
-    /// library from source (about 35 s cold).
+    /// (SW-7151, SW-8916). Without one, each folder's first search checks the
+    /// whole library from source (about 35 s cold, minutes in a slow build).
     fn lone_cache(&self, dir: &Path) -> Option<PathBuf> {
         self.file_cache(dir)
     }

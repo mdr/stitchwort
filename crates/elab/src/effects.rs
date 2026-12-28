@@ -1513,6 +1513,12 @@ fn lambda_not_allowed(
         span,
         format!("this is inside a lambda for a plain function, so it can't perform `{name}`"),
     );
+    // What performs may be the value of another argument, which can't be
+    // judged and would be run before the call (`in_places`).
+    let d = match cx.e.decl.further.met_unjudged() {
+        true => d.with_awaits_run(),
+        false => d,
+    };
     Ok(d.with_note(if map_works {
         format!(
             "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
@@ -3681,6 +3687,11 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         if found.is_none() {
             d = d.with_unknown_name(&name.text);
         }
+        if found.is_none()
+            && let Some(d) = cx.e.lost_to_a_syntax_error(&name.text, &d)
+        {
+            return Err(d);
+        }
         // A library ability outside the prelude needs an import (D266).
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)
@@ -5690,31 +5701,36 @@ fn comp_check_in_unhinted(
             // to be pure is a pure one, so `if h: (xs.filter p).length <
             // xs.length` can give `h` for a recursive call's `decreasing`
             // (SW-981).
-            if !may_perform(cx, cond)? || performs_nothing(cx, cond)? {
-                return branches(cx, row, t, as_written, |cx, expected| {
-                    check_if(
-                        cx,
-                        binder.as_ref(),
-                        cond,
-                        then,
-                        otherwise,
-                        expected,
-                        expected,
-                    )
-                });
-            }
-            if binder.is_some() {
-                return Err(cx
-                    .error(
-                        "E-ABILITY",
-                        "`if h: P` needs a proposition, which can't perform operations",
-                        "here",
-                    )
-                    .with_kind(Kind::Ability));
-            }
-            // Run the condition first, then branch on its result.
-            let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
-            let c = comp_check(cx, cond, row, &bool_ty)?;
+            let before = crate::both_branches::before(cx, t);
+            let ran = run_condition(cx, binder.as_ref(), cond, row);
+            let (c, bool_ty) = match ran {
+                Ok(Some(ran)) => ran,
+                Ok(None) => {
+                    return branches(cx, row, t, as_written, |cx, expected| {
+                        check_if(
+                            cx,
+                            binder.as_ref(),
+                            cond,
+                            then,
+                            otherwise,
+                            expected,
+                            expected,
+                        )
+                    });
+                }
+                Err(e) => {
+                    let written = (binder.as_ref(), &**then, &**otherwise);
+                    let on = |cx: &mut Ctx, test: &Expr, then: &Expr, otherwise: &Expr| {
+                        branches(cx, row, t, as_written, |cx, expected| {
+                            check_if(cx, None, test, then, otherwise, expected, expected)
+                        })
+                    };
+                    let at = cond.span();
+                    return Err(crate::check::behind_condition(
+                        cx, e, before, at, written, t, on,
+                    ));
+                }
+            };
             let var = Expr::Var(AstName {
                 text: "%cond".into(),
                 span: cond.span(),
@@ -6438,6 +6454,32 @@ fn branches(
     }
     let expected = comp_type(cx, row, t.clone())?;
     check(cx, &expected)
+}
+
+/// The condition `cond` of an `if` in a computation, run before its branches,
+/// and `Bool`; `None` if it performs nothing, so that the `if` is on `cond`
+/// itself.
+fn run_condition(
+    cx: &mut Ctx,
+    binder: Option<&AstName>,
+    cond: &Expr,
+    row: &Row,
+) -> Result<Option<(Term, Value)>> {
+    if !may_perform(cx, cond)? || performs_nothing(cx, cond)? {
+        return Ok(None);
+    }
+    if binder.is_some() {
+        return Err(cx
+            .error(
+                "E-ABILITY",
+                "`if h: P` needs a proposition, which can't perform operations",
+                "here",
+            )
+            .with_kind(Kind::Ability));
+    }
+    let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
+    let c = comp_check(cx, cond, row, &bool_ty)?;
+    Ok(Some((c, bool_ty)))
 }
 
 /// Whether `pattern` matches a value of any type, taking nothing apart.
@@ -8414,15 +8456,28 @@ fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>
         return first;
     }
     let said = snapshot.restore_saying(cx);
+    let mut ran_error = None;
     let ran = crate::undo::transaction(cx, |cx| {
+        let noted = cx.e.attempt.branch_errors.borrow().len();
         Ok(match asked(cx, &whole, true, &mut held)? {
             Some(found) if !refused(cx, &found)? => Some(found?),
             Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            Some(Err(e)) => {
+                let others = cx.e.attempt.branch_errors.borrow();
+                ran_error = Some(e.with_beside(others.get(noted..).unwrap_or_default().to_vec()));
+                None
+            }
             _ => None,
         })
     })?;
     match (ran, first) {
         (Some(found), _) => Ok(found),
+        // Left as written, a computation was run where it may not be. Run
+        // before, as the same call by name is, it has that call's error
+        // (SW-8924).
+        (None, Err(e)) if e.kind == Kind::Ability && ran_error.is_some() => {
+            Err(ran_error.expect("just asked"))
+        }
         (None, Err(e)) => {
             said.again(cx);
             Err(e)

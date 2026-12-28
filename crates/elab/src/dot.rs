@@ -1596,7 +1596,7 @@ fn find_in_view(
                     Some(Err(e)) => return Err(e),
                     None => {}
                 }
-                let what = format!("a `{}`", scope::display(&ns));
+                let what = crate::a_type(scope::display(&ns));
                 // Through the type's `Monad` instance (lawful-monad.md §4.4):
                 // its `flatMap` field's definition by name, which the
                 // receiver must be able to come first in, else the method.
@@ -2763,16 +2763,20 @@ fn unknown_member_worded(
         d = d.with_note(match alias {
             Some((alias, ty)) => format!(
                 "{} has type `{ty}` here, which doesn't mention `{alias}`, so `.{}` was \
-                 looked up in {}; `{full}` takes a `{alias}`: write {call}, or annotate \
+                 looked up in {}; `{full}` takes {}: write {call}, or annotate \
                  the value as `{alias}` where it's made",
                 shown(recv),
                 field.text,
-                tried_list(cx, tried)
+                tried_list(cx, tried),
+                crate::a_type(&alias)
             ),
             None => {
                 let owner = scope::display(&ns);
                 let owner = owner.rsplit('.').next().unwrap_or(owner);
-                format!("`{full}` takes a `{owner}` first: write {call}")
+                format!(
+                    "`{full}` takes {} first: write {call}",
+                    crate::a_type(owner)
+                )
             }
         });
         if let Some((ns, name)) = import {
@@ -3150,8 +3154,9 @@ pub(crate) fn receiver_not_first(cx: &Ctx, f: DefId, span: Span) -> Result<Optio
                 Diagnostic::warning(
                     "L-RECEIVER-FIRST",
                     format!(
-                        "`{shown}` takes a `{ns}` but not as its first parameter, so \
-                         `{var}.{name}` and `{var} |> {shown}` won't work"
+                        "`{shown}` takes {} but not as its first parameter, so \
+                         `{var}.{name}` and `{var} |> {shown}` won't work",
+                        crate::a_type(&ns)
                     ),
                 )
                 .with_label(
@@ -3495,7 +3500,10 @@ fn no_receiver(
     };
     cx.error(
         "E-DOT-NO-RECEIVER",
-        format!("`{key}` doesn't take a `{ns}` first, so {call} can't put {there}"),
+        format!(
+            "`{key}` doesn't take {} first, so {call} can't put {there}",
+            crate::a_type(&ns)
+        ),
         format!("`{key}: {shown_ty}`"),
     )
     .with_note(format!(

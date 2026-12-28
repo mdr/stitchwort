@@ -28,9 +28,10 @@
 use std::cell::RefCell;
 use std::sync::OnceLock;
 
-use stitchwort_core::Ev;
+use num_bigint::BigUint;
 use stitchwort_core::value::{Elim, Head, eval, force};
 use stitchwort_core::{DataId, Sort, Term, Value};
+use stitchwort_core::{Ev, native};
 use stitchwort_syntax::{CasesFailure, Diagnostic};
 
 use crate::check::{Ctx, Result};
@@ -179,7 +180,7 @@ pub(crate) fn settled(cx: &Ctx, part: &Value, predicate: usize, facts: &[usize])
                 match seen(&g, side)? {
                     Seen::Unknown(level, path) => known.push((level, path)),
                     Seen::Other => computed = true,
-                    Seen::Made(..) => {}
+                    Seen::Made(..) | Seen::Number(..) => {}
                 }
             }
         }
@@ -317,6 +318,8 @@ fn arguments(g: &Ev, ty: &Value, predicate: usize) -> Result<Option<Vec<Value>>>
 enum Seen {
     /// A constructor's, with its fields.
     Made(DataId, usize, Vec<Value>),
+    /// A number: this many more than the value, or than nothing.
+    Number(BigUint, Option<Value>),
     /// A variable, or a field of one (the path to it, from the variable out).
     Unknown(usize, Vec<usize>),
     /// A computation that waits, a function or a proof: nothing is known.
@@ -337,6 +340,14 @@ fn seen(g: &Ev, value: &Value) -> Result<Seen> {
                 .collect();
             path.map_or(Seen::Other, |path| Seen::Unknown(level, path))
         }
+        number @ (Value::Nat(_) | Value::NatAdd(..)) => {
+            let (more, than) = native::view(g, &number)?;
+            Seen::Number(more, than)
+        }
+        Value::Chars(chars) if let Some(text) = &g.env.builtins().text => {
+            let (ctor, fields) = stitchwort_core::chars::split(text, &chars);
+            Seen::Made(text.list, ctor, fields)
+        }
         _ => Seen::Other,
     })
 }
@@ -354,7 +365,8 @@ impl Look<'_, '_> {
     /// constructor than the other, or one is unknown, may have any of
     /// endlessly many values ([`Look::endless`]), and the other is another one.
     ///
-    /// Depth: at most `depth` frames, one for each constructor around the place.
+    /// Depth: at most `depth` frames, one for each constructor around the place,
+    /// and one for a number there.
     fn apart(&self, a: &Value, b: &Value, depth: usize) -> Result<bool> {
         let g = self.cx.g();
         g.machine.budget.step()?;
@@ -392,6 +404,24 @@ impl Look<'_, '_> {
             (Seen::Unknown(x, at), Seen::Unknown(y, there)) => Ok(
                 (x, &at) != (y, &there) && (self.endless(x, &at)? || self.endless(y, &there)?)
             ),
+            (Seen::Number(a, x), Seen::Number(b, y)) => {
+                let both = a.clone().min(b.clone());
+                let (a, b) = (a - &both, b - &both);
+                match (&x, &y) {
+                    (None, None) => Ok(a != b),
+                    // At least so many, and fewer.
+                    (None, Some(_)) if b != BigUint::ZERO => Ok(true),
+                    (Some(_), None) if a != BigUint::ZERO => Ok(true),
+                    _ if depth == 0 => Ok(false),
+                    _ => {
+                        let (a, b) = (native::from_view(a, x), native::from_view(b, y));
+                        self.apart(&a, &b, depth - 1)
+                    }
+                }
+            }
+            // Of zero and the others, as of any two constructors.
+            (Seen::Number(..), Seen::Unknown(level, path))
+            | (Seen::Unknown(level, path), Seen::Number(..)) => self.endless(level, &path),
             _ => Ok(false),
         }
     }

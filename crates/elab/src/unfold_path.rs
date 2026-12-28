@@ -125,10 +125,19 @@ pub(crate) fn put_back_kept_late(before: u64) {
     KEPT_LATE.with(|k| k.set(before));
 }
 
-/// Counts `results` of the late search in [`kept_late`] alone: those of an
-/// arm that isn't checked again, or one that couldn't be used.
+/// Counts `results` of the late search in [`kept_late`] alone: one that
+/// couldn't be used.
 pub(crate) fn count_late(results: u64) {
     KEPT_LATE.with(|k| k.set(k.get() + results));
+}
+
+/// Counts the `results` of the late search that an arm not checked again kept:
+/// the `match` around it is made again without them too, as if it were.
+pub(crate) fn repeat_late(results: u64) {
+    count_late(results);
+    if results > 0 && LATE.get() == Late::Allowed {
+        LATE.set(Late::Used);
+    }
 }
 
 /// Counts a result of the late search that the `match` kept.

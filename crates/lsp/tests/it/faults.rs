@@ -11,7 +11,7 @@ use stitchwort_lsp::{Memory, MemoryProject, Options};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
+use crate::common::STACK;
 const URI: &str = "file:///memory/proj/src/Demo.sw";
 const OTHER: &str = "file:///memory/other/src/Other.sw";
 const OTHER_TEXT: &str = "namespace Other\n\ndef g: Nat := 1\n";

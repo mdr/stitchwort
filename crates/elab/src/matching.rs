@@ -1130,9 +1130,9 @@ pub(crate) fn check_clause_result(cx: &Ctx, expr: &Expr, expected: &Value) -> Re
     Err(Diagnostic::error(
         "E-TYPE-MISMATCH",
         format!(
-            "`{word}` gives {} `{what}`, but a `{}` is expected here",
-            if what == "Option" { "an" } else { "a" },
-            cx.show(expected)
+            "`{word}` gives {}, but {} is expected here",
+            crate::a_type(what),
+            crate::a_type(&cx.show(expected))
         ),
     )
     .with_label(span, label)
@@ -3282,13 +3282,13 @@ fn field_to_take(t: &Term) -> Option<&Term> {
     }
 }
 
-fn has_field_to_take(t: &Term) -> bool {
+pub(crate) fn has_field_to_take(t: &Term) -> bool {
     t.subterms().any(|(t, _)| field_to_take(t).is_some())
 }
 
 /// `t`, in `cx`'s context, with each field of a record written out replaced
 /// by what the record has there.
-fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
+pub(crate) fn fields_taken(cx: &Ctx, t: &Term) -> Result<Term> {
     let g = cx.g();
     let depth = cx.level();
     let mut t = t.clone();
@@ -6200,6 +6200,7 @@ fn check_motive(
     match cx.e.lifted_type(&draft) {
         Ok(ty) => motive_holds(cx.e, &ty, span).map(|()| false),
         Err(d) if crate::undo::fatal(&d) => Err(d),
+        Err(d) if d.kind.is_unfinished() && cx.e.decl.last_check.stops(span) => Err(d),
         Err(d) => {
             if crate::trace::match_on() {
                 crate::trace::match_line(&format!(
@@ -6257,6 +6258,8 @@ fn motive_draft(
 /// [`lift::draft_with`] reads it. `false` if it is ill-formed, or can't be
 /// built yet (an unknown is left for lifting): either way the caller falls
 /// back to the usual motive, which [`check_motive`] then checks as before.
+/// An error only where the body is checked with its `match`es finished first
+/// ([`crate::last_check`]).
 fn motive_checks_now(
     cx: &Ctx,
     base: usize,
@@ -6272,6 +6275,9 @@ fn motive_checks_now(
     let ty = match written {
         Ok(ty) => ty,
         Err(d) if crate::undo::fatal(&d) => return Err(d),
+        Err(d) if d.kind.is_unfinished() && cx.e.decl.last_check.stops(span) => {
+            return Err(d);
+        }
         Err(d) => {
             if crate::trace::match_on() {
                 crate::trace::match_line(&format!("motive can't be built: {}", d.message));
@@ -6361,10 +6367,13 @@ pub(crate) fn check_motive_when_lifted(e: &crate::Elaborator, d: &Draft) -> Resu
     };
     let ty = (e.lifted_type(&draft)).map_err(|error| lift::needed_by(error, d.span))?;
     match motive_holds(e, &ty, d.span) {
-        Err(error) if !crate::undo::fatal(&error) => match argument_note_when_lifted(e, d)? {
-            Some(note) => Err(error.with_note(note)),
-            None => Err(error),
-        },
+        Err(error) if !crate::undo::fatal(&error) => {
+            e.decl.last_check.note_refused(d.span);
+            match argument_note_when_lifted(e, d)? {
+                Some(note) => Err(error.with_note(note)),
+                None => Err(error),
+            }
+        }
         result => result,
     }
 }

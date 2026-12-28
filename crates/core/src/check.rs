@@ -1173,9 +1173,9 @@ fn ctor_mismatch(cx: &Ctx, d: DataId, c: usize, expected: &Value) -> Diagnostic 
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
-            "`{}` builds a `{}`, but the expected type is `{}`",
+            "`{}` builds {}, but the expected type is `{}`",
             g.data(d).ctors[c].name,
-            g.data(d).name,
+            stitchwort_syntax::a_type(&g.data(d).name),
             cx.show(expected)
         ),
     )
@@ -1205,9 +1205,9 @@ fn ctor_index_mismatch(
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
-            "`{}` builds a `{}`, but the expected type is `{}`",
+            "`{}` builds {}, but the expected type is `{}`",
             ctor.name,
-            cx.show(&found_ty),
+            stitchwort_syntax::a_type(&cx.show(&found_ty)),
             cx.show(expected)
         ),
     ))
@@ -1864,8 +1864,8 @@ fn check_case(
                 "E-TYPE-MISMATCH",
                 "type mismatch",
                 format!(
-                    "this matches on a `{}`, but `{}` has type `{}`",
-                    data.name,
+                    "this matches on {}, but `{}` has type `{}`",
+                    stitchwort_syntax::a_type(&data.name),
                     cx.names[x],
                     cx.show(other)
                 ),
@@ -5921,7 +5921,10 @@ fn not_positive_error(
             cx.error(
                 "E-POSITIVITY",
                 format!("`{name}` is used in a negative position"),
-                format!("field `{x}` takes a `{name}` as input"),
+                format!(
+                    "field `{x}` takes {} as input",
+                    stitchwort_syntax::a_type(name)
+                ),
             )
             .with_note(note)
         }

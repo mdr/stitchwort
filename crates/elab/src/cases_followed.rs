@@ -183,6 +183,14 @@ impl Followed {
         self.ways.get().fields
     }
 
+    /// Lets one in the last check of a body ([`crate::last_check`]).
+    pub(crate) fn take_fields_again(&self) {
+        self.ways.set(Ways {
+            looks: false,
+            fields: true,
+        });
+    }
+
     /// Notes that one did.
     pub(crate) fn note_fields(&self) {
         self.took_fields.set(true);
@@ -219,6 +227,7 @@ pub(crate) struct BodyBefore {
 impl Elaborator {
     pub(crate) fn before_body(&self, ways: Ways) -> BodyBefore {
         self.decl.cases_followed.begin(ways);
+        self.decl.last_check.begin(ways.fields);
         self.decl.said_where.forget();
         self.decl.both_branches.forget();
         BodyBefore {
@@ -254,12 +263,9 @@ impl Elaborator {
         let mut limits = budget.limits();
         limits.work = limits.work.min((took / 4).max(LEAST));
         self.decl.cases_followed.again.set(true);
-        // Nothing would start this check over if it failed after a look.
-        let ways = self.decl.cases_followed.ways.take();
         let site = retries::Site::CasesFollowed;
         let second = self.check_again(first, at_start, start, limits, site, attempt);
         self.decl.cases_followed.again.set(false);
-        self.decl.cases_followed.ways.set(ways);
         second
     }
 
@@ -292,6 +298,14 @@ impl Elaborator {
         true
     }
 
+    /// The last check of a body is over, in which fields could be taken:
+    /// nothing learnt with them answers after it, and the declaration, which
+    /// failed without, isn't started over for them.
+    pub(crate) fn no_more_fields(&mut self) {
+        self.forget_with_fields();
+        self.decl.cases_followed.took_fields.set(false);
+    }
+
     /// Forgets the failed tries of `cases` if fields were taken in the check
     /// that made them ([the module](self)).
     fn forget_with_fields(&mut self) {
@@ -302,7 +316,7 @@ impl Elaborator {
 
     /// `attempt` once more from where things were before the first check of a
     /// body, within `limits`; `first`, with what that check left, if it fails.
-    fn check_again<T>(
+    pub(crate) fn check_again<T>(
         &mut self,
         first: Diagnostic,
         at_start: &BodyBefore,
@@ -311,6 +325,8 @@ impl Elaborator {
         site: retries::Site,
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        // Nothing would start this check over if it failed after a look.
+        let ways = self.decl.cases_followed.ways.take();
         let before = &at_start.before;
         let aside = self.set_aside(before);
         self.forget_check(before);
@@ -324,6 +340,7 @@ impl Elaborator {
         // The declaration's time or stack, which end it.
         let ended = self.kernel.machine.budget.restore_attempt(saved);
         drop(telling);
+        self.decl.cases_followed.ways.set(ways);
         let second = fired.finish(second);
         if second.is_ok() || ended {
             return second;

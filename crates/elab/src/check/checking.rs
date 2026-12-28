@@ -1104,9 +1104,12 @@ pub(super) fn vec_literal(
         {
             return Err(Diagnostic::error(
                 "E-VEC-LITERAL",
-                format!("a `Vec` literal can only spread a `Vec`, not a `{shown}`"),
+                format!(
+                    "a `Vec` literal can only spread a `Vec`, not {}",
+                    crate::a_type(&shown)
+                ),
             )
-            .with_label(source.span(), format!("this is a `{shown}`"))
+            .with_label(source.span(), format!("this is {}", crate::a_type(&shown)))
             .with_note(
                 "spread a `Vec`; for a list, `Vec.fromList xs` has length `xs.length`, and \
                  `Vec.ofList n xs` checks it is `n`",
@@ -4013,6 +4016,73 @@ pub(super) fn check_if_branches(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    let before = crate::both_branches::before(cx, named);
+    let checked = if_branches(cx, binder, cond, then, otherwise, expected, named);
+    checked.map_err(|e| {
+        let branches = (binder, then, otherwise);
+        behind_condition(
+            cx,
+            e,
+            before,
+            cond.span(),
+            branches,
+            named,
+            |cx, test, then, otherwise| {
+                if_branches(cx, None, test, then, otherwise, expected, named)
+            },
+        )
+    })
+}
+
+/// `e`, the error of an `if` on the condition at `cond`, with those of its
+/// branches beside it where the condition is what failed
+/// ([`crate::both_branches::behind_test`]). `check` checks them on the test it
+/// is given.
+#[cold]
+#[inline(never)]
+pub(crate) fn behind_condition(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<crate::both_branches::Before>,
+    cond: Span,
+    (binder, then, otherwise): (Option<&AstName>, &Expr, &Expr),
+    goal: &Value,
+    mut check: impl FnMut(&mut Ctx, &Expr, &Expr, &Expr) -> Result<Term>,
+) -> Diagnostic {
+    // The `else` of an `if` line's readings is the compiler's.
+    let written = otherwise.span();
+    if written.start == written.end {
+        return e;
+    }
+    // Its proof is of a proposition that isn't known.
+    let proof_used =
+        |branch: &Expr| binder.is_some_and(|h| crate::lint::mentions_variable(branch, &h.text));
+    let left_out = |branch: &Expr| proof_used(branch).then(|| Expr::Hole(branch.span()));
+    let (no_then, no_else) = (left_out(then), left_out(otherwise));
+    let branches: Vec<Span> = [(then, &no_then), (otherwise, &no_else)]
+        .into_iter()
+        .filter(|(_, left_out)| left_out.is_none())
+        .map(|(branch, _)| branch.span())
+        .collect();
+    if branches.is_empty() {
+        return e;
+    }
+    let then = no_then.as_ref().unwrap_or(then);
+    let otherwise = no_else.as_ref().unwrap_or(otherwise);
+    let check = &mut |cx: &mut Ctx, test: &Expr| check(cx, test, then, otherwise);
+    crate::both_branches::behind_test(cx, e, before, cond, branches, goal, check)
+}
+
+/// [`check_if_branches`], but for what is behind a condition that fails.
+fn if_branches(
+    cx: &mut Ctx,
+    binder: Option<&AstName>,
+    cond: &Expr,
+    then: &Expr,
+    otherwise: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Term> {
     // A probe's steps: `then` and `else`, each with `h` in scope.
     if binder.is_some()
         && cx.e.records_steps(Span {
@@ -4098,7 +4168,8 @@ fn bare_condition_binds_proof(
         Ok(read?.unwrap_or(false))
     }
     if !lists.is_empty() {
-        return binds(cx, cond, expected);
+        let read = crate::undo::for_a_hint(cx, |cx| binds(cx, cond, expected))?;
+        return Ok(read.unwrap_or(false));
     }
     let read = crate::lint_fact_hints::apart(cx, |cx| binds(cx, cond, expected));
     Ok(read.unwrap_or(false))

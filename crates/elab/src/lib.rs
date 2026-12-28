@@ -59,6 +59,7 @@ pub mod construct_needs;
 pub mod consume;
 mod container_recursion;
 mod cost;
+mod last_check;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
 mod arrow_forall;
@@ -121,6 +122,7 @@ mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
+mod lost_names;
 pub mod main_abilities;
 pub mod marks;
 mod matching;
@@ -212,6 +214,7 @@ pub use kernel::{
 pub use library::{
     ByWord, IndexCache, IndexError, LibraryIndex, core_files_named, use_index_cache,
 };
+pub use lost_names::lost_names;
 pub mod std_dir;
 pub use equations::{is_equation_name, is_function_induct, is_generated_name};
 pub use goals::{ContextAt, EqDecider, GoalSnapshot, StepAt, StepForm};
@@ -1384,13 +1387,7 @@ enum TextKind {
     Other(String),
 }
 
-/// The indefinite article for a type name: `an` before a vowel, `a` otherwise.
-pub(crate) fn article(name: &str) -> &'static str {
-    match name.chars().next() {
-        Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u') => "an",
-        _ => "a",
-    }
-}
+pub(crate) use stitchwort_syntax::{a_type, article};
 
 /// The error for a negative number pattern where a `Nat` is matched.
 fn negative_nat(span: Span) -> Diagnostic {
@@ -4047,7 +4044,8 @@ impl Elaborator {
         )
         .with_label(data_name.span, format!("this {what} can never be built"));
         for span in spans {
-            warning = warning.with_label(span, format!("a `{}` is needed here", data_name.text));
+            warning =
+                warning.with_label(span, format!("{} is needed here", a_type(&data_name.text)));
         }
         self.unit.warnings.push(warning.with_note(
             "a value is built from finitely many constructors, so a type whose every \
@@ -5177,7 +5175,16 @@ impl Elaborator {
                 preadmitted.declining |= decline;
                 decline
             };
-            let before = self.decl.preadmitted.borrow().len();
+            // The proofs too where they are admitted for themselves.
+            let admitted = |e: &Self| {
+                let preadmitted = e.decl.preadmitted.borrow();
+                let proofs = match e.decl.last_check.finishes() {
+                    true => preadmitted.proofs.len(),
+                    false => 0,
+                };
+                preadmitted.len() + proofs
+            };
+            let before = admitted(self);
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
@@ -5201,7 +5208,7 @@ impl Elaborator {
                 self.keep_declared();
             }
             match preadmitted {
-                Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
+                Ok(p) if p.admitted && admitted(self) > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
                 Ok(_) | Err(_) if marks(self) => {}
@@ -5838,9 +5845,13 @@ impl Elaborator {
             }
             // The declaration has failed for good.
             let checked = checked.or_else(|first| {
-                self.cases_followed(first, &before, start.clone(), |e| {
+                let attempt = |e: &mut Self| {
                     e.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations))
-                })
+                };
+                match self.has_last_check(&first) {
+                    true => self.checked_last(first, &before, start.clone(), attempt),
+                    false => self.cases_followed(first, &before, start.clone(), attempt),
+                }
             });
             let checked = checked.map_err(|first| {
                 self.said_where(first, &before, start.clone(), |e| {
@@ -5952,6 +5963,7 @@ impl Elaborator {
             );
         }
         self.decl.cases_followed.no_more_looks();
+        self.decl.last_check.begin(true);
         if !deferred && bodies.len() < members.len() {
             return out;
         }
@@ -9578,10 +9590,13 @@ fn note_written_arm(
     later: &[Span],
 ) -> Result<()> {
     let bound: Vec<usize> = aliases.iter().map(|&(_, level)| level).collect();
-    let why = match impossible_reason(cx, &bound)? {
-        Some(why) if fills_in(cx, goal)? => Some(why),
-        _ => None,
-    };
+    let why = undo::for_a_hint(cx, |cx| {
+        Ok(match impossible_reason(cx, &bound)? {
+            Some(why) if fills_in(cx, goal)? => Some(why),
+            _ => None,
+        })
+    })?
+    .flatten();
     families::note_arm_case(cx, span, alternatives, why, later);
     Ok(())
 }
@@ -9934,26 +9949,25 @@ fn deletable(cx: &mut Ctx, recheck: &Recheck, deleted: &[Span]) -> Result<bool> 
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() + 1);
     decl.errors_only.set(decl.errors_only.get() + 1);
-    let result = (cx.e.compile_top(
-        cx,
-        &rows,
-        recheck.columns,
-        recheck.types,
-        recheck.skip,
-        recheck.span,
-    ))
-    .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+    let result = undo::for_a_hint(cx, |cx| {
+        let checked = (cx.e.compile_top(
+            cx,
+            &rows,
+            recheck.columns,
+            recheck.types,
+            recheck.skip,
+            recheck.span,
+        ))
+        .and_then(|tree| check_tree_from(cx, recheck.start, &tree, recheck.goal));
+        snapshot.restore(cx);
+        checked.map(drop)
+    });
     let decl = &cx.e.decl;
     decl.coverage_only.set(decl.coverage_only.get() - 1);
     decl.errors_only.set(decl.errors_only.get() - 1);
     cx.e.decl.arm_reach.replace(reach);
-    snapshot.restore(cx);
     match result {
-        Ok(_) => Ok(true),
-        Err(e) if undo::recoverable(cx, &e) => {
-            undo::recovered(cx);
-            Ok(false)
-        }
+        Ok(checked) => Ok(checked.is_some()),
         Err(e) if undo::fatal(&e) => Err(e),
         Err(_) => Ok(false),
     }
@@ -10046,8 +10060,9 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
             Some(d) if g.data(d).ctors().is_empty() => {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {} is a `{shown}`, which has no values",
-                    name(cx)
+                    "here {} is {}, which has no values",
+                    name(cx),
+                    a_type(&shown)
                 )));
             }
             Some(d)
@@ -10056,8 +10071,9 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
             {
                 let shown = shown(cx);
                 return Ok(Some(format!(
-                    "here {} is a `{shown}`, which has no constructor that fits",
-                    name(cx)
+                    "here {} is {}, which has no constructor that fits",
+                    name(cx),
+                    a_type(&shown)
                 )));
             }
             _ => {}
@@ -10196,6 +10212,7 @@ fn check_guard<'a>(
         aliases,
         texts,
         written,
+        rhs,
         span,
         ..
     } = leaf
@@ -10317,6 +10334,7 @@ fn check_guard<'a>(
     let mut splits = Vec::new();
     otherwise.split_levels(split_at, &mut splits);
     let outer_splits = std::mem::replace(&mut cx.guard_splits, splits.into());
+    let before = both_branches::before(cx, goal);
     let result = check::check_guard_if(
         cx,
         guard.binder.as_ref(),
@@ -10325,7 +10343,6 @@ fn check_guard<'a>(
         &mut rest,
         goal,
     );
-    cx.guard_splits = outer_splits;
     let result = result
         // The condition failed to elaborate as a pure expression: an operation
         // in it is refused here, where nothing can be sequenced.
@@ -10343,7 +10360,29 @@ fn check_guard<'a>(
             )
             .with_kind(Kind::Ability)
             .with_note("run it before the `match` with `let`, or test it inside the arm")
+        })
+        .map_err(|e| {
+            // The arm can't be checked if it uses the guard's proof.
+            let uses_proof = guard
+                .binder
+                .as_ref()
+                .is_some_and(|h| rhs.is_some_and(|rhs| lint::mentions_variable(rhs, &h.text)));
+            let mut no_arm = check::CheckedBranch {
+                run: |cx: &mut Ctx, goal: &Value| Ok(cx.fresh_meta_of(goal)),
+                hides_proof: false,
+                spans: Vec::new,
+            };
+            let then: &mut dyn check::IfBranch = match uses_proof {
+                true => &mut no_arm,
+                false => &mut then,
+            };
+            let arms = [then.spans(), otherwise.written_arms()].concat();
+            let check = &mut |cx: &mut Ctx, test: &Expr| {
+                check::check_guard_if(cx, None, test, &mut *then, &mut rest, goal)
+            };
+            both_branches::behind_test(cx, e, before, guard.span, arms, goal, check)
         });
+    cx.guard_splits = outer_splits;
     cx.reset(mark);
     cx.set_shown_names(saved_names);
     cx.order = saved_order;

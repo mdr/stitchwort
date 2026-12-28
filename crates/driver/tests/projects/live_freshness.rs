@@ -8,7 +8,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{LiveFile, LiveProject, Progress};
 
-const STACK: usize = 64 * 1024 * 1024;
+// The stack of the check cache's tests: with it, and with navigation, `task
+// test:warm` has filled the test std cache.
+use crate::check_cache::STACK;
 
 const ALPHA: &str = "namespace Alpha
 
@@ -189,5 +191,63 @@ fn a_panicking_check_stops_watching_the_cancel_flag() {
             !session.elab.kernel.machine.budget.cancel_requested(),
             "the flag is still watched"
         );
+    })
+}
+
+/// Where a file's syntax error lost the name `Short`, the editor leads a use of
+/// it to that error, in the file, in its namespace and in others, and offers no
+/// import of the library's `Std.Postgres.Cut.Short` (SW-8851).
+#[test]
+fn a_name_lost_to_a_syntax_error_is_not_looked_for_in_the_library() {
+    let using = |namespace: &str, rest: &str, name: &str| {
+        format!(
+            "namespace {namespace}\n\nimport Std (Nat)\n{rest}\ndef use (s: {name}): Nat := 1\n"
+        )
+    };
+    let files = [
+        // `typ` for `type`: the parser finds no declaration here.
+        (
+            "src/Orders.sw",
+            using(
+                "Orders",
+                "\ntyp Short where\n  | MkShort Nat\n\ndef one: Nat := 1\n",
+                "Short",
+            ),
+        ),
+        (
+            "src/More.sw",
+            using("Orders", "", "Short").replace("use", "more"),
+        ),
+        (
+            "src/Wild.sw",
+            using("Wild", "import Orders (..)\n", "Short"),
+        ),
+        (
+            "src/Forgot.sw",
+            using("Forgot", "import Orders (one)\n", "Short"),
+        ),
+        ("src/Dotted.sw", using("Dotted", "", "Orders.Short")),
+    ];
+    with_stack(STACK, || {
+        let texts = (files.iter()).map(|(path, text)| (path.to_string(), text.clone()));
+        let config = Some("sources: [src]\n".to_string());
+        let mut live =
+            LiveProject::new_loading_on_demand(session(), "lost", config, texts.collect());
+        while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+        let answers = live.answers();
+        for (path, _) in &files {
+            let place = stitchwort_driver::live::Place::Program(path.to_string());
+            let found: Vec<_> = (answers[&place].diagnostics.iter())
+                .filter(|d| d.code == "E-UNKNOWN-NAME")
+                .collect();
+            assert_eq!(found.len(), 1, "{path}: {found:?}");
+            assert!(found[0].import.is_none(), "{path}: {found:?}");
+            let shown = format!("{:?}", found[0]);
+            assert!(!shown.contains("Postgres"), "{path}: {shown}");
+            assert!(
+                shown.contains("has a syntax error, and seems to declare `Short`"),
+                "{path}: {shown}"
+            );
+        }
     })
 }

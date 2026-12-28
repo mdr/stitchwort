@@ -127,6 +127,20 @@ class ExampleRun(unittest.TestCase):
         self.assertEqual(order, [*examples, examples[0], examples[2]])
         self.assertEqual(printed.getvalue(), f"{examples[2].name}: over\n")
 
+    def test_a_name_that_matches_nothing_fails_a_run_whose_examples_are_right(self):
+        def verdict(*of):
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                return RUN.verdict(*of), said.getvalue()
+
+        self.assertEqual(verdict(2, 2, []), (0, ""))
+        self.assertEqual(verdict(1, 2, []), (1, ""))
+        code, said = verdict(2, 2, ["gone", "lost"])
+        self.assertEqual(code, 2)
+        self.assertIn("contains `gone`, `lost` (the only thing wrong)", said)
+        self.assertEqual(verdict(1, 2, ["gone"])[0], 1)
+        self.assertEqual(verdict(0, 0, ["gone"])[0], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

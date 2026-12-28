@@ -434,7 +434,12 @@ fn the_library_lowers_and_its_tests_agree() {
             .map(DefId)
             .filter(|id| g.def(*id).body().is_some() || g.env.builtins().primitive(*id).is_some())
             .collect();
+        stitchwort_rt::erasure::census_rebuilds();
         let program = lower_definitions(g, session.elab.options.limits, &ids).expect("lowers");
+        // As `the_library_s_determined_fields` says of the library without
+        // its tests.
+        let census = stitchwort_rt::erasure::take_census();
+        assert!(census.is_empty(), "rebuilds that call: {census:#?}");
         well_formed(&program, "the library");
         let ran = run_tests(&session, &program, "the library", true, |_| true);
         eprintln!("ran {ran} library tests on the IR");
@@ -468,11 +473,13 @@ fn the_library_rebuilds_its_determined_fields() {
 /// store, since the constructor's indices determine them
 /// (docs/proposals/erase-determined-fields.md), and the census of their
 /// rebuilds that cost a call where reading a stored field didn't (none):
-/// a change to either shows up in review.
+/// a change to either shows up in review. The library comes from the test std
+/// cache, so without its tests, which have no data types;
+/// [`the_library_lowers_and_its_tests_agree`] takes the census with them.
 #[test]
 fn the_library_s_determined_fields() {
     with_stack(STACK, || {
-        let session = Session::with_library_tests();
+        let session = Session::eager();
         let g = &session.elab.ev();
         let ids: Vec<DefId> = (0..g.env.defs().len())
             .map(DefId)

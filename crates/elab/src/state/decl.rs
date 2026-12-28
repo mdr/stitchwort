@@ -649,6 +649,9 @@ pub(crate) struct Decl {
     /// Which `cases` ran out, and whether the body is being checked again for
     /// them ([`crate::cases_followed`]).
     pub(crate) cases_followed: crate::cases_followed::Followed,
+    /// What the checks of the body only noted, and whether it is being checked
+    /// once more for that ([`crate::last_check`]).
+    pub(crate) last_check: crate::last_check::LastCheck,
     /// The failed `match`es that may be on the wrong expression, and the look
     /// at them for the message ([`crate::said_where`]).
     pub(crate) said_where: crate::said_where::SaidWhere,
@@ -876,6 +879,7 @@ impl Decl {
             search_rows,
             failed_cases,
             cases_followed,
+            last_check,
             said_where,
             both_branches,
             case_lines,
@@ -1000,6 +1004,7 @@ impl Decl {
             ("search_rows", search_rows.borrow().is_none()),
             ("failed_cases", failed_cases.borrow().is_empty()),
             ("cases_followed", cases_followed.is_empty()),
+            ("last_check", last_check.is_empty()),
             ("said_where", said_where.is_empty()),
             ("both_branches", both_branches.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),

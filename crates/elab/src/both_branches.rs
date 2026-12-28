@@ -8,7 +8,8 @@
 //!
 //! So a failed `if` only notes which branch it didn't come to
 //! ([`BothBranches::left`]). Where the declaration has failed for good, and an
-//! error it is about to report is in the branch before one of those, the body
+//! error it is about to report is in the branch before one of those, or isn't
+//! reported as it awaited a run that the search ended before, the body
 //! is checked once more, and each `if` goes on to its other branch as a
 //! `match` does ([`Elaborator::both_branches`]). Of that check only the errors
 //! in the branches not come to before are kept, as the errors of other arms
@@ -34,6 +35,17 @@
 //! - where a proof in it lacks the fact of a plain `Bool` test, the way that
 //!   gives the branches that fact decides (`check::check_if_in`).
 //!
+//! **A wrong test** (SW-8920) hides both branches, as neither is come to. The
+//! last look checks them all the same, on a test nothing is known of
+//! ([`behind_test`]). A branch may be right only for what the test says, so not
+//! told are:
+//! - the errors of a proof search there. It has a false fact to use besides, so
+//!   it finds what it would by the right test's;
+//! - anything of a branch that mentions the test's proof, `h` in `if h: P`;
+//! - an error that a run of a computation might mend;
+//! - in a proof, whose goal the test may change, all but certain errors;
+//! - an `if` line's branch: what the line is read as depends on its test.
+//!
 //! **What it costs** a declaration that fails so: at most the steps it took to
 //! fail, or [`LEAST`] if that is more. Nothing elsewhere.
 //!
@@ -46,9 +58,10 @@
 use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::Head;
 use stitchwort_core::{Term, Value};
-use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::ast::{Expr, Name as AstName};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Elaborator;
@@ -61,13 +74,16 @@ use crate::{effects, lift, retries};
 /// quarter of a second.
 const LEAST: u64 = 5_000_000;
 
-/// An `if` whose first branch failed.
+/// An `if` whose first branch failed, or whose test did.
 #[derive(PartialEq)]
 struct Left {
     /// Where what failed is written.
     failed: Vec<Span>,
-    /// Where the branch is that wasn't checked.
+    /// Where the branches are that weren't checked.
     unchecked: Vec<Span>,
+    /// Whether a run of a computation might mend what failed: if the search
+    /// ends before anything is run, that isn't told.
+    awaits_run: bool,
 }
 
 /// `state::Decl::both_branches`.
@@ -132,10 +148,7 @@ pub(crate) fn check(
     otherwise: &mut dyn IfBranch,
     branch: &mut dyn FnMut(&mut Ctx, bool, &mut dyn IfBranch) -> Result<Term>,
 ) -> Result<(Term, Term)> {
-    let before = match cx.e.decl.both_branches.looking() {
-        true => Some(before_first(cx, goal)),
-        false => None,
-    };
+    let before = before(cx, goal);
     match branch(cx, true, then) {
         Ok(then) => match (branch(cx, false, otherwise), before) {
             (Err(mut e), Some((_, true))) => {
@@ -151,7 +164,7 @@ pub(crate) fn check(
         Err(e) => {
             let mut other = |cx: &mut Ctx| branch(cx, false, otherwise);
             if !cx.e.decl.both_branches.looking() {
-                note(cx, &e, then, otherwise);
+                note(cx, &e, then.spans(), otherwise.spans());
                 return Err(e);
             }
             Err(with_other(cx, e, before, &mut other))
@@ -160,10 +173,17 @@ pub(crate) fn check(
 }
 
 /// What there was before an `if`, and whether a type around it isn't worked
-/// out: its own, `goal`, or a variable's.
+/// out: its own, or a variable's.
+pub(crate) type Before = (Box<Snapshot>, bool);
+
+/// [`Before`] an `if` whose type is `goal`, in the last look.
+pub(crate) fn before(cx: &Ctx, goal: &Value) -> Option<Before> {
+    (cx.e.decl.both_branches.looking()).then(|| before_first(cx, goal))
+}
+
 #[cold]
 #[inline(never)]
-fn before_first(cx: &Ctx, goal: &Value) -> (Box<Snapshot>, bool) {
+fn before_first(cx: &Ctx, goal: &Value) -> Before {
     let known = |ty: &Value| {
         crate::check::unknowns_in(cx, ty)
             .is_some_and(|unknowns| unknowns.iter().all(|(_, solution)| solution.is_some()))
@@ -174,13 +194,14 @@ fn before_first(cx: &Ctx, goal: &Value) -> (Box<Snapshot>, bool) {
 
 #[cold]
 #[inline(never)]
-fn note(cx: &Ctx, e: &Diagnostic, then: &dyn IfBranch, otherwise: &dyn IfBranch) {
+fn note(cx: &Ctx, e: &Diagnostic, failed: Vec<Span>, unchecked: Vec<Span>) {
     if undo::stops_arms(e) {
         return;
     }
     let new = Left {
-        failed: then.spans(),
-        unchecked: otherwise.spans(),
+        failed,
+        unchecked,
+        awaits_run: e.awaits_run(),
     };
     let mut left = cx.e.decl.both_branches.left.borrow_mut();
     if !left.contains(&new) {
@@ -224,7 +245,7 @@ pub(crate) fn note_untyped(cx: &Ctx, argument: &Expr, before: usize, e: &Diagnos
 fn with_other(
     cx: &mut Ctx,
     e: Diagnostic,
-    before: Option<(Box<Snapshot>, bool)>,
+    before: Option<Before>,
     other: &mut dyn FnMut(&mut Ctx) -> Result<Term>,
 ) -> Diagnostic {
     let ran_out = |cx: &Ctx| cx.g().machine.budget.exhausted().is_some();
@@ -257,6 +278,86 @@ fn with_other(
     let (first, others) = undo::first_failed(vec![e, second]).expect("two errors");
     cx.e.attempt.branch_errors.borrow_mut().extend(others);
     first
+}
+
+/// What stands in for a test that failed, in the last look, and the false fact
+/// beside it. Not names of the reader's: no error that is told may show them.
+const TESTED: &str = "%tested";
+const NEVER: &str = "%never";
+
+/// `e`, the error of an `if` whose type is `goal`. If that is at its test,
+/// which is written at `test`, the branches, at `branches`, weren't checked: so
+/// the last look has `check` do that, given a test to put there, and `e` is
+/// given back with their errors beside it ([the module](self)).
+#[cold]
+#[inline(never)]
+pub(crate) fn behind_test(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    before: Option<Before>,
+    test: Span,
+    branches: Vec<Span>,
+    goal: &Value,
+    check: &mut dyn FnMut(&mut Ctx, &Expr) -> Result<Term>,
+) -> Diagnostic {
+    if !e.primary_span().is_some_and(|at| lift::within(test, at)) {
+        return e;
+    }
+    if before.is_none() {
+        note(cx, &e, vec![test], branches);
+        return e;
+    }
+    with_other(cx, e, before, &mut |cx| {
+        let proof = crate::check::proof_expected(cx, goal).unwrap_or(true);
+        let told = |e: &Diagnostic| match proof || e.cases_failure().is_some() {
+            true => e.is_certain(),
+            // Where the test's own error ends the search, nothing in the
+            // branches has been run.
+            false => !e.awaits_run() && !crate::check::wants_test_fact(e),
+        };
+        let noted = cx.e.attempt.branch_errors.borrow().len();
+        let mark = cx.mark();
+        let checked = on_any_test(cx, test, check);
+        cx.reset(mark);
+        let e = match checked {
+            Err(e) if !undo::stops_arms(&e) => e,
+            checked => return checked,
+        };
+        let mut errors = cx.e.attempt.branch_errors.borrow_mut();
+        let mut found = vec![e];
+        found.extend(errors.split_off(noted));
+        let beside: Vec<Diagnostic> = found.iter_mut().flat_map(|e| e.take_beside()).collect();
+        found.extend(beside);
+        found.retain(told);
+        match undo::first_failed(found) {
+            Some((first, others)) => {
+                errors.extend(others);
+                Err(first)
+            }
+            None => Ok(Term::Var(0)),
+        }
+    })
+}
+
+/// `check` given a `Bool` nothing is known of, where a false fact is in scope.
+fn on_any_test(
+    cx: &mut Ctx,
+    test: Span,
+    check: &mut dyn FnMut(&mut Ctx, &Expr) -> Result<Term>,
+) -> Result<Term> {
+    let (bool_data, no) = crate::check::builtin_ctor(cx, Builtin::False)?;
+    cx.bind(TESTED, Value::Data(bool_data, Vec::new().into()));
+    let never = crate::logic::true_prop(cx, Term::Ctor(bool_data, no, Vec::new()))?;
+    let never = cx.eval(&never)?;
+    // Not `_`, which `cases` doesn't see behind the branch's own.
+    cx.bind(NEVER, never);
+    check(
+        cx,
+        &Expr::Var(AstName {
+            text: TESTED.to_string(),
+            span: test,
+        }),
+    )
 }
 
 /// Whether one of the errors noted since there were `noted`, in the branches
@@ -335,8 +436,12 @@ impl Elaborator {
                 .filter(|e| !e.is_untold())
                 .filter_map(Diagnostic::primary_span)
                 .collect();
+            // Then nothing that awaited a run was run.
+            let ended_early = first.is_certain() || first.unavoidable().is_some();
             let unchecked: Vec<Span> = (left.into_iter())
-                .filter(|l| told.iter().any(|&at| within(&l.failed, at)))
+                .filter(|l| {
+                    (ended_early && l.awaits_run) || told.iter().any(|&at| within(&l.failed, at))
+                })
                 .flat_map(|l| l.unchecked)
                 .collect();
             let untyped: Vec<Span> = (untyped.into_iter())

@@ -260,6 +260,16 @@ impl Elaborator {
         self.session.project.set_syntax_errors(errors);
     }
 
+    /// The names each namespace with a syntax error seems to declare and
+    /// doesn't ([`crate::lost_names`]): a use of one leads to the syntax error.
+    /// The name of a file on its own without a namespace line is empty.
+    pub fn set_lost_names(
+        &mut self,
+        lost: BTreeMap<String, Vec<(String, stitchwort_syntax::Span)>>,
+    ) {
+        self.session.project.set_lost_names(lost);
+    }
+
     /// The keys each project namespace whose files parsed declares, with
     /// what each names ([`sketch::declared_in`], with the namespace), for
     /// doc links and the hints of an unknown field (call with
