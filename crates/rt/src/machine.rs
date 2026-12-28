@@ -781,9 +781,8 @@ impl State {
                         self.regs.truncate(at);
                         return Err(e);
                     }
-                    if let PrimOp::Text(
-                        TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat,
-                    ) = op
+                    if let PrimOp::Text(t) = op
+                        && t.joins()
                     {
                         let refs: SmallVec<[&Value; 4]> = self.regs[at..].iter().collect();
                         let cost = prims::text_build_cost(
@@ -1500,9 +1499,8 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         save!();
                         st.charge(prims::text_repeat_cost(&reg!(o[0]), &reg!(o[1]))?)?;
                     }
-                    if let PrimOp::Text(
-                        TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat,
-                    ) = op
+                    if let PrimOp::Text(t) = op
+                        && t.joins()
                     {
                         let refs: SmallVec<[&Value; 4]> =
                             o.iter().map(|r| &st.regs[base + *r as usize]).collect();

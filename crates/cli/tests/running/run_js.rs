@@ -394,6 +394,57 @@ def main (): {IO} () :=
     );
 }
 
+/// The same of `Text.joinWith` and `List.joinWith`, on every runner that has
+/// natives: too long a text is refused before any of it is copied, also
+/// where only the separators make it too long, and small joins are what the
+/// definition says. (SW-9000: without a native each ran until the memory was
+/// full, so run this under a memory cap.)
+#[test]
+fn a_join_too_long_for_a_text_is_refused_before_it_is_built() {
+    let path = source_file(
+        "join-with.sw",
+        r#"
+import Std (IO, List, Nat, Text)
+
+def main (): {IO} () :=
+  IO.print (Text.joinWith ["é😀", "", "\u{E000}b", "😁"] "→😀" ++ Text.joinWith [] "x" ++ Text.joinWith ["c"] "x")
+  IO.print (["a", "", "b"].joinWith "")
+  let n := (IO.readAll ()).trim.toNat.getOr 0
+  let part := Text.repeat "ab😀de" (n / 10)
+  let parts := (List.range 0 1000).map (_ => if n % 10 == 0 then part else "")
+  IO.print "${(if n % 10 == 2 then parts.joinWith part else Text.joinWith parts (if n % 10 == 0 then "😀" else part)).length}"
+"#,
+    );
+    let small = "é😀→😀→😀\u{E000}b→😀😁c\nab\n";
+    for (input, length) in [("200", 100_999), ("201", 99_900), ("202", 99_900)] {
+        let ran = same_both_ways(&path, input.as_bytes(), false);
+        assert_eq!(text(&ran.stdout), format!("{small}{length}\n"));
+    }
+    for flag in ["--native", "--machine", "--js"] {
+        if flag == "--native" && !cfg!(feature = "native") {
+            continue;
+        }
+        for input in ["10000000", "10000001", "10000002"] {
+            let file = source_file("join-with.txt", input);
+            let output = crate::common::cli_plain("run")
+                .args([flag, "--cache-dir", CACHE])
+                .arg(&path)
+                .env("NODE_OPTIONS", "--max-old-space-size=300")
+                .stdin(std::fs::File::open(&file).expect("open the input"))
+                .output()
+                .expect("run stitchwort");
+            let stderr = text(&output.stderr);
+            assert_eq!(output.status.code(), Some(2), "{flag} {input}: {stderr}");
+            assert_eq!(text(&output.stdout), small, "{flag} {input}");
+            assert!(
+                stderr.contains("more than a text can hold")
+                    || stderr.contains("a text of more characters than a text can hold"),
+                "{flag} {input}: {stderr}"
+            );
+        }
+    }
+}
+
 /// Running out of stack names the function that recursed (from the engine's
 /// stack trace).
 #[test]

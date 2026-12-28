@@ -47,9 +47,22 @@ pub enum TextNative {
     TextGetLt,
     TextSlice,
     TextConcat,
+    TextJoinWith,
 }
 
 impl TextNative {
+    /// Whether it makes one text of several, so that the length of its
+    /// result is asked for before it is built (`prims::text_build_cost`).
+    pub fn joins(self) -> bool {
+        matches!(
+            self,
+            TextNative::TextAppend
+                | TextNative::TextJoin
+                | TextNative::TextJoinWith
+                | TextNative::TextConcat
+        )
+    }
+
     /// Whether the JS backend has it. Those it hasn't run their
     /// definitions there (stage T3 of docs/proposals/file-io-and-text.md
     /// adds them).
@@ -185,6 +198,11 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
         Builtin::TextConcat,
         TextNative::TextConcat,
         "38ce6872fbb00b2cb83f74dd333fb01bee7204b6845b8374232ea79b063b0c50",
+    ),
+    (
+        Builtin::TextJoinWith,
+        TextNative::TextJoinWith,
+        "6681d64f315b56364c3a90f78824c2f97fe462574b7d8e8144ebfd6be3a4e097",
     ),
 ];
 

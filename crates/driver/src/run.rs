@@ -33,7 +33,7 @@ use stitchwort_rt::host::table::{self, HostState, Wire};
 use stitchwort_rt::host::trace as host_trace;
 pub use stitchwort_rt::host::{ConsoleInfo, NoTerminal, Terminal};
 use stitchwort_rt::host::{
-    args, print_error, random_seed, read_all, read_bytes, read_line, write_text,
+    args, print_error, random_seed, read_all, read_bytes, read_line, write_line, write_text,
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -859,10 +859,7 @@ impl Session {
                 // `print`, `readLine` and `readAll` leave keys mode first
                 // (D1260).
                 terminal.keys_mode(false, output)?;
-                output
-                    .write_all(text.as_bytes())
-                    .and_then(|()| output.write_all(b"\n"))
-                    .map_err(RunError::Write)?;
+                write_line(output, &text)?;
                 trace(Event::Print(text));
                 s.unit()
             }

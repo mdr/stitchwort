@@ -649,18 +649,38 @@ import { execFileSync as __execFileSync } from "node:child_process";
       }
     }
   };
+  // `held[HELD_WRITING]` tells the launcher that this thread has bytes in
+  // hand to write (`WORKER_WRITES`), and this thread that a signal is
+  // ending the run (`RUN_ENDS`): the launcher waits for a write that has
+  // begun, writes what is held itself, and ends the run, so no other write
+  // begins, and this thread only waits for that.
+  const HELD_WRITING = 2;
+  const WORKER_WRITES = 1, RUN_ENDS = 2;
+  const writing = (write) => {
+    if ((Atomics.or(held, HELD_WRITING, WORKER_WRITES) & RUN_ENDS) !== 0) {
+      Atomics.and(held, HELD_WRITING, ~WORKER_WRITES);
+      for (;;) Atomics.wait(sleeper, 0, 0);
+    }
+    try {
+      write();
+    } finally {
+      Atomics.and(held, HELD_WRITING, ~WORKER_WRITES);
+    }
+  };
   const flush = () => {
     if (Atomics.load(held, HELD_LENGTH) === 0) return;
-    lockHeld();
-    let bytes;
-    try {
-      // A copy: the launcher may take the lock once it is released.
-      bytes = Buffer.from(heldBytes.subarray(0, held[HELD_LENGTH]));
-      held[HELD_LENGTH] = 0;
-    } finally {
-      unlockHeld();
-    }
-    writeAll(bytes);
+    writing(() => {
+      lockHeld();
+      let bytes;
+      try {
+        // A copy: the launcher may take the lock once it is released.
+        bytes = Buffer.from(heldBytes.subarray(0, held[HELD_LENGTH]));
+        held[HELD_LENGTH] = 0;
+      } finally {
+        unlockHeld();
+      }
+      writeAll(bytes);
+    });
   };
   // Keys mode (docs/proposals/terminal-io.md §4.3, §4.7) through `stty` on
   // standard input. The launcher restores whatever is still on at the end.
@@ -711,7 +731,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
     const room = text.length * 3 + 1;
     if (room > heldBytes.length) {
       flush();
-      writeAll(Buffer.from(text + "\n", "utf8"));
+      writing(() => writeAll(Buffer.from(text + "\n", "utf8")));
       return;
     }
     if (held[HELD_LENGTH] + room > heldBytes.length) flush();
@@ -965,7 +985,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
       }
       case SHAPE.write:
         flush();
-        writeAll(Buffer.from(op[SHAPE.writeText], "utf8"));
+        writing(() => writeAll(Buffer.from(op[SHAPE.writeText], "utf8")));
         return { tag: SHAPE.unit };
       case SHAPE.randomSeed: {
         // Eight random bytes as a `Nat`, a bigint: the OS's entropy.
@@ -1337,11 +1357,13 @@ const restoreTerminal = (limits = {}) => {
   }
 };
 // What the program has printed and the worker hasn't written yet (see the
-// worker): [lock, length], and the bytes. The worker computes without
-// yielding, so only this thread can write them when a signal comes.
-const held = new Int32Array(new SharedArrayBuffer(8));
+// worker): [lock, length, writing], and the bytes. The worker computes
+// without yielding, so only this thread can write them when a signal comes.
+const held = new Int32Array(new SharedArrayBuffer(12));
 const heldBytes = new Uint8Array(new SharedArrayBuffer(1 << 18));
 const LAUNCHER_HOLDS = 2;
+const HELD_WRITING = 2;
+const WORKER_WRITES = 1, RUN_ENDS = 2;
 // Takes the bytes not yet written. The worker holds the lock for a few
 // operations on memory only, so the wait is bounded; a worker that died
 // holding it isn't waited for.
@@ -1356,10 +1378,13 @@ const takeHeld = () => {
   return bytes;
 };
 // `process.exit` would hang while the worker is blocked reading standard
-// input, so a signal puts the terminal back, writes what the program had
-// printed, then takes its default action. Standard output may be a pipe
-// that is full and that nobody reads: the write gets half a second, and a
-// second signal ends the run at once, unless it is the first one again.
+// input, so a signal puts the terminal back, has what the program had
+// printed written, then takes its default action. That is a write the
+// worker has begun (a large text may be more than a pipe holds), which this
+// waits for, then what is held; from here on the worker begins no other.
+// Standard output may be a pipe that is full and that nobody reads: the
+// writing gets half a second in all, and a second signal ends the run at
+// once, unless it is the first one again.
 // `timeout`, and a terminal that closes, signal the whole process group, and
 // `stitchwort` passes on the signal it gets too, so this process gets one
 // request twice or more. The copies are milliseconds apart; a second Ctrl-C
@@ -1368,20 +1393,25 @@ const SAME_REQUEST_MS = 200;
 // When the run began to end: null while it isn't ending.
 let endingSince = null;
 const writeHeldThen = (end) => {
-  const bytes = takeHeld();
-  if (bytes.length === 0) {
-    end();
-    return;
-  }
+  Atomics.or(held, HELD_WRITING, RUN_ENDS);
   setTimeout(end, 500);
-  const writeFrom = (offset) => {
+  const writeFrom = (bytes, offset) => {
     write(1, bytes, offset, bytes.length - offset, null, (e, written) => {
-      if (e && e.code === "EAGAIN") setTimeout(() => writeFrom(offset), 2);
+      if (e && e.code === "EAGAIN") setTimeout(() => writeFrom(bytes, offset), 2);
       else if (e || offset + written >= bytes.length) end();
-      else writeFrom(offset + written);
+      else writeFrom(bytes, offset + written);
     });
   };
-  writeFrom(0);
+  const afterTheWorker = () => {
+    if ((Atomics.load(held, HELD_WRITING) & WORKER_WRITES) !== 0) {
+      setTimeout(afterTheWorker, 2);
+      return;
+    }
+    const bytes = takeHeld();
+    if (bytes.length === 0) end();
+    else writeFrom(bytes, 0);
+  };
+  afterTheWorker();
 };
 // `stitchwort` removes the folder it made for this run, which this file is
 // in, when the run is over. Once it is gone this process does, as its last

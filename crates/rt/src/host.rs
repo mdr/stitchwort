@@ -4,7 +4,7 @@
 //! they read input and report errors exactly alike.
 
 use std::fmt;
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, BufRead, IoSlice, Read, Write};
 
 use stitchwort_core::ResourceError;
 use stitchwort_syntax::{Diagnostic, Span};
@@ -318,6 +318,24 @@ pub fn read_bytes(
     }
     *lines += bytes.iter().filter(|&&b| b == b'\n').count();
     Ok(Some(bytes))
+}
+
+/// `IO.print`: the text and a line ending, offered to `output` in one call,
+/// so that one that a signal flushes takes the whole line or none of it.
+pub fn write_line(output: &mut impl Write, text: &str) -> Result<(), RunError> {
+    let mut parts = [IoSlice::new(text.as_bytes()), IoSlice::new(b"\n")];
+    let mut left = &mut parts[..];
+    // The line ending is never empty, so something is always left to write
+    // until all of it is.
+    while !left.is_empty() {
+        match output.write_vectored(left) {
+            Ok(0) => return Err(RunError::Write(io::ErrorKind::WriteZero.into())),
+            Ok(n) => IoSlice::advance_slices(&mut left, n),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(RunError::Write(e)),
+        }
+    }
+    Ok(())
 }
 
 /// `IO.write`: the text, with no line ending, then a flush.

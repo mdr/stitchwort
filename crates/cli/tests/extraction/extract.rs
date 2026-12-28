@@ -2897,6 +2897,8 @@ for (const [a, b] of pairs) {
   for (const name of ["same", "order", "less", "join", "contains"]) agree(name, a, b);
   agree("joinOn", ",", [a, b]);
   agree("joinOn", "\u{1F600}", [a, "", b]);
+  agree("joinWith", b, [a, "", b, a]);
+  agree("joinWith", a, [b]);
   agree("lengths", [a, b]);
   agree("prefixAll", [a, b]);
   agree("texts", [[...a], [...b]]);
@@ -2909,6 +2911,7 @@ for (const [a, b] of pairs) {
 }
 for (let i = 0; i < 300; i++) {
   agree("joinOn", pick(awkward), Array.from({ length: Math.floor(random() * 6) }, () => randomText(6)));
+  agree("joinWith", randomText(4), Array.from({ length: Math.floor(random() * 6) }, () => randomText(6)));
   agree("toNat", Array.from({ length: Math.floor(random() * 30) }, () => pick(["0", "1", "7", "9"])).join("") + (random() < 0.2 ? pick(awkward) : ""));
 }
 for (const n of [0n, 1n, 9n, 10n, 99n, 100n, 2n ** 64n, 10n ** 40n - 1n, 10n ** 40n]) agree("fromNat", n);
