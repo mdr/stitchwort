@@ -22,9 +22,11 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
+use stitchwort_core::collections::HashMap;
+use stitchwort_elab::LibraryIndex;
 use stitchwort_elab::cache::{Key, Store};
 
 use crate::check_cache::{ClaimStore, Claims, LIBRARY_UNIT_PREFIX};
@@ -57,6 +59,9 @@ struct Shared {
     /// every session starts with).
     next: AtomicUsize,
     files: usize,
+    /// The files in another order, for a fill that nothing else waits on
+    /// file by file ([`fill_and_wait`]).
+    chains: Option<Chains>,
     /// The units of the library files that have an entry, as far as any
     /// thread has seen.
     ready: Mutex<BTreeSet<String>>,
@@ -68,15 +73,34 @@ struct Shared {
 }
 
 impl Shared {
-    fn new(files: usize) -> Arc<Shared> {
-        Arc::new(Shared {
+    fn new(files: usize) -> Shared {
+        Shared {
             claims: Arc::new(Claims::new(CLAIM_PATIENCE)),
             next: AtomicUsize::new(1),
             files,
+            chains: None,
             ready: Mutex::default(),
             stop: Arc::default(),
             walking: AtomicUsize::new(0),
-        })
+        }
+    }
+
+    /// The next library file for a helper, if there is one.
+    fn take(&self) -> Option<usize> {
+        match &self.chains {
+            Some(chains) => chains.take(),
+            None => {
+                let file = self.next.fetch_add(1, Ordering::Relaxed);
+                (file <= self.files).then_some(file)
+            }
+        }
+    }
+
+    /// The helper that took `file` is done with it: `checked` or not.
+    fn done(&self, file: usize, checked: bool) {
+        if let Some(chains) = &self.chains {
+            chains.done(file, checked);
+        }
     }
 
     fn ready(&self) -> MutexGuard<'_, BTreeSet<String>> {
@@ -87,6 +111,106 @@ impl Shared {
         if unit.starts_with(LIBRARY_UNIT_PREFIX) {
             self.ready().insert(unit.to_string());
         }
+    }
+}
+
+/// The library's files in the order that ends soonest. A helper takes a file
+/// only when those that it needs are checked, so it never waits for one that
+/// another helper is in the middle of while there are others to check; and
+/// among those, the one with the longest chain of files waiting for it. In
+/// canonical order two of four helpers stood still for most of a fill,
+/// waiting for the long files of `Sql/`, one after the other.
+struct Chains {
+    /// By file: the files that need it.
+    needed_by: HashMap<usize, Vec<usize>>,
+    /// By file: the text of the longest chain that begins with it, in bytes.
+    lengths: HashMap<usize, usize>,
+    work: Mutex<Work>,
+    changed: Condvar,
+}
+
+struct Work {
+    /// By file: how many of those it needs aren't checked yet.
+    lacking: HashMap<usize, usize>,
+    /// The files to take, with their chains' lengths.
+    free: BTreeSet<(usize, usize)>,
+    /// How many files helpers have taken and aren't done with.
+    taken: usize,
+}
+
+impl Chains {
+    /// For the files `roots` and those they need.
+    fn new(index: &LibraryIndex, roots: &BTreeSet<usize>) -> Chains {
+        // The files of a cycle are the caller's to report.
+        let order = index.load_order(roots, &|_| false).unwrap_or_default();
+        let mut needed_by: HashMap<usize, Vec<usize>> = HashMap::default();
+        let mut lengths: HashMap<usize, usize> = HashMap::default();
+        let mut lacking: HashMap<usize, usize> = HashMap::default();
+        for &file in &order {
+            let needs = &index.files[file].edges;
+            lacking.insert(file, needs.len());
+            for &needed in needs {
+                needed_by.entry(needed).or_default().push(file);
+            }
+        }
+        // Those that need a file come after it.
+        for &file in order.iter().rev() {
+            let after = (needed_by.get(&file).into_iter().flatten())
+                .map(|next| lengths[next])
+                .max();
+            lengths.insert(file, index.files[file].text.len() + after.unwrap_or(0));
+        }
+        let free = (lacking.iter())
+            .filter(|(_, n)| **n == 0)
+            .map(|(file, _)| (lengths[file], *file))
+            .collect();
+        Chains {
+            needed_by,
+            lengths,
+            work: Mutex::new(Work {
+                lacking,
+                free,
+                taken: 0,
+            }),
+            changed: Condvar::new(),
+        }
+    }
+
+    fn work(&self) -> MutexGuard<'_, Work> {
+        self.work.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The next file to check, waiting for one while a helper may yet free
+    /// some. `None` when no more will come.
+    fn take(&self) -> Option<usize> {
+        let mut work = self.work();
+        loop {
+            if let Some((_, file)) = work.free.pop_last() {
+                work.taken += 1;
+                return Some(file);
+            }
+            if work.taken == 0 {
+                return None;
+            }
+            work = (self.changed.wait(work)).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// Frees the files that lacked only `file`, if it is `checked`.
+    fn done(&self, file: usize, checked: bool) {
+        let mut work = self.work();
+        work.taken -= 1;
+        let next = self.needed_by.get(&file).filter(|_| checked);
+        for &next in next.into_iter().flatten() {
+            if let Some(lacking) = work.lacking.get_mut(&next) {
+                *lacking -= 1;
+                if *lacking == 0 {
+                    work.free.insert((self.lengths[&next], next));
+                }
+            }
+        }
+        drop(work);
+        self.changed.notify_all();
     }
 }
 
@@ -170,7 +294,7 @@ impl LibraryFill {
     /// Makes `session` load through the check cache that `help` names,
     /// with helpers from the first library file that has no entry on.
     pub fn new(session: &mut Session, help: Help) -> LibraryFill {
-        let shared = Shared::new(session.elab.library_file_count());
+        let shared = Arc::new(Shared::new(session.elab.library_file_count()));
         let claims = ClaimStore::new((help.make_store)(), shared.claims.clone(), 0);
         claims.begin_job();
         let starter = Rc::new(Starter {
@@ -218,7 +342,7 @@ impl BackgroundFill {
     /// Starts `help.workers` threads on the library's `files` files. Nothing starts, and the fill is over, if the
     /// system refuses every thread.
     pub fn start(files: usize, help: &Help) -> BackgroundFill {
-        let shared = Shared::new(files);
+        let shared = Arc::new(Shared::new(files));
         for worker in 0..help.workers.min(MOST_WORKERS) {
             let (help, walked) = (help.clone(), shared.clone());
             shared.walking.fetch_add(1, Ordering::SeqCst);
@@ -259,6 +383,32 @@ impl Drop for BackgroundFill {
     }
 }
 
+/// Checks the library files `files` and those they need into a check cache
+/// with `help.workers` threads, and waits for them: for the tests' caches.
+/// What a thread couldn't check has no entry, and is the caller's to check
+/// and report. A process stopped meanwhile leaves the entries written so far,
+/// each whole, and the next call goes on from there.
+pub(crate) fn fill_and_wait(index: &LibraryIndex, files: &BTreeSet<usize>, help: &Help) {
+    let shared = Arc::new(Shared {
+        chains: Some(Chains::new(index, files)),
+        ..Shared::new(files.len())
+    });
+    std::thread::scope(|threads| {
+        for worker in 0..help.workers.min(MOST_WORKERS) {
+            let shared = &shared;
+            // A thread that the system refuses, or that panics, is help lost
+            // and nothing else.
+            let _ = std::thread::Builder::new()
+                .stack_size(help.stack)
+                .spawn_scoped(threads, move || {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        drop(walk(worker, help, shared));
+                    }));
+                });
+        }
+    });
+}
+
 /// Starts the helpers.
 fn start(help: &Help, shared: &Arc<Shared>) -> Vec<JoinHandle<()>> {
     let helpers = (1..help.workers.min(MOST_WORKERS)).map(|worker| {
@@ -289,18 +439,18 @@ fn walk(worker: usize, help: &Help, shared: &Arc<Shared>) -> Session {
     session.elab.set_load_without_proofs(true);
     session.share_cancel_flag(shared.stop.clone());
     session.elab.kernel.machine.budget.watch_cancel(true);
-    while !shared.stop.load(Ordering::Relaxed) {
-        let file = shared.next.fetch_add(1, Ordering::Relaxed);
-        if file > shared.files {
-            break;
-        }
+    while !shared.stop.load(Ordering::Relaxed)
+        && let Some(file) = shared.take()
+    {
         store.claims.begin_job();
         let loaded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             session.elab.load_library_number(file)
         }));
         // Whatever it couldn't check is the command's session's to report.
         store.claims.end_job();
-        if !matches!(loaded, Ok(Ok(()))) {
+        let checked = matches!(loaded, Ok(Ok(())));
+        shared.done(file, checked);
+        if !checked {
             break;
         }
     }
@@ -348,6 +498,186 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
         });
         assert!(test.expect("a thread").join().is_ok());
+    }
+
+    /// Every file is taken once, after those it needs, and the longest chain
+    /// first; and a file that doesn't check keeps back those that need it and
+    /// no others.
+    #[test]
+    fn a_file_is_taken_after_those_it_needs() {
+        let files = [
+            ("Long.sw", "def Long.a: Nat := 1\ndef Long.b: Nat := 2\n"),
+            ("Next.sw", "def Next.a: Nat := Long.a\n"),
+            ("Own.sw", "def Own.a: Nat := 1\n"),
+        ];
+        let index = LibraryIndex::build("", &files, STACK).unwrap_or_else(|_| panic!("the index"));
+        let named = |path: &str| {
+            let file = index.files.iter().position(|f| f.path == path);
+            file.expect("a file of the index")
+        };
+        let (long, next, own) = (named("Long.sw"), named("Next.sw"), named("Own.sw"));
+        assert_eq!(index.files[next].edges, [long]);
+        let all = BTreeSet::from([long, next, own]);
+
+        let chains = Chains::new(&index, &all);
+        assert_eq!(chains.take(), Some(long));
+        assert_eq!(chains.take(), Some(own));
+        chains.done(long, true);
+        assert_eq!(chains.take(), Some(next));
+        chains.done(own, true);
+        chains.done(next, true);
+        assert_eq!(chains.take(), None);
+
+        let chains = Chains::new(&index, &all);
+        assert_eq!(chains.take(), Some(long));
+        chains.done(long, false);
+        assert_eq!(chains.take(), Some(own));
+        chains.done(own, true);
+        assert_eq!(chains.take(), None);
+    }
+
+    /// A fill that was stopped part way is taken up again: the files it wrote
+    /// aren't checked twice. And its entries, under the keys of a session
+    /// with 2 MiB of stack, are those that such a session writes itself, byte
+    /// for byte, and all that it needs to load the files.
+    #[test]
+    fn a_fill_goes_on_where_one_stopped_and_serves_another_stack() {
+        use crate::check_cache::copy_under_keys;
+        let entries = |dir: &std::path::Path| {
+            let names = std::fs::read_dir(dir.join("check")).expect("the folder");
+            names
+                .flatten()
+                .map(|e| (e.file_name(), std::fs::read(e.path()).expect("an entry")))
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        // A write renames a new file into place; a read only sets the time.
+        let written = |dir: &std::path::Path| {
+            use std::os::unix::fs::MetadataExt;
+            let names = std::fs::read_dir(dir.join("check")).expect("the folder");
+            (names.flatten())
+                .map(|e| (e.file_name(), e.metadata().expect("an entry").ino()))
+                .collect::<BTreeSet<_>>()
+        };
+        let (dir, help) = in_a_new_folder("stopped");
+        let index = LibraryIndex::standard(STACK).unwrap_or_else(|_| panic!("the index"));
+        // Those soonest checked, with the files that they need.
+        let mut files: Vec<usize> = (1..index.files.len()).collect();
+        files.sort_by_cached_key(|&file| {
+            let needed = index.load_order(&BTreeSet::from([file]), &|_| false);
+            let needed = needed.expect("no cycle");
+            (needed.iter())
+                .map(|&f| index.files[f].text.len())
+                .sum::<usize>()
+        });
+        files.truncate(4);
+        fill_and_wait(&index, &files[..2].iter().copied().collect(), &help);
+        let first = written(&dir);
+        assert!(first.len() > 2, "{first:?}");
+        fill_and_wait(&index, &files.iter().copied().collect(), &help);
+        assert!(written(&dir).is_superset(&first), "an entry written again");
+
+        const SMALL: usize = 2 << 20;
+        let small = |dir: &std::path::Path| {
+            let store = Rc::new(CheckCache::at(dir).without_installed());
+            let mut session = Session::for_stack(SMALL);
+            session.elab.set_check_cache(store.clone());
+            (session, store)
+        };
+        let limit = |stack| stitchwort_core::Limits::for_stack(stack).stack;
+        let (served, itself) = (dir.with_extension("served"), dir.with_extension("itself"));
+        // The same salt, or no two entries would be the same.
+        for folder in [&served, &itself] {
+            let _ = std::fs::remove_dir_all(folder);
+            std::fs::create_dir_all(folder.join("check")).expect("a folder");
+            std::fs::copy(dir.join("check/header"), folder.join("check/header")).expect("a copy");
+        }
+        stitchwort_host::with_stack(SMALL, || {
+            let (mut session, store) = small(&served);
+            let from = session.elab.library_entries_at_stack(limit(STACK));
+            let to = session.elab.library_entries_at_stack(limit(SMALL));
+            assert_ne!(from, to);
+            let both = from.into_iter().zip(to).map(|((u, f), (_, t))| (u, f, t));
+            copy_under_keys(&CheckCache::at(&dir).without_installed(), &store, both);
+            let copies = entries(&served);
+            for &file in &files {
+                assert!(session.elab.load_library_number(file).is_ok(), "{file}");
+            }
+            assert_eq!(session.elab.check_cache_stats().misses, 0);
+            assert_eq!(copies, entries(&served));
+        });
+        stitchwort_host::with_stack(SMALL, || {
+            let (mut session, _) = small(&itself);
+            for &file in &files {
+                assert!(session.elab.load_library_number(file).is_ok(), "{file}");
+            }
+        });
+        assert!(entries(&served) == entries(&itself), "an entry differs");
+        for folder in [&dir, &served, &itself] {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+
+    /// A driver test that loads the whole library waits, after a compiler
+    /// change, for whichever test checks it, and nextest's default limit is
+    /// about as long as that takes on a busy machine. So each module with
+    /// such a test is named in an override of `.config/nextest.toml` that
+    /// gives it thirty minutes.
+    #[test]
+    fn a_test_that_loads_the_whole_library_may_wait_for_it() {
+        let driver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let settings = std::fs::read_to_string(driver.join("../../.config/nextest.toml"));
+        let settings = settings.expect("nextest's settings");
+        // The filters of the overrides with the longer limit.
+        let filters: Vec<&str> = (settings.split("\n[[profile.default.overrides]]\n").skip(1))
+            .filter(|block| {
+                let limit = block.split("\n\n").next().and_then(|own| {
+                    let (_, limit) = own.split_once("terminate-after = ")?;
+                    limit.split_once(' ')?.0.parse::<u32>().ok()
+                });
+                limit.is_some_and(|periods| periods >= 30)
+            })
+            .filter_map(|block| block.split("\nslow-timeout").next())
+            .collect();
+        let named = |binary: &str, module: &str| {
+            let word = |c: char| !(c.is_alphanumeric() || c == '_');
+            (filters.iter())
+                .flat_map(|filter| filter.split("binary(").skip(1))
+                .filter_map(|part| part.strip_prefix(binary)?.strip_prefix(')'))
+                .any(|tests| tests.split(word).any(|name| name == module))
+        };
+        let mut missing = BTreeSet::new();
+        for binary in ["elaboration", "library", "projects", "proofs"] {
+            let root = driver.join("tests").join(binary);
+            let mut folders = vec![root.clone()];
+            while let Some(folder) = folders.pop() {
+                for entry in std::fs::read_dir(folder).expect("the tests").flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        folders.push(path);
+                        continue;
+                    }
+                    if path.extension().is_none_or(|e| e != "rs") {
+                        continue;
+                    }
+                    let text = std::fs::read_to_string(&path).expect("a test's source");
+                    let loads = (text.lines())
+                        .filter(|line| !line.trim_start().starts_with("//"))
+                        .any(|line| {
+                            line.contains("Session::eager()") || line.contains("eager_for_stack")
+                        });
+                    let module = path.strip_prefix(&root).expect("a file of the binary");
+                    let module = module.iter().next().expect("a name").to_string_lossy();
+                    let module = module.trim_end_matches(".rs");
+                    if loads && !named(binary, module) {
+                        missing.insert(format!("{binary}: {module}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "in no override of .config/nextest.toml with `terminate-after = 30`: {missing:?}"
+        );
     }
 
     /// Two workers on a check cache in a new folder.
