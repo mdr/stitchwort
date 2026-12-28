@@ -1805,6 +1805,10 @@ one isn't told as wanting types. If it isn't a function, or no arm says what `k`
 | 1,328 that may perform | 4,767 | 1,999 | 1,987 | 12 | 0 |
 | 1,548 that don't | 5,451 | 2,042 | 2,041 | 1 | 0 |
 
+That is against batch 98. Batch 99, which looks at both branches of an `if` (section 26), leaves 727 and
+540 untold on the same definitions and blames 11 and 4 right lines; with this section's change as well it
+is 715 and 532, and none. No definition has more left untold than with batch 99.
+
 **What is left.**
 
 - *An argument whose check ends early*, at a name that isn't in scope, keeps the first check's errors in the
