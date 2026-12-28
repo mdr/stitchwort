@@ -8697,6 +8697,8 @@ fn run_argument(
 
 /// Whether `e` is a `match` or an `if`, or a block, which may end in one: its
 /// type, where none is expected, is the one its first arm gives.
+// Depth: each call goes one pair of written brackets in, as deep as the parser
+// lets them nest.
 fn ends_in_branches(e: &Expr) -> bool {
     match e {
         Expr::Bracketed(inner, _) => ends_in_branches(inner),

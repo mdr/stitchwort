@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Wait for a build slot, then become COMMAND, which holds the slot until it
+ends, with everything it starts:
+
+  dev/build-slot [--short] COMMAND [ARG...]
+
+So that the lanes' builds queue instead of slowing each other. There are four
+slots, or two while a batch is checked (the process named in the file
+`verifier` lives). First come, first served: each waiter has a file
+queue/TIME-PID, and only the first live one may take a slot. No build begins
+while the 5-minute load is over 20, or 30 from 22:00 to 07:00. --short is for
+cargo check and clippy: a slot and a queue of their own, and no load limit.
+
+COMMAND sees BUILD_SLOT, with which nothing below it waits again, and
+CARGO_BUILD_JOBS (4, unless set). With BUILD_SLOT already set this only runs
+COMMAND.
+
+The state is in LANE_SLOTS (default: the folder `lanes/slots` in the common
+git folder, shared by the worktrees). A slot is a file with its holder's PID,
+and is free once that process is gone. Everything that reads the state and
+then changes it does so under a lock of the kernel's on the file `lock`: two
+waiters that found the same dead holder would otherwise both remove its file,
+the second one removing the first one's claim. The kernel frees the lock when
+its holder dies, so a waiter killed at any point leaves only files that name
+a dead process, which the next one removes.
+
+The tests alone set BUILD_SLOT_POLL (seconds between looks), BUILD_SLOT_PAUSE
+(seconds between finding a dead holder and removing its file), BUILD_SLOT_TIME
+(the time in the waiter's name) and the file `load`.
+"""
+
+import contextlib
+import fcntl
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# A process that began this long after a file was written didn't write it: it
+# has a dead one's PID.
+REUSED_SECONDS = 60
+
+
+def slots_folder():
+    if given := os.environ.get("LANE_SLOTS"):
+        return Path(given)
+    if lanes := os.environ.get("LANES_DIR"):
+        return Path(lanes) / "slots"
+    common = subprocess.run(
+        ["git", "-C", os.path.dirname(os.path.abspath(__file__)), "rev-parse", "--path-format=absolute",
+         "--git-common-dir"], check=True, capture_output=True, text=True).stdout.strip()
+    return Path(common) / "lanes/slots"
+
+
+def age(pid):
+    """The seconds since a process began, or None if `ps` can't say."""
+    said = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    try:
+        days, _, clock = said.rpartition("-")
+        seconds = 0
+        for part in clock.split(":"):
+            seconds = seconds * 60 + int(part)
+        return seconds + int(days or 0) * 86400
+    except ValueError:
+        return None
+
+
+def lives(pid, file):
+    """Whether the process that wrote its PID to `file` still runs."""
+    try:
+        os.kill(int(pid), 0)
+        written = file.stat().st_mtime
+    except (OSError, ValueError):
+        return False
+    old = age(pid)
+    return old is None or time.time() - old < written + REUSED_SECONDS
+
+
+def holder_lives(slot):
+    """Whether a slot's or the verifier's file names a live process."""
+    try:
+        pid = slot.read_text().strip()
+        if not pid:
+            # Another writer than this script may be about to write its PID.
+            return time.time() - slot.stat().st_mtime < 10
+    except OSError:
+        return False
+    return lives(pid, slot)
+
+
+@contextlib.contextmanager
+def locked(slots):
+    with open(slots / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def too_busy(slots):
+    try:
+        load = float((slots / "load").read_text())
+    except OSError:
+        load = os.getloadavg()[1]
+    hour = time.localtime().tm_hour
+    return load > (30 if hour >= 22 or hour < 7 else 20)
+
+
+def enter(slots, queue):
+    """Puts this process at the end of the queue; gives its file."""
+    with locked(slots):
+        # Taken under the lock, so a later waiter has a later time.
+        now = time.time_ns()
+        when = os.environ.get("BUILD_SLOT_TIME") or f"{now // 10**9}-{now % 10**9:09d}"
+        mine = queue / f"{when}-{os.getpid()}"
+        mine.write_text(f"{os.getpid()}\n")
+    return mine
+
+
+def claim(slots, mine, short):
+    """The number of the slot that this process has now, or None."""
+    with locked(slots):
+        for file in sorted(mine.parent.iterdir()):
+            if file == mine:
+                break
+            if lives(file.name.rpartition("-")[2], file):
+                return None
+            file.unlink(missing_ok=True)
+        for number in (5,) if short else (1, 2) if holder_lives(slots / "verifier") else (1, 2, 3, 4):
+            slot = slots / str(number)
+            if slot.exists():
+                if holder_lives(slot):
+                    continue
+                time.sleep(float(os.environ.get("BUILD_SLOT_PAUSE", "0")))
+                slot.unlink(missing_ok=True)
+            with contextlib.suppress(FileExistsError):
+                # The file appears with the PID in it.
+                os.link(mine, slot)
+                mine.unlink()
+                return number
+    return None
+
+
+def become(command):
+    # Python ignores these two, and a program started from it would as well.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
+    try:
+        os.execvp(command[0], command)
+    except OSError as why:
+        sys.exit(f"build-slot: {command[0]}: {why.strerror}")
+
+
+def main():
+    command = sys.argv[1:]
+    short = command[:1] == ["--short"]
+    command = command[short:]
+    if not command:
+        print("usage: dev/build-slot [--short] COMMAND [ARG...]", file=sys.stderr)
+        sys.exit(2)
+    if os.environ.get("BUILD_SLOT"):
+        become(command)
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, lambda *_: sys.exit(143))
+    slots = slots_folder()
+    queue = slots / ("queue-short" if short else "queue")
+    queue.mkdir(parents=True, exist_ok=True)
+    mine = enter(slots, queue)
+    said = False
+    try:
+        while (number := None if too_busy(slots) and not short else claim(slots, mine, short)) is None:
+            if not said:
+                print(f"waiting for a build slot since {time.strftime('%H:%M:%S')}, first come first served; "
+                      "this is a queue, not a hang", file=sys.stderr, flush=True)
+                said = True
+            time.sleep(float(os.environ.get("BUILD_SLOT_POLL", "3")))
+    finally:
+        mine.unlink(missing_ok=True)
+    if said:
+        print(f"build slot {number} is yours, {time.strftime('%H:%M:%S')}", file=sys.stderr, flush=True)
+    os.environ["BUILD_SLOT"] = str(number)
+    os.environ.setdefault("CARGO_BUILD_JOBS", "4")
+    become(command)
+
+
+if __name__ == "__main__":
+    main()

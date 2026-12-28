@@ -6,6 +6,7 @@ Stitchwort's guarantees are only as good as the compiler's correctness, so the t
 
 A lane runs a few named tests, one command at a time, with `STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19` in front (CLAUDE.md, "Test budget"). The rest of this page has the detail; this is what trips a fresh lane up.
 
+- **The last run before you report: `task lane:check`.** `task lane:check -- --examples a,b 'package(stitchwort-driver) & binary(proofs) & test(/^rewrite::/)'` takes one place in the build queue for clippy, the compiler, the test binaries, the source scans, your filters and the named examples with their hashes, and stops at the first failure (`dev/lane-check --help`; SW-8939). Commit first. It needs `LANE_SCRATCH_ROOT`, or `--scratch DIR`.
 - **Name the binary.** A bare name filter or `test(...)` alone builds every test target (see "Features"). Give `-p <crate> --test <binary>`, or `package(...) & binary(...)` in `-E`, and `task test:one` then builds just that binary (`DRY=1` prints the command). The guide test is in the `tools` test binary, not a `guide` one: `nix develop -c cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'`. Where a module lives:
 
   | Package | Binary (`--test`) | Test modules (files under `tests/<binary>/`) |
