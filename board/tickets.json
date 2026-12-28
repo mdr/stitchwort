@@ -87497,7 +87497,7 @@
     {
       "id": 8546,
       "title": "Sql.outcomeAt could handle the clock inside Sql.outcome, as outcomeFrom does the source, so laws about one handler chain by rewriting",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -87505,7 +87505,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.",
+      "body": "docs/proposals/laws-across-abilities.md, section 5, end. Changes a definition the StepsWithClock proofs are about; only when a service needs it.\n\nTried in full, 28 Dec: KeepsWithClock.sw from 87 lines to 41, 28 of 31 examples the same, but a proof whose statement writes the run out (sql-keeps-loop.sw) is refused. Left until a service needs it. Patch: scratchpad keep-8546-clock-inside.patch. KeepsWithClock's induction may shrink by Effect.passes with today's definition too: not tried. Model result (three tickets): Opus, worked, 71 min (est. 75).",
       "created": "2026-12-26",
       "updated": "2026-12-28",
       "commits": []
@@ -87809,7 +87809,7 @@
     {
       "id": 8563,
       "title": "An add, then a taken insert, then one whose value can't be held: the library says CantHold once it knows the number, the model says Taken",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -87817,7 +87817,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.\n\nLane started 04:33 28 Dec with SW-8546 and SW-8927, Opus, est. 75 min",
+      "body": "From SW-8540; on agreement.sw's known list. Nothing is saved either way and PostgreSQL is right: only the refusal reported differs. The lane suggests that the model follows the library, which needs a field on Sql.Add for the insert's own refusal and a weaker Sql.Add.thenRefused; look first for a way that keeps the law. Opus review.\n\nLane started 04:33 28 Dec with SW-8546 and SW-8927, Opus, est. 75 min\n\nOpus, 28 Dec: no law beside thenRefused can help, as the law itself is false of what the library answers. Ways: A, the model follows the library, and thenRefused gets a third case (next refused before sending), as Sql.Write.thenRefused has: a weaker theorem, so Matt's (D3688); B, the library sends the writes before the one that can't be held: every law stays, extra round trips in this case only, adds then differ from Sql.Write.then; C, leave it on the known list. Orchestrator's call: C until a service meets it, as nothing is saved either way. The lane recommends A.",
       "created": "2026-12-26",
       "updated": "2026-12-28",
       "commits": []
@@ -94595,7 +94595,7 @@
     {
       "id": 8927,
       "title": "Small finds of SW-8852's lane: Sql.outcomeCalling has no help pointing to Sql.outcomeCallingNoClock (the same trap as SW-8547); L-METHOD-SECTION fires twice in Sql/Totals.sw (lines 175, 222)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
