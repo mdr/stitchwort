@@ -160,6 +160,7 @@ mod omega;
 mod omega_search;
 mod opaque;
 mod partial;
+mod passed_whole;
 mod patlet;
 mod pipe;
 mod probe;

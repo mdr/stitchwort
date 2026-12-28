@@ -248,6 +248,12 @@ Each was run on the example named; the output is quoted, shortened.
      termination can't be proved;
   5. never an arbitrary constant with a silent fallback.
 
+  In a theorem, the whole theorem can't be given to a lemma, as in `lemma (x
+  => same x) k` inside the proof of `same`: the lemma could use it at the
+  value being proved. Give the lemma the fact at one smaller value (`same
+  k`), or let it take the fact for smaller values only, with `decreasing` on
+  the theorem (`examples/accept/theorem-given-to-lemma.sw`).
+
   **`E-DECREASING`** is the same with
   `decreasing`: the message shows the goal (`n - step < n`) and what's in
   scope; give `[decreasing := …]` or guard with `if … then`
