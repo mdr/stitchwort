@@ -603,7 +603,9 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
     crate::both_branches::known_scrutinees(cx, expr)?;
     near::looked_at(cx, expr, goal)?;
     let mark = cx.mark();
-    check_match_apart(cx, expr, goal).map_err(|e| near::explained(cx, expr, goal, mark, e))
+    let apart = |cx: &mut Ctx| check_match_apart(cx, expr, goal);
+    crate::effects::with_arms_of(cx, expr, goal, apart)
+        .map_err(|e| near::explained(cx, expr, goal, mark, e))
 }
 
 fn check_match_apart(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {

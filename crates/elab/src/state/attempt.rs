@@ -119,6 +119,12 @@ pub(crate) struct Attempt {
     /// of that type (`counts.size`), so terms keep the unfolded type
     /// (SW-858, D2092). A list, so an attempt undone truncates it.
     pub(crate) meta_names: RefCell<Vec<(usize, Value)>>,
+    /// The unknown types that a call which can't be judged as performing or
+    /// not was checked against while they were unknown
+    /// (`effects::note_unjudged_type`): one solved as a computation's type
+    /// may be so only because nothing has run that call. A list, so an
+    /// attempt undone truncates it.
+    pub(crate) unjudged_types: RefCell<Vec<usize>>,
     /// The dictionaries of operators (`==`, `+`, `<`, …) that weren't found
     /// when the operator was elaborated, by metavariable: the method called,
     /// the field of its interface it projects, and how many type arguments
@@ -280,6 +286,7 @@ pub(crate) struct Mark {
     lambda_warnings: usize,
     branch_errors: usize,
     meta_names: usize,
+    unjudged_types: usize,
 }
 
 impl Mark {
@@ -335,6 +342,7 @@ impl Attempt {
             lambda_warnings,
             branch_errors,
             meta_names,
+            unjudged_types,
             // Keyed by metavariable (or by trail position): cut at the
             // metavariables' mark.
             local_metas: _,
@@ -387,6 +395,7 @@ impl Attempt {
             lambda_warnings: lambda_warnings.borrow().len(),
             branch_errors: branch_errors.borrow().len(),
             meta_names: meta_names.borrow().len(),
+            unjudged_types: unjudged_types.borrow().len(),
         }
     }
 
@@ -411,6 +420,7 @@ impl Attempt {
             branch_errors,
             local_metas,
             meta_names,
+            unjudged_types,
             operator_dictionaries,
             local_dictionaries,
             local_defaults,
@@ -468,6 +478,7 @@ impl Attempt {
         drafts.borrow_mut().truncate(mark.drafts);
         local_keys.borrow_mut().truncate(mark.local_keys);
         meta_names.borrow_mut().truncate(mark.meta_names);
+        (unjudged_types.borrow_mut()).truncate(mark.unjudged_types);
         // The errors of other bad branches of an attempt undone here.
         branch_errors.borrow_mut().truncate(mark.branch_errors);
         let mut i = 0;
@@ -515,6 +526,7 @@ impl Attempt {
             drafts,
             local_metas,
             meta_names,
+            unjudged_types,
             operator_dictionaries,
             local_dictionaries,
             local_defaults,
@@ -563,6 +575,7 @@ impl Attempt {
         drafts.swap(&other.drafts);
         local_metas.swap(&other.local_metas);
         meta_names.swap(&other.meta_names);
+        unjudged_types.swap(&other.unjudged_types);
         operator_dictionaries.swap(&other.operator_dictionaries);
         local_dictionaries.swap(&other.local_dictionaries);
         local_defaults.swap(&other.local_defaults);
@@ -592,6 +605,7 @@ impl Attempt {
             drafts,
             local_metas,
             meta_names,
+            unjudged_types,
             operator_dictionaries,
             local_dictionaries,
             local_defaults,
@@ -634,6 +648,7 @@ impl Attempt {
         drafts.borrow_mut().clear();
         local_metas.borrow_mut().clear();
         meta_names.borrow_mut().clear();
+        unjudged_types.borrow_mut().clear();
         operator_dictionaries.borrow_mut().clear();
         local_dictionaries.borrow_mut().clear();
         local_defaults.borrow_mut().clear();
@@ -673,6 +688,7 @@ impl Attempt {
             branch_errors,
             local_metas,
             meta_names,
+            unjudged_types,
             operator_dictionaries,
             local_dictionaries,
             local_defaults,
@@ -723,6 +739,7 @@ impl Attempt {
         branch_errors.get_mut().clear();
         local_metas.get_mut().clear();
         meta_names.get_mut().clear();
+        unjudged_types.get_mut().clear();
         operator_dictionaries.get_mut().clear();
         local_dictionaries.get_mut().clear();
         local_defaults.get_mut().clear();

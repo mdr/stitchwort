@@ -368,6 +368,24 @@ const ASKS: &[(&str, usize)] = &[
     ("konst (ask()) \"${CALL}\"", 2),
     ("konst (ask()) [1, CALL]", 2),
     ("konst (ask()) (same 1 (CALL))", 2),
+    // The same, said after the call (SW-8815).
+    ("konst (ask()) [CALL, 1]", 2),
+    ("konst (ask()) [CALL, CALL, 1]", 3),
+    ("konst (ask()) (same (CALL) 1)", 2),
+    ("konst (ask()) [[CALL], [1]]", 2),
+    ("konst (ask()) [(CALL, 1), (1, 1)]", 2),
+    ("konst (ask()) [Some (CALL), Some 1]", 2),
+    ("konst (ask()) (if r.size == 1 then CALL else 1)", 2),
+    ("konst (ask()) (if r.size == 0 then CALL else 1)", 1),
+    (
+        "konst (ask()) (if r.size == 1 then CALL else if r.size == 2 then 1 else CALL)",
+        2,
+    ),
+    ("konst (ask()) (match r.size with | 1 => CALL | n => n)", 2),
+    (
+        "konst (ask()) (let y := 1; if r.size == 1 then CALL else y)",
+        2,
+    ),
 ];
 
 /// A line that asks once, and that a declaration's first check refuses: an

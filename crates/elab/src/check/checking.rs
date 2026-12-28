@@ -1634,6 +1634,7 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         let (term, found) = insert(cx, term, found)?;
         return compare(cx, term, &found, &expected).map(Special::Done);
     }
+    effects::value_beside_unrun(cx, expr, named)?;
     if let Some(term) = comp_special(cx, expr, &expected)? {
         return Ok(Special::Done(term));
     }
@@ -1707,7 +1708,9 @@ pub(super) fn performing_special(
     expected: &Value,
     named: &Value,
 ) -> Result<Option<Term>> {
-    if effects::may_perform_at(cx, expr, Some(expected))? {
+    let performs = effects::may_perform_at(cx, expr, Some(expected))?;
+    effects::note_unjudged_type(cx, expr, expected)?;
+    if performs {
         // A computation where a computation whose row isn't known yet is
         // expected (`Effect.bind c k`'s `c`): passed as it is, not run
         // (stage 0 of docs/proposals/effect-polymorphism.md).
