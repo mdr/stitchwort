@@ -622,6 +622,15 @@ fn an_unclosed_bracket_has_a_label() {
     assert_eq!(labels_of("def f: Nat := g (a) +\n"), [here("")]);
 }
 
+/// `::` is one thing to its reader (SW-3544).
+#[test]
+fn two_colons_are_reported_together() {
+    assert_eq!(
+        labels_of("def f: List Nat := x :: xs\n"),
+        [("::", "here".to_string())]
+    );
+}
+
 /// A file whose first token is a column-0 `:=` is an error, and the
 /// declarations after it still parse (SW-1918, review F11).
 #[test]

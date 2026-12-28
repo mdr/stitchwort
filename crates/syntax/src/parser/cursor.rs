@@ -687,6 +687,15 @@ impl<'t> Parser<'t> {
                 .with_label(self.here(), format!("expected {expected}"))
                 .with_generic_note(declarations::ATTRIBUTE_PLACES);
         }
+        // `x :: xs` lexes as two colons; there's no infix cons (D2323).
+        let cons = match (self.tokens.get(self.pos), self.tokens.get(self.pos + 1)) {
+            (Some(a), Some(b))
+                if a.tok == Tok::Colon && b.tok == Tok::Colon && a.span.end == b.span.start =>
+            {
+                Some(a.span.to(b.span))
+            }
+            _ => None,
+        };
         let found = match self.tokens.get(self.pos) {
             Some(_) if self.starts_calc_step(self.pos) => {
                 return error(
@@ -745,6 +754,7 @@ impl<'t> Parser<'t> {
                     diagnostic
                 };
             }
+            Some(_) if cons.is_some() => "found `::`".to_string(),
             Some(token) => format!("found {}", self.spelled(token)),
             None => format!("reached {}", self.end_phrase()),
         };
@@ -759,7 +769,10 @@ impl<'t> Parser<'t> {
             .tokens
             .get(self.pos)
             .is_some_and(|t| t.tok == Tok::FatArrow);
-        let diagnostic = error(self.here(), format!("expected {expected}, but {found}"));
+        let diagnostic = error(
+            cons.unwrap_or_else(|| self.here()),
+            format!("expected {expected}, but {found}"),
+        );
         if self
             .tokens
             .get(self.pos)
@@ -770,12 +783,7 @@ impl<'t> Parser<'t> {
                  `:=` or the arms: `theorem t: … unfolding f := …`; it can't be written in a body",
             );
         }
-        // `x :: xs` lexes as two colons; there's no infix cons (D2323).
-        if let (Some(a), Some(b)) = (self.tokens.get(self.pos), self.tokens.get(self.pos + 1))
-            && a.tok == Tok::Colon
-            && b.tok == Tok::Colon
-            && a.span.end == b.span.start
-        {
+        if cons.is_some() {
             return diagnostic.with_note(
                 "there is no `::` for a list: write `[x, ..xs]` to put `x` in front of `xs`, \
                  in an expression and in a pattern alike",
