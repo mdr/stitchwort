@@ -854,7 +854,7 @@
     {
       "id": 929,
       "title": "match last resort: generalise at the end and re-check when only the match's own alternatives fix an unknown (step 4.0 follow-up)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -868,7 +868,9 @@
       "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```\n\n0fb34d1731, in batch 103, reviewed. Only in the last check of a body that has failed for good: the alternatives are asked for a lambda parameter's type, all but the answer is undone, and the match is checked anew. hash --std the same. Left out: a second waiting match inside an alternative; and the arms of a written match saying what it matches (read: Text → Option a), which docs/syntax.md leaves to e |> match.",
       "created": "2026-10-31",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "0fb34d1731"
+      ]
     },
     {
       "id": 942,
@@ -5065,7 +5067,7 @@
     {
       "id": 1844,
       "title": "[Sonnet] tactic_or_wait (queue.rs:905): ring, rewrite and cases evaluate their goal afresh before the first run, not only when resumed (ring treats pick True x as apart from x)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5079,7 +5081,9 @@
       "body": "From SW-1321's audit (docs/reviews/SW-1321-stale-stuck-calls.md, F5). Ready now. Expected: 45 min.\n\nSW-1845 (docs/proposals/stuck-blockers.md): covered by stuck blockers stage 1 (SW-1866) if Matt takes D2620 (systemic first) [rec: yes]; otherwise this per-site fix stands (D2603).\n\nAudit note (22 Nov): Audit 22 Nov: still open: queue.rs:947 tactic_or_wait still exists; waits on SW-1866.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1866 Size S. Evidence: queue.rs tactic_or_wait still exists; covered by SW-1866\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n5b6ed2936e, in batch 103, reviewed. My brief's way (evaluate first) refused proofs accepted today; so the goal as it is comes first, and only in the second check of a body that failed, a goal with a call stuck on an unknown solved since is computed again, at most 20 M steps, never inside another such run.",
       "created": "2026-11-07",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "5b6ed2936e"
+      ]
     },
     {
       "id": 1846,
@@ -18683,7 +18687,7 @@
     {
       "id": 3775,
       "title": "[Opus] E-PARTIAL-MIXED from a guessed dot-call cycle: a partial Box.size and a total Tree.size are refused as calling each other; decide partial vs total after bodies are checked, or retry without guessed links; move examples/reject/partial-mixed-dot-guess.sw to accept (SW-3738 audit)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18696,7 +18700,9 @@
       "body": "Triage (D3799, 2026-11-29): Move to accept when fixed Size M. Evidence: examples/reject/partial-mixed-dot-guess.sw is pinned as a reject today\n\na3c4cfe958, in batch 103, reviewed. A mixed group is split by its sure links and each part checked alone; a part whose checked bodies use another unfinished part merges with it. The kernel refuses a reference to a pending definition outside the group (admissible), so a missed call can't be accepted. hash --std the same. Model result (with 5390): Opus, worked, 23 min after the folder was ready (est. 60).",
       "created": "2026-11-17",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a3c4cfe958"
+      ]
     },
     {
       "id": 3776,
@@ -28994,7 +29000,7 @@
     {
       "id": 5110,
       "title": "A text too long to hold (Text.repeat, ++, join, concat) ends the run with 'it took more evaluation steps than allowed': give it its own message ('a text of N characters, more than a text can hold'); also guard IO.readLine of one line over 4 GB and check the JS backend",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29007,7 +29013,9 @@
       "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\ne3302caa8f, in batch 103, reviewed: 'it needed a text of 6,000,000,000 characters, more than a text can hold', on the machine, in native code, for readLine, and without the number with --js. Still the step limit wherever the kind of limit decides something. Model result (with 5117, 5316, 8988): Opus, worked, 45 min with waits (est. 45).",
       "created": "2026-11-29",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "e3302caa8f"
+      ]
     },
     {
       "id": 5111,
@@ -29120,7 +29128,7 @@
     {
       "id": 5117,
       "title": "explain_computed_match's E-REFL note suggests making a match a local def even when the match calls its owner, where a local def wouldn't compute either; give it the 'it calls f, so it's defined together with f' wording",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29133,7 +29141,9 @@
       "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n7826407992, in batch 103, reviewed: the note says that the match calls the definition, so it doesn't compute there.",
       "created": "2026-11-29",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "7826407992"
+      ]
     },
     {
       "id": 5118,
@@ -31501,7 +31511,7 @@
     {
       "id": 5245,
       "title": "audit vacuity warning (0 of 1500 inputs satisfied the hypotheses) fires on easily satisfiable membership hypotheses over lists of records (claim ∈ claims, claim.rect.contains point): make the counterexample search build list members that satisfy membership",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31512,7 +31522,9 @@
       "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n54c82c6fce, in batch 103, reviewed. Where a hypothesis mentions two inputs and one's type can occur inside the other's, the random phase takes it from there half the time: 54 of 1500 inputs met the ticket's hypotheses, 0 before. By types only; every hypothesis is still evaluated. 451 examples' output the same. Model result (with 929): Opus, worked, 46 min with waits (est. 60).",
       "created": "2026-11-30",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "54c82c6fce"
+      ]
     },
     {
       "id": 5246,
@@ -32801,7 +32813,7 @@
     {
       "id": 5316,
       "title": "E-AUTO-NONE on a non-Decidable record says to write an instance returning Decidable, which is wrong there (lawful-monad P42)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32812,7 +32824,9 @@
       "body": "From SW-5309.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\n525c774bac, in batch 103, reviewed: 'no value of type Monoid Nat in scope', and give it by name or with a let.",
       "created": "2026-11-30",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "525c774bac"
+      ]
     },
     {
       "id": 5317,
@@ -34191,7 +34205,7 @@
     {
       "id": 5390,
       "title": "Automatic implicits: a signature-bound variable used as a head (f: Type -> Type, then f a) leaves its arguments as value uses, so a isn't bound automatically",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34203,7 +34217,9 @@
       "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.\n\na899adaca2, in batch 103, reviewed. A variable that a signature binds takes its type arguments along (f a, f: Type → Type); a value it is applied to must be named, and the error says how. That limit is my call.",
       "created": "2026-12-01",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "a899adaca2"
+      ]
     },
     {
       "id": 5391,
@@ -58340,7 +58356,7 @@
     {
       "id": 6858,
       "title": "[Opus] Language: a type declaration's field types are elaborated outside the home of an abstract library type, so a proposition record over BiMap gives E-ABSTRACT on result.forward; decide whether a type declaration in the same namespace counts as inside the home (blocks BiMap.insertNewSome's record, SW-6842)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -58351,7 +58367,9 @@
       "body": "cce518e9ef, in batch 103, reviewed: a type declaration's parameters, indices and fields are read with its own key, as a def's signature is. Outside the home nothing changes. Model result (with 7666, 1844): Opus, worked, 72 min with about 25 of waits (est. 60).",
       "created": "2026-12-13",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "cce518e9ef"
+      ]
     },
     {
       "id": 6859,
@@ -72039,7 +72057,7 @@
     {
       "id": 7643,
       "title": "A body with eight catches nested through lets doesn't build in 60 s, before and after SW-7581",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72049,7 +72067,10 @@
       "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nGiven to Overmind's lane after SW-6480, 28 Dec.\n\n28 Dec, 15:35 (Overmind): mended on lane/SW-7643, bfb556b89a. Steps grow as about the cube of the depth: five levels 39.9 M before, 3.4 M now; ten take 23.8 M. Causes: a call was tried as a plain one and undone inside the try of every call around it; a row that ends in another row was written out 3^n times. Terms change where three or more handlers are nested, equal by computation. Its checks are still to come.\n\nReviewed and in batch 103. Kept only: that a try inside another try found no plain value, with what it noted of rows; not where it ran out of steps or left anything else. Model result: Opus on Overmind, worked, about 85 min (est. 90).\n\nOvermind, 28 Dec: the new test fails without the change (from 3 to 6 catches the steps grow 92 times, the limit is 8) and passes with it.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "bfb556b89a",
+        "57edc8bc5a"
+      ]
     },
     {
       "id": 7644,
@@ -72384,7 +72405,7 @@
     {
       "id": 7666,
       "title": "L-REWRITE-UNUSED may be wrong: a rewrite repeatedly that checks warns that a rule never applied (r42 in docs/reviews/SW-7651-probes)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72393,7 +72414,9 @@
       "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nb9764f68cc, in batch 103, reviewed: where nothing was rewritten and the call's own closer proved the goal, a rule that the proof uses counts as used.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b9764f68cc"
+      ]
     },
     {
       "id": 7667,
@@ -77448,7 +77471,7 @@
     {
       "id": 7972,
       "title": "Small language gaps met proving facts about services: holds run and holds (() => run ()) differ; no arm equations for functions with abilities; e in a row tail isn't bound by itself in a statement",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77459,7 +77482,10 @@
       "body": "SW-7941's findings 4 to 6.\n\n5c4ec0193a, 0e198721dc, in batch 103, reviewed. (c) mended: a signature that needs its row variable total is read again so. (a) () has no eta by decision (D1981), so holds run and holds (() => run ()) differ; the message now shows them apart, and a library lemma is SW-8994. (b) equations for performing definitions are left out by decision (D2177); one written by hand proves but rewrite can't use it under a handler, and a match does the work today: nothing built. Model result: Opus, worked, 30 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "0e198721dc",
+        "5c4ec0193a"
+      ]
     },
     {
       "id": 7973,
@@ -95608,7 +95634,7 @@
     {
       "id": 8980,
       "title": "Two partial definitions joined only by a guessed dot call are refused with E-PARTIAL-NONUNIFORM; E-MUTUAL-SIGNATURE is also decided before bodies are checked, so a guessed cycle may give it too (by reading only)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95619,12 +95645,14 @@
       "body": "Found by SW-3775, 28 Dec; guessed_links.rs could probably split these groups too. Program: type Tree = | Leaf\ntype Box = { tree: Tree }\n\ndef Tree.steps [a: Type] (tree: Tree) (x: a): {Partial} a := match [tree] with\n  | [] => x\n  | [next, .._] => next.steps x\n\ndef Box.steps (box: Box): {Partial} Nat := match [box.tree] with\n  | [] => 0\n  | [tree, .._] => tree.steps 3 + Box.steps box\n\n2ac5d5c4fa, in batch 103, reviewed. A guessed cycle does give E-MUTUAL-SIGNATURE (examples/accept/guess-in-signature.sw). The group is checked whole first; if it is refused, all of it is undone (rewind_within) and each part checked from its signatures on. Replaces SW-3775's first form. Model result (with 8981, 8982): Opus, worked, about 25 min and as long waiting for builds (est. 40).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "2ac5d5c4fa"
+      ]
     },
     {
       "id": 8981,
       "title": "In a local definition's signature, f b doesn't bind b where the outer definition binds f: Type → Type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95635,12 +95663,14 @@
       "body": "Left by SW-5390, 28 Dec. Program: def outer (f: Type → Type) (x: f Nat): f Nat :=\n  def go (y: f b): f b := y\n  go x\n\n4d14d959f7, in batch 103, reviewed: the outer names carry their kinds, for type arguments only.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "4d14d959f7"
+      ]
     },
     {
       "id": 8982,
       "title": "A partial definition that calls itself and leaves out a default argument gets E-PARTIAL-ESCAPE",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95651,7 +95681,9 @@
       "body": "Found by SW-3775, 28 Dec; an old fault. Program: type Box = { n: Nat }\ndef Box.size (box: Box) (extra: Nat := 2): {Partial} Nat := box.n + extra + box.size\n\nb1caa32ec4, in batch 103, reviewed: the request function that stands for the member had no defaults; a body that fails is checked once more with them. Kept as today, my call: such a recursive call may still give a defaulted argument by position, which elsewhere is E-DEFAULT-POSITIONAL (refusing it would narrow).",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "b1caa32ec4"
+      ]
     },
     {
       "id": 8983,
@@ -95736,7 +95768,7 @@
     {
       "id": 8988,
       "title": "Two messages about bound names and partial definitions: the note 'write [n: Nat]' is missing where the applied variable is an outer one, and an open goal in a partial definition shows the made-up name Std.Effect.Rec Box.steps.Request in its row",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95747,7 +95779,9 @@
       "body": "Found by SW-8980 and SW-8981, 28 Dec.\n\ne93f54d229, in batch 103, reviewed. Also mended: the lemma offered for a goal that is a computation put its row in brackets, which doesn't parse.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "e93f54d229"
+      ]
     },
     {
       "id": 8989,
