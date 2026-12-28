@@ -70466,7 +70466,7 @@
     {
       "id": 7543,
       "title": "On Linux, nohup stitchwort check (and lint, and run --js) would probably stop when the terminal closes: use interrupt::heeded_signals there too",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70475,7 +70475,9 @@
       "body": "From SW-7475, by reading: catch_check_signals (crates/cli/src/main.rs) and crates/cli/src/node_wait.rs block the four signals whatever their disposition. Not tried. macOS discards an ignored signal even when blocked, so an end-to-end test can only fail on Linux; build::a_build_ignoring_a_signal_carries_on and run::a_run_ignoring_a_signal_carries_on should also be run there once.\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nReviewed, waiting for its check. The fault was real on Linux: check and lint stopped with exit 3, run --js with 129.",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "75a9907d79"
+      ]
     },
     {
       "id": 7544,
@@ -72380,7 +72382,7 @@
     {
       "id": 7664,
       "title": "stitchwort run --js leaves node running when stitchwort itself is killed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72389,7 +72391,9 @@
       "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.\n\nThe process left behind can now also change files, since Files works under --js (SW-7834, finding 5).\n\nStill there with batch 97's compiler, 28 Dec 2026: docs/reviews/SW-8931-old-bugs.md.\n\nReviewed, waiting for its check: node inherits the read end of a pipe that only stitchwort holds the other end of, and ends with it, SIGKILL included. Model result (with 7543, 8990): Opus on Overmind, worked, 40 min (est. 75).",
       "created": "2026-12-23",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "bf8d31783e"
+      ]
     },
     {
       "id": 7665,
@@ -95809,7 +95813,7 @@
     {
       "id": 8990,
       "title": "With run --js, joining 1,000 texts of 5 million characters builds the parts until memory runs out, where native code refuses at once; JavaScript's own limit on a text (about 536 million units) is well below native's",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95820,7 +95824,9 @@
       "body": "Found by SW-5110, 28 Dec. Probe under a memory cap only.\n\nReviewed, waiting for its check: Text.concat has a JavaScript native, whose join refuses an overlong text before copying.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "5e5b58bcdf"
+      ]
     },
     {
       "id": 8991,
