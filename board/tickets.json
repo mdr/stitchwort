@@ -1,5 +1,5 @@
 {
-  "next": 8929,
+  "next": 8930,
   "tickets": [
     {
       "id": 47,
@@ -93822,7 +93822,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.\n\nOvermind, 28 Dec 03:22: shadow complete over 535 programs (trial 18's broken projects and small files, trial 17, 505 rejects), nothing wrongly skipped. 116 arms by size, all in movedKeeps and its variants; one whole body (sql-match-changed-test.sw); by searches none.",
+      "body": "From SW-8872, 27 Dec, which made the message (said_where.rs) but only where the proof fails for good. S/trial-18/broken, C1. Two parts: (1) the note that one way of checking failed, and the report of a check that is stopped, carry the label; (2) the time: measure again once SW-8848 is in (what a signature rules out ends a search), then see which tries go on.\n\nd473806bc4 on lane/SW-8883: movedKeeps of trial 18's C1 ends with its errors after 136 s and 1,500 M steps; before, no verdict after 600 s and 4,000 M. Being reviewed (Fable) before the merge, since it skips second attempts; shadow run asked of Overmind. Model result: Opus, worked, 106 min (est. 75).\n\nFable's review (0d506123af, docs/reviews/SW-8883-review.md): merge after two mends: the late results of an arm answered from memory aren't counted again, and the bound on large goals doesn't bound the hypotheses. Back with the lane 00:52.\n\nOvermind, 28 Dec 01:08, shadow of d473806bc4: no wrong skip, but only one skip in fmt, AoC and the roguelike together, so it says little. Nothing refused; steps fmt 1,358.3 M, AoC 2,961.2 M with the library, roguelike 110.9 M. The final commit's shadow is to run over reject examples, trial 17 and trial 18's broken and wrong-query projects.\n\n9a053238cb: both mends of the review, C1 as before (1,500 M steps, 129 s, 2.4 GB). Suite queued; shadow of b7411da9d9 over failing programs asked of Overmind. The lane's second round: 32 min (est. 45).\n\nIn batch 96 (suite 5/5 on b7411da9d9; section 25 of error-retry-cost.md now). Overmind's shadow over failing programs still to come. Model result: Opus, needed fixes (Fable review: late results not counted, memory bound without the hypotheses), second round 32 min (est. 45).\n\nOvermind 02:15, shadow of b7411da9d9 over programs that fail: 12 of 30 trial programs, 85 arms skipped (all by size, all in C1), none would have passed; two C1 stopped at ten minutes. Rejects still to come.\n\nOvermind, 28 Dec 03:22: shadow complete over 535 programs (trial 18's broken projects and small files, trial 17, 505 rejects), nothing wrongly skipped. 116 arms by size, all in movedKeeps and its variants; one whole body (sql-match-changed-test.sw); by searches none.\n\nOvermind, batch 96 in main: fmt 1,358.57 M (95: 1,358.30), AoC 2,853.84 M (2,851.91), roguelike the same; hashes the same; twelve declarations 1.0 to 4.3 % dearer, all but one in AoC 2026 day 9; memory level.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": [
@@ -94105,7 +94105,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.\n\n80a8c17c24, in batch 96: the mark looks only at arguments that are types, with 10,000 steps of its own; mismatch-note-huge-unfolding.sw back to 270 MB. Suite 5/5. Model result: Opus, needed fixes (out of memory in one reject example), 108 + 27 min (est. 75).",
+      "body": "From SW-8823's lane, 27 Dec.\n\ned1a6ffa9f on lane/SW-8899 with 8900 and 8904: both branches of an if are told, by one more look at a body that has failed for good. 1,370 random definitions: mistakes not told 1,681 to 370 of 3,554, right arms blamed 60 to 1. Suite running. Model result: Opus, worked, 108 min (est. 75).\n\nNot merged yet: the suite ran out of memory in mismatch-note-huge-unfolding.sw (277 MB before, over 3 GB after): the new mark forces a value argument, n + 2^128. Back with the lane 00:53.\n\n80a8c17c24, in batch 96: the mark looks only at arguments that are types, with 10,000 steps of its own; mismatch-note-huge-unfolding.sw back to 270 MB. Suite 5/5. Model result: Opus, needed fixes (out of memory in one reject example), 108 + 27 min (est. 75).\n\n20,000 random definitions (seeds 100000 on, mistakes in conditions too): mistakes untold 40,854 with batch 95, 26,725 with 96; right lines blamed 2,067, 102; told again 0; no verdict differs.",
       "created": "2026-12-27",
       "updated": "2026-12-28",
       "commits": [
@@ -94591,6 +94591,22 @@
       ],
       "epic": "test-infra",
       "body": "28 Dec: SW-8915's test helper built a Manner and SW-8772 added a field; found 25 min later by the batch check, whose test build failed. cargo check --tests -p stitchwort-elab in the merge hook, or in the merge task alone, if it takes well under a minute.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8929,
+      "title": "A match or an if as the value of let y: Nat := … with one wrong arm: the right arms that perform are told that the ability isn't in the function's row, though it is",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Overmind, 28 Dec, 20,000 random definitions with batch 96's compiler (task wrong-arms, seeds 100613, 104989; --seed N --count 1 makes each again): E-ABILITY 'Ask isn't in the abilities of the enclosing function' with {Ask} in its type, or 'expected Nat, but this has type {Ask} Nat'. Without the wrong arm all of it passes. Probably the way that allows performing fails by the wrong arm, and the errors are taken from the way that doesn't. 84 of 19,094 definitions still blame a right line (batch 95: about 1,700); most are this. Also 111713: the first arm of a match that is an argument has the wrong type, and it is taken for all arms though the function wants a Nat. SW-8913's second half is probably the same.\n\nWith SW-8913, a lane on Overmind from 04:31 28 Dec, est. 90 min",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
