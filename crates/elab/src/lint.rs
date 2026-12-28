@@ -6765,10 +6765,6 @@ fn require_ensure_diagnostic(span: Span) -> Diagnostic {
     )
 }
 
-/// The hint for the name `h` of an `if h: cond`, underlining `h:`. A label on
-/// each `arithmetic [...]` of the branches that lists `h` says which items
-/// are `h` ("item 2", "items 1,3", counting from 1), which [`fix_data`] turns into the
-/// fix's data: the fix cannot find those lists from the name alone.
 /// `L-THEN-UNUSED` on the `t` of a `cases then t`, written at `body`.
 fn then_unused_diagnostic(body: Span) -> Diagnostic {
     Diagnostic::hint(THEN_UNUSED, "no case needed this `then`")
@@ -6779,6 +6775,10 @@ fn then_unused_diagnostic(body: Span) -> Diagnostic {
         )
 }
 
+/// The hint for the name `h` of an `if h: cond`, underlining `h:`. A label on
+/// each `arithmetic [...]` of the branches that lists `h` says which items
+/// are `h` ("item 2", "items 1,3", counting from 1), which [`fix_data`] turns into the
+/// fix's data: the fix cannot find those lists from the name alone.
 fn if_name_unused_diagnostic(h: &Name, lists: &[crate::lint_if_name::ArithmeticUse]) -> Diagnostic {
     // The colon is written right after the name in every formatted source.
     let span = Span {
