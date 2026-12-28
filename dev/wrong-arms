@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""What a compiler says of random definitions with mistakes at known places.
+
+    dev/wrong-arms [--seed N] [--count N] COMPILER[=STD] [COMPILER[=STD]]
+
+Each definition nests `match`, `if` and `let` in arguments, receivers and
+values, with a mistake in some of the arms, branches, conditions and guards,
+and a right version that differs only there. Half may perform an ability.
+For each compiler the table says, of the mistakes, how many it didn't tell;
+how many right lines it blamed; and how many errors it gave beyond one for
+each mistake on a line. An error counts for the line its position names. A
+definition whose right version some compiler refuses is counted under
+"refused" and left out of the rest. An error may say too little and still count
+as told: this counts places, it doesn't read messages.
+
+Definition N is made from N (and --performing and --conditions) alone, so a worst case is made again by
+`--seed N --count 1`; its two versions are kept in the folder that the last
+line names. Checks run in batches of --batch definitions, each under a memory
+and a time limit (dev/cap); a batch that is stopped, or crashes, is halved
+until the definitions that do it are found: "stopped".
+
+COMPILER's library is STD, or the folder `std` beside it. The first run with a
+compiler checks the library it needs, under no limit. Exits 0 whatever it finds.
+"""
+
+import argparse
+import random
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ready  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+HEAD = """import Std (List, Nat, Text)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def twice (n: Nat): {Ask} Nat := Ask.ask () + n
+
+def once (h: () → {e} Nat): {e} Nat := h ()
+
+def at2 (h: Nat → {e} Nat): {e} Nat := h 2
+"""
+
+F, TWICE = "(if c then f else f)", "(if c then twice else twice)"
+ONCE, AT2 = "(if c then once else once)", "(if c then at2 else at2)"
+PURE = [
+    "n", "7", "n + 1", "f n", f"{F} m", f"({F} 2).max n", f"{F} 2 + 1", "xs.length", "(xs.map f).length",
+    f"1 + {F} m", "(f m).max 2", "xs.foldLeft 0 (a b => a + b)", f"(xs.map (x => {F} x)).length",
+    f"([1, n].map {F}).length", f"{F} ({F} 1)", f"(xs.map (x => ({F} x).max 1)).length",
+    f"(xs.map (x => x + {F} 1)).foldLeft 0 (a b => a + b)", f"xs.foldLeft 0 (a b => a + {F} b)",
+    f"{ONCE} (() => n)", "once (() => f n)", f"(once (() => {F} n)).max 2", f"once (() => ({F} n).max 2)",
+    f"({F} n |> f).max 2", f"n |> {F}", f"let h := x => {F} x; h n", f"(let h := () => {F} n; (h ()).max 2)",
+    f"{ONCE} (() => f n) + 1", "(xs.map (x => once (() => x))).length", "at2 (x => x + 1)",
+    f"{AT2} (x => {F} x)",
+]
+PERFORMING = [
+    "twice n", f"{TWICE} n", f"{TWICE} 1 + 1", f"({TWICE} 2).max n", "twice 1 + 1", f"f ({TWICE} 1)",
+    f"n + {TWICE} 2", f"{F} ({TWICE} 1)",
+]
+# The second list's are mistakes only where a Nat is expected.
+WRONG = [
+    'n + "a"', "n.nope", "nothing", "(f n).nope", 'f "a"', 'xs.take "a"', "(xs.map (x => x.nope)).length",
+    f'{F} "a"', f"({F} 1).nope", "(xs.map f).nope",
+]
+WRONG_TYPE = ['"a"', "xs"]
+
+
+class Definition:
+    """Definition `seed`: `lines` holds (line, its right version, its
+    mistakes), without the signature."""
+
+    def __init__(self, seed, performing, conditions):
+        self.seed, self.random = seed, random.Random(seed)
+        self.performs = self.random.random() < performing
+        self.rate = self.random.choice([0.1, 0.2, 0.4, 0.7])
+        self.conditions = conditions
+        self.lines = []
+        while len(self.lines) < 3 or not any(wrong for _, _, wrong in self.lines):
+            self.lines = around("  ", self.expression(3, 2, True), "")
+
+    def signature(self):
+        row = "{Ask} " if self.performs else ""
+        return f"def d{self.seed} (c: Bool) (f: Nat → Nat) (xs: List Nat) (n m: Nat): {row}Nat :="
+
+    def condition(self, right, wrong):
+        """A condition or a guard: a wrong one now and then."""
+        if self.random.random() < self.rate * self.conditions:
+            return (wrong, right, 1)
+        return (right, right, 0)
+
+    def expression(self, depth, indent, typed):
+        """A Nat over some lines. `typed` says that a Nat is expected there."""
+        pick, kind, pad = self.random.choice, self.random.random(), " " * indent
+        if depth == 0 or kind < 0.15:
+            right = pick(PURE + PERFORMING * (3 if self.performs else 0))
+            if self.random.random() < self.rate:
+                return [(pick(WRONG + WRONG_TYPE * typed), right, 1)]
+            return [(right, right, 0)]
+        if kind < 0.42:
+            performing = [f"{TWICE} n < 3"] * self.performs
+            right = pick(["c", "n < 3", "h: n < 3", "m == 2", f"{F} n < 3", "c && n < 4"] + performing)
+            wrong = pick(["n.nope", "f n", 'n < "a"', "nothing"])
+            branches = [self.expression(depth - 1, indent + 4, typed) for _ in range(2)]
+            return (
+                around("if ", [self.condition(right, wrong)], "")
+                + around(f"{pad}  then ", branches[0], "")
+                + around(f"{pad}  else ", branches[1], "")
+            )
+        if kind < 0.72:
+            on = pick(["n", "m", f"{F} n", "n + 1"] + [f"{TWICE} n", "twice m"] * self.performs)
+            lines = [(f"match {on} with",) * 2 + (0,)]
+            for pattern in pick(["0 _", "0 1 _", "3 _", "0 3 5 _"]).split():
+                left = [(pattern, pattern, 0)]
+                if pattern in "35":
+                    guard = self.condition(f"k < {pattern}", pick(["k.nope", 'k < "a"', "f k"]))
+                    left = around("k if ", [guard], "")
+                [(text, right, wrong)] = around(f"{pad}  | ", left, " => ")
+                (first, first_right, more), *rest = self.expression(depth - 1, indent + 4, typed)
+                lines += [(text + first, right + first_right, wrong + more), *rest]
+            return lines
+        if kind < 0.9:
+            before, after = pick([("f (", ")"), (F + " (", ")"), ("(", ").max 3"), ("1 + (", ")"), ("(", ") + n")])
+            return around(before, self.expression(depth - 1, indent + 2, before[0] == "f" or before[:3] == F[:3]), after)
+        annotated = self.random.random() < 0.4
+        value = self.expression(depth - 1, indent + 4, annotated)
+        body = self.expression(depth - 1, indent + 2, typed)
+        return around(f"(let y{': Nat' * annotated} := ", value, ";") + around(f"{pad}  ", body, ")")
+
+
+def around(before, lines, after):
+    text, right, wrong = lines[0]
+    lines = [(before + text, before + right, wrong), *lines[1:]]
+    text, right, wrong = lines[-1]
+    return [*lines[:-1], (text + after, right + after, wrong)]
+
+
+def write(definitions, path, right):
+    """Writes the definitions, right or wrong, and gives what each line of
+    the file is: (definition, mistakes)."""
+    text, places = HEAD.splitlines(), {}
+    for d in definitions:
+        text += ["", d.signature()]
+        for line in d.lines:
+            text.append(line[1] if right else line[0] + " -- wrong" * bool(line[2]))
+            places[len(text)] = (d.seed, 0 if right else line[2])
+        # The errors a definition gets as a whole are at its signature.
+        places[len(text) - len(d.lines)] = (d.seed, 0)
+    path.write_text("\n".join(text) + "\n")
+    return places
+
+
+def error_lines(output, path):
+    """The line of each error in what `check` printed."""
+    at = re.compile(r"^\[E-[^\n]*\n\s*╭─\[ " + re.escape(str(path)) + r":(\d+):", re.M)
+    return Counter(int(line) for line in at.findall(output))
+
+
+class Compiler:
+    def __init__(self, text, folder, limits):
+        self.path, self.env = ready.compiler(text)
+        self.folder, self.limits = folder, limits
+        folder.mkdir(parents=True, exist_ok=True)
+        empty = folder / "head.sw"
+        empty.write_text(HEAD)
+        done = self.run(empty, [])
+        if done.returncode:
+            sys.exit(f"{self.path} refuses the declarations the definitions use:\n{done.stdout}")
+
+    def run(self, path, under):
+        command = [*under, self.path, "check", "--color=never", "--cache-dir", self.folder / "cache", path]
+        return subprocess.run(command, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def errors(self, definitions, right):
+        """For each definition, by seed, a list of (mistakes, errors) for its
+        lines; None for one whose check was stopped or crashed."""
+        path = self.folder / ("right.sw" if right else "wrong.sw")
+        places = write(definitions, path, right)
+        done = self.run(path, [ROOT / "dev/cap", *map(str, self.limits)])
+        lines = error_lines(done.stdout, path)
+        # An error with no place we know of is a fault of this script's
+        # reading or of the compiler: neither may pass for a mistake not told.
+        if done.returncode not in (0, 1) or bool(lines) != bool(done.returncode) or not lines.keys() <= places.keys():
+            if len(definitions) == 1:
+                kept = self.folder / f"stopped-{definitions[0].seed}.log"
+                kept.write_text(done.stdout)
+                return {definitions[0].seed: None}
+            half = len(definitions) // 2
+            return self.errors(definitions[:half], right) | self.errors(definitions[half:], right)
+        found = {d.seed: [] for d in definitions}
+        for line, (seed, mistakes) in places.items():
+            found[seed].append((mistakes, lines[line]))
+        return found
+
+
+def tally(lines):
+    """(mistakes, not told, right lines blamed, errors told again)."""
+    return (
+        sum(m for m, _ in lines),
+        sum(max(m - e, 0) for m, e in lines),
+        sum(m == 0 and e > 0 for m, e in lines),
+        sum(max(e - m, 0) for m, e in lines if m),
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("compilers", nargs="+", metavar="COMPILER[=STD]")
+    parser.add_argument("--seed", type=int, default=1, help="the first definition (1)")
+    parser.add_argument("--count", type=int, default=400, help="how many (400)")
+    parser.add_argument("--performing", type=float, default=0.5, help="the share that may perform (0.5)")
+    parser.add_argument("--conditions", type=float, default=0.5,
+                        help="how often a condition is wrong, against an arm (0.5; 0 for arms and branches only)")
+    parser.add_argument("--batch", type=int, default=50, help="definitions to a check (50)")
+    parser.add_argument("--memory", type=float, default=2000, help="MB for one check (2000)")
+    parser.add_argument("--seconds", type=float, default=120, help="seconds for one check (120)")
+    parser.add_argument("--worst", type=int, default=5, help="how many of the worst to name (5)")
+    parser.add_argument("--out", type=Path, default=ROOT / "target/wrong-arms", help="folder for files and caches")
+    args = parser.parse_args()
+    if len(args.compilers) > 2:
+        parser.error("one compiler or two")
+    out = args.out.resolve()
+    names = ["first", "second"][: len(args.compilers)]
+    compilers = [Compiler(c, out / n, (args.memory, args.seconds)) for c, n in zip(args.compilers, names)]
+
+    made = [Definition(s, args.performing, args.conditions) for s in range(args.seed, args.seed + args.count)]
+    results = []
+    for compiler in compilers:
+        wrong, right = {}, {}
+        for i in range(0, len(made), args.batch):
+            wrong |= compiler.errors(made[i : i + args.batch], False)
+            right |= compiler.errors(made[i : i + args.batch], True)
+        results.append((wrong, right))
+    refused = [{s for s, lines in right.items() if lines is None or any(e for _, e in lines)} for _, right in results]
+    counted = [d for d in made if not any(d.seed in r for r in refused)]
+
+    print(f"{'':8}{'':12}{'definitions':>12}{'refused':>9}{'stopped':>9}{'mistakes':>10}{'not told':>10}"
+          f"{'right blamed':>14}{'told again':>12}")
+    for name, (wrong, _), no in zip(names, results, refused):
+        for kind, performs in (("performing", True), ("pure", False)):
+            tallies = [tally(wrong[d.seed]) for d in counted if d.performs == performs and wrong[d.seed] is not None]
+            mistakes, untold, blamed, again = map(sum, zip(*tallies)) if tallies else (0,) * 4
+            stopped = sum(wrong[d.seed] is None for d in counted if d.performs == performs)
+            left_out = sum(d.seed in no for d in made if d.performs == performs)
+            print(f"{name:8}{kind:12}{len(tallies):12}{left_out:9}{stopped:9}{mistakes:10}{untold:10}"
+                  f"{blamed:14}{again:12}")
+
+    # A right line blamed misleads more than a mistake left for the next check.
+    def badness(lines):
+        _, untold, blamed, again = tally(lines) if lines is not None else (0, 0, 0, 0)
+        return (lines is None, blamed, untold, again)
+
+    options = "".join(f" --{o} {getattr(args, o)}" for o in ("performing", "conditions") if getattr(args, o) != 0.5)
+    kept = out / "worst"
+    kept.mkdir(exist_ok=True)
+    for name, (wrong, _) in zip(names, results):
+        worst = sorted(counted, key=lambda d: badness(wrong[d.seed]), reverse=True)[: args.worst]
+        for d in worst:
+            stopped, blamed, untold, again = badness(wrong[d.seed])
+            if not (stopped or blamed or untold or again):
+                break
+            what = "stopped" if stopped else f"{untold} not told, {blamed} right blamed, {again} told again"
+            print(f"{name}: --seed {d.seed} --count 1{options}: {what}")
+            write([d], kept / f"d{d.seed}.sw", False)
+            write([d], kept / f"d{d.seed}-right.sw", True)
+    print(f"the worst are in {kept}")
+
+
+if __name__ == "__main__":
+    main()

@@ -345,6 +345,35 @@ tasks:
       - |
         python3 dev/example-run {{if eq .UPDATE "1"}}--update{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}} {{if .STD_DIR}}--std-dir '{{.STD_DIR}}'{{end}} '{{.NAME}}'
 
+  examples:alone:
+    silent: true
+    desc: 'Check every reject example by itself under a memory and a time limit, against its snapshot, with a compiler already built (usage: task examples:alone -- COMPILER [STD_DIR] [reject|accept]; 6 min, 15 on a busy machine)'
+    summary: |
+      For a compiler that may run away on an example that no named test
+      covers. Each is checked as `example:run` does (dev/example-run), JOBS=3
+      at a time, each command of the compiler under MB=1500 and SECONDS=90
+      (dev/cap). Prints the examples that are wrong, or were stopped with the
+      figures, and at the end the one that took the most memory and the
+      slowest. The last argument is a folder of examples/ or several with
+      commas (accept, extract, reject, soundness, goals). STD_DIR is the
+      library: by default the folder `std` beside COMPILER, else this
+      checkout's.
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - |
+        set -- {{.CLI_ARGS}}
+        [ $# -gt 0 ] || { echo "usage: task examples:alone -- COMPILER [STD_DIR] [KIND]" >&2; exit 2; }
+        compiler=$1; shift
+        std='{{.ROOT_DIR}}/crates/elab/src/std' kind=reject
+        if [ -d "$(dirname "$compiler")/std" ]; then std=$(dirname "$compiler")/std; fi
+        for word in "$@"; do
+          case $word in
+            accept*|extract*|reject*|soundness*|goals*) kind=$word ;;
+            *) std=$word ;;
+          esac
+        done
+        nice -n 15 python3 '{{.ROOT_DIR}}/dev/example-run' --compiler "$compiler" --std-dir "$std" --kind "$kind" --memory '{{.MB | default "1500"}}' --seconds '{{.SECONDS | default "90"}}' --jobs '{{.JOBS | default "3"}}'
+
   test:ready:
     desc: 'Run tests of a test binary that is already built, without cargo (task test:ready BIN=library TEST=hash_stability::projects; PACKAGE=… for `it`; UPDATE=1 records snapshots)'
     summary: |
@@ -2015,6 +2044,19 @@ tasks:
         fi
         git merge-base --is-ancestor "$tip" HEAD || { echo "lane/$name is not in main after the merge" >&2; exit 1; }
         echo "merged $name"
+
+  wrong-arms:
+    silent: true
+    dir: '{{.USER_WORKING_DIR}}'
+    desc: 'What a compiler says of random definitions with mistakes at known places: not told, right lines blamed, told again (usage: task wrong-arms -- [--seed N] [--count N] COMPILER[=STD] [COMPILER[=STD]])'
+    summary: |
+      dev/wrong-arms, for a change to which errors are told of a definition
+      with several wrong arms. Two compilers are asked about the same
+      definitions. The default 400 take about a minute once the compiler's
+      library is in the cache (target/wrong-arms); each check has a memory
+      and a time limit. `dev/wrong-arms --help` has the options.
+    cmds:
+      - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/wrong-arms' {{.CLI_ARGS}}"
 
   steps:compare:
     silent: true

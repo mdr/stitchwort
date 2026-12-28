@@ -3,6 +3,10 @@
 `python3 dev/example-run_test.py`. That it agrees with the example tests is
 seen by running both on the same names."""
 
+import contextlib
+import io
+import os
+import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -75,6 +79,53 @@ class ExampleRun(unittest.TestCase):
         with self.assertRaises(RUN.Wrong):
             RUN.refuse_unprintable(made, names=True)
         RUN.refuse_unprintable(made, names=False)
+
+    def compiler(self, script, limits):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "stitchwort"
+        path.write_text(f"#!/bin/sh\n{script}\n")
+        os.chmod(path, 0o755)
+        return RUN.Compiler(path, Path(folder.name), limits)
+
+    def test_a_kind_is_every_example_of_it_or_those_named(self):
+        everything, unknown = RUN.matching("", ["goals"])
+        self.assertEqual({e.kind for e in everything}, {"goals"})
+        self.assertGreater(len(everything), 1)
+        name = everything[0].path.name
+        self.assertIn(name, [e.path.name for e in RUN.matching(name, ["goals"])[0]])
+        self.assertEqual(RUN.matching(name, ["soundness"]), ([], [name]))
+        self.assertEqual(RUN.matching(""), ([], []))
+
+    def test_what_the_cap_prints_is_no_output_of_the_compiler(self):
+        [example, *_], _ = RUN.matching("", ["reject"])
+        compiler = self.compiler("printf 'said\\n' >&2; exit 3", (500, 20))
+        ran = compiler.run(example, "lint")
+        self.assertEqual((ran.returncode, ran.stderr), (3, "said\n"))
+        self.assertEqual([took[2] for took in compiler.took], [f"{example.name} (lint)"])
+
+    def test_past_a_limit_the_example_is_stopped_and_the_limit_named(self):
+        [example, *_], _ = RUN.matching("", ["reject"])
+        with self.assertRaisesRegex(RUN.Stopped, "`lint` was stopped, over the time limit: 1 s"):
+            self.compiler("sleep 30", (500, 1)).run(example, "lint")
+
+    def test_a_stopped_example_is_run_again_after_the_others(self):
+        examples = RUN.matching("", ["goals"])[0][:3]
+        order = []
+
+        def run(_compiler, example, _update):
+            order.append(example)
+            if example is examples[2] or order.count(example) == 1 and example is examples[0]:
+                raise RUN.Stopped("over")
+            return True, "ok"
+
+        real, RUN.run = RUN.run, run
+        self.addCleanup(setattr, RUN, "run", real)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(RUN.run_all(None, examples, False, 1, quiet=True), 2)
+        self.assertEqual(order, [*examples, examples[0], examples[2]])
+        self.assertEqual(printed.getvalue(), f"{examples[2].name}: over\n")
 
 
 if __name__ == "__main__":
