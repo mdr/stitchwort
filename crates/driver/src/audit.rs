@@ -452,20 +452,31 @@ impl Session {
             Verdict::NeverHeld if !search.refutes && !audit.generated => {
                 witness = self.witness_of(id);
                 if witness.is_none() {
+                    let rejecting = rejecting(log);
+                    // A list made at random is seldom what a filter leaves.
+                    let list = rejecting
+                        .and_then(|(index, _)| self.elab.list_made_from_a_parameter(id, index));
                     audit.findings.push(Finding {
                         check: Check::Vacuous,
                         severity: Severity::Warn,
                         message: format!(
                             "no input made the hypotheses true ({held} of {} cases){}: if they \
-                             contradict each other, the theorem is vacuous",
+                             contradict each other, the theorem is vacuous{}",
                             log.tried,
-                            rejecting(log)
+                            rejecting.map_or_else(String::new, |(_, shown)| format!(
+                                ", every one rejected by hypothesis `{shown}`"
+                            )),
+                            list.map_or_else(String::new, |list| format!(
+                                "; if they don't, try stating it for any list in place of `{}`, \
+                                 and giving it that one where you use it",
+                                stitchwort_elab::shown::cut(&list)
+                            )),
                         ),
                     });
                 }
             }
             Verdict::NeverHeld => {}
-            _ if audit.generated => {}
+            _ if audit.generated || log.results > 0 => {}
             _ => {
                 if let Some((computation, cases)) = self.gives_no_result(id, budget) {
                     witness = self.witness_of(id);
@@ -599,17 +610,15 @@ fn spine(mut term: &Term) -> (&Term, usize) {
     }
 }
 
-/// What the warning says of the hypothesis that rejected the inputs, when
-/// one hypothesis was the first false one for every input discarded and
-/// none held: ` — all rejected by `h: n + 1 = 0``.
-fn rejecting(log: &stitchwort_elab::counterexample::SearchLog) -> String {
+/// The hypothesis that rejected the inputs, by index and as shown, when it
+/// was the first false one for every input discarded and none held.
+fn rejecting(log: &stitchwort_elab::counterexample::SearchLog) -> Option<(usize, &str)> {
     let mut named = log.rejected_by.iter().enumerate().filter(|(_, n)| **n > 0);
     match (named.next(), named.next()) {
-        (Some((j, _)), None) if log.discarded > 0 => match log.hypotheses.get(j) {
-            Some(h) => format!(", every one rejected by hypothesis `{h}`"),
-            None => String::new(),
-        },
-        _ => String::new(),
+        (Some((j, _)), None) if log.discarded > 0 => {
+            log.hypotheses.get(j).map(|shown| (j, shown.as_str()))
+        }
+        _ => None,
     }
 }
 

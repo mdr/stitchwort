@@ -52,8 +52,9 @@ pub enum Verdict {
     NeverHeld,
     /// Fewer than one input in ten made the hypotheses true, but some did.
     GaveUp,
-    /// Most inputs ran out of steps, or none was tried (a parameter of a
-    /// type with no values).
+    /// Most inputs ran out of steps, or what a computation gives for them
+    /// depends on what an operation answers, or none was tried (a parameter
+    /// of a type with no values).
     Inconclusive,
     /// Out of scope: why.
     NotApplicable,
@@ -94,6 +95,13 @@ impl TheoremSearch {
             return (
                 Verdict::Inconclusive,
                 "inconclusive (ran out of steps)".to_string(),
+            );
+        }
+        if log.unanswered * 2 > held {
+            return (
+                Verdict::Inconclusive,
+                "inconclusive (what its computation gives depends on what an operation answers)"
+                    .to_string(),
             );
         }
         if held == 0 && self.refutes {

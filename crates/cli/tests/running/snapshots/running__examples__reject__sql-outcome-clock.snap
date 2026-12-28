@@ -9,7 +9,7 @@ expression: output
    │                      ────┬────  
    │                          ╰────── nothing here performs `Sql`
    │ 
-   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ───╯
 [L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
    ╭─[ reject/sql-outcome-clock.sw:8:33 ]
@@ -27,7 +27,7 @@ expression: output
    │                                       ───────┬──────  
    │                                              ╰──────── nothing here performs `Throw`
    │ 
-   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ───╯
 [E-ABILITY] Error: this may perform `Clock`, which isn't allowed here
     ╭─[ reject/sql-outcome-clock.sw:13:50 ]

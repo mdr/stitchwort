@@ -772,3 +772,115 @@ fn a_side_with_no_answer_leaves_the_parameter_made() {
     assert_eq!(log[1].runner, Some(Runner::Fast));
     assert_eq!(log[1].theorem, "withProof");
 }
+
+/// SW-9037: "every result of `f x` is good" is false at an input that `f`
+/// gives a bad result for. Each case is described in the source.
+#[test]
+fn a_bad_result_of_a_computation_is_a_counterexample() {
+    let text = r#"import Std (Nat, Fail, Effect, IO, Fin, Void, Text, Option)
+
+def small (n: Nat): {Fail} Nat := match n with
+  | 0 => 0
+  | 3 => 12
+  | _ => Fail.fail "large"
+
+-- False at 3.
+theorem smallSpec ∀ (n: Nat): Effect.Always (x => x < 9) (small n) := ?
+
+-- True: `small` fails on the rest.
+theorem smallButThree ∀ (n: Nat) (other: n ≠ 3): Effect.Always (x => x < 9) (small n) := ?
+
+-- False: `small` answers on 0.
+theorem smallNever ∀ (n: Nat): Effect.Always (_ => Void) (small n) := ?
+
+-- `P` may depend on the input.
+theorem smallSame ∀ (n: Nat): Effect.Always (x => x = n) (small n) := ?
+
+def says (n: Nat): {IO} Nat := match n with
+  | 0 => 0
+  | Succ _ =>
+    IO.print "working"
+    n + 1
+
+-- False: what `IO.print` answers changes nothing.
+theorem saysSpec ∀ (n: Nat): Effect.Always (x => x = n) (says n) := ?
+
+def reads (n: Nat): {IO} Nat :=
+  let line := IO.readLine ()
+  if line == Some "x" then n + 1 else n
+
+-- False, but only for one of the lines it may read: nothing is said.
+theorem readsSpec ∀ (n: Nat): Effect.Always (x => x = n) (reads n) := ?
+
+ability Ask where
+  ask: Nat → {Ask} Fin 0
+
+def asks (n: Nat): {Ask} Nat := match n with
+  | 0 => 0
+  | Succ _ =>
+    let _ := Ask.ask n
+    n + 1
+
+-- True: no answer has the type `Fin 0`.
+theorem asksSpec ∀ (n: Nat): Effect.Always (x => x = n) (asks n) := ?
+
+-- Nothing decides this of a result.
+theorem undecided ∀ (n: Nat): Effect.Always (x => ∀ (k: Nat) => x ≤ x + k) (small n) := ?
+
+theorem down ∀ (k n: Nat) [auto h: k < n]: n - (k + 1) < n - k := arithmetic
+
+def climb (k n: Nat): {Fail} Nat
+    decreasing n - k
+:=
+  if k < n then climb (k + 1) n [decreasing := down k n] else if n == 2 then Fail.fail "two" else k
+
+-- False, of a computation by well-founded recursion.
+theorem climbSpec ∀ (n: Nat): Effect.Always (x => x < 3) (climb 0 n) := ?
+"#;
+    let (notes, log) = search_source("bad-result", text.to_string(), true);
+    let all: Vec<(&str, Option<Vec<&str>>)> = (log.iter())
+        .map(|l| {
+            let found = l
+                .found
+                .as_ref()
+                .map(|f| f.iter().map(String::as_str).collect());
+            (l.theorem.as_str(), found)
+        })
+        .collect();
+    assert_eq!(
+        all,
+        [
+            ("smallSpec", Some(vec!["n = 3"])),
+            ("smallButThree", None),
+            ("smallNever", Some(vec!["n = 0"])),
+            ("smallSame", Some(vec!["n = 3"])),
+            ("saysSpec", Some(vec!["n = 1"])),
+            ("readsSpec", None),
+            ("asksSpec", None),
+            ("undecided", None),
+            ("climbSpec", Some(vec!["n = 3"])),
+        ],
+        "{log:#?}"
+    );
+    assert!(
+        notes[0].ends_with(
+            "n = 3\n`Effect.Always (x => x < 9) (small n)` is false at those values: `small n` \
+             gives 12"
+        ),
+        "{}",
+        notes[0]
+    );
+    // Searched, and nothing found, for the reason the source gives.
+    assert!(log[1].results > 0 && log[1].discarded > 0, "{:?}", log[1]);
+    assert!(
+        log[5].unanswered > 0 && log[5].tried == log[5].unanswered,
+        "{:?}",
+        log[5]
+    );
+    assert!(log[6].unanswered > 0, "{:?}", log[6]);
+    let why = log[7].out_of_scope.as_deref().expect("out of scope");
+    assert!(
+        why.starts_with("nothing decides what it says of a result"),
+        "{why}"
+    );
+}

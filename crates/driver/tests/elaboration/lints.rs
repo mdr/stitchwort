@@ -2615,6 +2615,24 @@ def handledOutside (n: Nat): {Log} (Nat → {Log} Nat) :=
     );
 }
 
+/// SW-8579: a caller or a proof may read the type an ability has in a row,
+/// so for such an ability the note says that they may need changing too.
+#[test]
+fn unused_ability_says_that_callers_may_read_its_type() {
+    let text = r#"import Std (Fail, Nat, Throw, Text)
+
+def plain (n: Nat): {Fail} Nat := n
+
+def typed (n: Nat): {Throw Text} Nat := n
+"#;
+    let session = checked("unused-ability-typed.sw", text);
+    let told: Vec<bool> = (lints(&session).iter())
+        .filter(|d| d.code == "L-UNUSED-ABILITY")
+        .map(|d| d.notes[0].contains("callers and proofs may need the row changed too"))
+        .collect();
+    assert_eq!(told, [false, true]);
+}
+
 /// `then-unused`'s fix takes the `then` away and leaves the same terms.
 #[test]
 fn then_unused_fires_where_no_case_tried_it_and_its_fix_keeps_every_hash() {

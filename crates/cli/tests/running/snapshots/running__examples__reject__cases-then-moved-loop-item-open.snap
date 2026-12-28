@@ -9,7 +9,7 @@ expression: output
     │                               ───────┬──────  
     │                                      ╰──────── nothing here performs `Throw`
     │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it; callers and proofs may need the row changed too
 ────╯
 [E-CASES-BUDGET] Error: a part of this proof stayed open, and then `cases` took more than 20,000,000 evaluation steps without closing every case
     ╭─[ reject/cases-then-moved-loop-item-open.sw:23:60 ]
