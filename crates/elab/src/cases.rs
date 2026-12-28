@@ -304,6 +304,9 @@ struct Manner {
     /// anything is split ([`binders_try`], SW-8601), and not only once
     /// nothing is left to split.
     binders: bool,
+    /// Whether a value that a fact has in a long range is split before the
+    /// range's numbers are ([`ranges_try`], SW-8772).
+    ranges: bool,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -329,7 +332,7 @@ impl Manner {
     /// an attempt at a body has for them, not from the declaration's
     /// ([`crate::known_arms::KnownArms::whole_left`]).
     fn apart(self) -> bool {
-        self.reads == Reads::Whole || self.seals == Seals::Past || self.binders
+        self.reads == Reads::Whole || self.seals == Seals::Past || self.binders || self.ranges
     }
 }
 
@@ -401,6 +404,8 @@ pub(crate) struct Wants {
     binders: Cell<bool>,
     /// The try stopped for a look inside ([`Early::Stops`]).
     early: Cell<bool>,
+    /// [`Manner::ranges`]: a case had a value to split in a long range.
+    ranges: Cell<bool>,
 }
 
 impl Wants {
@@ -411,6 +416,7 @@ impl Wants {
             (&self.inside, &other.inside),
             (&self.whole, &other.whole),
             (&self.early, &other.early),
+            (&self.ranges, &other.ranges),
         ] {
             mine.set(mine.get() || others.get());
         }
@@ -928,6 +934,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 seals,
                 large: true,
                 binders: true,
+                ranges: false,
             },
             early: Early::No,
         };
@@ -1002,6 +1009,7 @@ fn large_try(
                     seals,
                     large: true,
                     binders: false,
+                    ranges: false,
                 },
                 early: Early::No,
             };
@@ -1219,6 +1227,7 @@ fn program_tries(
         seals,
         large: false,
         binders: false,
+        ranges: false,
     };
     let Expr::Cases {
         targets,
@@ -1560,6 +1569,71 @@ fn inside_early(
     Ok(None)
 }
 
+/// One more try of a `cases` whose first try failed and had met a value to
+/// split in a long range: one that splits the value before the numbers
+/// ([`Manner::ranges`], SW-8772). `None` where it fails: the other tries go on
+/// as if it had not been made, with its steps apart in a pool of their own.
+///
+/// Only for a proposition, as [`inside_early`] is and for its reason, not for
+/// a goal with an unknown, and not in another `cases`' `t`, where the outermost
+/// makes it.
+#[inline(never)]
+fn ranges_try(cx: &mut Ctx, expr: &Expr, expected: &Value, manner: Manner) -> Result<Option<Term>> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    if manner.ranges || cx.cases.is_some() || !targets.is_empty() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let pool = crate::known_arms::Pool::Ranges;
+    cx.e.decl.known_arms.change_pools(pool);
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let marks = Marks::of(cx.e);
+    let noted = cx.e.decl.further.noted_so_far();
+    let taken = crate::known_arms::taken(cx.e);
+    let (result, steps) = budget.apart(|| {
+        if cx.e.decl.known_arms.whole_left() == 0
+            || !is_proposition(cx, expected)?
+            || holds_unknown(cx, expected)?
+        {
+            return Ok(None);
+        }
+        let unused = Cell::new(false);
+        let way = Way {
+            thrifty: false,
+            or_first: true,
+            last: Last::No,
+            manner: Manner {
+                ranges: true,
+                ..manner
+            },
+            early: Early::No,
+        };
+        // What it says isn't reported: the first try's cases are those of the
+        // goal as it is written.
+        let said = Failures::default();
+        let told = (&unused, &unused, &Wants::default(), &said);
+        attempt(cx, targets, body, *span, expected, way, told).map(Some)
+    });
+    cx.e.decl.known_arms.change_pools(pool);
+    if let Ok(Some(term)) = result {
+        budget.take_in(steps)?;
+        return Ok(Some(term));
+    }
+    (cx.e.attempt.branch_errors.borrow_mut()).truncate(errors);
+    marks.put_back(cx.e);
+    cx.e.decl.further.put_back(noted);
+    crate::known_arms::leave_out_since(cx.e, taken);
+    Ok(None)
+}
+
 /// Whether `goal` mentions an unknown that elaboration may still solve: not
 /// a frozen one, which stands for a helper not lifted yet or an open goal.
 pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
@@ -1634,6 +1708,12 @@ fn usual_tries(
     );
     if manner.reads == Reads::Whole || wants.early.get() {
         return first;
+    }
+    if wants.ranges.get()
+        && matches!(&first, Err(e) if !crate::undo::fatal(e))
+        && let Some(term) = ranges_try(cx, expr, expected, manner)?
+    {
+        return Ok(term);
     }
     let first = match first {
         Err(e) if !crate::undo::fatal(&e) && wants.binders.get() => {
@@ -1971,6 +2051,7 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
         _ if matches!(early, Early::Looks(_)) => "inside computations, early",
         _ if manner.large => "what the program tests, whole, in cases of any size",
         _ if manner.reads == Reads::Whole => "what the program tests, whole",
+        _ if manner.ranges => "what is in a long range first",
         (true, ..) => "hypotheses first",
         (_, true, Last::No) => "`∨` first",
         (_, _, Last::No) => "the goal first",
@@ -3074,10 +3155,13 @@ fn node_choice(
     if run.or_first
         && let Some(level) = case_phase(&g, "or hypothesis", || or_hypothesis(cx, run, goal))?
     {
-        // A long range isn't taken number by number, which would be out of
-        // cases before the end, while its value is still to be split.
-        if crate::omega::is_long_disjunction(cx, &cx.types[level])?
-            && let Some(atom) = find_in_range(cx, run)?
+        // Number by number may close each case with the value whole, and the
+        // rest of the range at once, where splitting the value first makes as
+        // many cases again for each of its own. So that is left to a try of
+        // its own.
+        if (run.manner.ranges || !run.wants.ranges.get())
+            && crate::omega::is_long_disjunction(cx, &cx.types[level])?
+            && let Some(atom) = range_split(cx, run)?
         {
             return Ok(Choice::On(Box::new(atom)));
         }
@@ -3273,18 +3357,18 @@ fn find_in_range(cx: &Ctx, run: &Run) -> Result<Option<Atom>> {
     Finder::new(cx, run).in_range()
 }
 
-/// [`find_in_range`], only in the second check of what fails without
-/// ([`crate::further`]): what `cases` proves by its fallback keeps its proof.
+/// [`find_in_range`] in the try that splits it ([`ranges_try`]). The others
+/// note that there is one, and go on: what they prove keeps its proof.
 fn range_split(cx: &Ctx, run: &Run) -> Result<Option<Atom>> {
-    let Some(atom) = find_in_range(cx, run)? else {
-        return Ok(None);
-    };
-    let further = &cx.e.decl.further;
-    if (further.allowed(run.span, crate::known_arms::steps(cx.e), 0)).is_none() {
+    if !run.manner.ranges && run.wants.ranges.get() {
         return Ok(None);
     }
-    further.tried(run.span, true, 0);
-    Ok(Some(atom))
+    let found = find_in_range(cx, run)?;
+    if found.is_some() && !run.manner.ranges {
+        run.wants.ranges.set(true);
+        return Ok(None);
+    }
+    Ok(found)
 }
 
 /// [`Finder::under_split`], out of line for [`node`].

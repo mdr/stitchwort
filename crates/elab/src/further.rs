@@ -60,8 +60,7 @@
 //! ([`crate::auto::Obligation::wants_equation_of`], SW-8499) and has
 //! `arithmetic` read ranges as their bounds (`auto.rs`, SW-8752), be tried
 //! where only its library is there, and prove a goal with an `if` in it by
-//! `cases` (`by_arithmetic_further`, SW-8772), `cases` splits a value that a
-//! fact has in a long range (`cases.rs`, `range_split`, SW-8772), and a `match`
+//! `cases` (`by_arithmetic_further`, SW-8772), and a `match`
 //! on several expressions is made as nested ones (`matching/one_by_one.rs`,
 //! SW-8587) or with the laws of the goal's records taken out
 //! (`matching/laws_first.rs`, SW-8752), and a law that doesn't fit a loop moved
