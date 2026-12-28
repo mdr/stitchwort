@@ -3,6 +3,7 @@
 tests do, building nothing (`task example:run`).
 
   dev/example-run [--update] [--compiler PATH] [--std-dir DIR] [--jobs N] NAMES
+  dev/example-run --kind KIND [--memory MB --seconds S] [...] [NAMES]
 
 NAMES is what the tests' EXAMPLES takes: parts of example file names (with
 their `.sw`) or of project folder names, separated by commas. For each example
@@ -17,6 +18,13 @@ The compiler is this checkout's target/release/stitchwort, which is refused
 when a source of it is newer, unless --compiler names one (a copy, or another
 checkout's: whether that one is new enough is for you to know). The library is
 this checkout's unless --std-dir names another.
+
+--kind takes every example of a folder (`reject`, or several with commas), or
+those of them that NAMES chooses, and prints only the ones that are wrong.
+--memory and --seconds run each command of the compiler alone under dev/cap
+(`task examples:alone`): an example that passes a limit is stopped, run again
+after the others, since a library file not yet in the cache may be what took so
+long, and is wrong if it is stopped again. The largest are named at the end.
 
 What the test does and this can't:
 - the outcomes a `-- metrics:` line declares aren't looked for;
@@ -70,8 +78,16 @@ SUMMARY = re.compile(
 SUMMARY_LIST = re.compile(r"\d+ declarations? can't be checked until ")
 
 
+# What dev/cap ends with, on a line of its own.
+CAPPED = re.compile(r"^cap: exit \d+, peak (\d+) MB, after (\d+) s\n", re.M)
+
+
 class Wrong(Exception):
     """Why an example isn't as it should be."""
+
+
+class Stopped(Wrong):
+    """It passed a limit."""
 
 
 class Example:
@@ -96,13 +112,18 @@ class Example:
                 return line.split(":", 1)[1].strip()
         return None
 
+    def only_the_test_can(self):
+        """Whether it is a file outside a project that says `include`."""
+        return not self.is_project and re.search(r'\binclude "', self.text) is not None
+
     def may_have_tests(self):
         files = self.path.rglob("*.sw") if self.is_project else [self.path]
         return any(re.search(r"\btest\b", file.read_text()) for file in files)
 
 
-def matching(names):
-    """The examples whose names contain a part, and the parts none contains."""
+def matching(names, kinds=()):
+    """The examples whose names contain a part, and the parts none contains;
+    with `kinds`, only of those, and all of them for no names."""
     everything = [
         Example(kind, path)
         for kind in FILE_KINDS
@@ -114,13 +135,20 @@ def matching(names):
         if path.is_dir() and not path.name.startswith(".")
     ]
     parts = [part.strip() for part in names.split(",") if part.strip()]
+    if kinds:
+        everything = [e for e in everything if e.kind in kinds]
+        if not parts:
+            return everything, []
     chosen = [e for e in everything if any(part in e.path.name for part in parts)]
     return chosen, [p for p in parts if not any(p in e.path.name for e in chosen)]
 
 
 class Compiler:
-    def __init__(self, path, std_dir):
+    def __init__(self, path, std_dir, limits=None):
         self.path = path
+        # Megabytes and seconds for one command, and what each took of them.
+        self.limits = limits
+        self.took = []
         self.cache = ROOT / ".stitchwort/cache"
         # What .cargo/config.toml sets for the tests, and nothing else that
         # changes what is printed.
@@ -137,19 +165,30 @@ class Compiler:
         # name them. A project's files are named from its own folder.
         relative = str(example.path.relative_to(EXAMPLES))
         target = ["--project", relative] if example.is_project else [relative]
+        cap = [str(ROOT / "dev/cap"), *map(str, self.limits)] if self.limits else []
         try:
-            return subprocess.run(
-                [str(self.path), command, *flags, "--color", "never",
+            ran = subprocess.run(
+                [*cap, str(self.path), command, *flags, "--color", "never",
                  "--cache-dir", str(self.cache), *target],
                 cwd=EXAMPLES, env=self.env, capture_output=True, text=True,
-                encoding="utf-8", timeout=TIMEOUT, stdin=subprocess.DEVNULL,
+                encoding="utf-8", timeout=None if cap else TIMEOUT, stdin=subprocess.DEVNULL,
             )
         except subprocess.TimeoutExpired:
             raise Wrong(f"`{command}` took over {TIMEOUT} s") from None
+        return self.within_limits(example, command, ran) if cap else ran
+
+    def within_limits(self, example, command, ran):
+        """`ran` without what dev/cap printed."""
+        if over := re.search(r"^cap: (over the .*): killed the command$", ran.stderr, re.M):
+            raise Stopped(f"`{command}` was stopped, {over[1]}")
+        if last := CAPPED.search(ran.stderr):
+            self.took.append((int(last[1]), int(last[2]), f"{example.name} ({command})"))
+        ran.stderr = CAPPED.sub("", ran.stderr)
+        return ran
 
     def check(self, example):
         """Whether it loaded, and the diagnostics as the tests render them."""
-        if not example.is_project and re.search(r'\binclude "', example.text):
+        if example.only_the_test_can():
             raise Wrong("only the test can check a file with an `include` that is in no project")
         ran = self.run(example, "lint")
         if "--full-goals shows them]" in ran.stderr:
@@ -355,6 +394,8 @@ def run(compiler, example, update):
     how = {"accept": accepted, "extract": accepted, "goals": with_goals}
     try:
         output, expression, wrong = how.get(example.kind, rejected)(compiler, example)
+    except Stopped:
+        raise
     except Wrong as why:
         return False, f"{example.name}: {why}"
     recorded = None
@@ -372,14 +413,48 @@ def run(compiler, example, update):
     return True, f"{example.name}: ok" + "".join(f"; {note}" for note in notes)
 
 
+def run_all(compiler, examples, update, jobs, quiet):
+    """How many are as they should be, printing each, or with `quiet` only
+    the others."""
+    good, again = 0, []
+
+    def one(example):
+        try:
+            return run(compiler, example, update)
+        except Stopped as why:
+            return None, f"{example.name}: {why}"
+
+    def tell(result):
+        ok, line = result
+        if not (ok and quiet):
+            print(line, flush=True)
+        return bool(ok)
+
+    # Alone first: it puts the library's core in the cache for the others.
+    first, rest = examples[:1], examples[1:]
+    with ThreadPoolExecutor(max(1, jobs)) as pool:
+        for example, result in zip(examples, [*map(one, first), *pool.map(one, rest)]):
+            if result[0] is None:
+                again.append(example)
+            else:
+                good += tell(result)
+    return good + sum([tell(one(example)) for example in again])
+
+
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--std-dir", type=Path, default=ROOT / "crates/elab/src/std")
     parser.add_argument("--jobs", type=int, default=int(os.environ.get("STITCHWORT_JOBS", 2)))
-    parser.add_argument("names")
+    parser.add_argument("--kind", default="")
+    parser.add_argument("--memory", type=float, default=0)
+    parser.add_argument("--seconds", type=float, default=0)
+    parser.add_argument("names", nargs="?", default="")
     args = parser.parse_args()
+    kinds = [kind for kind in args.kind.split(",") if kind]
+    if not set(kinds) <= set(FILE_KINDS) or bool(args.memory) != bool(args.seconds):
+        parser.error(f"--kind is of {', '.join(FILE_KINDS)}; --memory and --seconds go together")
 
     triple = os.environ.get("CARGO_BUILD_TARGET", "")
     path = (args.compiler or ROOT / "target" / triple / "release/stitchwort").resolve()
@@ -392,13 +467,16 @@ def main():
             print(f"example-run: {path} is older than its sources ({built.named(newer)}): "
                   "`task build`, or name another with COMPILER=PATH", file=sys.stderr)
             return 2
-    examples, unknown = matching(args.names)
-    compiler = Compiler(path, args.std_dir.resolve())
-    good = 0
-    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
-        for ok, line in pool.map(lambda e: run(compiler, e, args.update), examples):
-            print(line, flush=True)
-            good += ok
+    examples, unknown = matching(args.names, kinds)
+    if kinds:
+        for example in [e for e in examples if e.only_the_test_can()]:
+            examples.remove(example)
+            print(f"{example.name}: left out, only the test can check its `include`")
+    compiler = Compiler(path, args.std_dir.resolve(), (args.memory, args.seconds) if args.memory else None)
+    good = run_all(compiler, examples, args.update, args.jobs, quiet=bool(kinds))
+    if compiler.took:
+        memory, slowest = max(compiler.took), max(compiler.took, key=lambda t: t[1])
+        print(f"most memory: {memory[0]} MB, {memory[2]}; slowest: {slowest[1]} s, {slowest[2]}")
     print(f"{good} of {len(examples)} examples are as they should be, by {path}")
     for part in unknown:
         print(f"example-run: no example's name contains `{part}`", file=sys.stderr)

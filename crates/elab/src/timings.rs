@@ -20,7 +20,8 @@
 //! time), with their full names: a component of mutually recursive
 //! declarations is one row. Besides the times it shows the evaluation steps
 //! the declaration took (`Budget::total_work`) and the core term nodes it
-//! made. The 20 slowest by default; `STITCHWORT_TIMINGS=decls` lists every
+//! made. A further table tells which of the steps were taken aside
+//! (`Budget::aside`), as by a search for a message. The 20 slowest by default; `STITCHWORT_TIMINGS=decls` lists every
 //! one. The table also has the largest single read-back (nodes, counted as
 //! `Limits::size` counts them) and the most frames pending at once; a third
 //! table lists the declarations with the largest read-backs, and the run's
@@ -90,6 +91,8 @@ struct DeclRow {
     elab: Duration,
     kernel: Duration,
     steps: u64,
+    /// Those of `steps` taken aside (`Budget::aside`).
+    aside: u64,
     /// The steps charged to each [`Phase`], when `STITCHWORT_STEP_PHASES=1`;
     /// `Phase::Other` is what the rest of `steps` was, so they sum to it.
     phases: Option<[u64; PHASES]>,
@@ -111,6 +114,9 @@ struct Frame {
     child_decls: usize,
     child_steps: u64,
     steps_before: u64,
+    /// As the two above, for `Budget::aside_work`.
+    child_aside: u64,
+    aside_before: u64,
     /// Steps per [`Phase`] (`STITCHWORT_STEP_PHASES`) when it began, and
     /// those of the units loaded inside it.
     phases_before: [u64; PHASES],
@@ -137,6 +143,8 @@ impl Frame {
             child_decls: 0,
             child_steps: 0,
             steps_before: g.machine.budget.total_work(),
+            child_aside: 0,
+            aside_before: g.machine.budget.aside_work(),
             phases_before: g.machine.budget.phase_steps(),
             child_phases: [0; PHASES],
             defs_before: g.env.def_count(),
@@ -290,6 +298,7 @@ pub(crate) fn end(mut guard: UnitFrame, g: &Ev, label: String) {
         .budget
         .total_work()
         .saturating_sub(frame.steps_before);
+    let aside = (g.machine.budget.aside_work()).saturating_sub(frame.aside_before);
     STACK.with(|s| {
         if let Some(parent) = s.borrow_mut().last_mut() {
             parent.children += total;
@@ -306,6 +315,7 @@ pub(crate) fn end(mut guard: UnitFrame, g: &Ev, label: String) {
             top.children += total;
             top.child_nodes += nodes;
             top.child_steps += steps;
+            top.child_aside += aside;
             let now = g.machine.budget.phase_steps();
             for (child, (now, before)) in top
                 .child_phases
@@ -427,6 +437,7 @@ fn decl_end_in(mut guard: DeclFrame, g: &Ev, label: String, nested: bool) {
                 parent.children += frame.children;
                 parent.child_nodes += frame.child_nodes;
                 parent.child_steps += frame.child_steps;
+                parent.child_aside += frame.child_aside;
             }
         });
         return;
@@ -437,6 +448,7 @@ fn decl_end_in(mut guard: DeclFrame, g: &Ev, label: String, nested: bool) {
         .budget
         .total_work()
         .saturating_sub(frame.steps_before);
+    let aside = (g.machine.budget.aside_work()).saturating_sub(frame.aside_before);
     let steps_total = steps;
     let steps = steps.saturating_sub(frame.child_steps);
     DECLS.with(|d| {
@@ -444,6 +456,7 @@ fn decl_end_in(mut guard: DeclFrame, g: &Ev, label: String, nested: bool) {
             parent.children += total;
             parent.child_nodes += nodes;
             parent.child_steps += steps_total;
+            parent.child_aside += aside;
             let now = g.machine.budget.phase_steps();
             for (child, (now, before)) in parent
                 .child_phases
@@ -477,6 +490,7 @@ fn decl_end_in(mut guard: DeclFrame, g: &Ev, label: String, nested: bool) {
         elab: total.saturating_sub(frame.kernel + frame.children),
         kernel: frame.kernel,
         steps,
+        aside: aside.saturating_sub(frame.child_aside),
         phases,
         nodes: nodes.saturating_sub(frame.child_nodes),
         peaks,
@@ -743,6 +757,7 @@ fn report_decls(out: &mut String) {
     }
     let width = name_width(rows[..shown].iter().map(|r| r.label.as_str()), 11);
     report_phases(out, &rows[..shown], width);
+    report_aside(out, &rows[..shown], width);
     report_readbacks(out, &mut rows);
     report_facts(out, &mut rows);
 }
@@ -790,6 +805,30 @@ fn report_phases(out: &mut String, rows: &[DeclRow], width: usize) {
             out,
             "{:<width$}  {:>12}  {:>12}  {:>12}  {:>12}  {:>12}  {:>12}",
             r.label, r.steps, walk, unify, apply, readback, other
+        );
+    }
+}
+
+/// Prints those of `rows` that took steps aside, in the order of the table
+/// above. Such steps take nothing from what the declaration may take, and
+/// many are for a message, so more of them isn't a slower proof.
+fn report_aside(out: &mut String, rows: &[DeclRow], width: usize) {
+    if rows.iter().all(|r| r.aside == 0) {
+        return;
+    }
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "{:<width$}  {:>12}  {:>12}",
+        "steps aside", "aside", "the rest"
+    );
+    for r in rows.iter().filter(|r| r.aside > 0) {
+        let _ = writeln!(
+            out,
+            "{:<width$}  {:>12}  {:>12}",
+            r.label,
+            r.aside,
+            r.steps.saturating_sub(r.aside)
         );
     }
 }
@@ -871,6 +910,7 @@ mod tests {
             elab: Duration::ZERO,
             kernel: Duration::ZERO,
             steps: 0,
+            aside: 0,
             phases: None,
             nodes: 0,
             peaks: Peaks::default(),

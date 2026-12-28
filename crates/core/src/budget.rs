@@ -586,6 +586,8 @@ pub struct Budget {
     work: Cell<u64>,
     /// Steps taken by operations that have ended, for [`Budget::total_work`].
     finished_work: Cell<u64>,
+    /// Those of [`Budget::total_work`] taken [aside](Budget::aside).
+    aside_work: Cell<u64>,
     /// Calls to [`Budget::nesting`], ever: see [`Budget::total_visits`].
     visits: Cell<u64>,
     /// Where [`Budget::step`] leaves its fast path: `limit`, or the next
@@ -674,6 +676,7 @@ impl Default for Budget {
         Budget {
             work: Cell::new(0),
             finished_work: Cell::new(0),
+            aside_work: Cell::new(0),
             visits: Cell::new(0),
             work_limit: Cell::new(u64::MAX),
             limit: Cell::new(u64::MAX),
@@ -938,10 +941,14 @@ impl Budget {
         let entered = self.entered.get();
         let entered_user = self.entered_user.get();
         let ran_out_in = self.ran_out_in.get();
+        let (total, aside) = (self.total_work(), self.aside_work.get());
         let result = {
             let _attempt = self.attempt(limits);
             f()
         };
+        // Set, not added: what `f` ran aside itself is part of this.
+        let spent = self.total_work().saturating_sub(total);
+        self.aside_work.set(aside.saturating_add(spent));
         self.entered.set(entered);
         self.entered_user.set(entered_user);
         self.ran_out_in.set(ran_out_in);
@@ -1169,12 +1176,14 @@ impl Budget {
     /// were. Running out inside `f` is `f`'s to handle.
     pub fn uncounted<T>(&self, f: impl FnOnce() -> T) -> T {
         let finished = self.finished_work.get();
+        let aside = self.aside_work.get();
         let work = self.work.get();
         let visits = self.visits.get();
         let exhausted = self.exhausted.get();
         let out_of_stack = self.out_of_stack.get();
         let result = f();
         self.finished_work.set(finished);
+        self.aside_work.set(aside);
         self.work.set(work);
         self.visits.set(visits);
         self.out_of_stack.set(out_of_stack);
@@ -1459,6 +1468,12 @@ impl Budget {
     /// leaves out the steps of any operation it interrupted.
     pub fn total_work(&self) -> u64 {
         self.finished_work.get() + self.work.get()
+    }
+
+    /// The part of [`Budget::total_work`] taken [aside](Budget::aside), such
+    /// as a search made for a message.
+    pub fn aside_work(&self) -> u64 {
+        self.aside_work.get()
     }
 
     /// [`Budget::total_work`] with the steps of the operations the running one
@@ -2277,6 +2292,26 @@ mod tests {
         // Exactly the 40 steps left before the aside are still there.
         assert_eq!(steps(&b, 40), Ok(()));
         assert_eq!(steps(&b, 1), Err(ResourceError::Work));
+    }
+
+    /// SW-8917: the steps taken aside are told apart from the total, those
+    /// of an aside inside another once, and none that aren't counted.
+    #[test]
+    fn work_run_aside_is_told_apart() {
+        let b = Budget::default();
+        let _op = b.operation(Limits::default());
+        assert_eq!(steps(&b, 60), Ok(()));
+        assert_eq!(b.aside_work(), 0);
+        let within = b.aside(Limits::default(), || {
+            steps(&b, 5)?;
+            b.aside(Limits::default(), || steps(&b, 7))?;
+            steps(&b, 3)
+        });
+        assert_eq!(within, Ok(()));
+        assert_eq!((b.total_work(), b.aside_work()), (75, 15));
+        let uncounted = b.uncounted(|| b.aside(Limits::default(), || steps(&b, 9)));
+        assert_eq!(uncounted, Ok(()));
+        assert_eq!((b.total_work(), b.aside_work()), (75, 15));
     }
 
     /// SW-8396: work done apart has the operation's own limits afresh, and

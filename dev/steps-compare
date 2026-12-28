@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""The declarations of some files whose steps differ between two compilers.
+
+    dev/steps-compare [--over PERCENT] BASE[=STD] NEW[=STD] FILE.sw...
+
+Checks each file with both compilers and prints each declaration whose steps
+moved, with both numbers and the change, then the totals of all. Exits 1 if
+one moved by more than PERCENT, up or down (0: if any moved), or is there
+under one compiler only; 2 if a file couldn't be compared.
+
+A compiler's library is STD, or the folder `std` beside it. Each compiler keeps a
+cache of its own under --out, and a file is measured with its library
+loaded from there: a cold library moves the steps of the files that use it.
+The first run with a compiler therefore checks the library, in minutes.
+
+"aside" is how many of NEW's steps the timings say were taken aside
+(`Budget::aside`), as by a search for a message: they take nothing from what the
+declaration may take. It is there when NEW is a compiler that tells them.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ready  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def table(report, first, columns):
+    """The rows of the table of `--timings` whose first heading is `first`:
+    name, then `columns` numbers. A name may hold spaces (`test "x"`)."""
+    rows, inside = [], False
+    for line in report.splitlines():
+        if inside:
+            words = line.rsplit(maxsplit=columns)
+            if len(words) <= columns or not all(re.fullmatch(r"[\d.]+", w) for w in words[1:]):
+                break
+            rows.append((words[0].strip(), [float(w) for w in words[1:]]))
+        inside = inside or line.startswith(first + "  ")
+    return rows
+
+
+def steps(report):
+    """The steps of each declaration, and those of them taken aside. Rows of
+    one name, such as two tests', are added up."""
+    total, aside = {}, {}
+    for name, numbers in table(report, "declaration", 7):
+        total[name] = total.get(name, 0) + int(numbers[3])
+    for name, numbers in table(report, "steps aside", 2):
+        aside[name] = aside.get(name, 0) + int(numbers[0])
+    return total, aside
+
+
+def measure(compiler, cache, file):
+    path, env = compiler
+    command = [path, "check", "--color=never", "--timings=all", "--no-project-cache", "--cache-dir", cache, file]
+    for _ in range(2):
+        done = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        # A library file that this run checked is in the cache for the next.
+        if not re.search(r"^(core|std/\S+)  +[\d.]+ ", done.stdout, re.M):
+            break
+        print(f"{file}: some of its library was not in the cache: checking again", file=sys.stderr)
+    return done.returncode, *steps(done.stdout), done.stdout
+
+
+def change(old, new):
+    return f"{100 * (new - old) / old:+.1f}%" if old else "new"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("base", metavar="BASE[=STD]")
+    parser.add_argument("new", metavar="NEW[=STD]")
+    parser.add_argument("files", nargs="+", metavar="FILE.sw")
+    parser.add_argument("--over", type=float, default=0, metavar="PERCENT", help="exit 1 only past this change (0)")
+    parser.add_argument("--out", type=Path, default=ROOT / "target/steps-compare", help="folder for the caches")
+    args = parser.parse_args()
+    compilers = [(ready.compiler(text), args.out.resolve() / side) for text, side in ((args.base, "base"), (args.new, "new"))]
+
+    moved, too_far, failed = [], 0, False
+    totals, same = [0, 0], 0
+    for file in args.files:
+        (code, old, _, said), (new_code, new, aside, new_said) = (measure(c, cache, file) for c, cache in compilers)
+        for which, exit_code, found, output in (("BASE", code, old, said), ("NEW", new_code, new, new_said)):
+            if exit_code:
+                print(f"{file}: {which}'s check failed (exit {exit_code})", file=sys.stderr)
+            if not found:
+                print(f"{file}: nothing to compare from {which}:\n{output[-1500:]}", file=sys.stderr)
+                failed = True
+        if not old or not new:
+            continue
+        totals[0] += sum(old.values())
+        totals[1] += sum(new.values())
+        for name in sorted(old.keys() | new.keys()):
+            before, after = old.get(name), new.get(name)
+            if before == after:
+                same += 1
+                continue
+            one_only = before is None or after is None
+            too_far += one_only or abs(after - before) > args.over / 100 * before
+            moved.append((
+                f"{Path(file).stem}: {name}",
+                "-" if before is None else before,
+                "-" if after is None else after,
+                ("new" if before is None else "gone") if one_only else change(before, after),
+                aside.get(name, ""),
+            ))
+    rows = [("declaration", "base", "new", "change", "aside"), *moved]
+    if moved:
+        rows.append(("total of all", *totals, change(*totals), ""))
+        width = min(70, max(len(r[0]) for r in rows))
+        for name, *numbers in rows:
+            print(f"{name:{width}}" + "".join(f"  {n:>12}" for n in numbers).rstrip())
+    print(f"{len(moved)} moved, {same} the same, {totals[0]} steps before and {totals[1]} after")
+    sys.exit(2 if failed else 1 if too_far else 0)
+
+
+if __name__ == "__main__":
+    main()
