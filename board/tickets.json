@@ -1,5 +1,5 @@
 {
-  "next": 8938,
+  "next": 8939,
   "tickets": [
     {
       "id": 47,
@@ -94764,6 +94764,22 @@
       ],
       "epic": "performance",
       "body": "From SW-8162's lane, 28 Dec. The second may be a fault of its own: probe keep-8162-f.sw in the scratchpad, v7 against v3. Also: with (from, to).fst == char, same.read gives from.toNat = char.toNat, not from = char, and the failed attempt ran past 250 M steps.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 8938,
+      "title": "Review December's agent feedback: what costs lanes the most time, and what would mend it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "D3673: a paper lane reviews docs/agent-feedback and proposes instruction changes for Matt to approve. 1,431 lines for December so far. Report: docs/reviews/SW-8938-agent-feedback.md.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
