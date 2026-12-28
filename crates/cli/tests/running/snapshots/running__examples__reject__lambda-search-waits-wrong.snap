@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` needs to know the goal
+    ╭─[ reject/lambda-search-waits-wrong.sw:14:83 ]
+    │
+ 14 │   let fact := eachStep _ (a b found => rewrite <- Option.someInjective found then arithmetic) x y h
+    │                                                                                   ─────┬────  
+    │                                                                                        ╰────── the goal still has unknowns the compiler hasn't worked out
+    │ 
+    │ Note: give the missing arguments, or a type annotation, so the goal is known before `arithmetic`
+────╯

@@ -11,6 +11,12 @@ postponement.md's as-built record of the SW-1010 lane, which ran it (its trace i
 anywhere else); **[inferred]** my reasoning, not tested; **[memory]** another system's
 behaviour as I remember it, not re-fetched for this note.
 
+> **28 December 2026 (SW-3437).** Case 4 of the design (`lambdaFirst`) checks without part (b) or
+> design B: a lambda that failed while its type had unknowns is noted, and a declaration that has
+> failed for good is checked once more with such lambdas after the arguments that follow them
+> (`crates/elab/src/last_check.rs`). No failure that a retry goes by is hidden, since nothing changes
+> before every retry has failed. A search still doesn't wait on an ordinary unknown outside a lambda.
+
 ## Summary
 
 **What users get.** A proof inside a lambda whose goal is only fixed by a *later* argument

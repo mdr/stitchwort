@@ -711,6 +711,11 @@ pub(super) fn lambda_arg<'a>(
     // later parameter's type mentions it: a proof found from
     // its goal (postponement.md §5.11, kept).
     let (at, late_able) = lambda_parameter(cx, head, supply, held.expecting.is_some())?;
+    if cx.e.decl.last_check.waits(value.span())
+        && (late_able || lambda_may_wait(cx, (&at.dom, &at.cod), later)?)
+    {
+        return lambda_held(cx, at, value, held, None);
+    }
     if late_able {
         return lambda_tried(cx, at, value, held, first_error);
     }
@@ -722,16 +727,92 @@ pub(super) fn lambda_arg<'a>(
     // waits in the queue as under any lambda (SW-7992). A section
     // (`f (.weight) |> g`) is one too, and is a function from then on:
     // only where a `FieldOf` is already expected is it a field.
-    let waits = takes_apart_unknown(cx, &at, later)?;
+    let waits = takes_apart_unknown(cx, &at, later, value.span())?;
     if lambda_is_inferred(cx, &at.dom)? {
         let value = lambda_of_unknown_type(cx, value, &at.dom)?;
         return at.applied(cx, value);
     }
-    let snapshot = waits.then(|| Box::new(crate::undo::Snapshot::take(cx)));
+    let snapshot = (waits || cx.e.decl.last_check.may_wait())
+        .then(|| Box::new(crate::undo::Snapshot::take(cx)));
     match check_arg(cx, &at.term, value, &at.dom) {
         Ok(value) => at.applied(cx, value),
-        Err(e) => lambda_put_off(cx, at, value, held, snapshot, e),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(e) if waits && e.kind == Kind::CannotInfer => {
+            lambda_put_off(cx, at, value, held, snapshot, e)
+        }
+        Err(e) => lambda_failed(cx, at, (value, later), held, snapshot, e),
     }
+}
+
+/// Whether a lambda whose parameter's type is `dom`, before `cod`, with the
+/// arguments `later` after it, can wait for them: there are some, its type has
+/// unknowns that they may fix, and no type of theirs that isn't a lambda's
+/// depends on it.
+#[inline(never)]
+fn lambda_may_wait(cx: &Ctx, (dom, cod): (&Value, &Closure), later: &[Arg]) -> Result<bool> {
+    Ok(
+        (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
+            && only_lambdas_depend_on_it(&cod.body, later)
+            && crate::interfaces::has_unsolved(cx, dom)?,
+    )
+}
+
+/// Notes the lambda `value`, which failed against `dom`, before `cod` and with
+/// the arguments `later` after it, for the last check of the body
+/// ([`crate::last_check`]) if that can know more of its type: there are unknowns
+/// in it, and arguments after it that may fix them ([`lambda_may_wait`]), or a
+/// computation is what the call gives, whose place has a row. For any other,
+/// such as a wrong proof that is its call's one argument, a whole check more
+/// would come to the same. The look is no part of the check: a failure is mostly
+/// one of a try that something else saves.
+#[cold]
+#[inline(never)]
+fn note_failed_lambda(cx: &Ctx, value: &Expr, (dom, cod): (&Value, &Closure), later: &[Arg]) {
+    let budget = &cx.e.kernel.machine.budget;
+    let helped: Result<bool> = budget.aside(crate::assume::side_limits(), || {
+        Ok(lambda_may_wait(cx, (dom, cod), later)?
+            || gives_computation(cx, &cod.body) && crate::interfaces::has_unsolved(cx, dom)?)
+    });
+    if helped.unwrap_or(false) {
+        cx.e.decl.last_check.note_lambda(value.span());
+    }
+}
+
+/// Whether `ty`, after its parameters, is written as a computation's type.
+fn gives_computation(cx: &Ctx, ty: &Rc<Term>) -> bool {
+    let mut ty = ty;
+    while let Term::Pi(_, _, _, cod, _) = ty.strip_loc() {
+        ty = cod;
+    }
+    effects::comp_result_term(cx, ty).is_some()
+}
+
+/// [`lambda_arg`]'s end for a lambda that failed in place with `e`, which that
+/// is the application's error for: noted for the last check of the body
+/// ([`crate::last_check`]) if its type has unknowns. In that check, one that
+/// wasn't noted before waits for the arguments after it from here.
+#[cold]
+#[inline(never)]
+fn lambda_failed<'a>(
+    cx: &mut Ctx,
+    at: Box<AtLambda>,
+    (value, later): (&'a Expr, &[Arg]),
+    held: &mut Held<'a>,
+    snapshot: Option<Box<crate::undo::Snapshot>>,
+    e: Diagnostic,
+) -> Result<(Term, Value)> {
+    if cx.e.decl.last_check.may_wait()
+        && let Some(snapshot) = snapshot
+    {
+        let e = snapshot.restore_with(cx, e);
+        if !lambda_may_wait(cx, (&at.dom, &at.cod), later)? {
+            return Err(e);
+        }
+        cx.e.decl.last_check.note_lambda(value.span());
+        return lambda_held(cx, at, value, held, None);
+    }
+    note_failed_lambda(cx, value, (&at.dom, &at.cod), later);
+    Err(e)
 }
 
 /// [`lambda_arg`]'s parameter, and whether the lambda may be checked after
@@ -757,12 +838,12 @@ fn lambda_parameter(
 /// is checked again after the arguments after it, which may say
 /// what it is: `applyP ((a, b) => b) h` (proof-tuples.md §4.2).
 #[inline(never)]
-fn takes_apart_unknown(cx: &mut Ctx, at: &AtLambda, later: &[Arg]) -> Result<bool> {
+fn takes_apart_unknown(cx: &mut Ctx, function: &AtLambda, later: &[Arg], at: Span) -> Result<bool> {
     Ok(
         (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
-            && only_lambdas_depend_on_it(&at.cod.body, later)
-            && matches!(force(&cx.g(), at.dom.clone())?, Value::Pi(_, _, ref param, _, _)
-                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?)),
+            && only_lambdas_depend_on_it(&function.cod.body, later)
+            && matches!(force(&cx.g(), function.dom.clone())?, Value::Pi(_, _, ref param, _, _)
+                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?, at)),
     )
 }
 
@@ -782,9 +863,6 @@ fn lambda_put_off<'a>(
     let Some(snapshot) = snapshot else {
         return Err(e);
     };
-    if e.kind != Kind::CannotInfer || crate::undo::fatal(&e) {
-        return Err(e);
-    }
     snapshot.restore(cx);
     let AtLambda {
         mut term,
@@ -841,6 +919,10 @@ fn lambda_tried<'a>(
         }
         Err(e) => {
             let e = snapshot.restore_with(cx, e);
+            if cx.e.decl.last_check.may_wait() {
+                // Held at once if the check around is made again.
+                cx.e.decl.last_check.note_lambda(value.span());
+            }
             let failed = crate::retries::enabled().then(|| e.clone());
             first_error.get_or_insert_with(|| Box::new(e));
             lambda_held(cx, at, value, held, failed)
@@ -954,7 +1036,7 @@ pub(super) fn explicit_arg<'a>(
     held: &mut Held<'a>,
     first_error: &mut FirstError,
 ) -> Result<((Term, Value), Option<&'a AstName>)> {
-    let value = at.value;
+    let (value, later) = (at.value, at.later);
     let ready = match explicit_arg_ready(cx, applied, at, supply, held)? {
         Ready::Held(applied) => return Ok((applied, None)),
         Ready::Check(ready) => ready,
@@ -978,6 +1060,9 @@ pub(super) fn explicit_arg<'a>(
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(e) => {
             let e = crate::unavoidable::argument(cx, &ready.term, value, &ready.dom, e)?;
+            if ready.snapshot.is_none() && matches!(value, Expr::TypedLam(..)) {
+                note_failed_lambda(cx, value, (&ready.dom, &ready.cod), later);
+            }
             explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
                 .map(|applied| (applied, None))
         }
@@ -1081,6 +1166,15 @@ pub(super) fn explicit_arg_ready<'a>(
     if proof_search(cx, value) && only_lambdas_depend_on_it(&cod.body, later) {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
         held.searches.push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
+    // As `lambda_arg` holds one without parameter types.
+    if matches!(value, Expr::TypedLam(..))
+        && cx.e.decl.last_check.waits(value.span())
+        && lambda_may_wait(cx, (&dom, &cod), later)?
+    {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        held.after_expected.push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
     // When retrying, a list of numbers whose element type isn't
@@ -1770,6 +1864,10 @@ pub(super) fn finish_application(
                 None => cx.mismatch(expected, &ty),
             });
         }
+    }
+    // Where no type is expected, they are lambdas that only waited for the
+    // arguments after them (`crate::last_check`).
+    if !after_expected.is_empty() {
         // With the expected type compared, a lambda that still fails is
         // blamed against the goal as it now stands, not the in-place one.
         *first_error = None;

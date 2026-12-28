@@ -3,6 +3,7 @@
 //! and pruning what it can't mention.
 
 use super::*;
+use stitchwort_core::Sort;
 use stitchwort_core::registry::Builtin;
 
 /// Why a solution couldn't be built: there isn't one of the right shape, or
@@ -953,6 +954,10 @@ pub(super) fn prune(
     let span = g.store.metas.borrow()[m2].span;
     let m3 = g.store.new_meta(span);
     let n = spine.len();
+    // Known for a tuple pattern on a proof of it (`crate::prop_unknown`).
+    let proposition = matches!(g.store.meta_type(m2),
+        Some((Value::Sort(Sort::Prop), arity)) if arity == n)
+        || g.store.pruned_proposition(m2) == Some(n);
     let mut body = Term::Meta(m3);
     let mut kept = Vec::new();
     for (i, (elim, level)) in spine.iter().zip(&levels).enumerate() {
@@ -969,6 +974,9 @@ pub(super) fn prune(
             unreachable!()
         };
         body = Term::Lam("x".into(), *icit, Rc::new(body), ProofMark::Unknown);
+    }
+    if proposition {
+        g.store.set_pruned_proposition(m3, kept.len());
     }
     g.store.solve_meta(m2, eval(g, &[], &body)?);
     Ok(Some((m3, kept)))

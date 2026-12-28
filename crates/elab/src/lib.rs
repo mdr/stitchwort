@@ -10508,8 +10508,11 @@ fn proof_data(cx: &Ctx, ty: &Value) -> Option<DataId> {
     }
 }
 
-/// Whether `ty` (forced) is an unknown whose own type is `Prop`.
-pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value) -> bool {
+/// Whether `ty` (forced), the type of what the pattern or lambda at `at` takes,
+/// is an unknown whose own type is `Prop`. One that pruning made is only taken
+/// for that in the last check of the body, and `at` noted before
+/// ([`last_check`]).
+pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value, at: Span) -> bool {
     let Value::Neutral(Head::Meta(m), spine) = ty else {
         return false;
     };
@@ -10518,7 +10521,8 @@ pub(crate) fn prop_unknown(cx: &Ctx, ty: &Value) -> bool {
         cx.metas().meta_type(*m),
         Some((t, arity)) if arity == spine.len()
             && matches!(force(&g, t.clone()), Ok(Value::Sort(Sort::Prop)))
-    )
+    ) || (cx.metas().pruned_proposition(*m) == Some(spine.len())
+        && cx.e.decl.last_check.takes_pruned(at))
 }
 
 fn check_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
@@ -10821,7 +10825,7 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
             // At an unknown proposition a pair can't be right: the tuple
             // fails here, and an argument that does is checked again once
             // the later arguments have fixed the unknown.
-            if *tuple && prop_unknown(cx, &ty) {
+            if *tuple && prop_unknown(cx, &ty, *pattern) {
                 return Err(tuple_at_unknown_prop(cx, *pattern, &ty));
             }
             // A tuple pattern on a proof of `∃` is `Witness` written shorter:
