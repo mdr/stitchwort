@@ -295,9 +295,10 @@ struct Modes {
     limit: Option<u32>,
     /// The token starting the current statement, which `limit` doesn't stop.
     allow: Option<usize>,
-    /// How many `calc`s the parser is inside. In one, a line starting with
-    /// `_` is the next step, not an argument of the line before.
-    calc_depth: u32,
+    /// The steps of the innermost `calc` the parser is inside, if any: which
+    /// lines starting with `_` are its steps, not an argument of the line
+    /// before ([`Parser::starts_calc_step`]).
+    calc_steps: Option<CalcSteps>,
     /// While a `rewrite` rule or target is being parsed: the token it starts
     /// at. A `then` outside brackets ends it, and so does an `in`, so that
     /// the old spelling `rewrite h in t` gets an error naming `then`.
@@ -342,6 +343,16 @@ struct Modes {
     /// it ([`Parser::block`] with `many`): an `if` starting there may leave
     /// out its `else`, as an `if` line (docs/proposals/early-exit.md §5.1).
     block_line: Option<usize>,
+}
+
+/// Where the steps of a `calc` stand.
+#[derive(Clone, Copy, Debug)]
+enum CalcSteps {
+    /// No step has been read yet: the first `_` that starts a line is one.
+    Unread,
+    /// The column of the first step's `_`, and how many brackets were open
+    /// there (as [`Parser::depth_before`] counts them).
+    At { column: u32, depth: i32 },
 }
 
 /// What a recovery point restores before it carries on past an error

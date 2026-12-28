@@ -134,13 +134,15 @@ impl<'t> Parser<'t> {
 
     /// `calc e0` and its steps, one per line: `_ = e1 := proof`, `_ <= e2`
     /// (no proof: closed by computation). The steps line up, and are
-    /// indented past the line `calc` is on.
+    /// indented past the line `calc` is on. Once there is a first step, a `_`
+    /// starting a line further right is an argument in the step above
+    /// ([`Self::starts_calc_step`]).
     #[inline(never)]
     pub(super) fn calc_expr(&mut self, start: u32) -> Result<()> {
         let indent = self.line_indent(self.pos - 1);
-        self.modes.calc_depth += 1;
+        let outer = self.modes.calc_steps.replace(CalcSteps::Unread);
         let result = self.calc_body(start, indent);
-        self.modes.calc_depth -= 1;
+        self.modes.calc_steps = outer;
         result
     }
 
@@ -184,11 +186,22 @@ impl<'t> Parser<'t> {
             && self.modes.limit.is_none_or(|limit| token.column > limit)
         {
             match column {
-                None => column = Some(token.column),
+                None => {
+                    column = Some(token.column);
+                    self.modes.calc_steps = Some(CalcSteps::At {
+                        column: token.column,
+                        depth: self.depth_before[self.pos],
+                    });
+                }
                 Some(c) if c != token.column => {
                     return Err(error(
                         token.span,
                         "this step isn't lined up with the steps above it",
+                    )
+                    .with_note(
+                        "every step's `_` stands in the column of the first step's; further \
+                         right, a line starting with `_` goes on with the step above, unless a \
+                         relation such as `=` follows the `_`",
                     )
                     .into());
                 }

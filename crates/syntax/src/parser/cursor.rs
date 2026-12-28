@@ -212,13 +212,41 @@ impl<'t> Parser<'t> {
         Ok(())
     }
 
-    /// Whether the token at `i` is a `_` starting a line, which inside a
-    /// `calc` is the next step.
+    /// Whether the token at `i` is a `_` starting a line that is the next
+    /// step of the `calc` being read, if there is one: any before the first
+    /// step, and then one in the steps' column or left of it. One further
+    /// right belongs to the step above (`Eq.trans⏎ _⏎ h`), unless a relation
+    /// follows it outside brackets opened since the steps: a proof can't be
+    /// `f _ = c`, so that is a step indented wrongly, for
+    /// [`Self::calc_body`] to report (SW-3689).
     #[inline(never)]
     pub(super) fn starts_calc_step(&self, i: usize) -> bool {
-        self.tokens
-            .get(i)
-            .is_some_and(|t| t.line_start && t.tok == Tok::Underscore)
+        let (Some(steps), Some(token)) = (self.modes.calc_steps, self.tokens.get(i)) else {
+            return false;
+        };
+        if !(token.line_start && token.tok == Tok::Underscore) {
+            return false;
+        }
+        match steps {
+            CalcSteps::Unread => true,
+            CalcSteps::At { column, depth } => {
+                token.column <= column
+                    || (self.depth_before[i] <= depth
+                        && matches!(
+                            self.tokens.get(i + 1).map(|t| &t.tok),
+                            Some(
+                                Tok::Equals
+                                    | Tok::Le
+                                    | Tok::Lt
+                                    | Tok::Ge
+                                    | Tok::Gt
+                                    | Tok::Iff
+                                    | Tok::NotEq
+                                    | Tok::EqEq
+                            )
+                        ))
+            }
+        }
     }
 
     /// Whether the token at `i` ends the current statement of a block.
@@ -281,7 +309,7 @@ impl<'t> Parser<'t> {
     /// its column: the next `calc` step, the `then` or `at` ending a `rewrite`
     /// rule, a guard's `=>`. No block starts there.
     pub(super) fn ends_construct(&self, i: usize) -> bool {
-        if self.modes.calc_depth > 0 && self.starts_calc_step(i) {
+        if self.starts_calc_step(i) {
             return true;
         }
         if let Some(start) = self.modes.rewrite_rule
@@ -610,14 +638,14 @@ impl<'t> Parser<'t> {
                 .with_generic_note(declarations::ATTRIBUTE_PLACES);
         }
         let found = match self.tokens.get(self.pos) {
-            Some(_) if self.modes.calc_depth > 0 && self.starts_calc_step(self.pos) => {
+            Some(_) if self.starts_calc_step(self.pos) => {
                 return error(
                     self.here(),
                     format!("expected {expected}, but the next `calc` step starts here"),
                 )
                 .with_note(
-                    "inside a `calc`, a line starting with `_` is the next step, even inside \
-                     brackets: is a bracket on the step above left open?",
+                    "inside a `calc`, a line starting with `_` in the steps' column is the next \
+                     step, even inside brackets: is a bracket on the step above left open?",
                 );
             }
             Some(_) if self.ends_guard(self.pos) => {

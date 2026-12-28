@@ -117,7 +117,6 @@ fn a_bracket_left_open_in_a_calc_step_runs_out_at_the_next_step() {
         "theorem z: 0 ≤ m := calc 0\n  _ ≤ n {\n  _ ≤ m := h",
         "theorem z: 0 ≤ m := calc 0\n  _ ≤ f ((\n  _ ≤ m := h\n",
         "theorem z: 0 ≤ m := calc 0\n  _ ≤ n := f (\n  _ ≤ m := h\n",
-        "theorem z: 0 ≤ m := calc 0\n  _ ≤ n := f (\n    _\n  _ ≤ m := h\n",
         "theorem z: 0 ≤ m := calc 0\n  _ ≤ n := (calc 1\n    _ = 1 := (\n  _ ≤ m := h\n",
         "theorem z: 0 ≤ m := calc 0\n  _ ≤ n := match x with\n    | a => (\n  _ ≤ m := h\n",
     ] {
@@ -137,6 +136,24 @@ fn a_bracket_left_open_in_a_calc_step_runs_out_at_the_next_step() {
         let at = errors[0].primary_span().unwrap();
         assert_eq!((at.start, at.end), (step, step + 1), "{text:?}");
     }
+}
+
+/// A `_` right of the steps is an argument in the bracket left open
+/// (SW-3689): what is missing is the bracket's closer, at the next step.
+#[test]
+fn a_bracket_left_open_before_a_hole_in_a_calc_step_ends_at_the_next_step() {
+    let text = "theorem z: 0 ≤ m := calc 0\n  _ ≤ n := f (\n    _\n  _ ≤ m := h\n";
+    let (_, errors, _) = recovered(text);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0]
+            .message
+            .contains("the next `calc` step starts here"),
+        "{errors:?}"
+    );
+    let step = text.rfind('_').unwrap() as u32;
+    let at = errors[0].primary_span().unwrap();
+    assert_eq!((at.start, at.end), (step, step + 1));
 }
 
 /// A bracket left open at the end of a line, with another line at the
