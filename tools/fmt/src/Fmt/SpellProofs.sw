@@ -13,7 +13,7 @@ import Std.Doc.Proofs (..)
 import Syntax (Comments, Decl, DefBody, DefKind, Expr, InfixKind, Note, SourceFile, Tok, Word)
 import Fmt (..)
 import Fmt.AppHolds (AppHolds, appFromHolds)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)
+import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs)
 import Syntax.SharedFacts (headerResultWithin)
 
 --| A closer the rules write: a closing bracket or a comma.
@@ -1362,16 +1362,14 @@ type DocHolds (r: Doc → Prop) = {
 --| the hug on the line, below) each have it.
 theorem bodyAfterHolds ∀ [r: Doc → Prop]
     (holds: DocHolds r)
-    (value: Expr) (assign: Word) (around: Around) (semi: Bool)
+    (value: Expr) (assign: Word) (around: Around)
     (within: value.within1 = True)
     (doc: r (value.el around))
     (hug: value.noted = False → ∀ (open: Doc) => value.callHug { around | hoisted = True } = Some open → r open):
-    r (bodyAfter value assign around semi).fst ∧ r (bodyAfter value assign around semi).snd :=
+    r (bodyAfter value assign around).fst ∧ r (bodyAfter value assign around).snd :=
   let below: r (Nest 2 (Doc.concat [HardLine, value.el around])) := holds.nest 2 _ (holds.hardBefore _ doc)
   let inside: Around := { around | hoisted = True }
-  rewrite matchedNone value inside within,
-      valueElPlain value around semi within,
-      lambdaHugNone value semi inside (value.el around) within then
+  rewrite matchedNone value inside within, lambdaHugNone value inside (value.el around) within then
     match plain: assign.trails || value.noted || value.isBlock with
       | True => (below, below)
       | False =>
@@ -1416,18 +1414,17 @@ def spellsHolds (texts: List Text): DocHolds (doc => Spells doc texts) := {
 }
 
 --| A body after `:=` spells the value in both its forms: the value's element does (`elSpells`), and so does its hug.
-theorem bodyAfterSpells ∀ (value: Expr) (assign: Word) (around: Around) (semi: Bool)
+theorem bodyAfterSpells ∀ (value: Expr) (assign: Word) (around: Around)
     (within: value.within1 = True)
     (sound: value.sound = True)
     (low: around.hoisted = False):
-    Spells (bodyAfter value assign around semi).fst (value.spelt False)
-      ∧ Spells (bodyAfter value assign around semi).snd (value.spelt False) :=
+    Spells (bodyAfter value assign around).fst (value.spelt False)
+      ∧ Spells (bodyAfter value assign around).snd (value.spelt False) :=
   bodyAfterHolds
     (spellsHolds (value.spelt False))
     value
     assign
     around
-    semi
     within
     (spellsTexts _ (elSpells value around within sound) (rewrite low))
     (unnoted open same =>
@@ -1502,7 +1499,7 @@ theorem plainDefSpells ∀ (keyword: Comments) (name: Word) (colon: Comments) (r
   let assign := fixedWord ":=" colonEq
   let typeSpells := elSpells result (start.next colonWord.trails 3) resultWithin resultSound
   let bodySpells :=
-    bodyAfterSpells value assign (start.next assign.trails (4 + result.size)) False valueWithin valueSound byComputing
+    bodyAfterSpells value assign (start.next assign.trails (4 + result.size)) valueWithin valueSound byComputing
   let headSpells: Spells
     (spaced (headDocs start [fixedWord "def" keyword, name]))
     ((fixedWord "def" keyword).spelledAt True ++ name.spelledAt False) :=

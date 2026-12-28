@@ -106,3 +106,28 @@ test "a mark that names a value, and one that takes nothing, are refused and not
   formats plain plain
     && ["@[json.as Json.seconds]", "@[json.as   Json.seconds]", "@[json.either]", "@[json, json.either]"].all (mark =>
       refuses "${mark}\n${plain}" && fails "@[json]\ntype A = { ${mark} at: Instant }\n")
+
+test "a `match`, a long `else` and what follows a `then` stay on their line at the end of a `let`'s value before its `;`, as the Rust formatter has them (SW-8952, SW-8958)" :=
+  let name := "longName".repeat 13
+  formats
+      "def a (a b: Option Nat): Nat :=\n  let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0;\n  y + 1\n"
+      "def a (a b: Option Nat): Nat :=\n  let y: Nat := match a with\n    | Some n => n\n    | None => match b with\n      | Some m => m\n      | None => 0;\n  y + 1\n"
+    && formats
+      "def b (n: Nat): Nat :=\n  let y := if c then 1 else ${name} n;\n  y + 1\n"
+      "def b (n: Nat): Nat :=\n  let y := if c then 1\n  else ${name} n;\n  y + 1\n"
+    && formats "def c (n: Nat): Nat := g (let y := rewrite h then match a with | Some n => n | None => 0; y + 1)\n"
+        "def c (n: Nat): Nat :=\n  g\n    (let y := rewrite h then match a with\n       | Some n => n\n       | None => 0;\n     y + 1)\n"
+
+test "so do an operator's last operand, a `calc` step's proof and an inner `let`'s body (SW-8958)" :=
+  formats
+      "def a (n: Nat): Nat :=\n  let y := 1 + match a with | Some n => n | None => match b with | Some m => m | None => 0;\n  y + 1\n"
+      "def a (n: Nat): Nat :=\n  let y := 1\n    + match a with\n      | Some n => n\n      | None => match b with\n        | Some m => m\n        | None => 0;\n  y + 1\n"
+    && formats
+        "def b (n: Nat): Nat :=\n  let y := calc a\n    _ = b := h\n    _ = d := match a with | Some n => n | None => 0;\n  y + 1\n"
+        "def b (n: Nat): Nat :=\n  let y := calc a\n    _ = b := h\n    _ = d := match a with\n      | Some n => n\n      | None => 0;\n  y + 1\n"
+    && formats "def c (n: Nat): Nat :=\n  let y := let z := 1; match a with | Some n => n | None => 0;\n  y + 1\n"
+        "def c (n: Nat): Nat :=\n  let y := let z := 1; match a with\n             | Some n => n\n             | None => 0;\n  y + 1\n"
+
+test "after a `let`'s value that ends in a block, the `;` starts a line left of the block (SW-8958)" :=
+  formats "def f (n: Nat): Nat :=\n  let y := match a with\n    | None =>\n      let z := 1\n      z\n   ; y + 1\n"
+      "def f (n: Nat): Nat :=\n  let y := match a with\n      | None =>\n        let z := 1\n        z\n    ;\n  y + 1\n"

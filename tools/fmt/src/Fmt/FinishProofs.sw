@@ -12,7 +12,7 @@ import Syntax (Comments, Expr, InfixKind, Tok, Word)
 import Fmt (..)
 import Fmt.SpellProofs (appDocsIsOneFirst)
 import Fmt.JoinProofs (AllJoinable, CloserJoins, Joinable, Token, WordJoins, closerCloses, closesToken, keptShort)
-import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef, valueElPlain)
+import Fmt.CalmProofs (bracketFrom, bracketIs, lambdaHugNone, matchedNone, plainDef)
 
 -- Words.
 
@@ -464,12 +464,12 @@ theorem spacedHugsFinish ∀ (hug: Option Doc)
 --| What follows a `:=` finishes with the value's last token, below or in each layout that keeps its start on the
 --| line.
 --|
---| Proof idea: `matchedNone`, `valueElPlain` and `lambdaHugNone` leave the value's element; each option is it after
+--| Proof idea: `matchedNone` and `lambdaHugNone` leave the value's element; each option is it after
 --| a space or a line break, or the call's hug after a space (`callHugFinishes`).
-theorem bodyFinishes ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (around: Around) (semi: Bool)
+theorem bodyFinishes ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (around: Around)
     (within: value.within1 = True)
     (joinable: Joinable kinds value):
-    Finishes Final (bodyAfter value assign around semi).fst ∧ Finishes Final (bodyAfter value assign around semi).snd :=
+    Finishes Final (bodyAfter value assign around).fst ∧ Finishes Final (bodyAfter value assign around).snd :=
   let inside: Around := { around | hoisted = True }
   let element := elFinishes kinds value within joinable around
   let spacedEnds: Finishes Final (Doc.concat [Doc.text " ", value.el around]) :=
@@ -477,9 +477,7 @@ theorem bodyFinishes ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (aro
   let below: Finishes Final (Nest 2 (Doc.concat [HardLine, value.el around])) :=
     finishesConcat Final _ (Inl (Inr (element, byComputing)))
   let hugs := callHugFinishes kinds value inside within joinable
-  rewrite matchedNone value inside within,
-      valueElPlain value around semi within,
-      lambdaHugNone value semi inside (value.el around) within then
+  rewrite matchedNone value inside within, lambdaHugNone value inside (value.el around) within then
     match plain: assign.trails || value.noted || value.isBlock with
       | True => (below, below)
       | False => (
@@ -533,10 +531,10 @@ theorem defFinishes ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word) (
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
   let around := start.next assign.trails (4 + result.size)
-  let body := bodyAfter value assign around False
+  let body := bodyAfter value assign around
   defFromFinishes headerDoc
     (headerDoc.forcesBreak || inside)
     (assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size))
     body.fst
     body.snd
-    (bodyFinishes kinds value assign around False within joinable)
+    (bodyFinishes kinds value assign around within joinable)

@@ -1,0 +1,7 @@
+-- SW-1543, the smallest program: E-REFL. The left side is two binds,
+-- `bind (bind (p ()) (x => Done (g x))) (y => Done (f y))`, the right one,
+-- `bind (p ()) (x => Done (f (g x)))`: equal by the monad laws, not by computing.
+import Std (Fail)
+theorem flat ∀ (p: () → {Fail} Nat) (f g: Nat → Nat):
+    (() => f (g (p ())): () → {Fail} Nat) = (() => (let x := p (); f (g x))) :=
+  byComputing

@@ -1188,6 +1188,32 @@ impl<'a> Rules<'a> {
         }
     }
 
+    /// Whether a `;` follows the element. It is then an expression `let`'s
+    /// (`let x := e; body`), and the element ends the `let`'s value: a
+    /// sequence's own `;` follows an operand, which takes in everything to
+    /// its right. Nothing at the end of such an element may start a line
+    /// that wasn't a block already: the parser would read a block there, and
+    /// the `;` as a sequence's inside it (SW-8952).
+    fn before_semi(&self, el: Element<'_>) -> bool {
+        self.tokens
+            .get(Self::last(el) + 1)
+            .is_some_and(|t| t.tok == Tok::Semi)
+    }
+
+    /// Whether the element's last tokens are a block's: after an expression
+    /// `let`'s value that ends so, only a `;` on a line of its own, left of
+    /// the block, is the `let`'s (SW-8952).
+    fn ends_in_block(&self, el: Element<'_>) -> bool {
+        let mut last = Some(el);
+        while let Some(Element::Node(node)) = last {
+            if node.kind() == NodeKind::Block {
+                return true;
+            }
+            last = node.children().last();
+        }
+        false
+    }
+
     /// What follows a `:=` (S12, S17): the doc for a header that broke (the
     /// value below at 2), and the choice for one that didn't: on the line if
     /// all of it fits; on the line if it is a `match`, `calc`, comma bracket,
@@ -1225,6 +1251,7 @@ impl<'a> Rules<'a> {
         {
             return (below.clone(), below);
         }
+        let stays = value.last().is_some_and(|&el| self.before_semi(el));
         let mut options = vec![Doc::flat(Doc::concat([Doc::text(" "), doc.clone()]))];
         if let [el] = value {
             let el = *el;
@@ -1260,7 +1287,7 @@ impl<'a> Rules<'a> {
             ) || matches!(el, Element::Node(node)
                 if node.kind() == NodeKind::App
                     && self.hugs.contains_key(&node.token_range().start));
-            if hugs_after {
+            if hugs_after && !stays {
                 options.push(Doc::OneLineBelow(Box::new(doc.clone())));
             }
             if let Some(hug) = match_hug {
@@ -1307,6 +1334,11 @@ impl<'a> Rules<'a> {
                 // so such a call goes below the `:=` instead.
                 options.push(Doc::concat([Doc::text(" "), hug]));
             }
+        }
+        if stays {
+            let inline = Doc::concat([Doc::text(" "), doc]);
+            options.push(inline.clone());
+            return (inline, Doc::Choice(options));
         }
         options.push(below.clone());
         (below, Doc::Choice(options))
@@ -1980,8 +2012,8 @@ impl<'a> Rules<'a> {
     }
 
     /// Whether the element must not start a line: a method section, `.f a`,
-    /// would read as a field of the line before (S26), and `_` as the next
-    /// step of a `calc` around it.
+    /// would read as a field of the line before (S26), and `_` could read as
+    /// the next step of a `calc` around it.
     fn section(&self, el: Element<'_>) -> bool {
         Self::kind(el) == Some(NodeKind::Section) || self.is_tok(el, &Tok::Underscore)
     }
@@ -2231,7 +2263,11 @@ impl<'a> Rules<'a> {
             return below;
         }
         let inline = Doc::concat([head, space, body]);
-        Doc::Choice(vec![Doc::flat(inline.clone()), inline, below])
+        let mut options = vec![Doc::flat(inline.clone()), inline];
+        if !self.before_semi(children[arrow + 1]) {
+            options.push(below);
+        }
+        Doc::Choice(options)
     }
 
     /// Whether the body after the `=>` at `arrow` is a block with no comment
@@ -2254,15 +2290,40 @@ impl<'a> Rules<'a> {
             && children
                 .first()
                 .is_some_and(|&el| matches!(el, Element::Node(header) if header.kind() == NodeKind::Let && self.let_value_comment_below(header)));
+        // Inside another `let`'s value, a body on a line of its own would
+        // take that `let`'s `;`.
+        let body_stays = self.before_semi(Element::Node(node));
         let mut parts = Vec::new();
         for (k, &el) in children.iter().enumerate() {
+            if k == 1
+                && node.kind() == NodeKind::LetExpr
+                && self.is_tok(el, &Tok::Semi)
+                && self.ends_in_block(children[0])
+            {
+                let header = Doc::concat(std::mem::take(&mut parts));
+                let semi = self.el(el);
+                // The value goes 2 further in than the `;`'s line, so that a
+                // block at its own indentation is right of the `;` too.
+                parts.push(Doc::nest(2, header));
+                parts.push(Doc::nest(2, Doc::concat([Doc::HardLine, semi])));
+                continue;
+            }
             if k > 0 {
                 if self.is_tok(children[k - 1], &Tok::Semi) {
+                    if body_stays && Self::kind(el) == Some(NodeKind::Block) {
+                        let block = self.el(el);
+                        parts.push(Doc::nest(2, Doc::concat([Doc::HardLine, block])));
+                        continue;
+                    }
                     // A `let` whose value waits below a comment keeps its
                     // body on the value's line: a break after this `;` would
                     // start the body at a line that ends the value's block
                     // (SW-4917). Breaks inside the body itself still work.
-                    parts.push(if let_below { Doc::text(" ") } else { Doc::Line });
+                    parts.push(if let_below || body_stays {
+                        Doc::text(" ")
+                    } else {
+                        Doc::Line
+                    });
                 } else {
                     parts.push(self.space_el(children[k - 1], el));
                 }
@@ -2373,7 +2434,9 @@ impl<'a> Rules<'a> {
         // would end as a sequence of its own (a `let` value's, `x => b; e`):
         // it stays after `=>` and breaks inside itself.
         let end = node.token_range().end;
-        if self.tokens.get(end).is_some_and(|t| t.tok == Tok::Semi) {
+        if self.tokens.get(end).is_some_and(|t| t.tok == Tok::Semi)
+            && Self::kind(children[arrow + 1]) != Some(NodeKind::Block)
+        {
             if self.safe_let_value == Some(node.token_range().start) {
                 // An expression `let`'s value breaks over a comment: its
                 // body starts at the value's own column, where the parser
@@ -2445,11 +2508,14 @@ impl<'a> Rules<'a> {
                 }
                 _ => {
                     let else_doc = self.el(children[els]);
+                    let stays =
+                        self.before_semi(other) && Self::kind(other) != Some(NodeKind::Block);
                     let branch = self.el(other);
-                    clauses.push(Doc::group(Doc::concat([
-                        else_doc,
-                        Doc::nest(2, Doc::concat([branch_sep(), branch])),
-                    ])));
+                    clauses.push(Doc::group(if stays && !safe {
+                        Doc::concat([else_doc, Doc::text(" "), branch])
+                    } else {
+                        Doc::concat([else_doc, Doc::nest(2, Doc::concat([branch_sep(), branch]))])
+                    }));
                     break;
                 }
             }
@@ -2576,6 +2642,9 @@ impl<'a> Rules<'a> {
             );
         if below {
             let body = self.join(value);
+            if self.before_semi(value[0]) && !self.has_leading(value[0]) {
+                return Doc::concat([head, Doc::text(" "), body]);
+            }
             return Doc::concat([head, Doc::nest(2, Doc::concat([Doc::HardLine, body]))]);
         }
         // Otherwise as a body after `:=`: a comma bracket's opener ends the
@@ -2691,6 +2760,9 @@ impl<'a> Rules<'a> {
             ]));
         };
         let then_doc = self.el(children[then_at]);
+        let body_stays = children[then_at + 1..]
+            .last()
+            .is_some_and(|&el| self.before_semi(el) && Self::kind(el) != Some(NodeKind::Block));
         let body = self.join(&children[then_at + 1..]);
         let rules = Doc::group(Doc::concat([
             keyword,
@@ -2699,6 +2771,9 @@ impl<'a> Rules<'a> {
             Doc::text(" "),
             then_doc,
         ]));
+        if body_stays {
+            return Doc::group(Doc::concat([rules, Doc::text(" "), body]));
+        }
         Doc::group(Doc::concat([
             rules,
             Doc::nest(2, Doc::concat([Doc::Line, body])),

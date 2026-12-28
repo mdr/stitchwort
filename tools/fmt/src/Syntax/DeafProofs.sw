@@ -35,6 +35,12 @@ theorem startsCalcStepDeaf ∀ (modes: Modes) (item: Item):
     modes.startsCalcStep item = modes.startsCalcStep item.stripped :=
   cases
 
+theorem strayStepDeaf ∀ (modes: Modes) (items: List Item):
+    modes.strayStep items = modes.strayStep (items.map Item.stripped) :=
+  match modes.calcSteps, items with
+    | StepsAt _ _, [_, _, .._] => byComputing
+    | _, _ => cases
+
 theorem endsRuleDeaf ∀ (modes: Modes) (item: Item): modes.endsRule item = modes.endsRule item.stripped := cases
 
 theorem stopsByLineDeaf ∀ (modes: Modes) (item: Item): modes.stopsByLine item = modes.stopsByLine item.stripped := cases

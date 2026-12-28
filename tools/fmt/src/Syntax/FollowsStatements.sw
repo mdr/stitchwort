@@ -911,16 +911,25 @@ theorem followsCalcSteps ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (seen others same =>
       rewrite deafOfStripped (calcNextOn modes indent) (calcNextOnDeaf modes indent) seen others same then
         match fuel, calcNextOn modes indent others with
-          | Succ more, Some place =>
+          | Succ more, Some (place, depth) =>
             match column with
               | Some first =>
                 match first != place with
-                  | True => followsFatalAny "this step isn't lined up with the steps above it" (() =>
-                    Syntax.fatal "this step isn't lined up with the steps above it")
+                  | True => followsFatalAny stepNotLinedUp (() => Syntax.fatal stepNotLinedUp)
                   | False =>
-                    followsCalcLine knot operands more modes indent place found foundTwin founds ascending descending
+                    followsCalcLine knot operands more
+                      (modes.atSteps place depth)
+                      indent
+                      place
+                      found
+                      foundTwin
+                      founds
+                      ascending
+                      descending
                       (found foundTwin ascending descending founds =>
-                        followsCalcSteps knot operands more modes indent
+                        followsCalcSteps knot operands more
+                          (modes.atSteps place depth)
+                          indent
                           (Some place)
                           found
                           foundTwin
@@ -928,9 +937,19 @@ theorem followsCalcSteps ∀ [self selfTwin: Goal → {Parse Item} Expr]
                           ascending
                           descending)
               | None =>
-                followsCalcLine knot operands more modes indent place found foundTwin founds ascending descending
+                followsCalcLine knot operands more
+                  (modes.atSteps place depth)
+                  indent
+                  place
+                  found
+                  foundTwin
+                  founds
+                  ascending
+                  descending
                   (found foundTwin ascending descending founds =>
-                    followsCalcSteps knot operands more modes indent
+                    followsCalcSteps knot operands more
+                      (modes.atSteps place depth)
+                      indent
                       (Some place)
                       found
                       foundTwin

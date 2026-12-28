@@ -17,7 +17,7 @@ import Syntax.LexProofs (Laid, MayFollow)
 import Fmt (..)
 import Fmt.PrintLexProofs (Follows)
 import Fmt.SpellProofs (..)
-import Fmt.CalmProofs (bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)
+import Fmt.CalmProofs (bracketIs, lambdaHugNone, matchedNone, plainDef, plainDefIs)
 import Fmt.PrintLexProofs (Printable, pieceFold, printedLexes)
 import Syntax (Comments, Decl, DefBody, DefKind, lex)
 import Syntax (InfixKind, Note)
@@ -2128,14 +2128,13 @@ theorem spacedHugsPass ∀ (kinds: Text → Tok) (hug: Option Doc) (post: Edge �
 
 --| What follows a `:=`: the value below, or one of the layouts that keep its start on the line.
 --|
---| Proof idea: `matchedNone`, `valueElPlain` and `lambdaHugNone` leave the value's element; each option is it after
+--| Proof idea: `matchedNone` and `lambdaHugNone` leave the value's element; each option is it after
 --| a space or a line break, or the call's hug after a space (`callHugPasses`).
-theorem bodyAfterPasses ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (around: Around)
-    (semi: Bool) (post: Edge → Prop)
+theorem bodyAfterPasses ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (around: Around) (post: Edge → Prop)
     (within: value.within1 = True)
     (joinable: Joinable kinds value) (ends: ∀ (edge: Edge) => Ended value.trails edge → post edge):
-    Passes kinds (bodyAfter value assign around semi).fst (Ended True) post
-      ∧ Passes kinds (bodyAfter value assign around semi).snd (Ended True) post :=
+    Passes kinds (bodyAfter value assign around).fst (Ended True) post
+      ∧ Passes kinds (bodyAfter value assign around).snd (Ended True) post :=
   let inside: Around := { around | hoisted = True }
   let ready := Ready kinds True value.lead.text
   let element: Passes kinds (value.el around) ready post := passesTo (elPasses kinds value within joinable around) ends
@@ -2148,9 +2147,7 @@ theorem bodyAfterPasses ∀ (kinds: Text → Tok) (value: Expr) (assign: Word) (
   let lowered: Passes kinds (OneLineBelow (value.el around)) (Ended True) post :=
     passesOneLineBelow (Ended True) (passesFrom element (edge fresh => rewrite fresh))
   let hugs := callHugPasses kinds value inside within joinable
-  rewrite matchedNone value inside within,
-      valueElPlain value around semi within,
-      lambdaHugNone value semi inside (value.el around) within then
+  rewrite matchedNone value inside within, lambdaHugNone value inside (value.el around) within then
     match plain: assign.trails || value.noted || value.isBlock with
       | True => (below, below)
       | False => (
@@ -2271,15 +2268,9 @@ theorem plainDefPasses ∀ (kinds: Text → Tok) (keyword: Comments) (name: Word
     typedPasses kinds colonWord.trails typeDoc result.lead.text typePass
   let headerPass: Passes kinds headerDoc (Ready kinds True "def") (Ended True) :=
     passesConcat (passesCons headPass (passesCons colonPass typedPass))
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size)) False
+  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
   let (belowPass, choicePass) :=
-    bodyAfterPasses kinds value assign
-      (start.next assign.trails (4 + result.size))
-      False
-      post
-      valueWithin
-      valueJoins
-      ends
+    bodyAfterPasses kinds value assign (start.next assign.trails (4 + result.size)) post valueWithin valueJoins ends
   let assignLeaf := assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size)
   let breaks :=
     headerDoc.forcesBreak

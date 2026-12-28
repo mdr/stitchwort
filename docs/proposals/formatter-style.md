@@ -461,6 +461,13 @@ and a handful of sequences in the repo [measured], none long enough to
 matter; the `;` can't become a line break (that changes tokens), so this
 is the only shape available.
 
+What ends a `let`'s value before its `;` starts no line of its own
+(SW-8952): the last arm's body, an `else` branch, or what follows a `then`,
+an arrow or a step's `:=` stays on that line, even a nested `match`. Below
+it, it would be a block, and the `;` a sequence's inside the block. A value
+that ends in a block of several lines has its `;` on the next line, 2 in
+from the `let`, left of the block.
+
 ### 2.7 `if`
 
 **S19. `if`.** A plain `if c then a else b` is one line if it fits. An `if`

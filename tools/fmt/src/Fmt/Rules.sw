@@ -348,26 +348,6 @@ def Expr.el (expr: Expr) (around: Around): Doc :=
           prefixGap operator operand,
           operand.el (around.next operator.trails 1)
         ])
-    | Binding BindsLambda keyword params arrow body =>
-      let start := match keyword with
-        | Some word => around.next word.trails 1
-        | None => inside
-      let (flat, _) := lambdaBoth params arrow body False start
-      let keywordDoc := match keyword with
-        | Some word => [word.leaf around around.at, Doc.text " "]
-        | None => []
-      expr.framed around (Doc.concat (keywordDoc ++ [flat]))
-    | Binding BindsForall (Some keyword) params arrow body =>
-      expr.framed around (quantifier (existential := False) keyword params arrow body inside)
-    | Binding BindsExists (Some keyword) params arrow body =>
-      expr.framed around (quantifier (existential := True) keyword params arrow body inside)
-    | Effect row result => expr.framed around (effectDoc row result inside)
-    | Block first rest result => expr.framed around (blockDoc first rest result inside)
-    | LetIn binding semicolon body => expr.framed around (letInDoc binding semicolon body inside)
-    | If keyword None condition thenKeyword whenTrue elseKeyword whenFalse =>
-      expr.framed around (Doc.group (ifDoc keyword condition thenKeyword whenTrue elseKeyword whenFalse inside))
-    | Match keyword scrutinees withKeyword arms =>
-      expr.framed around (matchParts keyword scrutinees withKeyword arms inside).doc
     | FieldAccess (Some target) dot field =>
       let size := target.size
       expr.framed around
@@ -379,22 +359,84 @@ def Expr.el (expr: Expr) (around: Around): Doc :=
     | NamedArg open name colonEq value close => expr.framed around (namedArgDoc open name colonEq value close inside)
     | Annotation open value colon annotation close =>
       expr.framed around (annotationDoc open value colon annotation close inside)
-    | Infix InfixMembership left operator right => expr.framed around (membershipDoc left operator right inside)
     | Spread dots list =>
       expr.framed around (Doc.concat [dots.leaf inside around.at, list.el (around.next dots.trails 1)])
     | Record open base fields _ close => expr.framed around (Doc.group (recordContent open base fields close inside))
     | RecordField name equals value => expr.framed around (recordFieldDoc name equals value inside)
     | CtorFields ctor record =>
       expr.framed around (Doc.concat [ctor.el inside, Doc.text " ", record.el (around.next ctor.trails ctor.size)])
-    | Infix InfixIff left operator right => expr.framed around (chain None left operator right inside)
-    | Rewrite keyword rules target body => expr.framed around (rewriteDoc keyword rules target body inside)
     | Facts _ keyword facts =>
       expr.framed around
         (Doc.concat [keyword.leaf inside around.at, Doc.text " ", facts.el (around.next keyword.trails 1)])
-    | Calc keyword first steps => expr.framed around (calcDoc keyword first steps inside)
+    | _ => expr.openEl False around
+
+--| An element at the end of another, before the `;` of the expression `let` whose value ends there if `semi`.
+def Expr.endEl (expr: Expr) (semi: Bool) (around: Around): Doc :=
+  if semi && expr.opensRight then expr.openEl True around else expr.el around
+
+--| Whether the form ends in an element of its own, not in a token: one that takes in everything to its right.
+def Expr.opensRight: Expr → Bool := matches
+  | Binding _ _ _ _ _ |
+    Effect _ _ |
+    Block _ _ _ |
+    LetIn _ _ _ |
+    If _ _ _ _ _ _ _ |
+    Match _ _ _ _ |
+    Infix _ _ _ _ |
+    Prefix _ _ |
+    Rewrite _ _ _ _ |
+    Cases _ _ _ |
+    Walk _ _ _ |
+    Calc _ _ _
+
+--| A form that ends in an element of its own (`el`). `semi` says the `;` of an expression `let` follows, whose value
+--| ends here (`before_semi`): then nothing at the form's end starts a line that wasn't a block already, since the
+--| parser would read a block there, and the `;` as a sequence's inside it (SW-8952). Without a `;`, `Expr.el` prints
+--| the chains and signs of slice 1 itself.
+def Expr.openEl (expr: Expr) (semi: Bool) (around: Around): Doc :=
+  let inside := { around | hoisted = True }
+  match expr with
+    | Binding BindsLambda keyword params arrow body =>
+      let start := match keyword with
+        | Some word => around.next word.trails 1
+        | None => inside
+      let (flat, _) := lambdaBoth params arrow body semi start
+      let keywordDoc := match keyword with
+        | Some word => [word.leaf around around.at, Doc.text " "]
+        | None => []
+      expr.framed around (Doc.concat (keywordDoc ++ [flat]))
+    | Binding BindsForall (Some keyword) params arrow body =>
+      expr.framed around (quantifier (existential := False) keyword params arrow body semi inside)
+    | Binding BindsExists (Some keyword) params arrow body =>
+      expr.framed around (quantifier (existential := True) keyword params arrow body semi inside)
+    | Effect row result => expr.framed around (effectDoc row result inside)
+    | Block first rest result => expr.framed around (blockDoc first rest result semi inside)
+    | LetIn binding semicolon body => expr.framed around (letInDoc binding semicolon body semi inside)
+    | If keyword None condition thenKeyword whenTrue elseKeyword whenFalse =>
+      expr.framed around (Doc.group (ifDoc keyword condition thenKeyword whenTrue elseKeyword whenFalse semi inside))
+    | Match keyword scrutinees withKeyword arms =>
+      expr.framed around (matchParts keyword scrutinees withKeyword arms semi inside).doc
+    | Infix InfixBinary left operator right | Infix InfixArrow left operator right =>
+      let level := expr.chainLevel
+      expr.framed around (chainOf (left.opensArms level) (linksBeforeSemi level True left operator right inside))
+    | Infix InfixIff left operator right =>
+      let links :=
+        if semi then linksBeforeSemi None True left operator right inside
+        else chainLinks None True left operator right inside
+      expr.framed around (chainOf (left.opensArms None) links)
+    | Infix InfixMembership left operator right => expr.framed around (membershipDoc left operator right semi inside)
+    | Prefix operator operand =>
+      expr.framed around
+        (Doc.concat [
+          operator.leaf inside around.at,
+          prefixGap operator operand,
+          operand.endEl semi (around.next operator.trails 1)
+        ])
+    | Rewrite keyword rules target body => expr.framed around (rewriteDoc keyword rules target body semi inside)
+    | Calc keyword first steps => expr.framed around (calcDoc keyword first steps semi inside)
     | Cases keyword targets body =>
       let casesWord := fixedWord "cases" keyword
-      expr.framed around (Doc.concat [casesWord.leaf inside around.at, ..casesRest around casesWord targets body])
+      expr.framed around (Doc.concat [casesWord.leaf inside around.at, ..casesRest around casesWord targets body semi])
     | Walk keyword items body =>
       let walkWord := fixedWord "byWalking" keyword
       expr.framed around
@@ -402,24 +444,25 @@ def Expr.el (expr: Expr) (around: Around): Doc :=
           walkWord.leaf inside around.at,
           Doc.text " ",
           items.el (around.next walkWord.trails 1),
-          ..walkThenDocs body (around.next items.trails (1 + items.size))
+          ..walkThenDocs body semi (around.next items.trails (1 + items.size))
         ])
     | _ => Nothing
 
 --| What follows the word `last` of a `cases`, which stands at `around`: the names to split after it, a comma after
 --| each but the last, then the `then` and body if there (`join`).
-def casesRest (around: Around) (last: Word) (targets: List Word) (body: Option (Comments, Expr)): List Doc :=
+def casesRest (around: Around) (last: Word) (targets: List Word) (body: Option (Comments, Expr)) (semi: Bool):
+    List Doc :=
   let next := around.next last.trails 1
   match targets with
-    | [] => walkThenDocs body next
-    | [word] => [Doc.text " ", word.leaf next next.at, ..casesRest next word [] body]
-    | [word, ..rest] => [Doc.text " ", word.leaf next next.at, Closing ",", ..casesRest next word rest body]
+    | [] => walkThenDocs body semi next
+    | [word] => [Doc.text " ", word.leaf next next.at, ..casesRest next word [] body semi]
+    | [word, ..rest] => [Doc.text " ", word.leaf next next.at, Closing ",", ..casesRest next word rest body semi]
 
 --| A walk's `then` and body, if there, after its items (`join`); `around` is where the `then` stands.
-def walkThenDocs (body: Option (Comments, Expr)) (around: Around): List Doc := match body with
+def walkThenDocs (body: Option (Comments, Expr)) (semi: Bool) (around: Around): List Doc := match body with
   | Some (comments, value) =>
     let thenWord := fixedWord "then" comments
-    [Doc.text " ", thenWord.leaf around around.at, value.after (around.next thenWord.trails 1)]
+    [Doc.text " ", thenWord.leaf around around.at, value.endAfter semi (around.next thenWord.trails 1)]
   | None => []
 
 --| A node's document with its first token's own-line comments before it,
@@ -489,19 +532,19 @@ def paramNoted (param: Param): Bool := (paramsWords [param]).headOr Word.none |>
 --| else below at 2. Only the first breaks its parameters, filling lines
 --| at 4 like a header's (S22), when no comment sits among them. A lambda
 --| just before a `;` (`semi`, an expression `let`'s value) keeps its body
---| after `=>`: a body starting a line would be a block, which the `;`
---| would end.
+--| after `=>`, unless it is a block already: a body starting a line would
+--| be a block, which the `;` would end.
 def lambdaBoth (params: List Param) (arrow: Word) (body: Expr) (semi: Bool) (around: Around): (Doc, Doc) :=
   let docs := paramDocs around params
   let words := paramsWords params
   let size := words.length
   let arrowDoc := arrow.leaf (around.next (trailsBack words.reverse) size) (around.at + size)
-  let bodyDoc := body.el (around.next arrow.trails (size + 1))
+  let bodyDoc := body.endEl semi (around.next arrow.trails (size + 1))
   let items := docs ++ [arrowDoc]
   let head := spaced items
   let commented := (params.drop 1 |> .any paramNoted) || params.any paramTrails || arrow.noted
   let filled := if params.length < 2 || commented then head else Nest 4 (Fill items)
-  if semi then
+  if semi && !body.isBlock then
     let doc := Doc.concat [head, Doc.text " ", bodyDoc]
     (doc, doc)
   else
@@ -512,21 +555,22 @@ def lambdaBoth (params: List Param) (arrow: Word) (body: Expr) (semi: Bool) (aro
 
 --| `∀ binders => body` and `∃ binders => body` (`quantifier`, S28): the
 --| body after `=>` if it fits, else breaking from there, else below at 2.
---| An `∃`'s binders never break.
-def quantifier (existential: Bool) (keyword: Word) (params: List Param) (arrow: Word) (body: Expr) (around: Around):
+--| An `∃`'s binders never break. Before a `;` (`semi`) the body never goes below.
+def quantifier (existential: Bool) (keyword: Word) (params: List Param) (arrow: Word) (body: Expr)
+    (semi: Bool) (around: Around):
     Doc :=
   let words := paramsWords params
   let size := words.length
   let docs := paramDocs (around.next keyword.trails 1) params
   let arrowDoc := arrow.leaf (around.next (trailsBack (words.reverse ++ [keyword])) (1 + size)) (around.at + 1 + size)
-  let bodyDoc := body.el (around.next arrow.trails (2 + size))
+  let bodyDoc := body.endEl semi (around.next arrow.trails (2 + size))
   let joined := spaced ([keyword.leaf around around.at, ..docs] ++ [arrowDoc])
   let head := if existential then Flatten joined else joined
   let below := Doc.concat [head, Nest 2 (Doc.concat [HardLine, bodyDoc])]
   if body.noted then below
   else
     let inline := Doc.concat [head, Doc.text " ", bodyDoc]
-    Choice [Flatten inline, inline, below]
+    Choice ([Flatten inline, inline] ++ (if semi then [] else [below]))
 
 --| `{A, B} T` (Rust's `Effect` and `Row`, printed by `join`): nothing
 --| inside the row's braces (D1037), a space after each comma and before
@@ -682,7 +726,8 @@ def huggedBlock (open: Word) (first: Statement) (rest: List Statement) (result: 
     framedBy open around
       (Doc.concat [
         open.opening { around | hoisted = True } close,
-        Nest 2 (Doc.concat [HardLine, block.framed inner (blockDoc first rest result { inner | hoisted = True })]),
+        Nest 2
+          (Doc.concat [HardLine, block.framed inner (blockDoc first rest result False { inner | hoisted = True })]),
         close.leaf (around.next block.trails (1 + block.size)) around.at
       ])
   (doc, Some doc)
@@ -837,6 +882,20 @@ def chainRight (level: Option Nat) (right: Expr) (rightAround: Around): List Doc
   | Block _ _ _ => [Nest 2 (Doc.concat [HardLine, right.el rightAround])]
   | _ => [Doc.text " ", ..linkDocs level False right rightAround]
 
+--| `chainLinks` before the `;` of the `let` whose value the chain ends: only its last operand prints otherwise.
+def linksBeforeSemi (level: Option Nat) (first: Bool) (left: Expr) (operator: Word) (right: Expr) (around: Around):
+    List Doc :=
+  let operatorAround := around.next left.trails left.size
+  let rightAround := around.next operator.trails (left.size + 1)
+  linkDocs level first left around
+    ++ [Line, operator.leaf operatorAround operatorAround.at, ..rightBeforeSemi level right rightAround]
+
+--| `chainRight` before a `;`.
+def rightBeforeSemi (level: Option Nat) (right: Expr) (rightAround: Around): List Doc := match right with
+  | Infix InfixBinary left operator last | Infix InfixArrow left operator last if right.inChain level =>
+    [Doc.text " ", ..linksBeforeSemi level False left operator last rightAround]
+  | _ => [right.endAfter True rightAround]
+
 --| An operand of the chain: its docs if it is a chain of the same level,
 --| else the element. A `match` that starts the chain is inside an arm for
 --| its own arms' sake (`arm_depth`).
@@ -886,7 +945,7 @@ def defDoc (header: Header) (colonEq: Comments) (value: Expr): Doc :=
       || colon.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode lastItem).trails)
-  let body := bodyAfter value assign (start.next assign.trails (colonAt + 2 + result.size)) False
+  let body := bodyAfter value assign (start.next assign.trails (colonAt + 2 + result.size))
   defFrom headerDoc
     (headerDoc.forcesBreak || inside)
     (assign.leaf (start.next result.trails (colonAt + 1 + result.size)) (colonAt + 1 + result.size))
@@ -1057,16 +1116,6 @@ def premisesOf (earlier: List Text): List Syntax.Group → List Bool
 
 def Expr.isBlock: Expr → Bool := matches | Block _ _ _
 
---| A value's element; a lambda just before a `;` keeps its body on its
---| line (`lambdaBoth`).
-def valueEl (value: Expr) (around: Around) (semi: Bool): Doc := match value with
-  | Binding BindsLambda _ params arrow body =>
-    if semi then
-      let (doc, _) := lambdaBoth params arrow body True { around | hoisted = True }
-      value.framed around doc
-    else value.el around
-  | _ => value.el around
-
 def Expr.isSort: Expr → Bool := matches | Atom TypeU _ | Atom PropU _ | Universe _ _
 
 --| Whether a type reads as a proposition (`is_proposition`).
@@ -1092,17 +1141,17 @@ def capitalised (name: Text): Bool := name.splitOn "." |> .last |> .toList |> .h
 --| call below if it fits on one line there (D3571); a `match` whose `match
 --| … with` fits on the line (D3553), a tuple or list on the line, a call
 --| hugging its last argument, or a lambda with its body below (D3568); else
---| below. A block always goes below. `semi` says a `;` follows the value.
-def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, Doc) :=
+--| below. A block always goes below. Before a `;` it is `bodyBeforeSemi`.
+def bodyAfter (value: Expr) (assign: Word) (around: Around): (Doc, Doc) :=
   let inside := { around | hoisted = True }
   let matched := value.matchedParts inside
-  let doc := bodyDoc value matched around semi
+  let doc := bodyDoc value matched around
   let below := Nest 2 (Doc.concat [HardLine, doc])
   if assign.trails || value.noted || value.isBlock then (below, below)
   else
     let hug := value.callHug inside
     let opens := value.opensBracket
-    let lambda := value.lambdaHug semi inside doc
+    let lambda := value.lambdaHug inside doc
     let matchHug := matched.map .hug
     let oneLineBelow := if opens || hug.isSome then [OneLineBelow doc] else []
     let onLine :=
@@ -1110,15 +1159,38 @@ def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, 
       else optionList (((matchHug.orElse lambda).orElse hug).map (open => Doc.concat [Doc.text " ", open]))
     (below, Choice ([Flatten (Doc.concat [Doc.text " ", doc])] ++ oneLineBelow ++ onLine ++ [below]))
 
+--| The body of an arm or a `calc` step, whose `:=` or `=>` is `assign`: `bodyAfter`'s, or before the `;` of an
+--| expression `let`, `bodyBeforeSemi`'s.
+def endBody (value: Expr) (assign: Word) (around: Around) (semi: Bool): Doc :=
+  if semi then bodyBeforeSemi value assign around else (bodyAfter value assign around).snd
+
+--| `bodyAfter` before a `;`: the value stays on the line unless a comment puts it below or it is a block, since
+--| below it would be a block that takes the `;` (`body_after`'s `stays`).
+def bodyBeforeSemi (value: Expr) (assign: Word) (around: Around): Doc :=
+  let inside := { around | hoisted = True }
+  let doc := value.endEl True around
+  if assign.trails || value.noted || value.isBlock then Nest 2 (Doc.concat [HardLine, doc])
+  else
+    let opened := match value with
+      | Match keyword scrutinees withKeyword arms =>
+        Some (matchParts keyword scrutinees withKeyword arms True inside).hug
+      | Calc keyword first steps =>
+        Some (Doc.concat [Flatten (calcHead keyword first inside), calcStepsDoc first steps True inside])
+      | Binding BindsLambda _ params arrow body => Some (lambdaBoth params arrow body True inside).snd
+      | _ => value.callHug inside
+    let onLine := Doc.concat [Doc.text " ", doc]
+    Choice ([Flatten onLine] ++ optionList (opened.map (open => Doc.concat [Doc.text " ", open])) ++ [onLine])
+
 --| The parts of a `match` value, for its first line to stay on the `:=`'s.
 def Expr.matchedParts (value: Expr) (inside: Around): Option Matched :=
   value
-    |> match some | Match keyword scrutinees withKeyword arms => matchParts keyword scrutinees withKeyword arms inside
+    |> match some
+      | Match keyword scrutinees withKeyword arms => matchParts keyword scrutinees withKeyword arms False inside
 
 --| The value's document, from its `match` parts if it is one.
-def bodyDoc (value: Expr) (matched: Option Matched) (around: Around) (semi: Bool): Doc := match matched with
+def bodyDoc (value: Expr) (matched: Option Matched) (around: Around): Doc := match matched with
   | Some parts => value.framed around parts.doc
-  | None => valueEl value around semi
+  | None => value.el around
 
 --| A call's hug, which may go on the `:=`'s line.
 def Expr.callHug (value: Expr) (inside: Around): Option Doc := match value with
@@ -1131,33 +1203,36 @@ def Expr.opensBracket: Expr → Bool := matches | Tuple _ _ _ _ | ListOf _ _ _ _
 --| A lambda's opened form, with its body below; a `calc` joins the line only when `calc` and its whole first
 --| expression fit there (flat), never one line below: one that would wrap there goes below with the calc rather
 --| than split across the steps' column.
-def Expr.lambdaHug (value: Expr) (semi: Bool) (inside: Around) (doc: Doc): Option Doc := match value with
+def Expr.lambdaHug (value: Expr) (inside: Around) (doc: Doc): Option Doc := match value with
   | Binding BindsLambda _ params arrow body =>
-    let (_, opened) := lambdaBoth params arrow body semi inside
+    let (_, opened) := lambdaBoth params arrow body False inside
     Some opened
   | Calc keyword first steps =>
-    Some (Doc.concat [Flatten (calcHead keyword first inside), calcStepsDoc first steps inside])
+    Some (Doc.concat [Flatten (calcHead keyword first inside), calcStepsDoc first steps False inside])
   | _ => None
 
 -- Layout: blocks, `let`, `if` and `match` (slice 3).
 
 --| An element after a space on its line; a block starts a line of its own
 --| below at 2 instead (`join`, S12, S17).
-def Expr.after (expr: Expr) (around: Around): Doc := match expr with
-  | Block _ _ _ => Nest 2 (Doc.concat [HardLine, expr.el around])
-  | _ => Doc.concat [Doc.text " ", expr.el around]
+def Expr.after (expr: Expr) (around: Around): Doc := expr.endAfter False around
+
+--| `after`, for an element at the end of another (`endEl`).
+def Expr.endAfter (expr: Expr) (semi: Bool) (around: Around): Doc := match expr with
+  | Block _ _ _ => Nest 2 (Doc.concat [HardLine, expr.endEl semi around])
+  | _ => Doc.concat [Doc.text " ", expr.endEl semi around]
 
 --| A block's lines, each at the block's column (`block`, S17); an author's
 --| blank line above a line after the first is kept.
-def blockDoc (first: Statement) (rest: List Statement) (result: Expr) (around: Around): Doc :=
-  Doc.concat [first.el around, ..laterLines around.inArm result first.trails (around.at + first.size) rest]
+def blockDoc (first: Statement) (rest: List Statement) (result: Expr) (semi: Bool) (around: Around): Doc :=
+  Doc.concat [first.el around, ..laterLines around.inArm result semi first.trails (around.at + first.size) rest]
 
-def laterLines (arm: Bool) (result: Expr) (before: Bool) (at: Nat): List Statement → List Doc
-  | [] => [HardLine, result.el { before, hoisted = False, item = True, at, inArm = arm }]
+def laterLines (arm: Bool) (result: Expr) (semi before: Bool) (at: Nat): List Statement → List Doc
+  | [] => [HardLine, result.endEl semi { before, hoisted = False, item = True, at, inArm = arm }]
   | [statement, ..rest] => [
     HardLine,
     statement.el { before, hoisted = False, item = True, at, inArm = arm },
-    ..laterLines arm result statement.trails (at + statement.size) rest
+    ..laterLines arm result semi statement.trails (at + statement.size) rest
   ]
 
 def Statement.trails (statement: Statement): Bool := trailsBack statement.words.reverse
@@ -1196,26 +1271,69 @@ def letDoc (binding: Let) (exprLet: Bool) (around: Around): Doc := match binding
           ++ typed
           ++ [Doc.text " ", assign.leaf assignAround assignAround.at])
     let valueAround := around.next assign.trails (assignAt + 1)
-    let (below, choice) := bodyAfter value assign valueAround exprLet
     if exprLet then
-      if assign.trails || value.noted then Doc.concat [head, HardLine, value.el valueAround]
-      else if value.isBlock then Doc.concat [head, choice]
+      if assign.trails || value.noted then Doc.concat [head, HardLine, value.endEl True valueAround]
       else if value.breaksOverComment then Doc.concat [head, HardLine, unblockedValueEl value valueAround]
-      else Doc.concat [head, Doc.text " ", valueEl value valueAround True]
+      else Doc.concat [head, value.endAfter True valueAround]
     else
+      let (below, choice) := bodyAfter value assign valueAround
       let id := around.at + 1
       Doc.concat [IdGroup id head head.forcesBreak, IfBroken id below choice]
 
 --| `let x := e; body` (`sequence`, S18): on one line if it fits, otherwise
 --| a line break after the `;`, the body lined up where the `let` starts.
-def letInDoc (binding: Let) (semicolon: Comments) (body: Expr) (around: Around): Doc :=
+--| After a value that ends in a block the `;` starts a line, 2 in and left of
+--| the block: ending the block's last line it would be a sequence's. `semi`
+--| says that the `;` of another `let` follows the body, which then starts no
+--| line, unless it is a block already.
+def letInDoc (binding: Let) (semicolon: Comments) (body: Expr) (semi: Bool) (around: Around): Doc :=
   let size := (letWords binding).length
-  let semi := fixedWord ";" semicolon
+  let semicolonWord := fixedWord ";" semicolon
   let letPart := framedBy (fixedWord "let" binding.keyword) around (letDoc binding True around)
   let semiAround := around.next (trailsBack (letWords binding).reverse) size
-  let bodyEl := body.el (around.next semi.trails (size + 1))
-  if binding.valueBelow then Doc.group (Doc.concat [letPart, semi.leaf semiAround semiAround.at, Doc.text " ", bodyEl])
-  else Doc.group (Align (Doc.concat [letPart, semi.leaf semiAround semiAround.at, Line, bodyEl]))
+  let semiDoc := semicolonWord.leaf semiAround semiAround.at
+  let bodyAround := around.next semicolonWord.trails (size + 1)
+  let start :=
+    if binding.value.endsInBlock then [Nest 2 letPart, Nest 2 (Doc.concat [HardLine, semiDoc])] else [letPart, semiDoc]
+  let rest :=
+    if semi then [body.endAfter True bodyAround]
+    else [if binding.valueBelow then Doc.text " " else Line, body.el bodyAround]
+  let doc := Doc.concat (start ++ rest)
+  Doc.group (if binding.valueBelow then doc else Align doc)
+
+--| Whether the expression's last tokens are a block's (`ends_in_block`).
+def Expr.endsInBlock: Expr → Bool
+  | Block _ _ _ => True
+  | Binding _ _ _ _ last |
+      LetIn _ _ last |
+      If _ _ _ _ _ _ last |
+      Infix _ _ _ last |
+      Prefix _ last |
+      Rewrite _ _ _ (Some (_, last)) |
+      Rewrite _ _ (Some (_, last)) None |
+      Cases _ _ (Some (_, last)) |
+      Walk _ _ (Some (_, last)) => last.endsInBlock
+  | Rewrite _ (RuleList rules) None None => lastRuleEndsInBlock rules
+  | Match _ _ _ arms => lastArmEndsInBlock arms
+  | Calc _ _ steps => lastStepEndsInBlock steps
+  | _ => False
+
+def lastRuleEndsInBlock: List RewriteRule → Bool
+  | [] => False
+  | [{ rule, .. }] => rule.endsInBlock
+  | [_, ..rest] => lastRuleEndsInBlock rest
+
+def lastArmEndsInBlock: List Arm → Bool
+  | [] => False
+  | [{ body = Some (_, body), .. }] => body.endsInBlock
+  | [_] => False
+  | [_, ..rest] => lastArmEndsInBlock rest
+
+def lastStepEndsInBlock: List CalcStep → Bool
+  | [] => False
+  | [{ proof = Some (_, proof), .. }] => proof.endsInBlock
+  | [{ operand, proof = None, .. }] => operand.endsInBlock
+  | [_, ..rest] => lastStepEndsInBlock rest
 
 --| Whether a comment puts an expression `let`'s value on the line below its `:=`: an own-line comment before it,
 --| or a trailing comment ending the `:=` line. The value then stays at the indentation in force, a continuation of
@@ -1236,38 +1354,49 @@ def Expr.breaksOverComment (value: Expr): Bool :=
 --| on the line after `=>`, and an `if`'s branches each on its keyword's line, so no line of the value starts
 --| right of its first.
 def unblockedValueEl (value: Expr) (around: Around): Doc := match value with
-  | Binding BindsLambda _ params arrow body =>
+  | Binding BindsLambda _ params arrow body if !body.isBlock =>
     let inside := { around | hoisted = True }
     let words := paramsWords params
     let size := words.length
     let arrowDoc := arrow.leaf (inside.next (trailsBack words.reverse) size) (inside.at + size)
-    let bodyDoc := body.el (inside.next arrow.trails (size + 1))
+    let bodyDoc := body.endEl True (inside.next arrow.trails (size + 1))
     value.framed around (Doc.concat [spaced (paramDocs inside params ++ [arrowDoc]), HardLine, bodyDoc])
   | If keyword None condition thenKeyword whenTrue elseKeyword whenFalse =>
     let inside := { around | hoisted = True }
     let clauses :=
-      ifClauses (unblocked := True) Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse inside
+      ifClauses
+        (unblocked := True)
+        (semi := True)
+        Nothing
+        keyword
+        condition
+        thenKeyword
+        whenTrue
+        elseKeyword
+        whenFalse
+        inside
     value.framed around
       (Doc.group (Doc.concat ((if clauses.length > 2 then [BreakParent] else []) ++ Doc.joinedWith Line clauses)))
-  | _ => value.el around
+  | _ => value.endEl True around
 
 --| `if c then a else b` (`if_`, S19), its clauses not yet grouped: on one
 --| line if it fits, otherwise one clause a line at the `if`'s column, each
 --| branch after its keyword if it fits, else below at 2. A chain with an
 --| `else if` is a table of cases, never one line (D3605).
-def ifDoc (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr) (elseKeyword: Word)
-    (whenFalse: Expr) (around: Around):
+def ifDoc (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr) (elseKeyword: Word) (whenFalse: Expr)
+    (semi: Bool) (around: Around):
     Doc :=
   let clauses :=
-    ifClauses (unblocked := False) Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse around
+    ifClauses (unblocked := False) semi Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse around
   Doc.concat ((if clauses.length > 2 then [BreakParent] else []) ++ Doc.joinedWith Line clauses)
 
 --| The clauses of an `if` and of the `else if`s after it, each a group;
 --| `prefix` is the `else ` before an `else if`'s `if`. An `if` that a
 --| comment puts on the line after its `else` is a branch of its own.
---| `unblocked` keeps each branch on its keyword's line (`unblockedValueEl`).
-def ifClauses (unblocked: Bool) (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr)
-    (elseKeyword: Word) (whenFalse: Expr) (around: Around):
+--| `unblocked` keeps each branch on its keyword's line (`unblockedValueEl`),
+--| and `semi`, a `;` after the `if`, the last one, unless it is a block.
+def ifClauses (unblocked semi: Bool) (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word)
+    (whenTrue: Expr) (elseKeyword: Word) (whenFalse: Expr) (around: Around):
     List Doc :=
   let thenAt := 1 + condition.size
   let elseAt := thenAt + 1 + whenTrue.size
@@ -1289,7 +1418,7 @@ def ifClauses (unblocked: Bool) (prefix: Doc) (keyword: Word) (condition: Expr) 
     | If nextKeyword None nextCondition nextThen nextTrue nextElse nextFalse if !whenFalse.noted
         && !elseKeyword.trails => [
       clause,
-      ..ifClauses unblocked
+      ..ifClauses unblocked semi
         (Doc.concat [elseDoc, Doc.text " "])
         nextKeyword
         nextCondition
@@ -1299,7 +1428,11 @@ def ifClauses (unblocked: Bool) (prefix: Doc) (keyword: Word) (condition: Expr) 
         nextFalse
         otherAround
     ]
-    | _ => [clause, Doc.group (Doc.concat [elseDoc, Nest 2 (Doc.concat [gap, whenFalse.el otherAround])])]
+    | _ =>
+      let branch := whenFalse.endEl semi otherAround
+      let last :=
+        if semi && !unblocked && !whenFalse.isBlock then [Doc.text " ", branch] else [Nest 2 (Doc.concat [gap, branch])]
+      [clause, Doc.group (Doc.concat [elseDoc, ..last])]
 
 --| A `match`'s document, and the form that hugs a `:=` line, its `match …
 --| with` unbroken (D3553).
@@ -1308,7 +1441,8 @@ type Matched = { doc: Doc, hug: Doc }
 --| `match e, f with` and its arms (`alternatives`, S20, D3566): two or more
 --| arms one a line at 2; one may share the line, but not inside another
 --| `match`'s arm, where the arms after it would read as its own.
-def matchParts (keyword: Word) (scrutinees: List Scrutinee) (withKeyword: Word) (arms: List Arm) (around: Around):
+def matchParts (keyword: Word) (scrutinees: List Scrutinee) (withKeyword: Word) (arms: List Arm)
+    (semi: Bool) (around: Around):
     Matched :=
   let words := scrutineesWords scrutinees
   let withAt := 1 + words.length
@@ -1319,7 +1453,7 @@ def matchParts (keyword: Word) (scrutinees: List Scrutinee) (withKeyword: Word) 
         ++ scrutineeDocs around.inArm True keyword.trails (around.at + 1) scrutinees
         ++ [Doc.text " ", withKeyword.leaf withAround withAround.at])
   let many := arms.length >= 2 || around.inArm
-  let armsDoc := Nest 2 (Doc.concat (armLines many withKeyword.trails (around.at + withAt + 1) arms))
+  let armsDoc := Nest 2 (Doc.concat (armLines many semi withKeyword.trails (around.at + withAt + 1) arms))
   let doc := Doc.concat [head, armsDoc]
   let hug := Doc.concat [Flatten head, armsDoc]
   if many then { doc, hug } else { doc = Doc.group doc, hug = Doc.group hug }
@@ -1334,22 +1468,24 @@ def scrutineeDocs (arm first before: Bool) (at: Nat): List Scrutinee → List Do
 
 --| Each arm on a line at 2 (or, alone, perhaps on the `with` line), an
 --| author's blank line above it kept.
-def armLines (many before: Bool) (at: Nat): List Arm → List Doc
+def armLines (many semi before: Bool) (at: Nat): List Arm → List Doc
   | [] => []
   | [arm, ..rest] =>
     let words := arm.words
     [
       if many then HardLine else Line,
-      arm.el { before, hoisted = False, item = True, at, inArm = True },
-      ..armLines many (trailsBack words.reverse) (at + words.length) rest
+      arm.el (semi && rest.isEmpty) { before, hoisted = False, item = True, at, inArm = True },
+      ..armLines many semi (trailsBack words.reverse) (at + words.length) rest
     ]
 
-def Arm.el (arm: Arm) (around: Around): Doc := framedBy arm.bar around (armDoc arm { around | hoisted = True })
+def Arm.el (arm: Arm) (semi: Bool) (around: Around): Doc :=
+  framedBy arm.bar around (armDoc arm semi { around | hoisted = True })
 
 --| `| p, q if c => body` (`arm`, S21): the patterns continuing at 4 from
 --| the `|` if too long; the body as after `:=`, but a `match` always below.
---| An absurd arm, with no `=>`, is its tokens on a line (`join`).
-def armDoc (arm: Arm) (around: Around): Doc := match arm with
+--| An absurd arm, with no `=>`, is its tokens on a line (`join`). Before a
+--| `;` (`semi`) a body that no comment puts below stays on the arm's line.
+def armDoc (arm: Arm) (semi: Bool) (around: Around): Doc := match arm with
   | { bar, patterns, guard, body = Some (arrow, value) } =>
     let patternWords := patternsWords patterns
     let guardSize := (guardWords guard).length
@@ -1365,11 +1501,10 @@ def armDoc (arm: Arm) (around: Around): Doc := match arm with
             ++ [Doc.text " ", arrow.leaf arrowAround arrowAround.at]))
     let valueAround := around.next arrow.trails (arrowAt + 1)
     match value with
-      | Match _ _ _ _ => Doc.concat [head, Nest 2 (Doc.concat [HardLine, value.el valueAround])]
-      | Calc _ _ _ => Doc.concat [head, Nest 2 (Doc.concat [HardLine, value.el valueAround])]
-      | _ =>
-        let (_, choice) := bodyAfter value arrow valueAround False
-        Doc.concat [head, choice]
+      | Match _ _ _ _ | Calc _ _ _ =>
+        if semi && !value.noted then Doc.concat [head, Doc.text " ", value.endEl True valueAround]
+        else Doc.concat [head, Nest 2 (Doc.concat [HardLine, value.endEl semi valueAround])]
+      | _ => Doc.concat [head, endBody value arrow valueAround semi]
   | { bar, patterns, guard, body = None } =>
     let patternWords := patternsWords patterns
     let guardAround := around.next (trailsBack ([bar, ..patternWords].reverse)) (1 + patternWords.length)
@@ -1568,13 +1703,13 @@ def annotationDoc (open: Word) (value: Expr) (colon: Word) (annotation: Expr) (c
 
 --| `x ∈ s` (`join`: Rust has no rule of its own for `Membership`): never
 --| breaks between its operands.
-def membershipDoc (left: Expr) (operator: Word) (right: Expr) (around: Around): Doc :=
+def membershipDoc (left: Expr) (operator: Word) (right: Expr) (semi: Bool) (around: Around): Doc :=
   let operatorAround := around.next left.trails left.size
   Doc.concat [
     left.el around,
     Doc.text " ",
     operator.leaf operatorAround operatorAround.at,
-    right.after (around.next operator.trails (left.size + 1))
+    right.endAfter semi (around.next operator.trails (left.size + 1))
   ]
 
 --| `name = value` in a record (`join`).
@@ -1705,7 +1840,7 @@ def testDoc (keyword: Comments) (name: Word) (colonEq: Comments) (value: Expr): 
   let assign := fixedWord ":=" colonEq
   let start := declStart False
   let headDoc := spaced (headDocs start [keywordWord, name])
-  let (below, choice) := bodyAfter value assign (start.next assign.trails 3) False
+  let (below, choice) := bodyAfter value assign (start.next assign.trails 3)
   Doc.concat [
     IdGroup 0 headDoc (headDoc.forcesBreak || keywordWord.trails),
     Doc.text " ",
@@ -1808,7 +1943,8 @@ def defArmsDoc (header: Header) (arms: List Arm): Doc :=
   let headerWords := headWords ++ paramWords ++ [colon] ++ result.words
   Doc.concat [
     IdGroup 0 headerDoc (headerDoc.forcesBreak || inside),
-    Nest 2 (Doc.concat (armLines True (trailsBack headerWords.reverse) (colonAt + 1 + result.size) arms))
+    Nest 2
+      (Doc.concat (armLines True (semi := False) (trailsBack headerWords.reverse) (colonAt + 1 + result.size) arms))
   ]
 
 -- Proof steps: `rewrite` (slice 6a).
@@ -1841,12 +1977,15 @@ def RuleSet.words (set: RuleSet): List Word := match set with
 --| last. Without `then`, several rules lay out as they do before one, and
 --| a single rule (with its `at`) is joined by spaces. The `at` and its
 --| target stay with the last rule; `repeatedly` and its set are one item.
-def rewriteDoc (keyword: Comments) (rules: Rules) (target body: Option (Comments, Expr)) (around: Around): Doc :=
+--| Before a `;` (`semi`) the body stays after `then`, unless it is a block.
+def rewriteDoc (keyword: Comments) (rules: Rules) (target body: Option (Comments, Expr)) (semi: Bool) (around: Around):
+    Doc :=
   let word := fixedWord "rewrite" keyword
   let keywordDoc := word.leaf around around.at
   let rulesAround := around.next word.trails 1
+  let rulesEnd := semi && body.isNone
   let ruled := match rules with
-    | RuleList list => ruleDocs target rulesAround list
+    | RuleList list => ruleDocs target rulesEnd rulesAround list
     | Repeatedly repeatedly set =>
       let repeatedlyWord := fixedWord "repeatedly" repeatedly
       let setWords := set.words
@@ -1854,7 +1993,7 @@ def rewriteDoc (keyword: Comments) (rules: Rules) (target body: Option (Comments
         repeatedlyWord.leaf rulesAround rulesAround.at,
         Doc.text " ",
         ruleSetDoc set (rulesAround.next repeatedlyWord.trails 1),
-        ..targetDocs target (rulesAround.next (trailsBack setWords.reverse) (1 + setWords.length))
+        ..targetDocs target rulesEnd (rulesAround.next (trailsBack setWords.reverse) (1 + setWords.length))
       ]
   let several := match rules with
     | RuleList [_, _, .._] => True
@@ -1877,26 +2016,36 @@ def rewriteDoc (keyword: Comments) (rules: Rules) (target body: Option (Comments
             Doc.text " ",
             thenWord.leaf thenAround thenAround.at
           ])
-      Doc.group (Doc.concat [head, Nest 2 (Doc.concat [Line, value.el (around.next thenWord.trails (offset + 1))])])
+      let bodyDoc := value.endEl semi (around.next thenWord.trails (offset + 1))
+      if semi && !value.isBlock then Doc.group (Doc.concat [head, Doc.text " ", bodyDoc])
+      else Doc.group (Doc.concat [head, Nest 2 (Doc.concat [Line, bodyDoc])])
 
 --| `at` and its target after the last rule, if there; `around` is where
 --| the `at` stands.
-def targetDocs (target: Option (Comments, Expr)) (around: Around): List Doc := match target with
+def targetDocs (target: Option (Comments, Expr)) (semi: Bool) (around: Around): List Doc := match target with
   | Some (atComments, value) =>
     let atWord := fixedWord "at" atComments
-    [Doc.text " ", atWord.leaf around around.at, Doc.text " ", value.el (around.next atWord.trails 1)]
+    [Doc.text " ", atWord.leaf around around.at, Doc.text " ", value.endEl semi (around.next atWord.trails 1)]
   | None => []
 
 --| The rules, each with its comma and a `Line` after it, the last followed
 --| by `at` and its target.
-def ruleDocs (target: Option (Comments, Expr)) (around: Around): List RewriteRule → List Doc
+def ruleDocs (target: Option (Comments, Expr)) (semi: Bool) (around: Around): List RewriteRule → List Doc
   | [] => []
   | [last] =>
     let words := last.words
-    [last.el around, ..targetDocs target (around.next (trailsBack words.reverse) words.length)]
+    [
+      last.el (semi && target.isNone) around,
+      ..targetDocs target semi (around.next (trailsBack words.reverse) words.length)
+    ]
   | [rule, ..rest] =>
     let words := rule.words
-    [rule.el around, Closing ",", Line, ..ruleDocs target (around.next (trailsBack words.reverse) words.length) rest]
+    [
+      rule.el False around,
+      Closing ",",
+      Line,
+      ..ruleDocs target semi (around.next (trailsBack words.reverse) words.length) rest
+    ]
 
 --| `[r1, <- r2]` after `repeatedly` (`comma_bracket` for `RewriteRules`):
 --| flat if it fits, else each rule on a line at 2 and `]` alone; never
@@ -1920,19 +2069,19 @@ def ruleSetDoc (set: RuleSet) (around: Around): Doc := match set with
 --| comma after it.
 def brokenRules (arm first before: Bool) (at: Nat): List RewriteRule → List Doc
   | [] => []
-  | [rule] => [if first then SoftLine else Line, rule.el (itemAround arm before at)]
+  | [rule] => [if first then SoftLine else Line, rule.el False (itemAround arm before at)]
   | [rule, ..rest] =>
     let words := rule.words
     [
       if first then SoftLine else Line,
-      rule.el (itemAround arm before at),
+      rule.el False (itemAround arm before at),
       Closing ",",
       ..brokenRules arm False (trailsBack words.reverse) (at + words.length) rest
     ]
 
 --| A rule as the node it is in Rust's tree (`RewriteRule`, printed by
 --| `join`): `<-` glued, a space, the rule.
-def RewriteRule.el (rule: RewriteRule) (around: Around): Doc :=
+def RewriteRule.el (rule: RewriteRule) (semi: Bool) (around: Around): Doc :=
   let inside := { around | hoisted = True }
   match rule with
     | { reverse = Some (less, minus), rule = value } =>
@@ -1943,33 +2092,33 @@ def RewriteRule.el (rule: RewriteRule) (around: Around): Doc :=
           lessWord.leaf inside around.at,
           minusWord.leaf (around.next lessWord.trails 1) (around.at + 1),
           Doc.text " ",
-          value.el (around.next minusWord.trails 2)
+          value.endEl semi (around.next minusWord.trails 2)
         ])
-    | { reverse = None, rule = value } => framedBy value.firstWord around (value.el inside)
+    | { reverse = None, rule = value } => framedBy value.firstWord around (value.endEl semi inside)
 
 --| `calc e0` and its steps, one a line at 2 (`calc`, S35); a blank line
 --| above a step is kept. The first expression doesn't hug (`no_hug`): what
 --| it opened downwards would share the steps' column, so the slice keeps
 --| out a first expression that could (`hugsNowhere`).
-def calcDoc (keyword: Comments) (first: Expr) (steps: List CalcStep) (around: Around): Doc :=
-  Doc.concat [calcHead keyword first around, calcStepsDoc first steps around]
+def calcDoc (keyword: Comments) (first: Expr) (steps: List CalcStep) (semi: Bool) (around: Around): Doc :=
+  Doc.concat [calcHead keyword first around, calcStepsDoc first steps semi around]
 
 --| `calc e0`, the line the steps follow.
 def calcHead (keyword: Comments) (first: Expr) (around: Around): Doc :=
   let calcWord := fixedWord "calc" keyword
   Doc.concat [calcWord.leaf around around.at, Doc.text " ", first.el (around.next calcWord.trails 1)]
 
-def calcStepsDoc (first: Expr) (steps: List CalcStep) (around: Around): Doc :=
-  Nest 2 (Doc.concat (stepLines first.trails (around.at + 1 + first.size) around.inArm steps))
+def calcStepsDoc (first: Expr) (steps: List CalcStep) (semi: Bool) (around: Around): Doc :=
+  Nest 2 (Doc.concat (stepLines semi first.trails (around.at + 1 + first.size) around.inArm steps))
 
-def stepLines (before: Bool) (at: Nat) (arm: Bool): List CalcStep → List Doc
+def stepLines (semi before: Bool) (at: Nat) (arm: Bool): List CalcStep → List Doc
   | [] => []
   | [step, ..rest] =>
     let words := step.words
     [
       HardLine,
-      step.el { before, hoisted = False, item = True, at, inArm = arm },
-      ..stepLines (trailsBack words.reverse) (at + words.length) arm rest
+      step.el (semi && rest.isEmpty) { before, hoisted = False, item = True, at, inArm = arm },
+      ..stepLines semi (trailsBack words.reverse) (at + words.length) arm rest
     ]
 
 def CalcStep.words (step: CalcStep): List Word := match step with
@@ -1983,7 +2132,7 @@ def stepsWords: List CalcStep → List Word
 --| `_ R e := proof` (`calc_step`, S35): on one line if it fits, otherwise
 --| the proof below at 2 as after a declaration's `:=`; `_ R e` itself
 --| breaks at 2. A step is a node in Rust's tree, framed by its `_`.
-def CalcStep.el (step: CalcStep) (around: Around): Doc := match step with
+def CalcStep.el (step: CalcStep) (semi: Bool) (around: Around): Doc := match step with
   | { underscore, relation, operand, proof } =>
     let underscoreWord := fixedWord "_" underscore
     let inside := { around | hoisted = True }
@@ -1992,18 +2141,17 @@ def CalcStep.el (step: CalcStep) (around: Around): Doc := match step with
       Doc.text " ",
       relation.leaf (around.next underscoreWord.trails 1) (around.at + 1),
       Doc.text " ",
-      operand.el (around.next relation.trails 2)
+      operand.endEl (semi && proof.isNone) (around.next relation.trails 2)
     ]
     let doc := match proof with
       | None => relationDoc
       | Some (colonEq, value) =>
         let assign := fixedWord ":=" colonEq
         let assignAt := 2 + operand.size
-        let (_, choice) := bodyAfter value assign (around.next assign.trails (assignAt + 1)) False
         Doc.concat [
           Nest 2 relationDoc,
           Doc.text " ",
           assign.leaf (around.next operand.trails assignAt) (around.at + assignAt),
-          choice
+          endBody value assign (around.next assign.trails (assignAt + 1)) semi
         ]
     framedBy underscoreWord around doc

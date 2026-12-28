@@ -17,7 +17,7 @@
 --|   forallArrow, forallParams, forallStep, forallParam, forallGroup, lambda, lambdaParams, lambdaStep,
 --|   lambdaParam, lambdaGroup, lambdaParen, lambdaPattern, ifExpr, namedBinder, namedBinderOn,
 --|   Modes.expectKeyword, Modes.expectKeywordOn, atom, atomAfter, atomRecord, suffixes, suffixCalled,
---|   suffixCalledOn, suffixesOn, atomBase, atomBaseOn, atomOf, atomRest, includeAtom, includeAfter, casesAtom,
+--|   suffixCalledOn, suffixesOn, atomBase, atomBaseOn, atomOf, atomRest, holeAtom, includeAtom, includeAfter, casesAtom,
 --|   casesAfter, universeAtom, universeAfter, atomMissing, atomMissingAt, atomGap, atomNamed, negativeAtom,
 --|   negativeAtomOn, prefixBang, prefixBangOn, prefixAtom, facts, factsAfter, factsEnd, sectionStart,
 --|   sectionAfter, namedArgument, namedHead, namedColon, namedClose, operatorSection, operatorFirst,
@@ -178,6 +178,14 @@ theorem followsUniverseAfter ∀ (modes: Modes) (keyword keywordTwin: Word)
                   (digits digitsTwin digitsAlike =>
                     alikeUniverse keyword keywordTwin keywords digits digitsTwin digitsAlike)
         | False, False => Parse.followsDone (alikeAtom TypeU keyword keywordTwin keywords)
+
+theorem followsHoleAtom ∀ (modes: Modes) (items others: List Item)
+    (same: List.All2 SameCode items others):
+    Parse.Follows SameCode ExprsAlike (() => holeAtom modes items) (() => holeAtom modes others) :=
+  rewrite deafOfStripped modes.strayStep (strayStepDeaf modes) items others same then
+    match modes.strayStep others with
+      | True => followsFatalAny stepNotLinedUp (() => Syntax.fatal stepNotLinedUp)
+      | False => followsWordAtom Underscore
 
 theorem followsUniverseAtom ∀ (modes: Modes):
     Parse.Follows SameCode ExprsAlike (() => universeAtom modes) (() => universeAtom modes) :=
@@ -1077,30 +1085,17 @@ theorem followsAtomRest ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
     (modes: Modes) (kind: Tok):
     Parse.Follows SameCode ExprsAlike (() => atomRest self modes kind) (() => atomRest selfTwin modes kind) :=
-  match kind == StrStart with
-    | True => followsInterpolated knot modes
-    | False =>
-      match kind == KwInclude with
-        | True => followsIncludeAtom modes
-        | False =>
-          match kind == KwArithmetic with
-            | True => followsFacts knot modes KwArithmetic FactsOmega
-            | False =>
-              match kind == KwAlgebra with
-                | True => followsFacts knot modes KwAlgebra FactsRing
-                | False =>
-                  match kind == KwCases with
-                    | True => followsCasesAtom modes
-                    | False =>
-                      match kind == TypeU with
-                        | True => followsUniverseAtom modes
-                        | False =>
-                          match kind == LBrace with
-                            | True => followsRecordExpr knot modes
-                            | False =>
-                              match kind == Dot with
-                                | True => followsSectionStart modes
-                                | False => followsAtomMissing [self := self] [selfTwin := selfTwin] modes
+  byWalking [
+    followsInterpolated knot,
+    followsHoleAtom,
+    followsIncludeAtom,
+    followsFacts knot,
+    followsCasesAtom,
+    followsUniverseAtom,
+    followsRecordExpr knot,
+    followsSectionStart,
+    followsAtomMissing
+  ]
 
 theorem followsAtomOf ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)

@@ -383,7 +383,7 @@ theorem plainDefLeads ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
       || colonWord.trails
       || (result.words.reverse.drop 1 |> .any Word.trails)
       || (value.layoutBody && (lastCode headWords).trails)
-  let body := bodyAfter value assign (start.next assign.trails (4 + result.size)) False
+  let body := bodyAfter value assign (start.next assign.trails (4 + result.size))
   let assignLeaf := assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size)
   let keywordLeads: Leads "def" (keywordWord.leaf start 0) :=
     leadsConcat "def" (Doc.text "def") keywordWord.trailing byComputing

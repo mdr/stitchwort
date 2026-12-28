@@ -512,10 +512,13 @@ Two things make the proof easier than the Rust code suggests:
   `Item.depth` minus the depth at the rule's first item is Rust's
   `bracket_depth(start, i)`. The printer keeps brackets, so the depth is
   the same in its output.
-- A `calc` step ends at a line starting with `_` whatever the brackets
-  (`inCalc`), so the printer must never start a line with `_` inside an
-  operand: one more obligation of the same shape, on the printer [not
-  checked against the Rust printer yet].
+- A `calc` step ends at a line starting with `_` in the steps' column or
+  left of it, whatever the brackets (`calcSteps`; further right a `_` is an
+  argument, SW-3689, SW-8959), so the printer must never start a line with
+  `_` there inside an operand: one more obligation of the same shape, as
+  for a `_` further right with a relation after it. The Rust printer
+  breaks the second: a step's proof `_ -- c`, then `= k` on the next line,
+  goes below its `:=` and starts with the `_` (its read-back refuses it).
 
 ### R1 gaps
 
@@ -572,7 +575,7 @@ speed; SW-3837 has the profile.
 ### Friction
 
 - **Keywords as names, a third time**: `calc`, `handle`, `rewrite` and
-  `cases` can't be function names or fields (`calcExpr`, `inCalc`).
+  `cases` can't be function names or fields (`calcExpr`, `calcSteps`).
 - **A method call on a record update doesn't run its effect**: `match {
   modes | allow = Some before }.peek with` was refused with "these
   patterns match an `Option`, but the argument has type `{Parse Item}
@@ -2135,3 +2138,27 @@ The Rust formatter changed two layouts on 1 December (47ed5b019 and 92f7cc733 fo
 **What the theorems say about this.** None of them covers either case, and none was wrong. The top theorems (`formatKeepsProgram1`, `formatIdempotent1`, `formatAccepts1`) are about `Fmt.Driver1.formatWithin1`, slice 1's driver, whose grammar is a parameterless `def` with names, numerals, brackets, calls and operators: no `let`, `if`, lambda, `calc` or `theorem`, so it refuses both sources (`Decl.outside1`: parameters, a `theorem`). `--stage text` runs `Fmt.Later.formatWithin` (`Slice6a.sw`), the program for slices 1 to 6a, which has no theorem and no read-back gate; slices 2 to 6a are unproved (the slice 2 sketch, `docs/proposals/self-hosted-fmt-s2-sketch.md`, B3, plans a `formatWithin2` a theorem can be about). `stitchwort fmt` doesn't use `tools/fmt` at all. So the unparseable text was the unproved program's, and a twin harness or golden run, not a proof, is what can catch it until slice 2's driver and theorems exist.
 
 Checked [run]: the two new tests in `Tests/Slice6a.sw` fail without the change and pass with it; `--stage text` matches `stitchwort fmt -` on a hand file of `if` values (own-line and trailing comment, a comment after the condition, one after a comma inside a branch, an `else if` chain), a lambda value, an operator value (SW-3574's case, unchanged), an `if` in a block `let` (unchanged), and `calc` after one, two and blank-separated own-line comments before `:=`; and on the goldens `calc-after-result-own-line-comment`, `calc-after-result-comment` and `let-value-own-line-comment`. `let-value-internal-comment` and `let-value-sequence-comment` are refused as outside slice 6a (not looked into further). No proof names `letDoc`, `ifDoc`, `ifClauses`, `assignedDoc` or the new definitions (grep over `src`).
+
+## What ends a `let`'s value before its `;` (SW-8958, Opus, 28 December 2026)
+
+The Rust formatter's SW-8952, here: `let y := match a with … | None => match b with …; body` printed the nested `match` below its arm, where the parser reads a block and the `;` as a sequence's in it, so the text didn't parse. The same went for an `else` branch, a quantifier's body, an operator's last operand, what follows a `then`, a `calc` step's proof and an inner `let`'s body.
+
+- `Expr.openEl` has the forms that end in an element of their own, with a flag `semi`: the `;` of an expression `let` follows. `letDoc` starts it (`Expr.endAfter`), each form passes it to its last element only (`Expr.endEl`), and nothing there starts a line unless it was a block already. `Expr.el` prints the forms of slice 1 itself and takes `openEl` without the flag for the others, so slice 1's proofs never meet it. `Around` has no field for it: every other element would have to clear it.
+- `bodyBeforeSemi` is `body_after`'s `stays`, for an arm and a `calc` step. `bodyAfter` itself is never before a `;` now and lost its `semi`, and so did the lemmas about it.
+- `Expr.endsInBlock`: a value that ends in a block has the `;` on a line of its own, left of the block (`letInDoc`).
+
+**What the theorems say about this.** Nothing, as for SW-5402 above: `--stage text` runs `Fmt.Later.formatWithin`, which has no theorem, and slice 1's driver refuses every `let`.
+
+**Still printed without a word though it doesn't parse:** where the Rust rules themselves go wrong, `stitchwort fmt` reads its output back and leaves the file as it was, and `formatWithin` has no such check. Without comments: `rewrite` with rules that break over lines, then a broken `if` or a `calc`, as a `let`'s value.
+
+Checked [run]: the three new tests in `Tests/Slice6a.sw`; `dev/fmt-twin text` on the 16,216 programs of `crates/fmt/tests/it/let_values.rs`: no text differs (3,658 did), and the 10,322 refused (outside the slices) are those refused before.
+
+## A `_` right of a `calc`'s steps (SW-8959, Opus, 28 December 2026)
+
+The Rust parser's SW-3689, here: once there is a first step, a `_` that starts a line further right is an argument in the step above, unless a relation follows it outside brackets (then a step out of line, an error).
+
+- `Modes.calcSteps` (`OutsideCalc`, `StepsUnread`, `StepsAt column depth`) takes the place of `inCalc`; `Modes.startsCalcStep` compares the columns.
+- **The look at the token after the `_`** is where the `_` is read (`holeAtom`), not in `stops`: `Item` has no next token, and giving it one would break the lemmas that split a file's items in two. Where Rust says "expected an expression, but the next `calc` step starts here" at such a step, this says that the step isn't lined up, at the same place; both refuse.
+- `isWord` no longer has `_`: `atomRest` reads it, so nothing in slice 1's proofs meets it.
+
+`_` as an expression is outside the slices, so a program with such an argument is read and then refused, as before with another message.

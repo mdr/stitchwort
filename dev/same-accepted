@@ -15,6 +15,11 @@ often needs an ability that a plain `Bool` hasn't, and is refused without it by
 errors of several kinds. Every pair of pieces below is a program, as a `test`
 and as a `def` that may fail; --sample takes some at random.
 
+--family statements is for a change to when a theorem's statement, or a body, is
+read again with its rows known: dev/made_up_statements.py says what is in them.
+It also prints a table by shape and by form, with how many of the programs that
+the first compiler accepts made the second read something again, and keep it.
+
 Each program is checked alone, under a memory and a time limit (dev/cap). Those
 that one compiler accepts and the other refuses are named, and kept in --out.
 Exits 1 if there are any, or if a check was stopped or crashed.
@@ -25,6 +30,7 @@ compiler checks the library it needs, under no limit.
 
 import argparse
 import random
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "dev"))
+import made_up_statements  # noqa: E402
 import ready  # noqa: E402
 
 HEAD = """import Std (Nat, Bool, List, Option, Result, Fail)
@@ -150,18 +157,20 @@ def programs():
 
 
 class Compiler:
-    def __init__(self, text, folder, limits):
+    def __init__(self, text, folder, limits, head):
         self.path, self.env = ready.compiler(text)
+        self.env["STITCHWORT_RETRY_METRICS"] = "1"
         self.folder, self.limits = folder, limits
         folder.mkdir(parents=True, exist_ok=True)
-        done = self.run("head", HEAD, [])
+        done = self.run("head", head, [])
         if done.returncode:
             sys.exit(f"{self.path} refuses the declarations the programs use:\n{done.stdout}")
 
     def run(self, name, source, under):
-        path = self.folder / f"{name}.sw"
+        path = self.folder / f"{re.sub(r'[^a-zA-Z0-9]+', '-', name)}.sw"
         path.write_text(source)
-        command = [*under, self.path, "check", "--color=never", "--cache-dir", self.folder / "cache", path]
+        command = [*under, self.path, "check", "--color=never", "--no-project-cache",
+                   "--cache-dir", self.folder / "cache", path]
         return subprocess.run(command, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def says(self, program):
@@ -172,9 +181,35 @@ class Compiler:
         return {(0, False): True, (1, True): False}.get((done.returncode, refused)), done.stdout
 
 
+def retried(output, counter):
+    """How often a check made the further attempt `counter`, and kept it."""
+    found = re.search(rf"^retries total:.*\b{counter} fires=(\d+) rescues=(\d+)", output, re.M)
+    return (int(found[1]), int(found[2])) if found else (0, 0)
+
+
+def table(rows, names, counter):
+    """The outcomes added up by each part of the programs' names. A program met
+    the rule if the second compiler counts more attempts than the first, whose
+    own are of the proof."""
+    print(f"\n{'':46}{'made':>6}{'both':>6}{'first':>7}{'second':>8}{'neither':>9}   the first accepts, and {counter}")
+    print(f"{'':46}{'':6}{'':6}{'alone':>7}{'alone':>8}{'':9}{'met':>6}{'kept':>6}")
+    for part, of in enumerate(zip(*(name.split(" / ") for name in names))):
+        for value in [*dict.fromkeys(of), *["all"] * (part == 0)]:
+            here = [row for row, own in zip(rows, of) if value in (own, "all")]
+            said = [row[0] for row in here]
+            accepted = [row for row in here if row[0][0]]
+            print(f"{value:46}{len(here):6}{said.count((True, True)):6}{said.count((True, False)):7}"
+                  f"{said.count((False, True)):8}{said.count((False, False)):9}"
+                  f"{sum(row[1] for row in accepted):6}{sum(row[2] for row in accepted):6}")
+        print()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("compilers", nargs=2, metavar="COMPILER[=STD]")
+    parser.add_argument("--family", choices=["ways", "statements"], default="ways", help="which programs (ways)")
+    parser.add_argument("--only", help="only the programs whose name matches this expression")
+    parser.add_argument("--counter", default="rows_known", help="the retry that --family statements counts (rows_known)")
     parser.add_argument("--sample", type=int, help="how many programs, at random (all)")
     parser.add_argument("--seed", type=int, default=1, help="which sample (1)")
     parser.add_argument("--jobs", type=int, default=2, help="checks at a time (2)")
@@ -184,16 +219,22 @@ def main():
     args = parser.parse_args()
     out = args.out.resolve()
     names = ["first", "second"]
-    compilers = [Compiler(c, out / n, (args.memory, args.seconds)) for c, n in zip(args.compilers, names)]
-    made = list(programs())
+    statements = args.family == "statements"
+    head = made_up_statements.HEAD if statements else HEAD
+    compilers = [Compiler(c, out / n, (args.memory, args.seconds), head) for c, n in zip(args.compilers, names)]
+    made = list(made_up_statements.programs() if statements else programs())
+    if args.only:
+        made = [program for program in made if re.search(args.only, program[0])]
     if args.sample is not None and args.sample < len(made):
         made = random.Random(args.seed).sample(made, args.sample)
     with ThreadPoolExecutor(args.jobs) as pool:
         results = [list(pool.map(c.says, made)) for c in compilers]
 
-    differ, stopped, both, neither = [], [], 0, 0
+    differ, stopped, both, neither, rows = [], [], 0, 0, []
     for (name, source), one, two in zip(made, *results):
         said = (one[0], two[0])
+        before, after = (retried(output, args.counter) for _, output in (one, two))
+        rows.append((said, after[0] > before[0], after[1] > before[1]))
         both += said == (True, True)
         neither += said == (False, False)
         if None in said:
@@ -203,7 +244,11 @@ def main():
             differ.append(name)
             refuser = said.index(False)
             error = next(line for line in (one, two)[refuser][1].splitlines() if line.startswith("[E-"))
-            print(f"{name}: only the {names[refuser]} refuses it: {error}\n  {source.splitlines()[-1]}")
+            print(f"{name}: only the {names[refuser]} refuses it: {error}")
+            if not statements:
+                print(f"  {source.splitlines()[-1]}")
+    if statements and made:
+        table(rows, [name for name, _ in made], args.counter)
     print(f"{len(made)} programs: {both} accepted by both, {neither} refused by both, "
           f"{len(differ)} by one, {len(stopped)} stopped; in {out}")
     sys.exit(bool(differ or stopped))

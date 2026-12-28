@@ -19,7 +19,7 @@ import Fmt.TokenProofs (declRealOfLexical)
 import Fmt.OutputStatements (..)
 import Fmt.GlueProofs (codeTouchingAppend)
 import Fmt.JoinProofs (WordJoins, Joinable)
-import Fmt.CalmProofs (lambdaHugNone, matchedNone, plainDef, plainDefIs, valueElPlain)
+import Fmt.CalmProofs (lambdaHugNone, matchedNone, plainDef, plainDefIs)
 import Fmt.TouchSteps (..)
 import Fmt.TouchSeq (HugSteps, eachAppend, hugFrom, spacedHugSteps, spacedSteps)
 import Fmt.TouchProofs (ElSteps, callHugSteps, elFree, elSteps, wordLeafSteps)
@@ -101,17 +101,17 @@ theorem wordEndsSteps ∀ [word: Word] (around: Around) (key: Nat)
 --| What follows a `:=`: the value below, or one of the layouts that keep its start on the line, each spacing the
 --| value's words as `spacing` says.
 --|
---| Proof idea: as `Fmt.JoinProofs.bodyAfterPasses`: `matchedNone`, `valueElPlain` and `lambdaHugNone` leave the
+--| Proof idea: as `Fmt.JoinProofs.bodyAfterPasses`: `matchedNone` and `lambdaHugNone` leave the
 --| value's element; each option is it after a space or a line break (`OneLineBelow` included), or the call's hug
 --| after a space (`callHugSteps`).
-theorem bodySteps ∀ (value: Expr) (assign: Word) (around: Around) (semi: Bool)
+theorem bodySteps ∀ (value: Expr) (assign: Word) (around: Around)
     (within: value.within1 = True)
     (shaped: value.shaped = True)
     (lexical: value.lexical = True)
     (joinable: Joinable lexKind value)
     (steps: ElSteps value):
-    Steps (bodyAfter value assign around semi).fst (Ends True) (value.spacing False) (Ends value.trails)
-      ∧ Steps (bodyAfter value assign around semi).snd (Ends True) (value.spacing False) (Ends value.trails) :=
+    Steps (bodyAfter value assign around).fst (Ends True) (value.spacing False) (Ends value.trails)
+      ∧ Steps (bodyAfter value assign around).snd (Ends True) (value.spacing False) (Ends value.trails) :=
   let inside: Around := { around | hoisted = True }
   let spacing := value.spacing False
   let post := Ends value.trails
@@ -141,9 +141,7 @@ theorem bodySteps ∀ (value: Expr) (assign: Word) (around: Around) (semi: Bool)
       post
       (callHugSteps value inside within shaped lexical joinable)
       (seam gapped => gappedFits byComputing gapped)
-  rewrite matchedNone value inside within,
-      valueElPlain value around semi within,
-      lambdaHugNone value semi inside (value.el around) within then
+  rewrite matchedNone value inside within, lambdaHugNone value inside (value.el around) within then
     match plain: assign.trails || value.noted || value.isBlock with
       | True => (below, below)
       | False => (
@@ -277,9 +275,9 @@ theorem plainDefSteps ∀ (keyword: Comments) (name: Word) (colon: Comments) (re
           colonSteps
           (typedSteps colonWord.trails typeDoc (result.spacing False) typeSteps)))
   let around := start.next assign.trails (4 + result.size)
-  let body := bodyAfter value assign around False
+  let body := bodyAfter value assign around
   let (belowSteps, choiceSteps) :=
-    bodySteps value assign around False valueWithin valueShaped valueLexical valueJoins (elements value)
+    bodySteps value assign around valueWithin valueShaped valueLexical valueJoins (elements value)
   let assignLeaf := assign.leaf (start.next result.trails (3 + result.size)) (3 + result.size)
   let headWords := [keywordWord, name]
   let inside :=

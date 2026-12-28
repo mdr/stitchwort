@@ -1,0 +1,34 @@
+-- SW-1543: `twoSteps`, `twoStepsArg` and `twoStepsLet` check because an argument
+-- or a field that computes on a result is a bind of its own. Were it
+-- elaborated as the `let` form is, they would be refused.
+import Std (Parse, Nat, Char, List, NonEmptyList)
+type Ticket = { fields: List Nat }
+def numbers(): {Parse Char} NonEmptyList Nat := Parse.sepBy1 Parse.nat (() => Parse.char ',')
+def asList(): {Parse Char} List Nat := numbers().toList
+def ofList (xs: List Nat): Ticket := { fields = xs }
+def viaRecord(): {Parse Char} Ticket := { fields = numbers().toList }
+def viaArg(): {Parse Char} Ticket := ofList (numbers().toList)
+def viaCtor(): {Parse Char} Option (List Nat) := Some numbers().toList
+def viaLetField(): {Parse Char} Ticket :=
+  let xs := numbers().toList
+  { fields = xs }
+def Listed (spec: List Char → NonEmptyList Nat → Prop) (read: List Char) (xs: List Nat): Prop :=
+  ∃ (v: NonEmptyList Nat) => spec read v ∧ xs = v.toList
+def Written (spec: List Char → NonEmptyList Nat → Prop) (read: List Char) (value: Ticket): Prop :=
+  ∃ (xs: List Nat) => Listed spec read xs ∧ value = ofList xs
+theorem inner ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads asList (Listed spec) :=
+  Parse.readsMap numbers NonEmptyList.toList spec h
+theorem twoSteps ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads viaRecord (Written spec) :=
+  Parse.readsMap asList ofList (Listed spec) (inner h)
+theorem twoStepsArg ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads viaArg (Written spec) :=
+  Parse.readsMap asList ofList (Listed spec) (inner h)
+theorem twoStepsLet ∀ [spec: List Char → NonEmptyList Nat → Prop]
+    (h: Parse.Reads numbers spec):
+    Parse.Reads viaLetField (Written spec) :=
+  Parse.readsMap asList ofList (Listed spec) (inner h)

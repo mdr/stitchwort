@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Small` can't be marked `@[json]`: it holds only a proof, which isn't written
+   ╭─[ reject/json-mark-new-proof.sw:6:19 ]
+   │
+ 5 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+ 6 │ type Small = new (2 < 3)
+   │                   ──┬──  
+   │                     ╰──── a proposition
+   │ 
+   │ Note: a `new` type is written as its value, and a proof has none to write. A record is written with its proofs left out, and reading one checks them again: `{ value: 2 < 3 }` in place of `new …`
+───╯

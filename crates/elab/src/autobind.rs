@@ -22,6 +22,11 @@
 //! the later one, with a note saying the name was bound automatically
 //! ([`explain`]).
 //!
+//! A type given to a function as an argument, by name (`size [a := a] xs`)
+//! or by position where the parameter is a type (`sizeAt a xs`), counts
+//! neither way: it doesn't bind the name, so a misspelling there is still an
+//! unknown name, but a name that its other uses bind is bound.
+//!
 //! Anywhere else (e.g. `length xs` with `xs` unbound, or `Dial (highest + 1)`)
 //! it stays an unknown name, so a misspelt value doesn't silently become a
 //! new parameter.
@@ -153,7 +158,7 @@ pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Resul
         let name = &use_.name;
         let all_types = uses
             .iter()
-            .filter(|u| u.name.text == name.text)
+            .filter(|u| u.name.text == name.text && u.position != Position::Given)
             // A module's name in an index means that name: no warning.
             .all(|u| u.position != Position::Value && !(u.module && u.position == Position::Index))
             // A use in an index binds a name that isn't the module's.
@@ -168,7 +173,14 @@ pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Resul
         // `Holds isBlank xs`) is just a reference: it could never have been a
         // type variable, so there's nothing to warn about.
         let could_have_been_a_variable = !use_.module || use_.position == Position::Type;
-        if all_types && could_have_been_a_variable && !found.iter().any(|n| n.text == name.text) {
+        let binds = uses
+            .iter()
+            .any(|u| u.name.text == name.text && u.position != Position::Given);
+        if binds
+            && all_types
+            && could_have_been_a_variable
+            && !found.iter().any(|n| n.text == name.text)
+        {
             found.push(name.clone());
         }
     }
@@ -176,7 +188,7 @@ pub fn auto_bound_in(e: &Elaborator, ty: &Expr, mut bound: Vec<String>) -> Resul
         .iter()
         .filter(|n| {
             uses.iter()
-                .filter(|u| u.name.text == n.text)
+                .filter(|u| u.name.text == n.text && u.position != Position::Given)
                 .all(|u| u.row_tail)
         })
         .map(|n| n.text.clone())
@@ -216,9 +228,19 @@ enum Position {
     /// name whatever its other uses are, since a variable in an index is
     /// almost always meant as one (docs/proposals/indexed-families.md §7).
     Index,
+    /// The argument of a function that is given by name in square brackets,
+    /// or is for a parameter that's a type: neither binds the name nor keeps
+    /// it from being bound. Only an unknown name's use is one: a declared
+    /// name there is a reference to it, as in any other argument.
+    Given,
     /// Anywhere else.
     Value,
 }
+
+/// The explicit parameters of a type or function: each with its name, where
+/// an argument may give it by name, and whether it's a type (`None` for an
+/// index).
+type Params = Vec<(Option<String>, Option<bool>)>;
 
 /// The explicit parameters of the type-former `head` (a data type, an
 /// ability, or a definition whose result is a type): for each, whether it's
@@ -227,19 +249,13 @@ enum Position {
 /// expected where `head` is applied: there a `new` type's name, which is
 /// its constructor's too, means the type, as it does when the signature is
 /// elaborated (`Elaborator::named`).
-fn type_former(
-    e: &Elaborator,
-    head: &Expr,
-    bound: &[String],
-    is_type: bool,
-) -> Option<Vec<(Option<String>, Option<bool>)>> {
+fn type_former(e: &Elaborator, head: &Expr, bound: &[String], is_type: bool) -> Option<Params> {
     let Expr::Var(name) = head else {
         return None;
     };
     if bound.contains(&name.text) {
         return None;
     }
-    let is_sort = |ty: &Term| matches!(ty.strip_loc(), Term::Sort(_));
     if is_type {
         e.decl.type_names.borrow_mut().push(name.text.clone());
     }
@@ -252,15 +268,8 @@ fn type_former(
         // An ability's parameters are those of its operations' type.
         (Global::Ability(a), _) => e.kernel.data(e.tables.abilities[*a].op_data),
         (Global::Def(id), _) => {
-            let mut params = Vec::new();
-            let mut ty = e.kernel.def(*id).ty();
-            while let Term::Pi(x, icit, dom, cod, _) = ty.strip_loc() {
-                if *icit == Icit::Explicit {
-                    params.push((Some(x.to_string()), Some(is_sort(dom))));
-                }
-                ty = cod;
-            }
-            return is_sort(ty).then_some(params);
+            let (params, result) = explicit_params(e.kernel.def(*id).ty());
+            return is_sort(result).then_some(params);
         }
         _ => return None,
     };
@@ -275,6 +284,38 @@ fn type_former(
             .chain(data.indices().iter().map(|_| (None, None)))
             .collect(),
     )
+}
+
+/// The explicit parameters of the function `head`, as [`type_former`] gives a
+/// type's; none if `head` isn't a definition's name.
+fn function_params(e: &Elaborator, head: &Expr, bound: &[String]) -> Params {
+    let Expr::Var(name) = head else {
+        return Vec::new();
+    };
+    if bound.contains(&name.text) {
+        return Vec::new();
+    }
+    match e.named(&name.text) {
+        Some((Global::Def(id), _)) => explicit_params(e.kernel.def(*id).ty()).0,
+        _ => Vec::new(),
+    }
+}
+
+/// The explicit parameters of a definition of type `ty`, each with whether
+/// it's a type, and the type of its result.
+fn explicit_params(mut ty: &Term) -> (Params, &Term) {
+    let mut params = Vec::new();
+    while let Term::Pi(x, icit, dom, cod, _) = ty.strip_loc() {
+        if *icit == Icit::Explicit {
+            params.push((Some(x.to_string()), Some(is_sort(dom))));
+        }
+        ty = cod;
+    }
+    (params, ty)
+}
+
+fn is_sort(ty: &Term) -> bool {
+    matches!(ty.strip_loc(), Term::Sort(_))
 }
 
 /// Whether `x` is an `auto` parameter of the data type `head`: a variable
@@ -375,6 +416,10 @@ fn walk_at(
                 Resolved::Missing => (false, true),
                 _ => (false, false),
             };
+            let position = match position {
+                Position::Given if module => Position::Value,
+                position => position,
+            };
             if candidate && (module || unknown) {
                 uses.push(Use {
                     name: name.clone(),
@@ -417,7 +462,8 @@ fn walk_at(
             // (docs/proposals/named-arguments.md §4.2): `(x := e)` takes the
             // explicit parameter named `x`, and a positional argument the
             // first one still free.
-            let params = params.unwrap_or_default();
+            let is_former = params.is_some();
+            let params = params.unwrap_or_else(|| function_params(e, head, bound));
             let mut filled = vec![false; params.len()];
             for arg in args {
                 let (found, arg) = match arg {
@@ -444,8 +490,11 @@ fn walk_at(
                     filled[k] = true;
                 }
                 let position = match found.map(|k| params[k].1) {
-                    Some(Some(true)) => Position::Type,
-                    Some(Some(false)) if matches!(arg, Expr::Var(_)) => Position::ValueArg,
+                    Some(Some(true)) if is_former => Position::Type,
+                    Some(Some(true)) => Position::Given,
+                    Some(Some(false)) if is_former && matches!(arg, Expr::Var(_)) => {
+                        Position::ValueArg
+                    }
                     Some(None) => {
                         walk_index(e, arg, bound, uses)?;
                         continue;
@@ -521,8 +570,12 @@ fn walk_at(
         // The components are types or values, as the tuple is; auto-bound
         // names are only sought where it is a type.
         Expr::Tuple(a, b, _) => {
-            walk(e, a, bound, is_type, uses)?;
-            walk(e, b, bound, is_type, uses)?;
+            let position = match position {
+                Position::Type | Position::Given => position,
+                _ => Position::Value,
+            };
+            walk_at(e, a, bound, position, uses)?;
+            walk_at(e, b, bound, position, uses)?;
         }
         Expr::Spread(list, _) => walk(e, list, bound, false, uses)?,
         Expr::List(items, _) => {
@@ -591,6 +644,9 @@ fn walk_at(
             if let Some(body) = body {
                 walk(e, body, bound, false, uses)?;
             }
+        }
+        Expr::NamedArg(_, value, _, Bracket::Square) => {
+            walk_at(e, value, bound, Position::Given, uses)?
         }
         Expr::NamedArg(_, value, _, _) => walk(e, value, bound, false, uses)?,
         Expr::Neg(x, _, _) | Expr::Bracketed(x, _) | Expr::Interpolated(x, _) => {

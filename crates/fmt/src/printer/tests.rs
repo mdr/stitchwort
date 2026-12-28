@@ -1760,3 +1760,28 @@ fn a_text_block_is_measured_where_it_will_be_written() {
         }
     }
 }
+
+/// SW-8952: a nested `match` that ends a `let`'s value before its `;` stays
+/// on its arm's line, and so does everything that ends such a value: on a
+/// line of its own the parser would read a block, and the `;` in it.
+#[test]
+fn what_ends_a_lets_value_before_its_semicolon_starts_no_line() {
+    let name = long(110);
+    check(
+        "def pick (a b: Option Nat): Nat :=\n  let y: Nat := match a with | Some n => n | None => match b with | Some m => m | None => 0;\n  y + 1\n",
+        "def pick (a b: Option Nat): Nat :=\n  let y: Nat := match a with\n    | Some n => n\n    | None => match b with\n      | Some m => m\n      | None => 0;\n  y + 1\n",
+    );
+    check(
+        &format!("def f (n: Nat): Nat :=\n  let y := if c then 1 else {name} n;\n  y + 1\n"),
+        &format!("def f (n: Nat): Nat :=\n  let y := if c then 1\n  else {name} n;\n  y + 1\n"),
+    );
+    check(
+        "def f (n: Nat): Nat := g (let y := rewrite h then match a with | Some n => n | None => 0; y + 1)\n",
+        "def f (n: Nat): Nat :=\n  g\n    (let y := rewrite h then match a with\n       | Some n => n\n       | None => 0;\n     y + 1)\n",
+    );
+    // A value that ends in a block already: the `;` left of it.
+    check(
+        "def f (n: Nat): Nat :=\n  let y := match a with\n    | None =>\n      let z := 1\n      z\n   ; y + 1\n",
+        "def f (n: Nat): Nat :=\n  let y := match a with\n      | None =>\n        let z := 1\n        z\n    ;\n  y + 1\n",
+    );
+}

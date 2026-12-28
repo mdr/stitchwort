@@ -93,9 +93,9 @@ def Pattern.isWord3: Pattern → Bool := matches | PatternWord kind _ => kind.pa
 
 def Tok.patternWord3: Tok → Bool := matches | Lower | Upper | Num | Underscore
 
---| Whether an expression `let`'s value prints as Rust's does before its
---| `;`: a lambda keeps its body on its line only at the top of the value
---| (`lambdaBoth`), so no other lambda may end there.
+--| Whether an expression `let`'s value is in the slices: one that ends in a
+--| lambda is only if it is that lambda. The rules print the others as Rust's
+--| do too (`openEl`); taking them in is a question of scope.
 def keepsLine: Expr → Bool
   | Binding BindsLambda _ _ _ body | body => !body.endsWithLambda
 
