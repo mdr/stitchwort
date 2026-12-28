@@ -137,11 +137,7 @@ fn fallback_notes(
     let e = crate::pipe::unrefined_note(cx, expr, expected, e);
     let e = crate::dot::with_other_method(cx, expr, e);
     let e = super::sibling_law::with_sibling_law(cx, expr, named, e);
-    let e = crate::field_value::step_left_out(cx, expr, e);
-    match crate::dot::constructor_receiver_note(cx, expr, &e) {
-        Ok(Some(note)) => e.with_note(note),
-        _ => e,
-    }
+    crate::field_value::step_left_out(cx, expr, e)
 }
 
 /// `E-UNIVERSE` for `Void.absurd v` or `Empty.absurd v` (or `v.absurd`)
