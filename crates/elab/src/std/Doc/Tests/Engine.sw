@@ -202,6 +202,17 @@ test "an align inset at a line start indents its line breaks 2 columns in" :=
   Doc.print (Doc.concat [t "x", HardLine, AlignInset twoLines]) 120 == "x\na\n  b"
     && Doc.print (Doc.concat [t "x ", AlignInset twoLines]) 120 == "x a\n  b"
 
+--| `doc` on a line indented 6, in a construct indented 2.
+def Doc.Tests.onLineAt6 (doc: Doc): Doc := Doc.concat [t "x", Nest 6 (Doc.concat [HardLine, t "y "]), Nest 2 doc]
+
+test "a `FromLine` indents its line breaks to the line it starts on, if that is deeper by more than its slack" :=
+  Doc.print (onLineAt6 (FromLine 0 twoLines)) 120 == "x\n      y a\n      b"
+    && Doc.print (onLineAt6 (FromLine 3 twoLines)) 120 == "x\n      y a\n      b"
+    && Doc.print (onLineAt6 (FromLine 4 twoLines)) 120 == "x\n      y a\n  b"
+
+test "a `FromLine` after a waiting comment indents its line breaks to the line the comment break starts" :=
+  Doc.print (Doc.concat [t "=>", LineSuffix "-- c", t " ", FromLine 0 twoLines]) 120 == "=> -- c\n  a\n  b"
+
 def Doc.Tests.narrow: Doc := Doc.concat [t "aaaa", Line, t "bbbb"] |> .narrowGroup 10
 
 test "a narrow group is flat only if its line ends within its columns" :=

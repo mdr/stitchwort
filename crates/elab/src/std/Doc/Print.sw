@@ -180,6 +180,7 @@ def Doc.Printer.printDoc (printer: Printer) (total indent: Nat) (mode: Mode) (do
     | Nest more inner => (printer, [Print (indent + more) mode inner, ..rest])
     | Align inner => (printer, [Print (printer.alignAt indent) mode inner, ..rest])
     | AlignInset inner => (printer, [Print (printer.alignAt (indent + 2)) mode inner, ..rest])
+    | FromLine slack inner => (printer, [Print (deeperLine slack indent (printer.lineFrom indent)) mode inner, ..rest])
     | Displaced inner => (printer.displace indent, [Print (printer.displacedAt indent) mode inner, ..rest])
     | OneLineBelow inner => (printer, [Print (indent + 2) mode HardLine, Print (indent + 2) mode inner, ..rest])
     | Flatten inner => (printer, [Print indent Flat inner, ..rest])
@@ -224,6 +225,17 @@ def Doc.Printer.printDoc (printer: Printer) (total indent: Nat) (mode: Mode) (do
 --| or `atStart` at a line start.
 def Doc.Printer.alignAt (printer: Printer) (atStart: Nat): Nat :=
   if printer.atLineStart then atStart else printer.column
+
+--| The indentation of a `FromLine`'s line breaks, in a construct indented
+--| `indent` and starting on a line indented `line`: the line's, if that is
+--| more than `slack` columns deeper.
+def Doc.deeperLine (slack indent line: Nat): Nat := if indent + slack < line then line else indent
+
+--| The indentation of the line that what comes next, in a construct indented
+--| `indent`, starts on: this line's, or after a waiting comment, the comment
+--| break's.
+def Doc.Printer.lineFrom (printer: Printer) (indent: Nat): Nat :=
+  if printer.atLineStart || printer.suffixes.isEmpty then printer.lineIndent else printer.continuation indent
 
 --| The indentation of a `Displaced` element's line breaks, in a construct
 --| indented `indent`: where its first line lands. At a line start that is
@@ -510,7 +522,7 @@ def Doc.fitsFrom (fuel width: Nat) (modes: List (Nat, Mode)) (stack: List (Nat, 
             | HardLine | LineStart | LineStartHere | CloserLine _ => not mode.isFlat
             | Nest extra inner =>
               fitsFrom more width modes [(indent + extra, mode, inner), ..stack] rest left lineIndent suffix
-            | Align inner | AlignInset inner | Displaced inner =>
+            | Align inner | AlignInset inner | FromLine _ inner | Displaced inner =>
               fitsFrom more width modes [(indent, mode, inner), ..stack] rest left lineIndent suffix
             | Flatten inner => fitsFrom more width modes [(indent, Flat, inner), ..stack] rest left lineIndent suffix
             | Group inner hard | NarrowGroup _ inner hard | IdGroup _ inner hard =>

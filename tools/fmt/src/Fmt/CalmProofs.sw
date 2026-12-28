@@ -1640,7 +1640,7 @@ theorem plainDefKept ∀ (keyword: Comments) (name: Word) (colon: Comments) (res
       (Eq.cong
         (around => bodyAfter (value.calm False) (fixedWord ":=" (colonEq.kept False False)) around)
         (Eq.trans
-          (Eq.cong (around => around.body (value.calm False)) aroundEq)
+          (Eq.cong (.body (value.calm False)) aroundEq)
           (Eq.cong
             (place => { start.next assign.trails (4 + result.size) | site = { Site.body | place } })
             (intoCalm value False AtBlock valueWithin))))

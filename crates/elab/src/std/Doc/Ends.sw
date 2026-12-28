@@ -235,7 +235,7 @@ theorem Doc.Proofs.stepAtop ∀ (word: Text) (printer: Printer) (cmd: Cmd) (rest
               atop
               (newlineAtop word printer indent solid atop)
         | Blank, steps => rewrite steps then blankAtop word printer atop
-        | Nest _ _ | Align _ | AlignInset _, steps => rewrite steps then atop
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _, steps => rewrite steps then atop
         | Displaced inner, steps => rewrite steps then displaceAtop word printer indent solid atop
         | OneLineBelow _ | Flatten _ | LineSuffix _, steps => rewrite steps then atop
         | Group _ _ | NarrowGroup _ _ _ | IdGroup _ _ _, Inl (Both _ flat) | Inr (Both _ flat) => rewrite flat then atop
@@ -492,6 +492,7 @@ def Doc.Proofs.Finishes (last: Text → Prop): Doc → Prop
   | Nest _ inner |
       Align inner |
       AlignInset inner |
+      FromLine _ inner |
       Displaced inner |
       Group inner _ |
       NarrowGroup _ inner _ |
@@ -678,6 +679,8 @@ theorem Doc.Proofs.stepFront ∀ (printer: Printer) (cmd: Cmd) (rest: List Cmd) 
         | Nest more inner, steps => rewrite steps then ([Print (indent + more) mode inner], byComputing)
         | Align inner, steps => rewrite steps then ([Print (printer.alignAt indent) mode inner], byComputing)
         | AlignInset inner, steps => rewrite steps then ([Print (printer.alignAt (indent + 2)) mode inner], byComputing)
+        | FromLine slack inner, steps =>
+          rewrite steps then ([Print (deeperLine slack indent (printer.lineFrom indent)) mode inner], byComputing)
         | Displaced inner, steps => rewrite steps then ([Print (printer.displacedAt indent) mode inner], byComputing)
         | OneLineBelow inner, steps =>
           rewrite steps then ([Print (indent + 2) mode HardLine, Print (indent + 2) mode inner], byComputing)
@@ -745,7 +748,7 @@ theorem Doc.Proofs.cmdFinishes ∀ (last: Text → Prop) (printer: Printer) (cmd
           rewrite steps then Inr ((writeTopped last printer indent text width (solid text isLast) isLast), silent)
         | Closing text, steps, isLast =>
           rewrite steps then Inr ((closeTopped last printer text (solid text isLast) isLast), silent)
-        | Nest _ _ | Align _ | AlignInset _ | Displaced _ | Flatten _, steps, ends =>
+        | Nest _ _ | Align _ | AlignInset _ | FromLine _ _ | Displaced _ | Flatten _, steps, ends =>
           rewrite steps then Inl (Inr (ends, silent))
         | OneLineBelow inner, steps, ends => rewrite steps then Inl (Inl (Inr (ends, silent)))
         | Group _ _ | NarrowGroup _ _ _ | IdGroup _ _ _, Inl (Both _ flat) | Inr (Both _ flat), ends =>
@@ -939,6 +942,7 @@ theorem Doc.Proofs.finishesFilled ∀ (last: Text → Prop) (doc: Doc) (ends: Fi
         Nest _ _ |
         Align _ |
         AlignInset _ |
+        FromLine _ _ |
         Displaced _ |
         Group _ _ |
         NarrowGroup _ _ _ |

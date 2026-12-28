@@ -2174,3 +2174,15 @@ The Rust formatter's SW-8960, here, with the older differences on commented prog
 - **A comment that ends the line of a theorem's name** comes after the `∀` that `withForall` puts there.
 
 **What the theorems say about this.** `formatKeepsProgram1`, `formatIdempotent1` and `formatAccepts1` are as they were, and so is slice 1's text; the proofs changed only where they name a surroundings' field. The layouts above are slices 2 to 6a's, which have no theorem.
+
+## `FromLine`: an `if` or a `calc` right of its construct's indentation (SW-8971, Opus, 28 December 2026)
+
+Rust's `Doc::FromLine` (SW-8964), here. After a comment or a broken `rewrite` a line may start right of the indentation in force; an `else` or a `calc` step laid at that indentation is then left of the line its `if` or `calc` starts on, and ends the block there.
+
+- **In `Std.Doc`**: `FromLine slack inner` lays `inner` at the indentation of the line it starts on, if that is more than `slack` columns deeper than the one in force (`deeperLine`, `Printer.lineFrom`). The printer stays as it was, only the indentation changes, and a place knows its line's indentation, so `Puts` and `Lays` need no case split: `Place.lineFrom` is the line, and `lineFromPlace` says that it is the printer's. Everywhere else it is its contents, as `Nest` is. No theorem's statement changed or gained a condition.
+- **In the rules**: `clausesDoc` for an `if` at its block's column (slack 0; deeper than that an `else` may be left of its line), `calcDoc` and `calcHug` for a `calc` (slack 1: its steps go 2 further in).
+- **A comma is no closer**: the element after `a, -- c` in a `match`'s head, an arm's patterns or a row's abilities isn't `Displaced` (`scrutineeDocs`, `patternDocs`, `rowItems`). It was, and its later lines were indented differently from Rust's.
+
+Slice 1 has no `if`, `calc`, `match` or row, so its text and the top theorems are as they were.
+
+Checked [run]: `--stage text` against `stitchwort fmt` on the generated programs of SW-8958 to SW-8964 and the library's files, 61,760 that both format: no text differs. `dev/fmt-twin engine` on the goldens: 848 of 864 declarations matched, 0 mismatched, 16 with a `TextBlock`.

@@ -54,7 +54,7 @@ def laysKinds (doc: Doc) (kinds: Kinds): Option Kinds := match doc with
   | Line | SoftLine => if kinds.midLine then Some { kinds | broken = kinds.mid || kinds.held } else None
   | HardLine => if kinds.midLine then Some { Kinds.none | broken = True } else None
   | LineStart | LineStartHere | CloserLine _ => Some kinds.started
-  | Nest _ inner | Align inner | AlignInset inner => laysKinds inner kinds
+  | Nest _ inner | Align inner | AlignInset inner | FromLine _ inner => laysKinds inner kinds
   | Displaced inner => laysKinds inner { kinds | broken = kinds.broken || kinds.held, held = False }
   | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => laysKinds inner kinds
   | IfBroken _ broken flat =>
@@ -243,6 +243,7 @@ theorem laysOfKinds ∀ [doc: Doc] [indent: Nat] [kinds after: Kinds] [place: Pl
         | Mid column carry, at => onward _ _ (rewrite <- same then Bool.orRight (Bool.orLeft at))
         | Held column carry, at => onward _ _ (rewrite <- same then Bool.orRight (Bool.orRight at))
     | Nest more inner, checks => laysOfKinds checks at onward
+    | FromLine slack inner, checks => laysOfKinds checks at onward
     | Align inner, checks =>
       match place, at with
         | AtStart column carry, at => laysOfKinds checks at onward

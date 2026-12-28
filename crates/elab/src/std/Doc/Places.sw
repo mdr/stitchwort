@@ -198,6 +198,13 @@ def Doc.Proofs.AlignHolds (atStart: Nat) (place: Place) (inner: Nat → Prop): P
   | AtStart _ _ | Broken _ _ => inner atStart
   | Mid _ _ | Held _ _ => ∀ (column: Nat) => inner column
 
+--| The indentation of the line that what comes next, in a construct indented
+--| `indent`, starts on: the place's, or after a waiting comment, a comment
+--| break's.
+def Doc.Proofs.Place.lineFrom (place: Place) (indent: Nat): Nat := match place with
+  | AtStart at _ | Broken at _ | Mid at _ => at
+  | Held at _ => Nat.max indent (at + 2)
+
 --| A `Displaced` element's contents in a construct indented `indent`,
 --| given the indentation of their line breaks and where they start: at a
 --| line start, the line's indentation if deeper; after words, the
@@ -240,6 +247,7 @@ def Doc.Proofs.Puts (doc: Doc) (indent: Nat) (place: Place) (trace: List Event) 
     | Nest more inner => Puts inner (indent + more) place trace next
     | Align inner => AlignHolds indent place (column => Puts inner column place trace next)
     | AlignInset inner => AlignHolds (indent + 2) place (column => Puts inner column place trace next)
+    | FromLine slack inner => Puts inner (deeperLine slack indent (place.lineFrom indent)) place trace next
     | Displaced inner => DisplacedHolds indent place (column start => Puts inner column start trace next)
     | Group inner _ | NarrowGroup _ inner _ | IdGroup _ inner _ => Puts inner indent place trace next
     | IfBroken _ broken flat => Puts broken indent place trace next ∧ Puts flat indent place trace next
@@ -417,6 +425,8 @@ theorem Doc.Proofs.putsWeaker ∀ (doc: Doc) (indent: Nat) (place: Place) (trace
     | LineStartHere, lays => herePutsWeaker indent place trace strong weak implies lays
     | Mark _ | CloserLine _, lays => implies _ _ lays
     | Nest more inner, lays => putsWeaker inner (indent + more) place trace strong weak implies lays
+    | FromLine slack inner, lays =>
+      putsWeaker inner (deeperLine slack indent (place.lineFrom indent)) place trace strong weak implies lays
     | Align inner, lays =>
       match place, lays with
         | AtStart at carry, lays => putsWeaker inner indent (AtStart at carry) trace strong weak implies lays
@@ -1939,6 +1949,8 @@ theorem Doc.Proofs.stepPuts ∀ (spec: Place → List Event → Prop) (printer: 
               agrees,
               (alignHere printer (indent + 2) place trace (column => Puts inner column place trace _) agrees lays)
             )
+        | FromLine slack inner, steps, lays =>
+          rewrite steps, lineFromPlace printer indent place trace agrees then (place, trace, agrees, lays)
         | Displaced inner, steps, lays =>
           rewrite steps then
             displacedStays printer indent place trace
@@ -2028,6 +2040,18 @@ theorem Doc.Proofs.alignHere ∀ (printer: Printer) (atStart: Nat) (place: Place
     | Broken at carry, agrees, holds =>
       rewrite alignAtStart printer atStart (agreesStart printer (Broken at carry) trace agrees) then holds
     | Mid _ _ | Held _ _, _, holds => holds (printer.alignAt atStart)
+
+--| The line that what comes next starts on is the place's.
+theorem Doc.Proofs.lineFromPlace ∀ (printer: Printer) (indent: Nat) (place: Place) (trace: List Event)
+    (agrees: Agrees printer place trace):
+    printer.lineFrom indent = place.lineFrom indent :=
+  let start := agreesStart printer place trace agrees
+  let clear := agreesClear printer place trace agrees
+  let line := agreesIndent printer place trace agrees
+  match place, start, clear, line with
+    | AtStart _ _ | Broken _ _, start, _, line => rewrite start then line
+    | Mid _ _, start, clear, line => rewrite start, clear then line
+    | Held _ _, start, waits, line => rewrite start, waits, line
 
 --| With no comment waiting, a `Displaced` element changes nothing before
 --| it.

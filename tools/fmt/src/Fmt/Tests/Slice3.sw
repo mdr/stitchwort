@@ -54,3 +54,12 @@ test "a call hugs no lambda with a comment before its `=>` (SW-8971)" :=
 
 test "a comment after a theorem's name comes after the `∀` put there (SW-8971)" :=
   formats "theorem a -- c\n    (n: Nat): P := h\n" "theorem a ∀ -- c\n    (n: Nat):\n    P :=\n  h\n"
+
+test "an `if` in a block keeps its `else` at or right of the line it starts on (SW-8971)" :=
+  formats "def f: Nat :=\n  let -- c\n    y := if a then 1 else if b then 2 else 3;\n  y + 1\n"
+      "def f: Nat :=\n  let -- c\n    y := if a then 1\n    else if b then 2\n    else 3;\n  y + 1\n"
+
+test "a comment before the comma doesn't displace the next matched expression (SW-8971)" :=
+  formats
+      "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n    longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"
+      "def f: Nat :=\n  (match longNamelongNamelongNamelongName a, -- c\n      longNamelongNamelongNamelongName b with\n    | Some n, _ => n\n    | None, _ => 2)\n"

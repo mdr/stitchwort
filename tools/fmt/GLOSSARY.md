@@ -226,7 +226,7 @@ stands, so a theorem about `Lays` holds at every width. **Defined:** `Doc.Proofs
 a break that follows a waiting comment (`Broken`), or with a trailing comment waiting (`Held`). It carries the
 *comment floor* (the least indentation of lines up to the next code, after an own-line comment) and *marks* (the
 opener's indentation, remembered for a closer comments put on a line of its own). **Defined:** `Doc.Proofs.Place`
-(crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:97).
+(crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:103).
 
 **Led.** An element with own-line comments above its first token: those comments start the line, and the
 first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:381).
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:756).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:757).
 
 ## Properties of a tree
 
@@ -298,7 +298,7 @@ satisfying `pre`, the document may print and leave a position satisfying `post`.
 closers and trailing comments are of the kinds the rules write (`Marked`), and its words are the texts.
 `Expr.spelt`/`Decl.spelt` are the texts the rules print for a tree. **Defined:** `Spells` (Fmt/SpellProofs.sw:27),
 `Expr.spelt` (Fmt/SpellProofs.sw:374); Std's `Uniform` and `Marked` in crates/elab/src/std/Doc/Words.sw (lines
-306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1600).
+307 and 763). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1600).
 
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
