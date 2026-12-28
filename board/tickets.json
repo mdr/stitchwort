@@ -1,5 +1,5 @@
 {
-  "next": 9039,
+  "next": 9041,
   "tickets": [
     {
       "id": 47,
@@ -11988,7 +11988,7 @@
     {
       "id": 2705,
       "title": "Proving guide: the std author's rule for where a fact lives (D3479; bool-and-prop.md §6.1), with the four cases and examples",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -13293,7 +13293,7 @@
     {
       "id": 2865,
       "title": "Rename Decidable.toBoolOfNot (the last toBool-named decision lemma; it turns not-p into d.holds = False) to fit the record, e.g. Decidable.holdsFalse, the converse of refute: user-visible lemma name, Matt's call (SW-2831 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16922,7 +16922,7 @@
     {
       "id": 3491,
       "title": "Std facts from the deleted toy proof (after-the-toy-proof.md §3.2) still missing: Text.repeat length, takeWhile of an all-passing list, last of a non-empty list",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -45382,7 +45382,7 @@
     {
       "id": 6104,
       "title": "List: Bool-valued all lemmas named inconsistently with the Prop List.All ones (allMap/allAppend are about List.All; allMapBool, allAppendBool about all); tidy the names (from SW-6067)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -96012,7 +96012,7 @@
     {
       "id": 9000,
       "title": "Text.joinWith and List.joinWith have no native on any runner: 1,000 texts of 5 million characters run until the memory cap",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96020,10 +96020,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-8990, 28 Dec.",
+      "body": "Found by SW-8990, 28 Dec.\n\nOn batch-115, the native read line by line: same code as Text.join, length added up with the separators' before anything is copied, reference definition unchanged. Model result: Opus on Overmind, worked.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "439957c75d"
+      ]
     },
     {
       "id": 9001,
@@ -96150,7 +96152,7 @@
     {
       "id": 9008,
       "title": "A signal while a program writes a large block may cut the block off",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -96158,10 +96160,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Read in the code by SW-8999's lane, 28 Dec, not measured; there before it. Show it first.",
+      "body": "Read in the code by SW-8999's lane, 28 Dec, not measured; there before it. Show it first.\n\nOn batch-115, diff read. Shown first: 0 of 40 large prints came out whole, then all. A program stuck in a write to a reader that never reads now ends 0.5 s after the signal (was 0.22 s). Model result: Opus on Overmind, worked.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
-      "commits": []
+      "commits": [
+        "3ae3d2bb9e"
+      ]
     },
     {
       "id": 9009,
@@ -96174,7 +96178,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8175, 28 Dec.",
+      "body": "Found by SW-8175, 28 Dec.\n\nOrchestrator's call, 28 Dec: yes to Net.Faults.stopWithin: Option Duration := None (the name is provisional); under Net.scriptedTimed, send and connect get the shorter of their own limit and what is left of it. Existing scripts keep their meaning.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
@@ -96589,7 +96593,7 @@
     {
       "id": 9034,
       "title": "Http.Call.postOnce's doc says what it doesn't cover: an answer in the 4xx, and no answer at all",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96665,6 +96669,38 @@
       ],
       "epic": "diagnostics",
       "body": "rewrite.rs, without_rewrite. Found by SW-9036, 28 Dec. docs/reviews/SW-9036-small-tickets.md",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9039,
+      "title": "Text.concat needs no native of its own: its definition is Text.joinWith texts \"\"",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "One pin fewer to trust, for one more call. Found by SW-9000, 28 Dec.",
+      "created": "2026-12-28",
+      "updated": "2026-12-28",
+      "commits": []
+    },
+    {
+      "id": 9040,
+      "title": "A large IO.printError is probably still cut off by a signal; and after Net.stopCleanly's time limit two threads wait for a further signal, so one can be lost",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Both from reading, SW-9008, 28 Dec: show the first before mending it. The second costs at most 0.5 s.",
       "created": "2026-12-28",
       "updated": "2026-12-28",
       "commits": []
