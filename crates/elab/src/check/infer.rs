@@ -799,6 +799,14 @@ pub(super) fn infer_hole(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 pub(super) fn infer_curried_lambda(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let (names, _) = curried_lambda(expr);
     let names: Vec<Name> = names.iter().map(|name| name.text.as_str().into()).collect();
+    // `() => e`: its parameter is a `()`, and the type of `e` is that of the
+    // plain lambda's body, not one that may depend on the parameter, for which
+    // the `match` on it would be kept (`matching::unit_parameter`): the same
+    // thunk where a type is expected is the plain lambda (SW-8993).
+    if crate::reify::lambda_body(expr).is_some() {
+        let unit = Value::Data(builtin_data(cx, Builtin::UnitType)?, Vec::new().into());
+        return infer_lambda_given(cx, expr, &names, &[unit]);
+    }
     infer_lambda(cx, expr, &names)
 }
 

@@ -29,9 +29,7 @@ expression: output
     │ 
     │ Note 3: `_handler` is `Http.Route.onKeeps`'s `_` for `handler`, not worked out
     │ 
-    │ Note 4: the call's own type `count ≤ (State.run count (_ => Http.answer (_ => (match …) (_ => Http.Routes.respondUnchecked _routes request) ()) request)).fst` also does not match the expected type `count ≤ (State.run count (_ => Http.answer (request => respond request) request)).fst`
+    │ Note 4: the call's own type `count ≤ (State.run count (_ => Http.answer (_ => Http.Routes.respondUnchecked _routes request) request)).fst` also does not match the expected type `count ≤ (State.run count (_ => Http.answer (request => respond request) request)).fst`
     │ 
-    │ Note 5: `(match …)` is a `match` in this declaration's body; the rest of the body computes with it only once it's finished and calls nothing unfinished, such as `respondGrows`
-    │ 
-    │ Note 6: `service` has no type written, and what it calls has abilities that aren't known there, so both are taken to perform nothing; if they perform something, write the type, with the abilities: `let service: … → {…} … := …`
+    │ Note 5: `service` has no type written, and what it calls has abilities that aren't known there, so both are taken to perform nothing; if they perform something, write the type, with the abilities: `let service: … → {…} … := …`
 ────╯

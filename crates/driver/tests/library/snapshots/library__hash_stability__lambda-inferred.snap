@@ -3,8 +3,7 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
 Main.roll b64f3067c458c3ff8187530de2e4f55b191a8a8c57eb859b4b8cc9c7ec3e214c
-Main.test "unit parameter".%match1 c86eeff910bbb579e208a9afa70b0ad00c39505260be48f25cfa4cd84f00a3c8
-Main.test "unit parameter" 722a08a4863e085f1c28ceb18ad33843b49c9e58fe6f7dc2c36c7b785daed1b7
+Main.test "unit parameter" 89c597b880c22275913eeb53da1ad12fa0b711a012014b55cd86ba3683f0fb41
 Main.test "fixed by the use" 30c1de9b2864f35a65c89204f26f1b68a33a27cfde628ec432cfe3ddc9e9cc44
 Main.test "fixed by the body" a4349ae246f5ba56f9fd99c35bd275dba3e216233df8ac199282870ac930d423
 Main.test "several parameters" 30037acbfcf7333ab6b94bbb96a5409d143344dbf6bef14db002b86a2c75b5d8
