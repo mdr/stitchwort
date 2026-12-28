@@ -57,6 +57,18 @@
 //! the steps that the check before took, or [`LEAST`] if that is more: where it
 //! runs out the first error is reported, with a note that says so.
 //!
+//! **A `match` that waited to the end** (SW-929). A `match` whose scrutinee, or
+//! a variable in scope, has an unknown in its type waits for it
+//! (`matching.rs`, `WaitingMatch`), and where only its own alternatives say
+//! what it is, it waits for ever: `acc` in `let g := acc => match List.length
+//! [acc] with | Zero => 0 | Succ k => plus acc k`, `g` never applied. In the
+//! last check, once nothing else is left to say what a lambda parameter's type
+//! is, the alternatives are asked ([`LastCheck::asks_alternatives`]). Only
+//! their answer is kept: the `match` is then checked as if it had been written.
+//! Not beside any note above, whose last check is as it was without; like one
+//! made for lambdas, it has no more steps than the check before took, or
+//! [`LEAST`].
+//!
 //! **What it costs.** A whole check, with all its steps but where it is made for
 //! lambdas, for a declaration that fails with something noted. It isn't made
 //! beside the check for a `cases` that ran out ([`crate::cases_followed`]), so a
@@ -72,7 +84,8 @@ use crate::cases_followed::BodyBefore;
 use crate::check::Result;
 use crate::{Elaborator, retries, undo};
 
-/// The steps that a last check made for lambdas may take however few the check
+/// The steps that a last check made for lambdas, or for `match`es that
+/// waited, may take however few the check
 /// before did, having failed early: about a quarter of a second.
 const LEAST: u64 = 5_000_000;
 
@@ -91,6 +104,12 @@ pub(crate) struct LastCheck {
     /// lambdas and patterns that met an unknown that only pruning made in the
     /// place of a proposition.
     lambdas: RefCell<HashSet<Span>>,
+    /// Whether a `match` still waited, when nothing was left to say what for.
+    waited: Cell<bool>,
+    /// Whether this is the last check, made only for such `match`es.
+    for_waiting: Cell<bool>,
+    /// Whether a `match`'s alternatives are being asked.
+    asking: Cell<bool>,
     /// Whether this is the last check.
     on: Cell<bool>,
 }
@@ -101,6 +120,9 @@ impl LastCheck {
             && !self.refused.get()
             && !self.fields.get()
             && self.lambdas.borrow().is_empty()
+            && !self.waited.get()
+            && !self.for_waiting.get()
+            && !self.asking.get()
             && !self.on.get()
     }
 
@@ -112,10 +134,25 @@ impl LastCheck {
         self.unchecked.borrow_mut().clear();
         self.refused.set(false);
         self.lambdas.borrow_mut().clear();
-        self.on.set(false);
+        self.waited.set(false);
+        self.end();
         if fields {
             self.fields.set(false);
         }
+    }
+
+    /// The last check begins, for what was noted.
+    fn start(&self) {
+        self.on.set(true);
+        let others = self.refused.get() || self.fields.get() || !self.lambdas.borrow().is_empty();
+        self.for_waiting.set(!others);
+    }
+
+    /// The last check, if there was one, is over.
+    fn end(&self) {
+        self.on.set(false);
+        self.for_waiting.set(false);
+        self.asking.set(false);
     }
 
     /// Whether no type is to be left unchecked.
@@ -160,7 +197,30 @@ impl LastCheck {
 
     /// Whether this is the last check, made only for lambdas.
     fn for_lambdas(&self) -> bool {
-        self.on.get() && !self.refused.get() && !self.fields.get()
+        self.on.get() && !self.refused.get() && !self.fields.get() && !self.for_waiting.get()
+    }
+
+    /// Whether a `match` that still waits, with nothing left to say what for,
+    /// asks its alternatives; else that is noted.
+    pub(crate) fn asks_alternatives(&self) -> bool {
+        if !self.on.get() {
+            self.waited.set(true);
+        }
+        self.for_waiting.get()
+    }
+
+    /// `ask`, which asks a `match`'s alternatives.
+    pub(crate) fn asking<T>(&self, ask: impl FnOnce() -> T) -> T {
+        let around = self.asking.replace(true);
+        let said = ask();
+        self.asking.set(around);
+        said
+    }
+
+    /// Whether a `match`'s alternatives are being asked, so that its choices
+    /// are made with an unknown in them, and undone.
+    pub(crate) fn is_asking(&self) -> bool {
+        self.asking.get()
     }
 
     /// Whether an unknown that pruning made in the place of a proposition, met by
@@ -211,7 +271,8 @@ impl Elaborator {
         let noted = &self.decl.last_check;
         (noted.refused.get()
             || noted.fields.get()
-            || !noted.lambdas.borrow().is_empty())
+            || !noted.lambdas.borrow().is_empty()
+            || noted.waited.get())
             && !undo::fatal(first)
             && !first.is_certain()
             // [`Elaborator::cases_followed`]'s.
@@ -228,10 +289,10 @@ impl Elaborator {
         start: KernelMark,
         attempt: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        self.decl.last_check.on.set(true);
+        self.decl.last_check.start();
         let budget = &self.kernel.machine.budget;
         let mut limits = budget.limits();
-        if self.decl.last_check.for_lambdas() {
+        if self.decl.last_check.for_lambdas() || self.decl.last_check.for_waiting.get() {
             let took = budget.total_work().saturating_sub(at_start.work);
             limits.work = limits.work.min(took.max(LEAST));
         }
@@ -244,7 +305,7 @@ impl Elaborator {
         });
         self.no_more_fields();
         // Nor for the checks made for the first error's message.
-        self.decl.last_check.on.set(false);
+        self.decl.last_check.end();
         again
     }
 }

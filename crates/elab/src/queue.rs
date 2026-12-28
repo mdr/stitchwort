@@ -51,7 +51,8 @@
 //!   call it is on; its own type, which its
 //!   alternatives fix, is pending meanwhile ([`Check::settles_type`]); still
 //!   waiting at the end, it reports the unknown as finishing would
-//!   ([`Check::stuck_error`]);
+//!   ([`Check::stuck_error`]), unless the last check of the body can take
+//!   what its alternatives say (`last_check.rs`);
 //! - a `rewrite`, `cases`, `arithmetic` or `algebra` that failed while its goal
 //!   held an unknown the declaration will still settle ([`search_pending`]:
 //!   the queue's, and the unknown of an obligation not proved yet, such as
