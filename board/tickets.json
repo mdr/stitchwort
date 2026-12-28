@@ -91489,7 +91489,7 @@
     {
       "id": 8756,
       "title": "An open row that comes to nothing is still refused in one case, with two types that print alike (docs/reviews/SW-8745-open-row.sw.txt)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91499,7 +91499,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8745, 27 Dec. Also: Route.handles doesn't take a route with .answers 'text/csv'; no keepsMapAnswer for the entropy outcomes.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91651,7 +91651,7 @@
     {
       "id": 8765,
       "title": "A receiver that doesn't fit the goal: the error shows Few (xs.filter (x => _c.holds x)) with an unsolved _c, and not the list that clashes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91661,7 +91661,7 @@
       "epic": "diagnostics",
       "body": "From SW-8754, shape 17, 27 Dec. By name, Few.kept few ..., the message shows ys.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91837,7 +91837,7 @@
     {
       "id": 8775,
       "title": "Client.given round an unknown handler of known type doesn't compute: it is moved between two orders of its abilities twice on one side and once on the other",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91847,7 +91847,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8769, 27 Dec. Sql.outcomeCalling writes the row out and avoids it; mending Client.given itself changes terms everywhere.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -91968,7 +91968,7 @@
     {
       "id": 8782,
       "title": "MetaStore::restore leaves what an undone attempt wrote (a fallback; by reading, a recorded type and instance too) when no unknown was made after the mark",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -91976,9 +91976,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.",
+      "body": "From SW-8755 and its review, 27 Dec. Shown by a throwaway test, scratchpad keep-8755/undo-with-throwaway-test.rs. Mending it could refuse programs accepted today: see SW-8774, Matt's.\n\nLane started 06:10 28 Dec with SW-8756, SW-8775, SW-8804 and SW-8765, Opus, est. 90 min",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
@@ -92373,7 +92373,7 @@
     {
       "id": 8804,
       "title": "E-AMBIGUOUS for two imported extension functions (dot.rs, about line 2027) may advise a full name that isn't found beside a type named like the project; and where a law carries a proof over, the useful note comes last of six, after advice that doesn't help there",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92383,7 +92383,7 @@
       "epic": "diagnostics",
       "body": "From SW-8790, 27 Dec; the first not tried.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-28",
       "commits": []
     },
     {
