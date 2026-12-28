@@ -512,10 +512,13 @@ Two things make the proof easier than the Rust code suggests:
   `Item.depth` minus the depth at the rule's first item is Rust's
   `bracket_depth(start, i)`. The printer keeps brackets, so the depth is
   the same in its output.
-- A `calc` step ends at a line starting with `_` whatever the brackets
-  (`inCalc`), so the printer must never start a line with `_` inside an
-  operand: one more obligation of the same shape, on the printer [not
-  checked against the Rust printer yet].
+- A `calc` step ends at a line starting with `_` in the steps' column or
+  left of it, whatever the brackets (`calcSteps`; further right a `_` is an
+  argument, SW-3689, SW-8959), so the printer must never start a line with
+  `_` there inside an operand: one more obligation of the same shape, as
+  for a `_` further right with a relation after it. The Rust printer
+  breaks the second: a step's proof `_ -- c`, then `= k` on the next line,
+  goes below its `:=` and starts with the `_` (its read-back refuses it).
 
 ### R1 gaps
 
@@ -572,7 +575,7 @@ speed; SW-3837 has the profile.
 ### Friction
 
 - **Keywords as names, a third time**: `calc`, `handle`, `rewrite` and
-  `cases` can't be function names or fields (`calcExpr`, `inCalc`).
+  `cases` can't be function names or fields (`calcExpr`, `calcSteps`).
 - **A method call on a record update doesn't run its effect**: `match {
   modes | allow = Some before }.peek with` was refused with "these
   patterns match an `Option`, but the argument has type `{Parse Item}
@@ -2149,3 +2152,13 @@ The Rust formatter's SW-8952, here: `let y := match a with … | None => match b
 **Still printed without a word though it doesn't parse:** where the Rust rules themselves go wrong, `stitchwort fmt` reads its output back and leaves the file as it was, and `formatWithin` has no such check. Without comments: `rewrite` with rules that break over lines, then a broken `if` or a `calc`, as a `let`'s value.
 
 Checked [run]: the three new tests in `Tests/Slice6a.sw`; `dev/fmt-twin text` on the 16,216 programs of `crates/fmt/tests/it/let_values.rs`: no text differs (3,658 did), and the 10,322 refused (outside the slices) are those refused before.
+
+## A `_` right of a `calc`'s steps (SW-8959, Opus, 28 December 2026)
+
+The Rust parser's SW-3689, here: once there is a first step, a `_` that starts a line further right is an argument in the step above, unless a relation follows it outside brackets (then a step out of line, an error).
+
+- `Modes.calcSteps` (`OutsideCalc`, `StepsUnread`, `StepsAt column depth`) takes the place of `inCalc`; `Modes.startsCalcStep` compares the columns.
+- **The look at the token after the `_`** is where the `_` is read (`holeAtom`), not in `stops`: `Item` has no next token, and giving it one would break the lemmas that split a file's items in two. Where Rust says "expected an expression, but the next `calc` step starts here" at such a step, this says that the step isn't lined up, at the same place; both refuse.
+- `isWord` no longer has `_`: `atomRest` reads it, so nothing in slice 1's proofs meets it.
+
+`_` as an expression is outside the slices, so a program with such an argument is read and then refused, as before with another message.

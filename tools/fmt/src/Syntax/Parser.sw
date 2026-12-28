@@ -144,7 +144,7 @@ def Item.spelled (item: Item): Text := match item.kind with
 --| a line at the block's column starts.
 --|
 --| Stage 2c adds what ends a construct whatever its column: inside a
---| `calc`, a line starting with `_` (`inCalc`); inside a `rewrite` rule or
+--| `calc`, the `_` of its next step (`calcSteps`); inside a `rewrite` rule or
 --| target, a `then`, an `in` or (in a rule) an `at` outside the brackets
 --| opened since the rule's first item (`rewriteRule`, that item's index
 --| and bracket depth, and `rewriteAt`); and inside a `let`'s value, the
@@ -156,12 +156,21 @@ type Modes = {
   limit: Option Nat,
   allow: Option Nat,
   recover: Bool,
-  inCalc: Bool,
+  calcSteps: CalcSteps,
   rewriteRule: Option (Nat, Nat),
   rewriteAt: Bool,
   letValue: Option Nat,
   lines: List BlockLine
 }
+
+--| Where the steps of the `calc` being read stand. Before its first step, any
+--| `_` that starts a line is one. After it a step is a `_` in the first one's
+--| column or left of it; further right a `_` is an argument in the step above
+--| (`holeAtom`). `StepsAt` also has the brackets open at the steps.
+type CalcSteps =
+  | OutsideCalc
+  | StepsUnread
+  | StepsAt (column: Nat) (depth: Nat)
 
 --| A block being read, innermost first in `Modes.lines`: its column,
 --| whether it may have more lines, and what its current line is. When a
@@ -181,7 +190,7 @@ def Modes.start: Modes := {
   limit = None,
   allow = None,
   recover = False,
-  inCalc = False,
+  calcSteps = OutsideCalc,
   rewriteRule = None,
   rewriteAt = False,
   letValue = None,
@@ -208,8 +217,24 @@ def Modes.stops (modes: Modes) (item: Item): Bool := modes.endsConstruct item ||
 def Modes.endsConstruct (modes: Modes) (item: Item): Bool :=
   modes.startsCalcStep item || modes.endsRule item || modes.endsGuard item
 
-def Modes.startsCalcStep (modes: Modes) (item: Item): Bool :=
-  modes.inCalc && item.kind == Underscore && item.leaf.token.lineStart
+def Modes.startsCalcStep (modes: Modes) (item: Item): Bool := match modes.calcSteps with
+  | OutsideCalc => False
+  | StepsUnread => item.kind == Underscore && item.leaf.token.lineStart
+  | StepsAt column _ => item.kind == Underscore && item.leaf.token.lineStart && item.leaf.token.column <= column
+
+--| The modes once a `calc` has a step, whose `_` is at `column` inside `depth` brackets.
+def Modes.atSteps (modes: Modes) (column depth: Nat): Modes := { modes | calcSteps = StepsAt column depth }
+
+--| Whether `items` start with a `calc` step indented wrongly: a `_` that
+--| starts a line right of the steps, with a relation after it, outside any
+--| bracket opened since. No proof reads `f _ = c`, so it is no argument.
+def Modes.strayStep (modes: Modes) (items: List Item): Bool := match modes.calcSteps, items with
+  | StepsAt column depth, [hole, relation, .._] =>
+    hole.leaf.token.lineStart
+      && hole.leaf.token.column > column
+      && hole.depth <= depth
+      && (relation.kind.isComparison || relation.kind == IffArrow)
+  | _, _ => False
 
 def Modes.endsRule (modes: Modes) (item: Item): Bool := match modes.rewriteRule with
   | Some (start, depth) =>
@@ -1527,6 +1552,7 @@ def wordAtom (kind: Tok): {Parse Item} Expr :=
 
 def atomRest (self: Goal → {Parse Item} Expr) (modes: Modes) (kind: Tok): {Parse Item} Expr :=
   if kind == StrStart then interpolated self modes
+  else if kind == Underscore then holeAtom modes left()
   else if kind == KwInclude then includeAtom modes
   else if kind == KwArithmetic then facts self modes KwArithmetic FactsOmega
   else if kind == KwAlgebra then facts self modes KwAlgebra FactsRing
@@ -1535,6 +1561,12 @@ def atomRest (self: Goal → {Parse Item} Expr) (modes: Modes) (kind: Tok): {Par
   else if kind == LBrace then recordExpr self modes
   else if kind == Dot then sectionStart modes
   else atomMissing self modes
+
+--| A `_`, an argument to work out, unless it is a `calc` step out of line.
+def holeAtom (modes: Modes) (items: List Item): {Parse Item} Expr :=
+  if modes.strayStep items then fatal stepNotLinedUp else wordAtom Underscore
+
+def stepNotLinedUp: Text := "this step isn't lined up with the steps above it"
 
 def includeAtom (modes: Modes): {Parse Item} Expr :=
   let keyword := bump()
@@ -1592,7 +1624,7 @@ def bracketAt (self: Goal → {Parse Item} Expr) (modes: Modes) (second third: O
     namedArgument self modes RBracket "`]`"
   else listExpr self modes
 
-def isWord: Tok → Bool := matches | Lower | Upper | Num | Float | Str | CharLit | Underscore | Question | PropU
+def isWord: Tok → Bool := matches | Lower | Upper | Num | Float | Str | CharLit | Question | PropU
 
 def negativeAtom (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Expr := negativeAtomOn self modes left()
 

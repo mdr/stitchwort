@@ -303,7 +303,7 @@ def calcExpr (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Exp
 
 def calcIndented (self: Goal → {Parse Item} Expr) (modes: Modes) (indent: Nat): {Parse Item} Expr :=
   let keyword := fixedFrom()
-  let inner := { modes | inCalc = True }
+  let inner := { modes | calcSteps = StepsUnread }
   let first := calcOperand self inner.sealed
   calcAfter self inner indent keyword first inner.peek
 
@@ -338,26 +338,27 @@ def calcSteps (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes) (ind
     {Parse Item} (List CalcStep, Bool, Bool) :=
   calcStep fuel self modes indent column found ascending descending (calcNextOn modes indent left())
 
---| The column of the next line when it is a step: a `_` starting a line past the `calc` and the enclosing block.
-def calcNextOn (modes: Modes) (indent: Nat): List Item → Option Nat
+--| The column of the next line when it is a step, and the brackets open there: a `_` starting a line past the
+--| `calc` and the enclosing block.
+def calcNextOn (modes: Modes) (indent: Nat): List Item → Option (Nat, Nat)
   | [item, .._] =>
     let token := item.leaf.token
     if item.kind == Underscore
       && token.lineStart
       && token.column > indent
       && modes.limit.map (limit => token.column > limit) |> .getOrElse True then
-      Some token.column
+      Some (token.column, item.depth)
     else None
   | [] => None
 
 def calcStep (fuel: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes) (indent: Nat) (column: Option Nat)
-    (found: List CalcStep) (ascending descending: Bool) (next: Option Nat):
+    (found: List CalcStep) (ascending descending: Bool) (next: Option (Nat, Nat)):
     {Parse Item} (List CalcStep, Bool, Bool) :=
   match fuel, next with
-    | Succ more, Some at =>
+    | Succ more, Some (at, depth) =>
       match column with
-        | Some first if first != at => fatal "this step isn't lined up with the steps above it"
-        | _ => calcLine more self modes indent at found ascending descending
+        | Some first if first != at => fatal stepNotLinedUp
+        | _ => calcLine more self (modes.atSteps at depth) indent at found ascending descending
     | _, _ => (found.reverse, ascending, descending)
 
 --| One step, `_ = e`, and the steps after it.

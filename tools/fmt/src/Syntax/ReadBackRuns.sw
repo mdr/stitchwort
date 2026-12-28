@@ -216,7 +216,7 @@ theorem wordKinds ∀ (kind: Tok)
       ∧ (kind == LBracket) = False
       ∧ (kind == Dot) = False :=
   match kind, word with
-    | Lower | Upper | Num | Float | Str | CharLit | Underscore | Question | PropU, _ =>
+    | Lower | Upper | Num | Float | Str | CharLit | Question | PropU, _ =>
       (byComputing, byComputing, byComputing, byComputing, byComputing)
     | other, word => (Bool.falseNotTrue word).impossible
 
