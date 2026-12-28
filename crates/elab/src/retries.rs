@@ -3,13 +3,14 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Thirty-four sites do:
+//! last, came out in a form to improve. Thirty-five sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
 //! | `pure_first` | the expression run in the empty row, after the plain way failed |
 //! | `match_named` | a `match` against the unfolded goal, after the folded one failed |
 //! | `unfold_path` | a `match` or `rewrite` with the partial unfold off |
+//! | `rewrite_shown` | a `rewrite` one of whose rules found nothing after a rule before it opened a call, with the rules before it replacing only what the goal shows (`rewrite.rs`, `shown_only_retried`, SW-5243) |
 //! | `lambda_late` | a lambda argument after the application's expected type, after it failed in place |
 //! | `late_literals` | an application with its number-list literals checked last |
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
@@ -95,6 +96,7 @@ pub(crate) enum Site {
     PureFirst,
     MatchNamed,
     UnfoldPath,
+    RewriteShown,
     LambdaLate,
     LateLiterals,
     VariablesBody,
@@ -129,12 +131,13 @@ pub(crate) enum Site {
     BothBranches,
 }
 
-const N: usize = 35;
+const N: usize = 36;
 
 const NAMES: [&str; N] = [
     "pure_first",
     "match_named",
     "unfold_path",
+    "rewrite_shown",
     "lambda_late",
     "late_literals",
     "variables_body",
@@ -244,6 +247,7 @@ impl Site {
             Site::PureFirst
             | Site::MatchNamed
             | Site::UnfoldPath
+            | Site::RewriteShown
             | Site::VariablesBody
             | Site::SettleBody
             | Site::PropositionsBody

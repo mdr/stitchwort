@@ -106,7 +106,8 @@ pub(super) fn first(
     // ([`crate::unfold_path::retried`]).
     let ended = |outcome: &Outcome| matches!(outcome, Outcome::Nothing | Outcome::Incomplete);
     let mut settled = true;
-    if crate::unfold_path::enabled() && steps_at_once(cx, goal)? {
+    let steps = crate::unfold_path::enabled() && steps_at_once(cx, goal)?;
+    if steps {
         let (found, outcome) = attempt(
             cx,
             rule,
@@ -141,6 +142,9 @@ pub(super) fn first(
         false,
     )?;
     if let Some(replaced) = found {
+        if steps {
+            super::note_opened(cx, rule);
+        }
         report(&outcome, Mode::Complete, Reading::Folded, rule);
         return Ok(First::Kept(Box::new(replaced)));
     }
@@ -168,6 +172,7 @@ pub(super) fn first(
         path_ran_out = matches!(on_path, Outcome::RanOut);
         if let Some(replaced) = found {
             crate::unfold_path::note_kept();
+            super::note_opened(cx, rule);
             report(&Outcome::Partial, Mode::Complete, Reading::Folded, rule);
             return Ok(First::Kept(Box::new(replaced)));
         }
@@ -197,7 +202,24 @@ pub(super) fn rescue(
     goal: &Value,
     remaining: &mut u64,
 ) -> Result<Option<Replaced>> {
-    for reading in [Reading::Folded, Reading::AsWritten] {
+    let readings = [Reading::Folded, Reading::AsWritten];
+    shown(cx, rule, place, equation, goal, readings, remaining)
+}
+
+/// The rewrite where the first of `readings` that shows the left side shows
+/// it, whatever copies stay hidden in calls: [`rescue`], and a rule made to
+/// leave the calls it isn't about as they are
+/// ([`super::shown_only_retried`]).
+pub(super) fn shown(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    equation: &Equation,
+    goal: &Value,
+    readings: [Reading; 2],
+    remaining: &mut u64,
+) -> Result<Option<Replaced>> {
+    for reading in readings {
         let (found, _) = attempt(
             cx,
             rule,

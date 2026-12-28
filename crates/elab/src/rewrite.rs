@@ -127,10 +127,18 @@ impl Place<'_> {
 /// folded.
 pub(crate) fn infer_rewrite(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let _scope = stitchwort_core::open_counts::scope("rewrite");
-    crate::unfold_path::retried(
+    shown_only_retried(
         cx,
+        expr,
+        None,
+        |cx| {
+            crate::unfold_path::retried(
+                cx,
+                |cx| infer_rewrite_inner(cx, expr),
+                || report_retried(expr.span()),
+            )
+        },
         |cx| infer_rewrite_inner(cx, expr),
-        || report_retried(expr.span()),
     )
     .map_err(|d| resource_in_rewrite(d, expr))
 }
@@ -402,6 +410,7 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
                 pointless.push((index, e));
             }
             Ok(steps) => {
+                note_made(cx, rule);
                 let used = cx.e.take_rule();
                 let mut shown_ty = None;
                 for step in steps {
@@ -569,13 +578,202 @@ fn note_tuple_part(d: Diagnostic, expr: &Expr) -> Diagnostic {
 /// ([`crate::unfold_path::retried`]): a partly folded goal can make a later
 /// rule, or the term after `then`, fail where the goal unfolded didn't
 /// (SW-4419: `staleBlocks` in `tools/fmt`'s `PrintHangProofs.stepColumn`,
-/// after `Bool.andFalse glue` had left `past` folded).
+/// after `Bool.andFalse glue` had left `past` folded). Failing that, once
+/// more with the calls a rule isn't about left alone ([`shown_only_retried`]).
 fn rewrite_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
-    crate::unfold_path::retried(
+    shown_only_retried(
         cx,
-        |cx| rewrite_goal_once(cx, expr, expected),
-        || report_retried(expr.span()),
+        expr,
+        Some(expected),
+        |cx| {
+            crate::unfold_path::retried(
+                cx,
+                |cx| rewrite_goal_once(cx, expr, expected),
+                || report_retried(expr.span()),
+            )
+        },
+        |cx| rewrite_goal_noted(cx, expr, expected),
     )
+}
+
+/// The most steps [`shown_only_retried`]'s further try may take, or half of
+/// what the declaration has left: it may check the proof after `then` for the
+/// first time.
+const SHOWN_ONLY_STEPS: u64 = 1_000_000_000;
+
+/// The rules of `expr`, by their spans, in order: with those of the goal
+/// `rewrite`s that its `then`s come to directly, since `rewrite p then
+/// rewrite q` is `rewrite p, q`.
+fn chained_rules(expr: &Expr) -> Vec<Span> {
+    let mut spans = Vec::new();
+    let mut next = Some(expr);
+    while let Some(Expr::Rewrite {
+        rules,
+        target,
+        repeatedly: None,
+        body,
+        ..
+    }) = next
+    {
+        if target.is_some() && !spans.is_empty() {
+            break;
+        }
+        spans.extend(rules.iter().map(|rule| rule.span));
+        next = match target {
+            Some(_) => None,
+            None => body.as_deref(),
+        };
+    }
+    spans
+}
+
+/// `usual`, every way there is of making the `rewrite` `expr`; and where that
+/// fails because a rule found nothing after a rule before it opened a call,
+/// `again` from where it started, with the rules before it replacing only what
+/// the goal shows ([`as_shown`]).
+///
+/// A rule replaces the copies of its left side hidden in calls too, by opening
+/// the calls (`as_written`), and proofs count on that. But a later rule may be
+/// about such a call: `rewrite rows, columns`, by `a / width = b / width` and
+/// `a % width = b % width`, had `a % width` opened by `rows`, since a
+/// remainder is defined by the quotient, and `columns` then found nothing
+/// (SW-5243). Which of the two is meant shows only when the later rule is
+/// looked for, so the hidden copies are replaced first, as they always were,
+/// and a `rewrite` that checks that way is unchanged.
+///
+/// Not where a failure tells the caller something a proof would hide:
+/// `rewrite repeatedly` skips the rule, `cases` splits on, and a goal with an
+/// unknown is waited for. The rules after the one that found nothing, and the
+/// proof after them, were never come to, so nested `rewrite`s don't multiply
+/// the tries; and the chain that [`chained_rules`] gives is tried again once,
+/// by its first `rewrite`. If this fails too, `usual`'s error stands, unless
+/// this found the rule that `usual` didn't: then that error would blame a rule
+/// that is right.
+fn shown_only_retried<T>(
+    cx: &mut Ctx,
+    expr: &Expr,
+    goal: Option<&Value>,
+    usual: impl FnOnce(&mut Ctx) -> Result<T>,
+    again: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<T> {
+    let rules = chained_rules(expr);
+    let heard = |cx: &Ctx| {
+        let places = cx.e.decl.rewrite_places.borrow();
+        rules.iter().any(|rule| places.chained.contains(rule))
+    };
+    if rules.len() < 2 || heard(cx) {
+        return usual(cx);
+    }
+    let before = Box::new((Snapshot::take(cx), cx.written_goal.clone()));
+    (cx.e.decl.rewrite_places.borrow_mut().chained).extend(&rules);
+    let first = usual(cx);
+    let opened_before = cx.e.decl.rewrite_places.borrow_mut().take_opened(&rules);
+    let (error, missed) = match (first, opened_before) {
+        (Err(error), Some(missed))
+            if !fatal(&error)
+                && (error.labels.first()).is_some_and(|label| label.span == rules[missed]) =>
+        {
+            (error, missed)
+        }
+        (first, _) => return first,
+    };
+    let told = cx.failure_skips_rule
+        || if_step_barred(cx)
+        || match goal {
+            Some(goal) => crate::queue::search_pending_in(cx, goal)?.is_some(),
+            None => false,
+        }
+        || crate::cases::left_to_last_try(cx);
+    if told {
+        return Err(error);
+    }
+    let (snapshot, written) = *before;
+    let said = snapshot.restore_saying(cx);
+    cx.written_goal = written;
+    let before = Snapshot::take(cx);
+    let fired = crate::retries::fire(crate::retries::Site::RewriteShown, None, &error);
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.chained.extend(&rules);
+        places.shown_only.extend(&rules[..missed]);
+    }
+    let g = cx.g();
+    let second = g.machine.budget.tentative(|| {
+        g.machine.budget.tighten(SHOWN_ONLY_STEPS);
+        again(cx)
+    });
+    let found = {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        let found = places.made.contains(&rules[missed]);
+        places.take_opened(&rules);
+        places.shown_only.retain(|rule| !rules.contains(rule));
+        found
+    };
+    let second = match second {
+        Ok(Some(done)) => {
+            fired.outcome(&Ok(()));
+            return Ok(done);
+        }
+        Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => return fired.finish(Err(e)),
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    fired.outcome::<()>(&Err(second.as_ref().unwrap_or(&error).clone()));
+    crate::undo::recovered(cx);
+    let mut undone = before.restore_saying(cx);
+    Err(match second {
+        // The rule that found nothing is right, and the mistake is what this
+        // try came to.
+        Some(second) if found && !fatal(&second) => undone.again_with(cx, second),
+        Some(second) => said.again_after(cx, error, &undone.with(second)),
+        None => said.again_with(cx, error),
+    })
+}
+
+/// Notes that `rule` didn't leave every call of the goal as it was: it opened
+/// one, or took the goal as it computes.
+fn note_opened(cx: &Ctx, rule: &RewriteRule) {
+    let mut places = cx.e.decl.rewrite_places.borrow_mut();
+    if places.chained.contains(&rule.span) {
+        places.opened.push(rule.span);
+    }
+}
+
+/// Notes that `rule` found something.
+fn note_made(cx: &Ctx, rule: &RewriteRule) {
+    let mut places = cx.e.decl.rewrite_places.borrow_mut();
+    if places.chained.contains(&rule.span) {
+        places.made.push(rule.span);
+    }
+}
+
+/// `rule`'s rewrite where the goal shows its left side, with every call it is
+/// hidden in left as it is, for a rule that [`shown_only_retried`] says is to
+/// be made so. `None`, with everything undone, for any other rule, and where
+/// the goal doesn't show it: then a call has to be opened.
+fn as_shown(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    goal: &Value,
+    remaining: &mut u64,
+    stats: &mut Stats,
+) -> Result<Option<Step>> {
+    if !(cx.e.decl.rewrite_places.borrow().shown_only).contains(&rule.span) {
+        return Ok(None);
+    }
+    let snapshot = Snapshot::take(cx);
+    let equation = elaborate_rule(cx, rule, place)?;
+    let readings = [Reading::AsWritten, Reading::Folded];
+    let shown = as_written::shown(cx, rule, place, &equation, goal, readings, remaining)?;
+    if let Some(replaced) = shown
+        && let Some(step) = replaced.step
+    {
+        stats.add(&replaced.stats);
+        return Ok(Some(step));
+    }
+    snapshot.restore(cx);
+    Ok(None)
 }
 
 /// Prints that the `rewrite` at `span` is made again without the partial
@@ -621,6 +819,17 @@ pub(crate) struct Places {
     /// The rules whose unknowns were solved with a value the goal doesn't
     /// write, with that place and the left side it was taken as, shown.
     invented: Vec<(Span, String, String)>,
+    /// The rules of the chains of `rewrite`s being made
+    /// ([`shown_only_retried`]): of the next four, only theirs are noted.
+    chained: Vec<Span>,
+    /// The rules that opened a call of the goal, or took it as it computes.
+    opened: Vec<Span>,
+    /// The rules that found something.
+    made: Vec<Span>,
+    /// The last rule that found nothing.
+    missed: Option<Span>,
+    /// The rules being made again, that replace only what the goal shows.
+    shown_only: Vec<Span>,
     /// How many `rewrite`s inside one another are listening.
     depth: usize,
     /// How many second tries the outermost of them and those inside it have
@@ -646,10 +855,29 @@ impl Places {
             && self.as_written.is_empty()
             && self.alternatives.is_empty()
             && self.invented.is_empty()
+            && self.chained.is_empty()
+            && self.opened.is_empty()
+            && self.made.is_empty()
+            && self.missed.is_none()
+            && self.shown_only.is_empty()
             && self.depth == 0
             && self.tries == 0
             && !self.trying
             && !self.said
+    }
+
+    /// Ends the watch on `rules`, a chain's: which of them found nothing last,
+    /// if one before it opened a call.
+    fn take_opened(&mut self, rules: &[Span]) -> Option<usize> {
+        let missed = (self.missed).and_then(|m| rules.iter().position(|rule| *rule == m));
+        let found = missed.filter(|&m| rules[..m].iter().any(|rule| self.opened.contains(rule)));
+        if missed.is_some() {
+            self.missed = None;
+        }
+        self.opened.retain(|rule| !rules.contains(rule));
+        self.made.retain(|rule| !rules.contains(rule));
+        self.chained.retain(|rule| !rules.contains(rule));
+        found
     }
 
     /// How many second tries a `rewrite` checked now would find left.
@@ -963,6 +1191,7 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
                 pointless.push((index, e));
             }
             Ok(found) => {
+                note_made(cx, rule);
                 let used = cx.e.take_rule();
                 let before = cx.e.records_steps(rule.span).then(|| goal.clone());
                 let mut shown_goal = None;
@@ -2025,6 +2254,11 @@ fn rewrite_once(
     repeated: Option<&Repeated>,
 ) -> Result<Vec<Step>> {
     if repeated.is_none()
+        && let Some(step) = as_shown(cx, rule, place, goal, remaining, stats)?
+    {
+        return Ok(vec![step]);
+    }
+    if repeated.is_none()
         && let Some(steps) = hypothesis_as_written(cx, rule, place, goal, remaining, stats)?
     {
         return Ok(steps);
@@ -2260,12 +2494,14 @@ fn rewrite_once(
         Some(step) => {
             if !discharged {
                 discharge(cx, rule, &equation, 0, remaining)?;
+                note_opened(cx, rule);
             }
             steps.push(step);
         }
         // The rule matched only inside functions: what was made for it
         // here goes.
         None if !steps.is_empty() => {
+            note_opened(cx, rule);
             if let Some(again) = again {
                 again.restore(cx);
             }
@@ -2326,6 +2562,12 @@ fn rewrite_once(
         &goal_value,
         &found,
     );
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        if places.chained.contains(&rule.span) {
+            places.missed = Some(rule.span);
+        }
+    }
     Err(replaced_by_match(cx, &equation.lhs, place, error))
 }
 
