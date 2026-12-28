@@ -12,6 +12,6 @@ expression: output
     │                             ──┬─  
     │                               ╰─── this has the `found` type below
     │ 
-    │ Note: expected: (Std.Effect.runPure (handle (handle … with …) with …) { world = { now = now, kept = [now], way = { way | orders = … } }, used = True }).Keeps Shop.Charged (left _ => ∀ (j ∈ left.jobs) => … → ∃ (c ∈ …) => …)
+    │ Note: expected: (Std.Effect.runPure (handle (handle (handle … with …) with …) with …) { world = { now = now, kept = [now], way = { way | orders = … } }, used = True }).Keeps Shop.Charged (left _ => ∀ (j ∈ left.jobs) => … → ∃ (c ∈ …) => …)
     │          found: now.Charged
 ────╯
