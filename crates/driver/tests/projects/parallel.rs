@@ -461,6 +461,146 @@ fn random_schedules_write_the_same_entries() {
     let _ = std::fs::remove_dir_all(&one);
 }
 
+/// A namespace that declares instances for other namespaces' types: a worker
+/// that has checked one of those first has it at a lower number, which
+/// doesn't reach the entry (SW-9003: the instances were in the order of
+/// their heads' numbers, so the entry and its digest weren't the same).
+#[test]
+fn random_schedules_write_instances_in_the_same_order() {
+    let mut files = vec![("stitchwort.yaml".to_string(), CONFIG.to_string())];
+    let mut named = "namespace Par.Named\n\n".to_string();
+    let heads = ["Ash", "Birch", "Cedar", "Damson"];
+    for head in heads {
+        files.push((
+            format!("src/Par/{head}.sw"),
+            format!("namespace Par.{head}\n\ntype {head} = {{ rings: Nat }}\n"),
+        ));
+        named.push_str(&format!("import Par.{head} ({head})\n"));
+    }
+    named.push_str("\ninterface Named (a: Type) = { name: a → Text }\n");
+    for head in heads {
+        let instance = head.to_lowercase();
+        named.push_str(&format!(
+            "\ninstance {instance}: Named {head} := {{ name = tree => \"{instance}\" }}\n"
+        ));
+    }
+    files.push(("src/Par/Named.sw".to_string(), named));
+    let files = MemoryFiles {
+        files: files.into_iter().collect(),
+        reversed: false,
+    };
+    let one = temp_dir("instances-one");
+    let sequential = check(&files, &Kept::Dir(one.clone()), 1, None, Load::Everything);
+    let accepted = sequential.report.starts_with("accepted true");
+    assert!(accepted, "{}", sequential.report);
+    let expected = entries(&one);
+    for seed in 0..20 {
+        let dir = salted_like(&one, "instances-seed");
+        let kept = Kept::Dir(dir.clone());
+        let parallel = check(&files, &kept, 3, Some(seed), Load::Everything);
+        assert_same(&sequential, &parallel, &format!("seed {seed}"));
+        let found = entries(&dir);
+        assert!(
+            found == expected,
+            "seed {seed}: the entries differ:{}",
+            entry_diff(&expected, &found)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    let _ = std::fs::remove_dir_all(&one);
+}
+
+/// Two namespaces, `Par.Early` and `Par.Late`: one uses `Bag/Time.sw` and the
+/// other `List/Time.sw`, two library files that need neither each other and
+/// both name `List.foldLeft.time`.
+fn times_of_a_fold(bag_first: bool) -> MemoryFiles {
+    let bag = "import Std (Bag)\n\n\
+         theorem cost ∀ (bag: Bag Nat): Bag.entries.time bag ≤ 2 * bag.entries.length + 7 :=\n  \
+         arithmetic [Bag.entriesTimeIs bag]\n";
+    let list = "import Std (List, Nat)\n\n\
+         theorem cost ∀ (xs: List Nat):\n    \
+         List.foldLeft.time xs 0 (acc x => acc + x) (acc x => 1) ≤ 2 * xs.length + 1 :=\n  \
+         arithmetic [List.foldLeftTimeAtMost xs 0 (acc x => acc + x) (acc x => 1) 1 (acc x => \
+         Nat.leRefl 1)]\n";
+    let (early, late) = if bag_first { (bag, list) } else { (list, bag) };
+    let file = |ns: &str, body: &str| {
+        let text = format!("namespace Par.{ns}\n{body}");
+        (format!("src/Par/{ns}.sw"), text)
+    };
+    let files = [
+        ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+        file("Early", early),
+        file("Late", late),
+    ];
+    MemoryFiles {
+        files: files.into_iter().collect(),
+        reversed: false,
+    }
+}
+
+/// A library file's entry is the same bytes whatever else the session that
+/// wrote it had loaded: the time function of another file's definition is in
+/// no file's entry, though the first file that names it has it made
+/// (SW-9003). Two sessions that check the same two files in either order,
+/// and then workers in random orders (`STITCHWORT_JOBS_SEED`).
+#[test]
+fn a_library_files_entry_is_the_same_in_any_order() {
+    let library = |dir: &Path| -> Vec<(String, Vec<u8>)> {
+        (entries(dir).into_iter())
+            .filter(|(name, _)| name.contains("-std."))
+            .collect()
+    };
+    let one = temp_dir("library-order-one");
+    let first = check(
+        &times_of_a_fold(true),
+        &Kept::Dir(one.clone()),
+        1,
+        None,
+        Load::Everything,
+    );
+    assert!(
+        first.report.starts_with("accepted true"),
+        "{}",
+        first.report
+    );
+    let expected = library(&one);
+    // The other files' entries are the first session's, so that the rest
+    // check only these two.
+    let both = |name: &str| name.contains("-std.Bag.Time") || name.contains("-std.List.Time");
+    let (again, kept): (Vec<_>, Vec<_>) = expected.iter().partition(|(name, _)| both(name));
+    assert_eq!(again.len(), 2);
+    let schedules =
+        std::iter::once((false, 1, None)).chain((0..6).map(|seed| (true, 2, Some(seed))));
+    for (bag_first, jobs, seed) in schedules {
+        let what = format!("bag first: {bag_first}, {jobs} jobs, seed {seed:?}");
+        let dir = salted_like(&one, "library-order");
+        for (name, bytes) in &kept {
+            std::fs::write(dir.join("check").join(name), bytes).unwrap();
+        }
+        let checked = check(
+            &times_of_a_fold(bag_first),
+            &Kept::Dir(dir.clone()),
+            jobs,
+            seed,
+            Load::Everything,
+        );
+        assert_eq!(first.report, checked.report, "{what}");
+        let found = library(&dir);
+        let apart: Vec<&str> = (expected.iter())
+            .filter(|entry| !found.contains(entry))
+            .map(|(name, _)| name.as_str())
+            .collect();
+        assert!(
+            found.len() == expected.len() && apart.is_empty(),
+            "{what}: {} entries of {}, these differ: {apart:?}",
+            found.len(),
+            expected.len()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    let _ = std::fs::remove_dir_all(&one);
+}
+
 /// A failure in the middle of the graph (an error, an open goal, a syntax
 /// error in `Par.Left`): reported as with one job, everything not above it
 /// filled, and what is above it left to the check after the fill.

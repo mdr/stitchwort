@@ -700,7 +700,10 @@ impl Tables {
         update_shown.encode_owned_since(&m.update_shown, e)?;
         js_repr.encode_since(&m.js_repr, e)?;
         interfaces.encode_since(&m.interfaces, e)?;
-        new.sort_by_key(|(k, _)| (k.0.0, k.1.0));
+        // As they were made, by the definition, which is the unit's own. Not
+        // by interface and head: those may be other units', and their
+        // numbers say what the session loaded first (SW-9003).
+        new.sort_by_key(|(_, info)| info.def.0);
         e.count(new.len());
         for (k, info) in new {
             k.encode(e);

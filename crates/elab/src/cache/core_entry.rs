@@ -196,6 +196,8 @@ impl Elaborator {
             library: true,
             interface: false,
             core: true,
+            apart: Rc::default(),
+            times: Vec::new(),
             digest: true,
             record: None,
         };

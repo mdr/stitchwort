@@ -739,7 +739,7 @@ impl Elaborator {
         let mut e = Encoding {
             out: Out {
                 g,
-                base_defs: base,
+                own: OwnDefs::since(base),
                 base_datas,
                 ext_defs: HashMap::default(),
                 ext_datas: HashMap::default(),
